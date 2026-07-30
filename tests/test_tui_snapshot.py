@@ -120,7 +120,7 @@ def _seed_catalog() -> None:
         disk_gb=50.0,
         networks=["VM Network"],
         properties=[
-            config.OvfProperty(key="guestinfo.hostname", label="Hostname", value="zclitest"),
+            config.OvfProperty(key="guestinfo.hostname", label="Hostname", value="zcli-vsphere-test"),
             config.OvfProperty(key="guestinfo.ipaddress", label="IP Address"),
             config.OvfProperty(key="guestinfo.netprefix", label="Prefix", value="26"),
             config.OvfProperty(key="guestinfo.gateway", label="Gateway", value="10.60.60.1"),

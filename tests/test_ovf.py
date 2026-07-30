@@ -51,7 +51,7 @@ def descriptor(
         "<ProductSection>"
         "<Info>a test appliance</Info>"
         "<Product>Test Appliance</Product>"
-        "<Vendor>zcli</Vendor>"
+        "<Vendor>zcli-vsphere</Vendor>"
         "<Version>1.0</Version>"
         f"{properties}"
         "</ProductSection>"
@@ -98,7 +98,7 @@ PROPS = (
 def test_parses_product_hardware_disk_and_network():
     desc = ovf.parse(descriptor(properties=PROPS))
     assert desc.name == "test-vm"
-    assert (desc.product, desc.vendor, desc.version) == ("Test Appliance", "zcli", "1.0")
+    assert (desc.product, desc.vendor, desc.version) == ("Test Appliance", "zcli-vsphere", "1.0")
     assert desc.cpus == 2
     assert desc.memory_mb == 4096
     assert desc.disks == [("vmdisk1", 50.0)]

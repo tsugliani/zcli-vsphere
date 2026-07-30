@@ -696,7 +696,7 @@ ISSUES = [
            "issued a guest reboot on the same VM.",
    cause="My walkthrough pressed destructive keys (<kbd>d</kbd>, then <kbd>y</kbd> to confirm) against "
          "whatever row the cursor happened to be on. The live test suite has a guard for exactly this — "
-         "everything it touches must be named <code>zclitest-*</code> — but that guard lives in the pytest "
+         "everything it touches must be named <code>zcli-vsphere-test-*</code> — but that guard lives in the pytest "
          "fixtures, and an ad-hoc script driving the UI runs outside all of it.",
    fix="At the operator's instruction, snapshot support was removed from both surfaces: the TUI manager "
        "and actions, the <code>snap</code> command group, and every mutating function in "
@@ -1704,14 +1704,14 @@ FEATURES = [
 TESTS = [
  ("unit", 280, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 8, "a real vCenter, double opt-in", "1.2 s"),
- ("live mutating", 17, "+ <code>--live-mutating</code>", "creates and destroys only <code>zclitest-*</code>"),
+ ("live mutating", 17, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
 
 GUARDS = [
  ("Double opt-in", "<code>ZCLI_VSPHERE_TEST_ENV</code> must name an environment <em>and</em> that name must "
   "appear in <code>tests/live-allow.toml</code>. Being registered is deliberately not enough, and no flag "
   "bypasses it."),
- ("Run-scoped prefix", "Everything created is <code>zclitest-&lt;runid&gt;-*</code>, and "
+ ("Run-scoped prefix", "Everything created is <code>zcli-vsphere-test-&lt;runid&gt;-*</code>, and "
   "<code>assert_ours()</code> runs immediately before any destroy. A test reaching for something it did not "
   "create fails instead of proceeding — and this is what made the orphans from issue&nbsp;9 findable."),
  ("Teardown always runs", "A session finalizer plus <code>atexit</code>. Honest limitation: neither survives "

@@ -5,7 +5,7 @@ switched off:
 
 1. **Double opt-in** — ``ZCLI_VSPHERE_TEST_ENV`` must name an environment *and* that name
    must appear in ``tests/live-allow.toml``. Being registered is never sufficient.
-2. **Run-scoped prefix** — every created object is ``zclitest-<runid>-*``, and
+2. **Run-scoped prefix** — every created object is ``zcli-vsphere-test-<runid>-*``, and
    :func:`assert_ours` is called before any destroy, delete or power-off.
 3. **Teardown always runs** — a session finalizer plus an ``atexit`` hook, so Ctrl+C or a
    crashed test still cleans up.
@@ -23,7 +23,13 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-PREFIX_ROOT = "zclitest"
+PREFIX_ROOT = "zcli-vsphere-test"
+
+# What earlier runs used, before the tool's name was scoped. Recognised by the orphan sweep
+# only — nothing new is ever created under it — because a run killed either side of the
+# rename must still be cleanable, and an object nothing recognises is an object nobody
+# removes.
+LEGACY_PREFIXES = ("zclitest",)
 
 # Objects created by the current run, swept even if the process dies.
 _created: list[tuple[str, object]] = []
@@ -118,7 +124,7 @@ def live_session(request):
 
 
 def sweep_stale(session, *, older_than_this_run: bool = True) -> list[str]:
-    """Remove ``zclitest-*`` objects left by a previous killed run.
+    """Remove ``zcli-vsphere-test-*`` objects left by a previous killed run.
 
     Exposed as a fixture-free helper so it can be invoked deliberately; it never touches
     objects outside the prefix, and never the current run's.
@@ -129,7 +135,7 @@ def sweep_stale(session, *, older_than_this_run: bool = True) -> list[str]:
     for tag in ("vm", "tpl"):
         for row in list(inventory.rows_for(session, tag)):
             name = row.get("name", "")
-            if not name.startswith(PREFIX_ROOT):
+            if not name.startswith((PREFIX_ROOT, *LEGACY_PREFIXES)):
                 continue
             if older_than_this_run and name.startswith(run_prefix()):
                 continue
@@ -141,7 +147,8 @@ def sweep_stale(session, *, older_than_this_run: bool = True) -> list[str]:
     session.invalidate()
     for row in list(inventory.rows_for(session, "f")):
         name = row.get("name", "")
-        if name.startswith(PREFIX_ROOT) and not name.startswith(run_prefix()):
+        if name.startswith((PREFIX_ROOT, *LEGACY_PREFIXES)) \
+                and not name.startswith(run_prefix()):
             try:
                 ops.task(row["obj"].Destroy_Task())
                 removed.append(name)

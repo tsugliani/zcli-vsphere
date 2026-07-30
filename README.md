@@ -263,7 +263,7 @@ For the simulator: `docker run -d -p 8989:8989 vmware/vcsim`, or
 
 1. **Double opt-in.** `ZCLI_VSPHERE_TEST_ENV` must name a registered environment, *and* that name must also appear
    in `tests/live-allow.toml`. A merely-registered environment is never a test target, and no flag skips this.
-2. **Everything is prefixed.** Each run mints an id; every object it creates is named `zclitest-<runid>-*`. A
+2. **Everything is prefixed.** Each run mints an id; every object it creates is named `zcli-vsphere-test-<runid>-*`. A
    fixture asserts the prefix immediately before any destroy, delete or power-off — a test that reaches for an
    object it did not create fails instead of proceeding.
 3. **Teardown always runs.** A session finalizer plus an `atexit` hook sweep everything matching the run prefix, so
@@ -342,8 +342,8 @@ you reach for while something is broken.
 
 - **Templates are inventory VMs marked as template**, not Content Library items.
 - **Therefore there is no vCenter-side URL pull.** vCenter can only fetch a URL itself through the Content Library
-  API. The SOAP import path is always a client-side upload, so the two transfer methods are `stream` (URL → zcli →
-  vCenter, no local disk) and `cache` (stage locally, resumable). `auto` streams and falls back to caching when the
+  API. The SOAP import path is always a client-side upload, so the two transfer methods are `stream` (URL →
+  zcli-vsphere → vCenter, no local disk) and `cache` (stage locally, resumable). `auto` streams and falls back to caching when the
   source stalls.
 - **No IP-collision checking.** The same address on two portgroups in different L2 domains is legitimate, and
   vCenter cannot tell you which fabric a portgroup reaches. Property values are validated against their declared

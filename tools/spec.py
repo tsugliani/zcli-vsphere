@@ -247,7 +247,7 @@ REFERENCE: list[tuple] = [
         "testing", "Verification", "Three tiers, and four guards on the live one",
         """Unit tests need nothing. The live tier needs a real vCenter and opts in twice: the
         environment must be named in <code>ZCLI_VSPHERE_TEST_ENV</code> <em>and</em> appear in
-        an allow-list file. Everything it creates is named <code>zclitest-&lt;runid&gt;-*</code>,
+        an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.""",
         """<div class="cmds"><table><tbody>
