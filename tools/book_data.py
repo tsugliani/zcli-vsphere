@@ -1758,9 +1758,9 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 288, "no network, no config, no vCenter", "the default run"),
+ ("unit", 289, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 8, "a real vCenter, double opt-in", "1.2 s"),
- ("live mutating", 17, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
+ ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
 
 GUARDS = [
