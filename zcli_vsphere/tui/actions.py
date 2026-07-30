@@ -187,9 +187,4 @@ def _destroy_template(row) -> str:
 
 
 def _maintenance(row, enter: bool) -> str:
-    host = row["obj"]
-    if enter:
-        ops.task(host.EnterMaintenanceMode_Task(timeout=0))
-        return "in maintenance mode"
-    ops.task(host.ExitMaintenanceMode_Task(timeout=0))
-    return "left maintenance mode"
+    return ops.maintenance(row["obj"], enter)

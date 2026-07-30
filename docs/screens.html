@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 120 problems the build actually hit — including one where my own safety guard
+      records the 121 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (120)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (121)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -2165,6 +2165,22 @@
           <dt>Why this way</dt><dd class="why">The remaining test-object naming is derived, never configured: one constant, <code>zcli-vsphere-test</code>, that the run prefix, the folder names, the tag names and <code>assert_ours()</code> all come from.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-122">
+        <header>
+          <span class="num">122</span>
+          <div>
+            <h3>The parity rule was only ever checked for types</h3>
+            <p class="area">Parity &middot; <span class="tag t-testing">testing</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>The TUI could put a host into maintenance mode and the CLI could not. Nothing failed, because the parity tests ask whether a <em>type</em> is reachable on both surfaces, never whether what you can do to one is.</dd>
+          <dt>Cause</dt><dd>Verbs cannot be matched by name across the two surfaces: a button says <em>power on</em> and a command says <code>vm on</code>, a button says <em>destroy</em> and a command says <code>vm rm</code>. So no automated comparison existed, and the check was left to whoever remembered.</dd>
+          <dt>Fix</dt><dd><code>host maint enter|exit</code> added, calling the same <code>ops.maintenance</code> the TUI now calls — the TUI drove the task itself, so the two could have drifted even once the command existed. And an explicit <code>ACTION_TO_COMMAND</code> table, written out rather than guessed at: a new TUI action with no entry fails the suite, as does an entry pointing at a command that has been removed.</dd>
+          <dt>Why this way</dt><dd class="why"><strong>Still open, deliberately:</strong> the reverse direction. Seven mutating VM commands have no TUI action — <code>vm clone</code>, <code>move</code>, <code>hw set</code>, <code>net set</code>, <code>props set</code>, <code>tag add</code>, <code>export</code> — and most of the vApp group is CLI-only too. Each needs a form and a confirm, which is a feature to prioritise rather than a gap to close quietly, so it is written down here instead of half-built.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -2176,7 +2192,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">289</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">292</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">8</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

@@ -206,3 +206,79 @@ def test_the_build_book_states_the_real_test_counts():
         assert counted.get(tier) == number, (
             f"the book claims {number} {tier} tests, there are {counted.get(tier)}"
         )
+
+
+# Every TUI action, and the CLI command that does the same thing. Written out rather than
+# guessed at, because the two surfaces name things for different readers: a button says
+# "power on" and a command says `vm on`, and no amount of string matching turns "destroy"
+# into `vm rm`. Maintenance mode was TUI-only for weeks because nothing checked this.
+ACTION_TO_COMMAND = {
+    ("vm", "power on"): "vm on",
+    ("vm", "shutdown guest"): "vm shutdown",
+    ("vm", "restart guest"): "vm restart",
+    ("vm", "power off"): "vm off",
+    ("vm", "reset"): "vm reset",
+    ("vm", "send keys"): "vm keys",
+    ("vm", "screenshot"): "vm screenshot",
+    ("vm", "console links"): "vm console",
+    ("vm", "grow disk"): "vm disk",          # `vm disk grow`, a nested group
+    ("vm", "destroy"): "vm rm",
+    ("tpl", "deploy from this"): "vm deploy",
+    ("tpl", "delete template"): "template unsync",
+    ("h", "enter maintenance"): "host maint",
+    ("h", "exit maintenance"): "host maint",
+    ("h", "services"): "host service",
+    ("va", "power on"): "vapp on",
+    ("va", "shutdown"): "vapp shutdown",
+    ("va", "power off"): "vapp off",
+    ("va", "suspend"): "vapp suspend",
+}
+
+
+def test_every_tui_action_has_a_cli_command():
+    """The parity rule, for verbs rather than types.
+
+    The type-level test says a VM is reachable on both surfaces. It says nothing about
+    whether what you can *do* to one is — which is how the TUI could enter maintenance mode
+    and the CLI could not.
+    """
+    from zcli_vsphere.tui.actions import ACTIONS
+
+    cli = _command_names(cli_app)
+    missing_map, missing_cli = [], []
+    for tag, actions in ACTIONS.items():
+        for action in actions:
+            key = (tag, action.label)
+            if key not in ACTION_TO_COMMAND:
+                missing_map.append(key)
+                continue
+            command = ACTION_TO_COMMAND[key]
+            if command not in cli:
+                missing_cli.append(f"{tag}:{action.label} -> {command}")
+
+    assert not missing_map, f"new TUI actions with no entry in ACTION_TO_COMMAND: {missing_map}"
+    assert not missing_cli, f"TUI actions whose CLI command does not exist: {missing_cli}"
+
+
+def test_the_action_map_does_not_name_commands_that_are_gone():
+    """The other direction: an entry here pointing at a removed command would hide the fact
+    that the action is now TUI-only."""
+    cli = _command_names(cli_app)
+    stale = sorted({c for c in ACTION_TO_COMMAND.values() if c not in cli})
+    assert not stale, f"the map points at commands that no longer exist: {stale}"
+
+
+def test_maintenance_mode_is_one_implementation():
+    """Both surfaces call ops.maintenance. The TUI used to drive the task itself, which is
+    how the two could have drifted even once the command existed."""
+    import inspect
+
+    from zcli_vsphere import ops
+    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.tui import actions
+
+    assert "EnterMaintenanceMode_Task" in inspect.getsource(ops.maintenance)
+    for module in (actions, inv_cmds):
+        source = inspect.getsource(module)
+        assert "ops.maintenance(" in source, module.__name__
+        assert "EnterMaintenanceMode_Task" not in source, f"{module.__name__} drives it itself"

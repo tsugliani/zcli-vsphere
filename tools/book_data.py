@@ -1643,6 +1643,26 @@ ISSUES = [
        "<code>zcli-vsphere-test</code>, that the run prefix, the folder names, the tag names and "
        "<code>assert_ours()</code> all come from.",
    tag="testing"),
+
+ dict(n=122, area="Parity", title="The parity rule was only ever checked for types",
+   symptom="The TUI could put a host into maintenance mode and the CLI could not. Nothing failed, because "
+           "the parity tests ask whether a <em>type</em> is reachable on both surfaces, never whether what "
+           "you can do to one is.",
+   cause="Verbs cannot be matched by name across the two surfaces: a button says <em>power on</em> and a "
+         "command says <code>vm on</code>, a button says <em>destroy</em> and a command says "
+         "<code>vm rm</code>. So no automated comparison existed, and the check was left to whoever "
+         "remembered.",
+   fix="<code>host maint enter|exit</code> added, calling the same <code>ops.maintenance</code> the TUI now "
+       "calls — the TUI drove the task itself, so the two could have drifted even once the command "
+       "existed. And an explicit <code>ACTION_TO_COMMAND</code> table, written out rather than guessed at: "
+       "a new TUI action with no entry fails the suite, as does an entry pointing at a command that has "
+       "been removed.",
+   why="<strong>Still open, deliberately:</strong> the reverse direction. Seven mutating VM commands have "
+       "no TUI action — <code>vm clone</code>, <code>move</code>, <code>hw set</code>, <code>net set</code>, "
+       "<code>props set</code>, <code>tag add</code>, <code>export</code> — and most of the vApp group is "
+       "CLI-only too. Each needs a form and a confirm, which is a feature to prioritise rather than a gap "
+       "to close quietly, so it is written down here instead of half-built.",
+   tag="testing"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -1758,7 +1778,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 289, "no network, no config, no vCenter", "the default run"),
+ ("unit", 292, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 8, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

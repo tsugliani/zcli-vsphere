@@ -811,6 +811,22 @@ def _service_system(host):
     return system
 
 
+def maintenance(host, enter: bool) -> str:
+    """Put a host into maintenance mode, or take it out.
+
+    ``timeout=0`` waits as long as it takes. Entering is not instant and not always
+    possible: vCenter evacuates the running VMs first, which DRS does automatically on a
+    cluster with it enabled and nobody does on one without — there the task simply waits
+    until the host is empty. That is the server's decision to make, and reporting a timeout
+    as a failure would be wrong.
+    """
+    if enter:
+        task(host.EnterMaintenanceMode_Task(timeout=0))
+        return "in maintenance mode"
+    task(host.ExitMaintenanceMode_Task(timeout=0))
+    return "left maintenance mode"
+
+
 def services(host) -> list[Service]:
     """Every service the host knows about, running or not."""
     info = _service_system(host).serviceInfo
