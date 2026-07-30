@@ -9,7 +9,9 @@
 
 allowed = ["cloud"]
 
-# Every object the suite creates is named zclitest-<runid>-*. A fixture asserts
-# that prefix immediately before any destroy, delete, or power-off call, so a test
-# that reaches for something it did not create fails instead of proceeding.
-prefix = "zclitest"
+# Every object the suite creates is named zcli-vsphere-test-<runid>-*, and
+# assert_ours() checks that prefix immediately before any destroy, delete or
+# power-off, so a test reaching for something it did not create fails instead of
+# proceeding. The prefix is defined in tests/conftest_live.py — deliberately in
+# code rather than here, because a guard whose value can be edited from a config
+# file is not a guard.

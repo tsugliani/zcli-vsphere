@@ -548,8 +548,6 @@ class DemoSession:
         morefs = [obj._moId for obj in objs] or list(DEVICES)
         return {m: {"config.hardware.device": DEVICES.get(m, [])} for m in morefs}
 
-        return []
-
     def invalidate(self, tag: str | None = None) -> None:
         return None
 

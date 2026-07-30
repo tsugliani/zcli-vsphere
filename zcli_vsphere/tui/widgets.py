@@ -23,10 +23,6 @@ class HeaderBar(Static):
         self._session = session
         self._right = right
 
-    def set_right(self, text: str) -> None:
-        self._right = text
-        self.refresh()
-
     def render(self) -> Text:
         line = Text()
         line.append(" zcli-vsphere ", style=f"bold {theme.BAR} on {theme.AMBER}")
@@ -87,10 +83,6 @@ class KeyHints(Static):
     def __init__(self, hints: list[tuple[str, str]] | None = None, **kw):
         super().__init__(**kw)
         self._hints = hints or []
-
-    def set_hints(self, hints: list[tuple[str, str]]) -> None:
-        self._hints = hints
-        self.refresh()
 
     def render(self) -> Text:
         line = Text(" ")

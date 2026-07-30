@@ -683,6 +683,7 @@ class DetailScreen(Screen):
         self._host_table_width: int | None = None
         self._host_table_one_line = True
         self._resize_timer = None
+        self._built_for_width: int | None = None
         # Datastore pages collapse their per-VM disk lists; `e` toggles them.
         self._disks_expanded = False
         # ...and their per-host disk groups, on `b`.
@@ -788,6 +789,11 @@ class DetailScreen(Screen):
         is coalesced: dragging across twenty columns costs one rebuild, not twenty.
         """
         self._fit_panes()
+        # The initial layout arrives as a resize too. Rebuilding on it made every page build
+        # twice for one open — and the second build re-reads performance counters, so it is
+        # a round trip nobody asked for and a race for anything reading the page meanwhile.
+        if event.size.width == self._built_for_width:
+            return
         if self._resize_timer is not None:
             self._resize_timer.stop()
         self._resize_timer = self.set_timer(0.2, self._rebuild_after_resize)
@@ -810,6 +816,7 @@ class DetailScreen(Screen):
         query no matter how well batched — and doing that on the UI thread is what made the
         TUI look frozen with no explanation. The pane says what it is doing instead.
         """
+        self._built_for_width = self.app.size.width
         self.query_one("#actionlist", Static).update(self._actions())
         # Textual's own animated indicator, rather than a static glyph pretending to spin.
         self.query_one("#info", Static).loading = True

@@ -1766,27 +1766,34 @@ def test_balance_columns_yield_before_the_bar_does():
     assert "theme.bar_cells(" in source, "and the bar takes what the columns leave"
 
 
-def test_fine_bar_distinguishes_values_a_plain_bar_rounds_together():
+def test_eighth_blocks_distinguish_values_a_plain_bar_rounds_together():
     """Every vSAN disk group on a healthy cluster lands between 16% and 35%.
 
     A whole-cell bar spends most of its width on range nobody is using: at fourteen cells,
-    20% · 22% · 24% · 25% · 27% all rounded to the same three blocks, so the bar said
-    nothing the number beside it had not already said.
+    20% · 22% · 24% · 25% · 27% all round to the same three blocks, so the bar said nothing
+    the number beside it had not already said.
+
+    Tests `bar_text`, which is what every bar in the app now draws with. There used to be a
+    plain-string `fine_bar` beside it with the same arithmetic, kept alive by this test and
+    called by nothing — the partial cell needs a real background colour or it reads as a
+    notch cut into the bar, and that is what `bar_text` adds.
     """
     from zcli_vsphere import theme
 
     band = [18, 20, 22, 24, 25, 27, 29]
     plain = {theme.bar(p, 14) for p in band}
-    fine = {theme.fine_bar(p, 14) for p in band}
+    fine = {theme.bar_text(p, 14, theme.CYAN).plain for p in band}
     assert len(plain) < len(band), "the plain bar collapses this range (that is the bug)"
     assert len(fine) == len(band), "every value in the band must look different"
 
     # Width is exact whatever the fraction, or the columns after it move.
     for pct in (0, 0.4, 33.3, 99.9, 100):
-        assert len(theme.fine_bar(pct, 14)) == 14, pct
+        assert len(theme.bar_text(pct, 14, theme.CYAN).plain) == 14, pct
 
-    assert theme.fine_bar(100, 10) == "█" * 10
-    assert theme.fine_bar(0, 10) == "░" * 10
+    assert theme.bar_text(100, 10, theme.CYAN).plain == "█" * 10
+    # An empty bar is all track, and the track is drawn as spaces on a background colour
+    # rather than as a dotted glyph — that is the whole difference from `bar`.
+    assert theme.bar_text(0, 10, theme.CYAN).plain == " " * 10
 
 
 def test_disk_groups_collapse_by_default():
@@ -2228,12 +2235,23 @@ def test_palette_rows_respond_to_the_mouse():
             await pilot.pause()
             for _ in range(24):
                 await pilot.press("down")
-            await pilot.pause()
-            pane = screen.query_one("#palette-results")
-            top, height = pane.scroll_offset.y, pane.size.height
-            assert top > 0, "the pane must actually be scrolled for this to prove anything"
 
-            line = [ln for ln in sorted(screen._row_at) if top <= ln < top + height][1]
+            # Wait for the layout to settle rather than assuming one pause was enough. Read
+            # under load, `size.height` can still be 0 and the scroll offset unapplied, and
+            # this test then clicked a line computed from a state that no longer held — a
+            # flake that only appeared in a full run, roughly one time in four.
+            pane = screen.query_one("#palette-results")
+            visible: list[int] = []
+            for _ in range(20):
+                await pilot.pause()
+                top, height = pane.scroll_offset.y, pane.size.height
+                visible = [ln for ln in sorted(screen._row_at) if top <= ln < top + height]
+                if top > 0 and len(visible) >= 2:
+                    break
+            assert top > 0, "the pane must actually be scrolled for this to prove anything"
+            assert len(visible) >= 2, "and show at least two clickable rows"
+
+            line = visible[1]
             wanted = screen._row_at[line]
             await pilot.click("#results", offset=Offset(20, line))
             await pilot.pause()
@@ -2700,3 +2718,112 @@ def test_every_surface_filters_by_the_same_rule():
         inspect.getsource(ChildPicker._filter),
     ):
         assert "inventory.matches(" in source or "matches(" in source
+
+
+def test_no_config_key_in_the_live_files_is_unread():
+    """A config key nothing reads is worse than no key: it documents behaviour that does not
+    exist. `folder = "zclitest"` claimed every created object went there, and
+    `teardown_required = true` claimed the suite enforced it — neither was ever read.
+    """
+    import re
+    import tomllib
+    from pathlib import Path
+
+    here = Path(__file__).parent
+    sources = "".join(p.read_text() for p in here.glob("*.py"))
+
+    def leaves(node, path=""):
+        for key, value in node.items():
+            where = f"{path}.{key}" if path else key
+            if isinstance(value, dict):
+                yield from leaves(value, where)
+            else:
+                yield where, key
+
+    # Sections handed to a caller whole rather than key by key: every property under
+    # template.props is passed through as one dict, so its leaves are all in play.
+    wholesale = ("template.props",)
+
+    unread = []
+    for name in ("live.toml", "live-allow.toml"):
+        config = tomllib.loads((here / name).read_text())
+        for where, key in leaves(config):
+            if where.startswith(wholesale):
+                continue
+            # Read as `spec["key"]`, or as `.get("key")` where a default is wanted.
+            quoted = re.escape(key)
+            if re.search(rf'''(\[\s*|\.get\(\s*)["']{quoted}["']''', sources):
+                continue
+            unread.append(f"{name}:{where}")
+    assert not unread, f"nothing reads: {unread}"
+
+
+def test_a_cli_render_cannot_change_what_the_tui_draws():
+    """The usage-bar width is a module-level value on `objects`, because a Column.get takes
+    only a row. So whatever rendered last owns it — and the CLI's table renderer, which sizes
+    bars from the terminal, lives in the same process. A list view must set it from its own
+    geometry before reading a cell, or its bars are whatever the CLI last decided.
+    """
+    import asyncio
+
+    from zcli_vsphere import inventory, objects, render
+    from zcli_vsphere.demo import DemoSession
+
+    async def check():
+        from zcli_vsphere.tui.app import ListScreen, ZcliApp
+
+        session = DemoSession()
+        # A wide CLI table first, which leaves the global at its own width.
+        render.table(objects.TYPES["h"], inventory.rows_for(session, "h"))
+        leaked = objects.bar_cells()
+
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            app.push_screen(ListScreen("h"))
+            for _ in range(8):
+                await pilot.pause()
+            return leaked, objects.bar_cells()
+
+    leaked, in_tui = asyncio.run(check())
+    assert leaked > 20, "the CLI table should have widened the global (that is the hazard)"
+    assert in_tui < leaked, "the list view must reset it from its own column widths"
+
+
+def test_opening_a_page_builds_it_once():
+    """The initial layout arrives as a resize event, so the debounced resize rebuild fired on
+    every open: two builds per page, the second re-reading performance counters."""
+    import asyncio
+
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def check():
+        from zcli_vsphere.tui.app import ZcliApp
+
+        app = ZcliApp(DemoSession())
+        row = inventory.rows_for(app.session, "h")[0]
+        builds = []
+        original = DetailScreen.render_all
+
+        def counting(self):
+            builds.append(1)
+            return original(self)
+
+        DetailScreen.render_all = counting
+        try:
+            async with app.run_test(size=(100, 30)) as pilot:
+                await pilot.pause()
+                app.push_screen(DetailScreen(row))
+                for _ in range(8):
+                    await pilot.pause()
+                # Past the 0.2 s debounce, so a stray rebuild would have landed.
+                await asyncio.sleep(0.4)
+                for _ in range(4):
+                    await pilot.pause()
+                return len(builds)
+        finally:
+            DetailScreen.render_all = original
+
+    assert asyncio.run(check()) == 1, "one open, one build"

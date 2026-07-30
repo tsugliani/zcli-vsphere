@@ -201,14 +201,6 @@ def usage_cell(used: float, total: float) -> str:
     return f"{theme.bar(pct, _bar_cells)} {pct:>3.0f}%"
 
 
-def _host_name(row: dict, session) -> str:
-    host = row.get("runtime.host")
-    if host is None:
-        return theme.DASH
-    # Short name: the FQDN is in the detail pane, and a column of FQDNs is unreadable.
-    return session.path(host._moId).rsplit("/", 1)[-1].split(".")[0] if session else theme.DASH
-
-
 # ── Virtual machine ──────────────────────────────────────────────────────────
 
 VM_PROPS = (

@@ -1,4 +1,4 @@
-"""Mutating operations on VMs: power, snapshots, devices, hardware.
+"""Mutating operations on VMs: power, devices, hardware.
 
 Everything here funnels through :func:`task` so progress, failure and the fault message
 are reported the same way regardless of which operation ran.
@@ -136,14 +136,6 @@ def reset(vm) -> str:
         raise UsageError(f"{vm.name} is not powered on")
     task(vm.ResetVM_Task())
     return "reset"
-
-
-def suspend(vm) -> str:
-    if vm.runtime.powerState != POWER_ON:
-        raise UsageError(f"{vm.name} is not powered on")
-    task(vm.SuspendVM_Task())
-    return "suspended"
-
 
 def wait_for_ip(vm, *, timeout: int = 300) -> str | None:
     deadline = time.monotonic() + timeout
@@ -623,17 +615,6 @@ def destroy(vm) -> str:
         task(vm.PowerOffVM_Task())
     task(vm.Destroy_Task())
     return "destroyed"
-
-
-def mark_as_template(vm) -> str:
-    if vm.runtime.powerState != POWER_OFF:
-        raise UsageError(
-            f"{vm.name} must be powered off before it can become a template",
-            hint=f"zcli-vsphere vm shutdown {vm.name}",
-        )
-    vm.MarkAsTemplate()
-    return "marked as template"
-
 
 # ── tasks and events ─────────────────────────────────────────────────────────
 

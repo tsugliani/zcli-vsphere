@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 117 problems the build actually hit — including one where my own safety guard
+      records the 120 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (117)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (120)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -879,7 +879,7 @@
           </div>
         </header>
         <dl>
-          <dt>Symptom</dt><dd>The live test created a standard portgroup and immediately failed to resolve it: <em>no object named zclitest-…-std</em>.</dd>
+          <dt>Symptom</dt><dd>The live test created a standard portgroup and immediately failed to resolve it — <em>no object named</em> the run-prefixed name it had just used.</dd>
           <dt>Cause</dt><dd><code>HostNetworkSystem.AddPortGroup</code> changes the host's own configuration. vCenter picks it up as a <code>vim.Network</code> object shortly afterwards — but not synchronously. Invalidating my cache did not help, because the object genuinely was not there yet.</dd>
           <dt>Fix</dt><dd>Added <code>inventory.await_object()</code>, which retries the resolve for up to 30 s, and used it for objects that were just created on a host.</dd>
           <dt>Why this way</dt><dd class="why">The first instinct was to blame the cache and add another invalidation. Distinguishing 'my cache is stale' from 'vCenter does not know yet' is the difference between a fix and a flaky test.</dd>
@@ -911,7 +911,7 @@
           </div>
         </header>
         <dl>
-          <dt>Symptom</dt><dd><code>vapp order set …</code> → <em>Error: No such command 'zclitest-vapp'</em>.</dd>
+          <dt>Symptom</dt><dd><code>vapp order set …</code> → <em>Error: No such command</em>, naming the vApp the positional argument had swallowed.</dd>
           <dt>Cause</dt><dd>A Typer group with a positional argument on its callback is ambiguous with its own subcommands: Click reads the name as a subcommand.</dd>
           <dt>Fix</dt><dd>Two flat commands, <code>vapp order</code> and <code>vapp order-set</code>. A documented deviation from the spec's <code>vapp order set</code>.</dd>
           <dt>Why this way</dt><dd class="why">The alternative was fighting the parser for a cosmetic win. Recorded as a deviation rather than quietly shipped.</dd>
@@ -2117,6 +2117,54 @@
           <dt>Why this way</dt><dd class="why">Its NICs carry mixed MACs rather than sequential ones. A column of <code>00:50:56:00:00:01</code>, <code>:02</code>, <code>:03</code> reads as a fixture, and the screenshots in this book are meant to look like a vCenter. Workloads also report a <code>zpod.lab</code> guest domain that appears in no VM name, which is what makes a hostname-only match demonstrable at all.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-119">
+        <header>
+          <span class="num">119</span>
+          <div>
+            <h3>What an audit for leftovers actually found</h3>
+            <p class="area">Audit &middot; <span class="tag t-testing">testing</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked to remove anything that no longer made sense, rather than leave two known leftovers alone. The sweep found sixteen — twelve dead symbols, a command removed from one surface and left on the other, and three config keys documenting behaviour that never existed.</dd>
+          <dt>Cause</dt><dd>Every one is the residue of a change that stopped one step short. A helper superseded but not deleted; a feature pulled from the TUI and not the CLI; a config key whose consumer was rewritten around it.</dd>
+          <dt>Fix</dt><dd>Removed: <code>render.summary_for</code>, <code>ops.mark_as_template</code> (the importer calls <code>MarkAsTemplate</code> directly), <code>ops.suspend</code>, <code>errors.PrivilegeError</code> (never raised), <code>objects._host_name</code>, <code>widgets.set_right</code> and <code>set_hints</code>, <code>theme.BG</code>, <code>theme.OUTLINE</code>, <code>ovf.NS</code>, <code>vsphere.ROOTS</code>, <code>related.flat</code>, and an unreachable <code>return</code> left in the demo session. <code>theme.fine_bar</code> went too — same arithmetic as <code>bar_text</code>, called by nothing, and kept alive by a test, which now covers the implementation the app really uses.</dd>
+          <dt>Why this way</dt><dd class="why"><code>vm suspend</code> was the interesting one: removed from the TUI as never used in practice, still on the CLI. The parity tests compare <em>types</em>, not verbs, so nothing noticed for weeks. There is now a test asserting it is absent from both — and <code>vapp suspend</code> stays, because suspending a vApp is an ordered operation over its members and nobody asked for that.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-120">
+        <header>
+          <span class="num">120</span>
+          <div>
+            <h3>Two bugs the audit found that were mine, from this week</h3>
+            <p class="area">Audit &middot; <span class="tag t-correctness">correctness</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Two tests flaked in full runs, roughly one in four, and never in isolation.</dd>
+          <dt>Cause</dt><dd>Both were shared state I had introduced. The usage-bar width is a module-level value on <code>objects</code>, because a <code>Column.get</code> takes only a row — so whatever rendered last owned it, and the CLI's table renderer, which sizes bars from the terminal, runs in the same process as the TUI in a test session. Separately, the initial layout arrives as a resize event, so the debounced resize rebuild fired on every page open: two builds per page, the second re-reading performance counters.</dd>
+          <dt>Fix</dt><dd>A list view now sets the bar width from its own column widths before reading a cell, and a resize only rebuilds when the width actually changed since the last build. Both pinned by tests that assert the behaviour rather than the timing: render a wide CLI table, then check the TUI resets it; count builds across one open.</dd>
+          <dt>Why this way</dt><dd class="why">The flakes were the symptom, not the bug. A page building twice is a wasted round trip on every open in production, where no test is watching — and in six consecutive full runs after the fix, nothing flaked.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-121">
+        <header>
+          <span class="num">121</span>
+          <div>
+            <h3>Config that documents behaviour it does not have</h3>
+            <p class="area">Testing &middot; <span class="tag t-testing">testing</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><code>tests/live.toml</code> said <em>every object the suite creates goes in this folder</em> and <em>the suite refuses to run if it would exceed these</em>. Neither key was read by anything.</dd>
+          <dt>Cause</dt><dd>Both statements were true when written and stopped being true when the code around them changed. A config file is documentation that looks executable, which is exactly why it goes stale silently.</dd>
+          <dt>Fix</dt><dd>Eleven unread keys deleted, including <code>prefix</code> from the allow-list — a guard whose value can be edited from a config file is not a guard, so it lives in code. What survives as prose is stated as prose. A test now cross-checks every key in both files against what the tests actually read, and it caught the eleven when they briefly reappeared.</dd>
+          <dt>Why this way</dt><dd class="why">The remaining test-object naming is derived, never configured: one constant, <code>zcli-vsphere-test</code>, that the run prefix, the folder names, the tag names and <code>assert_ours()</code> all come from.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -2128,7 +2176,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">280</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">288</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">8</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">17</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

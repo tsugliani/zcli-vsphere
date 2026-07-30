@@ -21,7 +21,7 @@ from rich.table import Table
 from rich.text import Text
 
 from . import theme
-from .objects import TYPES, ObjectType
+from .objects import ObjectType
 
 _console: Console | None = None
 
@@ -273,10 +273,3 @@ def print_error(exc, *, verbose: bool = False) -> None:
         out.print(Text(pad + "fix: ", style="muted") + Text(exc.hint, style="head"))
     out.print(Text(f"{pad}exit {exc.exit_code}", style="muted"))
     out.print()
-
-
-def summary_for(tag: str, rows: list[dict], total: int | None = None, extra: str = "") -> str:
-    spec = TYPES[tag]
-    noun = spec.label.lower() + ("s" if len(rows) != 1 else "")
-    shown = f"{len(rows)} of {total} {noun}" if total and total != len(rows) else f"{len(rows)} {noun}"
-    return f"{shown} · {extra}" if extra else shown

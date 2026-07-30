@@ -28,7 +28,6 @@ from .log import mod
 log = mod("ovf")
 
 OVF_NS = "http://schemas.dmtf.org/ovf/envelope/1"
-NS = {"ovf": OVF_NS}
 
 # 2 MB covers every descriptor seen in practice; a bigger window just wastes transfer.
 PROBE_BYTES = 2 * 1024 * 1024

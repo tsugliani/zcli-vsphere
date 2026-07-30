@@ -1,4 +1,4 @@
-"""Mutating VM commands: power, snapshots, network, disk, hardware, lifecycle.
+"""Mutating VM commands: power, network, disk, hardware, lifecycle.
 
 Every command that can act on several objects goes through :func:`_targets`, so a name, a
 path, a moref, a glob and ``--filter`` all behave identically everywhere — and every
@@ -154,7 +154,6 @@ def register(vm_app: typer.Typer) -> None:
     vm_app.command("on")(_power("power on", ops.power_on, destructive=False))
     vm_app.command("shutdown")(_power("shutdown", ops.shutdown, destructive=False))
     vm_app.command("restart")(_power("restart", ops.restart, destructive=False))
-    vm_app.command("suspend")(_power("suspend", ops.suspend, destructive=False))
     vm_app.command("off")(
         _power("power off", ops.power_off, destructive=True,
                warning="pulls the cord, the guest is not asked to shut down")

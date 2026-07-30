@@ -17,7 +17,7 @@ from textual.message import Message
 from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Input, Static, Tree
 
-from .. import inventory, theme
+from .. import inventory, objects, theme
 from ..objects import (
     HIERARCHIES,
     HIERARCHY_LABELS,
@@ -195,6 +195,13 @@ class ListScreen(Screen):
     def reload(self) -> None:
         table = self.query_one("#rows", DataTable)
         table.clear()
+        # A usage bar's width is a module-level value on `objects`, because a Column.get
+        # takes only a row. Whatever rendered last therefore owns it — including the CLI's
+        # own table renderer, which sizes bars from the terminal and lives in this same
+        # process — so this view sets it from its own column widths before reading a cell.
+        bars = [c.width - objects.USAGE_SUFFIX for c in self.spec.columns if c.grow]
+        if bars:
+            objects.set_bar_cells(min(bars))
         rows = inventory.rows_for(self.app.session, self.tag)
         total = len(rows)
         if self.filter_text:

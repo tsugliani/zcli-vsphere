@@ -435,8 +435,8 @@ ISSUES = [
    tag="ux"),
 
  dict(n=19, area="vSphere", title="A host portgroup is not instantly visible to vCenter",
-   symptom="The live test created a standard portgroup and immediately failed to resolve it: "
-           "<em>no object named zclitest-…-std</em>.",
+   symptom="The live test created a standard portgroup and immediately failed to resolve it — "
+           "<em>no object named</em> the run-prefixed name it had just used.",
    cause="<code>HostNetworkSystem.AddPortGroup</code> changes the host's own configuration. vCenter picks it "
          "up as a <code>vim.Network</code> object shortly afterwards — but not synchronously. Invalidating "
          "my cache did not help, because the object genuinely was not there yet.",
@@ -457,7 +457,8 @@ ISSUES = [
    tag="caught-by-test"),
 
  dict(n=18, area="Click", title="<code>vapp order NAME</code> and <code>vapp order set</code> cannot coexist",
-   symptom="<code>vapp order set …</code> → <em>Error: No such command 'zclitest-vapp'</em>.",
+   symptom="<code>vapp order set …</code> → <em>Error: No such command</em>, naming the vApp the "
+           "positional argument had swallowed.",
    cause="A Typer group with a positional argument on its callback is ambiguous with its own subcommands: "
          "Click reads the name as a subcommand.",
    fix="Two flat commands, <code>vapp order</code> and <code>vapp order-set</code>. A documented deviation "
@@ -1587,6 +1588,61 @@ ISSUES = [
        "<code>zpod.lab</code> guest domain that appears in no VM name, which is what makes a "
        "hostname-only match demonstrable at all.",
    tag="testing"),
+
+ dict(n=119, area="Audit", title="What an audit for leftovers actually found",
+   symptom="Asked to remove anything that no longer made sense, rather than leave two known "
+           "leftovers alone. The sweep found sixteen — twelve dead symbols, a command removed from one "
+           "surface and left on the other, and three config keys documenting behaviour that never "
+           "existed.",
+   cause="Every one is the residue of a change that stopped one step short. A helper superseded but not "
+         "deleted; a feature pulled from the TUI and not the CLI; a config key whose consumer was "
+         "rewritten around it.",
+   fix="Removed: <code>render.summary_for</code>, <code>ops.mark_as_template</code> (the importer calls "
+       "<code>MarkAsTemplate</code> directly), <code>ops.suspend</code>, <code>errors.PrivilegeError</code> "
+       "(never raised), <code>objects._host_name</code>, <code>widgets.set_right</code> and "
+       "<code>set_hints</code>, <code>theme.BG</code>, <code>theme.OUTLINE</code>, <code>ovf.NS</code>, "
+       "<code>vsphere.ROOTS</code>, <code>related.flat</code>, and an unreachable "
+       "<code>return</code> left in the demo session. <code>theme.fine_bar</code> went too — same "
+       "arithmetic as <code>bar_text</code>, called by nothing, and kept alive by a test, which now "
+       "covers the implementation the app really uses.",
+   why="<code>vm suspend</code> was the interesting one: removed from the TUI as never used in practice, "
+       "still on the CLI. The parity tests compare <em>types</em>, not verbs, so nothing noticed for "
+       "weeks. There is now a test asserting it is absent from both — and <code>vapp suspend</code> stays, "
+       "because suspending a vApp is an ordered operation over its members and nobody asked for that.",
+   tag="testing"),
+
+ dict(n=120, area="Audit", title="Two bugs the audit found that were mine, from this week",
+   symptom="Two tests flaked in full runs, roughly one in four, and never in isolation.",
+   cause="Both were shared state I had introduced. The usage-bar width is a module-level value on "
+         "<code>objects</code>, because a <code>Column.get</code> takes only a row — so whatever rendered "
+         "last owned it, and the CLI's table renderer, which sizes bars from the terminal, runs in the "
+         "same process as the TUI in a test session. Separately, the initial layout arrives as a resize "
+         "event, so the debounced resize rebuild fired on every page open: two builds per page, the "
+         "second re-reading performance counters.",
+   fix="A list view now sets the bar width from its own column widths before reading a cell, and a "
+       "resize only rebuilds when the width actually changed since the last build. Both pinned by tests "
+       "that assert the behaviour rather than the timing: render a wide CLI table, then check the TUI "
+       "resets it; count builds across one open.",
+   why="The flakes were the symptom, not the bug. A page building twice is a wasted round trip on every "
+       "open in production, where no test is watching — and in six consecutive full runs after the fix, "
+       "nothing flaked.",
+   tag="correctness"),
+
+ dict(n=121, area="Testing", title="Config that documents behaviour it does not have",
+   symptom="<code>tests/live.toml</code> said <em>every object the suite creates goes in this folder</em> "
+           "and <em>the suite refuses to run if it would exceed these</em>. Neither key was read by "
+           "anything.",
+   cause="Both statements were true when written and stopped being true when the code around them "
+         "changed. A config file is documentation that looks executable, which is exactly why it goes "
+         "stale silently.",
+   fix="Eleven unread keys deleted, including <code>prefix</code> from the allow-list — a guard whose "
+       "value can be edited from a config file is not a guard, so it lives in code. What survives as "
+       "prose is stated as prose. A test now cross-checks every key in both files against what the tests "
+       "actually read, and it caught the eleven when they briefly reappeared.",
+   why="The remaining test-object naming is derived, never configured: one constant, "
+       "<code>zcli-vsphere-test</code>, that the run prefix, the folder names, the tag names and "
+       "<code>assert_ours()</code> all come from.",
+   tag="testing"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -1702,7 +1758,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 280, "no network, no config, no vCenter", "the default run"),
+ ("unit", 288, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 8, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 17, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

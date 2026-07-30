@@ -9,10 +9,11 @@
 [env]
 # Name of the registered environment. Must ALSO appear in live-allow.toml —
 # double opt-in, see tests/live-allow.toml.
+# Host, user and TLS mode come from the registered environment itself, not from
+# here: vcsa.cloud.zpod.io as administrator@cloud.zpod.io, TLS unverified because
+# the lab is nested and self-signed. Repeating them as keys nothing reads would be
+# a second copy free to drift from the one that is actually used.
 name = "cloud"
-host = "vcsa.cloud.zpod.io"
-user = "administrator@cloud.zpod.io"
-insecure = true                      # self-signed, nested lab
 
 # Observed 2026-07-28: VMware vCenter Server 8.0.3 build-25413364, API 8.0.3.0
 expect_api_version = "8.0.3.0"
@@ -20,15 +21,15 @@ expect_api_version = "8.0.3.0"
 [target]
 datacenter = "Datacenter"            # yes, literally named that
 cluster    = "Cluster"               # 3 hosts, DRS on, HA on
-pool       = "Resources"
 hosts      = ["esxi11.cloud.zpod.io", "esxi12.cloud.zpod.io", "esxi13.cloud.zpod.io"]
 
 # Only one datastore exists: NFS, 1006.9 GB total / 852.8 GB free.
 # zbox-13.6 is 0.94 GB compressed, 50 GB thin-provisioned — plenty of room.
 datastore  = "NFS-01"
 
-# Every object the suite creates goes in this folder; removed at teardown.
-folder     = "zclitest"
+# Folders are not named here: every object the suite creates, folders included, is
+# named `zcli-vsphere-test-<runid>-*` by tests/conftest_live.py, which is what the
+# destroy guard matches on. A fixed name here could not be guarded.
 
 [network]
 # The distributed portgroup. Note it is named "VM Network" here even though it is
@@ -37,10 +38,8 @@ dvportgroup = "VM Network"
 
 # There is NO standard portgroup in this environment, so the std <-> dvpg backing
 # branch cannot be tested against an existing one. The mutating suite creates its
-# own on a host's vSwitch0 via HostNetworkSystem.AddPortGroup and removes it at
-# teardown. Set create_std_portgroup = false if you would rather provide one.
-create_std_portgroup = true
-std_portgroup_host   = "esxi11.cloud.zpod.io"
+# own via HostNetworkSystem.AddPortGroup on the switch below, using the first host
+# in `target.hosts`, and removes it at teardown.
 std_portgroup_switch = "vSwitch0"
 
 [template]
@@ -50,11 +49,9 @@ std_portgroup_switch = "vSwitch0"
 name = "zbox-13.6"
 url  = "https://cloud.tsugliani.fr/ova/zbox-13.6.ova"
 
+# Asserted against the fetched descriptor by tests/test_ovf.py.
 product = "zBox Appliance"
-vendor  = "Timo Sugliani"
-version = "13.6"
 disk_gb = 50
-networks = ["VM Network"]
 
 # All 8 properties are userConfigurable with EMPTY defaults, so the catalog
 # supplies every value. Asserted verbatim by tests/test_ovf.py.
@@ -73,7 +70,7 @@ properties = [
 # The lab is 10.60.60.0/26 (usable .1–.62), so .60 is near the top of the range
 # and clear of the existing appliances at .10 (vcsa) .20 (nsx) .40 (vcd).
 [template.props]
-"guestinfo.hostname"  = "zclitest"
+"guestinfo.hostname"  = "zcli-vsphere-test"
 "guestinfo.ipaddress" = "10.60.60.60"
 "guestinfo.netprefix" = "26"
 "guestinfo.gateway"   = "10.60.60.1"
@@ -83,13 +80,11 @@ properties = [
 # Only one address is free-form here, so a multi-VM deploy test (--count) must
 # vary it: zbox-{n} → 10.60.60.{58+n} keeps every address inside the /26.
 
-[tags]
-# Created and removed by the suite if permissions allow.
-category = "zclitest-category"
-tag      = "zclitest-tag"
+# Tag categories and tags are not named here either — the tag test creates them
+# under the run prefix, for the same reason as the folders above.
 
 [limits]
-# Guard rails. The suite refuses to run if it would exceed these.
-max_created_vms   = 4
+# Checked before the transfer tests run, so the suite skips rather than fill the
+# datastore. Teardown needs no flag: it runs from a session finalizer and from
+# atexit, so Ctrl+C still cleans up.
 max_transfer_gb   = 4
-teardown_required = true

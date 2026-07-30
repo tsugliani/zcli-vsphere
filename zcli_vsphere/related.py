@@ -211,7 +211,3 @@ def related(session, row: dict) -> list[tuple[str, list[dict]]]:
         if rows:
             groups.append((group_tag, rows))
     return groups
-
-
-def flat(groups: list[tuple[str, list[dict]]]) -> list[dict]:
-    return [row for _tag, rows in groups for row in rows]

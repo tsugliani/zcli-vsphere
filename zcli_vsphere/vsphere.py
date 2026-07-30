@@ -27,8 +27,6 @@ log = mod("vsphere")
 
 # Folders vSphere creates under every datacenter. Their names are the first segment of
 # every inventory path, and they are exactly the explorer's four hierarchies.
-ROOTS = ("vm", "host", "datastore", "network")
-
 
 def moid(obj) -> str:
     """``vm-1042``. Stable for the life of the object and what scripts should store."""

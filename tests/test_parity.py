@@ -88,3 +88,39 @@ def test_core_commands_exist():
     }
     missing = expected - cli
     assert not missing, f"missing commands: {sorted(missing)}"
+
+
+def test_removed_actions_are_gone_from_both_surfaces():
+    """A capability removed from one surface must not survive on the other.
+
+    `vm suspend` was removed from the TUI as never used in practice, and stayed on the CLI
+    for weeks — the parity tests compare *types*, not verbs, so nothing noticed. This is the
+    narrow version of the missing check: whatever we decided not to offer, we do not offer.
+
+    `vapp suspend` is deliberately still here. Suspending a vApp is an ordered operation over
+    its members, it exists on both surfaces, and nobody asked for its removal.
+    """
+    from zcli_vsphere.tui.actions import ACTIONS
+
+    cli = _command_names(cli_app)
+    labels = {tag: {action.label for action in actions} for tag, actions in ACTIONS.items()}
+
+    assert "suspend" not in labels.get("vm", set()), "suspend was removed from VM actions"
+    assert "vm suspend" not in cli, "so it must not survive on the CLI either"
+
+    assert "suspend" in labels.get("va", set()), "the vApp-level operation is intentional"
+    assert "vapp suspend" in cli, "and present on both surfaces"
+
+
+def test_no_cli_group_advertises_a_feature_that_was_removed():
+    """`snap` was removed wholesale. A group left registered with no commands, or a docstring
+    still promising snapshots, is how a removed feature keeps looking present."""
+    import typer.main
+
+    click_app = typer.main.get_command(cli_app)
+    assert "snap" not in click_app.commands, "the snapshot group was removed"
+
+    for name, group in click_app.commands.items():
+        subcommands = getattr(group, "commands", None)
+        if subcommands is not None:
+            assert subcommands, f"{name} is registered with no commands"

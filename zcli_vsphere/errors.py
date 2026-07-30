@@ -43,12 +43,6 @@ class TlsFailed(ZcliError):
     exit_code = 3
     label = "tls"
 
-
-class PrivilegeError(ZcliError):
-    exit_code = 3
-    label = "privilege"
-
-
 class NotFound(ZcliError):
     exit_code = 4
     label = "not found"

@@ -12,7 +12,7 @@ from rich.box import Box
 from rich.theme import Theme
 
 # ── Palette ──────────────────────────────────────────────────────────────────
-BG = "#171C24"
+
 BAR = "#10141B"
 LINE = "#2B333F"
 INK = "#CED6E0"
@@ -74,17 +74,6 @@ SPINNER = "⠿"
 # ── Boxes ────────────────────────────────────────────────────────────────────
 # Rich's SQUARE box draws a full grid; the documented look is a plain outline with a
 # left-aligned title, so heavy internal dividers are stripped out.
-OUTLINE = Box(
-    "┌─┬┐\n"
-    "│ ││\n"
-    "├─┼┤\n"
-    "│ ││\n"
-    "├─┼┤\n"
-    "├─┼┤\n"
-    "│ ││\n"
-    "└─┴┘\n"
-)
-
 ROUNDED_OUTLINE = Box(
     "╭─┬╮\n"
     "│ ││\n"
@@ -238,25 +227,6 @@ def usage_style(pct: float) -> str:
 # healthy cluster lands between 16% and 35%, which at ten cells is two or three blocks
 # for all of them.
 EIGHTHS = "▏▎▍▌▋▊▉"
-
-
-def fine_bar(pct: float, width: int = 14) -> str:
-    """A bar with eight times the resolution of a whole-cell one.
-
-    The partial block is the point: 22% and 27% differ by less than a cell at any width a
-    table can afford, and rounding them to the same picture makes the bar decorative.
-    """
-    pct = max(0.0, min(100.0, float(pct)))
-    exact = pct / 100 * width
-    whole = int(exact)
-    eighths = int(round((exact - whole) * 8))
-    if eighths == 8:
-        whole, eighths = whole + 1, 0
-    out = BAR_FULL * whole
-    if eighths:
-        out += EIGHTHS[eighths - 1]
-    return out + BAR_EMPTY * max(0, width - len(out))
-
 
 def bar_text(pct: float, width: int, colour: str, track: str = LINE):
     """A bar drawn with a solid track instead of a dotted one.
