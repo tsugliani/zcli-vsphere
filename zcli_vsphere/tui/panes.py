@@ -1,0 +1,336 @@
+"""Two whole-vCenter views: every triggered alarm, and what is happening right now.
+
+Both answer a question the per-object screens cannot: *is anything wrong anywhere*, and
+*what is the vCenter actually doing*. The task pane does not poll: vCenter pushes it every
+change as it happens.
+"""
+
+from __future__ import annotations
+
+from rich.text import Text
+from textual import work
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Vertical
+from textual.screen import Screen
+from textual.widgets import DataTable, Static
+
+from .. import metrics, theme
+from .widgets import HeaderBar, KeyHints
+
+SEVERITY_COLOUR = {
+    "critical": theme.RED,
+    "warning": theme.AMBER,
+    "ok": theme.GREEN,
+    "unknown": theme.BLUE,
+}
+
+TASK_COLOUR = {
+    "success": theme.GREEN,
+    "error": theme.RED,
+    "running": theme.CYAN,
+    "queued": theme.MUTED,
+}
+
+
+def severity_text(severity: str, acknowledged: bool = False) -> Text:
+    """Critical red, warning yellow, info blue — the same rule as everywhere else.
+
+    An acknowledged alarm is marked and dimmed rather than given its own column: "someone
+    is on it" is a property of the whole row, and the column it used to occupy was pushing
+    the table past the width of a standard terminal.
+    """
+    colour = SEVERITY_COLOUR.get(severity, theme.BLUE)
+    if acknowledged:
+        return Text(f"{theme.OK}{severity:<9}", style=theme.MUTED)
+    return Text(f" {severity:<9}", style=f"bold {colour}")
+
+
+def short_user(name: str) -> str:
+    """``CLOUD.ZPOD.IO\\Administrator`` -> ``Administrator``.
+
+    The operator knows which domain they are logged into; the column is narrow and the
+    part that distinguishes one actor from another is on the right.
+    """
+    return name.rsplit("\\", 1)[-1].rsplit("@", 1)[0]
+
+
+def progress_bar(percent: float, width: int = 12) -> Text:
+    """A bar that stays legible at 0% and 100%.
+
+    Deliberately not the usage gradient: a task at 90% is nearly *done*, which is good news,
+    whereas a datastore at 90% is nearly full. Same number, opposite meaning.
+    """
+    percent = max(0.0, min(100.0, float(percent)))
+    filled = round(percent / 100 * width)
+    bar = Text()
+    bar.append(theme.BAR_FULL * filled, style=theme.GREEN if percent == 100 else theme.CYAN)
+    bar.append(theme.BAR_EMPTY * (width - filled), style=theme.LINE)
+    # Formatted, not just padded: a transfer reports 27.808992192, not 27.
+    bar.append(f" {percent:>3.0f}%", style=theme.MUTED)
+    return bar
+
+
+class AlarmScreen(Screen):
+    """``8`` — every triggered alarm on the vCenter, worst first."""
+
+    BINDINGS = [
+        Binding("r", "reload", "refresh", show=False),
+        Binding("escape,q", "leave", "back", show=False),
+        Binding("a", "toggle_acked", "acknowledged", show=False),
+    ]
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.show_acked = True
+        self._alarms: list[metrics.Alarm] = []
+
+    def compose(self) -> ComposeResult:
+        yield HeaderBar(self.app.session, id="header")
+        with Vertical(id="body"):
+            pane = Vertical(classes="pane", id="alarmpane")
+            pane.border_title = "Alarms"
+            with pane:
+                yield DataTable(id="alarms", cursor_type="row", zebra_stripes=False)
+            yield Static(id="alarmsummary")
+        yield KeyHints(
+            [("r", "refresh"), ("a", "hide acknowledged"), ("esc/q", "back"), ("9", "tasks")],
+            id="hints",
+        )
+
+    def on_mount(self) -> None:
+        table = self.query_one("#alarms", DataTable)
+        # Sized to fit a 100-column terminal, the width every screenshot and the docs use.
+        for header, width in (
+            ("SEVERITY", 10), ("ALARM", 29), ("OBJECT", 21), ("TYPE", 12), ("SINCE", 12),
+        ):
+            table.add_column(Text(header, style=theme.MUTED), width=width)
+        self.reload()
+
+    @work(thread=True, exclusive=True, group="alarms")
+    def _fetch(self) -> None:
+        alarms = metrics.all_alarms(self.app.session)
+        self.app.call_from_thread(self._paint, alarms)
+
+    def reload(self) -> None:
+        self.query_one("#alarms", DataTable).loading = True
+        self._fetch()
+
+    def action_reload(self) -> None:
+        self.reload()
+
+    def action_toggle_acked(self) -> None:
+        self.show_acked = not self.show_acked
+        self._paint(self._alarms)
+
+    def _paint(self, alarms: list[metrics.Alarm]) -> None:
+        self._alarms = alarms
+        table = self.query_one("#alarms", DataTable)
+        table.loading = False
+        table.clear()
+
+        shown = [a for a in alarms if self.show_acked or not a.acknowledged]
+        for alarm in shown:
+            ink = theme.MUTED if alarm.acknowledged else theme.INK
+            table.add_row(
+                severity_text(alarm.severity, alarm.acknowledged),
+                Text(alarm.name[:28], style=ink),
+                Text(alarm.entity[:20], style=ink),
+                Text(alarm.entity_type[:11], style=theme.MUTED),
+                Text(f"{alarm.time:%m-%d %H:%M}" if alarm.time else theme.DASH,
+                     style=theme.MUTED),
+            )
+
+        counts = {level: sum(1 for a in alarms if a.severity == level)
+                  for level in ("critical", "warning", "unknown")}
+        summary = Text("  ")
+        if not alarms:
+            # An empty alarm list is good news and should read like it.
+            summary.append(f"{theme.OK} nothing is alarming on this vCenter", style=theme.GREEN)
+        else:
+            for level in ("critical", "warning", "unknown"):
+                if counts[level]:
+                    summary.append(f"{counts[level]} {level}   ",
+                                   style=SEVERITY_COLOUR[level])
+            acked = sum(1 for a in alarms if a.acknowledged)
+            if acked:
+                summary.append(
+                    f"· {acked} {theme.OK} acknowledged"
+                    + ("" if self.show_acked else " (hidden)"),
+                    style=theme.MUTED,
+                )
+        self.query_one("#alarmsummary", Static).update(summary)
+
+    def action_leave(self) -> None:
+        from .app import ExplorerScreen
+
+        self.app.switch_screen(ExplorerScreen())
+
+
+class TaskScreen(Screen):
+    """``9`` — what the vCenter is doing, pushed as it happens.
+
+    Updates arrive through ``WaitForUpdatesEx`` rather than a timer. Polling was both
+    wasteful and lossy: a snapshot on the test vCenter went queued → running → 0% → 100% →
+    success in 0.6 s, so a two-second poll saw it appear and finish and none of the middle.
+    """
+
+    BINDINGS = [
+        Binding("r", "reload", "refresh", show=False),
+        Binding("escape,q", "leave", "back", show=False),
+        Binding("p", "toggle_live", "pause", show=False),
+    ]
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.live = True
+        self._watcher: metrics.TaskWatcher | None = None
+        self._closing = False
+        self.pushed = True
+
+    def compose(self) -> ComposeResult:
+        yield HeaderBar(self.app.session, id="header")
+        with Vertical(id="body"):
+            pane = Vertical(classes="pane", id="taskpane")
+            pane.border_title = "Recent tasks"
+            with pane:
+                yield DataTable(id="tasks", cursor_type="row", zebra_stripes=False)
+            yield Static(id="tasksummary")
+        yield KeyHints(
+            [("p", "pause"), ("r", "refresh"), ("esc/q", "back"), ("8", "alarms")],
+            id="hints",
+        )
+
+    def on_mount(self) -> None:
+        table = self.query_one("#tasks", DataTable)
+        for header, width in (
+            ("", 3), ("TASK", 18), ("OBJECT", 15), ("PROGRESS", 17), ("STATE", 9),
+            ("USER", 14), ("STARTED", 10),
+        ):
+            table.add_column(Text(header, style=theme.MUTED), width=width)
+        # One immediate read so the pane is populated before the first push arrives,
+        # then the watcher takes over.
+        table.loading = True
+        self._fetch()
+        if self.app.session.supports_updates:
+            self._watch()
+        else:
+            self._poll()
+
+    def on_unmount(self) -> None:
+        # CancelWaitForUpdates unblocks the waiting thread immediately; without it the
+        # worker sits on the socket until its timeout expires.
+        self._closing = True
+        if self._watcher is not None:
+            self._watcher.stop()
+            self._watcher = None
+
+    @work(thread=True, exclusive=True, group="tasks")
+    def _fetch(self) -> None:
+        tasks = metrics.recent_tasks(self.app.session)
+        self.app.call_from_thread(self._paint, tasks)
+
+    @work(thread=True, exclusive=True, group="taskwatch")
+    def _watch(self) -> None:
+        """Block on the server until something changes, forever, off the UI thread."""
+        watcher = metrics.TaskWatcher(self.app.session)
+        try:
+            watcher.start()
+        except Exception as exc:  # noqa: BLE001 - fall back rather than lose the pane
+            self.app.call_from_thread(self._degrade, str(exc))
+            return
+
+        # Leaving the screen while start() was still running would otherwise let this
+        # assignment resurrect a watcher nobody will ever stop.
+        if self._closing:
+            watcher.stop()
+            return
+
+        self._watcher = watcher
+        while self._watcher is watcher and not self._closing:
+            tasks = watcher.wait()
+            if tasks is None:
+                continue
+            if self.live:
+                self.app.call_from_thread(self._paint, tasks)
+
+    def _degrade(self, why: str) -> None:
+        """A watcher that failed at runtime is worth saying out loud; then fall back."""
+        self.notify(f"pushed updates unavailable ({why[:60]}) — polling every 2s",
+                    severity="warning")
+        self._poll()
+
+    def _poll(self) -> None:
+        self.pushed = False
+        self.set_interval(2.0, lambda: self._fetch() if self.live else None)
+        self._paint_summary(None)
+
+    def reload(self) -> None:
+        self._fetch()
+
+    def action_reload(self) -> None:
+        self._fetch()
+
+    def action_toggle_live(self) -> None:
+        self.live = not self.live
+        self._paint_summary(None)
+
+    def _paint(self, tasks: list[metrics.RunningTask]) -> None:
+        table = self.query_one("#tasks", DataTable)
+        table.loading = False
+        # Preserve the cursor: this repaints on every pushed change and a jumping
+        # selection would make the pane unusable.
+        cursor = table.cursor_row
+        table.clear()
+
+        for task in tasks:
+            glyph, colour = {
+                "success": (theme.OK, theme.GREEN),
+                "error": (theme.FAIL, theme.RED),
+                "running": (theme.SPINNER, theme.CYAN),
+            }.get(task.state, ("·", theme.MUTED))
+
+            when = task.started or task.queued
+            table.add_row(
+                Text(f" {glyph}", style=colour),
+                Text(task.name[:17], style=theme.INK),
+                Text(task.target[:14], style=theme.INK),
+                progress_bar(task.progress) if task.state in ("running", "queued")
+                else Text(task.error[:17] if task.error else "", style=theme.RED),
+                Text(task.state, style=TASK_COLOUR.get(task.state, theme.MUTED)),
+                Text(short_user(task.user)[:13], style=theme.MUTED),
+                Text(f"{when:%H:%M:%S}" if when else "", style=theme.MUTED),
+            )
+
+        if 0 <= cursor < len(tasks):
+            table.move_cursor(row=cursor)
+        self._paint_summary(tasks)
+
+    def _paint_summary(self, tasks: list[metrics.RunningTask] | None) -> None:
+        if tasks is None:
+            tasks = []
+        running = sum(1 for t in tasks if t.state == "running")
+        failed = sum(1 for t in tasks if t.state == "error")
+
+        summary = Text("  ")
+        if not tasks:
+            summary.append("no recent tasks on this vCenter", style=theme.MUTED)
+        else:
+            summary.append(f"{len(tasks)} recent", style=theme.MUTED)
+            if running:
+                summary.append(f" · {running} running", style=theme.CYAN)
+            if failed:
+                summary.append(f" · {failed} failed", style=theme.RED)
+        if not self.live:
+            state, colour = "paused", theme.ORANGE
+        elif self.pushed:
+            state, colour = "live — pushed by vCenter as it happens", theme.GREEN
+        else:
+            state, colour = "live — polling every 2s", theme.AMBER
+        summary.append(f"   ·   {state}", style=colour)
+        self.query_one("#tasksummary", Static).update(summary)
+
+    def action_leave(self) -> None:
+        from .app import ExplorerScreen
+
+        self.app.switch_screen(ExplorerScreen())

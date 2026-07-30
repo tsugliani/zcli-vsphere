@@ -1,0 +1,688 @@
+"""Read-only inventory commands. One implementation, parameterised by object type."""
+
+from __future__ import annotations
+
+import typer
+from rich.padding import Padding
+from rich.table import Table
+from rich.text import Text
+
+from .. import inventory, render, theme
+from ..objects import TYPES, human_bytes
+
+vm_app = typer.Typer(no_args_is_help=True)
+host_app = typer.Typer(no_args_is_help=True)
+cluster_app = typer.Typer(no_args_is_help=True)
+net_app = typer.Typer(no_args_is_help=True)
+ds_app = typer.Typer(no_args_is_help=True)
+vapp_app = typer.Typer(no_args_is_help=True)
+
+
+def _list_for(spec_tag: str):
+    """Build a `list` command for one type. Every list view shares these flags, which is
+    the point of the descriptor table — there is nothing type-specific to write."""
+
+    def command(
+        ctx: typer.Context,
+        pattern: str = typer.Argument(None, help="Inventory path or glob to scope to."),
+        filter_: list[str] = typer.Option(None, "--filter", help="Substring match, repeatable."),
+        tag: list[str] = typer.Option(None, "--tag", help="category:tag, ANDed, repeatable."),
+        sort: str = typer.Option(None, "--sort", help="Column to sort by."),
+        limit: int = typer.Option(0, "--limit"),
+        show: list[str] = typer.Option(None, "--show", help="Extra columns, e.g. tags."),
+    ) -> None:
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        spec = TYPES[spec_tag]
+
+        rows = inventory.rows_for(session, spec_tag)
+        total = len(rows)
+
+        if pattern:
+            wanted = {r["moref"] for r in inventory.resolve(session, pattern, spec_tag, many=True)}
+            rows = [r for r in rows if r["moref"] in wanted]
+        for needle in filter_ or []:
+            low = needle.strip().lower()
+            rows = [r for r in rows if inventory.matches(session, r, low)]
+        if tag:
+            # One batched association fetch serves every tag filter, so this costs a
+            # single extra REST call no matter how large the inventory is.
+            from .. import rest
+
+            client = rest.client_for(session)
+            wanted = [client.find_tag(label) for label in tag]
+            attached = client.attached_map([r["moref"] for r in rows])
+            rows = [
+                r for r in rows
+                if all(t.id in attached.get(r["moref"], []) for t in wanted)
+            ]
+
+        if show and "tags" in show or tag:
+            from .. import rest
+
+            client = rest.client_for(session)
+            attached = client.attached_map([r["moref"] for r in rows])
+            known = client.tags()
+            for row in rows:
+                labels = [known[i].label for i in attached.get(row["moref"], []) if i in known]
+                row["_tags"] = " ".join(sorted(labels))
+
+        if sort:
+            index = {c.header.lower(): c for c in spec.columns}
+            column = index.get(sort.lower())
+            if column is None:
+                from ..errors import UsageError
+
+                raise UsageError(
+                    f"unknown sort column: {sort}",
+                    hint="columns: " + ", ".join(c.header.lower() for c in spec.columns),
+                )
+            rows = sorted(rows, key=column.get)
+        if limit:
+            rows = rows[:limit]
+
+        render.print_list(
+            spec,
+            rows,
+            long=state.long,
+            moref=state.moref,
+            as_json=state.as_json,
+            tags="_tags" in (rows[0] if rows else {}),
+            summary=_summary(spec_tag, rows, total, filter_, pattern, tag),
+        )
+
+    return command
+
+
+def _summary(spec_tag: str, rows, total: int, filters, pattern, tags=None) -> str:
+    spec = TYPES[spec_tag]
+    counted = total if len(rows) != total else len(rows)
+    noun = spec.label.lower() + ("s" if counted != 1 else "")
+    text = f"{len(rows)} of {total} {noun}" if len(rows) != total else f"{len(rows)} {noun}"
+    scope = []
+    if pattern:
+        scope.append(pattern)
+    if filters:
+        scope.append("filter: " + ", ".join(filters))
+    if tags:
+        scope.append("tags ANDed: " + ", ".join(tags))
+    return text + (" · " + " · ".join(scope) if scope else "")
+
+
+vm_app.command("list")(_list_for("vm"))
+host_app.command("list")(_list_for("h"))
+cluster_app.command("list")(_list_for("cl"))
+net_app.command("list")(_list_for("pg"))
+ds_app.command("list")(_list_for("ds"))
+vapp_app.command("list")(_list_for("va"))
+vm_app.command("templates")(_list_for("tpl"))
+
+
+# ── info ─────────────────────────────────────────────────────────────────────
+
+
+def _identity(session, row: dict) -> list[tuple[str, Text]]:
+    """Both identifiers, always. A power user pastes a moref into a REST call or a
+    support ticket, so it is never hidden behind a flag."""
+    return [
+        render.kv("path", row.get("path", "")),
+        render.kv("moref", row.get("moref", "")),
+    ]
+
+
+@vm_app.command("info")
+def vm_info(ctx: typer.Context, ref: str) -> None:
+    """Everything about one VM, in fixed sections."""
+    from . import state_of
+
+    state = state_of(ctx)
+    session = state.session()
+    row = inventory.resolve_one(session, ref, "vm")
+    spec = TYPES["vm"]
+
+    if state.as_json:
+        payload = render.json_row(spec, row)
+        payload["uuid"] = row.get("config.uuid")
+        payload["instanceUuid"] = row.get("config.instanceUuid")
+        payload["annotation"] = row.get("config.annotation")
+        render.print_json(payload)
+        return
+
+    glyph, style = theme.power_glyph(row.get("runtime.powerState", ""))
+    state_text = {
+        "poweredOn": "powered on",
+        "poweredOff": "powered off",
+        "suspended": "suspended",
+    }.get(row.get("runtime.powerState", ""), "unknown")
+    host = row.get("runtime.host")
+    host_name = session.path(host._moId).rsplit("/", 1)[-1] if host else theme.DASH
+
+    out = render.console()
+    subtitle = Text(f"{glyph} {state_text}", style=style)
+    subtitle.append(f"        {row.get('path', '')}", style="muted")
+    out.print()
+    out.print(Padding(render.panel(row.get("name", "?"), subtitle), (0, 0, 0, 2)))
+
+    cpu = row.get("config.hardware.numCPU", 0)
+    cores = row.get("config.hardware.numCoresPerSocket", 1)
+    memory_mb = row.get("config.hardware.memoryMB", 0)
+    cpu_used = row.get("summary.quickStats.overallCpuUsage", 0)
+    mem_used = row.get("summary.quickStats.guestMemoryUsage", 0)
+
+    tools = row.get("guest.toolsRunningStatus", "")
+    tools_text = Text(
+        "running" if tools == "guestToolsRunning" else "not running",
+        style="ok" if tools == "guestToolsRunning" else "muted",
+    )
+    if row.get("guest.toolsVersion"):
+        tools_text.append(f" · {row['guest.toolsVersion']}", style="muted")
+
+    render.sections(
+        [
+            (
+                "IDENTITY",
+                [
+                    render.kv("guest os", row.get("config.guestFullName", theme.DASH)),
+                    render.kv("hostname", row.get("guest.hostName", theme.DASH)),
+                    ("tools", tools_text),
+                    render.kv(
+                        "firmware",
+                        f"{row.get('config.firmware', '?')} · hardware {row.get('config.version', '?')}",
+                    ),
+                    render.kv("annotation", (row.get("config.annotation") or "").split("\n")[0]),
+                ],
+            ),
+            (
+                "PLACEMENT",
+                [
+                    render.kv("host", host_name),
+                    render.kv("folder", row.get("path", "").rsplit("/", 1)[0]),
+                ],
+            ),
+            (
+                "RESOURCES",
+                [
+                    (
+                        "cpu",
+                        Text(f"{cpu} vCPU · {cores} core/socket".ljust(26))
+                        + Text(theme.bar(_pct(cpu_used, cpu * 2000)), style="ok")
+                        + Text(f"  {_pct(cpu_used, cpu * 2000):>3.0f}%  {cpu_used} MHz", style="muted"),
+                    ),
+                    (
+                        "memory",
+                        Text(f"{memory_mb / 1024:.0f} GB".ljust(26))
+                        + Text(theme.bar(_pct(mem_used, memory_mb)), style="ok")
+                        + Text(f"  {_pct(mem_used, memory_mb):>3.0f}%  {mem_used} MB active", style="muted"),
+                    ),
+                    render.kv(
+                        "hot-add",
+                        f"cpu {'enabled' if row.get('config.cpuHotAddEnabled') else 'disabled'}"
+                        f" · memory {'enabled' if row.get('config.memoryHotAddEnabled') else 'disabled'}",
+                    ),
+                ],
+            ),
+            (
+                "NETWORK",
+                [render.kv("ip", row.get("guest.ipAddress", theme.DASH))],
+            ),
+            ("STORAGE", _vm_storage_rows(session, row)),
+            ("GUEST FILESYSTEMS", _vm_mount_rows(session, row)),
+            ("IDS", _identity(session, row) + [render.kv("uuid", row.get("config.uuid", theme.DASH))]),
+        ]
+    )
+
+
+def _pct(used, total) -> float:
+    return (used / total * 100) if total else 0.0
+
+
+def _info_for(tag: str, blocks):
+    def command(ctx: typer.Context, ref: str) -> None:
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        row = inventory.resolve_one(session, ref, tag)
+        spec = TYPES[tag]
+        if state.as_json:
+            render.print_json(render.json_row(spec, row))
+            return
+        out = render.console()
+        out.print()
+        out.print(Padding(render.panel(row.get("name", "?"), row.get("path", "")), (0, 0, 0, 2)))
+        render.sections(blocks(row, session) + [("IDS", _identity(session, row))])
+
+    return command
+
+
+def _host_blocks(row: dict, session):
+    hardware = (
+        f"{row.get('summary.hardware.vendor', '?')} {row.get('summary.hardware.model', '?')}"
+    )
+    cores = row.get("summary.hardware.numCpuCores", 0)
+    packages = row.get("summary.hardware.numCpuPkgs", 0)
+    return [
+        (
+            "STATE",
+            [
+                render.kv(
+                    "connection",
+                    row.get("runtime.connectionState", "?"),
+                    style="ok" if row.get("runtime.connectionState") == "connected" else "crit",
+                ),
+                render.kv(
+                    "maintenance",
+                    "yes" if row.get("runtime.inMaintenanceMode") else "no",
+                    style="warn" if row.get("runtime.inMaintenanceMode") else "muted",
+                ),
+                render.kv(
+                    "version",
+                    f"ESXi {row.get('config.product.version', '?')} build {row.get('config.product.build', '?')}",
+                ),
+            ],
+        ),
+        (
+            "HARDWARE",
+            [
+                render.kv("model", hardware),
+                render.kv("cpu", f"{packages} × {row.get('summary.hardware.cpuModel', '?')}"),
+                render.kv("cores", f"{cores} cores @ {row.get('summary.hardware.cpuMhz', 0)} MHz"),
+                render.kv("memory", human_bytes(row.get("summary.hardware.memorySize"))),
+            ],
+        ),
+        (
+            "LOAD",
+            [
+                render.kv("vms", str(len(row.get("vm") or []))),
+                render.kv("datastores", str(len(row.get("datastore") or []))),
+                render.kv("networks", str(len(row.get("network") or []))),
+            ],
+        ),
+    ]
+
+
+def _ds_blocks(row: dict, session):
+    capacity = row.get("summary.capacity", 0)
+    free = row.get("summary.freeSpace", 0)
+    pct = ((capacity - free) / capacity * 100) if capacity else 0
+    return [
+        (
+            "CAPACITY",
+            [
+                render.kv("type", row.get("summary.type", "?")),
+                render.kv("capacity", human_bytes(capacity)),
+                render.kv("free", human_bytes(free), style="ok"),
+                (
+                    "used",
+                    Text(theme.bar(pct), style=theme.usage_style(pct))
+                    + Text(f"  {pct:.0f}%", style="muted"),
+                ),
+                render.kv("uncommitted", human_bytes(row.get("summary.uncommitted"))),
+            ],
+        ),
+        (
+            "ATTACHED",
+            [
+                render.kv("vms", str(len(row.get("vm") or []))),
+                render.kv("hosts", str(len(row.get("host") or []))),
+                render.kv(
+                    "accessible",
+                    "yes" if row.get("summary.accessible") else "no",
+                    style="ok" if row.get("summary.accessible") else "crit",
+                ),
+            ],
+        ),
+    ]
+
+
+def _net_blocks(row: dict, session):
+    return [
+        (
+            "NETWORK",
+            [
+                render.kv("type", row.get("_kind", "std")),
+                render.kv("vlan", row.get("_vlan", theme.DASH)),
+                render.kv("switch", row.get("_switch", theme.DASH)),
+                render.kv("ports", row.get("_ports", theme.DASH)),
+            ],
+        ),
+        (
+            "ATTACHED",
+            [
+                render.kv("vms", str(len(row.get("vm") or []))),
+                render.kv("hosts", str(len(row.get("host") or []))),
+            ],
+        ),
+    ]
+
+
+def _cluster_blocks(row: dict, session):
+    return [
+        (
+            "CAPACITY",
+            [
+                render.kv("hosts", str(row.get("summary.numHosts", 0))),
+                render.kv("cpu", f"{row.get('summary.totalCpu', 0) / 1000:.0f} GHz"),
+                render.kv("memory", human_bytes(row.get("summary.totalMemory"))),
+            ],
+        ),
+        (
+            "SERVICES",
+            [
+                render.kv(
+                    "drs",
+                    str(row.get("configuration.drsConfig.defaultVmBehavior", "off"))
+                    if row.get("configuration.drsConfig.enabled")
+                    else "off",
+                ),
+                render.kv("ha", "on" if row.get("configuration.dasConfig.enabled") else "off"),
+                render.kv("evc", row.get("summary.currentEVCModeKey") or theme.DASH),
+            ],
+        ),
+    ]
+
+
+def _vapp_blocks(row: dict, session):
+    entities = row.get("vAppConfig.entityConfig") or []
+    order = sorted(entities, key=lambda e: (e.startOrder or 0))
+    rows = [
+        (
+            "" if i else "order",
+            Text(f"{e.startOrder or 0}  ")
+            + Text(session.path(e.key._moId).rsplit("/", 1)[-1], style="ink")
+            + Text(f"   start {e.startAction or '-'} · stop {e.stopAction or '-'}", style="muted"),
+        )
+        for i, e in enumerate(order)
+    ]
+    return [
+        ("MEMBERS", [render.kv("vms", str(len(row.get("vm") or [])))] + rows),
+        (
+            "PROPERTIES",
+            [render.kv("count", str(len(row.get("vAppConfig.property") or [])))],
+        ),
+    ]
+
+
+host_app.command("info")(_info_for("h", _host_blocks))
+ds_app.command("info")(_info_for("ds", _ds_blocks))
+net_app.command("info")(_info_for("pg", _net_blocks))
+cluster_app.command("info")(_info_for("cl", _cluster_blocks))
+vapp_app.command("info")(_info_for("va", _vapp_blocks))
+
+
+# ── ls / find ────────────────────────────────────────────────────────────────
+
+
+def ls_cmd(
+    ctx: typer.Context,
+    path: str = typer.Argument("/", help="Inventory path to list."),
+) -> None:
+    """Walk one level of the inventory path tree."""
+    from . import state_of
+
+    state = state_of(ctx)
+    session = state.session()
+    rows = inventory.ls(session, path)
+
+    if state.as_json:
+        render.print_json(
+            [
+                {"tag": r["tag"], "name": r.get("name"), "path": r["path"], "moref": r["moref"]}
+                for r in rows
+            ]
+        )
+        return
+
+    out = render.console()
+    out.print()
+    for row in rows:
+        line = Text("  ")
+        if state.moref:
+            line.append(f"{row['moref']:<14}", style="muted")
+        line.append(f"{row['tag']:<5}", style="head")
+        line.append(row["path"] if not state.long else row.get("name", ""))
+        if row["tag"] in ("f", "dc") and row.get("childEntity") is not None:
+            line.append(f"   {len(row['childEntity'])} children", style="muted")
+        elif row.get("runtime.powerState"):
+            glyph, style = theme.power_glyph(row["runtime.powerState"])
+            line.append("   ")
+            line.append(f"{glyph} {'on' if row['runtime.powerState'] == 'poweredOn' else 'off'}",
+                        style=style)
+        out.print(line)
+    noun = "entry" if len(rows) == 1 else "entries"
+    out.print(Padding(Text(f"{len(rows)} {noun}", style="muted"), (1, 0, 1, 2)))
+
+
+def related_cmd(
+    ctx: typer.Context,
+    ref: str = typer.Argument(..., help="Name, inventory path or moref."),
+    type_: str = typer.Option(None, "--type", help="Type tag, when a name is ambiguous."),
+) -> None:
+    """Objects reachable from one object, grouped by type.
+
+    The CLI half of the TUI's `v`: from a VM, the host running it, the datastores its disks
+    sit on and the portgroups its NICs are in; from a vApp, its members. Answers the question
+    a support call actually asks — "what else is involved here" — without a walk through the
+    inventory.
+    """
+    from .. import related
+    from . import state_of
+
+    state = state_of(ctx)
+    session = state.session()
+    row = inventory.resolve_one(session, ref, type_)
+    groups = related.related(session, row)
+
+    if state.as_json:
+        render.print_json({
+            "object": {"tag": row["tag"], "name": row.get("name"), "moref": row["moref"],
+                       "path": row["path"]},
+            "related": [
+                {"tag": tag, "name": r.get("name"), "moref": r["moref"], "path": r["path"]}
+                for tag, rows in groups for r in rows
+            ],
+        })
+        return
+
+    out = render.console()
+    out.print()
+    if not groups:
+        out.print(Padding(Text("nothing related to this object", style="muted"), (0, 0, 1, 2)))
+        return
+    for tag, rows in groups:
+        spec = TYPES.get(tag)
+        head = Text("  ")
+        head.append(f"{spec.plural if spec else tag.upper()}", style="head")
+        head.append(f"   {len(rows)}", style="muted")
+        out.print(head)
+        for related_row in rows:
+            line = Text("    ")
+            line.append(f"{tag:<5}", style="muted")
+            line.append(f"{related_row.get('name', ''):<32.31}")
+            line.append(related_row["path"], style="muted")
+            out.print(line)
+    total = sum(len(rows) for _tag, rows in groups)
+    out.print(Padding(Text(f"{total} related to {row.get('name', '?')}", style="muted"),
+                      (1, 0, 1, 2)))
+
+
+def find_cmd(
+    ctx: typer.Context,
+    pattern: str = typer.Argument("", help="Substring to search for."),
+    type_: str = typer.Option(None, "--type", help="Restrict to one type tag."),
+) -> None:
+    """Search every object type, grouped by type."""
+    from . import state_of
+
+    state = state_of(ctx)
+    session = state.session()
+    tags = (type_,) if type_ else None
+    grouped = inventory.search(session, pattern, tags)
+
+    if state.as_json:
+        render.print_json(
+            [
+                {"tag": t, "name": r.get("name"), "path": r["path"], "moref": r["moref"]}
+                for t, rows in grouped.items()
+                for r in rows
+            ]
+        )
+        return
+
+    out = render.console()
+    out.print()
+    total = 0
+    for tag, rows in grouped.items():
+        total += len(rows)
+        for row in rows:
+            line = Text("  ")
+            line.append(f"{tag:<5}", style="head")
+            # Truncate one cell shorter than the field is wide, so a full-length name
+            # keeps a gutter instead of touching the power glyph beside it.
+            line.append(f"{row.get('name', ''):<28.27}")
+            if row.get("runtime.powerState"):
+                glyph, style = theme.power_glyph(row["runtime.powerState"])
+                line.append(f"{glyph} ", style=style)
+            line.append(row["path"], style="muted")
+            out.print(line)
+    out.print(
+        Padding(
+            Text(f"{total} matches in {len(grouped)} groups", style="muted"), (1, 0, 1, 2)
+        )
+    )
+
+
+# ── host services ────────────────────────────────────────────────────────────
+#
+# Mirrors ``govc host.service <op> KEY``, driven through ``ServiceSystem`` rather than a
+# shell on the host.
+
+service_app = typer.Typer(no_args_is_help=True)
+host_app.add_typer(service_app, name="service", help="Host services (SSH, shell, ntpd).")
+
+
+@service_app.command("list")
+def service_list(ctx: typer.Context, ref: str) -> None:
+    """List a host's services, with whether each comes back by itself after a reboot."""
+    from .. import ops
+    from . import state_of
+
+    state = state_of(ctx)
+    host = inventory.resolve_one(state.session(), ref, "h")["obj"]
+    rows = sorted(ops.services(host), key=lambda s: s.key.lower())
+
+    if state.as_json:
+        render.print_json([
+            {"key": s.key, "label": s.label, "running": s.running,
+             "policy": s.policy, "enabled": s.enabled, "required": s.required}
+            for s in rows
+        ])
+        return
+
+    table = Table(box=None, pad_edge=False, show_edge=False)
+    for column in ("KEY", "LABEL", "STATE", "POLICY"):
+        table.add_column(Text(column, style="muted"))
+    for svc in rows:
+        table.add_row(
+            Text(svc.key, style="bold" if svc.key == ops.SSH_SERVICE else ""),
+            Text(svc.label[:36], style="muted"),
+            Text("running" if svc.running else "stopped",
+                 style="ok" if svc.running else "muted"),
+            Text(f"{svc.policy}", style="ok" if svc.enabled else "muted"),
+        )
+    out = render.console()
+    out.print()
+    out.print(Padding(table, (0, 0, 1, 2)))
+
+
+def _service_op(run, doc: str):
+    def command(
+        ctx: typer.Context,
+        ref: str = typer.Argument(..., help="Host name, path or moref."),
+        service: str = typer.Argument(None, help="Service key, e.g. TSM-SSH. Defaults to SSH."),
+    ) -> None:
+        from .. import ops
+        from . import state_of
+
+        state = state_of(ctx)
+        host = inventory.resolve_one(state.session(), ref, "h")["obj"]
+        message = run(ops, host, service)
+        if state.as_json:
+            render.print_json({"host": host.name, "result": message})
+            return
+        render.console().print(
+            Padding(Text(f"{theme.OK} {message}", style="ok"), (1, 0, 1, 2))
+        )
+
+    command.__doc__ = doc
+    return command
+
+
+service_app.command("start")(_service_op(
+    lambda ops, host, svc: ops.service_start(host, svc), "Start a service now."))
+service_app.command("stop")(_service_op(
+    lambda ops, host, svc: ops.service_stop(host, svc), "Stop a service now."))
+service_app.command("restart")(_service_op(
+    lambda ops, host, svc: ops.service_restart(host, svc),
+    "Restart a service, starting it if it was stopped."))
+service_app.command("enable")(_service_op(
+    lambda ops, host, svc: ops.service_set_policy(host, "on", svc),
+    "Make the service start with the host (policy on)."))
+service_app.command("disable")(_service_op(
+    lambda ops, host, svc: ops.service_set_policy(host, "off", svc),
+    "Stop the service starting with the host (policy off)."))
+
+
+def _vm_storage_rows(session, row) -> list:
+    """The same three named quantities the TUI shows, for the same reason.
+
+    "Committed" alone invites the reading that a 50 GB VM is using 102 GB of disk by
+    mistake, when it is the replica count its storage policy asks for.
+    """
+    from .. import storage as storage_info
+
+    obj = row.get("obj")
+    if obj is None:
+        return [render.kv("committed", human_bytes(row.get("summary.storage.committed")))]
+
+    try:
+        info = storage_info.vm_storage(session, obj)
+    except Exception:  # noqa: BLE001
+        return [render.kv("committed", human_bytes(row.get("summary.storage.committed")))]
+
+    rows = [
+        render.kv("configured", human_bytes(info.configured)),
+        render.kv("on datastore", human_bytes(info.committed)
+                  + (f"   {info.factor:.2f}×" if info.factor > 1.05 else "")),
+    ]
+    if info.uncommitted:
+        rows.append(render.kv("thin headroom", human_bytes(info.uncommitted)))
+    if info.policy:
+        rows.append(render.kv("policy", info.policy.summary()))
+    return rows
+
+
+def _vm_mount_rows(session, row) -> list:
+    """Guest filesystem usage — the one storage percentage that is real."""
+    from .. import storage as storage_info
+
+    obj = row.get("obj")
+    if obj is None:
+        return []
+    try:
+        info = storage_info.vm_storage(session, obj)
+    except Exception:  # noqa: BLE001
+        return []
+    if not info.mounts:
+        return [] if not info.tools_running else [render.kv("", "no filesystems reported")]
+
+    return [
+        render.kv(
+            mount.path,
+            f"{theme.bar(mount.pct)} {mount.pct:>3.0f}%   "
+            f"{human_bytes(mount.used)} used of {human_bytes(mount.capacity)}",
+        )
+        for mount in sorted(info.mounts, key=lambda m: m.path)
+    ]

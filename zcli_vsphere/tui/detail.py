@@ -1,0 +1,2398 @@
+"""The full view of one object: everything known about it, and everything you can do to it.
+
+Reached with <kbd>Enter</kbd> from the explorer or any list. Two panes — information on the
+left, actions on the right — because the question "what is this?" and the question "what
+can I do about it?" are usually asked together.
+
+Actions come from :mod:`zcli_vsphere.tui.actions`, so this screen never knows what a VM or
+a host specifically supports.
+"""
+
+from __future__ import annotations
+
+from pyVmomi import vim
+from rich.text import Text
+from textual import events, work
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.screen import ModalScreen, Screen
+from textual.widgets import Input, Static
+
+from .. import hostinfo, inventory, metrics, ops, theme
+from ..objects import TYPES, human_bytes
+from . import actions as action_table
+from .widgets import HeaderBar, IdLine, KeyHints, key_hint, type_marker
+
+GB = 1024**3
+
+# Terminal width below which the action pane goes compact. An 80-column terminal gave the
+# information pane 38 cells, which is not enough for a table with a label column; the
+# actions are a keyed list and lose far less by narrowing. The cut sits under 100 because
+# everything fits in the 56 cells a standard terminal leaves, so that layout is unchanged.
+NARROW_TERMINAL = 90
+COMPACT_ACTIONS = 24
+
+# Fallback only: #actionpane's width from style.tcss, plus both pane borders and the info
+# pane's scrollbar. The first version of this number was one cell short at every terminal
+# size — arithmetic about someone else's layout is always worth about that much — and it
+# was corrected against the measurement, so the estimate and the widget now agree.
+_PANE_OVERHEAD = 44
+
+
+def info_width(screen_width: int) -> int:
+    """Estimated content width of the information pane, from the terminal width.
+
+    Used only before the first layout, when the widget has no size yet. Prefer
+    :meth:`DetailScreen.content_width`, which asks the widget.
+    """
+    overhead = _PANE_OVERHEAD - (40 - COMPACT_ACTIONS) if screen_width < NARROW_TERMINAL \
+        else _PANE_OVERHEAD
+    return max(30, screen_width - overhead)
+
+
+# Column widths for the per-host cluster table: bar, percentage, and for memory the
+# absolute GB alongside it.
+# What sits beside a bar in a section row and cannot be given to it: the label column, the
+# section indent, the percentage, and the figures that follow. Two shapes cover every row
+# on these pages — one with trailing figures, one without.
+# "  62%  " between a bar and the figures that follow it, and the three cells the section
+# renderer puts in front of a full-width row.
+PCT_CELL = 7
+SECTION_INDENT = 3
+
+# The label column _sections gives a row that has one: its floor of fourteen plus the two
+# cells of gutter. Sections whose labels run longer measure their own; the utilisation
+# blocks that use this one do not.
+LABEL = 16
+
+# A row of label · bar · percentage and nothing after it. Both earlier guesses at this
+# number were a cell or two short, which is how the bar ended up one cell over the pane.
+BARE_RESERVE = SECTION_INDENT + LABEL + len(" 100%")
+
+# Everything in a per-host cell that is not the bar: the percentage and its gutter, plus
+# the "123G" a memory cell carries. Column width is one of these plus the bar.
+CPU_FIGURES = 6
+MEM_FIGURES = 11
+NET_COL = 9
+
+
+# A blank label means "full width, this row does its own alignment" — the topology diagram
+# and the attached-VM lists rely on it. A label of one space is the other case: a value
+# continued onto another line, which should sit under the value column above it.
+CONTINUED = " "
+
+
+def _pct(part: float, whole: float) -> float:
+    return 0.0 if not whole else max(0.0, min(100.0, part / whole * 100))
+
+
+def _rate(kbps: float) -> str:
+    """Throughput in the unit that shows it. A busy-enough guest doing 10 KB/s reads as
+    ``0.01 MB/s``, which is indistinguishable from idle at a glance."""
+    if kbps >= 1024:
+        return f"{kbps / 1024:.2f} MB/s"
+    return f"{kbps:.0f} KB/s"
+
+
+def _bar_cell(pct: float, suffix: str = "", bar_width: int = 6, pad: int = 0) -> Text:
+    """A bar and its percentage as a fixed-width table cell, with no label of its own.
+
+    Used where a column header names the metric, so repeating it on every row would be
+    thirteen wasted cells per host and one more thing between the eye and the numbers.
+    """
+    out = Text()
+    # Three digits is all a percentage needs, and the cell it saves becomes the gutter
+    # between this column and the next.
+    out.append(f"{theme.bar(pct, bar_width)}{pct:>3.0f}%", style=theme.gradient(pct))
+    if suffix:
+        out.append(f" {suffix:>4}", style=theme.MUTED)
+    if pad:
+        out.append(" " * max(1, pad - out.cell_len))
+    return out
+
+
+def _gauge(label: str, pct: float, suffix: str = "", width: int = 6) -> Text:
+    """One labelled bar, coloured by the shared usage gradient.
+
+    Three of these sit side by side on a host row, so it is deliberately narrow: the
+    comparison being made is between hosts down the column, not between metrics across it.
+    """
+    out = Text(f"{label} ", style=theme.MUTED)
+    out.append(f"{theme.bar(pct, width)}{pct:>4.0f}%", style=theme.gradient(pct))
+    if suffix:
+        out.append(f" {suffix:>4}", style=theme.MUTED)
+    out.append("  ")
+    return out
+
+
+def _pnic_line(nic) -> Text:
+    out = Text()
+    out.append(f"{nic.mac:<19}", style=theme.MAC)
+    out.append(f"{nic.speed:<7}", style=theme.state_colour("up" if nic.speed_mb else "down"))
+    out.append(f"{nic.driver:<12}", style=theme.MUTED)
+    if nic.uplink_for:
+        out.append(f"uplink for {nic.uplink_for}", style=theme.INK)
+    else:
+        out.append("unused", style=theme.MUTED)
+    return out
+
+
+def _vmk_line(vmk) -> Text:
+    out = Text()
+    out.append(f"{vmk.address:<16}", style=theme.IP)
+    out.append(f"{vmk.portgroup:<18}", style=theme.INK)
+    out.append(f"mtu {vmk.mtu:<6}", style=theme.MUTED)
+    for index, service in enumerate(vmk.services):
+        if index:
+            out.append(" ", style=theme.MUTED)
+        # Each service in its own colour: a glance at a host says which port carries what.
+        out.append(f" {service} ", style=f"bold {theme.BAR} on {theme.service_colour(service)}")
+    if vmk.dhcp:
+        out.append("  dhcp", style=theme.MUTED)
+    return out
+
+
+def _hba_line(hba) -> Text:
+    out = Text()
+    out.append(f"{hba.model:<42}", style=theme.INK)
+    out.append(hba.status, style=theme.state_colour(hba.status))
+    return out
+
+
+def _lun_line(lun) -> Text:
+    out = Text()
+    out.append(f"{lun.gb:>7.0f} GB  ", style=theme.INK)
+    kind = "SSD" if lun.ssd else "HDD" if lun.ssd is False else "—"
+    out.append(f"{kind:<5}", style=theme.CYAN if lun.ssd else theme.MUTED)
+    # No truncation: these names are the thing you paste into a support ticket, and the
+    # pane scrolls horizontally if it must.
+    out.append(lun.display, style=theme.INK)
+    return out
+
+
+class PromptScreen(ModalScreen[str]):
+    """A one-line prompt for actions that need a value."""
+
+    BINDINGS = [Binding("escape", "cancel", "cancel", show=False)]
+
+    def __init__(self, question: str, initial: str = ""):
+        super().__init__()
+        self.question = question
+        self.initial = initial
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="form"):
+            yield Static(Text(f" {self.question}", style=f"bold {theme.INK}"), id="form-title")
+            yield Input(value=self.initial, id="prompt-input", classes="finput")
+            yield Static(Text(" enter confirm   esc cancel", style=theme.MUTED), id="form-hint")
+
+    def on_mount(self) -> None:
+        self.query_one(Input).focus()
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        self.dismiss(event.value)
+
+    def action_cancel(self) -> None:
+        self.dismiss("")
+
+
+class ConfirmActionScreen(ModalScreen[bool]):
+    """Confirmation that states the consequence rather than just asking.
+
+    The action itself goes in the border title, so the body carries only what you need to
+    decide. Facts that are really key/value pairs — a size, a folder, a datastore — are
+    passed as ``details`` and aligned in a column, because a run-on sentence joined by
+    middots is harder to check than four short rows.
+    """
+
+    BINDINGS = [
+        Binding("escape,n", "no", "no", show=False),
+        Binding("y,enter", "yes", "yes", show=False),
+    ]
+
+    def __init__(self, what: str, consequence: str,
+                 details: list[tuple[str, str]] | None = None):
+        super().__init__()
+        self.what = what
+        self.consequence = consequence
+        self.details = details or []
+
+    def compose(self) -> ComposeResult:
+        box = Vertical(id="confirm")
+        box.border_title = f" {self.what} "
+        with box:
+            yield Static(self._body())
+
+    def _body(self) -> Text:
+        body = Text()
+        if self.details:
+            width = max(len(label) for label, _v in self.details)
+            for label, value in self.details:
+                body.append(f" {label:<{width}}  ", style=theme.MUTED)
+                body.append(f"{value}\n", style=theme.INK)
+            body.append("\n")
+
+        if self.consequence:
+            body.append(f" {self.consequence}\n\n", style=theme.ORANGE)
+
+        body.append(" y", style=theme.AMBER)
+        body.append(" yes    ", style=theme.MUTED)
+        body.append("n", style=theme.AMBER)
+        body.append(" no", style=theme.MUTED)
+        return body
+
+    def action_yes(self) -> None:
+        self.dismiss(True)
+
+    def action_no(self) -> None:
+        self.dismiss(False)
+
+
+def short_host(name: str) -> str:
+    """Drop the domain from a hostname — but never from an address.
+
+    Every host in a cluster shares a domain, so it is noise. Splitting on the first dot
+    turns 10.0.0.50 into "172", which is how a perfectly good table starts lying.
+    """
+    first = name.split(".")[0]
+    return name if first.isdigit() else first
+
+
+def plural(count: int, noun: str) -> str:
+    return f"{count} {noun}" + ("" if count == 1 else "s")
+
+
+def _backing_ref(device) -> str:
+    """The portgroup a NIC is attached to, whichever backing it uses.
+
+    Standard portgroups name their network; a DVPG carries a port connection with the
+    portgroup key. Keying off the name is what breaks on a DVPG called "VM Network".
+    """
+    backing = getattr(device, "backing", None)
+    port = getattr(backing, "port", None)
+    if port is not None:
+        return getattr(port, "portgroupKey", "") or ""
+    network = getattr(backing, "network", None)
+    return getattr(network, "_moId", "") if network is not None else ""
+
+
+def _shorten(url: str, keep: int = 58) -> str:
+    """A console URL is ~250 characters of host, ticket and query string.
+
+    Printed in full it wraps across three lines, none of which can be selected usefully in a
+    terminal — and the middle is an opaque one-shot ticket nobody reads. Show the ends, which
+    say *which vCenter* and *which VM*, and let the clipboard carry the rest. One line, no
+    character count: the length is not a fact anyone needs while reading it.
+    """
+    tail = 16
+    if len(url) <= keep + tail + 1:
+        return url
+    return f"{url[:keep]}…{url[-tail:]}"
+
+
+class ChildPicker(ModalScreen[dict | None]):
+    """Pick one of the objects this page mentions, and open it.
+
+    Grouped by type, because "which datastore" and "which network" are different questions
+    and a flat list of twenty rows answers neither quickly.
+
+    Filtering is always on, so anything typed narrows the list — a host on a busy cluster
+    has a hundred related objects and scrolling to one of them is not navigation. That costs
+    the one-key-per-row shortcut this screen used to have: with a live filter every letter
+    is a search term, and a pane where "d" sometimes opens a datastore and sometimes types a
+    "d" is worse than one where it always types. The arrows, Enter and the mouse remain, and
+    they work on a list of two as well as a list of two hundred.
+    """
+
+    BINDINGS = [
+        # Only escape: `q` and the left arrow would be swallowed by the filter, and a
+        # binding that silently stops working once a field has focus is worse than no
+        # binding. Textual's Input claims left/right for its own cursor anyway.
+        Binding("escape", "close", "close", show=False),
+        Binding("down", "next", "next", show=False),
+        Binding("up", "prev", "previous", show=False),
+    ]
+
+    def __init__(self, title: str, groups: list[tuple[str, list[dict]]]):
+        super().__init__()
+        self.title_text = title
+        self.all_groups = groups
+        self.groups = groups
+        self.rows = [row for _tag, rows in groups for row in rows]
+        self.cursor = 0
+        # Not `self.query`: that is Screen.query, the DOM lookup, and shadowing it breaks
+        # the screen at push time with a TypeError from inside Textual.
+        self.filter_text = ""
+        self._lines: list[int] = []
+        self._row_at: dict[int, int] = {}
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="picker"):
+            yield Static(Text(f" {self.title_text} · related objects",
+                              style=f"bold {theme.INK}"), id="picker-title")
+            yield Input(placeholder="filter…", id="picker-input")
+            body = VerticalScroll(Static(id="picker-list"), id="picker-body")
+            # Clicking a scrollable container gives it focus, and it would then eat the
+            # arrow keys for its own scrolling and the letters the filter needs.
+            body.can_focus = False
+            yield body
+            yield Static(id="picker-hint")
+
+    def on_mount(self) -> None:
+        self.query_one(Input).focus()
+        self._fit()
+        self._paint()
+
+    def on_resize(self) -> None:
+        self._fit()
+        self._scroll_to_cursor()
+
+    def _fit(self) -> None:
+        """Cap the list so the hint line stays inside the border.
+
+        CSS could not express this. The modal is auto-height with a percentage cap, and an
+        auto-height child inside it takes the space it wants and pushes the last sibling out
+        of the frame — which is where the hint went: laid out at a row below the border,
+        overlapping the page underneath. So the cap is computed from the one number that
+        decides it, with the chrome counted rather than guessed: title, filter, hint and two
+        border rows.
+        """
+        chrome = 5
+        room = int(self.app.size.height * 0.8) - chrome
+        self.query_one("#picker-body").styles.max_height = max(4, room)
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        self.filter_text = event.value
+        self._filter()
+        # A new query is a new list: keeping the index would leave the cursor on whichever
+        # row happens to be third now.
+        self.cursor = 0
+        self._paint()
+
+    def on_input_submitted(self, _event) -> None:
+        self.action_open()
+
+    def _filter(self) -> None:
+        """Narrow the groups to what matches the name, or a `ds:` type prefix.
+
+        The name and nothing else — which is what every other filter in the app matches,
+        through each type's ``search_fields``. Matching the path as well, as this first did,
+        makes `vm` select every object in a datacenter with a /vm folder in its path and
+        `storage` select a whole tree: the query stops being about the objects and starts
+        being about where they happen to live.
+
+        A plain substring, not a ranking: these lists are already in front of you, and a
+        scoring algorithm over twenty rows only makes the result harder to predict.
+        """
+        query = self.filter_text.strip().lower()
+        tag_filter = ""
+        for tag in TYPES:
+            if query.startswith(f"{tag}:"):
+                tag_filter, query = tag, query[len(tag) + 1 :].strip()
+                break
+
+        groups = []
+        for tag, rows in self.all_groups:
+            if tag_filter and tag != tag_filter:
+                continue
+            kept = [r for r in rows if inventory.matches(self.app.session, r, query)]
+            if kept:
+                groups.append((tag, kept))
+        self.groups = groups
+        self.rows = [row for _tag, rows in groups for row in rows]
+
+    def _paint(self) -> None:
+        out = Text()
+        self._lines = []
+        self._row_at = {}
+        line = 0
+        index = 0
+        # One wider than the longest name, so the widest entry still has a gutter — and the
+        # truncation is one shorter again for the same reason.
+        width = min(max((len(r.get("name", "")) for r in self.rows), default=10) + 1, 34)
+
+        for tag, rows in self.groups:
+            spec = TYPES.get(tag)
+            out.append(f" {spec.plural if spec else tag.upper()}", style=theme.CYAN)
+            out.append(f"   {len(rows)}\n", style=theme.MUTED)
+            line += 1
+            for row in rows:
+                selected = index == self.cursor
+                self._lines.append(line)
+                self._row_at[line] = index
+                out.append(f" {theme.CURSOR if selected else ' '} ", style=theme.AMBER)
+                out.append_text(type_marker(tag, self.app.settings.icons))
+                out.append(f"{row.get('name', '?')[:width - 1]:<{width}}",
+                           style=theme.INK if selected else theme.MUTED)
+                out.append(self._detail(row), style=theme.MUTED)
+                out.append("\n")
+                line += 1
+                index += 1
+        self.query_one("#picker-list", Static).update(out)
+        self._paint_hint()
+        self._scroll_to_cursor()
+
+    def _detail(self, row: dict) -> str:
+        """Context, so two objects with similar names are told apart.
+
+        Where it lives, which is what distinguishes them — vSphere names are unique only
+        within a folder, and a picker offering two identical rows is a coin toss.
+        """
+        state = row.get("runtime.powerState")
+        power = {"poweredOn": "on  ", "poweredOff": "off ", "suspended": "susp"}.get(state, "")
+        where = row.get("path", "").rsplit("/", 1)[0]
+        # Marked when it is cut, because a path silently missing its leading slash reads as
+        # a relative one — and these get pasted into commands.
+        if len(where) > 34:
+            where = f"…{where[-33:]}"
+        return f"{power}{where}"
+
+    def _paint_hint(self) -> None:
+        total = sum(len(rows) for _tag, rows in self.all_groups)
+        hint = Text(" ")
+        if not self.rows:
+            hint.append(f"nothing matches — {total} related   esc close", style=theme.MUTED)
+            self.query_one("#picker-hint", Static).update(hint)
+            return
+        shown = f"{len(self.rows)} of {total}" if len(self.rows) != total else str(total)
+        # Inside 72 cells: the modal is 76 wide less its border and padding, and the first
+        # version of this line was clipped mid-word at "esc close".
+        hint.append(f"{shown} related   type filters   ↑↓ move   ⏎ open   esc close",
+                    style=theme.MUTED)
+        self.query_one("#picker-hint", Static).update(hint)
+
+    def _scroll_to_cursor(self) -> None:
+        if not self._lines or self.cursor >= len(self._lines):
+            return
+        pane = self.query_one("#picker-body", VerticalScroll)
+        line = self._lines[self.cursor]
+        top, height = pane.scroll_offset.y, pane.size.height or 1
+        if line <= top:
+            pane.scroll_to(y=max(0, line - 1), animate=False)
+        elif line >= top + height:
+            pane.scroll_to(y=line - height + 1, animate=False)
+
+    def _move(self, by: int) -> None:
+        if not self.rows:
+            return
+        self.cursor = max(0, min(self.cursor + by, len(self.rows) - 1))
+        self._paint()
+
+    def action_next(self) -> None:
+        self._move(1)
+
+    def action_prev(self) -> None:
+        self._move(-1)
+
+    def action_open(self) -> None:
+        if self.rows:
+            self.dismiss(self.rows[self.cursor])
+
+    def on_click(self, event) -> None:
+        if getattr(event, "widget", None) is not self.query_one("#picker-list", Static):
+            return
+        index = self._row_at.get(event.y)
+        if index is None:
+            return
+        self.cursor = index
+        self._paint()
+        if event.chain >= 2:
+            self.dismiss(self.rows[index])
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+
+class CopyScreen(ModalScreen[None]):
+    """Pick one of this object's values and put it on the clipboard.
+
+    An address or a MAC is something you go on to paste into an SSH command, a ticket or a
+    firewall rule, and re-typing it off a terminal is exactly where transcription errors
+    come from. One key per value, listed with the value visible so you copy what you meant.
+    """
+
+    BINDINGS = [Binding("escape,q", "close", "close", show=False)]
+
+    # Digits first because a short list is usually what you want; letters carry the rest.
+    KEYS = "123456789abcdefghijklmnoprstuvwxz"
+
+    def __init__(self, title: str, items: list[tuple[str, str]]):
+        super().__init__()
+        self.title_text = title
+        self.items = items[: len(self.KEYS)]
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="copy"):
+            yield Static(Text(f" Copy · {self.title_text}", style=f"bold {theme.INK}"),
+                         id="copy-title")
+            with VerticalScroll(id="copy-body"):
+                yield Static(self._body())
+            yield Static(Text(" press a key to copy   esc close", style=theme.MUTED),
+                         id="copy-hint")
+
+    def _body(self) -> Text:
+        out = Text()
+        width = max((len(label) for label, _v in self.items), default=10)
+        for key, (label, value) in zip(self.KEYS, self.items, strict=False):
+            out.append(f"\n   {key}  ", style=theme.AMBER)
+            out.append(f"{label:<{width}}  ", style=theme.MUTED)
+            # One row per value, always: a console URL wrapped over four lines here would
+            # reproduce exactly the mess this chooser exists to avoid. The clipboard still
+            # gets the whole string.
+            shown = value if len(value) <= 52 else f"{value[:40]}…{value[-10:]}"
+            out.append(_copy_style(label, shown))
+        out.append("\n")
+        return out
+
+    def on_key(self, event) -> None:
+        for key, (label, value) in zip(self.KEYS, self.items, strict=False):
+            if event.key != key:
+                continue
+            event.stop()
+            self.app.copy_to_clipboard(value)
+            self.dismiss(None)
+            self.app.notify(f"copied {label}: {value}")
+            return
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+
+def _copy_style(label: str, value: str) -> Text:
+    """Values keep the colour they have everywhere else, so they stay recognisable here."""
+    if "mac" in label:
+        return Text(value, style=theme.MAC)
+    if "ip" in label or "address" in label:
+        return Text(value, style=theme.IP)
+    return Text(value, style=theme.INK)
+
+
+class ConsoleScreen(ModalScreen[None]):
+    """The console links, in a form you can actually use from a terminal.
+
+    A console URL is ~200 characters and carries a one-shot ticket. Printing it into a
+    one-line status bar — which is what this used to do — is useless: you cannot read it,
+    select it, or act on it. So it gets a readable pane, a key to copy it, and a key to hand
+    it to the local browser when there is one.
+    """
+
+    BINDINGS = [
+        Binding("escape,q", "close", "close", show=False),
+        Binding("y", "yank_html", "copy web url", show=False),
+        Binding("v", "yank_vmrc", "copy vmrc url", show=False),
+        Binding("ctrl+y", "copy_menu", "copy", show=False),
+        Binding("o", "open_browser", "open", show=False),
+    ]
+
+    def __init__(self, name: str, urls: dict[str, str]):
+        super().__init__()
+        self.vm_name = name
+        self.urls = urls
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="console"):
+            yield Static(Text(f" Console · {self.vm_name}", style=f"bold {theme.INK}"),
+                         id="console-title")
+            with VerticalScroll(id="console-body"):
+                yield Static(self._body())
+            yield Static(
+                Text(" ^y copy…   y web url   v vmrc url   o open in browser   esc close",
+                     style=theme.MUTED),
+                id="console-hint",
+            )
+
+    def _body(self) -> Text:
+        out = Text()
+        out.append("\n web console\n", style=f"bold {theme.CYAN}")
+        out.append("   paste into a browser that can reach vCenter\n", style=theme.MUTED)
+        out.append(f"   {_shorten(self.urls['html5'])}\n\n", style=theme.IP)
+
+        out.append(" VMware Remote Console\n", style=f"bold {theme.CYAN}")
+        out.append("   opens the VMRC desktop app, if it is installed\n", style=theme.MUTED)
+        out.append(f"   {_shorten(self.urls['vmrc'])}\n\n", style=theme.IP)
+
+        out.append(" note\n", style=f"bold {theme.CYAN}")
+        out.append(
+            "   both carry a one-shot ticket that expires within minutes — generate a fresh\n"
+            "   one rather than reusing an old link. For keyboard access without any of this,\n"
+            "   use the send-keys action instead.\n\n",
+            style=theme.MUTED,
+        )
+        # Said once, at the end, rather than after every link.
+        out.append("   both links are shown shortened · ", style=theme.MUTED)
+        out.append("^Y", style=theme.AMBER)
+        out.append(" copies either one in full\n", style=theme.MUTED)
+        return out
+
+
+
+
+    def action_copy_menu(self) -> None:
+        self.app.push_screen(CopyScreen(
+            f"console · {self.vm_name}",
+            [("web console url", self.urls["html5"]), ("vmrc url", self.urls["vmrc"])],
+        ))
+
+    def action_yank_html(self) -> None:
+        self.app.copy_to_clipboard(self.urls["html5"])
+        self.notify("web console URL copied")
+
+    def action_yank_vmrc(self) -> None:
+        self.app.copy_to_clipboard(self.urls["vmrc"])
+        self.notify("vmrc URL copied")
+
+    def action_open_browser(self) -> None:
+        import os
+        import webbrowser
+
+        # Over SSH there is no local browser to hand it to, and webbrowser would silently
+        # succeed by launching a text browser on the far end.
+        if os.environ.get("SSH_CONNECTION"):
+            self.notify("no local browser over SSH   [y to copy, then paste it locally]",
+                        severity="warning")
+            return
+        webbrowser.open(self.urls["html5"])
+        self.notify("opened in your browser")
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+
+class DetailScreen(Screen):
+    """Everything about one object, plus its actions."""
+
+    BINDINGS = [
+        # Left is back as well: it is what the arrow does in every tree, and holding to
+        # one meaning across the app is worth more than reserving the key.
+        Binding("escape,q,left", "leave", "back", show=False),
+        Binding("r", "reload", "refresh", show=False),
+        Binding("v", "open_child", "open a related object", show=False),
+        Binding("y", "yank_path", "yank path", show=False),
+        Binding("Y", "yank_moref", "yank moref", show=False),
+        Binding("ctrl+y", "copy_menu", "copy", show=False),
+    ]
+
+    def __init__(self, row: dict, **kw):
+        super().__init__(**kw)
+        self.row = row
+        self.spec = TYPES[row["tag"]]
+        self._busy = False
+        # Set by any block that picks a layout from the pane width, so a resize knows
+        # whether it has to redraw or can leave the page alone.
+        self._host_table_width: int | None = None
+        self._host_table_one_line = True
+        self._resize_timer = None
+        # Datastore pages collapse their per-VM disk lists; `e` toggles them.
+        self._disks_expanded = False
+        # ...and their per-host disk groups, on `b`.
+        self._groups_expanded = False
+        self._disk_cache: dict[str, list] = {}
+        self._storage_cache = None
+
+    def compose(self) -> ComposeResult:
+        yield HeaderBar(self.app.session, id="header")
+        with Horizontal(id="body"):
+            info = VerticalScroll(classes="pane", id="infopane")
+            info.border_title = self._pane_title()
+            with info:
+                yield Static(id="info")
+            act = VerticalScroll(classes="pane", id="actionpane")
+            act.border_title = "Actions"
+            with act:
+                yield Static(id="actionlist")
+        yield Static(id="result")
+        yield IdLine(id="idline")
+        yield KeyHints(
+            [("esc/q/←", "back"), ("v", "open related"), ("^Y", "copy…"),
+             ("r", "refresh"), ("^K", "search"), ("^E", "envs")],
+            id="hints",
+        )
+
+    def _fit_panes(self) -> None:
+        compact = self.app.size.width < NARROW_TERMINAL
+        self.query_one("#actionpane").set_class(compact, "compact")
+
+    def bar_cells_for(self, label_width: int, details) -> int:
+        """Bar width for a line of label · bar · percentage · figures.
+
+        The figures are measured rather than reserved: the bar is the only part of such a
+        line that can give ground, so it has to be told exactly how much there is to give.
+        A reserve that is too small wraps the line and too large wastes the bar, and every
+        column collision on these pages so far has come from estimating one.
+        """
+        longest = max((len(str(d)) for d in details), default=0)
+        return self.bar_cells(SECTION_INDENT + label_width + PCT_CELL + longest)
+
+    def fit_figures(self, label_width: int, long, short):
+        """The readable form of the figures, or the compact one when it costs the bar.
+
+        On an 80-column terminal "7.8 GB used of 27.0 GB" and a bar do not both fit, and
+        the line wraps — which is worse than either. So the prose gives way first, then
+        the bar shrinks, and the name column is never touched: a truncated mount path or
+        datastore name is the one thing on the line that cannot be inferred.
+        """
+        values = long.values() if isinstance(long, dict) else long
+        if self.bar_cells_for(label_width, values) > theme.BAR_MIN:
+            return long
+        return short
+
+    def bar_cells(self, reserved: int = 0) -> int:
+        """How many cells a bar on this page gets: the pane, less its own columns.
+
+        Auto-size is the default and is what makes one layout work on both an 80x24
+        serial console and a 240-column ultrawide. Turning it off on F10 pins every bar to
+        one width instead, for anyone who wants the picture identical between terminals.
+        """
+        return theme.bar_cells(self.content_width() - reserved, self.app.settings)
+
+    def content_width(self) -> int:
+        """How wide the information pane actually is, in cells.
+
+        Textual takes the terminal size from the driver — ``shutil.get_terminal_size()``,
+        i.e. ``TIOCGWINSZ``, refreshed on ``SIGWINCH`` — and then lays out the CSS on top
+        of it. So the number a block should size itself against is not the terminal width
+        but the width of the widget it is being drawn into, which Textual has already
+        worked out. Deriving it by subtracting a hardcoded pane width duplicates the
+        stylesheet in Python and was one cell wrong at every size.
+
+        The arithmetic remains as a fallback for the window before the first layout, when
+        the widget genuinely has no size.
+        """
+        try:
+            measured = self.query_one("#info", Static).size.width
+        except Exception:  # noqa: BLE001 - before mount there is nothing to ask
+            measured = 0
+        return measured or info_width(self.app.size.width)
+
+    def _pane_title(self) -> Text:
+        """Icon, name, type — the same marker every other surface uses."""
+        title = Text(" ")
+        if self.app.settings.icons and self.spec.icon:
+            title.append(f"{self.spec.icon}  ", style=self.spec.colour or theme.CYAN)
+        title.append(f"{self.row.get('name', '?')}", style=theme.INK)
+        title.append(f" · {self.spec.label} ", style=theme.MUTED)
+        return title
+
+    def on_mount(self) -> None:
+        self.query_one("#idline", IdLine).set_object(self.row["moref"], self.row["path"])
+        self._fit_panes()
+        self.render_all()
+
+    def on_resize(self, event: events.Resize) -> None:
+        """Rebuild once the resize has settled, rather than during it.
+
+        Every width on this page is baked into text — the bars, the per-host table, the
+        columns that get dropped when they will not fit — so a resize changes the content
+        and not merely its layout. Rebuilding re-reads performance counters, so the redraw
+        is coalesced: dragging across twenty columns costs one rebuild, not twenty.
+        """
+        self._fit_panes()
+        if self._resize_timer is not None:
+            self._resize_timer.stop()
+        self._resize_timer = self.set_timer(0.2, self._rebuild_after_resize)
+
+    def _rebuild_after_resize(self) -> None:
+        """Rebuild, unless the screen is gone by the time the timer fires.
+
+        A page left during the wait — or an app shutting down — leaves the timer holding a
+        screen whose widgets have been unmounted, and render_all then raises NoMatches from
+        inside Textual with nothing in the traceback to say which screen or why.
+        """
+        if self.is_mounted:
+            self.render_all()
+
+    # ── rendering ────────────────────────────────────────────────────────────
+    def render_all(self) -> None:
+        """Paint the frame now, fill it from a worker.
+
+        Building a page reads from the vCenter — a datastore holding fifty VMs is a real
+        query no matter how well batched — and doing that on the UI thread is what made the
+        TUI look frozen with no explanation. The pane says what it is doing instead.
+        """
+        self.query_one("#actionlist", Static).update(self._actions())
+        # Textual's own animated indicator, rather than a static glyph pretending to spin.
+        self.query_one("#info", Static).loading = True
+        self._build()
+
+    @work(thread=True, exclusive=True, group="detail")
+    def _build(self) -> None:
+        try:
+            sections = self._sections()
+        except Exception as exc:  # noqa: BLE001 - a broken page must still say why
+            sections = Text(f"\n  cannot read this object: {exc}", style=theme.RED)
+        self.app.call_from_thread(self._paint, sections)
+
+    def _paint(self, sections: Text) -> None:
+        info = self.query_one("#info", Static)
+        info.loading = False
+        info.update(sections)
+
+    def _alarm_block(self):
+        """Triggered alarms on this object, worst first."""
+        obj = self.row.get("obj")
+        if obj is None:
+            return []
+        try:
+            alarms = metrics.alarms_for(self.app.session, obj)
+        except Exception:  # noqa: BLE001 - never let an alarm read break the page
+            return []
+
+        colours = {"critical": theme.RED, "warning": theme.AMBER,
+                   "ok": theme.GREEN, "unknown": theme.BLUE}
+        out = []
+        for alarm in alarms:
+            # Fixed-width columns first, free text last. An alarm name is arbitrary prose —
+            # "High pNic error rate detected. Check the host's vSAN performance view for
+            # details" — so padding it to a guessed width pushed the date off the end of
+            # some rows and left a gap on others. Nothing follows the name now, so it can
+            # be any length and the columns before it always line up.
+            line = Text()
+            line.append(f"{alarm.severity:<9}",
+                        style=f"bold {colours.get(alarm.severity, theme.BLUE)}")
+            when = f"{alarm.time:%Y-%m-%d %H:%M}" if alarm.time else theme.DASH
+            line.append(f"{when:<18}", style=theme.MUTED)
+            if alarm.acknowledged:
+                line.append(f"{theme.OK} ack{' ' + alarm.acknowledged_by if alarm.acknowledged_by else ''}  ",
+                            style=theme.MUTED)
+            line.append(alarm.name, style=theme.INK)
+            out.append(("", line, None))
+        return out
+
+    def _sections(self) -> Text:
+        out = Text()
+        alarms = self._alarm_block()
+        blocks = self._blocks()
+        if alarms:
+            blocks = [(f"ALARMS ({len(alarms)})", alarms), *blocks]
+        for heading, rows in blocks:
+            if not rows:
+                continue
+            if isinstance(heading, Text):
+                out.append("\n ")
+                out.append_text(heading)
+                out.append("\n")
+            else:
+                out.append(f"\n {heading}\n", style=f"bold {theme.CYAN}")
+            # Per-section label width, measured. A fixed width truncated LUN device names,
+            # which are exactly the strings you paste into a support ticket.
+            width = max([14] + [len(str(label)) for label, _v, _s in rows if label])
+            for label, value, style in rows:
+                if label:
+                    out.append(f"   {label:<{width}}  ", style=theme.MUTED)
+                else:
+                    # A blank label means a continuation line — used by the topology, which
+                    # draws its own alignment and must not be indented into a label column.
+                    out.append("   ")
+                # A row may hand back a Text it has already coloured (service tags, an
+                # address inside a sentence); a plain string takes the row style.
+                if isinstance(value, Text):
+                    out.append_text(value)
+                    out.append("\n")
+                else:
+                    out.append(f"{value}\n", style=style or theme.INK)
+        return out
+
+    def _blocks(self) -> list[tuple[str, list[tuple[str, str, str | None]]]]:
+        """Per-type detail. Falls back to the descriptor's own columns for simple types."""
+        row = self.row
+        tag = row["tag"]
+        builder = {
+            "vm": self._vm_blocks,
+            "tpl": self._vm_blocks,
+            "h": self._host_blocks,
+            "ds": self._ds_blocks,
+            "pg": self._net_blocks,
+            "cl": self._cluster_blocks,
+            "va": self._vapp_blocks,
+            "pod": self._pod_blocks,
+        }.get(tag)
+        if builder is not None:
+            return builder()
+
+        return [
+            (
+                self.spec.plural,
+                [(c.header.lower(), c.get(row), theme.hexed(c.style(row) if c.style else None))
+                 for c in self.spec.columns],
+            )
+        ]
+
+    def _vm_blocks(self):
+        row = self.row
+        # A row without a live managed object (fixture data, or a stale cache entry) still
+        # has every collected property, so show those rather than failing outright.
+        vm = row.get("obj")
+        glyph, style = theme.power_glyph(row.get("runtime.powerState", ""))
+        tools = row.get("guest.toolsRunningStatus", "")
+
+        identity = [
+            ("state", f"{glyph} {row.get('runtime.powerState', '?')}", theme.hexed(style)),
+            ("guest os", row.get("config.guestFullName") or theme.DASH, None),
+            ("hostname", row.get("guest.hostName") or theme.DASH, None),
+            ("ip", row.get("guest.ipAddress") or theme.DASH,
+             theme.IP if row.get("guest.ipAddress") else theme.MUTED),
+            ("hardware", f"{row.get('config.version', '?')} · {row.get('config.firmware', '?')}", None),
+        ]
+
+        # VMware Tools deserves its own block: three separate facts (is it running, which
+        # build, is that build current) that an operator reads before deciding whether a
+        # guest shutdown or a keystroke injection will work at all.
+        running = {
+            "guestToolsRunning": ("running", theme.GREEN),
+            "guestToolsNotRunning": ("not running", theme.ORANGE),
+            "guestToolsExecutingScripts": ("executing scripts", theme.CYAN),
+        }.get(tools, (tools or "unknown", theme.MUTED))
+
+        currency = {
+            "guestToolsCurrent": ("current", theme.GREEN),
+            "guestToolsNeedUpgrade": ("upgrade available", theme.ORANGE),
+            "guestToolsSupportedOld": ("old but supported", theme.ORANGE),
+            "guestToolsSupportedNew": ("newer than the host", theme.CYAN),
+            "guestToolsTooOld": ("unsupported — too old", theme.RED),
+            "guestToolsTooNew": ("unsupported — too new", theme.RED),
+            "guestToolsBlacklisted": ("blacklisted", theme.RED),
+            "guestToolsUnmanaged": ("unmanaged (open-vm-tools)", theme.MUTED),
+            "guestToolsNotInstalled": ("not installed", theme.ORANGE),
+        }.get(row.get("guest.toolsVersionStatus2") or "", (theme.DASH, theme.MUTED))
+
+        version = row.get("guest.toolsVersion")
+        tools_block = [
+            ("status", running[0], running[1]),
+            ("version", str(version) if version else theme.DASH, None),
+            ("currency", currency[0], currency[1]),
+            (
+                "guest ops",
+                "available" if tools == "guestToolsRunning" else "unavailable",
+                theme.GREEN if tools == "guestToolsRunning" else theme.MUTED,
+            ),
+        ]
+        if vm is not None:
+            guest = vm.guest
+            addresses = [
+                f"{a.ipAddress}/{a.prefixLength}"
+                for nic in (guest.net or [])
+                for a in (nic.ipConfig.ipAddress if nic.ipConfig else [])
+            ]
+            for index, address in enumerate(addresses):
+                tools_block.append(
+                    ("addresses" if index == 0 else CONTINUED, address, None)
+                )
+            if guest.guestFamily:
+                tools_block.insert(3, ("family", guest.guestFamily, None))
+
+        cpu = row.get("config.hardware.numCPU", 0)
+        memory = row.get("config.hardware.memoryMB", 0)
+        resources = [
+            ("cpu", f"{cpu} vCPU", None),
+            ("memory", f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory} MB", None),
+        ]
+
+        network, storage = [], []
+        if vm is None:
+            return [
+                ("IDENTITY", identity),
+                ("VMWARE TOOLS", tools_block),
+                ("RESOURCES", resources),
+                ("IDS", [("path", row["path"], theme.MUTED),
+                         ("moref", row["moref"], theme.MUTED)]),
+            ]
+
+        # Devices need the live object; a template that was just deleted would raise here.
+        try:
+            cards = list(ops.nics(vm))
+            # Measured, like everywhere else: a 21-character portgroup name ran straight
+            # into the backing type with no space at all.
+            net_width = min(max(
+                (len(ops.network_name(self.app.session, d)) for d in cards), default=18
+            ) + 2, 34)
+            for device in cards:
+                connected = bool(device.connectable and device.connectable.connected)
+                line = Text()
+                line.append(f"{ops.network_name(self.app.session, device):<{net_width}}",
+                            style=theme.INK)
+                line.append(f"{ops.backing_kind(device):<6}", style=theme.MUTED)
+                line.append(f"{device.macAddress or theme.DASH:<19}", style=theme.MAC)
+                line.append(
+                    "connected" if connected else "disconnected",
+                    style=theme.state_colour("connected" if connected else "disconnected"),
+                )
+                network.append((ops.nic_label(device), line, None))
+            for device in ops.disks(vm):
+                backing = device.backing
+                thin = getattr(backing, "thinProvisioned", False)
+                filename = getattr(backing, "fileName", "") or ""
+                # "[NFS-01] vm/vm.vmdk" — the datastore matters because one VM's disks can
+                # live on several, and that is invisible from a single "committed" figure.
+                store = filename.split("]")[0].lstrip("[") if "]" in filename else theme.DASH
+                line = Text()
+                line.append(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ", style=theme.INK)
+                line.append(f"{'thin' if thin else 'thick':<6}", style=theme.MUTED)
+                line.append(f"{store:<18}", style=theme.CYAN)
+                line.append(filename.split("] ")[-1] if "] " in filename else "",
+                            style=theme.MUTED)
+                storage.append((ops.disk_label(device), line, None))
+        except Exception as exc:  # noqa: BLE001 - a partial view beats an empty screen
+            network.append(("error", str(exc)[:60], theme.RED))
+
+        properties = [
+            (key, "(withheld)" if "password" in key.lower() else (value or theme.DASH), None)
+            for key, value, _label in ops.vapp_properties(vm)
+        ] if vm is not None else []
+
+        return [
+            ("IDENTITY", identity),
+            ("UTILISATION", self._vm_utilisation(vm)),
+            ("VMWARE TOOLS", tools_block),
+            ("RESOURCES", resources),
+            ("NETWORK", network),
+            # A blank line between the totals and the disks that make them up: they are
+            # two different readings, and running them together invites reading a
+            # per-disk size as if it were one of the figures above.
+            ("STORAGE", self._vm_storage_rows(vm)
+             + ([("", Text(""), None)] if storage else []) + storage),
+            ("GUEST FILESYSTEMS", self._guest_filesystems(vm)),
+            ("OVF PROPERTIES", properties),
+            ("IDS", [("path", row["path"], theme.MUTED), ("moref", row["moref"], theme.MUTED)]),
+        ]
+
+    def _storage_info(self, vm):
+        """One read per page: the policy lookup is a second endpoint, not a free call."""
+        from .. import storage as storage_info
+
+        if self._storage_cache is None:
+            self._storage_cache = storage_info.vm_storage(self.app.session, vm)
+        return self._storage_cache
+
+    def _vm_storage_rows(self, vm):
+        """What the VM occupies, with each number named for what it actually is.
+
+        The page used to show ``committed / (committed + uncommitted)`` as a percentage
+        bar. That is not a usage figure: for any thick-provisioned VM it sits near 100%
+        and turns red, and on vSAN the committed side silently includes every replica the
+        policy demands. A 50 GB disk reporting "96% of 106 GB" told nobody anything.
+        """
+        try:
+            info = self._storage_info(vm)
+        except Exception as exc:  # noqa: BLE001
+            return [("", Text(f"storage unreadable: {str(exc)[:50]}", style=theme.MUTED), None)]
+
+        rows = [("configured", human_bytes(info.configured), None)]
+
+        committed = Text(f"{human_bytes(info.committed)}", style=theme.INK)
+        if info.configured and info.factor > 1.05:
+            committed.append(f"   {info.factor:.2f}×", style=theme.AMBER)
+            # Name the cause rather than leaving the reader to wonder.
+            if info.policy and info.policy.ftt:
+                committed.append(
+                    f" — {info.policy.name} keeps {info.policy.copies} copies",
+                    style=theme.MUTED,
+                )
+            else:
+                committed.append("  including swap, snapshots and logs", style=theme.MUTED)
+        rows.append(("on datastore", committed, None))
+
+        if info.uncommitted:
+            rows.append(("thin headroom",
+                         f"{human_bytes(info.uncommitted)}   room thin disks may still take",
+                         None))
+        if info.policy:
+            rows.append(("policy", info.policy.summary(), theme.CYAN))
+        return rows
+
+    def _guest_filesystems(self, vm):
+        """The only storage percentage that means anything: what the guest reports.
+
+        Everything else on this page is an allocation figure. This is usage.
+        """
+        try:
+            info = self._storage_info(vm)
+        except Exception:  # noqa: BLE001
+            return []
+
+        if not info.mounts:
+            if info.tools_running:
+                return [("", Text("Tools is running but reports no filesystems",
+                                  style=theme.MUTED), None)]
+            return [("", Text("needs VMware Tools", style=theme.MUTED), None)]
+
+        width = min(max(len(m.path) for m in info.mounts) + 1, 24)
+        figures = self.fit_figures(
+            width,
+            {m.path: f"{human_bytes(m.used)} used of {human_bytes(m.capacity)}"
+             for m in info.mounts},
+            {m.path: f"{human_bytes(m.used)} / {human_bytes(m.capacity)}"
+             for m in info.mounts},
+        )
+        cells = self.bar_cells_for(width, figures.values())
+        rows = []
+        for mount in sorted(info.mounts, key=lambda m: m.path):
+            line = Text(f"{mount.path[:width - 1]:<{width}}", style=theme.INK)
+            line.append(f"{theme.bar(mount.pct, cells)}{mount.pct:>4.0f}%  ",
+                        style=theme.gradient(mount.pct))
+            line.append(figures[mount.path], style=theme.MUTED)
+            rows.append(("", line, None))
+        return rows
+
+    def _vm_utilisation(self, vm):
+        """Live CPU, memory, storage and throughput for one VM.
+
+        Each bar is a percentage of that VM's *own* allocation, which is the only reading
+        that means anything here: 80% of two vCPUs and 80% of thirty-two are the same
+        colour and the same problem.
+        """
+        if self.row.get("runtime.powerState") != "poweredOn":
+            # A powered-off VM reports zeroes, and a dashboard of empty bars reads as
+            # "idle" rather than "off".
+            return []
+
+        try:
+            live = metrics.vm_metrics(self.app.session, vm)
+        except Exception as exc:  # noqa: BLE001 - counters must never break the page
+            return [("", Text(f"counters unavailable: {str(exc)[:50]}", style=theme.MUTED), None)]
+
+        consumed = f"{live.consumed_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB"
+        head = [
+            f"{live.cpu_mhz / 1000:.2f} / {live.cpu_max_mhz / 1000:.2f} GHz",
+            f"{live.active_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB",
+        ]
+        # "on the host" is the gloss on a number that routinely exceeds 100%; useful, but
+        # the first thing to go when the line will not fit.
+        figures = self.fit_figures(LABEL, [*head, f"{consumed} on the host"],
+                                   [*head, consumed])
+        # LABEL is the width _sections gives a label; these rows carry one, unlike the
+        # full-width filesystem rows above.
+        cells = self.bar_cells_for(LABEL, figures)
+
+        def row(label, pct, detail, flat=False):
+            # `flat` opts out of the usage gradient. A VM consuming all of its configured
+            # memory is the normal steady state, not a warning — the same argument as the
+            # task progress bar. Red that is always on stops meaning anything. The real
+            # memory-pressure signals here are active%, ballooning and swapping.
+            colour = theme.CYAN if flat else theme.gradient(pct)
+            line = Text(f"{theme.bar(pct, cells)}{pct:>4.0f}%  ", style=colour)
+            line.append(detail, style=theme.MUTED)
+            return (label, line, None)
+
+        out = [
+            row("cpu", live.cpu_pct, figures[0]),
+            row("mem active", live.active_pct, figures[1]),
+            row("mem consumed", live.consumed_pct, figures[2], flat=True),
+        ]
+
+        throughput = Text()
+        throughput.append(f"net {_rate(live.net_kbps):<11}", style=theme.MAC)
+        throughput.append(f"disk r {_rate(live.disk_read_kbps):<11}", style=theme.CYAN)
+        throughput.append(f"w {_rate(live.disk_write_kbps):<11}", style=theme.CYAN)
+        if live.latency_ms:
+            # Latency is the number that says whether the storage is coping. Thresholds
+            # are the usual ones: 20 ms is where guests start noticing.
+            colour = (theme.GREEN if live.latency_ms < 10
+                      else theme.ORANGE if live.latency_ms < 20 else theme.RED)
+            throughput.append(f"{live.latency_ms:.0f} ms", style=colour)
+        out.append(("throughput", throughput, None))
+
+        # Ballooning or swapping means the host is under memory pressure and taking it out
+        # on this guest. Silence is the normal case, so these rows only appear when they
+        # have something to say.
+        if live.balloon_mb or live.swapped_mb:
+            pressure = Text()
+            pressure.append(f"balloon {live.balloon_mb:,.0f} MB", style=theme.ORANGE)
+            pressure.append(f"   swapped {live.swapped_mb:,.0f} MB",
+                            style=theme.RED if live.swapped_mb else theme.MUTED)
+            out.append(("pressure", pressure, None))
+
+        if live.uptime_s:
+            days, rest = divmod(live.uptime_s, 86400)
+            hours, minutes = divmod(rest // 60, 60)
+            uptime = f"{days}d {hours}h {minutes}m" if days else f"{hours}h {minutes}m"
+            out.append(("uptime", Text(uptime, style=theme.INK), None))
+        return out
+
+    def _host_blocks(self):
+        row = self.row
+        blocks = [
+            (
+                "STATE",
+                [
+                    (
+                        "connection",
+                        row.get("runtime.connectionState", "?"),
+                        theme.state_colour(row.get("runtime.connectionState")),
+                    ),
+                    (
+                        "maintenance",
+                        "yes" if row.get("runtime.inMaintenanceMode") else "no",
+                        theme.WARN_C if row.get("runtime.inMaintenanceMode") else theme.MUTED,
+                    ),
+                    ("version", f"ESXi {row.get('config.product.version', '?')} "
+                                f"build {row.get('config.product.build', '?')}", None),
+                ],
+            ),
+            (
+                "HARDWARE",
+                [
+                    ("model", f"{row.get('summary.hardware.vendor', '')} "
+                              f"{row.get('summary.hardware.model', '')}".strip(), None),
+                    ("cpu", f"{row.get('summary.hardware.numCpuPkgs', 0)} × "
+                            f"{row.get('summary.hardware.cpuModel', '?')}", None),
+                    ("cores", f"{row.get('summary.hardware.numCpuCores', 0)} @ "
+                              f"{row.get('summary.hardware.cpuMhz', 0)} MHz", None),
+                    ("memory", human_bytes(row.get("summary.hardware.memorySize")), None),
+                ],
+            ),
+            ("LOAD", self._host_load(row)),
+        ]
+
+        # The deep configuration is one extra call for one host — cheap here, and far too
+        # expensive to put in the host *list*, which must stay a single batched call.
+        if row.get("obj") is None:
+            return [*blocks, ("IDS", self._ids())]
+
+        try:
+            detail = hostinfo.gather(self.app.session, row["obj"])
+        except Exception as exc:  # noqa: BLE001 - a partial view beats an empty screen
+            return [*blocks, ("CONFIGURATION", [("error", str(exc)[:60], theme.RED)]),
+                    ("IDS", self._ids())]
+
+        blocks.append(
+            (
+                "NETWORK TOPOLOGY",
+                [("", text, theme.CYAN if hint == "head" else
+                  theme.MUTED if hint == "muted" else theme.INK)
+                 for text, hint in hostinfo.topology(detail.switches)],
+            )
+        )
+        blocks.append(
+            (
+                "PHYSICAL NICS",
+                [(nic.device, _pnic_line(nic), None) for nic in detail.pnics],
+            )
+        )
+        blocks.append(
+            (
+                "VMKERNEL PORTS",
+                [(vmk.device, _vmk_line(vmk), None) for vmk in detail.vmknics],
+            )
+        )
+        blocks.append(
+            (
+                "STORAGE ADAPTERS",
+                [(hba.device, _hba_line(hba), None) for hba in detail.hbas],
+            )
+        )
+        blocks.append(
+            (
+                "STORAGE DEVICES",
+                [(lun.name, _lun_line(lun), None) for lun in detail.luns],
+            )
+        )
+        blocks.append(("IDS", self._ids()))
+        return blocks
+
+    def _host_load(self, row):
+        """CPU and memory usage, coloured by the gradient rather than by three buckets."""
+        from ..objects import _host_cpu_pct, _host_mem_pct
+
+        cells = self.bar_cells(BARE_RESERVE)
+        out = []
+        for label, pct in (("cpu", _host_cpu_pct(row)), ("memory", _host_mem_pct(row))):
+            out.append((label, f"{theme.bar(pct, cells)} {pct:>3.0f}%", theme.gradient(pct)))
+        out.append(("vms", str(len(row.get("vm") or [])), None))
+        return out
+
+    def _ids(self):  # noqa: D401
+        return [("path", self.row["path"], theme.MUTED),
+                ("moref", self.row["moref"], theme.MUTED)]
+
+    def _ds_blocks(self):
+        row = self.row
+        capacity = row.get("summary.capacity", 0)
+        free = row.get("summary.freeSpace", 0)
+        pct = ((capacity - free) / capacity * 100) if capacity else 0
+        return [
+            (
+                "CAPACITY",
+                [
+                    ("type", row.get("summary.type", "?"), None),
+                    ("capacity", human_bytes(capacity), None),
+                    ("free", human_bytes(free), theme.GREEN),
+                    # Gradient rather than three buckets: 79% and 81% are not meaningfully
+                    # different, and a hard jump at the boundary implies they are.
+                    ("used", f"{theme.bar(pct, self.bar_cells(BARE_RESERVE))} {pct:.0f}%",
+                     theme.gradient(pct)),
+                ],
+            ),
+            (
+                "ATTACHED",
+                self._ds_hosts() + [
+                    (
+                        "accessible",
+                        "yes" if row.get("summary.accessible") else "no",
+                        theme.state_colour(row.get("summary.accessible")),
+                    ),
+                ],
+            ),
+            (self._vsan_heading(), self._vsan_rows()),
+            (
+                self._heading_with_hint(
+                    f"VIRTUAL MACHINES ({len(row.get('vm') or [])})",
+                    "e", ("collapse" if self._disks_expanded else "expand") + " disk lists",
+                ),
+                self._datastore_vms(),
+            ),
+            ("IDS", self._ids()),
+        ]
+
+    def _net_blocks(self):
+        row = self.row
+        return [
+            (
+                "NETWORK",
+                [
+                    ("type", row.get("_kind", "std"), None),
+                    ("vlan", row.get("_vlan", theme.DASH), None),
+                    ("switch", row.get("_switch", theme.DASH), None),
+                    ("ports", row.get("_ports", theme.DASH), None),
+                    ("hosts", str(len(row.get("host") or [])), None),
+                ],
+            ),
+            # "31 VMs" answers nothing useful. Which thirty-one is the actual question.
+            (f"VIRTUAL MACHINES ({len(row.get('vm') or [])})", self._network_vms()),
+            ("IDS", self._ids()),
+        ]
+
+    def _attached_rows(self):
+        """The VMs this network or datastore carries, resolved through the cache."""
+        from .. import inventory
+
+        refs = {ref._moId for ref in (self.row.get("vm") or [])}
+        if not refs:
+            return []
+        try:
+            rows = [r for r in inventory.rows_for(self.app.session, "vm") if r["moref"] in refs]
+            rows += [r for r in inventory.rows_for(self.app.session, "tpl") if r["moref"] in refs]
+        except Exception:  # noqa: BLE001
+            return []
+        return sorted(rows, key=lambda r: r.get("name", "").lower())
+
+    def _load_devices(self, rows) -> None:
+        """Read every listed VM's hardware in one call, not one call per VM.
+
+        Touching ``vm.config.hardware.device`` object by object costs a SOAP round trip
+        each — measured at 38 ms apiece against a production vCenter, so a datastore
+        holding fifty VMs froze the UI for two seconds. Scoped to exactly these VMs the
+        same data takes 0.1 s.
+        """
+        if self._disk_cache:
+            return
+        objs = [r["obj"] for r in rows if r.get("obj") is not None]
+        for moref, row in self.app.session.collect_for(objs, ("config.hardware.device",)).items():
+            self._disk_cache[moref] = list(row.get("config.hardware.device") or [])
+
+    def _disks_for(self, vm):
+        return [d for d in self._disk_cache.get(vm.get("moref", ""), [])
+                if isinstance(d, vim.VirtualDisk)]
+
+    def _nics_for(self, vm):
+        return [d for d in self._disk_cache.get(vm.get("moref", ""), [])
+                if isinstance(d, vim.VirtualEthernetCard)]
+
+    def _vm_head(self, vm, width: int = 26) -> Text:
+        """One VM, with the columns after it lined up regardless of how long its name is."""
+        glyph, style = theme.power_glyph(vm.get("runtime.powerState", ""))
+        line = Text()
+        line.append(f"{glyph} ", style=theme.hexed(style))
+        name = vm.get("name", "")
+        line.append(f"{name[:width - 1]:<{width}}", style=theme.INK)
+        address = vm.get("guest.ipAddress")
+        line.append(f"{address or theme.DASH:<16}", style=theme.IP if address else theme.MUTED)
+        return line
+
+    def _vapp_vms(self):
+        """The VMs inside this vApp — the thing a vApp actually is."""
+        from .. import inventory
+
+        refs = {getattr(v, "_moId", "") for v in (self.row.get("vm") or [])}
+        if not refs:
+            return [("", Text("no VMs in this vApp", style=theme.MUTED), None)]
+        try:
+            rows = [r for r in inventory.rows_for(self.app.session, "vm") if r["moref"] in refs]
+        except Exception:  # noqa: BLE001
+            return []
+
+        rows.sort(key=lambda r: r.get("name", "").lower())
+        width = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 40)
+        out = []
+        for vm in rows:
+            line = self._vm_head(vm, width)
+            line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ", style=theme.MUTED)
+            memory = vm.get("config.hardware.memoryMB", 0) or 0
+            size = f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory:.0f} MB"
+            line.append(f"{size:>7}", style=theme.MUTED)
+            out.append(("", line, None))
+        return out
+
+    def _pod_blocks(self):
+        """A datastore cluster: what it holds, how full it is, and how SDRS treats it."""
+        from .. import inventory
+
+        row = self.row
+        capacity = row.get("summary.capacity", 0) or 0
+        free = row.get("summary.freeSpace", 0) or 0
+        pct = ((capacity - free) / capacity * 100) if capacity else 0
+
+        children = row.get("childEntity") or []
+        refs = {getattr(c, "_moId", "") for c in children}
+        try:
+            stores = [r for r in inventory.rows_for(self.app.session, "ds")
+                      if r["moref"] in refs]
+        except Exception:  # noqa: BLE001
+            stores = []
+
+        short = {r.get("name", "?"): "{} / {}".format(
+            human_bytes(r.get("summary.freeSpace", 0) or 0),
+            human_bytes(r.get("summary.capacity", 0) or 0)) for r in stores}
+        long = {r.get("name", "?"): "{} free of {}".format(
+            human_bytes(r.get("summary.freeSpace", 0) or 0),
+            human_bytes(r.get("summary.capacity", 0) or 0)) for r in stores}
+
+        # Measured like the other name columns, then capped so a minimum bar and the
+        # compact figures still fit: a fixed 27 put this line four cells past the pane on
+        # an 80-column terminal, where the datastore names happen to be long.
+        room = self.content_width() - SECTION_INDENT - PCT_CELL - theme.BAR_MIN - max(
+            (len(f) for f in short.values()), default=0)
+        width = max(12, min(max((len(n) for n in short), default=0) + 1, 27, room))
+
+        figures = self.fit_figures(width, long, short)
+        cells = self.bar_cells_for(width, figures.values())
+        members = []
+        for store in sorted(stores, key=lambda r: r.get("name", "").lower()):
+            store_capacity = store.get("summary.capacity", 0) or 0
+            store_free = store.get("summary.freeSpace", 0) or 0
+            used = ((store_capacity - store_free) / store_capacity * 100) if store_capacity else 0
+            line = Text(f"{store.get('name', '?')[:width - 1]:<{width}}", style=theme.INK)
+            line.append(f"{theme.bar(used, cells)}{used:>4.0f}%  ", style=theme.gradient(used))
+            line.append(figures[store.get("name", "?")], style=theme.MUTED)
+            members.append(("", line, None))
+
+        return [
+            (
+                "CAPACITY",
+                [
+                    ("datastores", str(len(children)), None),
+                    ("capacity", human_bytes(capacity), None),
+                    ("free", human_bytes(free), theme.GREEN),
+                    ("used", f"{theme.bar(pct, self.bar_cells(BARE_RESERVE))} {pct:.0f}%",
+                     theme.gradient(pct)),
+                ],
+            ),
+            ("STORAGE DRS", self._sdrs_rows()),
+            (f"DATASTORES ({len(members)})", members),
+            ("IDS", self._ids()),
+        ]
+
+    def _sdrs_rows(self):
+        """Storage DRS configuration — the reason this is a cluster and not a folder."""
+        config = self.row.get("podStorageDrsEntry.storageDrsConfig.podConfig")
+        if config is None:
+            return [("", Text("not available", style=theme.MUTED), None)]
+
+        enabled = bool(getattr(config, "enabled", False))
+        rows = [("enabled", "yes" if enabled else "no", theme.state_colour(enabled))]
+        if not enabled:
+            return rows
+
+        behaviour = str(getattr(config, "defaultVmBehavior", "") or "?")
+        space = getattr(config, "spaceLoadBalanceConfig", None)
+        io_config = getattr(config, "ioLoadBalanceConfig", None)
+        rows += [
+            ("automation", behaviour,
+             theme.GREEN if behaviour == "automated" else theme.ORANGE),
+            ("keep vmdks together",
+             "yes" if getattr(config, "defaultIntraVmAffinity", False) else "no", None),
+            ("io load balancing",
+             "yes" if getattr(config, "ioLoadBalanceEnabled", False) else "no",
+             theme.state_colour(bool(getattr(config, "ioLoadBalanceEnabled", False)))),
+        ]
+        if space is not None:
+            threshold = getattr(space, "spaceUtilizationThreshold", None)
+            if threshold is not None:
+                rows.append(("space threshold", f"{threshold}% used before it moves things",
+                             None))
+        if io_config is not None:
+            latency = getattr(io_config, "ioLatencyThreshold", None)
+            if latency is not None:
+                rows.append(("io latency threshold", f"{latency} ms", None))
+        return rows
+
+    def _ds_hosts(self):
+        """Which hosts can see this datastore, by name.
+
+        A count answers "is it shared"; the names answer "why can that VM not start
+        there", which is the question people actually arrive with.
+        """
+        from .. import inventory
+
+        mounts = self.row.get("host") or []
+        if not mounts:
+            return [("hosts", theme.DASH, theme.MUTED)]
+        try:
+            names = {r["moref"]: r.get("name", "?")
+                     for r in inventory.rows_for(self.app.session, "h")}
+        except Exception:  # noqa: BLE001
+            names = {}
+
+        rows = [("hosts", str(len(mounts)), None)]
+        for index, mount in enumerate(sorted(
+            mounts, key=lambda m: names.get(getattr(m.key, "_moId", ""), "")
+        )):
+            name = names.get(getattr(mount.key, "_moId", ""), "?")
+            state = getattr(getattr(mount, "mountInfo", None), "accessible", None)
+            line = Text(f"{name:<30}", style=theme.INK)
+            if state is not None:
+                line.append("mounted" if state else "not accessible",
+                            style=theme.state_colour("connected" if state else "disconnected"))
+            rows.append((CONTINUED if index else "attached to", line, None))
+        return rows
+
+    def _vsan_heading(self):
+        """The block heading carries the hint, with the key coloured like a key.
+
+        Not the row label — that column is measured from its longest entry, so a hint
+        there widens it for every row on the page — and not the header row either, which
+        is already sized to the pane.
+        """
+        if self.row.get("summary.type") != "vsan":
+            return "VSAN"
+        return self._heading_with_hint(
+            "VSAN", "b",
+            ("collapse" if self._groups_expanded else "expand") + " disk groups",
+        )
+
+    def _heading_with_hint(self, title: str, key: str, what: str) -> Text:
+        """A section heading followed by the shortcut that opens what is inside it."""
+        heading = Text(title, style=f"bold {theme.CYAN}")
+        heading.append("   ")
+        heading.append_text(key_hint(key, what))
+        return heading
+
+    def _vsan_rows(self):
+        """vSAN settings, limited to what the core API actually exposes.
+
+        Deduplication and compression live in the vSAN Management SDK — a separate endpoint
+        this tool does not speak — so they are named as unavailable rather than guessed at.
+        """
+        if self.row.get("summary.type") != "vsan":
+            return []
+
+        from .. import inventory
+
+        rows = []
+        balance: list = []
+        try:
+            clusters = inventory.rows_for(self.app.session, "cl")
+        except Exception:  # noqa: BLE001
+            return []
+
+        for cluster in clusters:
+            config = getattr(cluster.get("obj"), "configurationEx", None)
+            vsan = getattr(config, "vsanConfigInfo", None)
+            if vsan is None or not vsan.enabled:
+                continue
+            default = getattr(vsan, "defaultConfig", None)
+            esa = getattr(vsan, "vsanEsaEnabled", None)
+            rows += [
+                ("cluster", cluster.get("name", "?"), None),
+                ("architecture", "ESA (express storage)" if esa else "OSA (original)", None),
+                ("enabled", "yes", theme.GREEN),
+                ("auto-claim disks",
+                 "yes" if getattr(default, "autoClaimStorage", False) else "no", None),
+            ]
+            checksum = getattr(default, "checksumEnabled", None)
+            if checksum is not None:
+                rows.append(("checksum", "yes" if checksum else "no",
+                             theme.state_colour(bool(checksum))))
+            balance = self._vsan_balance_rows(cluster)
+            break
+
+        if rows:
+            rows.append((
+                CONTINUED,
+                Text("dedup and compression are reported only by the vSAN Management API, "
+                     "which this tool does not speak", style=theme.MUTED),
+                None,
+            ))
+        return rows + balance
+
+    def _vsan_balance_rows(self, cluster):
+        """Per-host capacity usage, and how evenly it sits across that host's disks.
+
+        The host figure alone hides the thing that bites: a rebuild targets a *disk*, so
+        one device at 90% while its neighbours sit at 30% refuses writes long before the
+        host looks full. vSAN health calls the gap disk balance and flags it at 30%.
+        """
+        from .. import inventory
+        from .. import storage as storage_info
+
+        prefix = cluster.get("path", "").rstrip("/") + "/"
+        try:
+            hosts = [r for r in inventory.rows_for(self.app.session, "h")
+                     if r.get("path", "").startswith(prefix)]
+            balance = storage_info.vsan_disk_balance(self.app.session, hosts)
+        except Exception:  # noqa: BLE001 - the rest of the page is still worth showing
+            return []
+        if not balance:
+            return []
+
+        # Budget the row against the pane. These rows are indented to the value column,
+        # so the space left is smaller than it looks — and a wrapped bar is worse than a
+        # short one. The optional columns give way before the bar does.
+        LABEL, PCT, DISKS, PTS = 22, 7, 7, 6   # noqa: N806 - a width budget reads as one
+        SPREAD, UUID = 15, 11                  # noqa: N806
+        # The section renderer indents a blank-label row by three, and this table adds two
+        # of its own. Both were missing from the first budget, which overran by exactly
+        # that much at narrow widths.
+        INDENT = 5                             # noqa: N806
+        # Full width, not indented to the value column: this is a table with its own
+        # header, so the label column would cost nineteen cells to repeat what the header
+        # already says — and at 100 columns that was the difference between fitting and
+        # wrapping every row.
+        available = self.content_width() - INDENT - LABEL - PCT - DISKS - PTS
+
+        show_spread = available - SPREAD >= 10
+        show_uuid = show_spread and available - SPREAD - UUID >= 12
+        # What is left after the figures is offered to the bar; theme.bar_cells applies
+        # the setting and the bounds. The pane measurement behind `available` comes from
+        # the terminal size Textual reports — the same value `tput cols` would give,
+        # refreshed on resize.
+        spent = (SPREAD if show_spread else 0) + (UUID if show_uuid else 0)
+        bar_width = theme.bar_cells(available - spent, self.app.settings)
+
+        header = f"{'HOST / DISK GROUP':<{LABEL}}{'USED':<{bar_width + PCT}}{'DISKS':<{DISKS}}"
+        if show_spread:
+            header += "SPREAD ACROSS DISKS"
+        else:
+            header += "SPREAD"
+        rows = [("", Text(""), None), ("", Text("  " + header, style=theme.MUTED), None)]
+        for entry in balance:
+            # A disclosure triangle on the row, not just a hint in the heading: a hint
+            # tells you a key exists, a triangle tells you *this line* has more behind it.
+            mark = "▾" if self._groups_expanded else "▸"
+            rows.append(("", self._balance_line(
+                f"{mark} {short_host(entry.host)}", entry, indent=2, bold=True,
+                width=bar_width, spread=show_spread), None))
+            if not self._groups_expanded:
+                continue
+            # The group is the unit that fails and rebuilds, so it is the layer between
+            # "this host is fine" and "this disk is nearly full" — indented to say so.
+            for number, group in enumerate(entry.group_list, start=1):
+                # The uuid, not the device name: four identical drives in a host share a
+                # model and even a serial suffix, so only the group uuid is unique.
+                rows.append(("", self._balance_line(
+                    f"group {number}", group, indent=6, width=bar_width,
+                    spread=show_spread,
+                    note=group.uuid[:8] if show_uuid else ""), None))
+        return rows
+
+    def _balance_line(self, label: str, entry, *, indent: int, width: int,
+                      bold: bool = False, note: str = "", spread: bool = True) -> Text:
+        """One row of the balance table — a host or one of its disk groups."""
+        pad = " " * indent
+        line = Text(f"{pad}{label:<{24 - indent}}", style=theme.INK if bold else theme.MUTED)
+        # Eighth-block resolution: every disk group on a healthy cluster sits between 16%
+        # and 35%, and a whole-cell bar draws all of them the same.
+        line.append_text(theme.bar_text(entry.pct, width, theme.gradient(entry.pct)))
+        line.append(f"{entry.pct:>4.0f}%  ", style=theme.gradient(entry.pct))
+        line.append(f"{entry.disks:<7}", style=theme.MUTED)
+        if spread:
+            line.append(f"{entry.low:>3.0f}% → {entry.high:>3.0f}%   ", style=theme.MUTED)
+        # 30 points is where vSAN health raises it; 15 is where it is worth a look.
+        colour = (theme.GREEN if entry.spread < 15
+                  else theme.ORANGE if entry.spread < 30 else theme.RED)
+        line.append(f"{entry.spread:>2.0f} pts", style=colour)
+        if note:
+            line.append(f"   {note}", style=theme.LINE)
+        return line
+
+
+    def _network_vms(self):
+        """Which NIC connects each VM here, with its MAC — and the VM's other NICs faded.
+
+        Chasing an ARP problem means knowing the MAC on *this* segment. The other NICs are
+        shown too, dimmed, because a VM answering on the wrong interface is exactly the
+        failure this view is for.
+        """
+        rows = self._attached_rows()
+        if not rows:
+            return [("", Text("nothing attached", style=theme.MUTED), None)]
+
+        self._load_devices(rows)
+        this_network = self.row.get("name", "")
+        names = self._network_names()
+
+        cards = {r["moref"]: self._nics_for(r) for r in rows}
+        # Every column is measured from the data. A single long portgroup name used to run
+        # straight into the connection state with no gap at all.
+        net_width = min(max(
+            (len(names.get(_backing_ref(d), "?"))
+             for devices in cards.values() for d in devices),
+            default=18,
+        ) + 2, 34)
+
+        out = []
+        for vm in rows:
+            out.append(("", self._vm_head(vm), None))
+            for device in cards.get(vm["moref"], []):
+                network = names.get(_backing_ref(device), "?")
+                here = network == this_network
+                connected = bool(device.connectable and device.connectable.connected)
+                ink = theme.INK if here else theme.LINE
+
+                line = Text("     ")
+                label = (device.deviceInfo.label if device.deviceInfo else "nic")
+                line.append(f"{label[:8]:<9}", style=ink)
+                line.append(f"{device.macAddress or theme.DASH:<19}",
+                            style=theme.MAC if here else theme.LINE)
+                line.append(f"{network[:net_width - 2]:<{net_width}}", style=ink)
+                line.append(
+                    "connected" if connected else "disconnected",
+                    style=theme.state_colour("connected" if connected else "disconnected")
+                    if here else theme.LINE,
+                )
+                out.append(("", line, None))
+        return out
+
+    def _network_names(self) -> dict[str, str]:
+        """moref -> portgroup name, from the inventory cache rather than per-NIC lookups."""
+        from .. import inventory
+
+        try:
+            return {r["moref"]: r.get("name", "?") for r in inventory.rows_for(self.app.session, "pg")}
+        except Exception:  # noqa: BLE001
+            return {}
+
+    def _disk_line(self, device, this_store: str) -> Text:
+        """One disk, dimmed when it lives on some other datastore.
+
+        Lost in a refactor and only reachable through `e` on a datastore page, which is
+        why nothing noticed: the test covering that path stubbed this very method out.
+        """
+        filename = getattr(device.backing, "fileName", "") or ""
+        store = filename.split("]")[0].lstrip("[") if "]" in filename else ""
+        here = store == this_store
+        ink = theme.INK if here else theme.LINE
+
+        line = Text("     ")
+        line.append(f"{ops.disk_label(device):<8}", style=ink)
+        line.append(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ", style=ink)
+        line.append(f"{store:<18}", style=theme.CYAN if here else theme.LINE)
+        line.append(filename.split("] ")[-1] if "] " in filename else filename,
+                    style=theme.MUTED if here else theme.LINE)
+        return line
+
+    def _datastore_vms(self):
+        """Every VM with a disk here, and which of its disks they are.
+
+        A VM can straddle datastores, so naming the disks is the difference between "this
+        VM is involved" and "these 200 GB are here". The disks are collapsed by default:
+        on a datastore holding thirty VMs the per-disk lines buried the VM names, which are
+        what the page is a list of.
+        """
+        rows = self._attached_rows()
+        if not rows:
+            return [("", Text("nothing stored here", style=theme.MUTED), None)]
+
+        self._load_devices(rows)
+        this_store = self.row.get("name", "")
+        # Measured, not guessed: one long VM name used to shove every later column right.
+        width = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 40)
+        out = []
+        for vm in rows:
+            head = self._vm_head(vm, width)
+            disks = self._disks_for(vm)
+
+            if not self._disks_expanded:
+                here = [d for d in disks
+                        if (getattr(d.backing, "fileName", "") or "").startswith(f"[{this_store}]")]
+                gb = sum(d.capacityInKB for d in here) * 1024 / GB
+                # What the page is about is how much of this VM lives *here*, so the
+                # collapsed line answers that without being expanded. Saying "all disks
+                # (17)" and "17 here" is the same fact twice, so a straddling VM gets the
+                # "of" form and everything else gets the short one.
+                head = Text("▸ ", style=theme.AMBER) + head
+                if len(here) == len(disks):
+                    head.append(plural(len(disks), "disk"), style=theme.MUTED)
+                else:
+                    head.append(f"{len(here)} of {plural(len(disks), 'disk')}",
+                                style=theme.AMBER)
+                head.append(f" · {gb:,.0f} GB here", style=theme.CYAN)
+                out.append(("", head, None))
+                continue
+
+            out.append(("", Text("▾ ", style=theme.AMBER) + head, None))
+            for device in disks:
+                out.append(("", self._disk_line(device, this_store), None))
+        return out
+
+    def _cluster_blocks(self):
+        row = self.row
+        summary = row.get("summary")
+
+        capacity = [
+            ("hosts", str(getattr(summary, "numHosts", 0)), None),
+            ("cpu", f"{getattr(summary, 'totalCpu', 0) / 1000:.0f} GHz total", None),
+            ("memory", f"{getattr(summary, 'totalMemory', 0) / 1024**3:.0f} GB total", None),
+            ("evc", getattr(summary, "currentEVCModeKey", None) or theme.DASH, None),
+        ]
+
+        if row.get("obj") is None:
+            return [("CAPACITY", capacity), ("IDS", self._ids())]
+
+        try:
+            live = metrics.cluster_metrics(self.app.session, row)
+        except Exception as exc:  # noqa: BLE001
+            return [("CAPACITY", capacity),
+                    ("UTILISATION", [("error", str(exc)[:60], theme.RED)]),
+                    ("IDS", self._ids())]
+
+        cells = self.bar_cells_for(LABEL, [
+            f"{live.used_cpu_mhz / 1000:.1f} / {live.total_cpu_mhz / 1000:.0f} GHz",
+            f"{live.consumed_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
+            f"{live.active_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
+        ])
+        usage = [
+            (
+                "cpu",
+                Text(f"{theme.bar(live.cpu_pct, cells)} {live.cpu_pct:>3.0f}%  ",
+                     style=theme.gradient(live.cpu_pct))
+                + Text(f"{live.used_cpu_mhz / 1000:.1f} / {live.total_cpu_mhz / 1000:.0f} GHz",
+                       style=theme.MUTED),
+                None,
+            ),
+            (
+                "mem consumed",
+                Text(f"{theme.bar(live.consumed_pct, cells)} {live.consumed_pct:>3.0f}%  ",
+                     style=theme.gradient(live.consumed_pct))
+                + Text(f"{live.consumed_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
+                       style=theme.MUTED),
+                None,
+            ),
+            (
+                "mem active",
+                Text(f"{theme.bar(live.active_pct, cells)} {live.active_pct:>3.0f}%  ",
+                     style=theme.gradient(live.active_pct))
+                + Text(f"{live.active_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
+                       style=theme.MUTED),
+                None,
+            ),
+            ("network", f"{live.net_kbps / 1024:.1f} MB/s across the cluster", None),
+            (
+                "",
+                Text("consumed is what hosts handed out; active is what guests are touching "
+                     "— a wide gap means reclaimable memory", style=theme.MUTED),
+                None,
+            ),
+        ]
+
+        # Consumed and active each get their own bar. Read as bare numbers they meant
+        # comparing hosts by arithmetic; the whole point of the pair is the gap between
+        # them, and a gap is something you should be able to see.
+        # Every host in a cluster shares a domain, so the short name is what distinguishes
+        # them — and those cells are what the gauges need.
+        hosts = [
+            (
+                short_host(name),
+                sample,
+                _pct(sample.mem_consumed_gb, memory_gb),
+                _pct(sample.mem_active_gb, memory_gb),
+            )
+            for name, sample, _capacity, memory_gb in live.hosts
+        ]
+
+        # One row per host when the pane is wide enough to hold the four columns, which is
+        # how the numbers are meant to be read; two lines only when it genuinely will not
+        # fit, because a wrapped row is worse than a deliberate second line.
+        # Three bars share this row, so the space is split three ways before the setting
+        # and the bounds are applied — otherwise each bar would claim the whole pane.
+        offset = 3 + max([14] + [len(name) for name, *_ in hosts]) + 2
+        share = (self.content_width() - offset - NET_COL - CPU_FIGURES - 2 * MEM_FIGURES) // 3
+        cells = theme.bar_cells(share, self.app.settings)
+        self._host_table_width = offset + NET_COL + CPU_FIGURES + 2 * MEM_FIGURES + 3 * cells
+        self._host_table_one_line = self.content_width() >= self._host_table_width
+        per_host = (
+            self._host_rows(hosts, cells) if self._host_table_one_line
+            else self._host_rows_narrow(hosts)
+        )
+
+        per_host.append((
+            "",
+            Text(f"% of each host's own memory · total {live.total_mem_gb:.0f} GB",
+                 style=theme.MUTED),
+            None,
+        ))
+
+        vms, agents = self._cluster_vms()
+        heading = f"VIRTUAL MACHINES ({len(vms)})"
+        if agents:
+            # Hidden, but not silently: "5 VMs" when vCenter says 7 is a discrepancy the
+            # reader has to explain to themselves.
+            heading += f"   {agents} agent VMs hidden"
+        return [
+            ("CAPACITY", capacity),
+            ("UTILISATION", usage),
+            ("PER HOST", per_host),
+            (heading, vms),
+            ("DRS", self._drs_rows()),
+            ("HIGH AVAILABILITY", self._ha_rows()),
+            ("IDS", self._ids()),
+        ]
+
+    def _cluster_vms_rows(self):
+        """(VM rows, hidden agent count) — shared by the page and the open-child picker."""
+        from .. import inventory
+        from ..objects import is_agent
+
+        prefix = self.row.get("path", "").rstrip("/") + "/"
+        try:
+            hosts = {r["moref"] for r in inventory.rows_for(self.app.session, "h")
+                     if r.get("path", "").startswith(prefix)}
+            everything = [
+                r for r in inventory.rows_for(self.app.session, "vm")
+                if r.get("runtime.host") is not None and r["runtime.host"]._moId in hosts
+            ]
+        except Exception:  # noqa: BLE001
+            return [], 0
+        rows = [r for r in everything if not is_agent(r)]
+        return sorted(rows, key=lambda r: r.get("name", "").lower()), len(everything) - len(rows)
+
+    def _cluster_vms(self):
+        """Every VM in the cluster, by name, with the host it is running on.
+
+        The per-host table answers "how loaded is each host"; this answers "what is in
+        here", which is the other half of opening a cluster. Sorted by name rather than
+        grouped by host, because you arrive knowing a VM name far more often than you
+        arrive knowing which host it landed on.
+
+        Returns ``(rows, hidden_agent_count)``.
+        """
+        from .. import inventory
+
+        prefix = self.row.get("path", "").rstrip("/") + "/"
+        try:
+            hosts = {
+                r["moref"]: short_host(r.get("name", ""))
+                for r in inventory.rows_for(self.app.session, "h")
+                if r.get("path", "").startswith(prefix)
+            }
+        except Exception:  # noqa: BLE001 - the rest of the page is still worth showing
+            return [], 0
+
+        rows, agents = self._cluster_vms_rows()
+
+        out = []
+        for vm in sorted(rows, key=lambda r: r.get("name", "").lower()):
+            glyph, style = theme.power_glyph(vm.get("runtime.powerState", ""))
+            line = Text(f"{glyph} ", style=theme.hexed(style))
+            line.append(f"{vm.get('name', '')[:25]:<26}", style=theme.INK)
+            address = vm.get("guest.ipAddress")
+            line.append(f"{address or theme.DASH:<16}",
+                        style=theme.IP if address else theme.MUTED)
+            line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ", style=theme.MUTED)
+            # A 160 MB vCLS agent reading "0 GB" looks like missing data rather than a
+            # small VM, so anything under a gigabyte keeps its own unit.
+            memory = vm.get("config.hardware.memoryMB", 0) or 0
+            size = f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory:.0f} MB"
+            line.append(f"{size:>7}  ", style=theme.MUTED)
+            line.append(hosts.get(vm["runtime.host"]._moId, ""), style=theme.MUTED)
+            out.append(("", line, None))
+        return out, agents
+
+    def _host_rows(self, hosts, cells: int):
+        """One row per host: HOST · CPU · MEM CONSUMED · MEM ACTIVE · NET."""
+        cpu_col, mem_col = cells + CPU_FIGURES, cells + MEM_FIGURES
+        header = Text(
+            f"{'CPU':<{cpu_col}}{'MEM CONSUMED':<{mem_col}}{'MEM ACTIVE':<{mem_col}}NET",
+            style=theme.MUTED,
+        )
+        rows = [("HOST", header, None)]
+        for name, sample, consumed_pct, active_pct in hosts:
+            line = _bar_cell(sample.cpu_pct, bar_width=cells, pad=cpu_col)
+            line.append(_bar_cell(consumed_pct, f"{sample.mem_consumed_gb:.0f}G",
+                                  bar_width=cells, pad=mem_col))
+            line.append(_bar_cell(active_pct, f"{sample.mem_active_gb:.0f}G",
+                                  bar_width=cells, pad=mem_col))
+            line.append(f"{sample.net_kbps / 1024:>4.1f} MB/s", style=theme.MAC)
+            rows.append((name, line, None))
+        return rows
+
+    def _host_rows_narrow(self, hosts):
+        """The same four metrics over two lines, for a pane too narrow for the table.
+
+        The continuation is indented two cells rather than aligned under the value column:
+        matching that column costs sixteen more and puts the line straight back off the
+        edge. What has to line up is the same metric down the column, host against host.
+        """
+        rows = []
+        for name, sample, consumed_pct, active_pct in hosts:
+            first = _gauge("cpu", sample.cpu_pct, width=5)
+            first.append(f"net {sample.net_kbps / 1024:>5.1f} MB/s", style=theme.MAC)
+
+            second = Text("  ")
+            second.append(_gauge("cons", consumed_pct, f"{sample.mem_consumed_gb:.0f}G", width=5))
+            second.append(_gauge("act", active_pct, f"{sample.mem_active_gb:.0f}G", width=5))
+
+            rows.append((name, first, None))
+            rows.append(("", second, None))
+        return rows
+
+    def _drs_rows(self):
+        """DRS configuration as vCenter stores it, decoded."""
+        obj = self.row.get("obj")
+        config = getattr(obj, "configurationEx", None)
+        drs = getattr(config, "drsConfig", None)
+        if drs is None:
+            return [("", Text("not available", style=theme.MUTED), None)]
+
+        enabled = bool(drs.enabled)
+        rows = [
+            ("enabled", "yes" if enabled else "no", theme.state_colour(enabled)),
+        ]
+        if enabled:
+            behaviour = str(drs.defaultVmBehavior or "")
+            rows += [
+                ("automation", behaviour, theme.GREEN if behaviour == "fullyAutomated"
+                 else theme.ORANGE),
+                # 1 is most conservative, 5 most aggressive — the number alone means little.
+                ("migration threshold", f"{drs.vmotionRate} of 5 "
+                 f"({'conservative' if drs.vmotionRate <= 2 else 'aggressive' if drs.vmotionRate >= 4 else 'moderate'})",
+                 None),
+                ("vm overrides", str(len(getattr(config, "drsVmConfig", None) or [])), None),
+                ("rules", str(len(getattr(config, "rule", None) or [])), None),
+            ]
+            proactive = getattr(config, "proactiveDrsConfig", None)
+            if proactive is not None:
+                rows.append(("predictive drs", "yes" if proactive.enabled else "no",
+                             theme.state_colour(proactive.enabled)))
+        return rows
+
+    def _ha_rows(self):
+        """HA configuration, including the admission-control policy in words."""
+        obj = self.row.get("obj")
+        config = getattr(obj, "configurationEx", None)
+        das = getattr(config, "dasConfig", None)
+        if das is None:
+            return [("", Text("not available", style=theme.MUTED), None)]
+
+        enabled = bool(das.enabled)
+        rows = [("enabled", "yes" if enabled else "no", theme.state_colour(enabled))]
+        if not enabled:
+            return rows
+
+        rows += [
+            ("host monitoring", str(das.hostMonitoring or "?"),
+             theme.state_colour(str(das.hostMonitoring or "").replace("Enabled", "enabled"))),
+            ("vm monitoring", str(das.vmMonitoring or "?"), None),
+            ("admission control", "enabled" if das.admissionControlEnabled else "disabled",
+             theme.state_colour(bool(das.admissionControlEnabled))),
+        ]
+
+        policy = das.admissionControlPolicy
+        if policy is not None:
+            name = type(policy).__name__.replace("ClusterFailures", "").replace("AdmissionControlPolicy", "")
+            detail = ""
+            if hasattr(policy, "failoverLevel"):
+                detail = f"tolerate {policy.failoverLevel} host failure(s)"
+            elif hasattr(policy, "cpuFailoverResourcesPercent"):
+                detail = (f"reserve {policy.cpuFailoverResourcesPercent}% cpu / "
+                          f"{policy.memoryFailoverResourcesPercent}% memory")
+            rows.append(("policy", f"{name}  {detail}".strip(), None))
+
+        defaults = das.defaultVmSettings
+        if defaults is not None:
+            rows += [
+                ("isolation response", str(defaults.isolationResponse or "none"), None),
+                ("restart priority", str(defaults.restartPriority or "none"), None),
+            ]
+        rows.append(("heartbeat datastores",
+                     str(das.hBDatastoreCandidatePolicy or "?"), None))
+        return rows
+
+    def _vapp_blocks(self):
+        from .. import vapps
+
+        row = self.row
+        members = vapps.members(self.app.session, row["obj"]) if row.get("obj") else []
+        order = []
+        for entity in members:
+            glyph, style = theme.power_glyph(entity.power_state)
+            order.append(
+                (
+                    f"group {entity.order}",
+                    f"{glyph} {entity.name:<24} stop {entity.stop_action}",
+                    theme.hexed(style),
+                )
+            )
+        vms = self._vapp_vms()
+        return [
+            ("STATE", [("power", row.get("_state", "?"), None),
+                       ("members", str(len(members)), None)]),
+            (f"VIRTUAL MACHINES ({len(vms)})", vms),
+            ("START ORDER", order),
+            ("IDS", [("path", row["path"], theme.MUTED), ("moref", row["moref"], theme.MUTED)]),
+        ]
+
+    def _actions(self) -> Text:
+        out = Text()
+        entries = action_table.for_row(self.row)
+        if not entries:
+            out.append("\n  no actions for this object type\n", style=theme.MUTED)
+            out.append("  its operations belong to the objects inside it\n", style=theme.MUTED)
+            return out
+
+        out.append("\n")
+        for action in entries:
+            usable = action_table.available(action, self.row)
+            out.append(f"  {action.key}  ", style=theme.AMBER if usable else theme.LINE)
+            out.append(f"{action.label:<17}", style=theme.INK if usable else theme.MUTED)
+            if not usable:
+                # Say why rather than just greying it out: "needs off" is actionable.
+                short = {"poweredOn": "needs on", "poweredOff": "needs off"}.get(
+                    action.needs or "", f"needs {action.needs}"
+                )
+                out.append(f"{short}\n", style=theme.MUTED)
+            elif action.confirm:
+                out.append("confirms\n", style=theme.ORANGE)
+            elif action.note:
+                out.append(f"{action.note[:16]}\n", style=theme.MUTED)
+            else:
+                out.append("\n")
+        return out
+
+    # ── running an action ────────────────────────────────────────────────────
+    def on_key(self, event) -> None:
+        if self._busy:
+            return
+        # Handled here rather than as a screen binding: `e` is an action key on other
+        # object types, and a binding would have to out-guess that. A datastore has no
+        # actions of its own, so on this page the key is free.
+        if self.row["tag"] == "ds" and event.key == "e":
+            event.stop()
+            self._disks_expanded = not self._disks_expanded
+            self.render_all()
+            return
+        if self.row["tag"] == "ds" and event.key == "b":
+            event.stop()
+            self._groups_expanded = not self._groups_expanded
+            self.render_all()
+            return
+
+        for action in action_table.for_row(self.row):
+            if event.key != action.key:
+                continue
+            event.stop()
+            if not action_table.available(action, self.row):
+                self._say(f"{action.label} needs the object {action.needs}", warn=True)
+                return
+            self._begin(action)
+            return
+
+    def _begin(self, action) -> None:
+        if action.prompt:
+            self.app.push_screen(
+                PromptScreen(action.prompt),
+                lambda value: self._maybe_confirm(action, value),
+            )
+        else:
+            self._maybe_confirm(action, None)
+
+    def _maybe_confirm(self, action, value) -> None:
+        if action.prompt and not value:
+            return
+        if action.confirm:
+            self.app.push_screen(
+                ConfirmActionScreen(f"{action.label} · {self.row.get('name', '')}", action.confirm),
+                lambda ok: self._run(action, value) if ok else None,
+            )
+            return
+        self._run(action, value)
+
+    def _run(self, action, value) -> None:
+        if action.key == "s" and self.row["tag"] == "h":
+            from .services import ServiceScreen
+
+            self.app.push_screen(ServiceScreen(self.row))
+            return
+        if action.key == "l":
+            # Not a fire-and-report action: its whole output is a URL to read and copy.
+            urls = ops.console_url(self.app.session, self.row["obj"])
+            self.app.push_screen(ConsoleScreen(self.row.get("name", ""), urls))
+            return
+        self._busy = True
+        self._say(f"{action.label} …")
+        self._execute(action, value)
+
+    @work(thread=True, exclusive=True)
+    def _execute(self, action, value) -> None:
+        """vSphere calls block, so they run off the UI thread."""
+        try:
+            result = action.run(self.app.session, self.row, value)
+            self.app.call_from_thread(self._done, f"{action.label}: {result}", False)
+        except Exception as exc:  # noqa: BLE001 - reported in the pane, never a crash
+            message = getattr(exc, "message", None) or str(exc)
+            self.app.call_from_thread(self._done, f"{action.label} failed: {message}", True)
+
+    def _done(self, message: str, failed: bool) -> None:
+        self._busy = False
+        self._say(message, warn=failed)
+        self.app.session.invalidate(self.row["tag"])
+        self.action_reload()
+
+    def _say(self, message: str, *, warn: bool = False) -> None:
+        self.query_one("#result", Static).update(
+            Text(f" {message}", style=theme.RED if warn else theme.GREEN)
+        )
+
+    # ── navigation ───────────────────────────────────────────────────────────
+    def action_reload(self) -> None:
+        from .. import inventory
+
+        try:
+            self.row = inventory.resolve_one(self.app.session, self.row["moref"], self.row["tag"])
+        except Exception:  # noqa: BLE001 - the object may have just been destroyed
+            self.action_leave()
+            return
+        self._disk_cache.clear()
+        self._storage_cache = None
+        self.render_all()
+
+    def action_leave(self) -> None:
+        self.app.pop_screen()
+
+    def action_open_child(self) -> None:
+        """Open one of the objects listed on this page.
+
+        A detail pane is a rendered block of text, not a widget tree, so its rows cannot be
+        selected. Rather than rebuild every page as a table, the objects it lists are
+        offered as a chooser — the same one-key-per-entry pattern as Ctrl+Y.
+        """
+        groups = self._children()
+        if not groups:
+            self._say("nothing related to open from here", warn=True)
+            return
+        self.app.push_screen(
+            ChildPicker(self.row.get("name", "?"), groups),
+            lambda row: self.app.push_screen(DetailScreen(row)) if row else None,
+        )
+
+    def _children(self) -> list[tuple[str, list[dict]]]:
+        """Every object reachable from this page, grouped by type.
+
+        Was a per-type list of the rows the page happened to render, which covered five
+        types and stopped there: from a VM there was nothing to open at all, though the page
+        names its host, its datastores and its portgroups. The rule now lives in one place
+        and applies to every type — see :mod:`zcli_vsphere.related`.
+        """
+        from .. import related
+
+        try:
+            return related.related(self.app.session, self.row)
+        except Exception:  # noqa: BLE001 - navigation must never break the page
+            return []
+
+    def action_copy_menu(self) -> None:
+        items = self._copyables()
+        if not items:
+            self._say("nothing to copy on this object", warn=True)
+            return
+        self.app.push_screen(CopyScreen(self.row.get("name", "?"), items))
+
+    def _copyables(self) -> list[tuple[str, str]]:
+        """Values worth putting on the clipboard, most useful first.
+
+        Ordered by what you actually reach for: an address before a moref, because one goes
+        into an SSH command and the other into a script you are already editing.
+        """
+        row = self.row
+        items: list[tuple[str, str]] = []
+        tag = row["tag"]
+
+        if tag in ("vm", "tpl"):
+            items += self._vm_copyables()
+        elif tag == "h":
+            items += self._host_copyables()
+        elif tag == "ds":
+            items.append(("url", getattr(row.get("summary"), "url", "") or ""))
+
+        items += [
+            ("name", row.get("name", "")),
+            ("path", row.get("path", "")),
+            ("moref", row.get("moref", "")),
+        ]
+        # A blank value is worse than a missing row: it copies nothing and says it copied.
+        seen: set[str] = set()
+        out = []
+        for label, value in items:
+            value = str(value or "").strip()
+            if not value or value in seen:
+                continue
+            seen.add(value)
+            out.append((label, value))
+        return out
+
+    def _vm_copyables(self):
+        row = self.row
+        items = [
+            ("ip address", row.get("guest.ipAddress", "")),
+            ("hostname", row.get("guest.hostName", "")),
+        ]
+        vm = row.get("obj")
+        if vm is None:
+            return items
+
+        try:
+            guest = vm.guest
+            for nic in guest.net or []:
+                for address in (nic.ipConfig.ipAddress if nic.ipConfig else []):
+                    items.append(("address", f"{address.ipAddress}/{address.prefixLength}"))
+                if nic.macAddress:
+                    items.append(("mac", nic.macAddress))
+        except Exception:  # noqa: BLE001 - a guest without Tools still has the rest
+            pass
+
+        try:
+            for device in ops.nics(vm):
+                if device.macAddress:
+                    items.append(("nic mac", device.macAddress))
+        except Exception:  # noqa: BLE001
+            pass
+
+        items.append(("uuid", row.get("config.uuid", "")))
+        return items
+
+    def _host_copyables(self):
+        items = [("name", self.row.get("name", ""))]
+        host = self.row.get("obj")
+        if host is None:
+            return items
+        try:
+            detail = hostinfo.gather(self.app.session, host)
+        except Exception:  # noqa: BLE001
+            return items
+
+        for vmk in detail.vmknics:
+            # The management port is the one you were looking for nine times out of ten.
+            label = f"{vmk.device} ip" + (" (management)" if "management" in vmk.services else "")
+            items.append((label, vmk.address))
+            items.append((f"{vmk.device} mac", vmk.mac))
+        for pnic in detail.pnics:
+            items.append((f"{pnic.device} mac", pnic.mac))
+        return items
+
+    def action_yank_path(self) -> None:
+        self.app.copy_to_clipboard(self.row["path"])
+        self.notify(f"copied {self.row['path']}")
+
+    def action_yank_moref(self) -> None:
+        self.app.copy_to_clipboard(self.row["moref"])
+        self.notify(f"copied {self.row['moref']}")

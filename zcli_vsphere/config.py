@@ -1,0 +1,288 @@
+"""Config: Pydantic models, a Fernet-encrypted store, and value precedence.
+
+The store is a single encrypted file plus a key file beside it. That defends against a
+leaked backup, a synced dotfiles repo, or someone reading over your shoulder — not
+against an attacker who already has your UID. It is the deliberate trade for working
+unattended over SSH with no passphrase prompt.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Literal
+
+from cryptography.fernet import Fernet, InvalidToken
+from platformdirs import user_cache_dir, user_config_dir
+from pydantic import BaseModel, Field, ValidationError, field_validator
+
+from .errors import UsageError
+from .log import register_secret
+
+SyncMethod = Literal["auto", "stream", "cache"]
+
+# Default template folder. $dc expands to the datacenter name so one default works on
+# every vCenter without configuration.
+DEFAULT_TEMPLATE_FOLDER = "/$dc/vm/zcli-templates"
+
+
+class OvfProperty(BaseModel):
+    """One property from an OVA descriptor, plus the value you chose for it."""
+
+    key: str
+    type: str = "string"
+    label: str = ""
+    description: str = ""
+    user_configurable: bool = True
+    ova_default: str | None = None
+    value: str | None = None  # None means "ask at deploy"
+
+    @property
+    def short_key(self) -> str:
+        """``guestinfo.ipaddress`` -> ``ipaddress``. Appliance OVAs prefix everything,
+        and typing the prefix on every --props is friction for no information."""
+        return self.key.rsplit(".", 1)[-1]
+
+
+class Template(BaseModel):
+    name: str
+    url: str
+    description: str = ""
+    size: int | None = None
+    product: str | None = None
+    vendor: str | None = None
+    version: str | None = None
+    disk_gb: float | None = None
+    networks: list[str] = Field(default_factory=list)
+    properties: list[OvfProperty] = Field(default_factory=list)
+    single_vm: bool = True  # False -> a VirtualSystemCollection, imports as a vApp
+    synced_to: list[str] = Field(default_factory=list)
+
+    @property
+    def is_local(self) -> bool:
+        return self.url.startswith("file://")
+
+
+class Environment(BaseModel):
+    name: str
+    host: str
+    user: str
+    password: str = ""
+    port: int = 443
+    insecure: bool = False
+    datacenter: str | None = None
+    template_folder: str | None = None
+    sync_method: SyncMethod = "auto"
+    api_version: str | None = None
+    last_ok: str | None = None
+
+    @property
+    def url(self) -> str:
+        return f"https://{self.host}:{self.port}"
+
+
+class Macro(BaseModel):
+    """A saved `vm keys` sequence."""
+
+    name: str
+    items: list[str]
+    description: str = ""
+
+
+class Settings(BaseModel):
+    """How the TUI looks and what it hides. Reachable on F10.
+
+    Icons are on by default because the audience for a vSphere TUI is running a terminal
+    they chose; anyone on a font without them turns them off once and the app remembers.
+    """
+
+    icons: bool = True
+    hide_agent_vms: bool = True
+
+    # Bars are sized from the space they are drawn into by default, because the audience
+    # ranges from a 80x24 serial console to a 240-column ultrawide and neither is served
+    # by one number. Operators who want the picture identical everywhere — comparing two
+    # terminals side by side, pasting output into a ticket — turn it off and pin a width.
+    auto_bars: bool = True
+    bar_width: int = 10
+
+    @field_validator("bar_width")
+    @classmethod
+    def _clamp_bar_width(cls, value: int) -> int:
+        """A hand-edited config file must not be able to draw a 900-cell bar."""
+        from .theme import BAR_MAX, BAR_MIN
+
+        return max(BAR_MIN, min(BAR_MAX, value))
+
+
+class Config(BaseModel):
+    version: int = 1
+    settings: Settings = Field(default_factory=Settings)
+    default_env: str | None = None
+    template_folder: str = DEFAULT_TEMPLATE_FOLDER
+    environments: dict[str, Environment] = Field(default_factory=dict)
+    templates: dict[str, Template] = Field(default_factory=dict)
+    macros: dict[str, Macro] = Field(default_factory=dict)
+
+
+# ── Paths ────────────────────────────────────────────────────────────────────
+
+
+def config_dir() -> Path:
+    override = os.environ.get("ZCLI_VSPHERE_CONFIG_DIR")
+    path = Path(override) if override else Path(user_config_dir("zcli-vsphere"))
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def config_path() -> Path:
+    return config_dir() / "config.enc"
+
+
+def key_path() -> Path:
+    return config_dir() / "key"
+
+
+def cache_dir() -> Path:
+    path = Path(os.environ.get("ZCLI_VSPHERE_CACHE_DIR") or user_cache_dir("zcli-vsphere")) / "ova"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+# ── Encrypted store ──────────────────────────────────────────────────────────
+
+
+def _fernet() -> Fernet:
+    path = key_path()
+    if not path.exists():
+        path.write_bytes(Fernet.generate_key())
+        path.chmod(0o600)
+        return Fernet(path.read_bytes())
+
+    # A key file that lost its 0600 is worth fixing silently rather than warning about
+    # forever; the mode is the only protection this scheme offers.
+    if path.stat().st_mode & 0o077:
+        path.chmod(0o600)
+    return Fernet(path.read_bytes())
+
+
+def settings() -> Settings:
+    """The display settings, or the defaults if the store is missing or unreadable.
+
+    Rendering must never be the thing that surfaces a broken config: the command that
+    reads or writes it will report that properly, and a table with default-width bars is a
+    better outcome here than a traceback.
+    """
+    try:
+        return load().settings
+    except Exception:  # noqa: BLE001 - see above
+        return Settings()
+
+
+def load() -> Config:
+    path = config_path()
+    if not path.exists():
+        return Config()
+
+    try:
+        raw = _fernet().decrypt(path.read_bytes())
+    except (InvalidToken, ValueError) as exc:
+        raise UsageError(
+            f"cannot decrypt {path}",
+            detail="the key file does not match this config",
+            hint=f"restore {key_path()}, or delete both to start over",
+        ) from exc
+
+    try:
+        cfg = Config.model_validate_json(raw)
+    except ValidationError as exc:
+        raise UsageError(f"config file is not valid: {path}", detail=str(exc)) from exc
+
+    for env in cfg.environments.values():
+        register_secret(env.password)
+    return cfg
+
+
+def save(cfg: Config) -> None:
+    path = config_path()
+    blob = _fernet().encrypt(cfg.model_dump_json(indent=None).encode())
+    # Write-then-rename so an interrupted save cannot leave an unreadable config.
+    tmp = path.with_suffix(".tmp")
+    tmp.write_bytes(blob)
+    tmp.chmod(0o600)
+    tmp.replace(path)
+
+
+# ── Value precedence: flag > environment variable > stored config ─────────────
+
+ENV_PREFIX = "ZCLI_VSPHERE_"
+
+
+def env_var(name: str) -> str | None:
+    return os.environ.get(ENV_PREFIX + name.upper())
+
+
+def resolve_env(cfg: Config, name: str | None = None, *, insecure: bool | None = None) -> Environment:
+    """Pick the environment to talk to, applying precedence in one place.
+
+    Also supports a fully ad-hoc environment from variables alone, with nothing
+    registered — which is what CI wants.
+    """
+    chosen = name or env_var("ENV") or cfg.default_env
+
+    if chosen and chosen in cfg.environments:
+        env = cfg.environments[chosen].model_copy()
+    elif env_var("HOST"):
+        env = Environment(name=chosen or "env", host="", user="")
+    elif chosen:
+        raise UsageError(
+            f"unknown environment: {chosen}",
+            hint="zcli-vsphere env list",
+        )
+    else:
+        raise UsageError(
+            "no environment configured",
+            hint="zcli-vsphere env add",
+        )
+
+    for field, var in (("host", "HOST"), ("user", "USER"), ("password", "PASSWORD")):
+        value = env_var(var)
+        if value:
+            setattr(env, field, value)
+
+    if port := env_var("PORT"):
+        env.port = int(port)
+    if (flag := env_var("INSECURE")) is not None:
+        env.insecure = flag.lower() in ("1", "true", "yes", "on")
+    if insecure is not None:
+        env.insecure = insecure
+
+    if not env.host or not env.user:
+        raise UsageError(
+            f"environment {env.name} is missing a host or user",
+            hint="zcli-vsphere env edit " + env.name,
+        )
+
+    register_secret(env.password)
+    return env
+
+
+def template_folder_for(cfg: Config, env: Environment, datacenter: str) -> str:
+    """Folder resolution: per-invocation flag is handled by the caller; here it is
+    per-environment override, then the global default, with $dc expanded."""
+    template = env.template_folder or cfg.template_folder
+    return template.replace("$dc", datacenter)
+
+
+def export_json(cfg: Config, *, redacted: bool = True) -> str:
+    data = json.loads(cfg.model_dump_json())
+    if redacted:
+        for env in data.get("environments", {}).values():
+            if env.get("password"):
+                env["password"] = "***"
+        for tpl in data.get("templates", {}).values():
+            for prop in tpl.get("properties", []):
+                if "password" in prop["key"].lower() and prop.get("value"):
+                    prop["value"] = "***"
+    return json.dumps(data, indent=2)

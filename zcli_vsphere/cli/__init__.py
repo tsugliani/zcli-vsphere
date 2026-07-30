@@ -1,0 +1,170 @@
+"""Typer application: global options, error handling, and the session helper.
+
+Two rules hold this together. Every command reads data through ``zcli_vsphere.inventory``
+so the CLI and the TUI cannot diverge, and every error leaves here as a ``ZcliError``
+carrying its own exit code — tracebacks only appear under ``-v``.
+"""
+
+from __future__ import annotations
+
+import sys
+from dataclasses import dataclass, field
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+
+import typer
+
+from .. import __version__, config, log, render
+from ..errors import ZcliError
+from ..vsphere import Session, connect
+
+
+@dataclass
+class Ctx:
+    """Resolved global options, carried on the Typer context."""
+
+    env_name: str | None = None
+    as_json: bool = False
+    verbose: int = 0
+    quiet: bool = False
+    yes: bool = False
+    long: bool = False
+    moref: bool = False
+    insecure: bool | None = None
+    dry_run: bool = False
+    cfg: config.Config = field(default_factory=config.Config)
+    _session: Session | None = None
+
+    def session(self) -> Session:
+        if self._session is None:
+            env = config.resolve_env(self.cfg, self.env_name, insecure=self.insecure)
+            self._session = connect(env)
+        return self._session
+
+
+app = typer.Typer(
+    add_completion=True,
+    no_args_is_help=False,
+    rich_markup_mode=None,
+    context_settings={"help_option_names": ["-h", "--help"]},
+    help="A fast CLI and TUI for everyday vSphere operations.",
+)
+
+
+def _version() -> str:
+    """In PEP 723 mode there is no installed distribution to ask, so fall back."""
+    try:
+        return version("zcli-vsphere")
+    except PackageNotFoundError:
+        return __version__
+
+
+@app.callback(invoke_without_command=True)
+def main_callback(
+    ctx: typer.Context,
+    env: str = typer.Option(None, "-e", "--env", help="Which registered vCenter to use."),
+    as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
+    verbose: int = typer.Option(0, "-v", "--verbose", count=True, help="-v debug, -vv protocol."),
+    quiet: bool = typer.Option(False, "-q", "--quiet", help="Errors only."),
+    yes: bool = typer.Option(False, "-y", "--yes", help="Skip confirmations."),
+    long: bool = typer.Option(False, "-l", "--long", help="Add the inventory path column."),
+    moref: bool = typer.Option(False, "-i", "--moref", help="Show managed object references."),
+    insecure: bool = typer.Option(None, "--insecure", help="Skip TLS verification."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Resolve and print the plan only."),
+    log_file: Path = typer.Option(None, "--log-file", help="Extra log sink."),
+    no_color: bool = typer.Option(False, "--no-color", help="Disable colour."),
+    show_version: bool = typer.Option(False, "--version", help="Show version and exit."),
+) -> None:
+    if show_version:
+        typer.echo(f"zcli-vsphere {_version()}")
+        raise typer.Exit()
+
+    log.setup(verbose=verbose, quiet=quiet, log_file=log_file)
+    render.console(no_color=no_color)
+
+    state = Ctx(
+        env_name=env,
+        as_json=as_json,
+        verbose=verbose,
+        quiet=quiet,
+        yes=yes,
+        long=long,
+        moref=moref,
+        insecure=insecure,
+        dry_run=dry_run,
+        cfg=config.load(),
+    )
+    ctx.obj = state
+
+    # No subcommand means the TUI, on the default environment. That is the entire mode
+    # selection: bare invocation is interactive, anything else is headless.
+    if ctx.invoked_subcommand is None:
+        from ..tui.app import run
+
+        run(state)
+
+
+def state_of(ctx: typer.Context) -> Ctx:
+    return ctx.obj  # type: ignore[return-value]
+
+
+# Command groups are registered here to keep import order obvious.
+from . import (  # noqa: E402
+    env_cmds,
+    inv_cmds,
+    keys_cmds,
+    ops_cmds,
+    sync_cmds,
+    tag_cmds,
+    template_cmds,
+    tui_cmds,
+    vapp_cmds,
+)
+
+app.add_typer(env_cmds.app, name="env", help="Manage vSphere connections.")
+app.add_typer(inv_cmds.vm_app, name="vm", help="Virtual machines.")
+app.add_typer(inv_cmds.host_app, name="host", help="Hosts.")
+app.add_typer(inv_cmds.cluster_app, name="cluster", help="Clusters.")
+app.add_typer(inv_cmds.net_app, name="net", help="Networks.")
+app.add_typer(inv_cmds.ds_app, name="ds", help="Datastores.")
+app.add_typer(inv_cmds.vapp_app, name="vapp", help="vApps (VirtualApp containers).")
+
+# Mutating commands are attached after the read-only ones so `vm list` stays first in help.
+ops_cmds.register(inv_cmds.vm_app)
+keys_cmds.register(inv_cmds.vm_app, env_cmds.config_app)
+sync_cmds.register(template_cmds.app, inv_cmds.vm_app)
+vapp_cmds.register(inv_cmds.vapp_app, inv_cmds.vm_app)
+tag_cmds.register(app, inv_cmds.vm_app)
+app.add_typer(template_cmds.app, name="template", help="Your OVA template catalog.")
+app.add_typer(env_cmds.config_app, name="config", help="Configuration store.")
+app.command("ls")(inv_cmds.ls_cmd)
+app.command("find")(inv_cmds.find_cmd)
+app.command("related")(inv_cmds.related_cmd)
+app.command("tui")(tui_cmds.tui_cmd)
+
+
+def main() -> None:
+    """Console-script entry point: turn our exceptions into clean messages + codes."""
+    try:
+        app()
+    except ZcliError as exc:
+        verbose = "-v" in sys.argv or "-vv" in sys.argv
+        render.print_error(exc, verbose=verbose)
+        if verbose:
+            raise
+        raise SystemExit(exc.exit_code) from None
+    except KeyboardInterrupt:
+        render.console().print("\n  aborted\n", style="warn")
+        raise SystemExit(6) from None
+    except Exception as exc:  # noqa: BLE001 - last resort, see below
+        # pyvmomi faults are VmomiSupport objects, not ordinary exceptions: Typer tries
+        # to tag them with an attribute and gets AttributeError, hiding the real cause.
+        # Convert here so the operator sees the fault instead of a pyvmomi traceback.
+        from ..errors import TaskFailed
+
+        if "-v" in sys.argv or "-vv" in sys.argv:
+            raise
+        render.print_error(
+            TaskFailed(type(exc).__name__, detail=getattr(exc, "msg", str(exc)) or None)
+        )
+        raise SystemExit(5) from None

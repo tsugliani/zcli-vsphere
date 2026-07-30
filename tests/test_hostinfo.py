@@ -1,0 +1,179 @@
+"""Host topology rendering.
+
+The fan-in drawing is the part worth pinning: it has to stay aligned for one portgroup and
+for many, with more uplinks than portgroups and fewer, and it must never lose a row.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from zcli_vsphere import hostinfo
+
+pytestmark = pytest.mark.unit
+
+
+def _pnic(name: str, speed: int | None = 10000) -> hostinfo.Pnic:
+    return hostinfo.Pnic(device=name, mac="00:11:22:33:44:55", speed_mb=speed, driver="drv")
+
+
+def _pg(name: str, vlan: str = "vlan 0") -> hostinfo.Portgroup:
+    return hostinfo.Portgroup(name=name, vlan=vlan, kind="dvpg")
+
+
+def _switch(groups, uplinks, kind="distributed") -> hostinfo.Switch:
+    return hostinfo.Switch(name="DSwitch", kind=kind, mtu=1700,
+                           uplinks=uplinks, portgroups=groups)
+
+
+def _render(switch) -> list[str]:
+    return [text for text, _hint in hostinfo.topology([switch])]
+
+
+def test_speed_formatting():
+    assert _pnic("vmnic0", 10000).speed == "10 Gb"
+    assert _pnic("vmnic0", 100).speed == "100 Mb"
+    assert _pnic("vmnic0", None).speed == "down", "a link with no speed is down, not 0 Gb"
+
+
+def test_single_portgroup_draws_a_straight_line():
+    lines = _render(_switch([_pg("VM Network")], [_pnic("vmnic0")]))
+    body = [line for line in lines if "VM Network" in line][0]
+    assert "──" in body and "vmnic0" in body
+    assert "┐" not in body, "a single portgroup needs no bracket"
+
+
+def test_many_portgroups_fan_into_one_junction():
+    groups = [_pg(f"pg{n}") for n in range(4)]
+    lines = _render(_switch(groups, [_pnic("vmnic0"), _pnic("vmnic1")]))
+    drawn = [line for line in lines if any(g.name in line for g in groups)]
+    assert len(drawn) == 4, "every portgroup gets its own row"
+
+    assert "─┐" in drawn[0], "first portgroup opens the bracket"
+    assert "─┘" in drawn[-1], "last portgroup closes it"
+    assert sum("─┤" in line for line in drawn) == 1, "exactly one junction"
+
+
+def test_uplinks_branch_from_the_junction_row():
+    """They used to start at row 0, which drew the trunk leaving from the wrong place."""
+    groups = [_pg(f"pg{n}") for n in range(4)]
+    lines = _render(_switch(groups, [_pnic("vmnic0"), _pnic("vmnic1")]))
+    junction = next(i for i, line in enumerate(lines) if "─┤" in line)
+    assert "vmnic0" in lines[junction], "the first uplink leaves from the junction"
+    assert "vmnic1" in lines[junction + 1]
+    assert "┬" in lines[junction] and "└" in lines[junction + 1], "uplinks read as a bundle"
+
+
+def test_more_uplinks_than_portgroups_keeps_every_row():
+    switch = _switch([_pg("only")], [_pnic(f"vmnic{n}") for n in range(4)])
+    lines = _render(switch)
+    for n in range(4):
+        assert any(f"vmnic{n}" in line for line in lines), f"vmnic{n} was dropped"
+
+
+def test_switch_with_nothing_attached_says_so():
+    lines = _render(_switch([], []))
+    assert any("nothing attached" in line for line in lines)
+
+
+def test_switch_without_uplinks_is_called_out():
+    lines = _render(_switch([_pg("orphan")], []))
+    assert any("no uplinks" in line for line in lines)
+
+
+def test_header_names_the_kind_and_mtu():
+    lines = _render(_switch([_pg("a")], [_pnic("vmnic0")]))
+    assert lines[0] == "[DSwitch] distributed · mtu 1700"
+
+
+def test_vlan_labels():
+    assert hostinfo._trunk("0-4094") == "trunk"
+    assert hostinfo._trunk("10") == "vlan 10"
+    assert hostinfo._trunk("—") == "—"
+
+
+def test_uplink_key_normalisation():
+    """vSphere hands back key-vim.host.PhysicalNic-vmnic0 and similar."""
+    assert hostinfo._short_key("key-vim.host.PhysicalNic-vmnic0") == "vmnic0"
+    assert hostinfo._short_key("management.key-vim.host.VirtualNic-vmk0") == "vmk0"
+    assert hostinfo._short_key("") == ""
+
+
+# ── the shared colour rules ──────────────────────────────────────────────────
+
+
+def test_gradient_hits_the_intended_stops():
+    """Green at rest, amber at 60, orange at 80, red at 100 — the points where an
+    operator's concern actually changes."""
+    from zcli_vsphere import theme
+
+    assert theme.gradient(0).lower() == theme.GREEN.lower()
+    assert theme.gradient(60).lower() == theme.AMBER.lower()
+    assert theme.gradient(80).lower() == theme.ORANGE.lower()
+    assert theme.gradient(100).lower() == theme.RED.lower()
+
+
+def test_gradient_interpolates_rather_than_stepping():
+    """A hard jump at 80 would imply 79% and 81% are meaningfully different."""
+    from zcli_vsphere import theme
+
+    midway = theme.gradient(70)
+    assert midway not in (theme.AMBER.lower(), theme.ORANGE.lower())
+    assert theme.gradient(-5) == theme.gradient(0), "clamped, not wrapped"
+    assert theme.gradient(140) == theme.gradient(100)
+
+
+def test_gradient_warms_monotonically():
+    """The ramp must get warmer at every step, never cooler.
+
+    Neither raw channel is monotonic and asserting otherwise was wrong twice: amber is
+    both redder *and* greener than the starting green, so red peaks mid-ramp and green
+    rises slightly before falling. Warmth — red relative to green — is the property that
+    actually corresponds to "this is getting worse", and it does hold throughout.
+    """
+    from zcli_vsphere import theme
+
+    def warmth(pct: float) -> float:
+        colour = theme.gradient(pct)
+        return int(colour[1:3], 16) / (int(colour[3:5], 16) + 1)
+
+    values = [warmth(p) for p in range(0, 101, 5)]
+    assert values == sorted(values), f"the ramp must never cool: {values}"
+    assert values[-1] > values[0] * 2, "and the ends must be clearly different"
+
+
+def test_state_colour_is_consistent_across_vocabularies():
+    """vSphere says connected, poweredOn, True and ok for the same idea; one rule maps
+    them all so the same meaning never appears in two colours."""
+    from zcli_vsphere import theme
+
+    for good in ("connected", "poweredOn", "ok", "running", "accessible", True):
+        assert theme.state_colour(good) == theme.GOOD, f"{good!r} should read as good"
+    for bad in ("disconnected", "error", "notResponding", "inaccessible"):
+        assert theme.state_colour(bad) == theme.BAD, f"{bad!r} should read as bad"
+    for warn in ("maintenance", "partial", "degraded"):
+        assert theme.state_colour(warn) == theme.WARN_C
+    # Anything unrecognised is informational, never an alarm.
+    assert theme.state_colour("somethingNew") == theme.UNKNOWN
+    assert theme.state_colour(None) == theme.UNKNOWN
+
+
+def test_service_colours_are_distinct_and_stable():
+    from zcli_vsphere import theme
+
+    known = ["management", "vmotion", "vsan", "faultToleranceLogging"]
+    colours = [theme.service_colour(s) for s in known]
+    assert len(set(colours)) == len(colours), "the common services must be distinguishable"
+
+    # An unknown service still gets a colour, and the same one every run.
+    assert theme.service_colour("someFutureService") == theme.service_colour("someFutureService")
+    assert theme.service_colour("someFutureService").startswith("#")
+
+
+def test_hex_styles_pass_through_unchanged():
+    """Column style functions return a gradient hex; hexed() must not swallow it."""
+    from zcli_vsphere import theme
+
+    assert theme.hexed("#123456") == "#123456"
+    assert theme.hexed("ok") == theme.GREEN
+    assert theme.hexed("nonsense") == theme.INK

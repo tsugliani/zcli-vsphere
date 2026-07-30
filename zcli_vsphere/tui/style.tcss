@@ -1,0 +1,547 @@
+/* Textual styling for zcli-vsphere.
+ *
+ * The target is docs/index.html, which is dense: one-cell borders, no widget padding,
+ * a single header line and a single footer line. Textual's defaults are roomier than
+ * that on purpose, so almost every rule here is switching padding off rather than on.
+ *
+ * Colours are literal hex rather than theme variables so the app renders identically
+ * regardless of the active Textual theme. They mirror zcli_vsphere/theme.py.
+ */
+
+Screen {
+    background: #171C24;
+    color: #CED6E0;
+    padding: 0;
+    layers: base overlay;
+}
+
+/* ── chrome ───────────────────────────────────────────────────────────────── */
+
+HeaderBar {
+    height: 1;
+    background: #171C24;
+    color: #737E8C;
+    padding: 0;
+}
+
+KeyHints {
+    height: 1;
+    background: #171C24;
+    color: #737E8C;
+    padding: 0;
+}
+
+IdLine {
+    height: 1;
+    background: #171C24;
+    color: #737E8C;
+    padding: 0;
+}
+
+/* ── boxed panes ──────────────────────────────────────────────────────────── */
+
+.pane {
+    border: solid #2B333F;
+    border-title-align: left;
+    border-title-color: #737E8C;
+    background: #171C24;
+    padding: 0;
+    margin: 0;
+}
+
+.pane:focus-within {
+    border: solid #39424E;
+}
+
+#body {
+    padding: 0;
+    margin: 0;
+}
+
+/* ── tables ───────────────────────────────────────────────────────────────── */
+
+DataTable {
+    background: #171C24;
+    color: #CED6E0;
+    padding: 0;
+    scrollbar-size: 1 1;
+}
+
+DataTable > .datatable--header {
+    background: #171C24;
+    color: #737E8C;
+    text-style: none;
+}
+
+DataTable > .datatable--cursor {
+    background: #253040;
+    color: #CED6E0;
+    text-style: none;
+}
+
+DataTable > .datatable--hover {
+    background: #1E242D;
+}
+
+DataTable > .datatable--even-row {
+    background: #171C24;
+}
+
+/* ── tree ─────────────────────────────────────────────────────────────────── */
+
+Tree {
+    background: #171C24;
+    color: #CED6E0;
+    padding: 0;
+    scrollbar-size: 1 1;
+}
+
+Tree > .tree--cursor {
+    background: #253040;
+    color: #CED6E0;
+    text-style: none;
+}
+
+Tree > .tree--highlight {
+    background: #1E242D;
+    text-style: none;
+}
+
+Tree > .tree--guides,
+Tree > .tree--guides-hover,
+Tree > .tree--guides-selected {
+    color: #2B333F;
+    text-style: none;
+}
+
+#detail {
+    width: 54;
+    padding: 0 1;
+    background: #171C24;
+}
+
+/* Every modal centres, including ones not written yet. Repeating this per class is
+   exactly how the copy chooser, the prompt and the template form ended up top-left. */
+ModalScreen {
+    align: center middle;
+    background: #171C24 70%;
+}
+
+/* ── command palette (Ctrl+K) ─────────────────────────────────────────────── */
+
+PaletteScreen {
+    align: center top;
+    background: #171C24 60%;
+}
+
+#palette {
+    width: 86;
+    max-height: 80%;
+    margin-top: 2;
+    border: solid #2B333F;
+    background: #171C24;
+    padding: 0;
+}
+
+#picker-input {
+    height: 1;
+    border: none;
+    background: #171C24;
+    color: #CED6E0;
+    padding: 0 1;
+}
+
+#picker-input:focus {
+    border: none;
+}
+
+#palette-input {
+    height: 1;
+    border: none;
+    background: #171C24;
+    color: #CED6E0;
+    padding: 0 1;
+}
+
+#palette-input:focus {
+    border: none;
+}
+
+#palette-results {
+    height: auto;
+    max-height: 100%;
+    padding: 0;
+    background: #171C24;
+    scrollbar-size: 1 1;
+}
+
+#palette-preview {
+    height: 2;
+    padding: 0 1;
+    background: #171C24;
+    color: #737E8C;
+    border-top: solid #2B333F;
+}
+
+/* Textual's Input shows a placeholder in a dimmer shade; keep it readable but quiet. */
+Input > .input--placeholder {
+    color: #4A5462;
+}
+
+/* ── log pane ─────────────────────────────────────────────────────────────── */
+
+#logpane {
+    height: 8;
+    border-top: solid #2B333F;
+    background: #171C24;
+    color: #737E8C;
+    padding: 0 1;
+    display: none;
+}
+
+#logpane.visible {
+    display: block;
+}
+
+/* ── scrollbars: one cell, in the border colour, so they read as chrome ───── */
+
+* {
+    scrollbar-background: #171C24;
+    scrollbar-background-hover: #171C24;
+    scrollbar-background-active: #171C24;
+    scrollbar-color: #2B333F;
+    scrollbar-color-hover: #39424E;
+    scrollbar-color-active: #39424E;
+    scrollbar-corner-color: #171C24;
+}
+
+Tooltip {
+    background: #1E242D;
+    color: #CED6E0;
+    border: solid #2B333F;
+    padding: 0 1;
+}
+
+/* ── forms and modals ─────────────────────────────────────────────────────── */
+
+EnvFormScreen, ConfirmScreen {
+    align: center middle;
+    background: #171C24 70%;
+}
+
+#form {
+    width: 64;
+    height: auto;
+    border: solid #2B333F;
+    background: #171C24;
+    padding: 0;
+}
+
+#form-title {
+    height: 1;
+    background: #10141B;
+    color: #CED6E0;
+    padding: 0;
+}
+
+#form-hint {
+    height: 1;
+    color: #737E8C;
+    padding: 0;
+    border-top: solid #2B333F;
+}
+
+/* Rows are one cell tall: Textual's default Input is 3 (border top/middle/bottom), which
+   would make an eight-field form 24 lines of mostly border. */
+.field {
+    height: 1;
+    padding: 0;
+    margin: 0;
+}
+
+.flabel {
+    width: 22;
+    height: 1;
+    color: #737E8C;
+    padding: 0;
+}
+
+.finput {
+    height: 1;
+    border: none;
+    background: #1E242D;
+    color: #CED6E0;
+    padding: 0 1;
+}
+
+.finput:focus {
+    border: none;
+    background: #253040;
+}
+
+/* Our own Toggle draws [✓] / [ ] plus the word yes/no, so no state depends on colour. */
+Toggle {
+    height: 1;
+    background: #171C24;
+    padding: 0;
+}
+
+Toggle:focus {
+    background: #253040;
+}
+
+#confirm {
+    width: auto;
+    min-width: 60;
+    max-width: 76;
+    height: auto;
+    border: round #E0904F;
+    border-title-color: #E0904F;
+    border-title-align: left;
+    background: #171C24;
+    padding: 0 1;
+}
+
+#envdetail {
+    height: 12;
+    width: 100%;
+    padding: 0;
+}
+
+/* ── detail screen ────────────────────────────────────────────────────────── */
+
+#infopane {
+    width: 1fr;
+    padding: 0;
+}
+
+#actionpane {
+    width: 40;
+    padding: 0;
+}
+
+/* On a narrow terminal the action pane was taking 40 of 80 columns and the information
+   pane — the reason the page exists — was left with 38. Below the threshold it keeps only
+   what a keyed list needs. DetailScreen.on_resize applies this. */
+#actionpane.compact {
+    width: 24;
+}
+
+#result {
+    height: 1;
+    background: #171C24;
+    color: #61BC8D;
+    padding: 0;
+}
+
+/* ── help overlay ─────────────────────────────────────────────────────────── */
+
+HelpScreen {
+    align: center middle;
+    background: #171C24 75%;
+}
+
+#help {
+    width: 78;
+    height: 80%;
+    border: solid #2B333F;
+    background: #171C24;
+    padding: 0;
+}
+
+#help-title {
+    height: 1;
+    background: #10141B;
+    color: #CED6E0;
+    padding: 0;
+}
+
+#help-body {
+    padding: 0;
+    background: #171C24;
+    scrollbar-size: 1 1;
+}
+
+#help-hint {
+    height: 1;
+    color: #737E8C;
+    padding: 0;
+    border-top: solid #2B333F;
+}
+
+#prompt-input {
+    height: 1;
+    border: none;
+    background: #1E242D;
+    color: #CED6E0;
+    padding: 0 1;
+}
+
+#prompt-input:focus {
+    border: none;
+    background: #253040;
+}
+
+/* ── console links ────────────────────────────────────────────────────────── */
+
+ConsoleScreen {
+    align: center middle;
+    background: #171C24 75%;
+}
+
+#console {
+    width: 92;
+    height: auto;
+    max-height: 80%;
+    border: solid #2B333F;
+    background: #171C24;
+    padding: 0;
+}
+
+#console-title {
+    height: 1;
+    background: #10141B;
+    color: #CED6E0;
+    padding: 0;
+}
+
+#console-body {
+    height: auto;
+    max-height: 20;
+    padding: 0;
+    background: #171C24;
+    scrollbar-size: 1 1;
+}
+
+#console-hint {
+    height: 1;
+    color: #737E8C;
+    padding: 0;
+    border-top: solid #2B333F;
+}
+
+#copy {
+    width: 76;
+    height: auto;
+    max-height: 80%;
+    border: solid #2B333F;
+    background: #171C24;
+    padding: 0;
+}
+
+#copy-title {
+    height: 1;
+    background: #1E242E;
+}
+
+#copy-body {
+    height: auto;
+    max-height: 24;
+    padding: 0;
+}
+
+#copy-hint {
+    height: 1;
+    background: #1E242E;
+}
+
+#snapform {
+    width: 72;
+    height: auto;
+    border: solid #2B333F;
+    background: #171C24;
+    padding: 0 1;
+}
+
+#snapform-title {
+    height: 1;
+    background: #1E242E;
+    margin: 0 -1;
+}
+
+#snapform-note {
+    height: auto;
+    margin: 1 0 0 0;
+}
+
+#snapform-hint {
+    height: 1;
+    background: #1E242E;
+    margin: 0 -1;
+}
+
+#snappane {
+    height: 1fr;
+}
+
+#tplform {
+    width: 84;
+    height: auto;
+    border: solid #2B333F;
+    background: #171C24;
+    padding: 0 1;
+}
+
+#tplform-title, #tplform-hint, #picker-title, #picker-hint {
+    height: 1;
+    background: #1E242E;
+    margin: 0 -1;
+}
+
+#tplform-note {
+    height: auto;
+    margin: 1 0 0 0;
+}
+
+#picker {
+    width: 76;
+    height: auto;
+    max-height: 80%;
+    border: solid #2B333F;
+    background: #171C24;
+    padding: 0 1;
+}
+
+#picker-body {
+    height: auto;
+    /* Relative, so the list gives way on a short terminal instead of pushing the hint line
+       off the bottom of the screen — the same bug the palette had at 24 rows. */
+    max-height: 100%;
+}
+
+#svcpane {
+    height: 1fr;
+}
+
+#propform {
+    width: 92;
+    height: auto;
+    max-height: 86%;
+    border: solid #2B333F;
+    background: #171C24;
+    padding: 0 1;
+}
+
+#propform-title, #propform-hint {
+    height: 1;
+    background: #1E242E;
+    margin: 0 -1;
+}
+
+#propform-body {
+    height: auto;
+    max-height: 30;
+}
+
+#settings {
+    width: 78;
+    height: auto;
+    border: round #2B333F;
+    background: #171C24;
+    padding: 0;
+}
+
+#settings-title, #settings-hint {
+    height: 1;
+    background: #1E242E;
+}

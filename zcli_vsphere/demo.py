@@ -1,0 +1,618 @@
+"""A fake session with the fixture inventory from docs/index.html.
+
+Snapshot tests must not need a vCenter, and the TUI's styling must be checkable against
+the documented mockups. Both wants are met by a session stand-in that serves the exact
+rows the documentation shows.
+
+It satisfies the small surface the read-only screens use: ``cached``, ``path``,
+``children``, ``datacenter_name`` and ``env``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+from pyVmomi import vim
+
+from .config import Environment
+from .metrics import Alarm, RunningTask
+
+DC = "zpod-dc01"
+CLUSTER = "zpod-cl01"
+
+
+class _Ref:
+    """Stand-in for a managed object reference: only ``_moId`` is ever read."""
+
+    def __init__(self, moid: str):
+        self._moId = moid
+
+
+class _Mount:
+    """Stand-in for ``vim.Datastore.HostMount``.
+
+    A datastore's ``host`` property does not hold host references; it holds mount records,
+    with the host on ``.key``. The fixture has to match, or a page that reads ``.key`` works
+    against every real vCenter and crashes on the demo — which is exactly what happened.
+    """
+
+    def __init__(self, moid: str):
+        self.key = _Ref(moid)
+
+
+def _disk(store: str, vm_name: str, gb: float, unit: int) -> vim.VirtualDisk:
+    """A real ``vim.VirtualDisk``, not a stand-in.
+
+    The pages that read one select with ``isinstance(d, vim.VirtualDisk)``, so a duck-typed
+    object is invisible to them. Constructing the real class costs nothing — it is a plain
+    data object, with no server involved.
+    """
+    return vim.VirtualDisk(
+        key=2000 + unit,
+        unitNumber=unit,
+        controllerKey=1000,
+        capacityInKB=int(gb * 1024 * 1024),
+        deviceInfo=vim.Description(label=f"Hard disk {unit + 1}", summary=f"{gb:,.0f} GB"),
+        backing=vim.vm.device.VirtualDisk.FlatVer2BackingInfo(
+            fileName=f"[{store}] {vm_name}/{vm_name}.vmdk", thinProvisioned=True),
+    )
+
+
+def _nic(index: int, network: str) -> vim.vm.device.VirtualVmxnet3:
+    """A NIC with a MAC in VMware's own OUI range, so a MAC search has something to find.
+
+    The last three bytes are mixed rather than sequential: a column of
+    ``00:50:56:00:00:01``, ``:02``, ``:03`` reads as a fixture, and vCenter assigns from a
+    range that looks nothing like that. Deterministic, so a screenshot taken twice is the
+    same screenshot.
+    """
+    seed = (index * 2654435761) & 0xFFFFFF
+    mac = f"00:50:56:{(seed >> 16) & 0xFF:02x}:{(seed >> 8) & 0xFF:02x}:{seed & 0xFF:02x}"
+    return vim.vm.device.VirtualVmxnet3(
+        key=4000 + index,
+        macAddress=mac,
+        addressType="assigned",
+        deviceInfo=vim.Description(label="Network adapter 1", summary=network),
+        connectable=vim.vm.device.VirtualDevice.ConnectInfo(connected=True, startConnected=True),
+        backing=vim.vm.device.VirtualEthernetCard.NetworkBackingInfo(deviceName=network),
+    )
+
+
+def _vm(name, moref, path, state, cpu, mem_mb, ip, guest, tools="guestToolsRunning",
+        host="host-19", domain="cloud.zpod.io"):
+    return {
+        "moref": moref,
+        "name": name,
+        "path": path,
+        "tag": "vm",
+        "runtime.powerState": state,
+        "runtime.host": _Ref(host),
+        "config.guestFullName": guest,
+        "config.hardware.numCPU": cpu,
+        "config.hardware.numCoresPerSocket": 1,
+        "config.hardware.memoryMB": mem_mb,
+        "config.template": False,
+        "config.version": "vmx-19",
+        "config.firmware": "bios",
+        "guest.ipAddress": ip,
+        # Names in this fixture are already fully qualified where it matters; appending a
+        # domain to one produced "zcore.cloud.zpod.io.cloud.zpod.io".
+        # The guest's own idea of its name, which is not always the VM's: workloads here
+        # report a different domain, exactly as they do when the naming convention in
+        # vCenter and the one in DNS were decided by different teams.
+        "guest.hostName": (name if "." in name else f"{name}.{domain}") if ip else None,
+        "guest.toolsRunningStatus": tools,
+        "guest.toolsVersionStatus2": "guestToolsCurrent",
+        "guest.toolsVersion": "12.4.5",
+        "summary.quickStats.overallCpuUsage": int(cpu * 2000 * 0.18),
+        "summary.quickStats.guestMemoryUsage": int(mem_mb * 0.42),
+        "summary.storage.committed": 33_400_000_000,
+        "summary.storage.uncommitted": 6_600_000_000,
+        "config.annotation": "",
+    }
+
+
+def _host(name, moref, cpu_pct, mem_pct, vms, maint=False):
+    cores, mhz = 40, 2500
+    mem = 128 * 1024**3
+    return {
+        "moref": moref,
+        "name": name,
+        "path": f"/{DC}/host/zpod-cl01/{name}",
+        "tag": "h",
+        "runtime.connectionState": "connected",
+        "runtime.powerState": "poweredOn",
+        "runtime.inMaintenanceMode": maint,
+        "summary.hardware.vendor": "Dell Inc.",
+        "summary.hardware.model": "PowerEdge R640",
+        "summary.hardware.cpuModel": "Xeon Gold 6248",
+        "summary.hardware.cpuMhz": mhz,
+        "summary.hardware.numCpuCores": cores,
+        "summary.hardware.numCpuPkgs": 2,
+        "summary.hardware.memorySize": mem,
+        "summary.quickStats.overallCpuUsage": int(cores * mhz * cpu_pct / 100),
+        "summary.quickStats.overallMemoryUsage": int(mem / 1024**2 * mem_pct / 100),
+        "config.product.version": "8.0.3",
+        "config.product.build": "24022515",
+        "vm": [None] * vms,
+        "datastore": [None, None],
+        "network": [None, None],
+    }
+
+
+def _ds(name, moref, kind, cap_gb, free_gb, vms, folder=""):
+    return {
+        "moref": moref,
+        "name": name,
+        "path": f"/{DC}/datastore/{folder + '/' if folder else ''}{name}",
+        "tag": "ds",
+        "summary.type": kind,
+        "summary.capacity": int(cap_gb * 1024**3),
+        "summary.freeSpace": int(free_gb * 1024**3),
+        "summary.uncommitted": 0,
+        "summary.accessible": True,
+        "vm": [None] * vms,
+        "host": [None, None, None],
+    }
+
+
+def _pg(name, moref, kind, vlan, switch, ports, vms, folder="", switch_ref=""):
+    return {
+        "moref": moref,
+        "name": name,
+        "path": f"/{DC}/network/{folder + '/' if folder else ''}{name}",
+        # What puts a portgroup inside its switch rather than beside it in the folder.
+        "_switch_ref": switch_ref,
+        "tag": "pg",
+        "_kind": kind,
+        "_vlan": vlan,
+        "_switch": switch,
+        "_ports": ports,
+        "vm": [None] * vms,
+        "host": [None, None, None],
+    }
+
+
+def _folder(name, moref, path):
+    return {"moref": moref, "name": name, "path": path, "tag": "f", "childEntity": []}
+
+
+def _pod(name, moref, path, children, cap_gb, free_gb):
+    return {
+        "moref": moref, "name": name, "path": path, "tag": "pod",
+        "summary.capacity": cap_gb * 1024**3, "summary.freeSpace": free_gb * 1024**3,
+        "childEntity": [_Ref(c) for c in children],
+        "podStorageDrsEntry.storageDrsConfig.podConfig": None,
+    }
+
+
+def _dvs(name, moref, path):
+    return {"moref": moref, "name": name, "path": path, "tag": "dvs",
+            "summary.numPorts": 128, "config.maxMtu": 9000,
+            # The name the collector uses. A switch has no `host` property; its members are
+            # on the summary, and the HOSTS column reads them from there.
+            "summary.hostMember": [None] * 4}
+
+
+def _vapp(name, moref, members, state="poweredOn"):
+    return {
+        "moref": moref, "name": name, "tag": "va",
+        "path": f"/{DC}/host/{CLUSTER}/Resources/{name}",
+        "_state": state, "vm": [_Ref(m) for m in members],
+        "vAppConfig.property": [], "resourcePool": [],
+    }
+
+
+# ── the fixture inventory ────────────────────────────────────────────────────
+#
+# Shaped after a real service-provider vCenter rather than a two-host lab: nested folders,
+# a datastore cluster, distributed switches with their own folders, and vApps that hold
+# their VMs. Every screenshot in the docs comes from here, so a feature the fixture cannot
+# express is a feature nobody can see.
+
+_POD_MEMBERS = [f"datastore-3{n}" for n in range(1, 5)]
+
+_VAPP_VMS = {
+    "zpod-cloud": ["vm-4101", "vm-4102", "vm-4103", "vm-4104"],
+    "zpod-vcf910": ["vm-4201", "vm-4202", "vm-4203"],
+    "zpod-netboot": ["vm-4301", "vm-4302"],
+}
+
+
+ESXI = "VMware ESXi 8.0 or later"
+DEBIAN = "Debian GNU/Linux 10 (64-bit)"
+UBUNTU = "Ubuntu Linux (64-bit)"
+PHOTON = "VMware Photon OS (64-bit)"
+WINDOWS = "Microsoft Windows Server 2016 (64-bit)"
+OTHER32 = "Other (32-bit)"
+
+
+def _vapp_members() -> list[dict]:
+    """The VMs inside the vApps: a nested lab, named after the vApp that owns it."""
+    rows = []
+    # Guest OS strings taken from a real nested-lab vCenter rather than assumed: a nested
+    # ESXi reports as ESXi, and the appliances are Debian or "Other" far more often than
+    # they are Photon.
+    plans = {
+        "zpod-cloud": [("zcore", 4, 12288, "10.60.60.2", OTHER32),
+                       ("esxi11", 8, 49152, "10.60.60.11", ESXI),
+                       ("esxi12", 8, 49152, "10.60.60.12", ESXI),
+                       ("esxi13", 8, 49152, "10.60.60.13", ESXI)],
+        "zpod-vcf910": [("vcfinstaller", 4, 16384, "10.60.91.10", PHOTON),
+                        ("esxi11", 8, 65536, "10.60.91.11", ESXI),
+                        ("esxi12", 8, 65536, "10.60.91.12", ESXI)],
+        "zpod-netboot": [("zbox", 2, 4096, "10.60.70.5", DEBIAN),
+                         ("esxi11", 8, 32768, "10.60.70.11", ESXI)],
+    }
+    for vapp, members in plans.items():
+        domain = vapp.replace("zpod-", "") + ".zpod.io"
+        for moref, (short, cpu, mem, ip, guest) in zip(_VAPP_VMS[vapp], members, strict=False):
+            rows.append(_vm(f"{short}.{domain}", moref, f"/{DC}/vm/{vapp}/{short}.{domain}",
+                            "poweredOn", cpu, mem, ip, guest,
+                            host=f"host-{20 + len(rows) % 4}"))
+    return rows
+
+
+def _workloads() -> list[dict]:
+    """Production VMs under a strict convention: site-environment-role-index."""
+    plan = [
+        ("paris-prd-web-01", 4, 8192, "10.60.20.21", "poweredOn", DEBIAN),
+        ("paris-prd-web-02", 4, 8192, "10.60.20.22", "poweredOn", DEBIAN),
+        ("paris-prd-api-01", 8, 16384, "10.60.20.31", "poweredOn", DEBIAN),
+        ("paris-prd-db-01", 16, 65536, "10.60.20.41", "poweredOn", UBUNTU),
+        ("london-prd-mon-01", 4, 16384, "10.60.21.51", "poweredOn", DEBIAN),
+        ("london-stg-app-01", 4, 8192, "10.60.31.21", "poweredOn", DEBIAN),
+        ("sanjose-dev-ci-01", 8, 16384, "10.60.40.21", "poweredOn", UBUNTU),
+        ("sanjose-dev-ci-02", 8, 16384, None, "poweredOff", UBUNTU),
+        ("paloalto-prd-ad-01", 4, 8192, "10.60.22.11", "poweredOn", WINDOWS),
+        ("sanfrancisco-stg-api-01", 8, 16384, "10.60.32.31", "poweredOn", DEBIAN),
+    ]
+    return [
+        _vm(name, f"vm-2{index:03d}", f"/{DC}/vm/Workloads/{name}", state, cpu, mem, ip, guest,
+            host=f"host-{20 + index % 4}", domain="zpod.lab")
+        for index, (name, cpu, mem, ip, state, guest) in enumerate(plan, start=1)
+    ]
+
+
+ROWS: dict[str, list[dict]] = {
+    "vm": _vapp_members() + _workloads() + [
+        _vm("zbox-13.6", "vm-1042", f"/{DC}/vm/Infrastructure/zbox-13.6", "poweredOn",
+            2, 4096, "10.60.10.36", DEBIAN),
+        _vm("zpod-vcsa", "vm-1015", f"/{DC}/vm/Infrastructure/zpod-vcsa", "poweredOn",
+            4, 21504, "10.60.10.10", PHOTON),
+        _vm("zpod-router", "vm-1009", f"/{DC}/vm/Infrastructure/zpod-router", "poweredOn",
+            2, 2048, "10.60.10.1", DEBIAN),
+        _vm("zpod-dns", "vm-1011", f"/{DC}/vm/Infrastructure/zpod-dns", "poweredOn",
+            1, 1024, "10.60.10.2", DEBIAN),
+    ],
+    "tpl": [
+        {**_vm("zbox-13.6", "vm-9001", f"/{DC}/vm/Templates/zbox-13.6", "poweredOff",
+               2, 4096, None, DEBIAN), "config.template": True},
+        {**_vm("esxi-9.0.2.0", "vm-9002", f"/{DC}/vm/Templates/esxi-9.0.2.0", "poweredOff",
+               8, 32768, None, ESXI), "config.template": True},
+    ],
+    "h": [
+        _host("esxi11.cloud.zpod.io", "host-20", 38, 61, 14),
+        _host("esxi12.cloud.zpod.io", "host-21", 27, 44, 13),
+        _host("esxi13.cloud.zpod.io", "host-22", 31, 57, 11),
+        _host("esxi14.cloud.zpod.io", "host-23", 0, 0, 0, maint=True),
+    ],
+    "ds": [
+        _ds("vsanDatastore", "datastore-11", "vsan", 141312, 108544, 61,
+            folder="vSAN Storages"),
+        _ds("ssd-01", "datastore-31", "vmfs6", 2979, 2903, 4,
+            folder="Shared Storages/DatastoreCluster-SSD"),
+        _ds("ssd-02", "datastore-32", "vmfs6", 2979, 2871, 6,
+            folder="Shared Storages/DatastoreCluster-SSD"),
+        _ds("ssd-03", "datastore-33", "vmfs6", 2979, 2940, 3,
+            folder="Shared Storages/DatastoreCluster-SSD"),
+        _ds("ssd-04", "datastore-34", "vmfs6", 2979, 2902, 5,
+            folder="Shared Storages/DatastoreCluster-SSD"),
+        _ds("nfs-templates", "datastore-41", "nfs41", 4096, 1204, 2,
+            folder="Shared Storages"),
+        _ds("storageLocal-esxi11", "datastore-51", "vmfs6", 446, 402, 1,
+            folder="Local Storages"),
+        _ds("storageLocal-esxi12", "datastore-52", "vmfs6", 446, 388, 1,
+            folder="Local Storages"),
+    ],
+    "pod": [
+        _pod("DatastoreCluster-SSD", "group-p24402",
+             f"/{DC}/datastore/Shared Storages/DatastoreCluster-SSD",
+             _POD_MEMBERS, 11916, 11616),
+    ],
+    "pg": [
+        _pg("zpod-mgmt", "dvportgroup-42", "dvpg", "10", "zpod-dvs", "24/128", 31,
+            folder="zpod-dvs", switch_ref="dvs-30"),
+        _pg("zpod-vmotion", "dvportgroup-43", "dvpg", "20", "zpod-dvs", "8/128", 0,
+            folder="zpod-dvs", switch_ref="dvs-30"),
+        _pg("zpod-vsan", "dvportgroup-44", "dvpg", "30", "zpod-dvs", "8/128", 0,
+            folder="zpod-dvs", switch_ref="dvs-30"),
+        _pg("zpod-trunk", "dvportgroup-45", "dvpg", "0-4094", "zpod-dvs", "4/128", 4,
+            folder="zpod-dvs", switch_ref="dvs-30"),
+        _pg("vrack-vlan-10", "dvportgroup-61", "dvpg", "10", "zpod-vrack", "12/128", 9,
+            folder="vrack", switch_ref="dvs-31"),
+        _pg("vrack-vlan-20", "dvportgroup-62", "dvpg", "20", "zpod-vrack", "6/128", 4,
+            folder="vrack", switch_ref="dvs-31"),
+        _pg("vRack-Public-IP", "dvportgroup-63", "dvpg", "66", "zpod-vrack", "4/128", 2,
+            folder="vrack", switch_ref="dvs-31"),
+        _pg("CustomerPrivate", "network-8", "std", "0", "vSwitch0", "—", 3),
+        _pg("Local PortGroup", "network-9", "std", "0", "vSwitch0", "—", 1),
+    ],
+    "dvs": [
+        _dvs("zpod-dvs", "dvs-30", f"/{DC}/network/zpod-dvs/zpod-dvs"),
+        _dvs("zpod-vrack", "dvs-31", f"/{DC}/network/vrack/zpod-vrack"),
+    ],
+    "va": [
+        _vapp("zpod-cloud", "resgroup-v101", _VAPP_VMS["zpod-cloud"]),
+        _vapp("zpod-netboot", "resgroup-v103", _VAPP_VMS["zpod-netboot"]),
+        _vapp("zpod-vcf910", "resgroup-v102", _VAPP_VMS["zpod-vcf910"]),
+    ],
+    "rp": [
+        {"moref": "resgroup-10", "name": "Resources", "tag": "rp",
+         "path": f"/{DC}/host/{CLUSTER}/Resources", "vm": [], "resourcePool": [],
+         "parent": None},
+    ],
+    "cl": [
+        {"moref": "domain-c9", "name": CLUSTER, "tag": "cl",
+         "path": f"/{DC}/host/{CLUSTER}", "summary": None,
+         "host": [None] * 4, "resourcePool": None},
+    ],
+    "f": [
+        _folder("Infrastructure", "group-v11", f"/{DC}/vm/Infrastructure"),
+        _folder("Workloads", "group-v12", f"/{DC}/vm/Workloads"),
+        _folder("Templates", "group-v13", f"/{DC}/vm/Templates"),
+        _folder("Shared Storages", "group-s21", f"/{DC}/datastore/Shared Storages"),
+        _folder("Local Storages", "group-s22", f"/{DC}/datastore/Local Storages"),
+        _folder("vSAN Storages", "group-s23", f"/{DC}/datastore/vSAN Storages"),
+        _folder("vrack", "group-n31", f"/{DC}/network/vrack"),
+        _folder("zpod-dvs", "group-n32", f"/{DC}/network/zpod-dvs"),
+    ],
+    "dc": [
+        {"moref": "datacenter-2", "name": DC, "path": f"/{DC}", "tag": "dc"},
+    ],
+}
+
+
+
+
+# Virtual hardware per VM, filled in by _wire and served by DemoSession.collect_for — the
+# same shape the real scoped collector returns.
+DEVICES: dict[str, list] = {}
+
+
+def _by_path(rows: dict[str, list[dict]], tags) -> dict[str, dict]:
+    return {r["path"]: r for tag in tags for r in rows.get(tag, []) if r.get("path")}
+
+
+def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
+    """Join the fixture up the way a real collector hands it back.
+
+    The rows were written independently, with member lists as ``[None] * count`` — enough to
+    render a number, never enough to follow. Navigation needs real references, so they are
+    derived here from what the fixture already states: an inventory path names the container,
+    ``runtime.host`` names the host. Derived rather than restated, because a second
+    hand-maintained copy of these edges would disagree with the first inside a week — and
+    because a count that comes from the same list the page lists cannot contradict it, which
+    is exactly how "hosts attached: 4" ended up above an empty list on a real vCenter.
+    """
+    containers = _by_path(rows, ("f", "pod", "dvs", "cl", "dc", "va", "rp"))
+    datacenter = rows["dc"][0]
+
+    for tag, group in rows.items():
+        for row in group:
+            path = row.get("path", "")
+            if not path or tag == "dc":
+                continue
+            parent = containers.get(path.rsplit("/", 1)[0])
+            # A datacenter's root folders — /vm, /host and the rest — are not rows here, so
+            # anything directly inside one lands on the datacenter itself. That is also what
+            # the explorer shows, since it hides those folders.
+            row["parent"] = _Ref((parent or datacenter)["moref"])
+
+    guests = rows["vm"] + rows["tpl"]
+    hosts = rows["h"]
+    stores = {r["name"]: r for r in rows["ds"]}
+    nets = {r["name"]: r for r in rows["pg"]}
+
+    for host in hosts:
+        host["vm"] = [_Ref(g["moref"]) for g in guests
+                      if (g.get("runtime.host") or _Ref(""))._moId == host["moref"]]
+    rows["cl"][0]["host"] = [_Ref(h["moref"]) for h in hosts]
+    rows["cl"][0]["resourcePool"] = _Ref(rows["rp"][0]["moref"])
+
+    for store in rows["ds"]:
+        store["vm"] = []
+    for net in rows["pg"]:
+        net["vm"] = []
+
+    ssds = [stores[f"ssd-0{n}"] for n in (1, 2, 3, 4)]
+    workload_nets = [nets["vrack-vlan-10"], nets["vrack-vlan-20"], nets["vRack-Public-IP"]]
+
+    # Placement by what the object is, so the picture is plausible and identical on every
+    # run: templates on the NFS share, workloads spread across the SSD cluster and the
+    # customer vRack, everything else on vSAN and the management network.
+    for index, guest in enumerate(guests):
+        workload = "/Workloads/" in guest.get("path", "")
+        if guest.get("config.template"):
+            store, net = stores["nfs-templates"], nets["zpod-mgmt"]
+        elif workload:
+            store, net = ssds[index % len(ssds)], workload_nets[index % len(workload_nets)]
+        else:
+            store, net = stores["vsanDatastore"], nets["zpod-mgmt"]
+        store["vm"].append(_Ref(guest["moref"]))
+        net["vm"].append(_Ref(guest["moref"]))
+
+        # A disk sized from the storage figure the row already reports, so the datastore
+        # page's totals and the VM page's own agree. Every fourth VM gets a second disk on
+        # a different store: a VM straddling datastores is a real case with its own line on
+        # the datastore page, and a fixture where it never happens cannot show it.
+        # Sized from the memory the row already states rather than one constant for every
+        # VM: thirteen rows all reading "31 GB here" looks like a fixture, and the point of
+        # this one is to look like a vCenter. The storage figures are then rewritten from
+        # the disk, so the VM page and the datastore page cannot disagree.
+        gb = round(20 + guest.get("config.hardware.memoryMB", 2048) / 1024 * 6)
+        disks = [_disk(store["name"], guest["name"], gb, 0)]
+        total = gb
+        if index % 4 == 3:
+            elsewhere = ssds[(index + 1) % len(ssds)]
+            disks.append(_disk(elsewhere["name"], guest["name"], 100, 1))
+            elsewhere["vm"].append(_Ref(guest["moref"]))
+            total += 100
+        DEVICES[guest["moref"]] = [*disks, _nic(index + 1, net["name"])]
+        guest["summary.storage.committed"] = int(total * 1024**3 * 0.62)
+        guest["summary.storage.uncommitted"] = int(total * 1024**3 * 0.38)
+
+    every_host = [_Ref(h["moref"]) for h in hosts]
+    for store in rows["ds"]:
+        # A local datastore is mounted by exactly one host, and its name says which.
+        local = store["name"].startswith("storageLocal-")
+        owner = [h for h in hosts if h["name"].startswith(store["name"].removeprefix("storageLocal-"))]
+        mounted = [owner[0]] if local and owner else hosts
+        store["host"] = [_Mount(h["moref"]) for h in mounted]
+    for net in rows["pg"]:
+        net["host"] = list(every_host)
+    for switch in rows["dvs"]:
+        switch["summary.hostMember"] = list(every_host)
+
+    in_vapp = {ref._moId for vapp in rows["va"] for ref in vapp["vm"]}
+    rows["rp"][0]["vm"] = [_Ref(g["moref"]) for g in rows["vm"] if g["moref"] not in in_vapp]
+    rows["rp"][0]["resourcePool"] = [_Ref(v["moref"]) for v in rows["va"]]
+    for vapp in rows["va"]:
+        vapp["resourcePool"] = []
+
+    for folder in rows["f"]:
+        folder["childEntity"] = [
+            _Ref(r["moref"]) for group in rows.values() for r in group
+            if (r.get("parent") or _Ref(""))._moId == folder["moref"]
+        ]
+    return rows
+
+
+ROWS = _wire(ROWS)
+
+
+
+@dataclass
+class DemoSession:
+    env: Environment = field(
+        default_factory=lambda: Environment(
+            name="cloud",
+            host="vcsa.cloud.zpod.io",
+            user="administrator@cloud.zpod.io",
+            insecure=True,
+            api_version="8.0.3.0",
+        )
+    )
+    latency_ms: int = 31
+    built: dict = field(default_factory=dict)
+    # No SOAP endpoint behind this session, so nothing can be pushed to it. The task pane
+    # reads this rather than discovering it by having CreatePropertyCollector explode.
+    supports_updates: bool = False
+
+    def cached(self, tag: str, builder=None) -> list[dict]:
+        """Rows for a type, or whatever a caller builds under a key this fixture has none for.
+
+        The second half matters: the MAC index is not an object type, and a cache that
+        silently returned nothing for it made a search that works against every real vCenter
+        find nothing here — with no error to explain why.
+        """
+        if tag in ROWS:
+            return ROWS[tag]
+        if builder is None:
+            return []
+        return self.built.setdefault(tag, builder())
+
+    def collect(self, _vim_type, props, *_args, **_kw) -> list[dict]:
+        """The unscoped collector, for the one caller that needs every VM's hardware.
+
+        Only ``config.hardware.device`` is served: anything else reaching this method is a
+        view that should be going through ``ROWS``, and returning empty rows for it would
+        hide that rather than show it.
+        """
+        if tuple(props) != ("config.hardware.device",):
+            raise NotImplementedError(f"the demo has no collector for {props}")
+        return [
+            {"moref": moref, "obj": _Ref(moref), "config.hardware.device": devices}
+            for moref, devices in DEVICES.items()
+        ]
+
+    def collect_for(self, objs, _props) -> dict[str, dict]:
+        """The scoped collector: hardware for exactly these objects, in one call.
+
+        These rows carry no managed objects — deliberately, because giving them one that is
+        not a real ``vim.VirtualMachine`` makes every page that reaches through it fail in a
+        new way. So a caller with nothing to hand gets everything the fixture knows, and the
+        page picks out the VMs it asked about by moref exactly as it does for real.
+        """
+        morefs = [obj._moId for obj in objs] or list(DEVICES)
+        return {m: {"config.hardware.device": DEVICES.get(m, [])} for m in morefs}
+
+        return []
+
+    def invalidate(self, tag: str | None = None) -> None:
+        return None
+
+    def path(self, ref: str) -> str:
+        for rows in ROWS.values():
+            for row in rows:
+                if row["moref"] == ref:
+                    return row["path"]
+        return ""
+
+    def paths(self) -> dict[str, str]:
+        return {r["moref"]: r["path"] for rows in ROWS.values() for r in rows}
+
+    def children(self, ref: str) -> list[str]:
+        return []
+
+    def datacenter_name(self) -> str:
+        return DC
+
+    def alarms(self) -> list:
+        return list(ALARMS)
+
+    def tasks(self) -> list:
+        return list(TASKS)
+
+# Alarms and tasks for the fixture session: enough shape to catch a layout regression in
+# both panes — every severity, and a task in each state including one that failed.
+_NOW = datetime(2026, 7, 28, 11, 6, 25)
+
+
+def _alarm(name, severity, entity, entity_type, minutes, acked_by=""):
+    return Alarm(
+        name=name, severity=severity, entity=entity, entity_type=entity_type,
+        time=_NOW - timedelta(minutes=minutes),
+        acknowledged=bool(acked_by), acknowledged_by=acked_by,
+        key=f"alarm-{name}-{entity}",
+    )
+
+
+ALARMS = [
+    _alarm("Host connection and power state", "critical", "esxi13.cloud.zpod.io", "HostSystem", 4),
+    _alarm("Datastore usage on disk", "warning", "NFS-01", "Datastore", 37),
+    _alarm("Virtual machine memory usage", "warning", "vcd", "VirtualMachine", 96,
+           acked_by="CLOUD\\Administrator"),
+    _alarm("Host hardware sensor state", "unknown", "esxi12.cloud.zpod.io", "HostSystem", 210),
+]
+
+
+def _task(name, target, state, progress, minutes, user="CLOUD\\Administrator", error=""):
+    started = _NOW - timedelta(minutes=minutes)
+    return RunningTask(
+        name=name, target=target, state=state, progress=progress, user=user,
+        queued=started, started=started,
+        completed=None if state in ("running", "queued") else started + timedelta(seconds=40),
+        error=error,
+    )
+
+
+TASKS = [
+    _task("cloneVM", "zbox-01", "running", 62, 0),
+    _task("importVApp", "zbox-13.6", "running", 8, 1),
+    _task("createSnapshot", "vcd", "queued", 0, 1),
+    _task("powerOn", "zbox-02", "success", 100, 3),
+    _task("relocateVM", "nsx", "error", 0, 9, error="insufficient disk space"),
+    _task("reconfigVM", "vcsa", "success", 100, 14, user="system"),
+]

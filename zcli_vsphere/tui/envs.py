@@ -1,0 +1,490 @@
+"""Environment manager: the TUI half of ``env``.
+
+Full CRUD, and the screen the app lands on when nothing is configured yet — a first run
+should offer a form, not an error telling you to go and use the CLI.
+
+The connection probe blocks on the network, so it runs in a thread worker and posts each
+step back to the UI as it completes. Streaming the steps is the point: knowing whether
+TCP, TLS, login or privileges failed is the difference between a fix and a guess.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+
+from rich.text import Text
+from textual import work
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.screen import ModalScreen, Screen
+from textual.widgets import DataTable, Input, Static
+
+from .. import config, probe, theme
+from ..vsphere import connect
+from .widgets import HeaderBar, KeyHints, Toggle
+
+FIELDS = [
+    ("name", "Environment name", ""),
+    ("host", "Hostname / FQDN", ""),
+    ("user", "Username", ""),
+    ("password", "Password", ""),
+    ("port", "Port", "443"),
+    ("sync_method", "Sync method", "auto"),
+]
+# Datacenter is deliberately absent: it is auto-detected, and only a multi-datacenter
+# vCenter needs an override. `zcli-vsphere env add --datacenter` remains for that case.
+
+
+class EnvFormScreen(ModalScreen[config.Environment | None]):
+    """Add or edit one environment. Same field list as the CLI prompts."""
+
+    BINDINGS = [Binding("escape", "cancel", "cancel", show=False)]
+
+    def __init__(self, env: config.Environment | None = None):
+        super().__init__()
+        self.original = env
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="form"):
+            yield Static(
+                Text(
+                    " Edit environment" if self.original else " Add vSphere environment",
+                    style=f"bold {theme.INK}",
+                ),
+                id="form-title",
+            )
+            for key, label, fallback in FIELDS:
+                value = fallback
+                if self.original is not None:
+                    raw = getattr(self.original, key, "") or ""
+                    value = str(raw) if raw else fallback
+                with Horizontal(classes="field"):
+                    yield Static(Text(f" {label}", style=theme.MUTED), classes="flabel")
+                    yield Input(
+                        value=value,
+                        password=key == "password",
+                        id=f"f-{key}",
+                        classes="finput",
+                    )
+            with Horizontal(classes="field"):
+                yield Static(Text(" TLS", style=theme.MUTED), classes="flabel")
+                yield Toggle(
+                    "verify certificate",
+                    value=not (self.original.insecure if self.original else False),
+                    id="f-verify",
+                )
+            with Horizontal(classes="field"):
+                yield Static(Text(" Default", style=theme.MUTED), classes="flabel")
+                yield Toggle("use as default environment", value=True, id="f-default")
+            yield Static(
+                Text(" enter test & save   esc cancel", style=theme.MUTED), id="form-hint"
+            )
+
+    def on_mount(self) -> None:
+        first = "host" if self.original else "name"
+        self.query_one(f"#f-{first}", Input).focus()
+
+    def _collect(self) -> config.Environment | None:
+        values = {key: self.query_one(f"#f-{key}", Input).value.strip() for key, _, _ in FIELDS}
+        if not values["name"] or not values["host"] or not values["user"]:
+            self.notify("name, host and user are required", severity="error")
+            return None
+        try:
+            port = int(values["port"] or 443)
+        except ValueError:
+            self.notify("port must be a number", severity="error")
+            return None
+
+        return config.Environment(
+            name=values["name"],
+            host=values["host"],
+            user=values["user"],
+            password=values["password"],
+            port=port,
+            datacenter=self.original.datacenter if self.original else None,
+            insecure=not self.query_one("#f-verify", Toggle).value,
+            sync_method=values["sync_method"] or "auto",
+        )
+
+    def on_input_submitted(self, _event) -> None:
+        self._submit()
+
+    def on_key(self, event) -> None:
+        if event.key == "enter":
+            event.stop()
+            self._submit()
+
+    def _submit(self) -> None:
+        env = self._collect()
+        if env is not None:
+            env_default = self.query_one("#f-default", Toggle).value
+            self.dismiss((env, env_default))  # type: ignore[arg-type]
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
+class ConfirmScreen(ModalScreen[bool]):
+    """A yes/no that states the consequence rather than just asking."""
+
+    BINDINGS = [
+        Binding("escape,n", "no", "no", show=False),
+        Binding("y,enter", "yes", "yes", show=False),
+    ]
+
+    def __init__(self, question: str, detail: str = ""):
+        super().__init__()
+        self.question = question
+        self.detail = detail
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="confirm"):
+            body = Text(f" {self.question}\n", style=f"bold {theme.INK}")
+            if self.detail:
+                body.append(f" {self.detail}\n", style=theme.MUTED)
+            body.append("\n y", style=theme.AMBER)
+            body.append(" yes    ", style=theme.MUTED)
+            body.append("n", style=theme.AMBER)
+            body.append(" no", style=theme.MUTED)
+            yield Static(body)
+
+    def action_yes(self) -> None:
+        self.dismiss(True)
+
+    def action_no(self) -> None:
+        self.dismiss(False)
+
+
+class EnvScreen(Screen):
+    """``Ctrl+E`` — list, add, edit, test, delete and connect."""
+
+    BINDINGS = [
+        Binding("a", "add", "add", show=False),
+        Binding("e", "edit", "edit", show=False),
+        Binding("t", "test", "test", show=False),
+        Binding("d", "delete", "delete", show=False),
+        Binding("s", "make_default", "set default", show=False),
+        # Declared for discoverability, but a focused DataTable consumes Enter for its own
+        # `select_cursor`, so the real entry point is on_data_table_row_selected below.
+        Binding("enter", "connect", "connect", show=False),
+        Binding("escape,q", "leave", "back", show=False),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield HeaderBar(
+            self.app.session,
+            right="a add   enter connect" if self.app.session is None else "",
+            id="header",
+        )
+        with Vertical(id="body"):
+            table_pane = Vertical(classes="pane", id="envpane")
+            table_pane.border_title = "Environments"
+            with table_pane:
+                yield DataTable(id="envs", cursor_type="row", zebra_stripes=False)
+            detail = VerticalScroll(classes="pane", id="envdetail")
+            detail.border_title = "Detail"
+            with detail:
+                yield Static(id="envbody")
+        yield Static(id="envlegend")
+        yield KeyHints(
+            [
+                ("enter", "connect"),
+                ("a", "add"),
+                ("e", "edit"),
+                ("t", "test"),
+                ("d", "delete"),
+                ("s", "set default"),
+            ],
+            id="hints",
+        )
+
+    HEADERS = ("", "NAME", "HOST", "USER", "TLS", "VERSION", "LAST OK")
+
+    def on_mount(self) -> None:
+        self.reload()
+
+    def _rebuild_columns(self, rows: list[list[Text]]) -> None:
+        """Size each column to its widest cell.
+
+        Fixed widths truncated real usernames — <code>administrator@cloud.zpod.io</code> is
+        27 characters and the guessed width was 26. Measuring the content cannot be wrong.
+        """
+        table = self.query_one("#envs", DataTable)
+        table.clear(columns=True)
+        widths = [
+            max([len(self.HEADERS[i])] + [len(r[i].plain) for r in rows] or [1])
+            for i in range(len(self.HEADERS))
+        ]
+        for header, width in zip(self.HEADERS, widths, strict=True):
+            table.add_column(Text(header, style=theme.MUTED), width=width)
+
+    def reload(self) -> None:
+        # Rebuilding the columns clears the table, which resets the cursor to row 0. Without
+        # restoring it, pressing `s` or `t` silently moved the selection back to the top —
+        # so the next Enter connected to the wrong environment.
+        table = self.query_one("#envs", DataTable)
+        keep = self._envs[table.cursor_row].name if getattr(self, "_envs", None) and (
+            0 <= table.cursor_row < len(self._envs)
+        ) else None
+
+        cfg = config.load()
+        self.cfg = cfg
+        self._envs = list(cfg.environments.values())
+
+        # Which environment this session is actually talking to, as opposed to which one is
+        # merely the saved default. In the environment manager that distinction is the
+        # whole point, so it gets its own marker rather than sharing one.
+        connected = getattr(getattr(self.app.session, "env", None), "name", None)
+
+        rows: list[list[Text]] = []
+        for env in self._envs:
+            if env.name == connected:
+                marker = Text(f"{theme.ON} ", style=theme.GREEN)
+            elif cfg.default_env == env.name:
+                marker = Text(f"{theme.CURSOR} ", style=theme.AMBER)
+            else:
+                marker = Text("  ")
+            rows.append(
+                [
+                    marker,
+                    Text(env.name, style=f"bold {theme.INK}" if env.name == connected
+                         else theme.INK),
+                    Text(env.host if env.port == 443 else f"{env.host}:{env.port}"),
+                    Text(env.user),
+                    Text("skip" if env.insecure else "verify",
+                         style=theme.ORANGE if env.insecure else theme.GREEN),
+                    Text(env.api_version or theme.DASH),
+                    Text(_ago(env.last_ok), style=theme.GREEN if env.last_ok else theme.MUTED),
+                ]
+            )
+
+        self._rebuild_columns(rows)
+        table = self.query_one("#envs", DataTable)
+        for env, cells in zip(self._envs, rows, strict=True):
+            table.add_row(*cells, key=env.name)
+
+        if keep is not None:
+            for index, env in enumerate(self._envs):
+                if env.name == keep:
+                    table.move_cursor(row=index)
+                    break
+
+        legend = Text("  ")
+        legend.append(theme.ON, style=theme.GREEN)
+        legend.append(" connected now    ", style=theme.MUTED)
+        legend.append(theme.CURSOR, style=theme.AMBER)
+        legend.append(" saved default", style=theme.MUTED)
+        if connected is None:
+            legend = Text("  not connected   [enter to connect to an environment]", style=theme.ORANGE)
+        self.query_one("#envlegend", Static).update(legend)
+        self._show()
+
+    def _current(self) -> config.Environment | None:
+        table = self.query_one("#envs", DataTable)
+        if not self._envs or not 0 <= table.cursor_row < len(self._envs):
+            return None
+        return self._envs[table.cursor_row]
+
+    def on_data_table_row_highlighted(self, _event) -> None:
+        self._show()
+
+    def on_click(self, event) -> None:
+        if event.chain >= 2:
+            event.stop()
+            self.action_connect()
+
+    def on_data_table_row_selected(self, _event) -> None:
+        """Enter on a row.
+
+        The screen-level ``enter`` binding never fires: the DataTable has focus and its own
+        binding wins, turning the keypress into a RowSelected message instead. Handling that
+        message is what actually makes Enter work.
+        """
+        self.action_connect()
+
+    def _show(self, extra: Text | None = None) -> None:
+        """Repaint the detail pane.
+
+        When probe output is supplied it *replaces* the field list rather than being
+        appended: appended output lands below the fold, so pressing ``t`` would look like
+        it did nothing at all.
+        """
+        body = self.query_one("#envbody", Static)
+        env = self._current()
+        if extra is not None:
+            head = Text(f" {env.name if env else ''}\n", style=f"bold {theme.INK}")
+            head.append_text(extra)
+            body.update(head)
+            return
+        if env is None:
+            hint = Text("\n no environments yet\n\n", style=theme.MUTED)
+            hint.append(" a", style=theme.AMBER)
+            hint.append(" to add one\n", style=theme.MUTED)
+            body.update(hint)
+            return
+
+        out = Text()
+        for label, value in (
+            ("host", env.host),
+            ("port", str(env.port)),
+            ("user", env.user),
+            ("tls", "verification skipped" if env.insecure else "verified"),
+            ("datacenter", env.datacenter or "auto"),
+            ("sync", env.sync_method),
+            ("version", env.api_version or theme.DASH),
+            ("last ok", _ago(env.last_ok)),
+            ("default", "yes" if self.cfg.default_env == env.name else "no"),
+        ):
+            out.append(f" {label:<12}", style=theme.MUTED)
+            out.append(f"{value}\n", style=theme.INK)
+        body.update(out)
+
+    # ── actions ──────────────────────────────────────────────────────────────
+    def action_add(self) -> None:
+        self.app.push_screen(EnvFormScreen(), self._save)
+
+    def action_edit(self) -> None:
+        env = self._current()
+        if env:
+            self.app.push_screen(EnvFormScreen(env), self._save)
+
+    def _save(self, result) -> None:
+        if not result:
+            return
+        env, make_default = result
+        # Always test before saving: there is no way to store an environment that has
+        # never worked, on either surface.
+        self._probe(env, save=True, make_default=make_default)
+
+    def action_test(self) -> None:
+        env = self._current()
+        if env:
+            self._probe(env, save=False, make_default=False)
+
+    @work(thread=True, exclusive=True, group="probe")
+    def _probe(self, env: config.Environment, *, save: bool, make_default: bool) -> None:
+        lines = Text()
+        ok = True
+        for step in probe.probe(env):
+            if step.ok is True:
+                mark, colour = theme.OK, theme.GREEN
+            elif step.ok is None:
+                mark, colour = "!", theme.ORANGE
+            else:
+                mark, colour = theme.FAIL, theme.RED
+                ok = False
+            lines.append(f" {mark} ", style=colour)
+            lines.append(f"{step.name:<8}", style=theme.CYAN)
+            lines.append(f"{step.text}\n", style=theme.RED if step.ok is False else theme.INK)
+            if step.note:
+                lines.append(f"            {step.note}\n", style=theme.MUTED)
+            self.app.call_from_thread(self._show, lines.copy())
+
+        if not ok:
+            lines.append("\n not saved — the test did not pass\n", style=theme.RED)
+            self.app.call_from_thread(self._show, lines)
+            return
+
+        if not save:
+            return
+
+        env.last_ok = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+        cfg = config.load()
+        cfg.environments[env.name] = env
+        if make_default or not cfg.default_env:
+            cfg.default_env = env.name
+        config.save(cfg)
+
+        first_run = self.app.session is None
+        lines.append(f"\n {theme.OK} saved\n", style=theme.GREEN)
+        # reload() repaints the detail pane, so hand the probe output back to it —
+        # otherwise the result you just watched scroll past disappears on save.
+        self.app.call_from_thread(self._reload_keeping, lines)
+        self.app.call_from_thread(self.notify, f"saved {env.name}")
+
+        # On a first run, connecting is obviously what you want next: you have just
+        # proved the environment works and there is nothing else to look at.
+        if first_run:
+            session = connect(env)
+            self.app.call_from_thread(self.use_session, session)
+
+    def _reload_keeping(self, lines: Text) -> None:
+        self.reload()
+        self._show(lines)
+
+    def action_make_default(self) -> None:
+        env = self._current()
+        if not env:
+            return
+        cfg = config.load()
+        cfg.default_env = env.name
+        config.save(cfg)
+        self.reload()
+        self.notify(f"{env.name} is now the default")
+
+    def action_delete(self) -> None:
+        env = self._current()
+        if not env:
+            return
+        self.app.push_screen(
+            ConfirmScreen(f"Remove environment {env.name}?", "the vCenter itself is untouched"),
+            lambda yes: self._delete(env, yes),
+        )
+
+    def _delete(self, env: config.Environment, confirmed: bool | None) -> None:
+        if not confirmed:
+            return
+        cfg = config.load()
+        cfg.environments.pop(env.name, None)
+        if cfg.default_env == env.name:
+            cfg.default_env = next(iter(cfg.environments), None)
+        config.save(cfg)
+        self.reload()
+        self.notify(f"removed {env.name}")
+
+    def action_connect(self) -> None:
+        env = self._current()
+        if env is None:
+            return
+        self._show(Text(f" connecting to {env.name} …\n", style=theme.MUTED))
+        self._connect(env)
+
+    @work(thread=True, exclusive=True, group="connect")
+    def _connect(self, env: config.Environment) -> None:
+        try:
+            session = connect(env)
+        except Exception as exc:  # noqa: BLE001 - surfaced in the pane, not a crash
+            message = getattr(exc, "message", None) or str(exc)
+            self.app.call_from_thread(
+                self._show, Text(f" {theme.FAIL} {message}\n", style=theme.RED)
+            )
+            return
+        self.app.call_from_thread(self.use_session, session)
+
+    def use_session(self, session) -> None:
+        from .app import ExplorerScreen
+
+        self.app.session = session
+        self.app.switch_screen(ExplorerScreen())
+
+    def action_leave(self) -> None:
+        # Nowhere to go back to until something is connected.
+        if self.app.session is None:
+            return
+        from .app import ExplorerScreen
+
+        self.app.switch_screen(ExplorerScreen())
+
+
+def _ago(stamp: str | None) -> str:
+    if not stamp:
+        return "never"
+    seconds = (dt.datetime.now(dt.UTC) - dt.datetime.fromisoformat(stamp)).total_seconds()
+    if seconds < 60:
+        return f"{seconds:.0f}s ago"
+    if seconds < 3600:
+        return f"{seconds / 60:.0f}m ago"
+    if seconds < 86400:
+        return f"{seconds / 3600:.0f}h ago"
+    return f"{seconds / 86400:.0f}d ago"

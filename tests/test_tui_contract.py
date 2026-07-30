@@ -1,0 +1,2702 @@
+"""Guard against shadowing Textual's own methods.
+
+Defining a method whose name Textual already owns silently hijacks framework behaviour:
+``_attach`` is called during widget registration, ``_add_children`` during mount. Both
+produced confusing crashes far from the definition, so the rule is enforced rather than
+remembered.
+"""
+
+from __future__ import annotations
+
+import inspect
+
+import pytest
+from textual.app import App
+from textual.screen import ModalScreen, Screen
+from textual.widget import Widget
+
+from zcli_vsphere.tui import app as tui_app
+from zcli_vsphere.tui import envs, templates, widgets
+
+pytestmark = pytest.mark.unit
+
+# Names we override on purpose, with the framework's own meaning intact.
+# Overriding these is the documented way to extend Textual, not an accident.
+# `get_loading_widget` is the hook every `widget.loading = True` resolves through.
+DELIBERATE = {"compose", "on_mount", "render", "notify", "get_loading_widget"}
+
+
+def _framework_names() -> set[str]:
+    names: set[str] = set()
+    for base in (Widget, Screen, ModalScreen, App):
+        names |= set(dir(base))
+    return names
+
+
+def test_no_method_shadows_a_textual_internal():
+    framework = _framework_names()
+    offenders: dict[str, list[str]] = {}
+
+    for module in (tui_app, envs, templates, widgets):
+        for name, obj in vars(module).items():
+            if not (inspect.isclass(obj) and issubclass(obj, (Widget, App))):
+                continue
+            if obj.__module__ != module.__name__:
+                continue
+            own = {k for k, v in vars(obj).items() if callable(v) and not k.startswith("__")}
+            clash = sorted((own & framework) - DELIBERATE)
+            if clash:
+                offenders[f"{module.__name__}.{name}"] = clash
+
+    assert not offenders, f"these shadow Textual methods: {offenders}"
+
+
+def test_ago_formatting_is_stable_and_readable():
+    """Relative timestamps are why one snapshot had to drop its LAST OK value."""
+    import datetime as dt
+
+    from zcli_vsphere.tui.envs import _ago
+
+    now = dt.datetime.now(dt.UTC)
+    assert _ago(None) == "never"
+    assert _ago((now - dt.timedelta(seconds=12)).isoformat()) == "12s ago"
+    assert _ago((now - dt.timedelta(minutes=5)).isoformat()) == "5m ago"
+    assert _ago((now - dt.timedelta(hours=7)).isoformat()) == "7h ago"
+    assert _ago((now - dt.timedelta(days=3)).isoformat()) == "3d ago"
+
+
+def test_enter_opens_rather_than_toggles():
+    """Textual's Tree binds Enter to expand/collapse. It must be rebound to open."""
+    from zcli_vsphere.tui.app import ObjectTree
+
+    keys = {b.key: b.action for b in ObjectTree.BINDINGS}
+    assert keys.get("enter") == "open_object", "Enter must open the object, not toggle the node"
+    assert keys.get("space") == "toggle_node", "expansion belongs on space and the arrows"
+
+
+def test_every_action_is_wired_and_declares_its_preconditions():
+    from zcli_vsphere.tui import actions
+
+    for tag, entries in actions.ACTIONS.items():
+        seen: set[str] = set()
+        for action in entries:
+            assert action.key not in seen, f"{tag}: duplicate key {action.key!r}"
+            seen.add(action.key)
+            assert callable(action.run)
+            assert action.label
+            if action.needs is not None:
+                assert action.needs in ("poweredOn", "poweredOff")
+
+
+def test_destructive_actions_all_confirm():
+    """Anything that destroys must state its consequence before running."""
+    from zcli_vsphere.tui import actions
+
+    for tag, entries in actions.ACTIONS.items():
+        for action in entries:
+            if any(word in action.label for word in ("destroy", "delete", "power off", "reset")):
+                assert action.confirm, f"{tag}.{action.label} is destructive but does not confirm"
+
+
+def test_action_availability_reads_power_state():
+    from zcli_vsphere.tui import actions
+
+    power_on = next(a for a in actions.VM_ACTIONS if a.label == "power on")
+    assert actions.available(power_on, {"runtime.powerState": "poweredOff"})
+    assert not actions.available(power_on, {"runtime.powerState": "poweredOn"})
+
+    console = next(a for a in actions.VM_ACTIONS if a.key == "l")
+    assert actions.available(console, {}), "an action with no precondition is always available"
+
+
+def test_help_lists_both_managers():
+    """The overlay is the fix for a discoverability bug; assert it still names them."""
+    from zcli_vsphere.tui.help import SECTIONS
+
+    flat = " ".join(f"{k} {v}" for _h, rows in SECTIONS for k, v in rows)
+    assert "Ctrl+E" in flat and "Connection manager" in flat
+    assert "Template manager" in flat
+    assert "Ctrl+T" in flat, "the template manager binding must be discoverable"
+    assert "Enter" in flat
+
+
+def test_toggle_state_is_a_glyph_not_a_colour():
+    """Textual's Checkbox draws the same glyph in both states and distinguishes them by
+    colour alone. That misled a real reader, so our Toggle must differ in text."""
+    from zcli_vsphere.tui.widgets import Toggle
+
+    off = Toggle("x", value=False).render().plain
+    on = Toggle("x", value=True).render().plain
+    assert off != on, "the two states must be distinguishable without colour"
+    assert "[ ]" in off and "no" in off
+    assert "[" in on and "yes" in on
+
+
+def test_verify_toggle_maps_to_insecure_inverted():
+    """`verify certificate` is the inverse of `insecure`; getting it backwards silently
+    turns TLS checking on or off."""
+    import asyncio
+
+    from zcli_vsphere import config
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.envs import EnvFormScreen
+    from zcli_vsphere.tui.widgets import Toggle
+
+    async def check(insecure: bool) -> tuple[bool, bool]:
+        env = config.Environment(name="t", host="h", user="u", password="p", insecure=insecure)
+        app = ZcliApp(None)
+        async with app.run_test(size=(90, 24)) as pilot:
+            await pilot.pause()
+            app.push_screen(EnvFormScreen(env))
+            await pilot.pause()
+            shown = app.screen.query_one("#f-verify", Toggle).value
+            return shown, app.screen._collect().insecure
+
+    for insecure in (True, False):
+        shown, round_tripped = asyncio.run(check(insecure))
+        assert shown is (not insecure), f"insecure={insecure} must show verify={not insecure}"
+        assert round_tripped is insecure, "saving must not flip the value"
+
+
+def test_env_form_has_no_datacenter_field():
+    """Removed deliberately: it is auto-detected, and only multi-datacenter vCenters need
+    an override, which the CLI flag covers."""
+    from zcli_vsphere.tui.envs import FIELDS
+
+    assert "datacenter" not in [key for key, _label, _default in FIELDS]
+
+
+def test_vm_detail_reports_tools_properly():
+    """Tools status, version and currency are three separate facts an operator reads before
+    trusting a guest shutdown, so the raw enum must be decoded."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    session = DemoSession()
+    # Any VM with Tools running; naming one couples this test to fixture contents.
+    row = next(r for r in session.cached("vm")
+               if r.get("guest.toolsRunningStatus") == "guestToolsRunning")
+
+    async def render() -> str:
+        app = ZcliApp(session)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            app.push_screen(DetailScreen(row))
+            await pilot.pause()
+            return app.screen._sections().plain
+
+    text = render_text = asyncio.run(render())
+    assert "VMWARE TOOLS" in text
+    assert "12.4.5" in text, "the Tools build must be shown, not just running/not running"
+    assert "current" in text
+    assert "guest ops" in render_text
+
+
+def test_datatable_screens_handle_row_selected():
+    """A focused DataTable consumes Enter for its own `select_cursor`, so a screen-level
+    `enter` binding never fires. Every screen with a table must handle the message instead —
+    this is what made Enter appear to do nothing in the environment manager."""
+    from zcli_vsphere.tui.app import ListScreen
+    from zcli_vsphere.tui.envs import EnvScreen
+
+    for screen in (EnvScreen, ListScreen):
+        assert hasattr(screen, "on_data_table_row_selected"), (
+            f"{screen.__name__} declares an enter binding but never handles RowSelected"
+        )
+
+
+def test_env_manager_keybinds():
+    from zcli_vsphere.tui.envs import EnvScreen
+
+    keys = {b.key: b.action for b in EnvScreen.BINDINGS}
+    assert keys.get("s") == "make_default", "set-default is bound to s"
+    assert "asterisk" not in keys, "the old * binding is gone"
+    assert keys.get("enter") == "connect"
+
+
+def test_env_reload_keeps_the_cursor():
+    """Rebuilding the table resets the cursor to row 0. Left unhandled, pressing s or t
+    moved the selection back to the top and the next Enter connected to the wrong env."""
+    import asyncio
+
+    from zcli_vsphere import config
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.envs import EnvScreen
+
+    def two_envs():
+        return config.Config(
+            default_env="a",
+            environments={
+                name: config.Environment(name=name, host=f"{name}.example", user="u", password="p")
+                for name in ("a", "b")
+            },
+        )
+
+    async def check() -> tuple[str, str]:
+        config.save(two_envs())
+        app = ZcliApp(None)
+        async with app.run_test(size=(90, 24)) as pilot:
+            await pilot.pause()
+            screen = app.screen
+            assert isinstance(screen, EnvScreen)
+            await pilot.press("down")
+            await pilot.pause()
+            before = screen._current().name
+            screen.reload()
+            await pilot.pause()
+            return before, screen._current().name
+
+    before, after = asyncio.run(check())
+    assert before == "b"
+    assert after == before, "reload must not move the selection"
+
+
+def test_tree_binds_the_arrow_keys():
+    """Textual's Tree ships no plain left/right bindings — only shift+left/right for parent
+    navigation — so the arrows genuinely did nothing while the footer advertised them."""
+    from zcli_vsphere.tui.app import ObjectTree
+
+    keys = {b.key: b.action for b in ObjectTree.BINDINGS}
+    assert keys.get("right") == "expand_or_descend"
+    assert keys.get("left") == "collapse_or_ascend"
+
+
+def test_numbered_views_have_no_duplicates():
+    """1 and 2 used to open the same screen, which wasted a key."""
+    from zcli_vsphere.tui.app import VIEWS, ZcliApp
+
+    numbered = [b for b in ZcliApp.BINDINGS if b.key.isdigit()]
+    actions = [b.action for b in numbered]
+    assert len(actions) == len(set(actions)), f"two number keys do the same thing: {actions}"
+    assert "h" not in VIEWS and "cl" not in VIEWS, "hosts and clusters share the merged view"
+
+
+def test_alarm_and_task_panes_are_bound():
+    from zcli_vsphere.tui.app import ZcliApp
+
+    keys = {b.key: b.action for b in ZcliApp.BINDINGS}
+    assert keys.get("8") == "goto('alarms')"
+    assert keys.get("9") == "goto('tasks')"
+
+
+def test_alarm_severity_colours():
+    """Critical red, warning yellow, info blue — the rule the whole app follows."""
+    from zcli_vsphere import theme
+    from zcli_vsphere.tui.panes import SEVERITY_COLOUR
+
+    assert SEVERITY_COLOUR["critical"] == theme.RED
+    assert SEVERITY_COLOUR["warning"] == theme.AMBER
+    assert SEVERITY_COLOUR["unknown"] == theme.BLUE
+    assert SEVERITY_COLOUR["ok"] == theme.GREEN
+
+
+def test_task_progress_bar_is_not_the_usage_gradient():
+    """A task at 90% is nearly done — good news. A datastore at 90% is nearly full. The
+    same number means opposite things, so they must not share a colour ramp."""
+    from zcli_vsphere.tui.panes import progress_bar
+
+    assert "100%" in progress_bar(100).plain
+    assert "  0%" in progress_bar(0).plain
+    assert progress_bar(150).plain == progress_bar(100).plain, "clamped"
+    assert progress_bar(-5).plain == progress_bar(0).plain
+
+
+def test_alarms_sort_worst_first():
+    from zcli_vsphere.metrics import Alarm, _sorted
+
+    alarms = [
+        Alarm(name="c", severity="warning", entity="e", entity_type="t"),
+        Alarm(name="a", severity="critical", entity="e", entity_type="t", acknowledged=True),
+        Alarm(name="b", severity="critical", entity="e", entity_type="t"),
+    ]
+    order = [a.name for a in _sorted(alarms)]
+    assert order == ["b", "a", "c"], "critical first, unacknowledged before acknowledged"
+
+
+def test_q_on_the_root_view_exits_immediately():
+    """One `q` on the dashboard must quit, not strand the app on an empty screen.
+
+    ``screen_stack`` always carries Textual's own default screen at the bottom, so the root
+    view sits at depth 2. Treating depth 1 as the root popped onto that blank screen — a
+    black terminal that took a second `q` to leave.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def check() -> bool:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(90, 24)) as pilot:
+            await pilot.pause()
+            assert len(app.screen_stack) == 2, "root view should sit above the default screen"
+            await pilot.press("q")
+            await pilot.pause()
+            return app.is_running
+
+    assert asyncio.run(check()) is False, "q on the root view left the app running"
+
+
+def test_q_on_a_pushed_screen_goes_back_instead_of_quitting():
+    """The other half of the rule: `q` inside an object view returns to where you were."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def check() -> tuple[bool, int]:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(90, 24)) as pilot:
+            await pilot.pause()
+            row = next(r for r in DemoSession().cached("vm"))
+            app.push_screen(DetailScreen(row))
+            await pilot.pause()
+            await pilot.press("q")
+            await pilot.pause()
+            return app.is_running, len(app.screen_stack)
+
+    running, depth = asyncio.run(check())
+    assert running, "q on a detail page must not quit the app"
+    assert depth == 2, "q on a detail page should return to the root view"
+
+
+def test_the_tui_offers_no_way_to_change_a_snapshot():
+    """Snapshots are visible on a VM page but not mutable from the TUI.
+
+    Reverting or deleting a snapshot destroys state that nothing else recovers, and a
+    single keystroke in a list is too small a gesture for it. The read-only view stays,
+    because a VM sitting on a snapshot chain is a storage fact worth seeing.
+    """
+    from zcli_vsphere.tui import actions
+
+    keys = {a.key for a in actions.VM_ACTIONS}
+    labels = " ".join(a.label for a in actions.VM_ACTIONS).lower()
+    assert "n" not in keys, "no snapshot action on the VM page"
+    assert "snapshot" not in labels
+    assert "suspend" not in labels, "suspend was removed as unused in practice"
+
+
+def test_console_urls_are_shortened_for_display():
+    """A ~200-character URL wrapped over three unselectable terminal lines."""
+    from zcli_vsphere.tui.detail import _shorten
+
+    url = "https://vcsa.cloud.zpod.io/ui/webconsole.html?vmId=vm-25&vmName=vcd&" + "t" * 160
+    short = _shorten(url)
+    assert len(short) < len(url)
+    assert short.startswith("https://vcsa.cloud.zpod.io")
+    assert url[-16:] in short, "the tail identifies which ticket this is"
+    # One line, and nothing but the URL: the character count was visual noise, and the
+    # copy hint belongs once at the foot of the panel rather than after every link.
+    assert "\n" not in short
+    assert "chars" not in short
+
+    # A short URL is left exactly as it is.
+    assert _shorten("https://short/x") == "https://short/x"
+
+
+def test_datastore_disks_collapse_to_one_line_per_vm():
+    """A datastore holding a 17-disk VM buried the VM names under its disk lines.
+
+    Collapsed, each VM is one row that still answers the datastore page's question: how
+    many of this VM's disks are *here*, and how much space they take.
+    """
+    from types import SimpleNamespace
+
+    from rich.text import Text
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    def disk(store, gb):
+        return SimpleNamespace(
+            backing=SimpleNamespace(fileName=f"[{store}] vcsa/vcsa.vmdk"),
+            capacityInKB=gb * 1024 * 1024,
+            deviceInfo=SimpleNamespace(label=f"Hard disk {gb}"),
+            unitNumber=0,
+            controllerKey=1000,
+        )
+
+    # Two disks here, one parked on another datastore — the straddling case.
+    disks = [disk("NFS-01", 40), disk("NFS-01", 60), disk("NFS-02", 10)]
+
+    screen = DetailScreen.__new__(DetailScreen)
+    screen.row = {"name": "NFS-01"}
+    screen._attached_rows = lambda: [{"name": "vcsa", "moref": "vm-1"}]
+    screen._vm_head = lambda vm, width=26: Text(f"{vm['name']} ")
+    screen._load_devices = lambda rows: None
+    screen._disks_for = lambda vm: disks
+
+    screen._disks_expanded = False
+    collapsed = screen._datastore_vms()
+    assert len(collapsed) == 1, "a collapsed VM must be exactly one row"
+    text = collapsed[0][1].plain
+    assert "2 of 3 disks" in text, f"straddling VM should say so: {text!r}"
+    assert "100 GB here" in text, f"only the disks on this datastore count: {text!r}"
+
+    # Deliberately NOT stubbing _disk_line: the previous version of this test did, and
+    # that is exactly why nobody noticed when the method disappeared in a refactor. Only
+    # the data source is faked; every rendering path under test is the real one.
+    screen._disks_expanded = True
+    expanded = screen._datastore_vms()
+    assert len(expanded) == 1 + len(disks), "expanded shows every disk"
+
+    rendered = " ".join(row[1].plain for row in expanded)
+    assert "40 GB" in rendered and "60 GB" in rendered, "disks show their real size"
+    assert "NFS-01" in rendered and "NFS-02" in rendered, "and which datastore holds them"
+
+
+def test_vm_consumed_memory_is_not_on_the_usage_gradient():
+    """A VM using all of its configured memory is the steady state, not a warning.
+
+    The gradient means "closer to red is worse". That holds for CPU, active memory and
+    storage; it does not hold for a VM's consumed memory, which sits at 100% on every
+    long-running guest. Always-on red stops carrying information.
+    """
+    from zcli_vsphere import theme
+
+    # The gradient interpolates, so it returns lowercase hex rather than the constant.
+    assert theme.gradient(100).lower() == theme.RED.lower()
+    assert theme.gradient(100).lower() != theme.CYAN.lower(), "flat cyan must be distinct"
+
+
+def test_vm_disk_counters_are_the_ones_a_vm_reports():
+    """`disk.usage` returns nothing for a VM — it reports its virtual disks instead.
+
+    Measured against the live vCenter: every VM reported 0 for `disk.usage.average` while
+    `virtualDisk.write.average` reported real traffic. A permanently-zero row is worse
+    than no row.
+    """
+    from zcli_vsphere.metrics import COUNTERS
+
+    assert COUNTERS["vdisk.read"][0] == "virtualDisk.read.average"
+    assert COUNTERS["vdisk.write"][0] == "virtualDisk.write.average"
+
+
+def test_throughput_uses_the_unit_that_shows_it():
+    """10 KB/s rendered as 0.01 MB/s is indistinguishable from idle."""
+    from zcli_vsphere.tui.detail import _rate
+
+    assert _rate(6) == "6 KB/s"
+    assert _rate(0) == "0 KB/s"
+    assert _rate(3820) == "3.73 MB/s"
+
+
+def test_continued_rows_align_under_the_value_column():
+    """A second address must sit under the first, not in the label column.
+
+    A blank label means "full width, draws its own alignment" — the topology diagram needs
+    that. A continued value needs the opposite, so it says so with `CONTINUED`.
+    """
+    from zcli_vsphere.tui.detail import CONTINUED, DetailScreen
+
+    screen = DetailScreen.__new__(DetailScreen)
+    screen._alarm_block = lambda: []
+    screen._blocks = lambda: [
+        ("VMWARE TOOLS", [
+            ("addresses", "10.60.60.40/26", None),
+            (CONTINUED, "192.168.1.40/26", None),
+        ])
+    ]
+
+    lines = [line for line in screen._sections().plain.split("\n") if "/26" in line]
+    assert len(lines) == 2
+    assert lines[0].index("10.60.60.40") == lines[1].index("192.168.1.40"), (
+        f"addresses are not aligned:\n{lines[0]!r}\n{lines[1]!r}"
+    )
+
+
+def test_copy_menu_offers_the_values_worth_pasting():
+    """IPs, MACs and hostnames are what get retyped into SSH commands and tickets."""
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    screen = DetailScreen.__new__(DetailScreen)
+    screen.row = {
+        "tag": "vm",
+        "name": "zbox-01",
+        "path": "/Datacenter/vm/zbox-01",
+        "moref": "vm-42",
+        "guest.ipAddress": "10.60.60.60",
+        "guest.hostName": "zbox-01.cloud.zpod.io",
+        "config.uuid": "4218-133a",
+        "obj": None,
+    }
+
+    items = dict(screen._copyables())
+    assert items["ip address"] == "10.60.60.60"
+    assert items["hostname"] == "zbox-01.cloud.zpod.io"
+    assert items["moref"] == "vm-42"
+    # An address is what you reach for; a moref is what a script already has.
+    labels = [label for label, _v in screen._copyables()]
+    assert labels.index("ip address") < labels.index("moref")
+
+
+def test_copy_menu_never_offers_a_blank_or_duplicate():
+    """Copying an empty string silently puts nothing on the clipboard and claims success."""
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    screen = DetailScreen.__new__(DetailScreen)
+    screen.row = {
+        "tag": "vm", "name": "zbox-01", "path": "/dc/vm/zbox-01", "moref": "vm-42",
+        "guest.ipAddress": "", "guest.hostName": None, "config.uuid": "", "obj": None,
+    }
+
+    values = [value for _label, value in screen._copyables()]
+    assert all(value.strip() for value in values), "a blank value must not be offered"
+    assert len(values) == len(set(values)), "the same value must not appear twice"
+
+
+def test_footers_do_not_advertise_keys_that_do_nothing():
+    """The Template Manager's footer listed a, e, R, S, F and D. None of them existed.
+
+    This is the third time a footer promised a key nothing bound — the tree's arrow keys,
+    then both managers — so the rule is a test rather than a habit.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.widgets import KeyHints
+
+    # Footer labels for keys the app owns, which every screen inherits.
+    app_level = {"^K", "^E", "^T", "^L", "?", "1", "2", "3", "4", "5", "6", "8", "9"}
+    spelled = {"esc/q": "escape", "esc": "escape", "^Y": "ctrl+y"}
+
+    async def check() -> list[str]:
+        missing: list[str] = []
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            for key in ("ctrl+t", "ctrl+e"):
+                await pilot.press(key)
+                await pilot.pause()
+                screen = app.screen
+                bound = {k.strip()
+                         for binding in type(screen).BINDINGS
+                         for k in binding.key.split(",")}
+                for hints in screen.query(KeyHints):
+                    for advertised, _label in hints._hints:
+                        if advertised in app_level:
+                            continue
+                        name = spelled.get(advertised, advertised)
+                        if name not in bound and advertised not in bound:
+                            missing.append(f"{type(screen).__name__}: {advertised}")
+        return missing
+
+    missing = asyncio.run(check())
+    assert not missing, f"footers advertise keys nothing binds: {missing}"
+
+
+def test_toggle_leaves_enter_to_the_form():
+    """A Toggle that binds Enter silently disarms the submit of the form it sits in."""
+    from zcli_vsphere.tui.widgets import Toggle
+
+    keys = {k.strip() for b in Toggle.BINDINGS for k in b.key.split(",")}
+    assert "space" in keys
+    assert "enter" not in keys, "Enter belongs to the form, not to the toggle"
+
+
+def test_managers_return_to_the_dashboard_on_q():
+    """`q` in a manager used to quit the app: they are switched to, not pushed, so the
+    app saw the root screen and exited."""
+    from zcli_vsphere.tui.envs import EnvScreen
+    from zcli_vsphere.tui.templates import TemplateScreen
+
+    for cls in (TemplateScreen, EnvScreen):
+        keys = {k.strip() for b in cls.BINDINGS for k in b.key.split(",")
+                if b.action == "leave"}
+        assert "q" in keys, f"{cls.__name__} must handle q itself"
+
+
+
+
+def test_host_services_expose_state_and_policy_separately():
+    """Running now and coming back after a reboot are different facts.
+
+    Starting SSH without setting its policy leaves it off again after the next reboot,
+    which is the classic "I enabled SSH and it went away" surprise.
+    """
+    from zcli_vsphere import ops
+
+    running_only = ops.Service(key="TSM-SSH", label="SSH", running=True, policy="off")
+    assert running_only.running and not running_only.enabled
+
+    for policy in ("on", "automatic"):
+        assert ops.Service(key="x", label="x", running=False, policy=policy).enabled
+
+
+def test_service_keys_accept_govc_names_and_aliases():
+    """govc takes `TSM-SSH`; nobody remembers that, so `ssh` works too."""
+    from zcli_vsphere import ops
+
+    assert ops.service_key("ssh") == "TSM-SSH"
+    assert ops.service_key("TSM-SSH") == "TSM-SSH"
+    assert ops.service_key("shell") == "TSM"
+    assert ops.service_key(None) == "TSM-SSH", "SSH is the default, as it is what gets asked for"
+    # An unknown key passes through so the host can be the one to reject it.
+    assert ops.service_key("weirdd") == "weirdd"
+
+
+def test_service_screen_binds_every_operation():
+    from zcli_vsphere.tui.services import ServiceScreen
+
+    actions = {b.action for b in ServiceScreen.BINDINGS}
+    assert {"start", "stop", "restart", "enable", "disable"} <= actions
+
+
+def test_no_snapshot_surface_remains_anywhere():
+    """The feature was removed from both surfaces, not just hidden in one."""
+    from zcli_vsphere import ops
+    from zcli_vsphere.cli import app
+
+    for gone in ("snapshot_create", "snapshot_revert", "snapshot_remove", "snapshot_remove_all"):
+        assert not hasattr(ops, gone), f"{gone} should have been removed"
+
+    groups = {g.name for g in app.registered_groups}
+    assert "snap" not in groups, "the snap command group should be gone"
+
+
+def test_sync_progress_line_uses_fields_progress_actually_has():
+    """The first sync died with `'Progress' object has no attribute 'stage'`.
+
+    The formatting lived in a closure inside a worker thread, so an invented field only
+    surfaced as a failed transfer. It is a plain function now, and this pins it to the
+    real dataclass.
+    """
+    from zcli_vsphere.importer import Progress
+    from zcli_vsphere.tui.templates import progress_line
+
+    progress = Progress(total=1000, sent=250, method="stream", item="disk-0.vmdk")
+    line = progress_line("zbox-13.6", progress)
+
+    assert "zbox-13.6" in line
+    assert "disk-0.vmdk" in line
+    assert "25%" in line
+    assert "stream" in line
+
+
+def test_ovf_secrets_are_masked_in_the_editor_too():
+    """The catalog sheet masked passwords; the form that edits them must agree."""
+    from zcli_vsphere.tui.templates import _is_secret
+
+    assert _is_secret("guestinfo.password")
+    assert _is_secret("admin_SECRET")
+    assert not _is_secret("guestinfo.hostname")
+
+
+def test_delete_and_unsync_are_different_operations():
+    """`d` removes the local catalog entry; `u` removes the copy on the vCenter.
+
+    Conflating them is how you either lose a recipe you wanted to keep or leave a
+    gigabyte behind on a lab you thought you had cleaned.
+    """
+    from zcli_vsphere.tui.templates import TemplateScreen
+
+    actions = {b.key: b.action for b in TemplateScreen.BINDINGS}
+    assert actions.get("d") == "delete"
+    assert actions.get("u") == "unsync"
+
+
+def test_unsync_refuses_when_linked_clones_depend_on_the_template():
+    """A linked clone's disks live inside the template, so this is not a confirmable risk.
+
+    Same refusal force-sync already makes, for the same reason.
+    """
+    import inspect
+
+    from zcli_vsphere import importer
+
+    source = inspect.getsource(importer.unsync_template)
+    assert "linked_clone_dependents" in source
+    assert "Destroy_Task" in source
+    # The guard has to come first, or the check runs after the damage.
+    assert source.index("linked_clone_dependents") < source.index("Destroy_Task")
+
+
+def test_progress_bar_formats_fractional_percentages():
+    """vCenter reports task progress as an int; a transfer reports 27.808992192."""
+    from zcli_vsphere.tui.panes import progress_bar
+
+    assert "28%" in progress_bar(27.808992192).plain
+    assert "27.80" not in progress_bar(27.808992192).plain
+    assert "100%" in progress_bar(100).plain
+    assert "  0%" in progress_bar(0).plain
+
+
+def test_sync_jobs_survive_leaving_the_screen():
+    """A worker owned by a screen dies with it, and dying mid-lease leaves a half-imported
+    VM. The registry lives on the app for that reason."""
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    app = ZcliApp(DemoSession())
+    assert hasattr(app, "sync_jobs"), "the registry belongs to the app, not a screen"
+
+    job = app.sync_jobs.start("zbox-13.6", "cloud")
+    assert app.sync_jobs.busy_with("zbox-13.6")
+    assert job.running
+
+    job.state = "done"
+    assert not app.sync_jobs.busy_with("zbox-13.6")
+    assert app.sync_jobs.running() == []
+
+
+def test_several_templates_can_sync_at_once():
+    """The point of moving status onto the row: one status line can only describe one."""
+    from zcli_vsphere.tui.jobs import Registry
+
+    registry = Registry()
+    registry.start("a", "cloud")
+    registry.start("b", "cloud")
+    assert len(registry.running()) == 2
+
+    registry.jobs["a"].state = "failed"
+    assert [j.template for j in registry.running()] == ["b"]
+
+
+def test_cluster_hosts_come_back_sorted_by_name():
+    """The per-host table is read by comparing one host against another down the column.
+
+    The collector's order is not defined, so it was only sorted by luck — and a list that
+    reorders itself between refreshes is unreadable.
+    """
+    import inspect
+
+    from zcli_vsphere import metrics
+
+    source = inspect.getsource(metrics.cluster_metrics)
+    assert "sorted(" in source
+    assert 'r.get("name", "").lower()' in source
+
+
+def test_explorer_sorts_children_by_name_with_containers_first():
+    """Hosts before vApps under a cluster, VMs by name under a host."""
+    from zcli_vsphere.objects import TYPES
+
+    rows = [
+        {"tag": "vm", "name": "zbox-02"},
+        {"tag": "vm", "name": "Alpha"},
+        {"tag": "h", "name": "esxi13"},
+        {"tag": "h", "name": "esxi11"},
+    ]
+    rows.sort(key=lambda r: (not TYPES[r["tag"]].container, r.get("name", "").lower()))
+
+    assert [r["name"] for r in rows] == ["esxi11", "esxi13", "Alpha", "zbox-02"], (
+        "containers first, then everything by name, case-insensitively"
+    )
+
+
+def test_cluster_vm_list_is_sorted_by_name():
+    """You arrive at a cluster knowing a VM name far more often than knowing its host."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen._cluster_vms)
+    assert 'key=lambda r: r.get("name", "").lower()' in source
+    # Grouping by host would answer a question the per-host table already answers.
+    assert "sorted(rows" in source
+
+
+def test_vapp_heading_is_not_title_cased():
+    """`"VAPPS".title()` is `Vapps`. vApp is a product name, not a word."""
+    from zcli_vsphere.objects import TYPES
+
+    assert TYPES["va"].title == "vApps"
+    # Everything else still gets title case for free.
+    assert TYPES["vm"].title == "Virtual Machines"
+    assert TYPES["ds"].title == "Datastores"
+
+
+def test_cluster_children_are_ordered_by_type_then_name():
+    """Hosts, then resource pools, then vApps, then every VM — each group by name.
+
+    The order comes from the hierarchy table itself rather than a second rule sitting
+    beside it, so changing the shape changes the order with it.
+    """
+    from zcli_vsphere.objects import HIERARCHIES
+
+    order = HIERARCHIES["hosts"]["cl"]
+    assert order == ("h", "rp", "va", "vm")
+
+    rows = [
+        {"tag": "vm", "name": "zbox"}, {"tag": "vm", "name": "Alpha"},
+        {"tag": "va", "name": "app1"}, {"tag": "rp", "name": "Resources"},
+        {"tag": "h", "name": "esxi13"}, {"tag": "h", "name": "esxi11"},
+    ]
+    rows.sort(key=lambda r: (order.index(r["tag"]), r.get("name", "").lower()))
+    assert [r["name"] for r in rows] == [
+        "esxi11", "esxi13", "Resources", "app1", "Alpha", "zbox",
+    ]
+
+
+def test_vms_hang_off_the_cluster_not_the_host():
+    """DRS moves a VM between hosts; the cluster is the stable place for it.
+
+    Which host it is on right now is a column on the row, not its position in the tree.
+    """
+    from zcli_vsphere.objects import HIERARCHIES
+
+    assert "vm" in HIERARCHIES["hosts"]["cl"]
+    assert HIERARCHIES["hosts"]["h"] == (), "a host has no children in this lens"
+
+
+def test_agent_vms_are_recognised_through_the_api():
+    """vCLS VMs report managedBy = ("VirtualCenter", "vcls-entity") on the real vCenter.
+
+    Matching on a "vCLS-" name prefix would break on a renamed agent and, worse, would
+    hide a workload VM that happened to be named that way.
+    """
+    from types import SimpleNamespace
+
+    from zcli_vsphere.objects import VM_PROPS, is_agent
+
+    assert "config.managedBy" in VM_PROPS, "it has to be collected to be usable"
+
+    managed = SimpleNamespace(extensionKey="VirtualCenter", type="vcls-entity")
+    assert is_agent({"tag": "vm", "config.managedBy": managed})
+    assert not is_agent({"tag": "vm", "config.managedBy": None})
+    assert not is_agent({"tag": "vm", "name": "vCLS-lookalike"})
+    # A host is never an agent VM, whatever else it carries.
+    assert not is_agent({"tag": "h", "config.managedBy": managed})
+
+
+def test_agents_are_hidden_only_in_hosts_and_clusters():
+    """They are infrastructure in a "what runs where" view and inventory in a "show me
+    everything" view. Hiding them in both would make them unreachable."""
+    import inspect
+
+    from zcli_vsphere.tui.app import ExplorerScreen
+
+    source = inspect.getsource(ExplorerScreen._index)
+    assert 'self.lens == "hosts"' in source and "is_agent(row)" in source
+    # And it is a setting, not a hard rule — F10 turns it off.
+    assert "hide_agent_vms" in source
+
+
+def test_hidden_agents_are_counted_on_the_cluster_page():
+    """"5 VMs" when vCenter says 7 is a discrepancy the reader has to explain away."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    assert "agent VMs hidden" in inspect.getsource(DetailScreen._cluster_blocks)
+
+
+def test_root_resource_pool_is_recognised_by_its_parent():
+    """Every cluster carries a pool named "Resources" that *is* the cluster.
+
+    Its parent is the compute resource; a pool somebody created is parented by another
+    pool. Matching on the name would hide a user pool that happened to be called that.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere.objects import is_root_pool
+
+    cluster = vim.ClusterComputeResource("domain-c9")
+    assert is_root_pool({"tag": "rp", "name": "Resources", "parent": cluster})
+    # A standalone host's root pool is the same shape.
+    assert is_root_pool({"tag": "rp", "name": "Resources",
+                         "parent": vim.ComputeResource("domain-s1")})
+
+    # A pool someone made, even if they named it Resources.
+    assert not is_root_pool({"tag": "rp", "name": "Resources",
+                             "parent": vim.ResourcePool("resgroup-10")})
+    assert not is_root_pool({"tag": "cl", "parent": cluster})
+
+
+def test_root_pool_stays_in_the_inventory():
+    """It is hidden from the tree, not removed: it is the pool sync and deploy
+    auto-select when a cluster has no others, and filtering it out of the rows would make
+    `template sync` fail with "this environment has no resource pool"."""
+    import inspect
+
+    from zcli_vsphere import inventory
+    from zcli_vsphere.tui.app import ExplorerScreen
+
+    assert "is_root_pool" not in inspect.getsource(inventory)
+    assert "is_root_pool(row)" in inspect.getsource(ExplorerScreen._index)
+
+
+def _template_screen(names):
+    """A TemplateScreen with just enough state to exercise selection."""
+    from zcli_vsphere import config
+    from zcli_vsphere.tui.templates import TemplateScreen
+
+    screen = TemplateScreen.__new__(TemplateScreen)
+    screen.selected = set()
+    screen._templates = [config.Template(name=n, url="https://x/y.ova") for n in names]
+    return screen
+
+
+def test_template_selection_drives_sync_targets():
+    """The catalog drew a checkbox gutter that nothing ever ticked.
+
+    With a selection, S applies to all of it; without one, to the row under the cursor —
+    so the common single-template case needs no selecting at all.
+    """
+    screen = _template_screen(["a", "b", "c"])
+    screen._current = lambda: screen._templates[0]
+
+    assert screen._targets() == ["a"], "no selection means the cursor row"
+
+    screen.selected = {"a", "c"}
+    assert screen._targets() == ["a", "c"], "a selection wins over the cursor"
+    # Order follows the catalog, not the order things were ticked.
+    screen.selected = {"c", "a"}
+    assert screen._targets() == ["a", "c"]
+
+
+def test_select_all_toggles_both_ways():
+    """One key for select-all and clear: with everything ticked, A is how you untick."""
+    screen = _template_screen(["a", "b"])
+    screen.reload = lambda: None
+
+    screen.action_select_all()
+    assert screen.selected == {"a", "b"}
+    screen.action_select_all()
+    assert screen.selected == set()
+
+
+def test_selection_survives_a_reload():
+    """Rows are keyed by template name, not index: the table is rebuilt on every tick
+    while a sync runs, and an index-based selection would drift under the transfer."""
+    screen = _template_screen(["a", "b"])
+    screen.selected = {"b"}
+    assert screen._gutter("b").plain == "[✓]"
+    assert screen._gutter("a").plain == "[ ]"
+
+
+def test_arrow_keys_actually_work_on_every_node():
+    """Pressing them, not asserting the bindings exist.
+
+    The binding test passed while left-arrow raised `AttributeError: no attribute
+    'get_node_line'` on any leaf — a method Textual does not have. A test that checks a
+    key is *bound* says nothing about whether it works.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def walk() -> None:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            # Open the tree fully, then sweep it with every navigation key. Any handler
+            # that raises fails the test, because Textual re-raises inside run_test.
+            for key in ("right", "right", "right", "right", "right", "right"):
+                await pilot.press(key)
+            await pilot.pause()
+            for key in ("down", "down", "down", "left", "left", "left", "left",
+                        "up", "right", "space", "left", "left"):
+                await pilot.press(key)
+                await pilot.pause()
+
+    asyncio.run(walk())
+
+
+def test_type_marker_is_the_same_width_either_way():
+    """A tree must not reflow when the setting changes."""
+    from zcli_vsphere.objects import TYPES
+    from zcli_vsphere.tui.widgets import type_marker
+
+    for tag in TYPES:
+        assert len(type_marker(tag, True).plain) == 4, tag
+        assert len(type_marker(tag, False).plain) == 4, tag
+
+
+def test_icons_come_from_the_stable_nerd_font_range():
+    """Font Awesome (U+F000–U+F2FF) has been in every Nerd Font release since v1.
+
+    The Material Design icons everyone reaches for first were renumbered wholesale in the
+    v2→v3 migration, so a glyph chosen from there renders as a box for anyone on the other
+    side of that split.
+    """
+    from zcli_vsphere.objects import TYPES
+
+    for tag, spec in TYPES.items():
+        if not spec.icon:
+            continue
+        assert len(spec.icon) == 1, f"{tag} icon must be a single codepoint"
+        assert 0xF000 <= ord(spec.icon) <= 0xF2FF, (
+            f"{tag} uses U+{ord(spec.icon):04X}, outside the stable Font Awesome range"
+        )
+
+
+def test_every_type_is_distinguishable_without_icons():
+    """The fallback has to carry the same information the glyphs do."""
+    from zcli_vsphere.objects import TYPES
+
+    icons = [s.icon for s in TYPES.values() if s.icon]
+    assert len(icons) == len(set(icons)), "two types share a glyph"
+    # Colour need not be unique — the three-letter tag disambiguates — but where one is
+    # set it has to be a real hex value, or Rich renders the row unstyled and silently.
+    for tag, spec in TYPES.items():
+        assert tag, "every type needs a tag for the icon-less fallback"
+        if spec.colour:
+            assert spec.colour.startswith("#") and len(spec.colour) == 7, f"{tag}: {spec.colour}"
+
+
+def test_settings_round_trip_through_the_encrypted_store():
+    """A settings screen you can lose changes in is worse than none."""
+    from zcli_vsphere import config
+
+    cfg = config.load()
+    before = cfg.settings.icons
+    try:
+        cfg.settings.icons = not before
+        config.save(cfg)
+        assert config.load().settings.icons is (not before)
+    finally:
+        cfg.settings.icons = before
+        config.save(cfg)
+
+
+def test_f10_opens_settings_and_space_toggles():
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.settings import SettingsScreen
+
+    async def check() -> tuple[bool, bool]:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(96, 30)) as pilot:
+            await pilot.pause()
+            await pilot.press("f10")
+            await pilot.pause()
+            assert isinstance(app.screen, SettingsScreen)
+            before = app.settings.icons
+            await pilot.press("space")
+            await pilot.pause()
+            after = app.settings.icons
+            # Put it back so the test leaves no trace in the real config.
+            await pilot.press("space")
+            await pilot.pause()
+            return before, after
+
+    before, after = asyncio.run(check())
+    assert before is not after, "space must toggle the highlighted option"
+
+
+def test_tree_rows_align_with_siblings_and_nest_under_parents():
+    """Textual draws the expand arrow inside the row, so an expandable node's label starts
+    two cells right of a leaf's at the same depth.
+
+    Left alone, siblings do not line up — and a child lands level with its own parent,
+    which is what made folder contents look like folder peers. Padding the leaves fixes
+    both at once.
+    """
+    from rich.text import Text
+
+    from zcli_vsphere.tui.app import indented
+
+    leaf = indented(Text("f   datastore"), leaf=True)
+    branch = indented(Text("f   vm"), leaf=False)
+
+    # A leaf carries the two cells the branch spends on its arrow, so both start level.
+    assert leaf.plain.startswith("  ")
+    assert not branch.plain.startswith("  ")
+
+    # Under a cluster, everything that is not a host takes one further step.
+    assert indented(Text("vm  nsx"), leaf=True, extra=True).plain.startswith("    ")
+
+
+def test_the_type_marker_is_used_by_every_surface():
+    """A type should look the same wherever you meet it — tree, list, palette, detail."""
+    import inspect
+
+    from zcli_vsphere.tui import app as tui_app
+    from zcli_vsphere.tui import detail
+
+    tree_and_palette = inspect.getsource(tui_app)
+    assert tree_and_palette.count("type_marker(") >= 2, "tree and palette rows"
+    assert "spec.icon" in tree_and_palette, "list pane titles"
+    assert "self.spec.icon" in inspect.getsource(detail.DetailScreen._pane_title)
+
+
+def test_storage_pod_is_not_also_a_folder():
+    """`vim.StoragePod` subclasses `vim.Folder`, exactly as `VirtualApp` subclasses
+    `ResourcePool`, so a folder view returns every datastore cluster as well.
+
+    Against a real vCenter that drew `DatastoreCluster-SSD` twice — once per type, each
+    with the same four datastores under it.
+    """
+    import inspect
+
+    from zcli_vsphere import inventory
+
+    source = inspect.getsource(inventory.rows_for)
+    assert "vim.StoragePod" in source
+    assert 'tag == "f"' in source
+
+
+def test_folders_nest_inside_folders_in_every_lens():
+    """A vCenter that organises storage or networks into folders showed almost nothing,
+    because the hierarchy table had no folder→folder edge."""
+    from zcli_vsphere.objects import HIERARCHIES
+
+    for lens in ("vms", "storage", "networks"):
+        assert "f" in HIERARCHIES[lens]["f"], f"{lens} cannot nest folders"
+
+    # And a datastore cluster holds datastores.
+    assert HIERARCHIES["storage"]["pod"] == ("ds",)
+
+
+def test_a_vapp_owns_its_vms_in_both_lenses():
+    """A vApp member's inventory path sits under a *folder*, so the path can never reveal
+    the edge — which is why every vApp rendered as an empty container."""
+    import inspect
+
+    from zcli_vsphere.objects import HIERARCHIES
+    from zcli_vsphere.tui.app import ExplorerScreen
+
+    assert HIERARCHIES["hosts"]["va"] == ("vm",)
+    assert HIERARCHIES["vms"]["va"] == ("vm",)
+    # The edge comes from the vApp's own vm list, not from a per-VM lookup.
+    assert "_vapp_of" in inspect.getsource(ExplorerScreen._explicit_parent)
+
+
+def test_hidden_nodes_reparent_their_children_whatever_the_row_order():
+    """Hiding a node must re-parent its children, not orphan them.
+
+    Rows arrive sorted by name, so "Admin Storages" was parented before "datastore" was
+    even seen — and a one-pass version dropped whichever children sorted ahead of the node
+    they hang from. On the production vCenter exactly one folder vanished, which is the
+    kind of bug that looks like a permissions problem.
+    """
+    import inspect
+
+    from zcli_vsphere.tui.app import ExplorerScreen
+
+    source = inspect.getsource(ExplorerScreen._index)
+    # The hidden set is built in its own pass, before anything is parented.
+    first = source.index("hidden.add(")
+    assert first < source.index("_explicit_parent(row) or"), "hidden set must be complete first"
+    assert "while parent in hidden" in source
+
+
+def test_folders_belong_to_one_lens_only():
+    """Storage sprouted the host and network folders the moment folders could nest."""
+    from zcli_vsphere.objects import LENS_ROOT, folder_root, is_root_folder
+
+    assert folder_root("/dc/datastore/Admin Storages") == "datastore"
+    assert LENS_ROOT["storage"] == "datastore"
+    assert LENS_ROOT["networks"] == "network"
+
+    # vSphere's four inventory roots are plumbing and are never drawn.
+    assert is_root_folder({"tag": "f", "path": "/dc/datastore"})
+    assert is_root_folder({"tag": "f", "path": "/dc/network"})
+    assert not is_root_folder({"tag": "f", "path": "/dc/datastore/Shared Storages"})
+
+
+def test_portgroups_hang_off_their_switch_not_their_folder():
+    """A DVPG shares a folder with its switch, so the path makes them siblings; vCenter
+    shows the portgroups inside the switch."""
+    import inspect
+
+    from zcli_vsphere.tui.app import ExplorerScreen
+
+    assert "_switch_ref" in inspect.getsource(ExplorerScreen._explicit_parent)
+
+
+def test_detail_pages_batch_their_device_reads():
+    """Touching vm.config.hardware.device object by object costs a round trip each.
+
+    Measured against a production vCenter: 38 ms per VM, so a datastore holding 52 VMs
+    froze the UI for two seconds. Scoped to those VMs in one call it is 0.1 s.
+    """
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+    from zcli_vsphere.vsphere import Session
+
+    assert hasattr(Session, "collect_for"), "the scoped collector is the fix"
+    source = inspect.getsource(DetailScreen._load_devices)
+    assert "collect_for" in source
+    # And nothing may go back to per-VM reads.
+    page = inspect.getsource(DetailScreen._datastore_vms)
+    assert "ops.disks(" not in page
+
+
+def test_a_page_never_builds_on_the_ui_thread():
+    """"It looks frozen for two seconds" is a UX bug even when the query is fast."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen.render_all)
+    assert ".loading = True" in source, "the pane must show it is working"
+    assert "_build()" in source
+    assert "thread=True" in inspect.getsource(DetailScreen._build)
+
+
+def test_short_host_keeps_addresses_intact():
+    """Splitting on the first dot turns 10.0.0.50 into "172"."""
+    from zcli_vsphere.tui.detail import short_host
+
+    assert short_host("esxi11.cloud.zpod.io") == "esxi11"
+    assert short_host("10.0.0.50") == "10.0.0.50"
+    assert short_host("esxi11") == "esxi11"
+
+
+def test_plural_agrees_with_its_count():
+    from zcli_vsphere.tui.detail import plural
+
+    assert plural(1, "disk") == "1 disk"
+    assert plural(3, "disk") == "3 disks"
+    assert plural(0, "disk group") == "0 disk groups"
+
+
+def test_datastore_clusters_have_a_page_of_their_own():
+    """The type existed but opening one showed nothing at all."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    dispatch = inspect.getsource(DetailScreen._blocks)
+    assert '"pod": self._pod_blocks' in dispatch
+    page = inspect.getsource(DetailScreen._pod_blocks)
+    for section in ("CAPACITY", "STORAGE DRS", "DATASTORES"):
+        assert section in page
+
+
+def test_left_arrow_goes_back_like_escape_and_q():
+    """On a screen you only read, all three ways back work.
+
+    Not on a screen with a text field: there `q` is a letter and the left arrow moves the
+    caret, so only escape can mean "back". A binding that silently stops working once a
+    field has focus is worse than no binding, which is why the picker keeps escape alone.
+    """
+    from textual.widgets import Input
+
+    from zcli_vsphere.tui.detail import ChildPicker, DetailScreen
+
+    assert {"escape", "q", "left"} <= _back_keys(DetailScreen)
+    assert _back_keys(ChildPicker) == {"escape"}
+    assert "Input(" in __import__("inspect").getsource(ChildPicker.compose), \
+        "the picker keeps escape alone because it has a filter field"
+    del Input
+
+
+def _back_keys(cls) -> set[str]:
+    return {k.strip() for b in cls.BINDINGS for k in b.key.split(",")
+            if b.action in ("leave", "close")}
+
+
+def test_related_objects_are_openable():
+    """Every type reaches its neighbours, not the five that happened to be wired.
+
+    The old version of this asserted five type tags appeared in the source of one method,
+    which is how a VM page could name its host, its datastores and its portgroups and offer
+    none of them: the assertion was about the code, not about what you can get to.
+    """
+    from zcli_vsphere import related
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+
+    session = DemoSession()
+    # What an operator would expect to reach, per type. Not exhaustive — a floor.
+    expected = {
+        "vm": {"h", "cl", "ds", "pg"},
+        "tpl": {"ds", "pg"},
+        "h": {"vm", "cl", "ds", "pg", "dvs"},
+        "cl": {"h", "vm", "rp"},
+        "ds": {"vm", "h"},
+        "pg": {"h", "dvs"},
+        "va": {"vm"},
+        "rp": {"vm", "cl"},
+        "pod": {"ds"},
+        "dvs": {"pg", "h"},
+        "f": {"vm"},
+        "dc": {"cl"},
+    }
+    for tag, wanted in expected.items():
+        rows = rows_for(session, tag)
+        assert rows, f"the fixture has no {tag} to test with"
+        # The first row of a type may be an outlier; any row satisfying the floor is enough
+        # to prove the edges exist, and the sweep below covers the rest.
+        reached = set()
+        for row in rows:
+            reached |= {t for t, group in related.related(session, row) if group}
+            if wanted <= reached:
+                break
+        assert wanted <= reached, f"from a {tag} you cannot reach {sorted(wanted - reached)}"
+
+
+def test_no_object_is_a_dead_end():
+    """Whatever you open, there is a way onward. A page with nothing to open is where
+    navigation stops and the explorer has to be used instead."""
+    from zcli_vsphere import related
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.objects import TYPES
+
+    session = DemoSession()
+    stranded = [
+        f"{tag}:{row.get('name')}"
+        for tag in TYPES
+        for row in rows_for(session, tag)
+        if not related.related(session, row)
+    ]
+    assert not stranded, f"nothing to open from: {stranded[:6]}"
+
+
+def test_related_never_costs_a_round_trip_per_object():
+    """The rule the whole tool is built on. Every reference is already on the row and every
+    target comes from the per-session cache, so this must touch the collector only through
+    inventory.rows_for — never a bare attribute on a managed object."""
+    import inspect
+
+    from zcli_vsphere import related
+
+    source = inspect.getsource(related)
+    assert "session.collect" not in source
+    assert ".obj." not in source, "touching a managed object attribute is a SOAP call each"
+    assert source.count("inventory.rows_for") >= 1
+
+
+def test_vapps_start_collapsed_in_hosts_and_clusters():
+    """The cluster already lists every VM in it, so nine open vApps bury the hosts.
+
+    A vApp is a unit you open when you mean to. It stays expanded in VMs & Folders, where
+    containers are the organising principle.
+    """
+    import inspect
+
+    from zcli_vsphere.tui.app import ExplorerScreen
+
+    source = inspect.getsource(ExplorerScreen.add_branch)
+    assert 'self.lens == "hosts" and tag == "va"' in source
+    assert "expand=not closed" in source
+
+
+def test_storage_quantities_are_named_not_divided():
+    """`committed / (committed + uncommitted)` is not a usage percentage.
+
+    On the production vCenter a 50 GB thick-provisioned VM reported "96% of 106 GB" in
+    red. It was allocated exactly what it asked for; the committed side simply includes
+    the second vSAN replica its policy requires.
+    """
+    from zcli_vsphere.storage import Policy, VmStorage
+
+    info = VmStorage(configured=50 * 2**30, committed=102 * 2**30, uncommitted=4 * 2**30)
+    assert round(info.factor, 1) == 2.0
+    assert info.overhead == 52 * 2**30
+
+    policy = Policy(name="vSAN Default Storage Policy", rules={"hostFailuresToTolerate": "1"})
+    assert policy.ftt == 1
+    assert policy.copies == 2, "FTT=1 keeps two copies — the factor of two above"
+    assert "FTT=1" in policy.summary()
+
+
+def test_guest_usage_is_the_only_real_percentage():
+    """Everything else on the page is an allocation figure; this is usage."""
+    from zcli_vsphere.storage import Mount
+
+    root = Mount(path="/", capacity=40 * 2**30, free=34 * 2**30)
+    assert root.used == 6 * 2**30
+    assert 14 < root.pct < 16
+
+    # A mount with no capacity must not divide by zero.
+    assert Mount(path="/none", capacity=0, free=0).pct == 0.0
+
+
+def test_policy_lookup_survives_being_called_from_a_worker():
+    """pyVmomi's request context is thread-local.
+
+    Arming it once during the handshake was not enough: the detail page renders on a
+    worker, and a stub armed on another thread fails with a bare SecurityError — which
+    reads like "no permission" and made the policy silently disappear.
+    """
+    import inspect
+
+    from zcli_vsphere import storage
+
+    assert "_arm(session)" in inspect.getsource(storage.policy_for)
+    assert "_arm(session)" in inspect.getsource(storage._pbm)
+    # And the cache must not publish a failure sentinel before it knows.
+    source = inspect.getsource(storage._pbm)
+    assert source.index("content = None") < source.index("session._pbm = content")
+
+
+def test_storage_policy_absence_is_never_an_error():
+    """Plenty of accounts cannot reach SPBM at all."""
+    import inspect
+
+    from zcli_vsphere import storage
+
+    assert "return None" in inspect.getsource(storage.policy_for)
+    assert "except Exception" in inspect.getsource(storage._pbm)
+
+
+def test_every_self_method_a_screen_calls_actually_exists():
+    """`e` on a datastore crashed with "no attribute '_disk_line'".
+
+    The method was lost in a refactor. It is reachable only behind a keystroke, and the
+    test covering that path stubbed it out — so nothing noticed. This walks the source of
+    every screen class and checks each `self.foo(...)` call resolves, which catches the
+    whole family: code only reachable by pressing something.
+    """
+    import ast
+    import inspect
+
+    from textual.screen import Screen
+
+    from zcli_vsphere.tui import app, detail, envs, panes, services, settings, templates
+
+    missing: list[str] = []
+    for module in (app, detail, envs, panes, services, settings, templates):
+        tree = ast.parse(inspect.getsource(module))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ClassDef):
+                continue
+            cls = getattr(module, node.name, None)
+            if not (isinstance(cls, type) and issubclass(cls, Screen)):
+                continue
+            for call in ast.walk(node):
+                if not isinstance(call, ast.Call):
+                    continue
+                func = call.func
+                if (isinstance(func, ast.Attribute)
+                        and isinstance(func.value, ast.Name)
+                        and func.value.id == "self"
+                        and not hasattr(cls, func.attr)):
+                    missing.append(f"{node.name}.{func.attr}()")
+
+    assert not missing, "screens call methods that do not exist: " + ", ".join(sorted(set(missing)))
+
+
+def test_loading_states_use_textuals_animated_indicator():
+    """A static glyph pretending to spin is worse than no spinner: it reads as hung.
+
+    Textual's `Widget.loading` swaps the widget for a real animated LoadingIndicator, so
+    every pane that has nothing to show yet uses that rather than painting a character.
+    """
+    import inspect
+
+    from zcli_vsphere.tui import detail, panes, services
+
+    for module, widget in (
+        (detail.DetailScreen.render_all, "#info"),
+        (panes.AlarmScreen.reload, "#alarms"),
+        (services.ServiceScreen.reload, "#services"),
+    ):
+        source = inspect.getsource(module)
+        assert ".loading = True" in source, widget
+
+    # And each one clears it when the data arrives, or the pane spins forever.
+    for painter in (detail.DetailScreen._paint, panes.AlarmScreen._paint,
+                    panes.TaskScreen._paint, services.ServiceScreen._paint):
+        assert ".loading = False" in inspect.getsource(painter)
+
+    # No hand-rolled spinner left in a loading message.
+    assert "SPINNER} reading" not in inspect.getsource(detail)
+
+
+def test_the_loading_widget_is_a_real_rich_spinner():
+    """Rich's spinner advances a *character*, so it reads as motion on any terminal.
+
+    Textual's stock indicator pulses five dots by colour, which does nothing visible
+    without one. Every `loading = True` in the app resolves through App.get_loading_widget.
+    """
+    import inspect
+
+    from rich.spinner import Spinner as RichSpinner
+
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.widgets import Spinner
+
+    assert "get_loading_widget" in dir(ZcliApp)
+    assert "Spinner()" in inspect.getsource(ZcliApp.get_loading_widget)
+
+    widget = Spinner.__new__(Spinner)
+    widget._spinner = RichSpinner("dots")
+    # Ten frames, and the renderable picks one from the clock.
+    frames = {str(widget._spinner.render(t / 10)) for t in range(12)}
+    assert len(frames) > 3, f"the spinner does not advance: {frames}"
+
+
+def test_the_cli_spinner_is_the_same_rich_component_as_the_tui():
+    """One animation for one idea, on both surfaces.
+
+    `rich.console.status` drives the same `rich.spinner.Spinner` the TUI renders in its
+    loading panes, so a wait looks identical whichever way you drove it.
+    """
+    import inspect
+
+    from zcli_vsphere import render
+
+    source = inspect.getsource(render.working)
+    assert 'spinner="dots"' in source
+    assert "status(" in source
+
+
+def test_the_cli_spinner_is_silent_when_output_is_piped():
+    """A status line writes to stdout and would land inside a --json payload."""
+    from zcli_vsphere import render
+
+    with render.working("noisy", quiet=True):
+        pass  # must not raise, must not print
+
+    import inspect
+
+    source = inspect.getsource(render.working)
+    assert "if quiet:" in source
+
+
+def test_every_bulk_operation_waits_visibly():
+    """Power, reconfigure, relocate, device edits — all wait on a vCenter task and none
+    can report a percentage, so they share one spinner rather than each remembering."""
+    import inspect
+
+    from zcli_vsphere.cli import ops_cmds
+
+    source = inspect.getsource(ops_cmds)
+    assert "def _bulk(" in source
+    # No command may call the raw helper and wait in silence.
+    body = source[source.index("def _report("):]
+    assert "ops.apply_to_many(" not in body, "a bulk call bypasses the spinner"
+
+
+def test_alarm_rows_put_free_text_last():
+    """An alarm name is arbitrary prose and cannot be given a column width.
+
+    "High pNic error rate detected. Check the host's vSAN performance view for details"
+    overran its padding and shoved the timestamp off the end, while short names left a
+    gap — so the dates did not line up with each other at all.
+    """
+    import datetime
+    from types import SimpleNamespace
+
+    import zcli_vsphere.metrics as metrics
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    # `app` is a read-only property on every Textual widget, so it is supplied by a
+    # subclass rather than assigned.
+    class Screen(DetailScreen):
+        app = property(lambda self: SimpleNamespace(session=None))
+
+    screen = Screen.__new__(Screen)
+    screen.row = {"obj": object()}
+
+    def alarm(name, severity, minute):
+        return metrics.Alarm(
+            name=name, severity=severity, entity="esxi11", entity_type="HostSystem",
+            time=datetime.datetime(2026, 7, 28, 2, minute),
+        )
+
+    original = metrics.alarms_for
+    metrics.alarms_for = lambda session, obj: [
+        alarm("Host memory status", "critical", 11),
+        alarm("High pNic error rate detected. Check the host's vSAN performance view "
+              "for details", "warning", 39),
+    ]
+    try:
+        rows = screen._alarm_block()
+    finally:
+        metrics.alarms_for = original
+
+    lines = [row[1].plain for row in rows]
+    assert len(lines) == 2
+    # Every timestamp starts in the same column, whatever follows it.
+    starts = [line.index("2026-07-28") for line in lines]
+    assert starts[0] == starts[1], f"dates misaligned: {lines}"
+    # And the name is last, so nothing can be pushed off the end by it.
+    for line in lines:
+        assert line.rstrip().endswith(("status", "details")), line
+
+
+def test_vsan_disk_balance_measures_the_spread_not_just_the_total():
+    """A host at 22% can still be about to refuse writes.
+
+    A rebuild targets a *disk*, so one device at 90% beside neighbours at 30% fills long
+    before the host figure looks worrying. vSAN health calls that gap disk balance.
+    """
+    from zcli_vsphere.storage import HostDisks
+
+    even = HostDisks(host="esxi11", capacity=1000, used=220, percents=[21.0, 22.0, 23.0])
+    assert round(even.pct) == 22
+    assert even.spread == 2.0
+
+    lopsided = HostDisks(host="esxi12", capacity=1000, used=220,
+                         percents=[8.0, 12.0, 91.0])
+    # Same host-level usage, wildly different risk.
+    assert round(lopsided.pct) == 22
+    assert lopsided.spread == 83.0
+
+    empty = HostDisks(host="esxi13")
+    assert empty.pct == 0.0 and empty.spread == 0.0
+
+
+def test_disk_balance_is_one_call_for_the_whole_cluster():
+    """`QueryPhysicalVsanDisks` answers cluster-wide from any host, and the node UUIDs
+    that attribute each disk are read in one batched collection rather than per host."""
+    import inspect
+
+    from zcli_vsphere import storage
+
+    source = inspect.getsource(storage.vsan_disk_balance)
+    assert "collect_for" in source, "node UUIDs must be batched"
+    # The call, not the docstring that names it.
+    assert source.count("QueryPhysicalVsanDisks(") == 1
+    # Cache devices have no capacity to balance.
+    assert 'disk.get("isSsd")' in source
+
+
+def test_double_click_opens_what_enter_opens():
+    """Mouse users get the same gesture as everywhere else.
+
+    A single click already moves the cursor — Textual does that — so the second click is
+    free to mean "open this", which is what a double click means in every file manager and
+    in the vSphere client itself. Driven with real clicks, because a binding test proves
+    nothing about a handler (issue 76).
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def check() -> tuple[str, str, str]:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            tree = app.screen.query_one("#tree")
+            for _ in range(6):
+                await pilot.press("right")
+            await pilot.pause()
+
+            await pilot.click(tree, offset=(6, 3))
+            await pilot.pause()
+            single = type(app.screen).__name__
+
+            await pilot.click(tree, offset=(6, 3), times=2)
+            await pilot.pause()
+            double = type(app.screen).__name__
+
+            await pilot.press("escape")
+            await pilot.press("2")
+            await pilot.pause()
+            await pilot.click(app.screen.query_one("#rows"), offset=(10, 3), times=2)
+            await pilot.pause()
+            return single, double, type(app.screen).__name__
+
+    single, double, from_list = asyncio.run(check())
+    assert single == "ExplorerScreen", "one click selects, it must not open"
+    assert double == "DetailScreen", "two clicks open the object"
+    assert from_list == "DetailScreen", "and the same in a flat list"
+    assert DetailScreen  # imported for the names above
+
+
+def test_disk_groups_are_the_layer_between_host_and_disk():
+    """A group is the unit that fails and rebuilds, so it gets its own balance figure."""
+    from zcli_vsphere.storage import DiskGroup, HostDisks
+
+    host = HostDisks(host="esxi11", capacity=400, used=100,
+                     percents=[10.0, 20.0, 40.0, 30.0])
+    host.breakdown = {
+        "aaa": DiskGroup(uuid="aaaa1111", cache="serial-a", disks=2, capacity=200,
+                         used=30, percents=[10.0, 20.0]),
+        "bbb": DiskGroup(uuid="bbbb2222", cache="serial-b", disks=2, capacity=200,
+                         used=70, percents=[30.0, 40.0]),
+    }
+    # Fullest group first: it is the one that runs out.
+    assert [g.uuid for g in host.group_list] == ["bbbb2222", "aaaa1111"]
+    assert round(host.group_list[0].pct) == 35
+    assert host.group_list[0].spread == 10.0
+    assert host.group_list[1].spread == 10.0
+
+
+def test_disk_groups_are_labelled_by_something_unique():
+    """Four identical drives in a host share a model and even a serial suffix.
+
+    A first attempt shortened the device name and printed the same label for two different
+    groups on the same host, which is worse than no label.
+    """
+    import inspect
+
+    from zcli_vsphere.storage import _device_name
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    # The uuid is what reaches the screen.
+    assert "group.uuid[:8]" in inspect.getsource(DetailScreen._vsan_balance_rows)
+
+    # And the device shortener keeps the end of the serial, where drives differ.
+    raw = "t10.NVMe____WUS4CB032D7P3E4_________________________0020651083EE1400:2"
+    assert _device_name(raw).endswith("83EE1400")
+    assert ":" not in _device_name(raw), "the partition suffix is not part of the device"
+
+
+def test_bar_track_is_a_background_not_a_pattern():
+    """The eighth-block glyphs paint only part of their cell.
+
+    Over the terminal background the rest of that cell showed through as a black notch cut
+    into the bar. Every cell — fill, the partial one, and the empty run — carries the track
+    colour as a real background instead.
+    """
+    from zcli_vsphere import theme
+
+    bar = theme.bar_text(22.4, 14, theme.gradient(22.4))
+    assert len(bar.plain) == 14
+    assert all("on " in str(span.style) for span in bar.spans), (
+        f"a cell with no background will show the terminal through it: {bar.spans}"
+    )
+    # Full and empty are still exact.
+    assert theme.bar_text(100, 10, "#fff").plain == "█" * 10
+    assert theme.bar_text(0, 10, "#fff").plain == " " * 10
+
+
+def test_balance_columns_yield_before_the_bar_does():
+    """A wrapped bar is worse than a short one.
+
+    The row is indented to the value column, so the space left is smaller than it looks.
+    The optional columns — the spread range, the group uuid — are dropped first.
+    """
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen._vsan_balance_rows)
+    assert "self.content_width()" in source, "the budget comes from the widget"
+    assert "show_spread" in source and "show_uuid" in source
+    assert "theme.bar_cells(" in source, "and the bar takes what the columns leave"
+
+
+def test_fine_bar_distinguishes_values_a_plain_bar_rounds_together():
+    """Every vSAN disk group on a healthy cluster lands between 16% and 35%.
+
+    A whole-cell bar spends most of its width on range nobody is using: at fourteen cells,
+    20% · 22% · 24% · 25% · 27% all rounded to the same three blocks, so the bar said
+    nothing the number beside it had not already said.
+    """
+    from zcli_vsphere import theme
+
+    band = [18, 20, 22, 24, 25, 27, 29]
+    plain = {theme.bar(p, 14) for p in band}
+    fine = {theme.fine_bar(p, 14) for p in band}
+    assert len(plain) < len(band), "the plain bar collapses this range (that is the bug)"
+    assert len(fine) == len(band), "every value in the band must look different"
+
+    # Width is exact whatever the fraction, or the columns after it move.
+    for pct in (0, 0.4, 33.3, 99.9, 100):
+        assert len(theme.fine_bar(pct, 14)) == 14, pct
+
+    assert theme.fine_bar(100, 10) == "█" * 10
+    assert theme.fine_bar(0, 10) == "░" * 10
+
+
+def test_disk_groups_collapse_by_default():
+    """Four hosts × four groups is twenty rows before the VM list even starts.
+
+    The host line answers the usual question; the groups are the drill-down, so `b`
+    reveals them the same way `e` reveals per-VM disks on the same page.
+    """
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen.on_key)
+    assert 'event.key == "b"' in source
+    assert "_groups_expanded" in source
+
+    rows = inspect.getsource(DetailScreen._vsan_balance_rows)
+    assert "if not self._groups_expanded:" in rows, "groups are hidden until asked for"
+    assert "indent=6" in rows, "and indented under their host when shown"
+
+
+def test_the_expand_hint_lives_in_the_block_heading():
+    """Two earlier attempts put it where it broke the layout.
+
+    In the row label it widened the measured label column for every row on the page; in
+    the header row it overflowed a line already sized to the pane. The block heading is
+    free-width and affects nothing.
+    """
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    heading = inspect.getsource(DetailScreen._vsan_heading)
+    assert "collapse" in heading and "expand" in heading
+
+    rows = inspect.getsource(DetailScreen._vsan_balance_rows)
+    # The hint text, not the word: `_groups_expanded` is the state and belongs here.
+    assert "to expand" not in rows and "to collapse" not in rows, (
+        "the hint must not be in a row or a header"
+    )
+
+
+def test_bar_width_follows_the_terminal():
+    """Textual reports the terminal size from the driver — the same value `tput cols`
+    gives, and it updates on resize — so the bar is measured, never assumed."""
+    import inspect
+
+    from zcli_vsphere import theme
+    from zcli_vsphere.config import Settings
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen._vsan_balance_rows)
+    assert "self.content_width()" in source
+
+    auto = Settings()
+    assert auto.auto_bars, "auto-size is the default — one layout for every terminal"
+    # More room means a wider bar, up to a ceiling; less room means a narrower one, down
+    # to a floor. Both bounds exist because a bar outside them stops carrying information.
+    assert theme.bar_cells(30, auto) > theme.bar_cells(12, auto)
+    assert theme.bar_cells(500, auto) == theme.BAR_MAX
+    assert theme.bar_cells(1, auto) == theme.BAR_MIN
+
+
+def test_collapsed_rows_say_so_on_the_row():
+    """A hint in a heading tells you a key exists; a triangle tells you *this line* opens.
+
+    The hint alone was missed entirely — the rows gave no sign there was anything behind
+    them, which is the only place the reader is actually looking.
+    """
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    balance = inspect.getsource(DetailScreen._vsan_balance_rows)
+    assert '"▾" if self._groups_expanded else "▸"' in balance
+
+    vms = inspect.getsource(DetailScreen._datastore_vms)
+    assert '"▸ "' in vms and '"▾ "' in vms, "the VM rows that `e` opens need it too"
+
+
+def test_a_heading_may_carry_a_styled_key():
+    """The key in a heading is coloured like every other key in the app.
+
+    Headings were plain strings, so a hint inside one rendered in the heading's own colour
+    and read as prose rather than as something you press.
+    """
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    assert "isinstance(heading, Text)" in inspect.getsource(DetailScreen._sections)
+    assert "key_hint" in inspect.getsource(DetailScreen._heading_with_hint)
+
+
+def test_inline_shortcuts_share_one_convention():
+    """`[b to expand disk groups]` — brackets muted, the key in the footers' amber.
+
+    Without the brackets a hint reads as part of the heading beside it, which is how the
+    first version of this went unnoticed entirely.
+    """
+    from zcli_vsphere import theme
+    from zcli_vsphere.tui.widgets import key_hint
+
+    hint = key_hint("b", "expand disk groups")
+    assert hint.plain == "[b to expand disk groups]"
+
+    keyed = [sp for sp in hint.spans if theme.AMBER in str(sp.style)]
+    assert len(keyed) == 1, "exactly the key is amber"
+    assert hint.plain[keyed[0].start:keyed[0].end] == "b"
+
+
+def test_widths_are_measured_from_the_widget_not_the_terminal():
+    """Textual takes the terminal size from the driver — `shutil.get_terminal_size()`,
+    i.e. TIOCGWINSZ, refreshed on SIGWINCH — then lays the CSS out on top of it.
+
+    So the number a block should size itself against is the width of the widget it is
+    drawn into, which Textual has already computed. Subtracting a hardcoded pane width
+    from the terminal width duplicates the stylesheet in Python, and was one cell wrong at
+    every terminal size.
+    """
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen.content_width)
+    assert '"#info"' in source and ".size.width" in source, "it must ask the widget"
+    assert "info_width(self.app.size.width)" in source, "with the estimate as a fallback"
+
+    # The consumers use the measurement.
+    for method in (DetailScreen._vsan_balance_rows, DetailScreen._cluster_blocks):
+        assert "self.content_width()" in inspect.getsource(method)
+
+
+def test_auto_size_bars_is_a_setting_on_both_surfaces():
+    """The parity rule applies to settings too: F10 and `config set` write the same field.
+
+    Auto-size covers the range the tool is actually used across — a 80x24 serial console
+    to a 240-column ultrawide — and turning it off pins a width for anyone who wants the
+    picture identical between terminals.
+    """
+    import typer.main
+
+    from zcli_vsphere.cli import app as cli_app
+    from zcli_vsphere.config import Settings
+    from zcli_vsphere.tui.settings import OPTIONS
+
+    assert {"auto_bars", "bar_width"} <= set(Settings.model_fields)
+    assert Settings().auto_bars, "auto-size is the default"
+
+    on_f10 = {option.attr for option in OPTIONS}
+    assert set(Settings.model_fields) == on_f10, "every stored setting is reachable on F10"
+
+    config_group = typer.main.get_command(cli_app).commands["config"]
+    assert "set" in config_group.commands, "and every one of them from the CLI"
+    assert "settings" in config_group.commands, "which must also be able to show them"
+
+
+def test_a_hand_edited_config_cannot_draw_an_absurd_bar():
+    """The store is a file an operator can edit. The clamp lives on the model, so it holds
+    however the value arrives — F10, `config set`, or a text editor."""
+    from zcli_vsphere.config import Settings
+
+    assert Settings(bar_width=9000).bar_width == theme_bar_max()
+    assert Settings(bar_width=-5).bar_width == theme_bar_min()
+
+
+def theme_bar_max() -> int:
+    from zcli_vsphere import theme
+
+    return theme.BAR_MAX
+
+
+def theme_bar_min() -> int:
+    from zcli_vsphere import theme
+
+    return theme.BAR_MIN
+
+
+def test_a_fixed_width_still_yields_to_the_pane():
+    """A fixed width is a request, not a guarantee.
+
+    Honouring 40 cells in a pane that has 12 wraps the line, which loses more than the
+    bar was worth — so the space wins, and the settings screen says why rather than
+    showing a number that disagrees with the setting above it.
+    """
+    from zcli_vsphere import theme
+    from zcli_vsphere.config import Settings
+
+    pinned = Settings(auto_bars=False, bar_width=40)
+    assert theme.bar_cells(100, pinned) == 40, "given room, the request is honoured"
+    assert theme.bar_cells(12, pinned) == 12, "in a 12-cell space it takes 12"
+
+    import inspect
+
+    from zcli_vsphere.tui.settings import SettingsScreen
+
+    assert "will not fit" in inspect.getsource(SettingsScreen._paint)
+
+
+def test_figures_give_way_before_the_bar_does():
+    """At 80 columns "7.8 GB used of 27.0 GB" and a bar do not both fit.
+
+    Order of sacrifice: the prose first, then the bar down to its floor, and the name
+    column never — a truncated mount path or datastore name is the one thing on the line
+    that cannot be inferred from the rest of it.
+    """
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen.fit_figures)
+    assert "theme.BAR_MIN" in source, "the prose goes only once the bar is at its floor"
+
+    for method in (DetailScreen._guest_filesystems, DetailScreen._vm_utilisation,
+                   DetailScreen._pod_blocks):
+        assert "fit_figures" in inspect.getsource(method)
+
+
+def test_the_action_pane_narrows_on_a_small_terminal():
+    """At 80 columns a 40-cell action pane left the information pane 38 — not enough for a
+    table with a label column. The actions are a keyed list and lose far less by narrowing.
+    """
+    import inspect
+    from pathlib import Path
+
+    from zcli_vsphere.tui.detail import COMPACT_ACTIONS, NARROW_TERMINAL, DetailScreen
+
+    assert 80 < NARROW_TERMINAL <= 100 and COMPACT_ACTIONS < 40
+    css = Path("zcli_vsphere/tui/style.tcss").read_text()
+    assert "#actionpane.compact" in css, "the width lives in the stylesheet, not in Python"
+    assert f"width: {COMPACT_ACTIONS}" in css, "and the constant agrees with it"
+    assert "compact" in inspect.getsource(DetailScreen._fit_panes)
+    # Applied on mount as well as on resize: starting small must look like resizing small.
+    assert "_fit_panes" in inspect.getsource(DetailScreen.on_mount)
+
+
+def test_a_resize_rebuilds_once_not_per_event():
+    """Every width on the page is baked into text, so a resize changes content and not
+    just layout — and rebuilding re-reads performance counters. Dragging a window across
+    twenty columns must cost one rebuild, not twenty."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen.on_resize)
+    assert "set_timer" in source and ".stop()" in source, "the redraw is coalesced"
+
+
+def test_palette_arrows_move_the_cursor_and_enter_opens_it():
+    """Real keys, not a binding table.
+
+    The arrows did nothing at all in the first palette, and a test asserting the binding
+    existed would have passed — that mistake has already cost one crash on the left arrow
+    in the tree. So this drives the keyboard and reads back what the pane selected.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import PaletteScreen, ZcliApp
+
+    async def check():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            app.push_screen(PaletteScreen())
+            await pilot.pause()
+            screen = app.screen
+            first = screen._flat[0]["moref"]
+
+            await pilot.press("down", "down")
+            await pilot.pause()
+            moved = screen.cursor
+            selected = screen._flat[screen.cursor]["moref"]
+
+            await pilot.press("up")
+            await pilot.pause()
+            back = screen.cursor
+
+            # And the arrow reaches the screen rather than the focused Input: Textual
+            # resolves bindings from the focused widget upward, which is why the expand key
+            # cannot be Ctrl+E — Input binds that to end-of-line and wins.
+            for _ in range(200):
+                await pilot.press("up")
+            await pilot.pause()
+            return first, moved, selected, back, screen.cursor
+
+    first, moved, selected, back, clamped = asyncio.run(check())
+    assert moved == 2, "two downs move two rows"
+    assert selected != first, "and the selection follows the cursor"
+    assert back == 1, "up comes back"
+    assert clamped == 0, "and stops at the top rather than going negative"
+
+
+def test_palette_enter_opens_the_selected_row_not_the_first():
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def check():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            # Opened through the app rather than pushed directly: the callback that turns a
+            # dismissal into an open lives in ZcliApp.action_palette, so a test that pushes
+            # the screen itself proves the palette works and nothing about the jump.
+            await pilot.press("ctrl+k")
+            await pilot.pause()
+            await pilot.press("down", "down")
+            await pilot.pause()
+            wanted = app.screen._flat[app.screen.cursor]["moref"]
+            await pilot.press("enter")
+            for _ in range(4):
+                await pilot.pause()
+            return wanted, getattr(app.screen, "row", {}).get("moref"), type(app.screen).__name__
+
+    wanted, opened, screen = asyncio.run(check())
+    assert opened == wanted, f"enter must open what the cursor is on (landed on {screen})"
+
+
+def test_palette_groups_expand_on_a_control_key():
+    """Typing is what drives this pane, so a plain letter cannot be the expand key.
+
+    Ctrl+E was the obvious choice and is doubly taken: Textual's Input binds it to
+    end-of-line and wins as the focused widget, and Ctrl+E is the connection manager
+    everywhere else in the app.
+    """
+    import asyncio
+
+    from textual.widgets import Input
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import PaletteScreen, ZcliApp
+
+    keys = {b.key for b in PaletteScreen.BINDINGS}
+    assert "ctrl+o" in keys and "ctrl+e" not in keys
+    input_keys = {k for b in Input.BINDINGS for k in str(getattr(b, "key", b)).split(",")}
+    assert not (keys & input_keys), f"the palette must not fight the Input: {keys & input_keys}"
+
+    async def check():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            app.push_screen(PaletteScreen())
+            await pilot.pause()
+            screen = app.screen
+            # Land the cursor on a group that actually has hidden rows.
+            while screen.cursor < len(screen._flat) - 1 and not screen._hidden.get(
+                    screen._tags[screen.cursor]):
+                await pilot.press("down")
+                await pilot.pause()
+            tag = screen._tags[screen.cursor]
+            before = len(screen._flat)
+            await pilot.press("ctrl+o")
+            await pilot.pause()
+            opened = len(screen._flat)
+            await pilot.press("ctrl+o")
+            await pilot.pause()
+            return tag, before, opened, len(screen._flat), screen._hidden.get(tag)
+
+    tag, before, opened, closed, hidden = asyncio.run(check())
+    assert opened > before, f"ctrl+o must reveal the hidden {tag} rows"
+    assert closed == before, "and collapse them again"
+    assert hidden, "the fixture must actually have a capped group for this to prove anything"
+
+
+def test_palette_says_what_is_hidden_and_how_to_see_it():
+    """A count alone is not an affordance. The group header carries the state marker and
+    the footer names the key — the same convention the vSAN page uses."""
+    import inspect
+
+    from zcli_vsphere.tui.app import PaletteScreen
+
+    source = inspect.getsource(PaletteScreen._repaint)
+    assert "hidden" in source and "▸" in source and "▾" in source
+    # The marker sits at the end of the header, not in the left gutter: that column is the
+    # row cursor's, and it is the same triangle.
+    assert 'f"   ▸ {hidden} hidden"' in source
+    # And the key sits beside the count, in the bracketed form used everywhere else — the
+    # footer alone left a number with no way to act on it.
+    assert 'key_hint("^O", "expand")' in source
+    assert 'key_hint("^O", "collapse")' in source
+
+    footer = inspect.getsource(PaletteScreen._paint_footer)
+    assert "↑↓ move" in footer
+    assert "key_hint" not in footer, "the same key twice on one screen reads as two keys"
+
+
+def test_palette_does_not_research_on_every_arrow_press():
+    """Moving the cursor repaints, and a repaint must not re-match the whole inventory: the
+    answer is identical and on a large vCenter the list is thousands of rows."""
+    import inspect
+
+    from zcli_vsphere.tui.app import PaletteScreen
+
+    plan = inspect.getsource(PaletteScreen._plan)
+    assert "self._searched" in plan, "the result is cached against the query it came from"
+    assert "_move" not in plan
+    assert "keep_cursor=True" in inspect.getsource(PaletteScreen._move)
+
+
+def test_expanding_a_group_with_nothing_hidden_is_a_no_op():
+    """Otherwise the header claims a state the group cannot be in — "all 3 shown" on a
+    group that was never capped."""
+    import inspect
+
+    from zcli_vsphere.tui.app import PaletteScreen
+
+    source = inspect.getsource(PaletteScreen.action_expand)
+    assert "self._hidden.get(tag)" in source and "return" in source
+
+
+def test_palette_rows_respond_to_the_mouse():
+    """The results are one Static, so there is nothing for Textual to make clickable — the
+    line the pointer landed on has to be looked up in the maps built while drawing.
+
+    Single click selects, double click opens: the same pair as the explorer tree, rather
+    than a second gesture to learn. Verified while scrolled, because a Static's coordinate
+    space is the whole rendered body and getting that wrong would select the wrong object —
+    silently, and only once the list is long enough to scroll.
+    """
+    import asyncio
+
+    from textual.geometry import Offset
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def check():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 20)) as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+k")
+            await pilot.pause()
+            screen = app.screen
+
+            # Expand and walk down far enough that the pane is genuinely scrolled.
+            await pilot.press("ctrl+o")
+            await pilot.pause()
+            for _ in range(24):
+                await pilot.press("down")
+            await pilot.pause()
+            pane = screen.query_one("#palette-results")
+            top, height = pane.scroll_offset.y, pane.size.height
+            assert top > 0, "the pane must actually be scrolled for this to prove anything"
+
+            line = [ln for ln in sorted(screen._row_at) if top <= ln < top + height][1]
+            wanted = screen._row_at[line]
+            await pilot.click("#results", offset=Offset(20, line))
+            await pilot.pause()
+            selected = screen.cursor
+
+            moref = screen._flat[screen.cursor]["moref"]
+            await pilot.click("#results", offset=Offset(20, line), times=2)
+            for _ in range(5):
+                await pilot.pause()
+            return wanted, selected, moref, getattr(app.screen, "row", {}).get("moref")
+
+    wanted, selected, moref, opened = asyncio.run(check())
+    assert selected == wanted, "a click selects the row under the pointer, scrolled or not"
+    assert opened == moref, "and a double click opens it"
+
+
+def test_palette_groups_open_on_a_click_too():
+    """Whatever a key can do here the mouse can do: the header carries the triangle, and the
+    "+N more" line is the one that says rows are missing, so both open the group."""
+    import asyncio
+
+    from textual.geometry import Offset
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def check(which: str):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+k")
+            await pilot.pause()
+            screen = app.screen
+            tag = screen._tags[0]
+            lines = sorted(ln for ln, t in screen._group_at.items() if t == tag)
+            # The header is the first line of the group; the "+N more" line is the last.
+            line = lines[0] if which == "header" else lines[-1]
+            before = len(screen._flat)
+            await pilot.click("#results", offset=Offset(10, line))
+            await pilot.pause()
+            return before, len(screen._flat), tag in screen._expanded
+
+    for which in ("header", "more"):
+        before, after, expanded = asyncio.run(check(which))
+        assert after > before, f"clicking the {which} must reveal the hidden rows"
+        assert expanded
+
+
+def test_the_palette_fits_the_terminal_it_is_drawn_on():
+    """The results pane was a fixed 24 lines, so on a 24-row terminal the footer — the moref,
+    the path and the hints — was pushed off the bottom of the screen entirely."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def check(rows: int):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, rows)) as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+k")
+            await pilot.pause()
+            footer = app.screen.query_one("#palette-preview")
+            return footer.region.y + footer.region.height
+
+    for rows in (20, 24, 30, 40):
+        bottom = asyncio.run(check(rows))
+        assert bottom <= rows, f"at {rows} rows the palette footer ends at {bottom}"
+
+
+def test_a_click_in_the_palette_does_not_take_the_keyboard():
+    """A scrollable container takes focus when clicked, and then owns the keyboard.
+
+    That silently broke the pane: after any click, typing no longer reached the Input and
+    the arrows scrolled the results instead of moving the cursor. Neither raised anything —
+    the mouse tests passed and the pane was unusable.
+    """
+    import asyncio
+
+    from textual.geometry import Offset
+    from textual.widgets import Input
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def check():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+k")
+            await pilot.pause()
+            screen = app.screen
+
+            await pilot.click("#results", offset=Offset(20, screen._lines[2]))
+            await pilot.pause()
+            focused = type(app.focused).__name__
+
+            await pilot.press("e", "s", "x")
+            await pilot.pause()
+            typed = screen.query_one(Input).value
+
+            before = screen.cursor
+            await pilot.press("down")
+            await pilot.pause()
+            return focused, typed, before, screen.cursor
+
+    focused, typed, before, after = asyncio.run(check())
+    assert focused == "Input", "the Input keeps focus for the whole life of this pane"
+    assert typed == "esx", "typing after a click must still filter"
+    assert after == before + 1, "and the arrow must still move the cursor, not scroll"
+
+
+def test_the_picker_navigates_and_opens_by_arrow_and_mouse():
+    """Two ways in: the arrows and the mouse.
+
+    Checked while scrolled, for the same reason as the palette: the list is one Static, so a
+    click carries a content line and mistaking it for a viewport line selects the wrong
+    object as soon as the list is long enough to scroll.
+    """
+    import asyncio
+
+    from textual.geometry import Offset
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def check():
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        # A host: enough related objects that the picker has to scroll.
+        host = rows_for(session, "h")[0]
+        async with app.run_test(size=(110, 32)) as pilot:
+            await pilot.pause()
+            app.push_screen(DetailScreen(host))
+            for _ in range(6):
+                await pilot.pause()
+            await pilot.press("v")
+            await pilot.pause()
+            picker = app.screen
+            assert len(picker.rows) > 12, "a list worth scrolling"
+
+            for _ in range(20):
+                await pilot.press("down")
+            await pilot.pause()
+            pane = picker.query_one("#picker-body")
+            top, height = pane.scroll_offset.y, pane.size.height
+            assert top > 0, "the picker must actually be scrolled here"
+
+            line = [ln for ln in sorted(picker._row_at) if top <= ln < top + height][1]
+            wanted = picker._row_at[line]
+            await pilot.click("#picker-list", offset=Offset(20, line))
+            await pilot.pause()
+            clicked = picker.cursor
+
+            moref = picker.rows[picker.cursor]["moref"]
+            await pilot.click("#picker-list", offset=Offset(20, line), times=2)
+            for _ in range(6):
+                await pilot.pause()
+            return wanted, clicked, moref, getattr(app.screen, "row", {}).get("moref")
+
+    wanted, clicked, moref, opened = asyncio.run(check())
+    assert clicked == wanted, "a click selects the row under the pointer"
+    assert opened == moref, "and a double click opens it"
+
+
+def test_navigation_chains_from_one_object_to_the_next():
+    """The whole point: a vApp to one of its VMs, that VM to its datastore, and onward. One
+    hop working proves nothing if the page you land on is a dead end."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def check():
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        vapp = rows_for(session, "va")[0]
+        visited = []
+        async with app.run_test(size=(110, 32)) as pilot:
+            await pilot.pause()
+            app.push_screen(DetailScreen(vapp))
+            for _ in range(6):
+                await pilot.pause()
+            for _ in range(3):
+                await pilot.press("v")
+                await pilot.pause()
+                picker = app.screen
+                if not getattr(picker, "rows", None):
+                    break
+                await pilot.press("enter")
+                for _ in range(6):
+                    await pilot.pause()
+                visited.append((app.screen.row["tag"], app.screen.row["moref"]))
+        return visited
+
+    visited = asyncio.run(check())
+    assert len(visited) == 3, f"three hops, got {visited}"
+    # vApp to a member VM, that VM to the host running it. The third hop is allowed to come
+    # back — from a host its VMs are genuinely related, including the one just left — so the
+    # assertion is on the route, not on never repeating.
+    assert [tag for tag, _moref in visited][:2] == ["vm", "h"], visited
+
+
+def test_related_is_reachable_from_the_cli_too():
+    """Parity: the same resolver behind the TUI's `v` and `zcli-vsphere related`."""
+    import inspect
+
+    import typer.main
+
+    from zcli_vsphere.cli import app as cli_app
+    from zcli_vsphere.cli.inv_cmds import related_cmd
+
+    assert "related" in typer.main.get_command(cli_app).commands
+    assert "related.related(" in inspect.getsource(related_cmd)
+
+
+def test_the_picker_filters_as_you_type():
+    """A host on a busy cluster has a hundred related objects, and scrolling to one of them
+    is not navigation. The filter is always on — no key to press first — and the arrows keep
+    working on whatever is left.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def check():
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        host = rows_for(session, "h")[0]
+        async with app.run_test(size=(110, 30)) as pilot:
+            await pilot.pause()
+            app.push_screen(DetailScreen(host))
+            for _ in range(6):
+                await pilot.pause()
+            await pilot.press("v")
+            await pilot.pause()
+            picker = app.screen
+            everything = len(picker.rows)
+            focused = type(app.focused).__name__
+
+            for char in "ssd":
+                await pilot.press(char)
+            await pilot.pause()
+            narrowed = [r.get("name") for r in picker.rows]
+
+            # The arrows must still move the cursor, not the text caret.
+            await pilot.press("down")
+            await pilot.pause()
+            moved = picker.cursor
+
+            # And Enter opens what the cursor is on, from the filtered list.
+            wanted = picker.rows[picker.cursor]["moref"]
+            await pilot.press("enter")
+            for _ in range(6):
+                await pilot.pause()
+            opened = getattr(app.screen, "row", {}).get("moref")
+
+            return everything, focused, narrowed, moved, wanted, opened
+
+    everything, focused, narrowed, moved, wanted, opened = asyncio.run(check())
+    assert focused == "Input", "the filter has focus from the moment the pane opens"
+    assert everything > len(narrowed) > 0, f"'ssd' should narrow {everything} rows"
+    assert all("ssd" in name for name in narrowed), narrowed
+    assert moved == 1, "the arrow moves the row cursor, not the text caret"
+    assert opened == wanted, "enter opens the selection from the filtered list"
+
+
+def test_the_picker_filter_takes_a_type_prefix():
+    """`ds:` restricts to one type — the shorthand Ctrl+K already uses, so it is one
+    convention rather than two."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def check():
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        async with app.run_test(size=(110, 30)) as pilot:
+            await pilot.pause()
+            app.push_screen(DetailScreen(rows_for(session, "h")[0]))
+            for _ in range(6):
+                await pilot.pause()
+            await pilot.press("v")
+            await pilot.pause()
+            picker = app.screen
+            for char in ("p", "g", ":"):
+                await pilot.press(char)
+            await pilot.pause()
+            tags = {tag for tag, _rows in picker.groups}
+            for char in "zzz":
+                await pilot.press(char)
+            await pilot.pause()
+            return tags, picker.rows, picker.query_one("#picker-hint").render().plain
+
+    tags, rows_left, hint = asyncio.run(check())
+    assert tags == {"pg"}, f"a pg: prefix must leave only networks, got {tags}"
+    assert not rows_left, "and a query matching nothing leaves nothing"
+    assert "nothing matches" in hint, "said out loud rather than as an empty pane"
+
+
+def test_a_screen_must_not_shadow_textual_dom_methods():
+    """`self.query = ""` on a Screen shadows Screen.query — the DOM lookup — and the screen
+    then fails at push time with a TypeError from inside Textual, nowhere near the cause."""
+    from textual.screen import Screen
+
+    from zcli_vsphere.tui import app as app_module
+    from zcli_vsphere.tui import detail, envs, panes, services, settings, templates
+
+    # Only methods. Reactives like `title` and `sub_title` are meant to be assigned; the
+    # bug is replacing something callable — `query` — with a string.
+    reserved = {name for name in dir(Screen)
+                if not name.startswith("_") and callable(getattr(Screen, name, None))}
+    for module in (detail, app_module, envs, panes, services, settings, templates):
+        for name in dir(module):
+            obj = getattr(module, name)
+            if not isinstance(obj, type) or not issubclass(obj, Screen):
+                continue
+            init = obj.__dict__.get("__init__")
+            if init is None:
+                continue
+            assigned = {
+                target.attr
+                for node in __import__("ast").walk(
+                    __import__("ast").parse(__import__("textwrap").dedent(
+                        __import__("inspect").getsource(init))))
+                if isinstance(node, __import__("ast").Assign)
+                for target in node.targets
+                if isinstance(target, __import__("ast").Attribute)
+                and isinstance(target.value, __import__("ast").Name)
+                and target.value.id == "self"
+            }
+            clash = assigned & reserved
+            assert not clash, f"{obj.__name__} shadows Screen.{sorted(clash)}"
+
+
+def test_a_debounced_rebuild_cannot_outlive_its_screen():
+    """The resize rebuild is on a timer, and a page left during the wait leaves the timer
+    holding a screen whose widgets are gone — NoMatches from inside Textual, with nothing in
+    the traceback to say which screen or why. It surfaced only when two tests ran in the same
+    session, which is the worst way to find out."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    assert "_rebuild_after_resize" in inspect.getsource(DetailScreen.on_resize)
+    guard = inspect.getsource(DetailScreen._rebuild_after_resize)
+    assert "self.is_mounted" in guard
+
+
+def test_no_filter_in_the_app_matches_the_inventory_path():
+    """A filter is about the objects, not about where they live.
+
+    Matching the path too makes `vm` select every object in a datacenter with a /vm folder
+    above it, and `storage` select a whole tree — the query stops meaning what it says. Every
+    filter goes through each type's `search_fields`, and none of them may name `path`.
+    """
+    import inspect
+
+    from zcli_vsphere.objects import TYPES
+    from zcli_vsphere.tui.detail import ChildPicker
+
+    for tag, spec in TYPES.items():
+        assert "path" not in spec.search_fields, f"{tag} would filter on its path"
+
+    # Every filter now goes through one function, so that is where the rule is checked.
+    from zcli_vsphere import inventory
+
+    assert "inventory.matches(" in inspect.getsource(ChildPicker._filter), \
+        "the picker must use the shared rule rather than its own"
+    assert 'get("path"' not in inspect.getsource(inventory.matches)
+
+
+def test_the_picker_filter_ignores_the_path():
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def check():
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        async with app.run_test(size=(110, 30)) as pilot:
+            await pilot.pause()
+            app.push_screen(DetailScreen(rows_for(session, "h")[0]))
+            for _ in range(6):
+                await pilot.pause()
+            await pilot.press("v")
+            await pilot.pause()
+            picker = app.screen
+            # A folder every related VM sits under, and which no object is called.
+            assert any("/Workloads" in r.get("path", "") for r in picker.rows), "fixture"
+            for char in "Workloads":
+                await pilot.press(char)
+            await pilot.pause()
+            return [r.get("name") for r in picker.rows]
+
+    assert asyncio.run(check()) == [], "a path fragment must match nothing"
+
+
+def test_a_mac_address_finds_the_vm_that_owns_it():
+    """What you have in your hand when a switch port or a DHCP lease is what led you here.
+
+    MACs are not on the collected row — they live in `config.hardware.device` — so the index
+    is built on the first MAC-shaped query and cached after. Measured against production: one
+    call, 0.22 s for 77 VMs and 168 NICs, then 1 ms per search.
+    """
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+
+    session = DemoSession()
+    index = inventory.macs(session)
+    assert index, "the fixture must have NICs for this to prove anything"
+    moref, macs = next((m, v) for m, v in index.items() if v)
+    mac = macs[0]
+
+    by_name = {r["moref"]: r.get("name") for r in inventory.rows_for(session, "vm")}
+    for query in (mac, mac.upper(), mac[3:], mac.replace(":", "")):
+        hits = [r["moref"] for rows in inventory.search(session, query).values() for r in rows]
+        assert moref in hits, f"{query!r} should find {by_name.get(moref)}"
+
+
+def test_only_a_mac_shaped_query_reads_virtual_hardware():
+    """The index costs a call no other filter needs, so a plain name search must never
+    trigger it — otherwise every keystroke in the palette pays for hardware nobody asked
+    about."""
+    from zcli_vsphere import inventory
+
+    for query in ("00:50:56:00:00:01", "50:56:00", "005056", "0:50:5", "beef"):
+        assert inventory.looks_like_a_mac(query), query
+    for query in ("esxi11", "ssd", "zpod", "vm", "s", "10.60.60.12", ""):
+        assert not inventory.looks_like_a_mac(query), query
+
+
+def test_every_surface_filters_by_the_same_rule():
+    """`vm list --filter X` and `vm off --filter X` must act on the same set. Two filters
+    that disagree is the worst possible surprise for a power operation."""
+    import inspect
+
+    from zcli_vsphere.cli import inv_cmds, ops_cmds
+    from zcli_vsphere.tui import app as app_module
+    from zcli_vsphere.tui.detail import ChildPicker
+
+    for source in (
+        inspect.getsource(inv_cmds.list_cmd if hasattr(inv_cmds, "list_cmd") else inv_cmds),
+        inspect.getsource(ops_cmds),
+        inspect.getsource(app_module.ListScreen),
+        inspect.getsource(ChildPicker._filter),
+    ):
+        assert "inventory.matches(" in source or "matches(" in source

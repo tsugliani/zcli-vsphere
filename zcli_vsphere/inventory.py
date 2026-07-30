@@ -1,0 +1,305 @@
+"""Fetching rows for a type, and turning what the operator typed into objects.
+
+Every command that takes a name goes through :func:`resolve`, which accepts a name, an
+inventory path, a moref, or a glob — and refuses to guess when a bare name is ambiguous.
+vSphere allows duplicate names across folders and datacenters, so silently taking the
+first match is how the wrong VM gets destroyed.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import re
+
+from pyVmomi import vim
+
+from .errors import Ambiguous, NotFound, UsageError
+from .objects import TYPES, ObjectType, enrich_networks, enrich_vapps
+
+# vSphere issues morefs with a fixed set of type prefixes. Matching on shape alone is
+# not enough: a pattern like ``[a-z]+-\d+`` also matches ordinary names such as
+# "zbox-01", which would then never resolve. Only these prefixes count.
+MOREF_PREFIXES = (
+    "vm", "host", "group", "domain", "resgroup", "datastore", "network",
+    "dvportgroup", "dvs", "datacenter", "storagepod", "folder", "session", "task",
+)
+MOREF_RE = re.compile(r"^(?:" + "|".join(MOREF_PREFIXES) + r")-[a-z]?\d+$")
+
+
+def is_moref(ref: str) -> bool:
+    return bool(MOREF_RE.match(ref))
+
+
+def is_path(ref: str) -> bool:
+    """Absolute, or relative to the datacenter — ``vm/prod/zbox-01`` is a path too."""
+    return "/" in ref
+
+
+def is_glob(ref: str) -> bool:
+    return any(ch in ref for ch in "*?[")
+
+
+def rows_for(session, tag: str) -> list[dict]:
+    """Cached rows for one type, each carrying ``path`` and ``tag``.
+
+    ``vm`` and ``tpl`` share ``vim.VirtualMachine``; they are split on
+    ``config.template`` so one collector call serves both.
+    """
+    spec = _spec(tag)
+
+    def build() -> list[dict]:
+        rows = session.collect(spec.vim_type, spec.props)
+        if tag == "vm":
+            rows = [r for r in rows if not r.get("config.template")]
+        elif tag == "tpl":
+            rows = [r for r in rows if r.get("config.template")]
+        elif tag == "pg":
+            rows = enrich_networks(session, rows)
+        elif tag == "va":
+            rows = enrich_vapps(session, rows)
+        elif tag == "f":
+            # StoragePod subclasses Folder, exactly as VirtualApp subclasses ResourcePool,
+            # so a folder view hands back every datastore cluster as well — and the tree
+            # drew each one twice, once per type.
+            rows = [r for r in rows if not isinstance(r["obj"], vim.StoragePod)]
+        elif tag == "rp":
+            # A VirtualApp is a ResourcePool subclass; listing pools should not double
+            # up on vApps, which have their own type and their own view.
+            vapps = {r["moref"] for r in session.collect(TYPES["va"].vim_type, ("name",))}
+            rows = [r for r in rows if r["moref"] not in vapps]
+
+        for row in rows:
+            row["path"] = session.path(row["moref"])
+            row["tag"] = tag
+        rows.sort(key=lambda r: r.get("name", "").lower())
+        return rows
+
+    return session.cached(tag, build)
+
+
+def all_rows(session, tags=None) -> list[dict]:
+    """Rows across several types, for search and ``ls``."""
+    out: list[dict] = []
+    for tag in tags or TYPES:
+        out.extend(rows_for(session, tag))
+    return out
+
+
+def resolve(session, ref: str, tag: str | None = None, *, many: bool = False) -> list[dict]:
+    """Resolve one reference to rows.
+
+    Order is moref, absolute path, relative path, glob, then name — stopping at the
+    first form that parses. ``many=False`` makes an ambiguous bare name an error.
+    """
+    if not ref:
+        raise UsageError("no object given")
+
+    tags = (tag,) if tag else tuple(TYPES)
+    candidates = all_rows(session, tags)
+
+    if is_moref(ref):
+        hits = [r for r in candidates if r["moref"] == ref]
+        if hits:
+            return hits
+        # Fall through: something that looks like a moref may still be a name.
+
+    if is_path(ref) or is_glob(ref):
+        wanted = _absolute(session, ref)
+        if is_glob(wanted):
+            hits = [r for r in candidates if fnmatch.fnmatchcase(r["path"], wanted)]
+            if not hits:
+                raise NotFound(f"nothing matches {ref}")
+            return hits
+        hits = [r for r in candidates if r["path"] == wanted.rstrip("/")]
+        if hits:
+            return hits
+        raise NotFound(f"no object at {wanted}", near=_near(candidates, wanted.rsplit("/", 1)[-1]))
+
+    hits = [r for r in candidates if r.get("name") == ref]
+    if not hits:
+        raise NotFound(
+            f'no object named "{ref}" on {session.env.name}', near=_near(candidates, ref)
+        )
+    if len(hits) > 1 and not many:
+        raise Ambiguous(
+            f'{len(hits)} objects named "{ref}" on {session.env.name}',
+            candidates=[(h["moref"], h["path"], _extra(h)) for h in hits],
+            hint="disambiguate with an inventory path or a moref",
+        )
+    return hits
+
+
+def await_object(session, ref: str, tag: str, *, timeout: float = 30.0) -> dict:
+    """Resolve something that was just created, allowing for propagation delay.
+
+    A standard portgroup added through ``HostNetworkSystem`` appears in the host's config
+    immediately but takes a moment to show up as a ``vim.Network`` in vCenter's inventory.
+    Invalidating the cache is not enough — the object genuinely is not there yet.
+    """
+    import time as _time
+
+    deadline = _time.monotonic() + timeout
+    last: Exception | None = None
+    while _time.monotonic() < deadline:
+        session.invalidate(tag)
+        try:
+            return resolve_one(session, ref, tag)
+        except NotFound as exc:
+            last = exc
+            _time.sleep(1.0)
+    raise last or NotFound(f"{ref} did not appear within {timeout:.0f}s")
+
+
+def resolve_one(session, ref: str, tag: str | None = None) -> dict:
+    hits = resolve(session, ref, tag)
+    if len(hits) > 1:
+        raise Ambiguous(
+            f"{len(hits)} objects match {ref}",
+            candidates=[(h["moref"], h["path"], _extra(h)) for h in hits],
+            hint="this command takes exactly one object",
+        )
+    return hits[0]
+
+
+def ls(session, path: str) -> list[dict]:
+    """One level of the path tree, govc-style. Distinct from search: no recursion."""
+    wanted = _absolute(session, path).rstrip("/") or "/"
+    by_path = {r["path"]: r for r in all_rows(session)}
+
+    if wanted == "/":
+        depth = 1
+    else:
+        known = wanted in by_path or any(
+            p.startswith(wanted + "/") for p in by_path
+        )
+        if not known and not is_glob(wanted):
+            raise NotFound(f"no such path: {wanted}")
+        depth = wanted.count("/") + 1
+
+    prefix = "" if wanted == "/" else wanted + "/"
+    out = [
+        r
+        for p, r in by_path.items()
+        if p.startswith(prefix) and p.count("/") == depth and p != wanted
+    ]
+    out.sort(key=lambda r: (not TYPES[r["tag"]].container, r.get("name", "").lower()))
+    return out
+
+
+def search(session, query: str, tags=None) -> dict[str, list[dict]]:
+    """Group live results by type. Grouping is the point: a query that hits seven kinds
+    of object should show all seven, not bury the network under six VMs."""
+    query = query.strip().lower()
+    grouped: dict[str, list[dict]] = {}
+    for tag in tags or TYPES:
+        hits = []
+        for row in rows_for(session, tag):
+            if matches(session, row, query):
+                hits.append(row)
+        if hits:
+            grouped[tag] = hits
+    return grouped
+
+
+def _matches(row: dict, field: str, query: str) -> bool:
+    value = row.get(field)
+    return bool(value) and query in str(value).lower()
+
+
+def _hex_only(text: str) -> str:
+    return "".join(ch for ch in text.lower() if ch in "0123456789abcdef")
+
+
+def looks_like_a_mac(query: str) -> bool:
+    """Is this query worth reading virtual hardware for?
+
+    MAC addresses are not on the collected row — they live in
+    ``config.hardware.device`` — so matching one costs a call that no other filter needs.
+    The test is deliberately narrow: colons and hyphens stripped, what is left must be hex
+    and at least four digits long, so ``ssd`` and ``esxi11`` never reach it while ``00:50:56``
+    and ``005056`` both do.
+
+    A dot is *not* a separator here. Accepting one makes ``10.60.60.12`` look like a MAC —
+    it is all digits once the dots go — and an address is the other thing an operator types
+    into this box. Cisco's ``0050.5691.2e92`` form loses out, which is the right trade in a
+    tool where IP searches are constant and that notation is rare.
+    """
+    stripped = query.replace(":", "").replace("-", "").strip()
+    return len(stripped) >= 4 and stripped == _hex_only(stripped)
+
+
+def macs(session) -> dict[str, list[str]]:
+    """moref -> the MAC addresses of its NICs, read once per session.
+
+    One collector call for every VM's hardware, built the first time somebody searches for
+    a MAC and cached after — the same bargain as every other view. Doing it up front would
+    make every session pay for a payload that most never look at; doing it per VM would be
+    a round trip each, which is the one thing this tool does not do.
+    """
+
+    def build() -> list[dict]:
+        rows = session.collect(vim.VirtualMachine, ("config.hardware.device",))
+        return [
+            {
+                "moref": row["moref"],
+                "macs": [
+                    device.macAddress.lower()
+                    for device in (row.get("config.hardware.device") or [])
+                    if isinstance(device, vim.VirtualEthernetCard) and device.macAddress
+                ],
+            }
+            for row in rows
+        ]
+
+    return {row["moref"]: row["macs"] for row in session.cached("_macs", build)}
+
+
+def matches(session, row: dict, query: str) -> bool:
+    """Does this row match a filter query? The one rule every filter in the tool uses.
+
+    Each type's ``search_fields`` — the name, plus a VM's address and guest hostname, never
+    the inventory path — and for a VM a MAC address as well, which is what you have in your
+    hand when a switch port or a DHCP lease is what led you here.
+    """
+    if not query:
+        return True
+    spec = _spec(row.get("tag", ""))
+    if any(_matches(row, field, query) for field in spec.search_fields):
+        return True
+    if row.get("tag") not in ("vm", "tpl") or not looks_like_a_mac(query):
+        return False
+    needle = _hex_only(query)
+    return any(needle in _hex_only(mac) for mac in macs(session).get(row["moref"], ()))
+
+
+def _absolute(session, ref: str) -> str:
+    """Expand a relative path against the environment's datacenter, so
+    ``vm/prod/zbox-01`` works the way it does in govc."""
+    if ref.startswith("/"):
+        return ref
+    datacenter = session.datacenter_name()
+    return f"/{datacenter}/{ref}" if datacenter else "/" + ref
+
+
+def _near(rows: list[dict], name: str, limit: int = 3) -> list[str]:
+    """Cheap nearest-name suggestions. A blank 'not found' wastes a round trip of the
+    operator's attention; the usual cause is a typo or the wrong environment."""
+    import difflib
+
+    names = [r.get("name", "") for r in rows if r.get("name")]
+    return difflib.get_close_matches(name, names, n=limit, cutoff=0.5)
+
+
+def _extra(row: dict) -> str:
+    state = row.get("runtime.powerState")
+    if state:
+        return "on" if state == "poweredOn" else "off"
+    return row.get("tag", "")
+
+
+def _spec(tag: str) -> ObjectType:
+    if tag not in TYPES:
+        raise UsageError(
+            f"unknown type: {tag}", hint="types: " + " ".join(sorted(TYPES))
+        )
+    return TYPES[tag]

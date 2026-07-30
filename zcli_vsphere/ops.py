@@ -1,0 +1,899 @@
+"""Mutating operations on VMs: power, snapshots, devices, hardware.
+
+Everything here funnels through :func:`task` so progress, failure and the fault message
+are reported the same way regardless of which operation ran.
+
+Two rules earn their keep in this module:
+
+* **Guest operations refuse rather than degrade.** If Tools is not running,
+  ``vm shutdown`` fails and says to use ``vm off`` — it never quietly pulls the cord.
+* **Portgroup switching branches on the target's type**, never its name. A standard
+  portgroup and a distributed portgroup need entirely different backing objects, and
+  getting it wrong is a silent no-op.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+
+from pyVmomi import vim, vmodl
+
+from .errors import Aborted, TaskFailed, UsageError
+from .log import mod
+
+log = mod("ops")
+
+GB = 1024**3
+
+
+def task(handle, *, timeout: int = 1800, poll: float = 0.4) -> object:
+    """Wait for a vSphere task, translating the outcome into our error family."""
+    deadline = time.monotonic() + timeout
+    while True:
+        state = handle.info.state
+        if state == vim.TaskInfo.State.success:
+            return handle.info.result
+        if state == vim.TaskInfo.State.error:
+            fault = handle.info.error
+            raise TaskFailed(
+                handle.info.descriptionId or "task failed",
+                detail=getattr(fault, "msg", None) or str(fault),
+            )
+        if time.monotonic() > deadline:
+            raise TaskFailed(f"timed out after {timeout}s", detail=handle.info.descriptionId)
+        time.sleep(poll)
+
+
+def progress(handle, *, timeout: int = 1800) -> Iterator[int]:
+    """Yield task progress as a percentage, for a live progress bar."""
+    deadline = time.monotonic() + timeout
+    last = -1
+    while True:
+        info = handle.info
+        if info.state == vim.TaskInfo.State.success:
+            yield 100
+            return
+        if info.state == vim.TaskInfo.State.error:
+            fault = info.error
+            raise TaskFailed(
+                info.descriptionId or "task failed",
+                detail=getattr(fault, "msg", None) or str(fault),
+            )
+        if time.monotonic() > deadline:
+            raise TaskFailed(f"timed out after {timeout}s")
+        current = info.progress or 0
+        if current != last:
+            last = current
+            yield current
+        time.sleep(0.4)
+
+
+# ── power ────────────────────────────────────────────────────────────────────
+
+POWER_ON = "poweredOn"
+POWER_OFF = "poweredOff"
+
+
+def _tools_running(vm) -> bool:
+    guest = vm.guest
+    return bool(guest) and guest.toolsRunningStatus == "guestToolsRunning"
+
+
+def power_on(vm) -> str:
+    if vm.runtime.powerState == POWER_ON:
+        return "already on"
+    task(vm.PowerOnVM_Task())
+    return "poweredOn"
+
+
+def power_off(vm) -> str:
+    """Hard power off — the equivalent of pulling the cord."""
+    if vm.runtime.powerState == POWER_OFF:
+        return "already off"
+    task(vm.PowerOffVM_Task())
+    return "poweredOff"
+
+
+def shutdown(vm, *, wait: int = 300) -> str:
+    """Graceful guest shutdown. Refuses without Tools rather than falling back to hard."""
+    if vm.runtime.powerState == POWER_OFF:
+        return "already off"
+    if not _tools_running(vm):
+        raise UsageError(
+            f"{vm.name} has no running VMware Tools",
+            detail="a guest shutdown needs Tools to receive the request",
+            hint=f"zcli-vsphere vm off {vm.name}  (hard power off)",
+        )
+    vm.ShutdownGuest()
+    deadline = time.monotonic() + wait
+    while vm.runtime.powerState != POWER_OFF:
+        if time.monotonic() > deadline:
+            raise TaskFailed(
+                f"{vm.name} did not shut down within {wait}s",
+                hint=f"zcli-vsphere vm off {vm.name}",
+            )
+        time.sleep(1)
+    return "poweredOff"
+
+
+def restart(vm) -> str:
+    """Graceful guest reboot. Same refusal as shutdown."""
+    if vm.runtime.powerState != POWER_ON:
+        raise UsageError(f"{vm.name} is not powered on")
+    if not _tools_running(vm):
+        raise UsageError(
+            f"{vm.name} has no running VMware Tools",
+            hint=f"zcli-vsphere vm reset {vm.name}  (hard reset)",
+        )
+    vm.RebootGuest()
+    return "reboot requested"
+
+
+def reset(vm) -> str:
+    if vm.runtime.powerState != POWER_ON:
+        raise UsageError(f"{vm.name} is not powered on")
+    task(vm.ResetVM_Task())
+    return "reset"
+
+
+def suspend(vm) -> str:
+    if vm.runtime.powerState != POWER_ON:
+        raise UsageError(f"{vm.name} is not powered on")
+    task(vm.SuspendVM_Task())
+    return "suspended"
+
+
+def wait_for_ip(vm, *, timeout: int = 300) -> str | None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        address = vm.guest.ipAddress if vm.guest else None
+        if address:
+            return address
+        time.sleep(2)
+    return None
+
+
+# ── snapshots ───────────────────────────────────────────────────────────────
+#
+# Read-only, deliberately. Creating, reverting and deleting snapshots were removed from
+# both surfaces: a revert or a delete destroys state nothing else recovers, and neither a
+# keystroke in a list nor a one-line command is a big enough gesture for that. What remains
+# is the count, which `vm rm` uses to say what a destroy is about to take with it.
+# ── snapshots ────────────────────────────────────────────────────────────────
+
+
+
+def snapshot_tree(vm) -> list[tuple[int, object, bool]]:
+    """Flatten the snapshot tree to (depth, node, is_current) in display order."""
+    info = vm.snapshot
+    if info is None:
+        return []
+    current = info.currentSnapshot
+    out: list[tuple[int, object, bool]] = []
+
+    def walk(nodes, depth: int) -> None:
+        for node in nodes:
+            out.append((depth, node, current is not None and node.snapshot == current))
+            walk(node.childSnapshotList or [], depth + 1)
+
+    walk(info.rootSnapshotList or [], 0)
+    return out
+
+
+
+
+
+def snapshot_count(vm) -> tuple[int, int]:
+    """(count, total bytes). Size is per-snapshot ``dataSize`` summed over the tree."""
+    nodes = snapshot_tree(vm)
+    total = 0
+    for _, node, _ in nodes:
+        # Not every vSphere version populates dataSize; absent is 0 rather than a crash.
+        total += getattr(node, "dataSize", 0) or 0
+    return len(nodes), total
+
+
+# ── devices ──────────────────────────────────────────────────────────────────
+
+
+def devices(vm, kind: type) -> list:
+    return [d for d in vm.config.hardware.device if isinstance(d, kind)]
+
+
+def nics(vm) -> list:
+    return devices(vm, vim.vm.device.VirtualEthernetCard)
+
+
+def disks(vm) -> list:
+    return devices(vm, vim.vm.device.VirtualDisk)
+
+
+def nic_label(device) -> str:
+    """``Network adapter 1`` -> ``nic0``, so the label matches what the docs show."""
+    label = device.deviceInfo.label
+    digits = "".join(ch for ch in label if ch.isdigit())
+    return f"nic{int(digits) - 1}" if digits else label
+
+
+def disk_label(device) -> str:
+    label = device.deviceInfo.label
+    digits = "".join(ch for ch in label if ch.isdigit())
+    return f"disk{digits}" if digits else label
+
+
+def find_nic(vm, name: str):
+    for device in nics(vm):
+        if name in (nic_label(device), device.deviceInfo.label):
+            return device
+    raise UsageError(
+        f"{vm.name} has no NIC {name}",
+        detail="present: " + ", ".join(nic_label(d) for d in nics(vm)),
+    )
+
+
+def find_disk(vm, name: str):
+    for device in disks(vm):
+        if name in (disk_label(device), device.deviceInfo.label):
+            return device
+    raise UsageError(
+        f"{vm.name} has no disk {name}",
+        detail="present: " + ", ".join(disk_label(d) for d in disks(vm)),
+    )
+
+
+def network_name(session, device) -> str:
+    """Resolve a NIC's current network, whichever backing type it uses."""
+    backing = device.backing
+    if isinstance(backing, vim.vm.device.VirtualEthernetCard.NetworkBackingInfo):
+        return backing.deviceName or (
+            session.path(backing.network._moId).rsplit("/", 1)[-1] if backing.network else "?"
+        )
+    if isinstance(
+        backing, vim.vm.device.VirtualEthernetCard.DistributedVirtualPortBackingInfo
+    ):
+        key = backing.port.portgroupKey
+        for row in session.collect(vim.dvs.DistributedVirtualPortgroup, ("name", "key")):
+            if row.get("key") == key:
+                return row.get("name", key)
+        return key
+    return type(backing).__name__
+
+
+def backing_kind(device) -> str:
+    backing = device.backing
+    if isinstance(
+        backing, vim.vm.device.VirtualEthernetCard.DistributedVirtualPortBackingInfo
+    ):
+        return "dvpg"
+    if isinstance(backing, vim.vm.device.VirtualEthernetCard.NetworkBackingInfo):
+        return "std"
+    return "other"
+
+
+def _reconfigure(vm, spec: vim.vm.ConfigSpec) -> None:
+    try:
+        task(vm.ReconfigVM_Task(spec))
+    except vmodl.MethodFault as exc:
+        raise TaskFailed("ReconfigVM_Task failed", detail=getattr(exc, "msg", str(exc))) from exc
+
+
+def set_network(session, vm, nic: str, network_obj, *, connect: bool | None = None) -> dict:
+    """Move a NIC to another network.
+
+    The backing object is chosen from the **target network's type**. A DVPG needs a
+    ``DistributedVirtualPortBackingInfo`` carrying the switch UUID and portgroup key; a
+    standard portgroup needs a ``NetworkBackingInfo`` with a device name. Building the
+    wrong one is accepted by vCenter and then does nothing, which is the classic silent
+    failure this function exists to prevent.
+    """
+    device = find_nic(vm, nic)
+    was = backing_kind(device)
+
+    if isinstance(network_obj, vim.dvs.DistributedVirtualPortgroup):
+        switch_uuid = network_obj.config.distributedVirtualSwitch.uuid
+        backing = vim.vm.device.VirtualEthernetCard.DistributedVirtualPortBackingInfo(
+            port=vim.dvs.PortConnection(
+                switchUuid=switch_uuid, portgroupKey=network_obj.key
+            )
+        )
+        now, detail = "dvpg", f"switch {switch_uuid[:11]}… · portgroupKey {network_obj.key}"
+    else:
+        backing = vim.vm.device.VirtualEthernetCard.NetworkBackingInfo(
+            deviceName=network_obj.name, network=network_obj
+        )
+        now, detail = "std", f"deviceName {network_obj.name}"
+
+    device.backing = backing
+    if connect is not None:
+        device.connectable = vim.vm.device.VirtualDevice.ConnectInfo(
+            connected=connect, startConnected=connect, allowGuestControl=True
+        )
+
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.edit, device=device
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    log.info(f"{vm.name} {nic} {was} → {now} {network_obj.name}")
+    return {"nic": nic, "was": was, "now": now, "detail": detail, "network": network_obj.name}
+
+
+def set_nic_connected(vm, nic: str, connected: bool) -> str:
+    device = find_nic(vm, nic)
+    device.connectable = vim.vm.device.VirtualDevice.ConnectInfo(
+        connected=connected, startConnected=connected, allowGuestControl=True
+    )
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.edit, device=device
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    return "connected" if connected else "disconnected"
+
+
+def grow_disk(vm, name: str, new_gb: float) -> dict:
+    """Grow a disk. Shrinking is refused: vSphere has no safe shrink, and attempting it
+    corrupts the guest filesystem."""
+    device = find_disk(vm, name)
+    current_kb = device.capacityInKB
+    new_kb = int(new_gb * GB / 1024)
+
+    if new_kb < current_kb:
+        raise UsageError(
+            f"cannot shrink {name}: {current_kb / (1024 * 1024):.0f} GB → {new_gb:g} GB",
+            detail="vSphere has no safe shrink operation",
+        )
+    if new_kb == current_kb:
+        return {"disk": name, "from_gb": current_kb / (1024 * 1024), "to_gb": new_gb,
+                "changed": False}
+
+    device.capacityInKB = new_kb
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.edit, device=device
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    return {
+        "disk": name,
+        "from_gb": current_kb / (1024 * 1024),
+        "to_gb": new_gb,
+        "changed": True,
+    }
+
+
+def add_disk(vm, size_gb: float, *, thin: bool = True, datastore=None) -> str:
+    """Add a disk, creating a SCSI controller first if the VM has none.
+
+    A freshly-created VM legitimately has no controller. Refusing would be technically
+    correct and useless, so one is added in the same reconfigure.
+    """
+    changes = []
+    controllers = devices(vm, vim.vm.device.VirtualSCSIController)
+
+    if controllers:
+        controller_key = controllers[0].key
+        used = {d.unitNumber for d in disks(vm) if d.controllerKey == controller_key}
+        added_controller = False
+    else:
+        # A negative key is the pyvmomi convention for "new device in this same spec",
+        # which is what lets the disk reference a controller that does not exist yet.
+        controller_key = -100
+        controller = vim.vm.device.ParaVirtualSCSIController(
+            key=controller_key, busNumber=0, sharedBus="noSharing"
+        )
+        changes.append(
+            vim.vm.device.VirtualDeviceSpec(
+                operation=vim.vm.device.VirtualDeviceSpec.Operation.add, device=controller
+            )
+        )
+        used, added_controller = set(), True
+
+    unit = next(n for n in range(16) if n != 7 and n not in used)  # unit 7 is reserved
+
+    backing = vim.vm.device.VirtualDisk.FlatVer2BackingInfo(
+        diskMode="persistent", thinProvisioned=thin
+    )
+    if datastore is not None:
+        backing.datastore = datastore
+
+    disk = vim.vm.device.VirtualDisk(
+        backing=backing,
+        capacityInKB=int(size_gb * GB / 1024),
+        controllerKey=controller_key,
+        unitNumber=unit,
+    )
+    changes.append(
+        vim.vm.device.VirtualDeviceSpec(
+            operation=vim.vm.device.VirtualDeviceSpec.Operation.add,
+            fileOperation=vim.vm.device.VirtualDeviceSpec.FileOperation.create,
+            device=disk,
+        )
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=changes))
+    note = f"added {size_gb:g} GB {'thin' if thin else 'thick'} on unit {unit}"
+    return note + " (with a new SCSI controller)" if added_controller else note
+
+
+def add_nic(vm, network_obj, *, kind: str = "vmxnet3") -> str:
+    card_types = {
+        "vmxnet3": vim.vm.device.VirtualVmxnet3,
+        "e1000e": vim.vm.device.VirtualE1000e,
+        "e1000": vim.vm.device.VirtualE1000,
+    }
+    if kind not in card_types:
+        raise UsageError(f"unknown NIC type: {kind}", hint="one of: " + ", ".join(card_types))
+
+    card = card_types[kind]()
+    if isinstance(network_obj, vim.dvs.DistributedVirtualPortgroup):
+        card.backing = vim.vm.device.VirtualEthernetCard.DistributedVirtualPortBackingInfo(
+            port=vim.dvs.PortConnection(
+                switchUuid=network_obj.config.distributedVirtualSwitch.uuid,
+                portgroupKey=network_obj.key,
+            )
+        )
+    else:
+        card.backing = vim.vm.device.VirtualEthernetCard.NetworkBackingInfo(
+            deviceName=network_obj.name, network=network_obj
+        )
+    card.connectable = vim.vm.device.VirtualDevice.ConnectInfo(
+        connected=True, startConnected=True, allowGuestControl=True
+    )
+
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.add, device=card
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    return f"added {kind} on {network_obj.name}"
+
+
+# ── hardware ─────────────────────────────────────────────────────────────────
+
+
+def set_hardware(vm, *, cpu: int | None = None, memory_mb: int | None = None) -> list[dict]:
+    """Change CPU and memory, one at a time so a hot-add limitation on one does not block
+    the other. Returns what happened per field, including what was deferred and why."""
+    results: list[dict] = []
+    powered_on = vm.runtime.powerState == POWER_ON
+    config = vm.config
+
+    for field, value, hot_add, current in (
+        ("cpu", cpu, config.cpuHotAddEnabled, config.hardware.numCPU),
+        ("memory", memory_mb, config.memoryHotAddEnabled, config.hardware.memoryMB),
+    ):
+        if value is None or value == current:
+            continue
+        # Reducing CPU or memory always needs a power cycle, regardless of hot-add.
+        needs_off = powered_on and (not hot_add or value < current)
+        if needs_off:
+            results.append(
+                {"field": field, "applied": False, "from": current, "to": value,
+                 "reason": "hot-add disabled" if not hot_add else "cannot reduce while on"}
+            )
+            continue
+        spec = vim.vm.ConfigSpec()
+        if field == "cpu":
+            spec.numCPUs = value
+        else:
+            spec.memoryMB = value
+        _reconfigure(vm, spec)
+        results.append({"field": field, "applied": True, "from": current, "to": value})
+    return results
+
+
+def mount_iso(vm, path: str) -> str:
+    """Mount a datastore ISO on the first CD device, adding one if absent."""
+    cdroms = devices(vm, vim.vm.device.VirtualCdrom)
+    if not cdroms:
+        raise UsageError(
+            f"{vm.name} has no CD/DVD device",
+            hint="add one in the vSphere client first",
+        )
+    cdrom = cdroms[0]
+    cdrom.backing = vim.vm.device.VirtualCdrom.IsoBackingInfo(fileName=path)
+    cdrom.connectable = vim.vm.device.VirtualDevice.ConnectInfo(
+        connected=True, startConnected=True, allowGuestControl=True
+    )
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.edit, device=cdrom
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    return f"mounted {path}"
+
+
+def eject_iso(vm) -> str:
+    cdroms = devices(vm, vim.vm.device.VirtualCdrom)
+    if not cdroms:
+        raise UsageError(f"{vm.name} has no CD/DVD device")
+    cdrom = cdroms[0]
+    cdrom.backing = vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo(
+        deviceName="", exclusive=False
+    )
+    cdrom.connectable = vim.vm.device.VirtualDevice.ConnectInfo(
+        connected=False, startConnected=False, allowGuestControl=True
+    )
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.edit, device=cdrom
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    return "ejected"
+
+
+# ── vApp / OVF properties on a live VM ───────────────────────────────────────
+
+
+def vapp_properties(vm) -> list[tuple[str, str | None, str | None]]:
+    """(key, value, label) for each vApp property on a VM."""
+    config = vm.config.vAppConfig
+    if config is None:
+        return []
+    return [(p.id, p.value, p.label) for p in (config.property or [])]
+
+
+def vapp_property_types(vm) -> dict[str, str]:
+    """id -> declared type.
+
+    Worth having separately because vCenter may *promote* a type on import: a descriptor
+    declaring ``type="string"`` for a key containing "password" comes back as
+    ``type="password"``, and vSphere then withholds that value on every read.
+    """
+    config = vm.config.vAppConfig
+    if config is None:
+        return {}
+    return {p.id: (p.type or "string") for p in (config.property or [])}
+
+
+def set_vapp_properties(vm, values: dict[str, str]) -> list[str]:
+    """Edit vApp property values in one reconfigure.
+
+    Each property is addressed by its numeric ``key``, not its id — pyvmomi requires the
+    key, and getting this wrong silently edits nothing.
+    """
+    config = vm.config.vAppConfig
+    if config is None:
+        raise UsageError(f"{vm.name} has no vApp configuration")
+
+    by_id = {p.id: p for p in (config.property or [])}
+    specs = []
+    changed = []
+    for key, value in values.items():
+        prop = by_id.get(key)
+        if prop is None:
+            raise UsageError(
+                f"{vm.name} has no vApp property {key}",
+                detail="present: " + ", ".join(sorted(by_id)),
+            )
+        specs.append(
+            vim.vApp.PropertySpec(
+                operation=vim.option.ArrayUpdateSpec.Operation.edit,
+                info=vim.vApp.PropertyInfo(key=prop.key, id=prop.id, value=value),
+            )
+        )
+        changed.append(key)
+
+    spec = vim.vm.ConfigSpec(vAppConfig=vim.vApp.VmConfigSpec(property=specs))
+    _reconfigure(vm, spec)
+    return changed
+
+
+# ── placement and lifecycle ──────────────────────────────────────────────────
+
+
+def relocate(vm, *, host=None, datastore=None, pool=None) -> str:
+    spec = vim.vm.RelocateSpec()
+    what = []
+    if host is not None:
+        spec.host = host
+        what.append(f"host {host.name}")
+    if datastore is not None:
+        spec.datastore = datastore
+        what.append(f"datastore {datastore.name}")
+    if pool is not None:
+        spec.pool = pool
+        what.append("pool")
+    if not what:
+        raise UsageError("nothing to relocate", hint="give --host, --datastore or --pool")
+    task(vm.RelocateVM_Task(spec))
+    return "moved to " + " · ".join(what)
+
+
+def move_to_folder(vm, folder) -> str:
+    task(folder.MoveIntoFolder_Task([vm]))
+    return f"moved to {folder.name}"
+
+
+def clone(vm, name: str, folder, *, pool=None, datastore=None, host=None,
+          power_on: bool = False, linked: bool = False) -> object:
+    location = vim.vm.RelocateSpec()
+    if pool is not None:
+        location.pool = pool
+    if datastore is not None:
+        location.datastore = datastore
+    if host is not None:
+        location.host = host
+    if linked:
+        # A linked clone keeps its base disks in the source, which is why deleting the
+        # source afterwards is refused elsewhere.
+        location.diskMoveType = "createNewChildDiskBacking"
+
+    spec = vim.vm.CloneSpec(location=location, powerOn=power_on, template=False)
+    return task(vm.CloneVM_Task(folder=folder, name=name, spec=spec))
+
+
+def destroy(vm) -> str:
+    if vm.runtime.powerState == POWER_ON:
+        task(vm.PowerOffVM_Task())
+    task(vm.Destroy_Task())
+    return "destroyed"
+
+
+def mark_as_template(vm) -> str:
+    if vm.runtime.powerState != POWER_OFF:
+        raise UsageError(
+            f"{vm.name} must be powered off before it can become a template",
+            hint=f"zcli-vsphere vm shutdown {vm.name}",
+        )
+    vm.MarkAsTemplate()
+    return "marked as template"
+
+
+# ── tasks and events ─────────────────────────────────────────────────────────
+
+
+def recent_tasks(session, entity=None, limit: int = 20) -> list[dict]:
+    manager = session.content.taskManager
+    spec = vim.TaskFilterSpec()
+    if entity is not None:
+        spec.entity = vim.TaskFilterSpec.ByEntity(
+            entity=entity, recursion=vim.TaskFilterSpec.RecursionOption.self_
+        )
+    collector = manager.CreateCollectorForTasks(spec)
+    try:
+        collector.RewindCollector()
+        infos = collector.ReadNextTasks(limit) or []
+        out = []
+        for info in infos:
+            out.append(
+                {
+                    "name": (info.descriptionId or "").split(".")[-1],
+                    "target": (info.entityName or "").strip(),
+                    "state": str(info.state),
+                    "user": info.reason.userName
+                    if isinstance(info.reason, vim.TaskReasonUser)
+                    else "system",
+                    "queued": info.queueTime,
+                    "start": info.startTime,
+                    "end": info.completeTime,
+                    "error": getattr(info.error, "msg", None) if info.error else None,
+                }
+            )
+        out.reverse()  # newest first
+        return out
+    finally:
+        collector.DestroyCollector()
+
+
+def recent_events(session, entity=None, limit: int = 20) -> list[dict]:
+    manager = session.content.eventManager
+    spec = vim.event.EventFilterSpec()
+    if entity is not None:
+        spec.entity = vim.event.EventFilterSpec.ByEntity(
+            entity=entity, recursion=vim.event.EventFilterSpec.RecursionOption.self_
+        )
+    collector = manager.CreateCollectorForEvents(spec)
+    try:
+        collector.RewindCollector()
+        events = collector.ReadNextEvents(limit) or []
+        out = [
+            {
+                "type": type(event).__name__,
+                "time": event.createdTime,
+                "user": event.userName or "system",
+                "message": (event.fullFormattedMessage or "").strip(),
+            }
+            for event in events
+        ]
+        out.reverse()
+        return out
+    finally:
+        collector.DestroyCollector()
+
+
+# ── console ──────────────────────────────────────────────────────────────────
+
+
+def console_url(session, vm) -> dict:
+    """An HTML5 console URL with a one-shot ticket, plus a vmrc:// link."""
+    ticket = session.content.sessionManager.AcquireCloneTicket()
+    host = session.env.host
+    moref = vm._moId
+    return {
+        "html5": (
+            f"https://{host}/ui/webconsole.html?vmId={moref}"
+            f"&vmName={vm.name}&serverGuid={session.content.about.instanceUuid}"
+            f"&host={host}&sessionTicket={ticket}&thumbprint="
+        ),
+        "vmrc": f"vmrc://clone:{ticket}@{host}/?moid={moref}",
+    }
+
+
+def screenshot(session, vm) -> tuple[str, bytes]:
+    """Capture the console. Returns (datastore path, PNG bytes).
+
+    The datastore copy is always removed, including when the download fails — a debug
+    aid should not leave litter behind.
+    """
+    if vm.runtime.powerState != POWER_ON:
+        raise UsageError(f"{vm.name} is powered off — there is nothing to capture")
+
+    ds_path = task(vm.CreateScreenshot_Task())
+    try:
+        return ds_path, _download_datastore_file(session, vm, str(ds_path))
+    finally:
+        try:
+            manager = session.content.fileManager
+            datacenter = _datacenter_of(session, vm)
+            task(manager.DeleteDatastoreFile_Task(str(ds_path), datacenter))
+        except Exception as exc:  # noqa: BLE001 - cleanup must not mask the real result
+            log.warning(f"could not remove {ds_path}: {exc}")
+
+
+def _datacenter_of(session, entity):
+    cursor = entity
+    while cursor is not None and not isinstance(cursor, vim.Datacenter):
+        cursor = getattr(cursor, "parent", None)
+    if cursor is None:
+        raise TaskFailed("could not find the datacenter for this object")
+    return cursor
+
+
+def _download_datastore_file(session, vm, ds_path: str) -> bytes:
+    """Fetch a file over the datastore HTTP endpoint, authenticated by the session cookie."""
+    import httpx
+
+    # "[datastore] folder/file.png" -> ("datastore", "folder/file.png")
+    if not ds_path.startswith("["):
+        raise TaskFailed(f"unexpected datastore path: {ds_path}")
+    store, _, relative = ds_path[1:].partition("] ")
+    datacenter = _datacenter_of(session, vm)
+
+    cookie = session.si._stub.cookie
+    url = f"https://{session.env.host}/folder/{relative}"
+    params = {"dcPath": datacenter.name, "dsName": store}
+    headers = {"Cookie": cookie}
+
+    with httpx.Client(verify=not session.env.insecure, timeout=60.0) as client:
+        response = client.get(url, params=params, headers=headers)
+        if response.status_code != 200:
+            raise TaskFailed(
+                f"could not download {ds_path}",
+                detail=f"HTTP {response.status_code} from the datastore endpoint",
+            )
+        return response.content
+
+
+# ── bulk helper ──────────────────────────────────────────────────────────────
+
+
+def apply_to_many(rows: list[dict], action: Callable[[dict], str]) -> tuple[list, list]:
+    """Run an action over several objects, never stopping at the first failure.
+
+    Returns (successes, failures) so the caller can report a tally and choose exit 7 for
+    a partial result — a script has to be able to tell all-good from some-failed.
+    """
+    good: list[tuple[dict, str]] = []
+    bad: list[tuple[dict, Exception]] = []
+    for row in rows:
+        try:
+            good.append((row, action(row)))
+        except Aborted:
+            raise
+        except Exception as exc:  # noqa: BLE001 - collected and reported per item
+            bad.append((row, exc))
+    return good, bad
+
+
+# ── host services ────────────────────────────────────────────────────────────
+#
+# ESXi service keys are not their labels: SSH is `TSM-SSH`, the shell is `TSM`. govc takes
+# the key, so this does too, with `ssh` accepted as the obvious alias.
+
+SSH_SERVICE = "TSM-SSH"
+
+# Policy is what "enabled" actually means on a host: whether the service comes back after a
+# reboot. Starting a service without setting it leaves SSH off again after maintenance.
+POLICIES = {
+    "on": "start and stop with host",
+    "off": "start and stop manually",
+    "automatic": "start and stop with port usage",
+}
+
+ALIASES = {"ssh": SSH_SERVICE, "shell": "TSM", "ntp": "ntpd", "sshd": SSH_SERVICE}
+
+
+@dataclass
+class Service:
+    key: str
+    label: str
+    running: bool
+    policy: str
+    required: bool = False
+
+    @property
+    def enabled(self) -> bool:
+        """Enabled means "comes back by itself", which is the policy, not the state."""
+        return self.policy in ("on", "automatic")
+
+
+def _service_system(host):
+    system = getattr(host.configManager, "serviceSystem", None)
+    if system is None:
+        raise UsageError(f"{host.name} exposes no service manager")
+    return system
+
+
+def services(host) -> list[Service]:
+    """Every service the host knows about, running or not."""
+    info = _service_system(host).serviceInfo
+    return [
+        Service(
+            key=svc.key,
+            label=(svc.label or svc.key).strip(),
+            running=bool(svc.running),
+            policy=str(svc.policy or "off"),
+            required=bool(svc.required),
+        )
+        for svc in (info.service or [])
+    ]
+
+
+def service_key(name: str | None) -> str:
+    """Accept a govc-style key or a friendly alias; default to SSH."""
+    if not name:
+        return SSH_SERVICE
+    return ALIASES.get(name.lower(), name)
+
+
+def find_service(host, name: str | None = None) -> Service:
+    key = service_key(name)
+    for svc in services(host):
+        if svc.key == key:
+            return svc
+    raise UsageError(
+        f"{host.name} has no service {key}",
+        hint="zcli-vsphere host service list " + host.name,
+    )
+
+
+def service_start(host, name: str | None = None) -> str:
+    svc = find_service(host, name)
+    if svc.running:
+        return f"{svc.key} is already running"
+    _service_system(host).StartService(id=svc.key)
+    return f"{svc.key} started"
+
+
+def service_stop(host, name: str | None = None) -> str:
+    svc = find_service(host, name)
+    if not svc.running:
+        return f"{svc.key} is already stopped"
+    _service_system(host).StopService(id=svc.key)
+    return f"{svc.key} stopped"
+
+
+def service_restart(host, name: str | None = None) -> str:
+    svc = find_service(host, name)
+    # Restarting a stopped service is a start, and ESXi reports a confusing fault for it.
+    if not svc.running:
+        _service_system(host).StartService(id=svc.key)
+        return f"{svc.key} was stopped — started it"
+    _service_system(host).RestartService(id=svc.key)
+    return f"{svc.key} restarted"
+
+
+def service_set_policy(host, policy: str, name: str | None = None) -> str:
+    if policy not in POLICIES:
+        raise UsageError(
+            f"unknown policy {policy}", hint="one of: " + ", ".join(POLICIES)
+        )
+    svc = find_service(host, name)
+    _service_system(host).UpdateServicePolicy(id=svc.key, policy=policy)
+    return f"{svc.key} policy is now {policy} ({POLICIES[policy]})"

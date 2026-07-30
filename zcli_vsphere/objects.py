@@ -1,0 +1,786 @@
+"""One descriptor per object type; every surface reads it.
+
+Ten types times six surfaces would be sixty places to forget something. So each type is
+described once, as data, and the CLI tables, TUI lists, explorer tree, Ctrl+K palette,
+``find --type`` and ``--json`` are all plain functions over these records.
+
+Deliberately no inheritance tree: a type is a record of facts about itself.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from pyVmomi import vim
+
+from . import theme
+
+GB = 1024**3
+MB = 1024**2
+
+
+@dataclass(frozen=True)
+class Column:
+    header: str
+    width: int
+    get: Callable[[dict], str]
+    align: str = "left"  # "right" for numerics — the rule lives here, once
+    grow: bool = False  # a bar column: takes whatever the fixed columns leave over
+    style: Callable[[dict], str] | None = None
+    raw: Callable[[dict], Any] | None = None  # machine value for --json
+
+
+@dataclass(frozen=True)
+class ObjectType:
+    tag: str  # "vm" — tree glyph, --type value, palette prefix
+    label: str  # "Virtual machine"
+    plural: str  # "VIRTUAL MACHINES" — palette group header
+    vim_type: type
+    props: tuple[str, ...]  # exactly what the collector fetches
+    columns: tuple[Column, ...]
+    search_fields: tuple[str, ...] = ("name",)
+    detail: Callable[[dict, Any], list[tuple[str, list[tuple[str, str]]]]] | None = None
+    container: bool = False  # can hold children in the explorer
+    # Title-case of the plural is right for every type but the intercapped ones:
+    # "VAPPS".title() is "Vapps", and vApp is a product name, not a word.
+    heading: str = ""
+    # Nerd Font glyph, from the Font Awesome range (U+F000–U+F2FF). That range has been in
+    # every Nerd Font release since v1 and survives the v2→v3 renumbering that moved most
+    # Material Design icons, so it is the safest bet for "whatever font they patched".
+    icon: str = ""  # circle
+    colour: str = ""      # falls back to theme.CYAN
+    extra: dict = field(default_factory=dict)
+
+    @property
+    def title(self) -> str:
+        """Heading for a pane showing many of these."""
+        return self.heading or self.plural.title()
+
+
+# vSphere's four inventory root folders. vCenter does not show them and neither do we —
+# they are plumbing, one per lens, and each lens is already named after its own.
+ROOT_FOLDERS = ("vm", "host", "network", "datastore")
+
+# Which root each lens lives under, so a folder from another subtree cannot leak in.
+LENS_ROOT = {"vms": "vm", "hosts": "host", "storage": "datastore", "networks": "network"}
+
+
+def folder_root(path: str) -> str:
+    """The inventory root a path sits under: ``/dc/datastore/…`` -> ``datastore``."""
+    parts = [p for p in path.split("/") if p]
+    return parts[1] if len(parts) > 1 else ""
+
+
+def is_root_folder(row: dict) -> bool:
+    path = row.get("path", "")
+    parts = [p for p in path.split("/") if p]
+    return row.get("tag") == "f" and len(parts) == 2 and parts[1] in ROOT_FOLDERS
+
+
+def is_root_pool(row: dict) -> bool:
+    """The invisible "Resources" pool every cluster and standalone host carries.
+
+    Its parent is the compute resource itself rather than another pool, which is what
+    distinguishes it from a pool somebody created. vCenter's own inventory does not show
+    it either — the cluster *is* that pool.
+
+    Presentation only: it must stay in the inventory rows, because it is a perfectly valid
+    placement target and is the pool ``sync`` and ``deploy`` auto-select when a cluster has
+    no others.
+    """
+    if row.get("tag") != "rp":
+        return False
+    parent = row.get("parent")
+    return parent is not None and isinstance(parent, vim.ComputeResource)
+
+
+def is_agent(row: dict) -> bool:
+    """A VM whose lifecycle something else owns: vCLS, EAM appliances and the like.
+
+    These are infrastructure, not workload. They belong in the VMs & Folders view, where
+    you go to see everything, and not in Hosts & Clusters, where they are noise between
+    the machines someone actually deployed.
+    """
+    return row.get("tag") == "vm" and row.get("config.managedBy") is not None
+
+
+# ── formatting helpers ───────────────────────────────────────────────────────
+
+
+def _g(row: dict, key: str, default: Any = None) -> Any:
+    value = row.get(key, default)
+    return default if value is None else value
+
+
+def size_gb(value: int | None) -> str:
+    if not value:
+        return theme.DASH
+    gb = value / GB
+    return f"{gb:.1f} TB".replace(f"{gb:.1f}", f"{gb / 1024:.1f}") if gb >= 1024 else f"{gb:.0f} GB"
+
+
+def human_bytes(value: int | float | None) -> str:
+    if not value:
+        return theme.DASH
+    gb = float(value) / GB
+    if gb >= 1024:
+        return f"{gb / 1024:.1f} TB"
+    if gb >= 1:
+        return f"{gb:.1f} GB"
+    return f"{float(value) / MB:.0f} MB"
+
+
+def short_guest(row: dict) -> str:
+    """Guest OS names are written for a form field, not a column: "Other 3.x or later
+    Linux (64-bit)" is 33 characters of which four matter."""
+    name = _g(row, "config.guestFullName", theme.DASH)
+    return (
+        name.replace(" or later", "")
+        .replace("(64-bit)", "(64)")
+        .replace("(32-bit)", "(32)")
+        .replace("Microsoft Windows", "Windows")
+    )
+
+
+def mem_cell(row: dict) -> str:
+    """A 128 MB appliance must not render as "0 GB"."""
+    mb = _g(row, "config.hardware.memoryMB", 0)
+    return f"{mb / 1024:.0f} GB" if mb >= 1024 else f"{mb:.0f} MB"
+
+
+def power_cell(row: dict) -> str:
+    glyph, _ = theme.power_glyph(_g(row, "runtime.powerState", ""))
+    state = _g(row, "runtime.powerState", "")
+    return f"{glyph} {'on' if state == 'poweredOn' else 'off' if state == 'poweredOff' else 'susp'}"
+
+
+def power_style(row: dict) -> str:
+    return theme.power_glyph(_g(row, "runtime.powerState", ""))[1]
+
+
+def tools_cell(row: dict) -> str:
+    running = _g(row, "guest.toolsRunningStatus", "")
+    if running == "guestToolsRunning":
+        return "running"
+    if running == "guestToolsNotRunning":
+        return "stopped"
+    return theme.DASH
+
+
+def tools_style(row: dict) -> str:
+    status = _g(row, "guest.toolsVersionStatus2", "")
+    if _g(row, "guest.toolsRunningStatus") != "guestToolsRunning":
+        return "muted"
+    return "warn" if status in ("guestToolsNeedUpgrade", "guestToolsSupportedOld") else "ok"
+
+
+# Cells for the bar inside a usage cell. Module-level because a Column.get takes only the
+# row: how wide the output may be is a property of the terminal, not of the object being
+# rendered. render.table sets it once per table from the space the fixed columns leave.
+_bar_cells = 10
+
+# The " 100%" that follows every bar, so a column width and a bar width convert cleanly.
+USAGE_SUFFIX = 5
+
+
+def set_bar_cells(cells: int) -> None:
+    global _bar_cells
+    _bar_cells = cells
+
+
+def bar_cells() -> int:
+    return _bar_cells
+
+
+def usage_cell(used: float, total: float) -> str:
+    if not total:
+        return theme.DASH
+    pct = used / total * 100
+    return f"{theme.bar(pct, _bar_cells)} {pct:>3.0f}%"
+
+
+def _host_name(row: dict, session) -> str:
+    host = row.get("runtime.host")
+    if host is None:
+        return theme.DASH
+    # Short name: the FQDN is in the detail pane, and a column of FQDNs is unreadable.
+    return session.path(host._moId).rsplit("/", 1)[-1].split(".")[0] if session else theme.DASH
+
+
+# ── Virtual machine ──────────────────────────────────────────────────────────
+
+VM_PROPS = (
+    "name",
+    # Set by whatever owns the VM's lifecycle. vCLS agents report
+    # ("VirtualCenter", "vcls-entity"); EAM agents report their own extension. It is the
+    # supported way to recognise a system VM — far better than matching on a name prefix.
+    "config.managedBy",
+    "runtime.powerState",
+    "runtime.host",
+    "runtime.bootTime",
+    "config.template",
+    "config.uuid",
+    "config.instanceUuid",
+    "config.version",
+    "config.firmware",
+    "config.guestFullName",
+    "config.annotation",
+    "config.hardware.numCPU",
+    "config.hardware.numCoresPerSocket",
+    "config.hardware.memoryMB",
+    "config.cpuHotAddEnabled",
+    "config.memoryHotAddEnabled",
+    "guest.hostName",
+    "guest.ipAddress",
+    "guest.toolsRunningStatus",
+    "guest.toolsVersionStatus2",
+    "guest.toolsVersion",
+    "summary.quickStats.overallCpuUsage",
+    "summary.quickStats.guestMemoryUsage",
+    "summary.storage.committed",
+    "summary.storage.uncommitted",
+    "parent",
+)
+
+VM = ObjectType(
+    tag="vm",
+    colour=theme.INK,
+    icon="\uf108",  # desktop
+    label="Virtual machine",
+    plural="VIRTUAL MACHINES",
+    vim_type=vim.VirtualMachine,
+    props=VM_PROPS,
+    search_fields=("name", "guest.ipAddress", "guest.hostName"),
+    columns=(
+        Column("NAME", 20, lambda r: _g(r, "name", "?")),
+        Column("PWR", 5, power_cell, style=power_style,
+               raw=lambda r: _g(r, "runtime.powerState")),
+        Column("GUEST", 20, short_guest, raw=lambda r: _g(r, "config.guestFullName")),
+        Column("CPU", 4, lambda r: str(_g(r, "config.hardware.numCPU", 0)), align="right",
+               raw=lambda r: _g(r, "config.hardware.numCPU", 0)),
+        Column("MEM", 7, mem_cell, align="right",
+               raw=lambda r: _g(r, "config.hardware.memoryMB", 0)),
+        Column("IP ADDRESS", 15, lambda r: _g(r, "guest.ipAddress", theme.DASH),
+               raw=lambda r: _g(r, "guest.ipAddress")),
+        Column("TOOLS", 8, tools_cell, style=tools_style,
+               raw=lambda r: _g(r, "guest.toolsRunningStatus")),
+    ),
+)
+
+TEMPLATE = ObjectType(
+    tag="tpl",
+    colour=theme.AMBER,
+    icon="\uf24d",  # clone
+    label="Template",
+    plural="TEMPLATES",
+    vim_type=vim.VirtualMachine,
+    props=VM_PROPS,
+    columns=(
+        Column("NAME", 26, lambda r: _g(r, "name", "?")),
+        Column("GUEST", 24, short_guest),
+        Column("CPU", 4, lambda r: str(_g(r, "config.hardware.numCPU", 0)), align="right"),
+        Column("MEM", 7, mem_cell, align="right"),
+        Column("SIZE", 9, lambda r: human_bytes(_g(r, "summary.storage.committed")), align="right"),
+    ),
+)
+
+# ── Host ─────────────────────────────────────────────────────────────────────
+
+HOST_PROPS = (
+    "name",
+    "runtime.connectionState",
+    "runtime.powerState",
+    "runtime.inMaintenanceMode",
+    "runtime.bootTime",
+    "summary.hardware.model",
+    "summary.hardware.vendor",
+    "summary.hardware.cpuModel",
+    "summary.hardware.cpuMhz",
+    "summary.hardware.numCpuCores",
+    "summary.hardware.numCpuPkgs",
+    "summary.hardware.memorySize",
+    "summary.quickStats.overallCpuUsage",
+    "summary.quickStats.overallMemoryUsage",
+    "config.product.version",
+    "config.product.build",
+    "vm",
+    "datastore",
+    "network",
+    "parent",
+)
+
+
+def host_state(row: dict) -> str:
+    if _g(row, "runtime.inMaintenanceMode"):
+        return "mnt"
+    state = _g(row, "runtime.connectionState", "")
+    return "ok" if state == "connected" else state[:9]
+
+
+def host_state_style(row: dict) -> str:
+    if _g(row, "runtime.inMaintenanceMode"):
+        return theme.WARN_C
+    return theme.state_colour(_g(row, "runtime.connectionState"))
+
+
+def _host_cpu_pct(row: dict) -> float:
+    total = _g(row, "summary.hardware.cpuMhz", 0) * _g(row, "summary.hardware.numCpuCores", 0)
+    return (_g(row, "summary.quickStats.overallCpuUsage", 0) / total * 100) if total else 0.0
+
+
+def _host_mem_pct(row: dict) -> float:
+    total = _g(row, "summary.hardware.memorySize", 0) / MB
+    return (_g(row, "summary.quickStats.overallMemoryUsage", 0) / total * 100) if total else 0.0
+
+
+def host_cpu(row: dict) -> str:
+    total = _g(row, "summary.hardware.cpuMhz", 0) * _g(row, "summary.hardware.numCpuCores", 0)
+    return usage_cell(_g(row, "summary.quickStats.overallCpuUsage", 0), total)
+
+
+def host_mem(row: dict) -> str:
+    total = _g(row, "summary.hardware.memorySize", 0) / MB
+    return usage_cell(_g(row, "summary.quickStats.overallMemoryUsage", 0), total)
+
+
+HOST = ObjectType(
+    tag="h",
+    colour=theme.CYAN,
+    icon="\uf233",  # server
+    label="Host",
+    plural="HOSTS",
+    vim_type=vim.HostSystem,
+    props=HOST_PROPS,
+    container=True,
+    columns=(
+        Column("NAME", 21, lambda r: _g(r, "name", "?")),
+        Column("ST", 4, host_state, style=host_state_style,
+               raw=lambda r: _g(r, "runtime.connectionState")),
+        Column("CPU", 15, host_cpu, grow=True, style=lambda r: theme.gradient(_host_cpu_pct(r)),
+               raw=lambda r: round(_host_cpu_pct(r), 1)),
+        Column("MEM", 15, host_mem, grow=True, style=lambda r: theme.gradient(_host_mem_pct(r)),
+               raw=lambda r: round(_host_mem_pct(r), 1)),
+        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
+        Column("VER", 6, lambda r: _g(r, "config.product.version", theme.DASH)),
+    ),
+)
+
+# ── Cluster ──────────────────────────────────────────────────────────────────
+
+CLUSTER_PROPS = (
+    "name",
+    "summary",
+    "configuration.drsConfig.enabled",
+    "configuration.drsConfig.defaultVmBehavior",
+    "configuration.dasConfig.enabled",
+    "host",
+    "resourcePool",
+    "parent",
+)
+
+
+def _sum(row: dict, attr: str, default: Any = None) -> Any:
+    """Read an attribute off an already-fetched summary object.
+
+    Some summary fields are not addressable as property paths (currentEVCModeKey is
+    rejected on 8.0.3), so the whole summary is collected and read locally. Still one
+    round trip, and immune to per-version path differences.
+    """
+    value = getattr(row.get("summary"), attr, None)
+    return default if value is None else value
+
+
+def drs_cell(row: dict) -> str:
+    if not _g(row, "configuration.drsConfig.enabled"):
+        return "off"
+    behaviour = str(_g(row, "configuration.drsConfig.defaultVmBehavior", ""))
+    return {"fullyAutomated": "full", "partiallyAutomated": "part", "manual": "man"}.get(
+        behaviour, behaviour[:4]
+    )
+
+
+CLUSTER = ObjectType(
+    tag="cl",
+    colour=theme.CYAN,
+    icon="\uf0e8",  # sitemap
+    label="Cluster",
+    plural="CLUSTERS",
+    vim_type=vim.ClusterComputeResource,
+    props=CLUSTER_PROPS,
+    container=True,
+    columns=(
+        Column("NAME", 20, lambda r: _g(r, "name", "?")),
+        Column("HOSTS", 6, lambda r: str(_sum(r, "numHosts", 0)), align="right"),
+        Column("CPU", 11, lambda r: f"{_sum(r, 'totalCpu', 0) / 1000:.0f} GHz", align="right"),
+        Column("MEM", 9, lambda r: human_bytes(_sum(r, "totalMemory")), align="right"),
+        Column("DRS", 5, drs_cell, style=lambda r: "ok" if _g(r, "configuration.drsConfig.enabled") else "muted"),
+        Column("HA", 4, lambda r: "on" if _g(r, "configuration.dasConfig.enabled") else "off",
+               style=lambda r: "ok" if _g(r, "configuration.dasConfig.enabled") else "muted"),
+        Column("EVC", 10, lambda r: _sum(r, "currentEVCModeKey", theme.DASH)),
+    ),
+)
+
+# ── Datastore ────────────────────────────────────────────────────────────────
+
+DS_PROPS = (
+    "name",
+    "summary.type",
+    "summary.capacity",
+    "summary.freeSpace",
+    "summary.uncommitted",
+    "summary.accessible",
+    "summary.maintenanceMode",
+    "vm",
+    "host",
+    "parent",
+)
+
+
+def _ds_pct(row: dict) -> float:
+    cap = _g(row, "summary.capacity", 0)
+    return ((cap - _g(row, "summary.freeSpace", 0)) / cap * 100) if cap else 0.0
+
+
+def ds_used(row: dict) -> str:
+    cap = _g(row, "summary.capacity", 0)
+    free = _g(row, "summary.freeSpace", 0)
+    return usage_cell(cap - free, cap)
+
+
+def ds_used_style(row: dict) -> str:
+    cap = _g(row, "summary.capacity", 0)
+    if not cap:
+        return "muted"
+    return theme.gradient(_ds_pct(row))
+
+
+DATASTORE = ObjectType(
+    tag="ds",
+    colour=theme.BLUE,
+    icon="\uf1c0",  # database
+    label="Datastore",
+    plural="DATASTORES",
+    vim_type=vim.Datastore,
+    props=DS_PROPS,
+    columns=(
+        Column("NAME", 20, lambda r: _g(r, "name", "?")),
+        Column("TYPE", 7, lambda r: _g(r, "summary.type", theme.DASH)),
+        Column("CAPACITY", 10, lambda r: human_bytes(_g(r, "summary.capacity")), align="right",
+               raw=lambda r: _g(r, "summary.capacity", 0)),
+        Column("FREE", 10, lambda r: human_bytes(_g(r, "summary.freeSpace")), align="right",
+               raw=lambda r: _g(r, "summary.freeSpace", 0)),
+        Column("USED", 16, ds_used, grow=True, style=ds_used_style, raw=lambda r: round(_ds_pct(r), 1)),
+        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
+    ),
+)
+
+# ── Network ──────────────────────────────────────────────────────────────────
+
+NET_PROPS = ("name", "summary.accessible", "host", "vm", "parent")
+DVPG_PROPS = (
+    "name",
+    "config.defaultPortConfig",
+    "config.distributedVirtualSwitch",
+    "config.numPorts",
+    "config.type",
+    "host",
+    "vm",
+    "parent",
+)
+
+NETWORK = ObjectType(
+    tag="pg",
+    colour=theme.MAC,
+    icon="\uf1e0",  # share-alt
+    label="Network",
+    plural="NETWORKS",
+    vim_type=vim.Network,
+    props=NET_PROPS,
+    columns=(
+        Column("NAME", 24, lambda r: _g(r, "name", "?")),
+        Column("TYPE", 6, lambda r: _g(r, "_kind", "std")),
+        Column("VLAN", 10, lambda r: _g(r, "_vlan", theme.DASH)),
+        Column("SWITCH", 18, lambda r: _g(r, "_switch", theme.DASH)),
+        Column("PORTS", 8, lambda r: _g(r, "_ports", theme.DASH), align="right"),
+        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
+    ),
+)
+
+DVSWITCH = ObjectType(
+    tag="dvs",
+    colour=theme.MAC,
+    icon="\uf0ec",  # exchange
+    label="Distributed switch",
+    plural="SWITCHES",
+    vim_type=vim.DistributedVirtualSwitch,
+    props=("name", "summary.numPorts", "summary.hostMember", "config.uuid", "parent"),
+    container=True,
+    columns=(
+        Column("NAME", 24, lambda r: _g(r, "name", "?")),
+        Column("PORTS", 8, lambda r: str(_g(r, "summary.numPorts", 0)), align="right"),
+        Column(
+            "HOSTS", 6, lambda r: str(len(_g(r, "summary.hostMember", []) or [])), align="right"
+        ),
+    ),
+)
+
+# ── vApp / resource pool / folder / datacenter ────────────────────────────────
+
+VAPP_PROPS = (
+    "name",
+    "vAppConfig.product",
+    "vAppConfig.property",
+    "vAppConfig.entityConfig",
+    "vAppConfig.ipAssignment",
+    "summary.config.cpuAllocation",
+    "summary.config.memoryAllocation",
+    "runtime.cpu",
+    "runtime.memory",
+    "vm",
+    "resourcePool",
+    "parent",
+)
+
+
+def vapp_groups(row: dict) -> str:
+    entities = _g(row, "vAppConfig.entityConfig", []) or []
+    orders = {e.startOrder for e in entities if e.startOrder is not None}
+    return str(len(orders)) if orders else theme.DASH
+
+
+def vapp_state(row: dict) -> str:
+    """A vApp has no power state of its own; ``_state`` is joined in by enrich_vapps."""
+    state = _g(row, "_state", "")
+    glyph = {"poweredOn": theme.ON, "poweredOff": theme.OFF, "partial": theme.PARTIAL}.get(
+        state, theme.DASH
+    )
+    label = {"poweredOn": "on", "poweredOff": "off", "partial": "partial",
+             "empty": "empty"}.get(state, "?")
+    return f"{glyph} {label}"
+
+
+def vapp_state_style(row: dict) -> str:
+    return {"poweredOn": "ok", "partial": "warn", "poweredOff": "muted"}.get(
+        _g(row, "_state", ""), "muted"
+    )
+
+
+VAPP = ObjectType(
+    tag="va",
+    colour=theme.GREEN,
+    icon="\uf1b3",  # cubes
+    label="vApp",
+    plural="VAPPS",
+    heading="vApps",
+    vim_type=vim.VirtualApp,
+    props=VAPP_PROPS,
+    container=True,
+    columns=(
+        Column("NAME", 22, lambda r: _g(r, "name", "?")),
+        Column("STATE", 10, vapp_state, style=vapp_state_style,
+               raw=lambda r: _g(r, "_state")),
+        Column("VMS", 5, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
+        Column("GROUPS", 7, vapp_groups, align="right"),
+        Column("PROPS", 6, lambda r: str(len(_g(r, "vAppConfig.property", []) or [])), align="right"),
+    ),
+)
+
+RESPOOL = ObjectType(
+    tag="rp",
+    colour=theme.GREEN,
+    icon="\uf1b2",  # cube
+    label="Resource pool",
+    plural="RESOURCE POOLS",
+    vim_type=vim.ResourcePool,
+    props=("name", "vm", "resourcePool", "parent"),
+    container=True,
+    columns=(
+        Column("NAME", 24, lambda r: _g(r, "name", "?")),
+        Column("VMS", 5, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
+    ),
+)
+
+FOLDER = ObjectType(
+    tag="f",
+    colour=theme.MUTED,
+    icon="\uf07b",  # folder
+    label="Folder",
+    plural="FOLDERS",
+    vim_type=vim.Folder,
+    props=("name", "childEntity", "parent"),
+    container=True,
+    columns=(
+        Column("NAME", 28, lambda r: _g(r, "name", "?")),
+        Column("CHILDREN", 9, lambda r: str(len(_g(r, "childEntity", []) or [])), align="right"),
+    ),
+)
+
+DATACENTER = ObjectType(
+    tag="dc",
+    colour=theme.ORANGE,
+    icon="\uf1ad",  # building
+    label="Datacenter",
+    plural="DATACENTERS",
+    vim_type=vim.Datacenter,
+    props=("name", "parent"),
+    container=True,
+    columns=(Column("NAME", 28, lambda r: _g(r, "name", "?")),),
+)
+
+
+
+POD_PROPS = (
+    "name",
+    "summary.capacity",
+    "summary.freeSpace",
+    "childEntity",
+    "parent",
+    # Storage DRS: the whole reason a datastore cluster exists rather than a folder.
+    "podStorageDrsEntry.storageDrsConfig.podConfig",
+)
+
+
+def _pod_used(row) -> str:
+    capacity = _g(row, "summary.capacity", 0) or 0
+    free = _g(row, "summary.freeSpace", 0) or 0
+    return f"{(capacity - free) / capacity * 100:.0f}%" if capacity else theme.DASH
+
+
+POD = ObjectType(
+    tag="pod",
+    label="Datastore cluster",
+    plural="DATASTORE CLUSTERS",
+    colour=theme.BLUE,
+    icon="\uf247",  # object-group: a set of datastores, not another datastore
+    heading="Datastore Clusters",
+    vim_type=vim.StoragePod,
+    props=POD_PROPS,
+    container=True,
+    columns=(
+        Column("NAME", 26, lambda r: _g(r, "name", "?")),
+        Column("DATASTORES", 11, lambda r: str(len(_g(r, "childEntity", []) or [])),
+               align="right"),
+        Column("CAPACITY", 11, lambda r: human_bytes(_g(r, "summary.capacity")), align="right"),
+        Column("FREE", 11, lambda r: human_bytes(_g(r, "summary.freeSpace")), align="right"),
+        Column("USED", 6, _pod_used, align="right"),
+    ),
+)
+
+
+TYPES: dict[str, ObjectType] = {
+    t.tag: t
+    for t in (
+        VM, TEMPLATE, HOST, CLUSTER, VAPP, RESPOOL, FOLDER, DATASTORE, POD, NETWORK,
+        DVSWITCH, DATACENTER,
+    )
+}
+
+# Fixed group order for the Ctrl+K palette. Relevance-ordered groups would move under
+# the operator's fingers between keystrokes; a stable order preserves muscle memory.
+PALETTE_ORDER = ("vm", "h", "cl", "va", "pg", "ds", "tpl")
+
+# Which path root each type lives under — this is also the explorer's lens mapping,
+# because vSphere's four inventory folders and the four hierarchies are the same thing.
+ROOT_FOR = {
+    "pod": "datastore",
+    "vm": "vm",
+    "tpl": "vm",
+    "f": "vm",
+    "va": "host",
+    "h": "host",
+    "cl": "host",
+    "rp": "host",
+    "ds": "datastore",
+    "pg": "network",
+    "dvs": "network",
+}
+
+HIERARCHIES: dict[str, dict[str, tuple[str, ...]]] = {
+    "hosts": {"dc": ("cl", "h"), "cl": ("h", "rp", "va", "vm"), "h": (),
+              "rp": ("rp", "va", "vm"), "va": ("vm",)},
+    "vms": {"dc": ("f", "vm", "tpl", "va"), "f": ("f", "vm", "tpl", "va"), "va": ("vm",)},
+    # Folders nest inside folders, in every lens. Leaving that edge out is why a vCenter
+    # that organises its storage or networks into folders showed almost nothing.
+    "storage": {"dc": ("f", "pod", "ds"), "f": ("f", "pod", "ds"), "pod": ("ds",)},
+    "networks": {"dc": ("f", "dvs", "pg"), "f": ("f", "dvs", "pg"), "dvs": ("pg",)},
+}
+
+HIERARCHY_LABELS = {
+    "hosts": "Hosts & Clusters",
+    "vms": "VMs & Folders",
+    "storage": "Storage",
+    "networks": "Networks",
+}
+
+
+def enrich_vapps(session, rows: list[dict]) -> list[dict]:
+    """Join each vApp's derived power state in with **one** batched call.
+
+    A vApp's state is its members' states, and asking each member individually would be N
+    round trips — exactly what the collector rule exists to prevent.
+    """
+    states = {
+        r["moref"]: r.get("runtime.powerState")
+        for r in session.collect(vim.VirtualMachine, ("runtime.powerState",))
+    }
+    for row in rows:
+        member_states = [
+            states.get(ref._moId) for ref in (row.get("vm") or []) if states.get(ref._moId)
+        ]
+        if not member_states:
+            row["_state"] = "empty"
+        elif all(s == "poweredOn" for s in member_states):
+            row["_state"] = "poweredOn"
+        elif all(s == "poweredOff" for s in member_states):
+            row["_state"] = "poweredOff"
+        else:
+            row["_state"] = "partial"
+    return rows
+
+
+def enrich_networks(session, rows: list[dict]) -> list[dict]:
+    """Merge distributed-portgroup detail into the generic network rows.
+
+    A view on ``vim.Network`` returns standard portgroups *and* DVPGs, but DVPG-only
+    property paths are invalid against the base type, so the extras need a second call.
+    Type is decided by the object's class, never its name — this environment has a DVPG
+    literally called "VM Network", which is exactly how name-based guessing fails.
+    """
+    dvpg = {
+        r["moref"]: r
+        for r in session.collect(vim.dvs.DistributedVirtualPortgroup, DVPG_PROPS)
+    }
+    switch_names = {r["moref"]: r.get("name", "?") for r in session.collect(
+        vim.DistributedVirtualSwitch, ("name",)
+    )}
+
+    for row in rows:
+        extra = dvpg.get(row["moref"])
+        if extra is None:
+            row["_kind"] = "std"
+            continue
+        row["_kind"] = "dvpg"
+        row["_ports"] = str(extra.get("config.numPorts", "") or theme.DASH)
+        switch = extra.get("config.distributedVirtualSwitch")
+        row["_switch"] = switch_names.get(switch._moId, theme.DASH) if switch else theme.DASH
+        row["_switch_ref"] = switch._moId if switch else ""
+        row["_vlan"] = _vlan_text(extra.get("config.defaultPortConfig"))
+    return rows
+
+
+def _vlan_text(port_config) -> str:
+    """VLAN can be a single id, a trunk range list, or PVLAN — flatten for a column."""
+    spec = getattr(port_config, "vlan", None)
+    if spec is None:
+        return theme.DASH
+    if isinstance(spec, vim.dvs.VmwareDistributedVirtualSwitch.TrunkVlanSpec):
+        ranges = ",".join(
+            f"{r.start}-{r.end}" if r.start != r.end else str(r.start) for r in spec.vlanId
+        )
+        return ranges or theme.DASH
+    if isinstance(spec, vim.dvs.VmwareDistributedVirtualSwitch.PvlanSpec):
+        return f"pvlan {spec.pvlanId}"
+    vlan_id = getattr(spec, "vlanId", None)
+    return str(vlan_id) if vlan_id is not None else theme.DASH

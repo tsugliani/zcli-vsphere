@@ -1,0 +1,1721 @@
+"""The build book's content, kept as data so gallery.py can render it."""
+
+# Every issue found during the build, with diagnosis and the reasoning behind the fix.
+ISSUES = [
+ dict(n=1, area="Textual", title="A method name silently hijacked the framework",
+   symptom="Mounting the environment manager crashed with <code>IndexError: pop from empty list</code>, "
+           "thrown from deep inside Textual's widget registration — nowhere near my code.",
+   cause="I had named a helper <code>_attach</code>. Textual calls <code>Widget._attach(parent)</code> "
+         "during registration, so mounting the screen invoked my method, which tried to switch screens "
+         "before any screen existed.",
+   fix="Renamed to <code>use_session</code>. Then, rather than trust that I would not do it again, I swept "
+       "every screen class for names Textual already owns and found <code>_add_children</code> on the "
+       "explorer — the same trap, unexploded. <code>tests/test_tui_contract.py</code> now fails if any "
+       "screen defines a framework-owned name.",
+   why="One instance is a typo; a class of bug is a design gap. The sweep cost a minute and found a second "
+       "landmine that would have detonated later, in a different screen, looking like a different bug.",
+   tag="latent"),
+
+ dict(n=2, area="Rich / Textual", title="Style names meant nothing to the TUI",
+   symptom="<code>rich.errors.MissingStyle: Failed to get style 'ok'</code> as soon as the explorer "
+           "rendered a coloured cell.",
+   cause="Column descriptors return style <em>names</em> (<code>ok</code>, <code>warn</code>), which Rich "
+         "resolves through a <code>Theme</code>. The CLI console has that theme; Textual's console does not.",
+   fix="Added <code>theme.hexed(name)</code> mapping every name to its literal hex, used wherever Rich's "
+       "theme is unavailable.",
+   why="The alternative — duplicating the palette in the TUI — would let the two surfaces drift apart, "
+       "which is exactly what the shared descriptor table exists to prevent.",
+   tag="design"),
+
+ dict(n=3, area="pyvmomi", title="A property path valid on one vCenter is rejected on another",
+   symptom="<code>cluster list</code> died with an <code>AttributeError</code> about "
+           "<code>__typer_developer_exception__</code> — a message with no relationship to the cause.",
+   cause="Two problems stacked. <code>summary.currentEVCModeKey</code> is not an addressable property path "
+         "on 8.0.3, so the collector raised <code>InvalidProperty</code>; and pyvmomi faults are "
+         "<code>VmomiSupport</code> objects rather than ordinary exceptions, so Typer's error handler broke "
+         "trying to tag one, hiding the real fault.",
+   fix="Collect <code>summary</code> as a whole object and read attributes locally, and convert any pyvmomi "
+       "fault to our own error type at the CLI boundary.",
+   why="Reading the whole summary is still one round trip, and it is immune to per-version path differences. "
+       "The boundary conversion matters more: without it every future vSphere fault would surface as the "
+       "same meaningless Typer error.",
+   tag="correctness"),
+
+ dict(n=4, area="Resolver", title="A VM named <code>zbox-01</code> was mistaken for a moref",
+   symptom="<code>vm info zbox-01</code> reported <em>no object with moref zbox-01</em>.",
+   cause="My moref pattern was <code>[a-z]+-[a-z]?\\d+</code>, which also matches ordinary VM names. "
+         "Anything named <em>word-digits</em> was routed to moref lookup and failed.",
+   fix="Restricted the pattern to vSphere's actual type prefixes (<code>vm-</code>, <code>host-</code>, "
+       "<code>domain-c</code>, <code>resgroup-v</code>, …), and made a moref-shaped miss fall through to "
+       "name matching rather than erroring.",
+   why="Caught by a unit test written before any real lookup — the sort of bug that would otherwise have "
+       "appeared on the user's very first command against their own naming convention.",
+   tag="caught-by-test"),
+
+ dict(n=5, area="HttpNfcLease", title="The 403 was not an authentication problem",
+   symptom="Every OVA upload failed with <code>HTTP 403 Forbidden</code>. I added the session cookie. Still "
+           "403. Two attempts spent on the wrong hypothesis.",
+   cause="Printing the response <em>body</em> revealed <code>File exists, but overwrite was not requested</code>. "
+         "<code>ImportVApp</code> pre-creates the target file, so a plain PUT is refused. The fix is an "
+         "<code>Overwrite: t</code> header, with <code>fileItem.create</code> choosing POST versus PUT.",
+   fix="Send the header, pick the verb from <code>create</code>, and — the lasting change — include the "
+       "response body in the error text.",
+   why="A status code alone sent me down a blind alley twice. The body said exactly what was wrong. Any "
+       "error that quotes an HTTP status now quotes the body with it.",
+   tag="diagnosis"),
+
+ dict(n=6, area="OVF", title="There is no such thing as a required OVF property",
+   symptom="Deploying zbox refused: <em>required properties have no value: guestinfo.sshkey</em>. An unset "
+           "SSH key is not an error.",
+   cause="I had assumed OVF distinguishes required from optional. It does not — a descriptor only says "
+         "<code>userConfigurable</code>. So my check treated every unset configurable property as fatal.",
+   fix="Empty configurable properties are now <em>named and sent as <code>\"\"</code></em>, with "
+       "<code>--strict-props</code> to refuse instead.",
+   why="The spec's intent was 'do not silently send an empty string for something that matters'. Naming them "
+       "achieves that; refusing makes the command unusable for genuinely optional values. The descriptor "
+       "cannot tell us which is which, so the operator decides.",
+   tag="spec-was-wrong"),
+
+ dict(n=7, area="vSphere", title="vCenter withholds password values, so an empty read looks like a failure",
+   symptom="After deploying, <code>vm props list</code> showed <code>guestinfo.password —</code>. Every other "
+           "property had landed. It looked like the injection had partly failed.",
+   cause="vCenter <em>promotes</em> a property whose key contains 'password' to <code>type=\"password\"</code> "
+         "at import — even though the descriptor declared <code>string</code> — and then never returns its "
+         "value on read.",
+   fix="Fetch the property types alongside the values and print <em>(withheld by vSphere)</em> for "
+       "password-typed properties.",
+   why="A dash reads as 'not set'. This is the difference between an operator trusting the tool and spending "
+       "an hour re-injecting a value that was already there.",
+   tag="surprise"),
+
+ dict(n=8, area="REST", title="The <code>create_spec</code> wrapper belongs to the old API",
+   symptom="Creating a tag category returned <code>400 UNEXPECTED_INPUT: Found unexpected fields "
+           "[create_spec]</code>.",
+   cause="The modern <code>/api/</code> endpoints take create fields at the top level. The "
+         "<code>create_spec</code> wrapper is the older <code>/rest/com/vmware/…</code> convention, and most "
+         "examples online still show it.",
+   fix="Send the fields flat. Verified by probing both shapes against 8.0.3 before changing the code.",
+   why="Probing took one command and removed the guesswork. The comment in <code>rest.py</code> records the "
+       "version it was verified against, because this is exactly the sort of thing that differs again later.",
+   tag="api-drift"),
+
+ dict(n=9, area="Test harness", title="My own safety guard did not guard",
+   symptom="A live run I killed at a two-minute timeout left an imported template, a clone and a folder "
+           "behind on the lab.",
+   cause="Guard 4 ('mutating tests need <code>--live-mutating</code>') was implemented as a <em>fixture</em>. "
+         "Tests that happened to use it were gated; <code>test_template_sync_and_deploy</code> did not use "
+         "it, so a plain <code>pytest -m live</code> started a full OVA import. A marker is a label, not a "
+         "gate.",
+   fix="Moved the gate into <code>pytest_collection_modifyitems</code>, where it applies to every collected "
+       "item regardless of fixtures. Added <code>sweep_stale()</code> for objects a killed run leaves behind, "
+       "and documented that <code>atexit</code> does not survive SIGKILL.",
+   why="This is the worst class of bug in the whole build: a safety mechanism that reports success while not "
+       "protecting anything. The run-scoped prefix is what made the orphans findable and removable "
+       "afterwards — defence in depth earning its keep.",
+   tag="worst"),
+
+ dict(n=10, area="Output", title="Piping mangled every table",
+   symptom="<code>zcli-vsphere env list | less</code> squeezed columns to 80 cells and truncated headers to "
+           "<code>VE…</code> and <code>SY…</code>.",
+   cause="Rich falls back to 80 columns when stdout is not a TTY.",
+   fix="Non-TTY output assumes 120 columns; a real terminal still uses its own width. Also dropped PORT and "
+       "SYNC from <code>env list</code> — both are in <code>env info</code> and almost never non-default.",
+   why="Found by reading my own piped test output rather than by a test. Worth recording as a reminder that "
+       "'it looks fine in my terminal' is not the same as 'it works'.",
+   tag="polish"),
+
+ dict(n=11, area="UX", title="<code>-y</code> only worked before the subcommand",
+   symptom="<code>vm off web01 -y</code> → <em>Error: No such option: -y</em>, though the documentation shows "
+           "it trailing.",
+   cause="<code>-y</code> was declared only on the global callback, and Click parses options per level.",
+   fix="Declared on each destructive command as well, ORed with the global.",
+   why="Trailing is how people actually type it, and how every example in the spec reads.",
+   tag="polish"),
+
+ dict(n=12, area="UX", title="A single failure hid its own reason",
+   symptom="<code>vm shutdown</code> on a VM without Tools printed <em>0 ok · 1 failed</em> and then "
+           "<em>all 1 failed</em> — never the actual reason or the fix.",
+   cause="The bulk reporter collected error <em>strings</em> and wrapped them in a generic error.",
+   fix="Keep the exception objects. With exactly one target, re-raise the original so its message, detail and "
+       "hint all reach the operator; suppress the tally that would otherwise sit above it.",
+   why="Bulk reporting is right for twenty VMs and wrong for one. The single case is the common one.",
+   tag="polish"),
+
+ dict(n=13, area="Explorer", title="Hosts &amp; Clusters cannot be built from inventory paths",
+   symptom="The explorer's Hosts &amp; Clusters lens showed hosts but never the VMs under them.",
+   cause="A VM's inventory path lives under <code>/DC/vm/…</code>, but the vSphere client shows it under its "
+         "<em>host</em>. Path prefixes cannot express that relationship.",
+   fix="Parenthood became per-lens: Hosts &amp; Clusters takes the edge from <code>runtime.host</code>, the "
+       "others derive it from the nearest showable path ancestor — which also skips vSphere's four hidden "
+       "root folders for free.",
+   why="It also explains why parenthood must not be a field on the object: the same vApp legitimately has two "
+       "parents depending on which question you are asking.",
+   tag="design"),
+
+ dict(n=14, area="Snapshots", title="A relative timestamp made a snapshot test flaky",
+   symptom="The environment-manager snapshot passed on the update run and failed on the very next verify run.",
+   cause="<code>LAST OK</code> renders <em>7h ago</em>, computed from <code>now()</code>.",
+   fix="The snapshot fixture leaves <code>last_ok</code> unset so it renders <em>never</em>; the formatter is "
+       "unit-tested directly instead.",
+   why="Caught only because I re-ran the suite instead of trusting the first green. Snapshot tests are worth "
+       "having precisely because they are strict — so anything time-dependent has to be kept out of them.",
+   tag="caught-by-test"),
+
+ dict(n=15, area="Devices", title="A bare VM has no SCSI controller",
+   symptom="<code>vm disk add</code> refused: <em>has no SCSI controller</em>.",
+   cause="Freshly created VMs have no controller, and my code required one to exist.",
+   fix="Add a <code>ParaVirtualSCSIController</code> in the same reconfigure, using pyvmomi's negative-key "
+       "convention so the new disk can reference a controller that does not exist yet.",
+   why="Refusing would have been technically correct and useless. The operator asked for a disk.",
+   tag="polish"),
+
+ dict(n=16, area="TUI", title="Pressing <kbd>t</kbd> appeared to do nothing",
+   symptom="The environment manager's test action streamed its probe correctly, but the pane looked unchanged.",
+   cause="The pane rendered the environment's field list first, so the probe output landed below the fold.",
+   fix="Probe output replaces the field list while a test is running.",
+   why="An action that gives no feedback reads as broken, which is worse than an action that fails loudly.",
+   tag="polish"),
+
+ dict(n=17, area="Security", title="A dry run printed a password in plaintext",
+   symptom="<code>vm deploy --dry-run</code> showed the catalog's root password in full.",
+   cause="The sync plan masked secrets; the deploy plan was written later and did not.",
+   fix="Masked. Both plans now share the same rule.",
+   why="A dry run is the output most likely to be pasted into a ticket, precisely because nothing was changed.",
+   tag="security"),
+
+ dict(n=21, area="TUI", title="Enter collapsed the tree instead of opening the object",
+   symptom="Pressing <kbd>Enter</kbd> on a VM in the explorer expanded or collapsed the branch. The footer "
+           "said <em>enter detail</em>, so the label was a promise the app did not keep.",
+   cause="Textual's <code>Tree</code> binds <kbd>Enter</kbd> to <code>select_cursor</code>, which toggles the "
+         "node. A screen-level binding cannot override a focused widget's own binding, so declaring one had "
+         "no effect.",
+   fix="Subclassed <code>Tree</code> as <code>ObjectTree</code>, rebinding <kbd>Enter</kbd> to post an "
+       "<em>Open</em> message and moving expansion to <kbd>Space</kbd> alongside the arrows. Then built the "
+       "screen the label had been promising: a full per-type detail view with an actions pane beside it.",
+   why="Expansion already had two keys; <kbd>Enter</kbd> on a selected object should show the object. A test "
+       "now asserts the two bindings, because this is invisible until someone presses the key.",
+   tag="ux"),
+
+ dict(n=22, area="TUI", title="Both managers were unreachable in practice",
+   symptom="There was no way to find the connection manager or the template manager. Both worked — "
+           "<kbd>Ctrl+E</kbd> and <kbd>8</kbd> — but nothing on screen said so.",
+   cause="Every footer listed navigation keys and omitted the two screens an operator needs first: the one "
+         "that configures environments and the one that configures templates.",
+   fix="Added them to every footer, added a <kbd>?</kbd> help overlay listing every key grouped by task, and "
+       "made a search result open the object rather than merely switching to its list.",
+   why="A keystroke nobody can discover is the same as a missing feature. That is the whole bug: no code was "
+       "broken, and the capability was still absent from the operator's point of view. A unit test now "
+       "asserts the overlay names both managers.",
+   tag="discoverability"),
+
+ dict(n=23, area="TUI", title="The detail screen crashed on fixture data",
+   symptom="Opening any object in the snapshot tests raised <code>KeyError: 'obj'</code>.",
+   cause="The detail view enumerated devices straight off the live managed object. Fixture rows carry every "
+         "collected property but no live object, and so would a stale cache entry.",
+   fix="Treat the managed object as optional: show every collected property, and skip only the parts that "
+       "genuinely need a live call.",
+   why="It also makes the real app more robust — a template destroyed while its detail screen is open now "
+       "degrades to a partial view instead of throwing.",
+   tag="caught-by-test"),
+
+ dict(n=24, area="Textual", title="A checkbox looked checked when it was not",
+   symptom="An environment with TLS verification <em>off</em> showed <code>TLS: skip</code> in the list, but "
+           "opening it for editing displayed a ticked <em>verify certificate</em> box. Two screens, "
+           "contradicting each other about a security setting.",
+   cause="Not the logic — the widget's <code>value</code> was correctly <code>False</code>. Textual's "
+         "<code>Checkbox</code> draws <code>▐X▌</code> in <em>both</em> states and distinguishes them purely "
+         "by the X's colour. My CSS coloured <code>.toggle--button</code> amber unconditionally, so on and off "
+         "became pixel-identical.",
+   fix="Replaced it with a <code>Toggle</code> that renders <code>[✓]</code> or <code>[ ]</code> <em>and</em> "
+       "the word yes/no.",
+   why="Restoring the colour rule would have fixed this instance and left the design fragile: state carried "
+       "by colour alone is unreadable to a colourblind operator, invisible on some terminal themes, and "
+       "impossible to verify in a text snapshot — which is precisely why my own tests had not caught it. A "
+       "glyph plus a word cannot be misread. A test now asserts the two states differ <em>in text</em>.",
+   tag="worst"),
+
+ dict(n=25, area="TUI", title="Guessed column widths truncated real data",
+   symptom="The connection manager cut off <code>administrator@cloud.zpod.io</code>.",
+   cause="I had hard-coded a 26-cell username column. The real value is 27.",
+   fix="Measure the content: each column is sized to its widest cell, header included.",
+   why="Any guessed width is wrong for somebody. Measuring cannot be.",
+   tag="polish"),
+
+ dict(n=26, area="TUI", title="One marker tried to mean two different things",
+   symptom="The dot beside an environment was hard to see, and did not answer the question the screen exists "
+           "to answer: <em>which environment am I actually talking to?</em>",
+   cause="A single amber dot marked the saved <em>default</em>. Whether the session was connected to it was "
+         "only visible in the header, and not per row.",
+   fix="Two markers with a legend: a green <code>●</code> for the environment this session is connected to, an "
+       "amber <code>▸</code> for the saved default, and an explicit warning line when nothing is connected.",
+   why="Default and connected are genuinely different facts that routinely disagree — after "
+       "<kbd>Ctrl+E</kbd> and a switch, they always do.",
+   tag="ux"),
+
+ dict(n=27, area="Config", title="A field nobody could explain",
+   symptom="\"Why is there a Datacenter setting?\" — asked while looking at the environment form.",
+   cause="I had exposed an optional override for multi-datacenter vCenters on a form where every other field "
+         "is required.",
+   fix="Removed from the form. It is auto-detected, and <code>env add --datacenter</code> still covers the "
+       "rare multi-datacenter case.",
+   why="A field that prompts \"why is this here?\" is costing more attention than it saves. The capability "
+       "did not need to be removed, only the prompt for it.",
+   tag="polish"),
+
+ dict(n=28, area="Textual", title="Enter in the connection manager did nothing at all",
+   symptom="Pressing <kbd>Enter</kbd> on an environment produced no reaction whatsoever. "
+           "<kbd>t</kbd> (test) worked fine, which made it look like a problem with connecting.",
+   cause="The same trap as issue 21, in a screen I had not fixed. <code>DataTable</code> binds "
+         "<kbd>Enter</kbd> to its own <code>select_cursor</code>, so a focused table swallows the key and the "
+         "screen's <code>enter → connect</code> binding never runs. The keypress became a "
+         "<code>RowSelected</code> message that nothing handled. <kbd>t</kbd> worked precisely because "
+         "DataTable has no <kbd>t</kbd> binding, so it bubbled up.",
+   fix="Handle <code>on_data_table_row_selected</code>, as the flat list views already did. Added a test that "
+       "asserts <em>every</em> screen declaring an <code>enter</code> binding alongside a table also handles "
+       "the message.",
+   why="Fixing the one screen would have left the next table screen to rediscover it. The test is the actual "
+       "fix; the handler is just this instance. Also added a <em>connecting …</em> line, because a silent "
+       "second of network latency reads as 'nothing happened' too.",
+   tag="latent"),
+
+ dict(n=29, area="TUI", title="A refresh silently moved the selection",
+   symptom="Selecting the second environment, pressing <kbd>s</kbd> to make it the default, then "
+           "<kbd>Enter</kbd> — and connecting to the <em>first</em> one.",
+   cause="Sizing columns to their content means clearing the table, which resets the cursor to row 0. The "
+         "default marker moved correctly, so the screen looked right while the cursor had quietly jumped.",
+   fix="Remember the selected environment by name across a reload and restore it afterwards.",
+   why="Found only because the previous fix let me press Enter at all — one bug was hiding the next. This is "
+       "the dangerous kind: every visible signal said the right thing and the action targeted something else.",
+   tag="worst"),
+
+ dict(n=30, area="vSphere", title="A VMkernel port on a DVS reports no portgroup",
+   symptom="Building the host detail view, every VMkernel port showed an empty portgroup — including "
+           "<code>vmk0</code>, which plainly sits on a distributed portgroup.",
+   cause="<code>HostVirtualNic.portgroup</code> is a <em>standard</em>-switch field. On a DVS it is an empty "
+         "string and the real binding lives in "
+         "<code>spec.distributedVirtualPort.portgroupKey</code> — an opaque key, not a name.",
+   fix="Read both, and resolve the key through the network rows the session has already cached, so naming it "
+       "costs no extra call.",
+   why="Three of vSphere's shapes needed the same treatment here: uplinks arrive as "
+       "<code>key-vim.host.PhysicalNic-vmnic0</code> and service bindings as "
+       "<code>management.key-vim.host.VirtualNic-vmk0</code>. Normalising them in one place keeps that "
+       "ugliness out of the view code.",
+   tag="surprise"),
+
+ dict(n=31, area="TUI", title="The topology drew its trunk from the wrong row",
+   symptom="With four portgroups and two uplinks, the diagram put one uplink above the junction and one at "
+           "it, so the trunk appeared to leave from a portgroup rather than from the bus.",
+   cause="Uplinks were indexed from row 0 while the portgroup bracket's junction sat at its midpoint.",
+   fix="Anchor uplinks to the junction row and bracket them as a bundle, so several NICs read as one team "
+       "leaving the switch.",
+   why="The point of the diagram is the shape, not the data — the same facts are already listed underneath. "
+       "A shape that is subtly wrong is worse than a list. Unit tests now assert the bracket for one "
+       "portgroup, for many, and for more uplinks than portgroups.",
+   tag="ux"),
+
+ dict(n=32, area="vCenter parity", title="The uplink portgroup is not a tenant network",
+   symptom="<code>DSwitch-DVUplinks-20</code> appeared in the topology alongside real networks.",
+   cause="It is a portgroup like any other as far as the API is concerned — but it carries the uplinks "
+         "themselves, and vCenter's own networking view hides it.",
+   fix="Filter it out using the switch's <code>config.uplinkPortgroup</code> list.",
+   why="Matching what the vSphere client shows matters more than matching what the API returns. An operator "
+       "comparing the two screens should not have to explain a discrepancy to themselves.",
+   tag="polish"),
+
+ dict(n=33, area="Design", title="One colour rule instead of per-screen guesses",
+   symptom="\"connected\" was green in one place and plain ink in another; usage bars jumped between three "
+           "fixed buckets; MAC addresses and IPs looked like every other字 of text.",
+   cause="Each view had chosen its own colours as it was written. Nothing was wrong individually and the "
+         "whole was inconsistent.",
+   fix="A single rule in one module: <code>state_colour()</code> maps every state vocabulary vSphere uses — "
+       "<code>connected</code>, <code>poweredOn</code>, <code>True</code>, <code>ok</code> — onto green good "
+       "/ red bad / orange warning / blue unknown. <code>gradient()</code> interpolates usage from green "
+       "through amber at 60%, orange at 80% to red at 100%. MAC addresses and IPs get their own recognisable "
+       "hues, and each VMkernel service its own tag colour.",
+   why="Anything unrecognised deliberately reads blue rather than red: an unfamiliar state is not an alarm. "
+       "The gradient interpolates rather than stepping because 79% and 81% are not meaningfully different, "
+       "and a hard boundary implies they are.",
+   tag="design"),
+
+ dict(n=34, area="Testing", title="I asserted the wrong thing about my own gradient — twice",
+   symptom="A test claiming red rises and green falls across the ramp failed. Rewritten to assert green "
+           "falls, it failed again.",
+   cause="Amber is both <em>redder</em> and <em>greener</em> than the starting green, so red peaks mid-ramp "
+         "and green rises slightly before dropping. Neither raw channel is monotonic.",
+   fix="Assert warmth — red relative to green — which does increase at every step and is what actually "
+       "corresponds to \"this is getting worse\".",
+   why="Both failures were the test being wrong, not the code, and printing the actual channel values took "
+       "seconds where reasoning about it had already been wrong twice. Worth recording because the "
+       "temptation was to bend the palette to fit the assertion.",
+   tag="caught-by-test"),
+
+ dict(n=35, area="UX", title="A console link that could not be used from a console",
+   symptom="\"I see l console link but it is empty — what is this exactly, as we are in a console we can't "
+           "do much with this.\"",
+   cause="The URL generated correctly. It is roughly 200 characters and was being written into a one-line "
+         "status bar, where it was unreadable and unselectable — and the criticism went further: a link is "
+         "worth nothing in a TUI unless you can copy or open it.",
+   fix="A dedicated pane showing both links in full and wrapped, with keys to copy either, a key to open the "
+       "web one in a local browser, and a plain statement of what each is for. Opening is refused over SSH, "
+       "where there is no local browser and the call would silently succeed on the wrong machine.",
+   why="It also now says the ticket is one-shot and short-lived, and points at send-keys for keyboard access "
+       "without a browser at all — which is usually the real need.",
+   tag="ux"),
+
+ dict(n=36, area="UX", title="q quit the whole app from a detail page",
+   symptom="Pressing <kbd>q</kbd> while looking at a VM exited the application.",
+   cause="A single global binding straight to quit.",
+   fix="<kbd>q</kbd> pops a screen when there is one to pop and only exits at the top level, matching "
+       "<kbd>Esc</kbd> everywhere below the root.",
+   why="The muscle memory is \"q closes this\", not \"q closes everything\". Also moved the template "
+       "manager from <kbd>8</kbd> to <kbd>Ctrl+T</kbd> so it sits beside <kbd>Ctrl+E</kbd> — the two "
+       "configuration screens now share a shape.",
+   tag="polish"),
+
+ dict(n=37, area="UX", title="\"31 VMs\" answers the wrong question",
+   symptom="A network or datastore detail view reported a count and nothing else.",
+   cause="The row already carried every attached VM's moref; only the length was being shown.",
+   fix="List them — name, power state, address and folder — resolved through the session cache, so naming "
+       "them costs no extra call.",
+   why="Nobody opens a portgroup to learn that thirty-one VMs use it. They open it to find out <em>which</em>.",
+   tag="ux"),
+
+ dict(n=38, area="Textual", title="The arrow keys never expanded anything",
+   symptom="\"What is the shortcut for expand? I see two arrows, but my left and right arrows do "
+           "nothing.\" The footer had said <em>→← expand</em> since the first version.",
+   cause="Textual's <code>Tree</code> ships <kbd>shift+left</kbd> and <kbd>shift+right</kbd> for parent "
+         "navigation and <em>no plain left/right bindings at all</em>. I had documented a key that was never "
+         "bound.",
+   fix="Bound them, with the behaviour every file manager has: right opens a closed branch or descends into "
+       "an open one, left closes an open branch or steps out to the parent.",
+   why="Worse than a broken feature — a footer that lies costs trust in every other hint on it. A test now "
+       "asserts both bindings exist.",
+   tag="worst"),
+
+ dict(n=39, area="Navigation", title="Two shortcuts opened the same screen",
+   symptom="\"I see no difference between shortcut 1 and 2.\" There was none.",
+   cause="<kbd>1</kbd> mapped to the explorer with the hosts lens and <kbd>2</kbd> to the explorer with its "
+         "default lens — which was the hosts lens.",
+   fix="One explorer on <kbd>1</kbd>. Hosts and clusters merged from two flat lists into a single two-level "
+       "tree, since a host is only meaningful inside its cluster and the split forced you to cross-reference "
+       "two screens to answer one question. The freed keys became the alarms and tasks panes.",
+   why="The parity test caught the knock-on immediately: one numbered view now serves <em>two</em> object "
+       "types, which it had no concept of. Rather than weaken the assertion I taught it about composite "
+       "views, so it still fails if a type becomes unreachable.",
+   tag="ux"),
+
+ dict(n=40, area="Monitoring", title="Consumed and active memory tell opposite stories",
+   symptom="A cluster view showing a single memory figure cannot answer \"is this cluster full?\".",
+   cause="vCenter reports <em>consumed</em> memory in <code>quickStats</code>, but <em>active</em> memory "
+         "only through the performance counters, which have to be resolved by name first.",
+   fix="Query both through <code>PerfManager</code> in one call for all hosts, and show them as separate "
+       "bars at cluster and per-host level.",
+   why="On the test lab the difference is stark: <strong>70 GB consumed (49%) against 16 GB active "
+       "(11%)</strong>. Reading only consumption says the cluster is half full; reading only activity says "
+       "it is nearly idle. Both are true, and a capacity decision needs the pair.",
+   tag="design"),
+
+ dict(n=41, area="Monitoring", title="Progress is not usage, and must not share its colours",
+   symptom="Building the live task pane, the obvious move was to reuse the usage gradient for progress bars.",
+   cause="Both are percentages, so they look like the same widget.",
+   fix="A separate ramp: cyan while running, green at completion.",
+   why="A task at 90% is nearly <em>done</em> — good news. A datastore at 90% is nearly <em>full</em> — bad "
+       "news. The same number means opposite things, so painting a finishing task red would be actively "
+       "misleading. A test pins the distinction.",
+   tag="design"),
+
+ dict(n=42, area="Troubleshooting", title="A list of VMs on a network is not enough to debug one",
+   symptom="The portgroup view named the attached VMs but not the interfaces attached.",
+   cause="It listed VM objects, which is the level the reference is stored at.",
+   fix="Show the NIC and MAC on <em>this</em> network, and the VM's other NICs dimmed alongside, with their "
+       "networks and connection state.",
+   why="Chasing an ARP problem means knowing the MAC on the segment in question. The dimmed rows matter "
+       "just as much: a VM answering on the wrong interface is exactly the failure this view is for, and it "
+       "is invisible if you only show the matching NIC.",
+   tag="ux"),
+
+ dict(n=19, area="vSphere", title="A host portgroup is not instantly visible to vCenter",
+   symptom="The live test created a standard portgroup and immediately failed to resolve it: "
+           "<em>no object named zclitest-…-std</em>.",
+   cause="<code>HostNetworkSystem.AddPortGroup</code> changes the host's own configuration. vCenter picks it "
+         "up as a <code>vim.Network</code> object shortly afterwards — but not synchronously. Invalidating "
+         "my cache did not help, because the object genuinely was not there yet.",
+   fix="Added <code>inventory.await_object()</code>, which retries the resolve for up to 30 s, and used it "
+       "for objects that were just created on a host.",
+   why="The first instinct was to blame the cache and add another invalidation. Distinguishing 'my cache is "
+       "stale' from 'vCenter does not know yet' is the difference between a fix and a flaky test.",
+   tag="eventual-consistency"),
+
+ dict(n=20, area="Export", title="The manifest was written but never reported",
+   symptom="The round-trip test asserted <em>a manifest is always written</em> and failed, even though "
+           "<code>tar tf</code> plainly showed the <code>.mf</code> inside the archive.",
+   cause="The manifest was added to the archive but never appended to the returned file list, so nothing "
+         "downstream could confirm it existed.",
+   fix="Record it alongside the other files, with its own SHA-256.",
+   why="A cosmetic-looking gap in returned metadata is exactly what a contract test should catch. Had the "
+       "test only checked <code>target.exists()</code>, the omission would have shipped.",
+   tag="caught-by-test"),
+
+ dict(n=18, area="Click", title="<code>vapp order NAME</code> and <code>vapp order set</code> cannot coexist",
+   symptom="<code>vapp order set …</code> → <em>Error: No such command 'zclitest-vapp'</em>.",
+   cause="A Typer group with a positional argument on its callback is ambiguous with its own subcommands: "
+         "Click reads the name as a subcommand.",
+   fix="Two flat commands, <code>vapp order</code> and <code>vapp order-set</code>. A documented deviation "
+       "from the spec's <code>vapp order set</code>.",
+   why="The alternative was fighting the parser for a cosmetic win. Recorded as a deviation rather than "
+       "quietly shipped.",
+   tag="deviation"),
+
+ dict(n=43, area="Monitoring", title="Polling a task pane is both wasteful and lossy",
+   symptom="The recent-tasks pane refreshed every 2 s. It worked, but it asked the vCenter for the whole "
+           "task list eighty times a minute whether or not anything had happened.",
+   cause="Polling was the obvious first implementation. The real cost only became visible when measured: "
+         "a snapshot on the test lab went <code>queued → running → 0% → 100% → success</code> in "
+         "<strong>0.6 s</strong>, so a 2 s poll saw the task appear and finish and none of the middle.",
+   fix="A dedicated <code>PropertyCollector</code> with a <code>TraversalSpec</code> from "
+       "<code>TaskManager.recentTask</code> down to <code>vim.Task</code>, and a worker thread blocked in "
+       "<code>WaitForUpdatesEx</code>. vCenter pushes each change as it happens.",
+   why="Measured against the lab, the first update now arrives <strong>0.04 s</strong> after the task is "
+       "fired, and the pane renders it within <strong>0.18 s</strong> — against up to 2 s before, with the "
+       "progress arc simply missing. Idle costs nothing at all: the call blocks server-side instead of "
+       "returning an unchanged list. A live test fails if the first update takes longer than 1.5 s, which "
+       "is precisely the threshold a reintroduced poll could not meet.",
+   tag="performance"),
+
+ dict(n=44, area="vSphere", title="A pushed update is a delta, not a snapshot",
+   symptom="Merging updates wrongly produced rows with a progress bar but no task name — and the pane still "
+           "rendered, so nothing looked broken.",
+   cause="<code>WaitForUpdatesEx</code> is incremental by design: <code>enter</code> carries the whole "
+         "object, <code>modify</code> carries <em>only the fields that changed</em>. Treating a "
+         "<code>modify</code> as the current state discards everything that arrived with <code>enter</code>.",
+   fix="The watcher keeps its own per-task dict and merges each change into it; <code>leave</code> removes "
+       "the task. Seven unit tests cover the merge with hand-built updates, needing no vCenter.",
+   why="This is the class of bug a screenshot cannot catch, because the failure renders. Testing the merge "
+       "directly rather than through the UI was the point — the fields most likely to be lost are the ones "
+       "that only ever arrive once, at <code>enter</code>.",
+   tag="caught-by-test"),
+
+ dict(n=45, area="Textual", title="Leaving the pane mid-connect leaked the watcher",
+   symptom="Found by reading the wiring, not by a failure: nothing was visibly wrong.",
+   cause="The worker assigned <code>self._watcher</code> <em>after</em> <code>start()</code> returned. "
+         "Leaving the screen during that window ran <code>on_unmount</code> first, which saw "
+         "<code>None</code> and stopped nothing — then the assignment landed and the loop ran forever, "
+         "holding a thread and a server-side collector nobody would ever destroy.",
+   fix="An explicit <code>_closing</code> flag set by <code>on_unmount</code>, checked after "
+       "<code>start()</code> and in the loop condition.",
+   why="Teardown that keys off an object reference is only correct if the reference is guaranteed to be set "
+       "first, and here it was not. The leak would have been invisible in a short session and obvious after "
+       "an hour of switching panes.",
+   tag="lifecycle"),
+
+ dict(n=46, area="Layout", title="The two new panes were wider than the terminal",
+   symptom="Screenshotting the alarm and task panes for the first time showed the right-hand columns "
+           "sliced off: <code>TYPE</code> cut mid-word, usernames reduced to <code>CLO</code>.",
+   cause="Both tables were given generous fixed column widths that summed to well over the 100 columns "
+         "every screenshot and every other screen in the app is built for. Nothing failed — a "
+         "<code>DataTable</code> simply scrolls sideways — so the suite stayed green.",
+   fix="Sized both to the real budget. The alarm pane's acknowledgement column became a <code>✓</code> and "
+       "a dimmed row; the task pane drops the user's domain, since the operator knows which one they are "
+       "logged into and the distinguishing part is on the right.",
+   why="This is the same defect as the truncated username in the connection manager, and it survived a "
+       "green test run because a table that scrolls is not an error. Adding SVG snapshots of both panes is "
+       "what turned it from invisible into obvious, which is the argument for screenshotting every screen "
+       "rather than only the ones that seem likely to break.",
+   tag="caught-by-test"),
+
+ dict(n=47, area="Layout", title="Per-host metrics were laid out for the wrong terminal",
+   symptom="Per-host cluster rows showed a CPU bar but memory as bare numbers, so comparing hosts meant "
+           "doing arithmetic in your head — which is what a bar exists to avoid. Adding the two memory "
+           "bars then pushed the row past the pane and it wrapped, and the first fix split every host "
+           "across two lines even on a terminal with room to spare.",
+   cause="Both attempts picked a layout at authoring time. The pane is whatever the terminal leaves after "
+         "the 40-cell actions pane, so a fixed choice is wrong at one end or the other: one line wraps at "
+         "100 columns, two lines waste half the width at 160.",
+   fix="Measure instead. The table needs 119 columns; above that each host is one row — "
+       "<code>HOST · CPU · MEM CONSUMED · MEM ACTIVE · NET</code> under a header, which lets the "
+       "per-metric labels come off every row — and below it the same four metrics fold onto two lines. "
+       "<code>on_resize</code> redraws only when a resize actually crosses that threshold, because "
+       "rebuilding the page re-reads performance counters.",
+   why="A header pays for itself twice: it names the columns and it removes thirteen cells of repeated "
+       "labels per host, which is most of what made the single row fit. Host names also lose their domain "
+       "— identical on every row in a cluster, so it was spending fourteen cells on nothing to compare. "
+       "Verified by rendering the real cluster at 100, 119, 120 and 145 columns, and by driving a live "
+       "resize through all three transitions.",
+   tag="design"),
+
+ dict(n=48, area="Textual", title="The first <kbd>q</kbd> on the dashboard opened a black screen",
+   symptom="Pressing <kbd>q</kbd> at the top level did not quit. The terminal went black and stayed there; "
+           "a second <kbd>q</kbd> exited, which read as the app being slow.",
+   cause="<code>q</code> pops a screen when there is one to go back to and exits otherwise, and the test "
+         "for &ldquo;otherwise&rdquo; was <code>len(screen_stack) &gt; 1</code>. But Textual always keeps "
+         "its own default screen at the bottom of the stack, so this app's root view sits at depth "
+         "<strong>2</strong>, not 1. The first press popped the root view onto that blank default screen — "
+         "which is the black terminal — and only the second press saw depth 1 and exited.",
+   fix="Compare against depth 2, with the reason written down next to it. Two tests: <kbd>q</kbd> on the "
+       "root view leaves the app not running, and <kbd>q</kbd> on a pushed detail page returns to the root "
+       "instead of quitting.",
+   why="It looked like slowness and was actually an off-by-one against a framework detail — the sort of "
+       "thing that stays misdiagnosed because the symptom (&ldquo;it is slow&rdquo;) points somewhere "
+       "else entirely. Exit was separately measured at 0.78 s with no worker threads left alive, "
+       "including from the pane that holds a blocking <code>WaitForUpdatesEx</code> — so there was never "
+       "anything slow to fix.",
+   tag="off-by-one"),
+
+ dict(n=49, area="Density", title="A datastore page is a list of VMs, not a list of disks",
+   symptom="On the lab datastore one VM has seventeen disks, so its per-disk lines pushed every other VM "
+           "off the screen. The page is meant to answer <em>which VMs live here</em>.",
+   cause="The disks were always expanded. That is the right level of detail for one VM and the wrong one "
+         "for a datastore holding thirty.",
+   fix="Collapsed by default to one row per VM, with <kbd>e</kbd> to expand. The collapsed row still "
+       "answers the datastore's question — <code>3 disks · 112 GB here</code>, or "
+       "<code>2 of 5 disks · 300 GB here</code> when a VM straddles datastores. Disk reads are cached per "
+       "screen so toggling does not re-read every VM's hardware.",
+   why="Saying <em>all disks (17)</em> and <em>17 here</em> is the same fact twice, so only a straddling "
+       "VM — the case actually worth noticing — gets the longer form. The key is handled in "
+       "<code>on_key</code> rather than as a screen binding, because <kbd>e</kbd> is an action key on "
+       "other object types and a binding would have to out-guess that; a datastore has no actions.",
+   tag="ux"),
+
+ dict(n=50, area="Monitoring", title="Two VM counters that quietly report nothing",
+   symptom="The new per-VM dashboard showed <code>disk 0.00 MB/s</code> for every VM, and network traffic "
+           "that was plainly flowing read as <code>0.00 MB/s</code> too.",
+   cause="Two separate mistakes. <code>disk.usage.average</code> is not a counter a VM publishes at all — "
+         "querying <code>QueryAvailablePerfMetric</code> on a real VM lists "
+         "<code>virtualDisk.read.average</code> and <code>virtualDisk.write.average</code> instead. And "
+         "the throughput was formatted in MB/s, so a guest doing 6 KB/s rendered as 0.00.",
+   fix="Ask for the counters a VM actually has — read and write separately, plus "
+       "<code>disk.maxTotalLatency</code>, which is the number that says whether the storage is coping — "
+       "and pick the unit from the value.",
+   why="A row that is permanently zero is worse than no row: it reads as a measurement, not as a gap. "
+       "Both were caught by querying the live vCenter for what it would actually answer rather than "
+       "trusting that a counter named <code>disk.usage</code> means the same thing on every entity.",
+   tag="caught-by-test"),
+
+ dict(n=51, area="Design", title="Always-on red stops meaning anything",
+   symptom="Every long-running VM showed <strong>mem consumed 100%</strong> in red.",
+   cause="Consumed memory went onto the shared usage gradient, where red means <em>closer to full is "
+         "worse</em>. At VM level the denominator is the guest's own configured memory, which it is "
+         "entitled to use all of — so 100% is the ordinary steady state, not a warning.",
+   fix="CPU, active memory and storage keep the gradient. A VM's consumed memory gets a flat cyan bar and "
+       "reads <code>24.1 / 24.0 GB on the host</code>. Ballooned and swapped memory appear as their own "
+       "row, and only when non-zero — those are the actual pressure signals.",
+   why="The same argument as the task progress bar in issue&nbsp;41: two things can both be percentages "
+       "and still not mean the same thing. The cluster page keeps the gradient on consumed memory, where "
+       "the denominator is finite host memory and filling it genuinely is worse.",
+   tag="design"),
+
+ dict(n=52, area="Layout", title="A second address landed in the label column",
+   symptom="A VM with two addresses rendered the second one flush left, under the label rather than under "
+           "the first address.",
+   cause="Extra addresses were emitted with a blank label, and a blank label means something specific to "
+         "the renderer: <em>full width, this row does its own alignment</em>. The topology diagram and the "
+         "attached-VM lists depend on that, so the renderer was right and the caller was wrong.",
+   fix="A named sentinel, <code>CONTINUED</code> — a label of one space. It is truthy, so it pads to the "
+       "label column and prints nothing, which is exactly what a continued value wants. No renderer change, "
+       "so nothing that relied on the blank-label rule moved.",
+   why="The tempting fix was to make the renderer align blank labels by default, which would have silently "
+       "shifted the topology diagram, the alarm lines and both attached-VM lists sixteen cells right and "
+       "wrapped them. Two different intentions were sharing one representation; the fix was to name the "
+       "second one.",
+   tag="ux"),
+
+ dict(n=53, area="UX", title="Values you can see but not take",
+   symptom="Addresses, MACs and hostnames were on screen and had to be retyped into an SSH command or a "
+           "ticket by hand.",
+   cause="Only the inventory path and the moref were copyable, which are the two values a script already "
+         "has and a human rarely wants.",
+   fix="<kbd>Ctrl+Y</kbd> opens a copy list built per object type: for a VM its IP, hostname, every guest "
+       "address and NIC MAC, and its UUID; for a host every VMkernel address and MAC with the management "
+       "port marked, plus every physical NIC. One key per entry, ordered by what you actually reach for — "
+       "an address before a moref.",
+   why="Two guards worth stating: a blank value is never offered, because copying an empty string reports "
+       "success and puts nothing on the clipboard; and duplicates are collapsed, since a VM's primary IP "
+       "usually appears again in the per-NIC list. Values keep the colours they have elsewhere, so a MAC "
+       "still looks like a MAC in the chooser.",
+   tag="ux"),
+
+ dict(n=54, area="Parity", title="The Template Manager's footer was entirely fiction",
+   symptom="Opening the Template Manager worked; then no key did anything. <kbd>a</kbd> to add a template "
+           "— the thing the whole catalog workflow starts with — did nothing at all.",
+   cause="The screen bound exactly two keys, <kbd>r</kbd> and <kbd>escape</kbd>, while its footer "
+         "advertised six: add, edit, refresh-url, sync, force-sync, deploy. It had been built as a viewer "
+         "and never finished, and the footer described the intention rather than the code.",
+   fix="The catalog CRUD it was promising: add and edit through a form, delete behind a confirmation, "
+       "<kbd>R</kbd> to re-read the descriptor from the URL, <kbd>p</kbd> to pre-answer an OVF property, "
+       "and <kbd>S</kbd>/<kbd>F</kbd> to sync and force-sync with the resolved plan shown before anything "
+       "transfers. The descriptor-merge rule moved out of the CLI into <code>ovf.merge_into</code> so both "
+       "front ends keep answered values the same way.",
+   why="This is the <em>third</em> footer that promised a key nothing bound — the tree's arrow keys, then "
+       "both managers — so it is now a test: mount each screen, read the hints it renders, and fail if any "
+       "of them is not in that screen's bindings. A habit that failed three times is not a habit.",
+   tag="caught-by-test"),
+
+ dict(n=55, area="Textual", title="<kbd>q</kbd> in a manager quit the whole app",
+   symptom="Pressing <kbd>q</kbd> in the Connection or Template Manager exited zcli-vsphere instead of "
+           "going back to the dashboard.",
+   cause="Both managers are reached with <code>switch_screen</code>, so they <em>replace</em> the root "
+         "view rather than stacking on it — the app correctly saw a root screen and quit. They bound "
+         "<kbd>escape</kbd> but not <kbd>q</kbd>, so <kbd>q</kbd> fell through to the app.",
+   fix="Both now bind <code>escape,q</code> to their own leave action, which switches back to the "
+       "explorer — the same thing the alarm and task panes already did.",
+   why="Fixing issue 48 made <kbd>q</kbd> quit reliably from the root, which is exactly what exposed this: "
+       "the two screens that look like children are not children. Worth stating because the same trap "
+       "waits for any future screen reached by switching rather than pushing.",
+   tag="off-by-one"),
+
+ dict(n=56, area="Textual", title="A toggle that ate the form's Enter key",
+   symptom="In the new snapshot form, tabbing to an option and pressing <kbd>Enter</kbd> flipped the "
+           "option instead of creating the snapshot. Nothing errored; the form simply sat there.",
+   cause="<code>Toggle</code> bound <code>space,enter</code>. A focused widget's bindings win, so whenever "
+         "focus sat on a toggle the form's own submit was unreachable — and the environment form, which "
+         "has the TLS toggle, had the same defect.",
+   fix="<code>Toggle</code> binds <code>space</code> only. Enter belongs to the form.",
+   why="Caught by driving the real form rather than by reading it: the walkthrough pressed Enter, the "
+       "screenshot showed the form still open, and the toggle had quietly changed state instead. A widget "
+       "that claims a key its container needs is a bug the widget cannot see.",
+   tag="lifecycle"),
+
+ dict(n=57, area="Parity", title="Snapshots: a name, and nothing else",
+   symptom="The VM page could take a snapshot by name. It could not show the tree, revert, delete, delete "
+           "a subtree, or delete all — and neither option that changes what a snapshot <em>is</em>, "
+           "memory state and quiescing, had any way in.",
+   cause="One action wired to <code>snapshot_create</code> with a name prompt. Every other operation "
+         "already existed in <code>ops</code> and was exposed by the CLI, so this was a TUI gap rather "
+         "than missing capability.",
+   fix="<kbd>n</kbd> now opens a snapshot manager: the tree with the current snapshot marked and chain "
+       "depth called out, a create form carrying both options, and revert / delete / delete-with-children "
+       "/ delete-all on the selected node, each stating its consequence before it runs.",
+   why="Delete-with-children reports how many snapshots it will actually remove, because &ldquo;delete "
+       "this one&rdquo; and &ldquo;delete these six&rdquo; are different decisions and the tree is the "
+       "only place that distinction is visible.",
+   tag="ux"),
+
+ dict(n=58, area="Safety", title="Snapshots removed from the tool entirely",
+   symptom="While driving the new snapshot manager through a scripted UI walkthrough, the run deleted a "
+           "snapshot on the test vCenter that the operator had taken and I had not — and a later run "
+           "issued a guest reboot on the same VM.",
+   cause="My walkthrough pressed destructive keys (<kbd>d</kbd>, then <kbd>y</kbd> to confirm) against "
+         "whatever row the cursor happened to be on. The live test suite has a guard for exactly this — "
+         "everything it touches must be named <code>zclitest-*</code> — but that guard lives in the pytest "
+         "fixtures, and an ad-hoc script driving the UI runs outside all of it.",
+   fix="At the operator's instruction, snapshot support was removed from both surfaces: the TUI manager "
+       "and actions, the <code>snap</code> command group, and every mutating function in "
+       "<code>ops</code>. What remains is <code>snapshot_count</code>, used by <code>vm rm</code> to say "
+       "what a destroy is about to take with it.",
+   why="Two lessons, and the second is the uncomfortable one. A revert or a delete destroys state nothing "
+       "else recovers, so a single keystroke in a list is too small a gesture for it. And a safety rule "
+       "that only exists inside the test framework is not a safety rule — the scripts I write to "
+       "<em>look</em> at the UI reach the same API as the ones I write to test it.",
+   tag="incident"),
+
+ dict(n=59, area="UX", title="A console URL you cannot copy is not a console URL",
+   symptom="The console pane printed the full ~270-character link, which wrapped over three terminal "
+           "lines and could not be selected cleanly.",
+   cause="Showing the whole string was treated as showing the information. The middle of it is an opaque "
+         "one-shot ticket nobody reads.",
+   fix="Display the ends — which say <em>which vCenter</em> and <em>which VM</em> — with the character "
+       "count and a pointer to <kbd>^Y</kbd>, which copies it whole through the same chooser as every "
+       "other value. The chooser truncates its own display for the same reason.",
+   why="The clipboard is the only sane transport for a string like this, so the screen's job is to name "
+       "the link, not to reproduce it.",
+   tag="ux"),
+
+ dict(n=60, area="Hosts", title="SSH could be seen but not switched",
+   symptom="A host page showed its VMkernel services but offered no way to start SSH, and no way to make "
+           "it survive a reboot.",
+   cause="Never built. ESXi exposes it through <code>ServiceSystem</code>, which nothing in the tool "
+         "touched.",
+   fix="<code>host service list|start|stop|restart|enable|disable</code> on the CLI — mirroring "
+       "<code>govc host.service</code>, including its <code>TSM-SSH</code> key, with <code>ssh</code> and "
+       "<code>shell</code> accepted as aliases — and <kbd>s</kbd> on a host page for the same operations "
+       "over every service.",
+   why="Running and enabled are deliberately separate, because they answer different questions: "
+       "<em>is SSH up now</em> and <em>will it still be up after a reboot</em>. Starting the service "
+       "without touching its policy is the reason SSH quietly disappears after maintenance, so the screen "
+       "states both, in words. Verified against a real host through the whole cycle, and put back the way "
+       "it was found.",
+   tag="feature"),
+
+ dict(n=61, area="Sync", title="A field the object never had, invented inside a worker thread",
+   symptom="<code>sync failed: 'Progress' object has no attribute 'stage'</code> — the transfer died "
+           "immediately, at 0%.",
+   cause="The TUI's progress line reported <code>progress.stage</code>. <code>Progress</code> carries "
+         "<code>item</code>, <code>percent</code>, <code>sent</code>, <code>total</code>, "
+         "<code>rate</code> and <code>method</code>, and never had a <code>stage</code>. I wrote the "
+         "callback from memory of the CLI's bar rather than from the dataclass.",
+   fix="Use the fields that exist, and lift the formatting out of the closure into "
+       "<code>progress_line()</code> so a test can hold it against a real "
+       "<code>Progress</code>.",
+   why="The formatting lived inside a closure inside a worker thread, so a wrong attribute could only ever "
+       "surface as a failed transfer of a gigabyte. Anything that formats data pulled from another module "
+       "should be reachable without starting a thread. Verified afterwards with a real sync: 960 MB in "
+       "54 s, streaming, progress moving the whole way.",
+   tag="caught-by-test"),
+
+ dict(n=62, area="UX", title="Eight properties, eight dialogs",
+   symptom="Pre-answering an OVA's properties meant <kbd>p</kbd>, pick one from a list, type a value, "
+           "confirm — then repeat, seven more times. Adding a template also left the descriptor unread "
+           "behind an opt-in toggle, so the properties often were not there to answer at all.",
+   cause="Each property was modelled as its own decision. They are not: hostname, address, netmask, "
+         "gateway and DNS are a single decision typed in one sitting.",
+   fix="Adding a template now always reads the descriptor and goes straight to a sheet holding every "
+       "configurable property at once — Tab between fields, Enter saves the lot, an empty field means "
+       "<em>ask at deploy</em>, and the OVA's own default is the placeholder. Editing a template's URL "
+       "re-reads it and reopens the same sheet, because the recorded properties then describe the "
+       "previous OVA.",
+   why="Secrets are masked in the editor as well as the catalog sheet — the one screen you open to type a "
+       "password should not be the one that displays it.",
+   tag="ux"),
+
+ dict(n=63, area="Layout", title="Modals drifted to the top-left corner",
+   symptom="The newer dialogs — the copy chooser, the prompt, the template form — opened against the "
+           "top-left of the screen while the older ones were centred.",
+   cause="Centring had been written per class: <code>EnvFormScreen, ConfirmScreen { align: center middle }</code>. "
+         "Every modal added afterwards simply was not in that list.",
+   fix="One rule on <code>ModalScreen</code>, which covers every dialog including ones not written yet.",
+   why="Placed <em>before</em> the palette's own rule, not after: the command palette deliberately sits at "
+       "the top, where a search box belongs, and a blanket rule appended at the end silently dragged it to "
+       "the middle. Two snapshot tests caught that within seconds of the change.",
+   tag="ux"),
+
+ dict(n=64, area="Templates", title="Cleaning up an environment meant re-uploading a gigabyte",
+   symptom="Asked what <kbd>d</kbd> does in the Template Manager: it removes the <em>local</em> catalog "
+           "entry only. Nothing removed the synced copy from a vCenter — the only way to get rid of one "
+           "was to force-sync a fresh gigabyte over the top of the template you wanted gone.",
+   cause="Sync was built as one-way. Deleting the remote copy only ever existed as a side effect of "
+         "replacing it.",
+   fix="<code>template unsync NAME</code> and <kbd>u</kbd> in the manager: destroy the template on the "
+       "connected environment, keep the catalog entry, so <kbd>S</kbd> puts it back. The footer now says "
+       "<em>delete local</em> and <em>delete on env</em> rather than a bare <em>delete</em>.",
+   why="It carries the same linked-clone refusal as force-sync, and for the same reason: a linked clone's "
+       "disks live inside the template, so deleting it corrupts a running VM. That is not a confirmable "
+       "risk, so it is a refusal, not a warning — and a test asserts the guard runs before the destroy "
+       "rather than after it. Verified as a full round trip through the TUI: sync 960 MB in 48 s, unsync, "
+       "vCenter empty again, catalog intact.",
+   tag="feature"),
+
+ dict(n=65, area="Layout", title="A confirmation that read like a sentence and wrapped like one",
+   symptom="The sync confirmation ran the placement together with middots — <em>uploads 960 MB to "
+           "/Datacenter/vm/zcli-templates · NFS-01 · auto</em> — inside a fixed 60-cell box, so the one "
+           "line that mattered wrapped and the dialog wasted the space around it.",
+   cause="Every confirmation took a single free-text consequence, so facts that are really key/value "
+         "pairs had to be flattened into prose before they could be shown.",
+   fix="The action moved into the border title, and confirmations gained optional <code>details</code> "
+       "rendered as an aligned column. Sync now lists upload size, folder (marked when it will be "
+       "created), datastore and transfer method, one per row, and keeps the orange warning line for the "
+       "only part that destroys anything — replacing an existing template. The box sizes to its content "
+       "between 60 and 76 cells.",
+   why="Four short aligned rows are checked at a glance; the same four facts joined by middots have to be "
+       "read. Every other confirmation in the app got the tighter frame for free, and the ones with no "
+       "details simply do not draw the block.",
+   tag="ux"),
+
+ dict(n=66, area="Sync", title="A transfer that owned the screen it was started from",
+   symptom="Sync reported percentage, bytes and speed as text in a one-line status bar, blocked the "
+           "Template Manager for the minute it ran, and could only ever describe one template.",
+   cause="The worker belonged to the screen and wrote into its result line. That makes two things "
+         "impossible at once: a second concurrent sync, and walking away.",
+   fix="Transfers are app-level workers writing into a job registry the app owns; the catalog row shows "
+       "the bar. Several templates sync at once, each on its own row, and leaving the manager no longer "
+       "cancels anything.",
+   why="The ownership detail is the whole point: a Textual worker is cancelled when the widget that owns "
+       "it unmounts, and cancelling mid-lease leaves a half-imported VM and a stranded NFC lease on the "
+       "vCenter. Verified by starting a sync, leaving for the explorer, and coming back to a finished "
+       "template. The row repaint updates one keyed column rather than reloading — a full reload twice a "
+       "second would re-read the encrypted config and the inventory to move a bar.",
+   tag="design"),
+
+ dict(n=67, area="Layout", title="A percentage that was never meant to be a float",
+   symptom="The new per-row bar read <code>███░░░░░░░ 27.808992192</code>.",
+   cause="<code>progress_bar</code> was written for the task pane, where vCenter reports progress as an "
+         "integer, so it padded with <code>{percent:&gt;3}</code> instead of formatting. A transfer "
+         "computes its own percentage and hands over a float.",
+   why="The type hint said <code>int</code> and every existing caller honoured it, so the bug arrived "
+       "with the first caller that read the signature as a suggestion. Formatting rather than padding is "
+       "correct for both, and a test now pins the fractional case.",
+   fix="<code>{percent:&gt;3.0f}</code>, and the signature says <code>float</code>.",
+   tag="caught-by-test"),
+
+ dict(n=68, area="Clusters", title="Sorted by luck, and missing the other half of the question",
+   symptom="Asked for hosts sorted by name under a cluster, then the VMs by name. The explorer tree "
+           "already did both; the cluster <em>page</em> did neither on purpose — its host table happened "
+           "to come back in name order, and it listed no VMs at all.",
+   cause="The host list was whatever order the property collector returned. It looked sorted on a "
+         "three-host lab, which is exactly how an unspecified order survives review. And the page answered "
+         "\"how loaded is each host\" without ever answering \"what is in here\".",
+   fix="Sort the hosts explicitly, and add a <code>VIRTUAL MACHINES</code> section: every VM in the "
+       "cluster by name, with its address, size and the host it is running on.",
+   why="Sorted by name rather than grouped by host, because you arrive at a cluster knowing a VM name far "
+       "more often than knowing which host it landed on — and the per-host table above already answers the "
+       "grouped question. A list whose order is undefined is worse than an unsorted one: it can reorder "
+       "between refreshes while being read.",
+   tag="ux"),
+
+ dict(n=69, area="Layout", title="A 160 MB VM that read as 0 GB",
+   symptom="The new cluster VM list showed the two vCLS agents as <code>0 GB</code>.",
+   cause="Memory was formatted in gigabytes unconditionally, and a vCLS agent has 160 MB.",
+   fix="Anything under a gigabyte keeps its own unit.",
+   why="Zero is a measurement, not a rounding: it reads as missing data on the one row where the operator "
+       "is least likely to know the real figure offhand.",
+   tag="ux"),
+
+ dict(n=70, area="Explorer", title="A VM does not live on a host",
+   symptom="Under a cluster the tree nested every VM beneath the host running it, so finding a VM meant "
+           "opening three hosts and reading three lists.",
+   cause="The lens mapped a VM's parent to <code>runtime.host</code>, which is where it happens to be "
+         "executing.",
+   fix="Under a cluster: hosts, then resource pools, then vApps, then every VM in the cluster, each group "
+       "by name. Hosts have no children in this lens at all.",
+   why="DRS moves a VM between hosts; the cluster does not move. Making the transient fact the "
+       "<em>position in a tree</em> means the tree reshuffles under you for reasons that have nothing to "
+       "do with what you are looking for — and which host it is on is better as a column, which the "
+       "cluster page now has. The group order comes from the hierarchy table itself rather than a second "
+       "rule beside it, so changing the shape changes the order with it.",
+   tag="ux"),
+
+ dict(n=71, area="Layout", title="<code>\"VAPPS\".title()</code> is <code>Vapps</code>",
+   symptom="The vApps view was headed <em>Vapps</em>.",
+   cause="Pane headings were derived by title-casing the palette's uppercase plural. That is right for "
+         "every type whose name is a word, and wrong for the one that is a product name.",
+   fix="An optional <code>heading</code> on the type descriptor, used when present. Only vApps needs one; "
+       "everything else still gets title case for free.",
+   why="Small, but it is the kind of thing that makes a tool look like it was generated rather than "
+       "written — and the descriptor is the one place a fix like this reaches all six surfaces.",
+   tag="ux"),
+
+ dict(n=72, area="Explorer", title="vCLS agents crowding out the machines you deployed",
+   symptom="Every cluster carries two or three vCLS VMs. In a six-VM lab they are a third of the tree; on "
+           "a real cluster they sit in the middle of the alphabet between things you care about.",
+   cause="They are ordinary VirtualMachine objects, so nothing distinguished them.",
+   fix="<code>config.managedBy</code>, added to the property set: a vCLS VM reports "
+       "<code>(\"VirtualCenter\", \"vcls-entity\")</code> and EAM appliances report their own extension. "
+       "Anything with an owner is infrastructure and is hidden in Hosts &amp; Clusters — and only there, "
+       "so VMs &amp; Folders still shows everything and they stay reachable.",
+   why="The tempting shortcut was matching a <code>vCLS-</code> name prefix. That breaks on a renamed "
+       "agent and, worse, hides a workload VM that happens to be named that way. The supported signal was "
+       "one property away, and confirmed against the real vCenter before being used. The cluster page says "
+       "<em>2 agent VMs hidden</em> rather than quietly reporting a smaller number than vCenter does.",
+   tag="design"),
+
+ dict(n=73, area="Explorer", title="Everything under a cluster looked equally important",
+   symptom="Hosts, resource pools, vApps and VMs sat in one flat list under the cluster, with nothing to "
+           "say the hosts are the machines and the rest runs on them.",
+   fix="Everything under a cluster is indented one step, and everything that is not a host takes a second. "
+       "A drawn rule was tried first and removed: with the indent doing the work it was a second signal "
+       "for the same thing.",
+   cause="A tree conveys rank through nesting, and these genuinely are siblings — nesting the VMs under a "
+         "host would restore the very lie removed in issue 70.",
+   why="Textual indents only by nesting, so the indent lives in the label instead. That keeps the tree "
+       "structurally honest — a VM's parent is still the cluster — while showing the relationship the "
+       "operator actually has in mind. The first attempt still read wrong: a cluster's row opens with an "
+       "expand arrow, which fills exactly the two cells its children are indented by, so the hosts' text "
+       "landed level with the cluster's and looked like its siblings. Nesting you can only see by counting "
+       "arrows is not nesting.",
+   tag="ux"),
+
+ dict(n=74, area="Explorer", title="The cluster and its root pool are the same object",
+   symptom="Every cluster showed a resource pool called <em>Resources</em> beneath it. Asked whether that "
+           "was the default pool: it is — <code>Ctrl+Y</code> gives <code>resgroup-10</code>, and the "
+           "cluster's own <code>resourcePool</code> is <code>resgroup-10</code>.",
+   cause="Root pools are ordinary <code>ResourcePool</code> objects, so the tree showed them like any "
+         "other. vCenter's own inventory hides them, which is why they look wrong here.",
+   fix="Hidden when the pool's parent is the compute resource rather than another pool. A pool somebody "
+       "created is parented by a pool, so it still appears — including one named <em>Resources</em>, "
+       "which a name match would have swallowed.",
+   why="Hidden in the tree only. Filtering it out of the inventory rows would have broken "
+       "<code>sync</code> and <code>deploy</code>: the root pool is a legitimate placement target and is "
+       "the one they auto-select on a cluster with no other pools. Checked by dry-running a sync plan "
+       "afterwards, which still resolves <em>pool Resources</em> — the kind of coupling that only shows up "
+       "if you look for it.",
+   tag="design"),
+
+ dict(n=75, area="Templates", title="A checkbox column that nothing could tick",
+   symptom="The catalog drew a <code>[ ]</code> gutter on every row, so it plainly offered multi-select — "
+           "and no key ticked it. Syncing four templates meant four trips through the same dialog.",
+   cause="The gutter was rendered as static text when the screen was a viewer, and stayed that way once it "
+         "gained actions. The same defect as the footer that advertised six unbound keys: the interface "
+         "promising something the code never did.",
+   fix="<kbd>Space</kbd> ticks and advances, <kbd>A</kbd> selects all or clears when all are already "
+       "selected. <kbd>S</kbd> and <kbd>F</kbd> apply to the selection, or to the row under the cursor when "
+       "nothing is selected, so the single-template case still needs no selecting. One confirmation covers "
+       "the batch and <em>names</em> every template in it — &ldquo;3 templates&rdquo; is not something you "
+       "can check.",
+   why="Selection is keyed by template name rather than row index. The table is rebuilt on every tick while "
+       "a transfer runs, so an index-based selection would drift under the very operation it was chosen "
+       "for. Each template still gets its own background job and its own bar, which is what made the batch "
+       "worth having: they run together and you can walk away from all of them.",
+   tag="ux"),
+
+ dict(n=76, area="Textual", title="A test that proved the key was bound, not that it worked",
+   symptom="Left-arrow on a host or a VM crashed the app: "
+           "<code>AttributeError: 'ObjectTree' object has no attribute 'get_node_line'</code>.",
+   cause="<code>action_collapse_or_ascend</code> moved the cursor with "
+         "<code>self.cursor_line = self.get_node_line(node.parent)</code>. Textual has no such method — the "
+         "API is <code>move_cursor(node)</code>. The branch only runs on a node that cannot collapse, "
+         "which is every leaf, so it fired the moment anyone pressed left on a VM.",
+   fix="<code>self.move_cursor(node.parent)</code>. A node's line index is meaningless while its branch is "
+       "collapsed anyway.",
+   why="Issue 16 added these bindings because the footer advertised arrow keys that did nothing, and the "
+       "test written then asserted the bindings <em>existed</em>. They did. The handler behind one of them "
+       "had never been executed by anything. The replacement drives the tree with a pilot — right, left, "
+       "up, down and space across branches and leaves — and it was checked the honest way: reintroduce the "
+       "bug, watch the test fail with the reported error, restore the fix, watch it pass.",
+   tag="caught-by-test"),
+
+ dict(n=77, area="Design", title="Type tags became icons, without stranding anyone",
+   symptom="Every row in the explorer carried a three-letter tag — <code>vm</code>, <code>h</code>, "
+           "<code>cl</code> — which is four cells of text doing a job an icon does better.",
+   fix="A Nerd Font glyph per object type, with the tags kept as a fallback on "
+       "<kbd>F10</kbd> → <em>Settings</em>. Both forms are exactly four cells wide, so the tree does not "
+       "reflow when the setting changes.",
+   cause="The tags were written before there was any notion of what a type <em>looks</em> like; the "
+         "descriptor had a label and a plural and nothing visual.",
+   why="The glyphs come from the Font Awesome block, U+F000–U+F2FF, and a test enforces that range. It is "
+       "the one part of Nerd Fonts that has survived every release since v1 — the Material Design icons "
+       "most people reach for first were renumbered wholesale between v2 and v3, so a glyph chosen from "
+       "there is a box for anyone on the other side of that split. The fallback is coloured rather than "
+       "plain, so type is still conveyed when the font cannot help, and the snapshot suite renders the "
+       "explorer both ways: a fallback nobody looks at is a fallback that rots.",
+   tag="design"),
+
+ dict(n=78, area="Config", title="Settings that save themselves",
+   symptom="Two behaviours were hard-coded that a reasonable person could want either way: Nerd Font icons, "
+           "and hiding vCLS agents in Hosts &amp; Clusters.",
+   fix="<kbd>F10</kbd> opens a settings screen. Toggles write straight through to the same encrypted store "
+       "as environments and templates, and the screen previews the icon row as you switch it.",
+   cause="Both started as decisions made in code because there was only one screen that cared.",
+   why="No OK button: a settings screen with one is a settings screen you can lose changes in. The app "
+       "reads the settings once at start and screens ask the app, rather than decrypting the config on "
+       "every repaint — the same rule the inventory cache follows.",
+   tag="feature"),
+
+ dict(n=79, area="Layout", title="Children lined up with their own parents",
+   symptom="Inside a folder, its contents sat at the same indent as the folder — and expandable rows sat "
+           "two cells right of leaf rows at the same depth, so siblings did not line up either.",
+   cause="Textual draws the expand arrow <em>inside</em> the row. A branch's label therefore starts two "
+         "cells further right than a leaf's at the same depth, and since the depth indent is also two, a "
+         "child's label landed exactly where its parent's did.",
+   fix="Pad the leaves by two, rather than indenting the children. One change fixes both symptoms: every "
+       "row at a depth starts in the same column, and every child sits two cells right of its parent.",
+   why="The cluster branch had been patched for this specifically — hosts pushed out one step — which "
+       "treated a general defect as a local one and left every other branch wrong. The general rule "
+       "replaced that patch, and the cluster keeps only the extra step that means <em>runs on these</em>.",
+   tag="ux"),
+
+ dict(n=80, area="Design", title="Icons in one view are a decoration; icons in every view are a language",
+   symptom="Type icons landed in the explorer tree only. Everywhere else — flat lists, the search palette, "
+           "object pages — a type was still named in words or not at all.",
+   fix="The same marker on every surface: tree rows, list pane titles, palette group headers and rows, and "
+       "the object page title. The palette earns it most, being the one place several types share a list.",
+   cause="The tree was where the tags had lived, so it was where the icons replaced them.",
+   why="Both forms stay four cells wide and both honour the <kbd>F10</kbd> setting, so the whole app "
+       "switches together — a surface that ignored the setting would be worse than one that never had "
+       "icons. The snapshot suite renders the explorer in both modes for that reason.",
+   tag="design"),
+
+ dict(n=81, area="Inventory", title="Four ways to lose objects that are plainly there",
+   symptom="Against a production vCenter with a real folder structure: storage showed three bare "
+           "datastores instead of four folders and a datastore cluster, networks showed a flat list "
+           "instead of folders with switches inside, vApps were absent from Hosts&nbsp;&amp;&nbsp;Clusters "
+           "entirely, and the vApps that did show in VMs&nbsp;&amp;&nbsp;Folders were empty. Easy to "
+           "mistake for the account's permissions; it was all ours.",
+   cause="Four separate bugs the lab could not expose, because the lab has no folders, no datastore "
+         "cluster and no vApps. <strong>(1)</strong> The hierarchy table had no folder→folder edge, so a "
+         "nested folder was invisible. <strong>(2)</strong> <code>vim.StoragePod</code> had no type at "
+         "all. <strong>(3)</strong> vApps hang off a cluster's root pool — which had just been hidden — "
+         "and hiding a node orphaned its children. <strong>(4)</strong> A vApp's VMs sit at a folder path, "
+         "so no path-based rule could ever place them inside it.",
+   fix="A <code>pod</code> type; folder→folder in every lens; hidden nodes re-parent their children; and "
+       "vApp membership read from the vApp's own <code>vm</code> list. Distributed portgroups also moved "
+       "under their switch, which the path cannot express because a DVPG shares its folder with the switch.",
+   why="Two of these only appeared once the others were fixed, which is the useful part. Hiding the root "
+       "pool was correct on the lab and quietly deleted nine vApps here. And the re-parenting was "
+       "<em>order-dependent</em>: rows arrive sorted by name, so <em>Admin Storages</em> was parented "
+       "before <em>datastore</em> had even been seen and marked hidden — exactly one folder vanished, "
+       "which reads like an RBAC problem rather than a bug. Building the hidden set in its own pass is the "
+       "whole fix, and the test says why.",
+   tag="caught-in-production"),
+
+ dict(n=82, area="Inventory", title="A subclass is not a separate view",
+   symptom="Once datastore clusters were drawn, <em>DatastoreCluster-SSD</em> appeared twice under the "
+           "same folder — once as a cluster and once as a folder — each with the same four datastores.",
+   cause="<code>vim.StoragePod</code> subclasses <code>vim.Folder</code>, so the folder view hands it back "
+         "too.",
+   fix="Filter it out of the folder rows, exactly as vApps are already filtered out of resource pools.",
+   why="The identical trap had already been hit and solved once, for <code>VirtualApp</code> and "
+       "<code>ResourcePool</code>, and the comment explaining it was three lines above the new bug. "
+       "vSphere has several of these pairs; a view on a base type always returns the subclasses.",
+   tag="vsphere"),
+
+ dict(n=83, area="Performance", title="Two seconds of frozen UI, one round trip at a time",
+   symptom="Opening the vSAN datastore hung the TUI for a couple of seconds with no indication anything "
+           "was happening.",
+   cause="The page asked each VM for its hardware separately. Measured on the production vCenter: "
+         "<strong>38 ms per VM</strong> — trivial once, and 2.0 s across the 52 VMs on that datastore. "
+         "Exactly the rule this project was built around, broken in the one place it was easiest to miss: "
+         "a loop over rows that already looked like data.",
+   fix="A scoped collector — <code>collect_for(objects, props)</code> — that reads those specific objects "
+       "in one call: <strong>0.10 s</strong> for the same 52 VMs. The container-view collector answers "
+       "&ldquo;every VM in the vCenter&rdquo;; a detail page needs &ldquo;these fifty-two&rdquo;.",
+   why="The page is also built off the UI thread now and says <em>reading vsanDatastore …</em> while it "
+       "does. Both were needed: fast is not the same as responsive, and any page can be slow on a big "
+       "enough vCenter. Numbers came from measuring before touching anything — the guess would have been "
+       "the disk enumeration, which was innocent.",
+   tag="performance"),
+
+ dict(n=84, area="Detail pages", title="Pages that listed objects but could not open them",
+   symptom="A vApp page named its VMs; a datastore page named the VMs stored on it; neither could take you "
+           "to one. The datastore-cluster page showed nothing at all.",
+   cause="A detail pane is a rendered block of text, not a widget tree, so its rows cannot be selected. "
+         "And <code>pod</code> had a type but no page behind it.",
+   fix="<kbd>v</kbd> offers whatever the page lists as a chooser — one key per entry, the same pattern as "
+       "<kbd>Ctrl+Y</kbd> — and opens it. Datastore clusters gained a real page: capacity, Storage DRS "
+       "settings decoded, and each member datastore with its own usage bar.",
+   why="Rebuilding every page as a table would have been the obvious alternative and a much larger change "
+       "for the same result. <kbd>←</kbd> now goes back everywhere too, alongside <kbd>esc</kbd> and "
+       "<kbd>q</kbd>: it is what the arrow already meant in the tree.",
+   tag="ux"),
+
+ dict(n=85, area="Detail pages", title="Facts that were counted but not named",
+   symptom="A datastore said <em>hosts: 4</em> and stopped there. The vSAN datastore showed no vSAN "
+           "settings at all. A portgroup ran the network name straight into the connection state — "
+           "<code>Segment-Lab-Lab-Admindisconnected</code> — and shouted <em>← this network</em> on every "
+           "row.",
+   fix="Hosts are listed by name with their mount state. vSAN reports architecture (ESA or OSA), "
+       "auto-claim, checksum and per-host disk groups. Portgroup columns are measured from the data, and "
+       "the marker is gone — dimming the other NICs already says which one matters.",
+   cause="Each was written when the lab had one host, no vSAN and short names, where a count and a "
+         "fixed-width column both look fine.",
+   why="Deduplication and compression are named as <em>unavailable</em> rather than omitted or invented: "
+       "they are only reported by the vSAN Management API, a separate endpoint this tool does not speak. "
+       "Also fixed here: hostnames were shortened by splitting on the first dot, which turned "
+       "<code>10.0.0.50</code> into <code>172</code> on a vCenter whose hosts are addresses.",
+   tag="ux"),
+
+ dict(n=86, area="Explorer", title="Nine open vApps buried the cluster",
+   symptom="On a vCenter running nine vApps, opening Hosts &amp; Clusters showed forty-odd member VMs "
+           "before the first ordinary VM in the cluster.",
+   fix="vApps start collapsed in that lens only.",
+   cause="Every branch was expanded on build, which is right for hosts and pools and wrong for a container "
+         "holding five VMs you did not ask about.",
+   why="They stay expanded in VMs &amp; Folders, where containers <em>are</em> the organising principle. "
+       "The lab has one vApp with two VMs, so this only became visible on a real environment — the same "
+       "reason the folder and datastore-cluster gaps went unnoticed.",
+   tag="ux"),
+
+ dict(n=87, area="Storage", title="A percentage that was red for doing nothing wrong",
+   symptom="A 50 GB VM with one thick disk reported "
+           "<code>storage █████████░ 96%  102 / 106 GB provisioned</code>. Most VMs looked alarming; "
+           "inside the guest the root filesystem was 12% full.",
+   cause="The bar was <code>committed / (committed + uncommitted)</code>. That is not usage — it is how "
+         "much of a VM's <em>possible</em> allocation is already allocated, which for any "
+         "thick-provisioned VM is ~100% by definition. Worse, on vSAN the committed side includes every "
+         "replica the storage policy requires, so a 50 GB disk legitimately consumes 102 GB and the "
+         "arithmetic quietly compared two different things.",
+   fix="Report the three quantities separately and name them: <em>provisioned</em> (what the guest sees), "
+       "<em>on datastore</em> with the multiplier spelled out, and <em>thin headroom</em>. The only bar "
+       "left is guest filesystem usage from VMware Tools, which is the one percentage that is real.",
+   why="For zBox-136 the page now reads <code>50.0 GB</code> configured, <code>102.4 GB</code> on "
+       "datastore, <code>2.05× — vSAN Default Storage Policy keeps 2 copies</code>, and "
+       "<code>/ 17% · 7.0 GB used of 40.9 GB</code>. Every number is still there; each one now says what "
+       "it is. A ratio of two quantities that measure different things is not a metric, however "
+       "confidently it renders.",
+   tag="design"),
+
+ dict(n=88, area="Storage", title="Storage policy lives on a different endpoint entirely",
+   symptom="Nothing in the tool could say why a 50 GB disk consumed 102 GB, because it could not see the "
+           "policy that decided it.",
+   cause="SPBM is not part of the vSphere API surface the rest of the tool speaks — it answers on "
+         "<code>/pbm/sdk</code>, with its own service instance.",
+   fix="A lazily-established PBM connection, cached per session, reporting the policy name and its rules: "
+       "<code>vSAN Default Storage Policy · FTT=1 · 2 copies</code>. Absent SPBM is never an error — "
+       "plenty of accounts cannot reach it — and both the CLI and the TUI show it.",
+   why="Two bugs of my own on the way, both invisible: the cache published a <code>None</code> sentinel "
+       "<em>before</em> the handshake finished, so a concurrent reader saw failure; and pyVmomi's request "
+       "context is <strong>thread-local</strong>, so a stub armed during the handshake failed once the "
+       "page moved to a worker thread. Both surfaced as the policy row silently not being there — the "
+       "failure mode that looks exactly like a permissions problem.",
+   tag="vsphere"),
+
+ dict(n=89, area="Testing", title="The test stubbed out the very method that went missing",
+   symptom="<kbd>e</kbd> on a datastore: <code>cannot read this object: 'DetailScreen' object has no "
+           "attribute '_disk_line'</code>.",
+   cause="The method was lost while the storage code was being reworked. It is reachable only by pressing "
+         "a key on one page — and the test covering exactly that path did "
+         "<code>screen._disk_line = lambda …</code>, so it exercised a fake and passed while the real one "
+         "did not exist.",
+   fix="Restore the method; stop stubbing it. The test now fakes only the <em>data source</em> and renders "
+       "through every real code path, asserting the disk sizes and datastore names come out. Verified the "
+       "honest way: delete the method again, watch the test fail, put it back.",
+   why="This is the third variation of the same mistake — a binding test that checked keys were bound "
+       "rather than that they worked (issue 76), a footer test that trusted the footer (issue 54), and now "
+       "a rendering test that mocked the renderer. So it also got a structural guard: a test that parses "
+       "every screen class and checks each <code>self.foo(...)</code> call resolves. That catches the whole "
+       "family — code reachable only by pressing something — rather than this one instance.",
+   tag="caught-by-test"),
+
+ dict(n=90, area="Refactoring", title="A blind replace put the same methods in two classes",
+   symptom="The new guard immediately failed on code that had never been run: "
+           "<code>ConsoleScreen._children()</code>, <code>ConsoleScreen._cluster_vms_rows()</code>, "
+           "<code>ConsoleScreen._say()</code>.",
+   cause="The child-picker methods were inserted by matching <code>def action_copy_menu</code> — which "
+         "two classes define. Python's <code>str.replace</code> replaces every occurrence, so "
+         "<code>ConsoleScreen</code> silently gained a copy that calls three methods it does not have.",
+   fix="Removed from <code>ConsoleScreen</code> by parsing the file and deleting those exact function "
+       "nodes — after a regex attempt duplicated two whole classes and had to be thrown away.",
+   why="Dead code that would crash if it were ever reachable, and nothing would have found it: no key "
+       "opens it, no test touches it. Written down because the guard earned its place within a minute of "
+       "existing, on a bug nobody had reported.",
+   tag="caught-by-test"),
+
+ dict(n=91, area="UX", title="A spinner that did not spin",
+   symptom="Slow panes showed <code>⠿ reading vsanDatastore …</code> — one frame of a braille spinner, "
+           "printed once and never advanced. A frozen spinner is worse than none: it says the thing that "
+           "is supposed to indicate life has itself stopped.",
+   cause="The glyph was a character in a string. Nothing was animating it, because nothing was redrawing "
+         "it.",
+   fix="Textual's <code>Widget.loading</code> reactive, pointed at a Rich "
+       "<code>Spinner</code> through <code>App.get_loading_widget()</code> — one override, every loading "
+       "pane in the app: object pages, the alarm pane, the first read of the task pane, host services.",
+   why="Checked before writing any: Textual ships 42 widgets, exactly two of them loading-related "
+       "(<code>LoadingIndicator</code>, <code>ProgressBar</code>), and <code>LoadingIndicator</code> does "
+       "not use Rich's spinner — it draws five dots and animates their <em>colour</em> through a gradient. "
+       "That is invisible without colour and unverifiable in a text snapshot: ten frames of it produced one "
+       "distinct line. Rich's spinner advances a <em>character</em>, so it reads as motion anywhere and a "
+       "test can prove it — twelve screenshots during a real load capture seven distinct braille frames. "
+       "The widget is twelve lines and follows Textual's own documented pattern for animating a Rich "
+       "renderable: a <code>Static</code> returning it from <code>render()</code> plus "
+       "<code>auto_refresh</code>.",
+   tag="ux"),
+
+ dict(n=92, area="CLI", title="The CLI waited in silence too",
+   symptom="Reading an OVF descriptor, resolving placement before a sync, and every power or reconfigure "
+           "operation blocked with no output at all. The transfer had a progress bar; everything leading "
+           "up to it had nothing.",
+   cause="A progress bar needs a total to divide by. These waits have none, so they got nothing instead.",
+   fix="<code>render.working()</code> — <code>rich.console.status</code> driving the same "
+       "<code>rich.spinner.Spinner</code> the TUI shows in its loading panes, so one animation means one "
+       "idea on both surfaces. Applied to descriptor reads, sync planning, and — through the single "
+       "function they all funnel through — every bulk operation, so a verb added later cannot "
+       "accidentally wait in silence.",
+   why="Silent under <code>--json</code> and <code>--quiet</code>: a status line writes to stdout and "
+       "would land in the middle of a payload someone is piping into jq. Transfers keep their bar, because "
+       "a bar is strictly better when there is something to count. Verified in a real terminal rather than "
+       "captured output — the live region is erased on completion, so a pipe shows nothing; under "
+       "<code>script</code> the log carries six distinct braille frames.",
+   tag="ux"),
+
+ dict(n=93, area="Docs", title="Screenshots that rendered the icons as boxes",
+   symptom="Every SVG in the published artifacts showed the object-type glyphs as empty rectangles.",
+   cause="Textual writes <code>font-family: Fira Code, monospace</code> into every SVG it exports. Fira "
+         "Code has no Nerd Font glyphs, so the icons fell back to whatever the reader happened to have — "
+         "which for almost everyone is nothing.",
+   fix="Subset a patched font to the 157 glyphs these screenshots actually use and embed it as a data URI, "
+       "then repoint the exports at it. 2.2 MB of font becomes 8 KB of base64 that travels with the page.",
+   why="A CDN was not an option — the artifact CSP blocks external font requests — and requiring readers to "
+       "install a font to read documentation is not a fix. Checking it on the machine that authored it "
+       "would have proved nothing, which is exactly the trap: the font was already installed there.",
+   tag="ux"),
+
+ dict(n=94, area="Docs", title="A fixture too small to show the product",
+   symptom="Documentation screenshots came from a seven-VM lab with no folders, no datastore cluster and "
+           "one vApp — so the features found on a real vCenter had nothing to appear in.",
+   cause="The fixture grew as the first screens needed it and was never revisited once the tool outgrew it.",
+   fix="Rebuilt after a service-provider vCenter: nested storage and network folders, a datastore cluster, "
+       "two distributed switches, three vApps holding their VMs, and workloads under a strict "
+       "<code>site-environment-role-index</code> convention.",
+   why="Thirteen tests failed on the change, every one of them asserting a fixture <em>name</em> rather "
+       "than behaviour — so they were rewritten to derive their subject from the inventory. A test that "
+       "breaks when the sample data changes was testing the sample data.",
+   tag="caught-by-test"),
+
+ dict(n=95, area="Layout", title="Free text in the middle of a row cannot have a width",
+   symptom="Alarm timestamps on an object page did not line up. A short name left a gap before the date; "
+           "<em>High pNic error rate detected. Check the host&#x27;s vSAN performance view for details</em> "
+           "ran straight into it with no space at all.",
+   cause="The row was severity, then the alarm name padded to a guessed 42 cells, then the date. An alarm "
+         "name is arbitrary prose written by whoever defined the alarm — there is no width that fits it.",
+   fix="Reorder: severity, timestamp, then the name. Everything with a knowable width comes first, and the "
+       "one column that cannot be measured runs to the end of the line where nothing follows it.",
+   why="The general rule this is the fourth instance of — the connection manager's usernames, the task "
+       "pane's columns, the portgroup name running into its connection state. Padding is only safe for "
+       "values whose length you control; for anything else the fix is position, not a bigger number.",
+   tag="ux"),
+
+ dict(n=96, area="vSAN", title="A host at 22% that is nearly out of room",
+   symptom="The vSAN page reported capacity per host and stopped there, which hides the number that "
+           "actually bites.",
+   cause="Host-level usage averages away the distribution. A rebuild or a resync targets a "
+         "<em>disk</em>, so one device at 90% beside neighbours at 30% refuses writes long before the host "
+         "figure looks like anything.",
+   fix="Per-host disk balance: a usage bar, the disk-group and device counts, the spread from emptiest to "
+       "fullest capacity device, and the gap between them — green under 15 points, amber to 30, red beyond, "
+       "which is where vSAN health raises it.",
+   why="<code>QueryPhysicalVsanDisks</code> answers for the whole cluster from any one host, so this is a "
+       "single call however many hosts there are; the node UUIDs that attribute each disk to a host come "
+       "from one batched property read rather than an attribute access each. Cache devices are excluded — "
+       "they have no capacity to balance. On the production cluster all four hosts sit around 22–24% used "
+       "with roughly 17 points between their emptiest and fullest disk.",
+   tag="feature"),
+
+ dict(n=98, area="vSAN", title="The disk group is the layer that was missing",
+   symptom="Per-host balance answered <em>is this host even</em> but not <em>where</em> the unevenness "
+           "sits. A host at 22% with one group at 29% and another at 19% is a different situation from "
+           "four groups all at 22%, and both looked identical.",
+   fix="Each host's groups indented beneath it with the same bar, disk count and spread — fullest first, "
+       "because that is the one that runs out.",
+   cause="Only the host layer was collected. The link was already in the data: every capacity disk names "
+         "its cache device in <code>ssdUuid</code>, and a cache device's own uuid matches it, so one pass "
+         "builds both layers from the same single query.",
+   why="Labelling them took two attempts. The obvious choice is the cache device, which is what vCenter "
+       "names a group by — but four identical drives in a host share a model <em>and</em> a serial suffix, "
+       "so shortening the device name printed <code>4100000001</code> against two different groups. The "
+       "group uuid is the only identifier guaranteed unique, so that is what reaches the screen.",
+   tag="feature"),
+
+ dict(n=97, area="TUI", title="The mouse could select but not open",
+   symptom="Clicking a row moved the cursor, as expected. Double-clicking it did nothing — the gesture "
+           "that means <em>open</em> in every file manager and in the vSphere client itself was unbound.",
+   cause="Keyboard navigation was built first and the click path was never finished. Textual moves the "
+         "cursor on a single click by itself, so the omission was invisible: clicking always <em>looked</em> "
+         "like it worked.",
+   fix="<code>on_click</code> checks <code>event.chain</code> — Textual counts the clicks — and runs the "
+       "same action <kbd>Enter</kbd> runs. The explorer tree, every flat list, and the connection manager, "
+       "where two clicks connect.",
+   why="Driven with real double-clicks in the test rather than asserting a handler exists, because a "
+       "binding test proved nothing the last time (issue 76). It also asserts a <em>single</em> click does "
+       "not open anything: making the first click act would be worse than the bug.",
+   tag="ux"),
+
+ dict(n=100, area="Layout", title="Where a keyboard hint goes decides how the table lays out",
+   symptom="Adding <em>b expands the groups</em> to the disk-balance table wrapped every row on the page.",
+   cause="It went in the row label first. That column is <em>measured</em> from its longest entry, so a "
+         "thirty-character hint widened it for every row in the section and pushed the rest off the edge. "
+         "Moved to the header row it merely overflowed a line that was already budgeted to the pane.",
+   fix="The block heading — <code>VSAN   b expands the disk groups</code> — which is free-width and part "
+       "of no column. The same place the VM list has always put its own hint.",
+   why="Two wrong homes for one string, both of which rendered without an error. Worth recording because "
+       "the measured-label-column trap is invisible until a long value meets it, and the page has three "
+       "different kinds of row that all look alike in the source.",
+   tag="ux"),
+
+ dict(n=101, area="vSAN", title="Twenty rows of disk group before the VM list",
+   symptom="With four hosts of four groups each, the balance table pushed everything else off the page.",
+   fix="Groups collapse by default and <kbd>b</kbd> reveals them, indented under their host — the same "
+       "gesture <kbd>e</kbd> already provides for per-VM disks on the same page. The bar caps at twenty "
+       "cells rather than thirty; past that it stops telling you more and starts crowding the figures.",
+   cause="The drill-down was built before it had a volume problem.",
+   why="The width is not a constant: it is derived from the terminal size Textual reports — the same value "
+       "<code>tput cols</code> would give, refreshed on resize — minus the panes and columns around it, "
+       "and the optional columns are dropped before the bar is narrowed.",
+   tag="ux"),
+
+ dict(n=102, area="UX", title="A hint in a heading is not an affordance",
+   symptom="With the disk groups collapsed, nothing on the page suggested they existed. The heading said "
+           "<em>b expands the disk groups</em> and it was missed entirely.",
+   cause="The hint sat where the reader was not looking. Rows are what you scan; a heading is what you "
+         "skip once you know which section you are in — and the rows themselves gave no sign that anything "
+         "was behind them.",
+   fix="A disclosure triangle on each row that opens — <code>▸</code> collapsed, <code>▾</code> open, the "
+       "same glyphs the explorer tree uses — on the host rows and on the VM rows that <kbd>e</kbd> opens. "
+       "The key in the heading is now coloured amber like every other key in the app, which meant letting "
+       "a section heading be styled text rather than a plain string.",
+   why="A hint tells you a key exists somewhere; a triangle tells you <em>this line</em> has more behind "
+       "it. Only the second one is visible at the moment you are deciding whether to look.",
+   tag="ux"),
+
+ dict(n=103, area="UX", title="One convention for shortcuts that are not on the bottom bar",
+   symptom="Inline hints were written eight different ways — <em>press a to add an OVA</em>, "
+           "<em>a adds a template</em>, <em>— ^E</em>, <em>F force-syncs</em>, <em>R reads them</em>. "
+           "None of them looked like a key, so none of them read as one.",
+   fix="<code>[b to expand disk groups]</code> everywhere: brackets and prose muted, the key itself in the "
+       "same amber every footer uses, from one helper. Applied to both section headings on the datastore "
+       "page and to every status line that names a key.",
+   cause="Each was written where it was needed, in whatever phrasing fitted the sentence.",
+   why="The brackets are the working part. Without them a hint runs into the heading beside it and reads "
+       "as prose — which is exactly how the first version of the disk-group hint went unnoticed. Keys on "
+       "the bottom bar keep their own format; this is for the ones that are not there.",
+   tag="ux"),
+
+ dict(n=104, area="Layout", title="Sizing to the terminal when the widget knew the answer",
+   symptom="Bars and tables were sized from the terminal width minus a hardcoded 45 — the actions pane, "
+           "two borders and a scrollbar. Measured against the real widget it was one cell short at every "
+           "terminal size, and the balance table overran the pane by two cells at 100 columns.",
+   cause="The constant duplicated <code>style.tcss</code> in Python. Textual takes the terminal size from "
+         "the driver — <code>shutil.get_terminal_size()</code>, which is <code>TIOCGWINSZ</code> with "
+         "<code>COLUMNS</code> taking precedence, refreshed on <code>SIGWINCH</code> — and then lays the "
+         "stylesheet out on top of it. Re-deriving the result by subtraction is guessing at work already "
+         "done.",
+   fix="<code>content_width()</code> asks the widget: <code>query_one(\"#info\").size.width</code>. The "
+       "arithmetic survives only as a fallback for the window before the first layout, when the widget "
+       "genuinely has no size — and the page now builds in a worker <em>after</em> mount, so that window "
+       "is almost never hit.",
+   why="Two further overheads were missing from the row budget and only measurement found them: the "
+       "section renderer indents a blank-label row by three cells, and the trailing column was six wide "
+       "rather than seven. Every one of these was a number I had reasoned about instead of printing.",
+   tag="performance"),
+
+ dict(n=105, area="Settings", title="One bar width cannot serve 80x24 and an ultrawide",
+   symptom="Bars were sized from the space available, which is right for the pane in front of you "
+           "and wrong as a policy: an operator on a 80x24 serial console and one on a 240-column "
+           "ultrawide want different pictures, and neither wants the other's.",
+   cause="Auto-sizing was a behaviour rather than a choice. There was also no way to pin a width for "
+         "the case that motivates fixed layouts — comparing two terminals side by side, or pasting "
+         "output into a ticket where a bar that changed size between runs reads as a changed value.",
+   fix="<code>auto_bars</code> and <code>bar_width</code> on the stored settings, reachable from F10 "
+       "and from <code>config set auto-bars off</code> / <code>config set bar-width 24</code> — the "
+       "parity rule applies to settings too. One policy function, <code>theme.bar_cells(available, "
+       "settings)</code>, is what every bar on both surfaces calls. The clamp is a field validator, so "
+       "a hand-edited config file cannot draw a 900-cell bar.",
+   why="A fixed width is a request, not a guarantee: honouring 40 cells in a pane that has 12 wraps "
+       "the line, which loses more than the bar was worth. So the pane wins and the F10 preview says "
+       "why, rather than showing a number that silently disagrees with the setting above it.",
+   tag="ux"),
+
+ dict(n=106, area="Layout", title="What gives way when the line will not fit",
+   symptom="Sweeping every detail page at 80, 100, 140 and 200 columns found bar rows overrunning the "
+           "pane on five object types — worst at 80 columns, where the guest-filesystem rows ran twelve "
+           "cells past the edge and wrapped.",
+   cause="Three separate causes, all the same mistake. The reserves beside each bar were estimated "
+         "rather than measured and were a cell or two short. Some figures simply do not fit at 80 "
+         "columns however small the bar gets. And the action pane took 40 of 80 columns, leaving the "
+         "information pane — the reason the page exists — with 38.",
+   fix="A measured reserve (<code>bar_cells_for</code> takes the actual longest figures), an explicit "
+       "order of sacrifice (<code>fit_figures</code>: the prose goes first, then the bar down to its "
+       "floor, and the name column never), and a <code>#actionpane.compact</code> class applied below "
+       "90 columns. The 100-column layout the docs are built at is deliberately unchanged.",
+   why="The name column is last to give way because a truncated mount path or datastore name is the "
+       "one thing on the line that cannot be inferred from the rest of it. After the change every bar "
+       "row fits from 80 columns up, verified on both the lab and the production vCenter.",
+   tag="layout"),
+
+ dict(n=107, area="Search", title="A live list you could not move through",
+   symptom="Ctrl+K matched as you typed, but the arrow keys did nothing: the cursor was always the "
+           "first row, Enter always opened that row, and each group stopped at three with a "
+           "<code>+51 more</code> line and no way to see them.",
+   cause="The pane rendered a list and then had no notion of a selection — the marker was drawn on "
+         "<code>_flat[0]</code> because that was the only row it could be drawn on.",
+   fix="A real cursor: up/down move it, the row style and the footer follow it, Enter opens it. The "
+       "results are one Static rather than a list widget, so scrolling is by line — the line each row "
+       "is drawn on is recorded while drawing, which is the only moment it is known — with one line of "
+       "slack above so the group header stays visible.",
+   why="The expand key had to be a control key, because in this pane every letter is a search term. "
+       "Ctrl+E was the obvious choice and is doubly taken: Textual's Input binds it to end-of-line and "
+       "wins as the focused widget, and Ctrl+E is the connection manager everywhere else. Ctrl+O "
+       "expands the group the cursor is in. Verified by driving real keys — asserting the binding "
+       "existed is exactly the test that let a crash through on the tree's left arrow.",
+   tag="ux"),
+
+ dict(n=108, area="Search", title="One triangle, two meanings",
+   symptom="The first version of the expand affordance put a <code>▸</code> on the "
+           "<code>+N more</code> line — in the same column, and the same glyph, as the row cursor.",
+   cause="Both are 'there is more here' markers, and both wanted the left gutter.",
+   fix="The state marker moved to the end of the group header, where it also carries the count and "
+       "the key: <code>VIRTUAL MACHINES 23   ▸ 20 hidden  [^O to expand]</code>, and <code>▾ all 23 "
+       "shown  [^O to collapse]</code> once opened. The left gutter belongs to the cursor alone.",
+   why="The first attempt put the key only in the footer, and it went unnoticed exactly as the vSAN "
+       "heading hint had: the eye is on the group it wants, not on the last line of the pane. So the "
+       "bracketed hint goes beside the number it acts on, and only on the group the cursor is in — "
+       "printing it on every header would promise a key that does nothing there until you move. It is "
+       "no longer repeated in the footer, because the same key twice on one screen reads as two keys. "
+       "Expanding a group with nothing hidden is a no-op rather than a marked state, because the "
+       "header would otherwise claim something the group cannot be — \"all 3 shown\" on a group that "
+       "was never capped. The empty result drops the movement hints for the same reason: offering "
+       "\"↑↓ move\" with no list reads as broken rather than empty.",
+   tag="layout"),
+
+ dict(n=109, area="Search", title="Nothing to click on, in a pane made of one widget",
+   symptom="The mouse did nothing in Ctrl+K: no click selected a row, no double-click opened one.",
+   cause="The results are a single <code>Static</code>, so there are no per-row widgets for Textual to "
+         "route a click to. Rendering as one block is what makes the grouped layout possible in the "
+         "first place, so the answer was not to replace it.",
+   fix="Two maps built while drawing — line to row index, line to group tag — and an "
+       "<code>on_click</code> that looks up <code>event.y</code>. Single click selects, double click "
+       "opens (<code>event.chain &gt;= 2</code>, the same pair as the explorer tree), and clicking a "
+       "group header or its <code>+N more</code> line expands it: whatever the key can do here, the "
+       "mouse can do.",
+   why="Verified while scrolled, because a Static's coordinate space is the whole rendered body rather "
+       "than the viewport. Had that been wrong it would have selected the wrong object silently, and "
+       "only once a list was long enough to scroll — the sort of bug that never shows up in a demo.",
+   tag="ux"),
+
+ dict(n=110, area="Search", title="The click that took the keyboard",
+   symptom="With clicking working, the pane became unusable after any click: typing no longer filtered "
+           "and the arrows scrolled the results instead of moving the cursor.",
+   cause="A scrollable container is focusable, so clicking it moved focus off the Input — and then the "
+         "<code>VerticalScroll</code> owned the keyboard, consuming the arrows for its own scrolling "
+         "and receiving the keystrokes the search field needed.",
+   fix="<code>can_focus = False</code> on the results container. The Input keeps focus for the whole "
+       "life of the pane, which is the only correct answer for a pane whose entire purpose is typing.",
+   why="Nothing raised. The mouse tests passed and the pane was broken, which is why the test that "
+       "pins this clicks <em>and then</em> types and presses an arrow — the sequence a person "
+       "performs, rather than each gesture in isolation. Found the same way: by driving it, not by "
+       "reading it.",
+   tag="correctness"),
+
+ dict(n=111, area="Navigation", title="Pages full of objects you could not open",
+   symptom="A detail page names the host a VM runs on, the datastores its disks sit on, the portgroups its "
+           "NICs are in — and <kbd>v</kbd> offered none of them. Only five types could open anything at "
+           "all, and from a VM there was nothing to open.",
+   cause="The chooser was fed a per-type list of whatever rows the page happened to render, written one "
+         "type at a time. Types nobody had got to yet returned an empty list, and a page with no list "
+         "returned nothing.",
+   fix="One resolver, <code>related.related(session, row)</code>, built from two general rules: the "
+       "references an object carries, and the containers that name it. Both directions matter, because a "
+       "VM records neither its datastores nor its networks — every datastore lists its VMs instead, and so "
+       "does every portgroup, so the answer is found by asking them. Reachable from the CLI as "
+       "<code>zcli-vsphere related NAME</code>.",
+   why="Containment comes from the explorer's own <code>HIERARCHIES</code> table rather than a second copy "
+       "of it. Nothing costs a round trip: every reference is already on the row and every target comes "
+       "from the per-session cache. A test now asserts no object of any type is a dead end — a page with "
+       "nothing to open is where navigation stops and the explorer has to be used instead.",
+   tag="ux"),
+
+ dict(n=112, area="Navigation", title="The property name depends on what you are looking for",
+   symptom="A host page reached its cluster and its VMs but no datastores, and a switch page reached its "
+           "portgroups but not the hosts it spans.",
+   cause="The reverse lookup was keyed on the container type alone — datastore means read "
+         "<code>vm</code> — but a datastore records both <code>vm</code> and <code>host</code>, and which "
+         "one to read depends entirely on what is being looked for. A switch, meanwhile, has no "
+         "<code>host</code> property at all: its members are on <code>summary.hostMember</code>.",
+   fix="The property travels with the pair, <code>(\"ds\", \"host\")</code>, not with the type. Three "
+       "reference shapes are handled rather than one: a managed object, a string, and a data object "
+       "wrapping one — <code>vim.Datastore.HostMount</code>, where the host is on <code>.key</code> and "
+       "there is no <code>_moId</code> to find.",
+   why="The demo fixture had to be joined up for any of this to be testable — its member lists were "
+       "<code>[None] * count</code>, enough to render a number and never to follow. It now derives the "
+       "edges from what it already states, and carries real <code>vim.VirtualDisk</code> objects, because "
+       "the pages that read a disk select with <code>isinstance</code> and a duck-typed stand-in is "
+       "invisible to them.",
+   tag="correctness"),
+
+ dict(n=113, area="Testing", title="A blind snapshot update accepted a broken page",
+   symptom="Wiring the fixture's references made the datastore page raise — a mount record is not a host "
+           "reference — and <code>--snapshot-update</code> recorded the error page as the expected output. "
+           "The suite went green over a page that was crashing.",
+   cause="Updating snapshots after a change is routine; doing it without reading what changed makes the "
+         "test agree with whatever the code now does, which is the opposite of what it is for.",
+   fix="Snapshots deleted and regenerated from a verified state, then grepped for the error strings a "
+       "failed block renders. The rule for this project: read the page before accepting its snapshot, and "
+       "never update snapshots in the same step as changing behaviour.",
+   why="Worth writing down because the mistake is invisible — a green suite is exactly what it looks like. "
+       "The fixture bug itself was the good kind: a page that reads <code>.key</code> works against every "
+       "real vCenter, so only a fixture that matches reality could have caught it.",
+   tag="testing"),
+
+ dict(n=114, area="Navigation", title="Filtering costs the one-key shortcut, and should",
+   symptom="A host on a busy production cluster has sixty-six related objects. The picker listed all of "
+           "them and scrolling to the one you wanted was the only way through.",
+   cause="The pane was built for short lists — one key per row, up to thirty-five of them — and the "
+         "resolver that fills it now finds everything, not five types' worth.",
+   fix="An always-on filter, the same shape as <kbd>Ctrl+K</kbd>: type and the list narrows on name or "
+       "path, <code>ds:</code> restricts to one type, and the arrows, <kbd>Enter</kbd> and the mouse keep "
+       "working on what is left. Sixty-six rows down to seven by typing <code>ssd</code>.",
+   why="The one-key-per-row shortcut had to go. With a live filter every letter is a search term, and a "
+       "pane where <kbd>d</kbd> sometimes opens a datastore and sometimes types a <em>d</em> is worse than "
+       "one where it always types. <kbd>q</kbd> and the left arrow stopped meaning \"back\" here for the "
+       "same reason — a binding that silently dies once a field has focus is worse than no binding, so "
+       "escape stands alone and a test now enforces which screens may claim which.",
+   tag="ux"),
+
+ dict(n=115, area="Layout", title="Three bugs the filter box uncovered",
+   symptom="Adding the field broke the screen three ways: a TypeError from inside Textual on open, a hint "
+           "line rendered <em>below</em> the modal border, and a hint clipped mid-word at "
+           "<code>esc close</code>.",
+   cause="<code>self.query = \"\"</code> shadowed <code>Screen.query</code> — the DOM lookup every widget "
+         "on the screen goes through. The modal is auto-height with a percentage cap, and an auto-height "
+         "child inside it takes the space it wants and pushes the last sibling out of the frame. And the "
+         "hint was 75 cells in a pane with 72.",
+   fix="Renamed to <code>filter_text</code>, with a test that no screen assigns over a Screen method; the "
+       "list cap computed in Python from the one number that decides it, since CSS could not express it; "
+       "and the hint shortened to fit what the modal actually has.",
+   why="The same session also found a latent bug from the resize work: the debounced rebuild is on a "
+       "timer, and a page left during the wait leaves the timer holding a screen whose widgets are gone. "
+       "It only appeared when two tests ran in the same session — the worst way to find out, and the "
+       "reason the guard is now pinned by a test of its own.",
+   tag="correctness"),
+
+ dict(n=116, area="Search", title="A filter about the objects, not about where they live",
+   symptom="The new picker filter matched the inventory path as well as the name, so typing "
+           "<code>vm</code> selected every object in a datacenter with a <code>/vm</code> folder above it, "
+           "and <code>network</code> selected a whole tree.",
+   cause="Convenience, added without checking what the rest of the app does. Every other filter — the "
+         "palette, the list views, <code>--filter</code> on the CLI — goes through each type's "
+         "<code>search_fields</code>, and not one of them names <code>path</code>.",
+   fix="Name only, matching the established rule. A VM additionally matches its IP address and guest "
+       "hostname, which are properties of the object rather than its location, and are how an operator "
+       "actually looks a VM up.",
+   why="Pinned twice: a test asserts no type has <code>path</code> among its search fields, and another "
+       "types a folder name that no object is called into the picker and expects nothing back. The first "
+       "catches the rule being broken anywhere; the second catches this particular pane, which filters an "
+       "in-memory list rather than going through the shared path.",
+   tag="ux"),
+
+ dict(n=117, area="Search", title="Searching by MAC, without making every session pay for it",
+   symptom="A MAC address is what a switch port or a DHCP lease gives you, and nothing in the tool could "
+           "turn one into a VM.",
+   cause="MAC addresses are not on the collected row. They live inside "
+         "<code>config.hardware.device</code>, which no list view fetches — the device array for every VM "
+         "is a large payload, and adding it to the VM property set would make every session pay for it.",
+   fix="A MAC index built on the first MAC-shaped query and cached for the session: one "
+       "<code>RetrievePropertiesEx</code>, measured at 0.22&nbsp;s for 77 VMs and 168 NICs against "
+       "production, then 1&nbsp;ms per search. The trigger is narrow — colons and hyphens stripped, what "
+       "is left must be hex and at least four digits — so <code>ssd</code> and <code>esxi11</code> never "
+       "reach it.",
+   why="A dot is deliberately not a separator. Accepting one makes <code>10.60.20.41</code> look like a "
+       "MAC, since it is all digits once the dots are gone, and an IP address is the other thing an "
+       "operator types into that box. Cisco's <code>0050.5691.2e92</code> notation loses out, which is the "
+       "right trade in a tool where IP searches are constant. All four filters — palette, list views, "
+       "<code>--filter</code> on both listing and power commands, and the related-objects pane — now go "
+       "through one function, so <code>vm list --filter X</code> and <code>vm off --filter X</code> cannot "
+       "select different sets.",
+   tag="performance"),
+
+ dict(n=118, area="Testing", title="A fixture cache that answered nothing, quietly",
+   symptom="MAC search worked against both real vCenters and found nothing at all on the demo fixture, "
+           "with no error to explain why.",
+   cause="<code>DemoSession.cached</code> ignored the builder it was passed and returned rows by type tag "
+         "only. The MAC index is not a type, so it got an empty list — and an empty index is "
+         "indistinguishable from an inventory with no NICs.",
+   fix="The fixture cache now runs the builder for any key it has no rows for, which is what the real "
+       "session does. The demo also serves the one unscoped collector call this needs, and refuses the "
+       "rest with <code>NotImplementedError</code> rather than returning empty rows — a view reaching "
+       "that method is a bug, and silence would hide it.",
+   why="Its NICs carry mixed MACs rather than sequential ones. A column of "
+       "<code>00:50:56:00:00:01</code>, <code>:02</code>, <code>:03</code> reads as a fixture, and the "
+       "screenshots in this book are meant to look like a vCenter. Workloads also report a "
+       "<code>zpod.lab</code> guest domain that appears in no VM name, which is what makes a "
+       "hostname-only match demonstrable at all.",
+   tag="testing"),
+]
+
+# Features, grouped, with what proves each one works.
+FEATURES = [
+ ("Foundation", [
+  ("Packaging", "Installable <code>zcli_vsphere</code> package plus a PEP 723 shim; both entry points verified. "
+   "A test fails the build if the two dependency lists diverge."),
+  ("Encrypted config", "Fernet-encrypted store, <code>0600</code> keyfile repaired on load, flag &gt; env var "
+   "&gt; config precedence, secrets redacted at every log sink."),
+  ("Batched collector", "One <code>RetrievePropertiesEx</code> per type; the path index for the whole "
+   "inventory costs two calls. A live test asserts reading VMs takes ≤3 collector calls and that a second "
+   "read is free."),
+  ("Object registry", "Eleven <code>ObjectType</code> descriptors drive the CLI tables, TUI lists, explorer, "
+   "palette, <code>find --type</code> and <code>--json</code>. Adding a type is one record."),
+  ("Identity", "Name, inventory path, relative path, moref or glob — with a hard refusal on ambiguity, since "
+   "vSphere allows duplicate names."),
+ ]),
+ ("Read-only surface", [
+  ("Inventory", "<code>vm</code> <code>host</code> <code>cluster</code> <code>net</code> <code>ds</code> "
+   "<code>vapp</code> — <code>list</code> and <code>info</code>, with <code>--filter</code> "
+   "<code>--sort</code> <code>--limit</code> <code>--tag</code> <code>-l</code> <code>-i</code> "
+   "<code>--json</code>."),
+  ("Navigation", "<code>ls</code> walks one path level govc-style; <code>find</code> searches every type "
+   "grouped by type."),
+  ("Structured info", "<code>vm info</code> in fixed sections with aligned label columns and real tables for "
+   "per-device rows."),
+ ]),
+ ("Templates and the core workflow", [
+  ("OVF parsing", "Descriptor read from a ranged GET — 2 MB was enough for the real 0.94 GB appliance — "
+   "parsed with stdlib ElementTree. No SDK."),
+  ("Catalog", "<code>template add/list/info/inspect/set/edit/refresh/rm/cache/status</code>, with short "
+   "property keys (<code>ipaddress</code> → <code>guestinfo.ipaddress</code>) and <code>file://</code> URLs."),
+  ("Sync", "<code>template sync</code> imports over an <code>HttpNfcLease</code>, sets vApp properties and "
+   "marks the result as a template. <strong>Verified: 0.94 GB in 68 s.</strong> "
+   "<code>force-sync</code> replaces via rename → import → delete, so a failure never leaves you with "
+   "neither. <strong>Verified: 1 m 50 s.</strong>"),
+  ("Deploy", "<code>vm deploy</code> clones with property provenance (flag &gt; catalog &gt; template &gt; "
+   "OVA), <code>--count</code> with <code>{n}</code> expansion that skips taken names, "
+   "<code>--wait-for-ip</code>. <strong>Verified: properties confirmed present on the clone.</strong>"),
+ ]),
+ ("Operations", [
+  ("Power and guest", "on / off / shutdown / restart / reset / suspend. Guest operations <em>refuse</em> "
+   "without Tools rather than quietly pulling the cord."),
+  ("Snapshots", "REMOVED — see issue 58. Reverting or deleting a snapshot destroys state nothing else "
+   "recovers, and the operator judged the risk of exposing it at all to outweigh the convenience. "
+   "Formerly: create / tree / revert / rm / rm-all, with the current marker, chain-depth warning and "
+   "quiesce degradation reported."),
+  ("Networking", "The std ↔ dvpg backing branch, chosen from the <em>target's type</em>. "
+   "<strong>Verified both directions</strong> against a purpose-created standard portgroup."),
+  ("Storage and hardware", "disk add (creating a controller if needed) / grow / shrink refusal; CPU and "
+   "memory with hot-add branching; ISO mount and eject."),
+  ("Host services", "<code>host service list|start|stop|restart|enable|disable</code> over "
+   "<code>ServiceSystem</code>, mirroring <code>govc host.service</code>. Running state and boot policy "
+   "are reported separately, because starting SSH without setting its policy is why it disappears after "
+   "the next reboot."),
+  ("Keystrokes", "<code>vm keys</code> over <code>PutUsbScanCodes</code> with an ordered item sequence, "
+   "<code>@wait</code>, raw <code>@0xNN</code> codes, scripts and saved macros. All-or-nothing encoding. "
+   "<code>vm screenshot</code> closes the loop."),
+  ("vApps", "Ordered power with the group sequence reported, <code>order-set</code> via "
+   "<code>UpdateVAppConfig</code>, membership, properties, IP policy, clone, and a destroy that requires "
+   "typing the name."),
+  ("Export", "<code>vm export</code> / <code>vapp export</code> to OVA or an OVF directory, with a SHA-256 "
+   "manifest. <strong>Verified: our own export re-reads through our own parser.</strong>"),
+  ("Tags", "A lazily-created <code>httpx</code> REST client. Single-cardinality categories replace and "
+   "<em>say which tag they replaced</em>. One batched association fetch serves any number of filters."),
+ ]),
+ ("TUI", [
+  ("Environment manager", "Full CRUD on <kbd>Ctrl+E</kbd>, streamed probe steps, and the screen a first run "
+   "lands on — previously an error telling you to go and use the CLI."),
+  ("Explorer", "One tree, four hierarchies, per-lens parenthood, live detail pane, path and moref always on "
+   "screen with <kbd>y</kbd>/<kbd>Y</kbd> to yank."),
+  ("Flat lists", "One widget parameterised by object type — not seven screens — with a selection gutter."),
+  ("Palette", "<kbd>Ctrl+K</kbd> over every type, grouped in fixed order, three rows per group naming what it "
+   "hid, prefix scoping."),
+  ("Cluster deep detail", "Aggregate CPU, <strong>consumed and active memory shown separately</strong> "
+   "(they routinely differ by 3-4×, and a capacity decision needs both), network throughput, and the full "
+   "DRS and HA configuration decoded — automation level, migration threshold in words, admission-control "
+   "policy, isolation response. Per host, all four metrics — CPU, consumed, active and network — form a "
+   "table with a gradient bar each, so the gap between consumed and active is something you see rather "
+   "than something you calculate. The table folds onto two lines per host when the terminal is too "
+   "narrow for it, and folds back on resize."),
+  ("Alarms &amp; tasks", "<kbd>8</kbd> lists every triggered alarm worst-first with severity colouring; "
+   "<kbd>9</kbd> is a recent-tasks pane with progress bars. Alarms also appear at the top of any object's "
+   "detail page."),
+  ("Pushed task updates", "<kbd>9</kbd> does not poll. A dedicated property collector blocks in "
+   "<code>WaitForUpdatesEx</code> and vCenter pushes every state and progress change as it happens — "
+   "<strong>0.04 s</strong> to the first update against up to 2 s before, and an idle pane costs nothing "
+   "at all. Falls back to polling with a visible warning if the filter cannot be created."),
+  ("Host deep detail", "A host opens onto its full configuration: a <strong>network topology</strong> "
+   "diagram showing portgroups fanning into each switch and out to its uplinks, every physical NIC with MAC, "
+   "speed, driver and which switch it serves, VMkernel ports with addresses, MTU and which services "
+   "(management, vMotion, vSAN) they carry, storage adapters and every LUN. Fetched on open, so the host "
+   "<em>list</em> stays one batched call."),
+  ("VM dashboard", "A VM opens onto live CPU, active and consumed memory, storage committed against "
+   "provisioned, network and per-disk read/write throughput with storage latency, and uptime — each bar a "
+   "percentage of that VM's own allocation. Read from <code>quickStats</code> and one "
+   "<code>QueryPerf</code> for the object being viewed, deliberately not from the property set the list "
+   "views collect for hundreds of VMs at once."),
+  ("Object detail &amp; actions", "<kbd>Enter</kbd> opens a full per-type view — identity, a dedicated "
+   "<strong>VMware Tools</strong> block (status, build, currency decoded from the raw enum, whether guest "
+   "operations are available, every reported address), resources, every NIC and disk, snapshots and OVF "
+   "properties — beside an actions pane. Actions are declared as data, know their "
+   "own preconditions, and say <em>needs on</em> rather than failing when pressed. "
+   "<strong>Verified: powering a real VM on from the screen, and the confirmation before a hard power off.</strong>"),
+  ("Copy anything", "<kbd>Ctrl+Y</kbd> lists every value on the object worth pasting elsewhere — IPs, "
+   "MACs, hostnames, UUIDs, the inventory path — one keystroke each. Blank and duplicate values are never "
+   "offered."),
+  ("Discoverability", "Every footer names <kbd>^E</kbd> for environments and <kbd>^T</kbd> for templates, and "
+   "<kbd>?</kbd> opens a help overlay grouped by task. A search result opens the object itself."),
+  ("Density", "Mostly a matter of switching Textual's defaults <em>off</em>: zeroed padding, one-cell "
+   "scrollbars, restyled table cursor, disabled tree guides, custom one-line chrome."),
+ ]),
+]
+
+TESTS = [
+ ("unit", 280, "no network, no config, no vCenter", "the default run"),
+ ("live read-only", 8, "a real vCenter, double opt-in", "1.2 s"),
+ ("live mutating", 17, "+ <code>--live-mutating</code>", "creates and destroys only <code>zclitest-*</code>"),
+]
+
+GUARDS = [
+ ("Double opt-in", "<code>ZCLI_VSPHERE_TEST_ENV</code> must name an environment <em>and</em> that name must "
+  "appear in <code>tests/live-allow.toml</code>. Being registered is deliberately not enough, and no flag "
+  "bypasses it."),
+ ("Run-scoped prefix", "Everything created is <code>zclitest-&lt;runid&gt;-*</code>, and "
+  "<code>assert_ours()</code> runs immediately before any destroy. A test reaching for something it did not "
+  "create fails instead of proceeding — and this is what made the orphans from issue&nbsp;9 findable."),
+ ("Teardown always runs", "A session finalizer plus <code>atexit</code>. Honest limitation: neither survives "
+  "SIGKILL, so <code>sweep_stale()</code> exists for what a killed run leaves behind."),
+ ("Mutating gated separately", "Enforced in <code>pytest_collection_modifyitems</code> — see issue&nbsp;9 for "
+  "why a fixture was not enough."),
+]

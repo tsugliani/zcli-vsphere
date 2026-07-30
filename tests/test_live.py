@@ -1,0 +1,539 @@
+"""Live tests against a real vCenter.
+
+Everything here is skipped unless both opt-ins are satisfied — see ``conftest_live.py``.
+Mutating tests additionally need ``--live-mutating``.
+
+    uv run pytest -m "live and not mutating"     # reads only
+    uv run pytest -m live --live-mutating        # + create / change / delete
+
+Only behaviour a simulator cannot prove belongs here: the property collector against real
+data, the NFC lease, real OVF property injection, the DVS backing branch, and tags.
+"""
+
+from __future__ import annotations
+
+import pytest
+from pyVmomi import vim
+
+from tests.conftest_live import assert_ours, named, run_prefix, track
+from zcli_vsphere import inventory, ops, rest, vapps
+
+pytestmark = pytest.mark.live
+
+
+# ── read-only ────────────────────────────────────────────────────────────────
+
+
+def test_connects_and_reports_the_expected_api(live_session, live_config):
+    about = live_session.content.about
+    assert about.apiVersion == live_config["env"]["expect_api_version"]
+
+
+def test_inventory_reads_cost_one_call_per_type(live_session):
+    """The collector rule, checked against real data rather than asserted in a comment."""
+    calls = {"n": 0}
+    original = live_session.collect
+
+    def counted(*args, **kwargs):
+        calls["n"] += 1
+        return original(*args, **kwargs)
+
+    live_session.collect = counted
+    live_session.invalidate()
+    try:
+        rows = inventory.rows_for(live_session, "vm")
+        first = calls["n"]
+        assert rows, "the lab should have VMs"
+        # ManagedEntity path index + the VM view. Anything per-object would be far more.
+        assert first <= 3, f"reading VMs took {first} collector calls"
+
+        inventory.rows_for(live_session, "vm")
+        assert calls["n"] == first, "a second read must come from the session cache"
+    finally:
+        live_session.collect = original
+
+
+def test_paths_are_built_for_every_object(live_session):
+    for tag in ("vm", "h", "ds", "pg", "cl"):
+        for row in inventory.rows_for(live_session, tag):
+            assert row["path"].startswith("/"), f"{tag} {row.get('name')} has no path"
+            assert row["moref"]
+
+
+def test_resolve_accepts_name_path_and_moref(live_session):
+    rows = inventory.rows_for(live_session, "vm")
+    sample = rows[0]
+    for reference in (sample["name"], sample["path"], sample["moref"]):
+        assert inventory.resolve_one(live_session, reference, "vm")["moref"] == sample["moref"]
+
+
+def test_network_type_comes_from_the_object_not_the_name(live_session, live_config):
+    """This lab has a DVPG literally called "VM Network" — a name-based guess fails here."""
+    name = live_config["network"]["dvportgroup"]
+    row = inventory.resolve_one(live_session, name, "pg")
+    assert row["_kind"] == "dvpg"
+    assert isinstance(row["obj"], vim.dvs.DistributedVirtualPortgroup)
+
+
+def test_datastore_has_room_for_the_test_ova(live_session, live_config):
+    row = inventory.resolve_one(live_session, live_config["target"]["datastore"], "ds")
+    free_gb = row["summary.freeSpace"] / 1024**3
+    assert free_gb > live_config["limits"]["max_transfer_gb"] * 2
+
+
+def test_ovf_descriptor_contract(live_session, live_config):
+    """The real zbox keys, asserted against the live URL so an upstream change is caught."""
+    from zcli_vsphere import ovf
+
+    spec = live_config["template"]
+    descriptor = ovf.fetch(spec["url"])
+
+    assert descriptor.ranged, "the ranged descriptor read should work on this host"
+    assert descriptor.single_vm, "a single VirtualSystem, so it can be marked as a template"
+    assert descriptor.product == spec["product"]
+    assert [p.key for p in descriptor.properties] == spec["properties"]
+    assert descriptor.with_defaults == [], "zbox ships no defaults; the catalog supplies them"
+    assert descriptor.disk_gb == pytest.approx(spec["disk_gb"])
+
+
+def test_tags_reachable_over_rest(live_session):
+    client = rest.client_for(live_session)
+    assert isinstance(client.tags(), dict)  # authenticates lazily on first use
+
+
+# ── mutating ─────────────────────────────────────────────────────────────────
+
+mutating = pytest.mark.mutating
+
+
+@pytest.fixture(scope="module")
+def scratch_vm(live_session, target, mutating):
+    """A tiny VM this run owns, for exercising device and power paths."""
+    name = named("vm")
+    spec = vim.vm.ConfigSpec(
+        name=name,
+        memoryMB=128,
+        numCPUs=1,
+        guestId="otherGuest",
+        files=vim.vm.FileInfo(vmPathName=f"[{target['datastore']['name']}]"),
+    )
+    vm = ops.task(
+        target["cluster"]["obj"].parent.parent.vmFolder.CreateVM_Task(
+            config=spec, pool=target["cluster"]["obj"].resourcePool
+        )
+    )
+    track("vm", vm)
+    live_session.invalidate("vm")
+    return vm
+
+
+@mutating
+def test_prefix_guard_refuses_foreign_objects(live_session):
+    """Guard 2 itself: the guard must reject anything this run did not create."""
+    with pytest.raises(AssertionError):
+        assert_ours("vcsa")
+    assert_ours(named("something"))
+
+
+@mutating
+def test_power_cycle(scratch_vm):
+    assert_ours(scratch_vm.name)
+    assert ops.power_on(scratch_vm) == "poweredOn"
+    assert ops.power_on(scratch_vm) == "already on"
+    assert ops.power_off(scratch_vm) == "poweredOff"
+
+
+@mutating
+def test_guest_shutdown_refuses_without_tools(scratch_vm):
+    """It must never quietly fall back to pulling the cord."""
+    from zcli_vsphere.errors import UsageError
+
+    ops.power_on(scratch_vm)
+    try:
+        with pytest.raises(UsageError) as caught:
+            ops.shutdown(scratch_vm)
+        assert "Tools" in caught.value.message
+        assert "vm off" in (caught.value.hint or "")
+    finally:
+        ops.power_off(scratch_vm)
+
+
+@mutating
+
+@mutating
+def test_disk_add_grow_and_shrink_refusal(scratch_vm):
+    from zcli_vsphere.errors import UsageError
+
+    ops.add_disk(scratch_vm, 1)
+    disks = ops.disks(scratch_vm)
+    assert len(disks) == 1
+    label = ops.disk_label(disks[0])
+
+    grown = ops.grow_disk(scratch_vm, label, 2)
+    assert grown["changed"] and grown["to_gb"] == 2
+
+    with pytest.raises(UsageError) as caught:
+        ops.grow_disk(scratch_vm, label, 1)
+    assert "shrink" in caught.value.message
+
+
+@mutating
+def test_hot_add_branching(scratch_vm):
+    ops.power_on(scratch_vm)
+    try:
+        results = ops.set_hardware(scratch_vm, cpu=2)
+        # No hot-add on a bare VM, so the change must be deferred and explained.
+        assert results and results[0]["applied"] is False
+        assert "hot-add" in results[0]["reason"] or "reduce" in results[0]["reason"]
+    finally:
+        ops.power_off(scratch_vm)
+
+    applied = ops.set_hardware(scratch_vm, cpu=2)
+    assert applied[0]["applied"] is True
+
+
+@mutating
+def test_portgroup_backing_switch_both_ways(live_session, live_config, scratch_vm, target):
+    """The classic silent failure: std and dvpg need entirely different backing objects.
+
+    This lab has no standard portgroup, so one is created and removed again — exactly the
+    gap recorded in live.toml.
+    """
+    network = live_config["network"]
+    host = target["hosts"][0]["obj"]
+
+    std_name = named("std")
+    host.configManager.networkSystem.AddPortGroup(
+        vim.host.PortGroup.Specification(
+            name=std_name, vlanId=0, vswitchName=network["std_portgroup_switch"],
+            policy=vim.host.NetworkPolicy(),
+        )
+    )
+    track("portgroup", (host, std_name))
+
+    dvpg = inventory.resolve_one(live_session, network["dvportgroup"], "pg")
+    ops.add_nic(scratch_vm, dvpg["obj"])
+    nic = ops.nic_label(ops.nics(scratch_vm)[0])
+    assert ops.backing_kind(ops.nics(scratch_vm)[0]) == "dvpg"
+
+    # vCenter needs a moment to notice a portgroup added on the host itself.
+    std = inventory.await_object(live_session, std_name, "pg")
+    result = ops.set_network(live_session, scratch_vm, nic, std["obj"])
+    assert (result["was"], result["now"]) == ("dvpg", "std")
+    assert ops.backing_kind(ops.nics(scratch_vm)[0]) == "std"
+
+    back = ops.set_network(live_session, scratch_vm, nic, dvpg["obj"])
+    assert (back["was"], back["now"]) == ("std", "dvpg")
+    assert ops.backing_kind(ops.nics(scratch_vm)[0]) == "dvpg"
+
+
+@mutating
+def test_keystrokes_and_screenshot(live_session, scratch_vm):
+    from zcli_vsphere import keystrokes
+
+    ops.power_on(scratch_vm)
+    try:
+        sequence = keystrokes.encode(["root", "@enter", "@wait:200ms", "@f2"])
+        assert keystrokes.send(scratch_vm, sequence, delay_ms=5) == 6
+
+        path, png = ops.screenshot(live_session, scratch_vm)
+        assert png.startswith(b"\x89PNG"), "a valid PNG, not an error page"
+        assert str(path).endswith(".png")
+    finally:
+        ops.power_off(scratch_vm)
+
+
+@mutating
+def test_export_guard_fires_before_the_lease(live_session, scratch_vm):
+    """Refusing must cost nothing: no lease, no transfer."""
+    from zcli_vsphere.errors import UsageError
+
+    ops.power_on(scratch_vm)
+    try:
+        running = vapps.export_guard(live_session, scratch_vm, is_vapp=False)
+        assert running == [scratch_vm.name]
+        with pytest.raises(UsageError) as caught:
+            vapps.export(live_session, scratch_vm, __import__("pathlib").Path("/tmp/never.ova"))
+        assert "powered on" in caught.value.message
+    finally:
+        ops.power_off(scratch_vm)
+
+
+@mutating
+def test_export_round_trips_through_our_own_parser(live_session, scratch_vm, tmp_path):
+    from zcli_vsphere import ovf
+
+    target = tmp_path / f"{run_prefix()}.ova"
+    result = vapps.export(live_session, scratch_vm, target, is_vapp=False)
+    assert target.exists()
+    assert any(f["name"].endswith(".mf") for f in result["files"]), "a manifest is always written"
+
+    descriptor = ovf.fetch(f"file://{target}")
+    assert descriptor.single_vm
+    assert descriptor.memory_mb == 128
+
+
+@mutating
+def test_template_sync_and_deploy(live_session, live_config, target, tmp_path):
+    """The core workflow, end to end: import over a lease, mark, clone, inject properties."""
+    from zcli_vsphere import config, importer
+
+    spec = live_config["template"]
+    template = config.Template(name=named("tpl"), url=spec["url"])
+    descriptor = importer.ovf.fetch(spec["url"]) if hasattr(importer, "ovf") else None
+    if descriptor is None:
+        from zcli_vsphere import ovf
+
+        descriptor = ovf.fetch(spec["url"])
+
+    template.networks = list(descriptor.networks)
+    template.properties = [
+        p.model_copy(update={"value": spec["props"].get(p.key)}) for p in descriptor.properties
+    ]
+
+    folder_path = f"/{live_session.datacenter_name()}/vm/{named('folder')}"
+    plan = importer.build_plan(
+        live_session,
+        template,
+        cluster=target["cluster"]["name"],
+        datastore=target["datastore"]["name"],
+        folder_path=folder_path,
+        method="stream",
+    )
+    assert plan.folder_exists is False, "the folder should be created by the plan"
+    track("folder", plan.folder)
+
+    entity = importer.import_ova(live_session, plan)
+    track("template", entity)
+    live_session.invalidate("tpl")
+
+    row = inventory.resolve_one(live_session, named("tpl"), "tpl")
+    assert row["config.template"] is True
+
+    # Deploy and confirm the properties actually reached the clone.
+    clone_name = named("clone")
+    values = {p.key: (p.value or "", "catalog") for p in template.properties if p.value}
+    from zcli_vsphere.cli.sync_cmds import _deploy_one
+
+    vm = _deploy_one(
+        live_session, row["obj"], clone_name, plan.folder, plan.pool,
+        target["datastore"]["obj"], None, values, {}, power_on=False,
+    )
+    track("vm", vm)
+
+    injected = dict((k, v) for k, v, _label in ops.vapp_properties(vm))
+    assert injected["guestinfo.ipaddress"] == spec["props"]["guestinfo.ipaddress"]
+    assert injected["guestinfo.netprefix"] == spec["props"]["guestinfo.netprefix"]
+
+    types = ops.vapp_property_types(vm)
+    assert types["guestinfo.password"] == "password", (
+        "vCenter promotes password-ish keys and then withholds their value"
+    )
+
+
+@mutating
+def test_tag_lifecycle_and_single_cardinality(live_session, live_config, scratch_vm):
+    client = rest.client_for(live_session)
+
+    category_id = client.create_category(named("cat"), cardinality="SINGLE")
+    track("category", (client, category_id))
+    first = client.create_tag(named("a"), category_id)
+    track("tag", (client, first))
+    second = client.create_tag(named("b"), category_id)
+    track("tag", (client, second))
+
+    tag_a = client.tags()[first]
+    tag_b = client.tags()[second]
+
+    assert client.attach(tag_a, scratch_vm._moId) == "attached"
+    assert [t.id for t in client.tags_for(scratch_vm._moId)] == [first]
+
+    # SINGLE cardinality replaces rather than accumulating, and says which tag it replaced.
+    result = client.attach(tag_b, scratch_vm._moId)
+    assert "replaced" in result
+    assert [t.id for t in client.tags_for(scratch_vm._moId)] == [second]
+
+    client.detach(tag_b, scratch_vm._moId)
+    assert client.tags_for(scratch_vm._moId) == []
+
+
+@mutating
+def test_vapp_order_round_trips(live_session, target, scratch_vm):
+    pool = target["cluster"]["obj"].resourcePool
+    folder = target["cluster"]["obj"].parent.parent.vmFolder
+
+    vapp = vapps.create(named("vapp"), pool, folder)
+    track("vapp", vapp)
+    live_session.invalidate("va")
+
+    vapps.add_members(vapp, [scratch_vm])
+    vapps.set_order(
+        vapp, scratch_vm._moId, order=3, stop_action="guestShutdown", stop_delay=30
+    )
+
+    members = vapps.members(live_session, vapp)
+    assert len(members) == 1
+    assert members[0].order == 3
+    assert members[0].stop_action == "guestShutdown"
+    assert members[0].stop_delay == 30
+
+    # Move it back out so the vApp teardown does not take the scratch VM with it.
+    vapps.remove_members(pool, [scratch_vm])
+
+
+# ── zbox guest verification, through VMware Tools ────────────────────────────
+#
+# zbox-init.sh decides its network from the injected OVF property:
+#
+#     if [[ -n "$OVF_IPADDRESS" ]]; then  ...static...  else  ...dhcp...  fi
+#
+# So the property is only truly proven by asking the *guest* what it ended up with, which
+# means waiting for Tools rather than trusting the value we wrote into the config.
+
+TOOLS_TIMEOUT = 420
+
+
+def _wait_for_tools_ip(vm, *, timeout: int = TOOLS_TIMEOUT) -> str | None:
+    """Wait for Tools to report a usable address.
+
+    Link-local and loopback are ignored: Tools reports them long before DHCP finishes, and
+    accepting one would make the DHCP test pass without a lease.
+    """
+    import time as _time
+
+    deadline = _time.monotonic() + timeout
+    while _time.monotonic() < deadline:
+        guest = vm.guest
+        if guest and guest.toolsRunningStatus == "guestToolsRunning":
+            address = guest.ipAddress
+            if address and not address.startswith(("169.254.", "127.")):
+                return address
+        _time.sleep(5)
+    return None
+
+
+@pytest.fixture(scope="module")
+def zbox_template(live_session, live_config, target):
+    """One imported zbox template, shared by the guest tests.
+
+    Importing is the slow part (~1 minute for 0.94 GB), so it happens once and both the
+    static and DHCP deployments clone from it.
+    """
+    from zcli_vsphere import config, importer, ovf
+
+    spec = live_config["template"]
+    descriptor = ovf.fetch(spec["url"])
+    template = config.Template(
+        name=named("zbox"),
+        url=spec["url"],
+        networks=list(descriptor.networks),
+        properties=list(descriptor.properties),
+    )
+
+    plan = importer.build_plan(
+        live_session,
+        template,
+        cluster=target["cluster"]["name"],
+        datastore=target["datastore"]["name"],
+        folder_path=f"/{live_session.datacenter_name()}/vm/{named('zboxfolder')}",
+        method="auto",
+    )
+    track("folder", plan.folder)
+    entity = importer.import_ova(live_session, plan)
+    track("template", entity)
+    live_session.invalidate("tpl")
+    return {"row": inventory.resolve_one(live_session, named("zbox"), "tpl"), "plan": plan,
+            "template": template}
+
+
+def _deploy_zbox(live_session, zbox_template, target, name: str, props: dict[str, str]):
+    """Clone the zbox template with the given property values and power it on."""
+    from zcli_vsphere.cli.sync_cmds import _deploy_one
+
+    values = {key: (value, "test") for key, value in props.items()}
+    vm = _deploy_one(
+        live_session,
+        zbox_template["row"]["obj"],
+        name,
+        zbox_template["plan"].folder,
+        zbox_template["plan"].pool,
+        target["datastore"]["obj"],
+        None,
+        values,
+        {},
+        power_on=True,
+    )
+    track("vm", vm)
+    return vm
+
+
+@mutating
+def test_zbox_static_ip_is_confirmed_by_tools(live_session, live_config, zbox_template, target):
+    """A static address is only proven once the guest itself reports it."""
+    props = dict(live_config["template"]["props"])
+    wanted = props["guestinfo.ipaddress"]
+
+    vm = _deploy_zbox(live_session, zbox_template, target, named("static"), props)
+    reported = _wait_for_tools_ip(vm)
+
+    assert reported is not None, (
+        f"Tools never reported an address within {TOOLS_TIMEOUT}s — "
+        "the guest did not boot, or Tools is not running"
+    )
+    assert reported == wanted, (
+        f"guest reports {reported}, but guestinfo.ipaddress was {wanted}: "
+        "the OVF property did not reach the guest"
+    )
+
+    # Prefix and gateway are worth confirming too — a right address on the wrong prefix is
+    # a working test and a broken VM.
+    addresses = [
+        f"{a.ipAddress}/{a.prefixLength}"
+        for nic in (vm.guest.net or [])
+        for a in (nic.ipConfig.ipAddress if nic.ipConfig else [])
+    ]
+    assert f"{wanted}/{props['guestinfo.netprefix']}" in addresses, (
+        f"expected {wanted}/{props['guestinfo.netprefix']}, guest has {addresses}"
+    )
+
+
+@mutating
+def test_zbox_without_an_ip_falls_back_to_dhcp(live_session, live_config, zbox_template, target):
+    """An empty guestinfo.ipaddress must make zbox-init configure DHCP.
+
+    This is the branch that would silently produce an unreachable VM if the property were
+    injected as the string "empty" or omitted incorrectly, so it is checked from the guest
+    side rather than from the config we wrote.
+    """
+    props = dict(live_config["template"]["props"])
+    static = props["guestinfo.ipaddress"]
+
+    # Everything except the address, exactly as an operator would leave it for DHCP.
+    props["guestinfo.ipaddress"] = ""
+    props.pop("guestinfo.netprefix", None)
+    props.pop("guestinfo.gateway", None)
+
+    vm = _deploy_zbox(live_session, zbox_template, target, named("dhcp"), props)
+
+    # The property must be genuinely empty, not the literal text "empty" or "(empty)".
+    injected = dict((k, v) for k, v, _label in ops.vapp_properties(vm))
+    assert injected["guestinfo.ipaddress"] in ("", None), (
+        f"guestinfo.ipaddress was injected as {injected['guestinfo.ipaddress']!r}; "
+        "zbox-init tests it with [[ -n ]] so anything non-empty selects static mode"
+    )
+
+    reported = _wait_for_tools_ip(vm)
+    if reported is None:
+        # No lease is an environment fact, not a defect in the tool: say which, and skip.
+        pytest.skip(
+            f"no DHCP address within {TOOLS_TIMEOUT}s on "
+            f"{live_config['network']['dvportgroup']} — is there a DHCP server on this segment?"
+        )
+
+    assert reported != static, (
+        f"guest reports the static address {static} despite an empty guestinfo.ipaddress — "
+        "the DHCP branch was not taken"
+    )
+    assert not reported.startswith(("169.254.", "127.")), (
+        f"{reported} is link-local: DHCP did not complete"
+    )

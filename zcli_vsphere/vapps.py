@@ -1,0 +1,533 @@
+"""vApp (``vim.VirtualApp``) operations, and OVF export for VMs and vApps.
+
+A vApp is a resource pool that knows its contents are a system: start order, stop actions,
+shared properties, one power switch. vCenter drives the sequencing, so these functions
+report the order rather than reimplementing it.
+
+Export is the mirror image of :mod:`zcli_vsphere.importer` — the same lease lifecycle, in
+reverse — with one rule that must hold: **the power-state guard runs before the lease is
+created**, so a refusal costs nothing instead of appearing 40 GB into a transfer.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import tarfile
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import httpx
+from pyVmomi import vim
+
+from .errors import Aborted, TaskFailed, UsageError
+from .log import mod
+from .ops import POWER_OFF, POWER_ON, task
+
+log = mod("vapp")
+
+CHUNK = 1024 * 1024
+TIMEOUT = httpx.Timeout(30.0, read=300.0, write=300.0)
+
+STOP_ACTIONS = ("powerOff", "guestShutdown", "suspend", "none")
+START_ACTIONS = ("powerOn", "none")
+IP_POLICIES = ("dhcp", "transient", "fixed", "fixedAllocated")
+
+
+@dataclass
+class Entity:
+    """One member of a vApp, with its place in the start order."""
+
+    name: str
+    moref: str
+    order: int
+    start_action: str
+    start_delay: int
+    wait_for_tools: bool
+    stop_action: str
+    stop_delay: int
+    destroy_with_parent: bool
+    power_state: str = ""
+
+
+def members(session, vapp) -> list[Entity]:
+    """The vApp's entity config, resolved to names and sorted by start group."""
+    config = vapp.vAppConfig
+    entries = list(config.entityConfig or []) if config else []
+
+    out: list[Entity] = []
+    for entry in entries:
+        target = entry.key
+        try:
+            name = target.name
+            state = getattr(target.runtime, "powerState", "") if hasattr(target, "runtime") else ""
+        except Exception:  # noqa: BLE001 - a stale entity must not break the listing
+            name, state = "?", ""
+        out.append(
+            Entity(
+                name=name,
+                moref=target._moId,
+                order=entry.startOrder or 0,
+                start_action=entry.startAction or "none",
+                start_delay=entry.startDelay or 0,
+                wait_for_tools=bool(entry.waitingForGuest),
+                stop_action=entry.stopAction or "none",
+                stop_delay=entry.stopDelay or 0,
+                destroy_with_parent=bool(entry.destroyWithParent),
+                power_state=state,
+            )
+        )
+    out.sort(key=lambda e: (e.order, e.name.lower()))
+    return out
+
+
+def groups(entities: list[Entity]) -> list[tuple[int, list[Entity]]]:
+    """Members grouped by start order, in start sequence."""
+    buckets: dict[int, list[Entity]] = {}
+    for entity in entities:
+        buckets.setdefault(entity.order, []).append(entity)
+    return sorted(buckets.items())
+
+
+def power_on(vapp) -> str:
+    """``PowerOnVApp_Task`` — vCenter honours the start order and delays."""
+    task(vapp.PowerOnVApp_Task())
+    return "poweredOn"
+
+
+def shutdown(vapp) -> str:
+    """Graceful, ordered stop: reverse group order, honouring each member's stop action."""
+    task(vapp.PowerOffVApp_Task(force=False))
+    return "poweredOff"
+
+
+def power_off(vapp) -> str:
+    """Immediate stop. Ignores stop order and stop actions — hence the confirmation."""
+    task(vapp.PowerOffVApp_Task(force=True))
+    return "poweredOff"
+
+
+def suspend(vapp) -> str:
+    task(vapp.SuspendVApp_Task())
+    return "suspended"
+
+
+def restart(vapp) -> str:
+    shutdown(vapp)
+    power_on(vapp)
+    return "restarted"
+
+
+def state_of(session, vapp) -> str:
+    """A vApp has no single power state; derive one from its members.
+
+    ``partial`` is a real and common condition, and hiding it behind "on" or "off" would
+    misrepresent a lab that came up wrong.
+    """
+    states = [e.power_state for e in members(session, vapp) if e.power_state]
+    if not states:
+        return "empty"
+    if all(s == POWER_ON for s in states):
+        return POWER_ON
+    if all(s == POWER_OFF for s in states):
+        return POWER_OFF
+    return "partial"
+
+
+def set_order(
+    vapp,
+    entity_moref: str,
+    *,
+    order: int | None = None,
+    start_action: str | None = None,
+    start_delay: int | None = None,
+    wait_for_tools: bool | None = None,
+    stop_action: str | None = None,
+    stop_delay: int | None = None,
+) -> str:
+    """Edit one member's start/stop configuration via ``UpdateVAppConfig``.
+
+    The existing entry is copied and amended rather than rebuilt, so untouched fields keep
+    their values — a spec that omits a field resets it.
+    """
+    config = vapp.vAppConfig
+    existing = {e.key._moId: e for e in (config.entityConfig or [])} if config else {}
+    entry = existing.get(entity_moref)
+    if entry is None:
+        raise UsageError(
+            "that VM is not a member of this vApp",
+            detail="members: " + ", ".join(e.key.name for e in (config.entityConfig or [])),
+        )
+
+    if start_action is not None and start_action not in START_ACTIONS:
+        raise UsageError(f"unknown start action: {start_action}",
+                         hint="one of: " + ", ".join(START_ACTIONS))
+    if stop_action is not None and stop_action not in STOP_ACTIONS:
+        raise UsageError(f"unknown stop action: {stop_action}",
+                         hint="one of: " + ", ".join(STOP_ACTIONS))
+
+    updated = vim.vApp.EntityConfigInfo(
+        key=entry.key,
+        tag=entry.tag,
+        startOrder=entry.startOrder if order is None else order,
+        startDelay=entry.startDelay if start_delay is None else start_delay,
+        startAction=entry.startAction if start_action is None else start_action,
+        waitingForGuest=entry.waitingForGuest if wait_for_tools is None else wait_for_tools,
+        stopAction=entry.stopAction if stop_action is None else stop_action,
+        stopDelay=entry.stopDelay if stop_delay is None else stop_delay,
+        destroyWithParent=entry.destroyWithParent,
+    )
+    vapp.UpdateVAppConfig(spec=vim.vApp.VAppConfigSpec(entityConfig=[updated]))
+    return "order updated"
+
+
+def set_ip_policy(vapp, policy: str, protocol: str = "IPv4") -> str:
+    if policy not in IP_POLICIES:
+        raise UsageError(f"unknown IP policy: {policy}", hint="one of: " + ", ".join(IP_POLICIES))
+    spec = vim.vApp.VAppConfigSpec(
+        ipAssignment=vim.vApp.IPAssignmentInfo(ipAllocationPolicy=policy, ipProtocol=protocol)
+    )
+    vapp.UpdateVAppConfig(spec=spec)
+    return f"{policy} · {protocol}"
+
+
+def properties(vapp) -> list[tuple[str, str | None, str, str | None]]:
+    """(key, value, type, label) for the vApp's own properties."""
+    config = vapp.vAppConfig
+    if config is None:
+        return []
+    return [(p.id, p.value, p.type or "string", p.label) for p in (config.property or [])]
+
+
+def set_properties(vapp, values: dict[str, str]) -> list[str]:
+    config = vapp.vAppConfig
+    by_id = {p.id: p for p in (config.property or [])} if config else {}
+    specs, changed = [], []
+    for key, value in values.items():
+        prop = by_id.get(key)
+        if prop is None:
+            raise UsageError(
+                f"this vApp has no property {key}",
+                detail="present: " + ", ".join(sorted(by_id)),
+            )
+        specs.append(
+            vim.vApp.PropertySpec(
+                operation=vim.option.ArrayUpdateSpec.Operation.edit,
+                info=vim.vApp.PropertyInfo(key=prop.key, id=prop.id, value=value),
+            )
+        )
+        changed.append(key)
+    vapp.UpdateVAppConfig(spec=vim.vApp.VAppConfigSpec(property=specs))
+    return changed
+
+
+def create(name: str, pool, folder) -> object:
+    """Create an empty vApp with unlimited, expandable allocation."""
+    unlimited = vim.ResourceAllocationInfo(
+        reservation=0, limit=-1, expandableReservation=True,
+        shares=vim.SharesInfo(level=vim.SharesInfo.Level.normal),
+    )
+    spec = vim.ResourceConfigSpec(cpuAllocation=unlimited, memoryAllocation=unlimited)
+    return pool.CreateVApp(name=name, resSpec=spec, configSpec=vim.vApp.VAppConfigSpec(),
+                           vmFolder=folder)
+
+
+def add_members(vapp, vms: list) -> str:
+    """A vApp is a resource pool, so joining one is a pool move rather than a new API."""
+    vapp.MoveIntoResourcePool(list(vms))
+    return f"{len(vms)} moved in"
+
+
+def remove_members(pool, vms: list) -> str:
+    """Move VMs out to a plain resource pool. Never destroys anything."""
+    pool.MoveIntoResourcePool(list(vms))
+    return f"{len(vms)} moved out"
+
+
+def clone(vapp, name: str, target_pool, folder, *, datastore=None, host=None) -> object:
+    spec = vim.vApp.CloneSpec(
+        location=vim.vm.RelocateSpec(datastore=datastore, host=host),
+        vmFolder=folder,
+        provisioning=[],
+    )
+    return task(vapp.CloneVApp_Task(name=name, target=target_pool, spec=spec))
+
+
+def destroy(session, vapp, *, keep_vms: bool = False, relocate_pool=None) -> dict:
+    """Destroy a vApp, or only its container.
+
+    ``Destroy_Task`` takes every child with it, which is why the caller must confirm by
+    name. Members flagged ``destroyWithParent=False`` are relocated out first — that is
+    what the vSphere client does, and silently destroying them would be a surprise.
+    """
+    entities = members(session, vapp)
+    kept: list[str] = []
+
+    if keep_vms:
+        if relocate_pool is None:
+            raise UsageError("--keep-vms needs a destination", hint="--pool NAME")
+        objects = list(vapp.vm)
+        if objects:
+            relocate_pool.MoveIntoResourcePool(objects)
+        kept = [e.name for e in entities]
+        task(vapp.Destroy_Task())
+        return {"destroyed": [], "kept": kept, "container": True}
+
+    survivors = [e for e in entities if not e.destroy_with_parent]
+    if survivors and relocate_pool is not None:
+        objects = [vm for vm in vapp.vm if vm._moId in {e.moref for e in survivors}]
+        if objects:
+            relocate_pool.MoveIntoResourcePool(objects)
+        kept = [e.name for e in survivors]
+
+    doomed = [e.name for e in entities if e.destroy_with_parent]
+    task(vapp.Destroy_Task())
+    return {"destroyed": doomed, "kept": kept, "container": True}
+
+
+# ── OVF export ───────────────────────────────────────────────────────────────
+
+
+@dataclass
+class ExportProgress:
+    total: int = 0
+    sent: int = 0
+    item: str = ""
+    started: float = field(default_factory=time.monotonic)
+
+    @property
+    def percent(self) -> float:
+        return (self.sent / self.total * 100) if self.total else 0.0
+
+    @property
+    def rate(self) -> float:
+        elapsed = time.monotonic() - self.started
+        return self.sent / elapsed if elapsed > 0.5 else 0.0
+
+
+def export_guard(session, entity, *, is_vapp: bool) -> list[str]:
+    """Check power state **before** any lease exists.
+
+    vSphere rejects OVF export for a running VM, and for a vApp with any running member.
+    Discovering that after a lease and a gigabyte is the failure this function prevents.
+    Returns the names that are still on, so the caller can name them.
+    """
+    if is_vapp:
+        return [e.name for e in members(session, entity) if e.power_state == POWER_ON]
+    return [entity.name] if entity.runtime.powerState == POWER_ON else []
+
+
+def export(
+    session,
+    entity,
+    destination: Path,
+    *,
+    is_vapp: bool = False,
+    fmt: str | None = None,
+    on_progress: Callable[[ExportProgress], None] | None = None,
+) -> dict:
+    """Export to a single ``.ova`` or an OVF directory.
+
+    The form is inferred from ``destination``: a path ending ``.ova`` produces one tar, a
+    directory produces ``.ovf`` + disks + ``.mf``. A manifest with SHA-256 per file is
+    always written so the artefact verifies on re-import.
+    """
+    import hashlib
+
+    running = export_guard(session, entity, is_vapp=is_vapp)
+    if running:
+        raise UsageError(
+            f"{'these members are' if len(running) > 1 else 'this is'} powered on: "
+            + ", ".join(running),
+            detail="OVF export requires everything to be powered off",
+            hint="add --shutdown, or power it off first",
+        )
+
+    as_ova = (fmt or ("ova" if destination.suffix.lower() == ".ova" else "ovf")) == "ova"
+    lease = entity.ExportVApp() if is_vapp else entity.ExportVm()
+    _await_lease(lease)
+
+    name = destination.stem if as_ova else destination.name
+    progress = ExportProgress()
+    written: list[tuple[str, int, str]] = []  # (filename, size, sha256)
+
+    try:
+        info = lease.info
+        progress.total = info.totalDiskCapacityInKB * 1024 if info.totalDiskCapacityInKB else 0
+
+        if as_ova:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            tar = tarfile.open(destination, "w")  # noqa: SIM115 - closed in finally
+        else:
+            destination.mkdir(parents=True, exist_ok=True)
+            tar = None
+
+        try:
+            # Disks first: the descriptor must record their real transferred sizes, which
+            # are only known once each stream has finished.
+            for device in info.deviceUrl:
+                if not device.disk:
+                    continue
+                filename = f"{name}-{Path(device.targetId or device.key).name}"
+                if not filename.endswith(".vmdk"):
+                    filename += ".vmdk"
+                progress.item = filename
+                size, digest = _fetch(
+                    session, lease, device.url, filename, destination, tar, progress, on_progress
+                )
+                written.append((filename, size, digest))
+
+            ovf_files = [
+                vim.OvfManager.OvfFile(deviceId=d.key, path=f, size=s, capacity=0)
+                for (f, s, _), d in zip(written, [d for d in info.deviceUrl if d.disk],
+                                        strict=False)
+            ]
+            descriptor = session.content.ovfManager.CreateDescriptor(
+                obj=entity,
+                cdp=vim.OvfManager.CreateDescriptorParams(ovfFiles=ovf_files, name=name),
+            )
+            if descriptor.error:
+                raise TaskFailed(
+                    "CreateDescriptor failed",
+                    detail="; ".join(getattr(e, "msg", str(e)) for e in descriptor.error),
+                )
+            ovf_bytes = descriptor.ovfDescriptor.encode()
+            digest = hashlib.sha256(ovf_bytes).hexdigest()
+            _write(f"{name}.ovf", ovf_bytes, destination, tar)
+            written.insert(0, (f"{name}.ovf", len(ovf_bytes), digest))
+
+            manifest = "".join(f"SHA256({f})= {d}\n" for f, _s, d in written).encode()
+            _write(f"{name}.mf", manifest, destination, tar)
+            # Record it too: the archive was always correct, but the returned file list
+            # omitted the manifest, so nothing downstream could confirm it existed.
+            written.append((f"{name}.mf", len(manifest), hashlib.sha256(manifest).hexdigest()))
+
+            lease.HttpNfcLeaseComplete()
+        finally:
+            if tar is not None:
+                tar.close()
+    except BaseException:
+        _abort(lease)
+        raise
+
+    return {
+        "format": "ova" if as_ova else "ovf",
+        "path": str(destination),
+        "files": [{"name": f, "bytes": s} for f, s, _ in written],
+        "bytes": sum(s for _f, s, _d in written),
+    }
+
+
+def _fetch(session, lease, url, filename, destination, tar, progress, on_progress):
+    """Stream one disk out of the lease, hashing as it goes."""
+    import hashlib
+
+    digest = hashlib.sha256()
+    url = url.replace("*", session.env.host)
+    headers = {"Cookie": session.si._stub.cookie}
+    total = 0
+
+    staging = destination if tar is None else Path(tar.name).parent
+    staging.mkdir(parents=True, exist_ok=True)
+    temporary = staging / filename
+
+    # The host presents its own certificate for the NFC leg, as on import.
+    with (
+        httpx.Client(verify=False, timeout=TIMEOUT) as client,
+        client.stream("GET", url, headers=headers) as response,
+    ):
+        if response.status_code != 200:
+            raise TaskFailed(
+                f"export of {filename} was refused",
+                detail=f"HTTP {response.status_code} {response.text.strip()[:160]}",
+            )
+        with temporary.open("wb") as handle:
+            for chunk in response.iter_bytes(CHUNK):
+                handle.write(chunk)
+                digest.update(chunk)
+                total += len(chunk)
+                progress.sent += len(chunk)
+                if on_progress:
+                    on_progress(progress)
+                # Keep the lease alive; a failure here is reported by the transfer itself.
+                with contextlib.suppress(Exception):
+                    lease.HttpNfcLeaseProgress(max(1, min(99, int(progress.percent))))
+
+    if tar is not None:
+        tar.add(temporary, arcname=filename)
+        temporary.unlink()
+    return total, digest.hexdigest()
+
+
+def _write(filename: str, payload: bytes, destination: Path, tar) -> None:
+    if tar is None:
+        (destination / filename).write_bytes(payload)
+        return
+    import io
+
+    info = tarfile.TarInfo(filename)
+    info.size = len(payload)
+    tar.addfile(info, io.BytesIO(payload))
+
+
+def _await_lease(lease, *, timeout: int = 300) -> None:
+    deadline = time.monotonic() + timeout
+    while True:
+        state = lease.state
+        if state == vim.HttpNfcLease.State.ready:
+            return
+        if state == vim.HttpNfcLease.State.error:
+            raise TaskFailed("the export lease failed",
+                             detail=getattr(lease.error, "msg", str(lease.error)))
+        if time.monotonic() > deadline:
+            raise TaskFailed(f"the lease was not ready within {timeout}s")
+        time.sleep(0.5)
+
+
+def _abort(lease) -> None:
+    try:
+        if lease.state in (vim.HttpNfcLease.State.ready, vim.HttpNfcLease.State.initializing):
+            lease.HttpNfcLeaseAbort()
+    except Exception as exc:  # noqa: BLE001
+        log.debug(f"export lease abort failed: {exc}")
+
+
+def shutdown_for_export(session, entity, *, is_vapp: bool) -> list[str]:
+    """Power off whatever is running, returning what was stopped so it can be restored."""
+    from . import ops
+
+    if is_vapp:
+        stopped = [e.name for e in members(session, entity) if e.power_state == POWER_ON]
+        if stopped:
+            shutdown(entity)
+        return stopped
+    if entity.runtime.powerState == POWER_ON:
+        try:
+            ops.shutdown(entity)
+        except UsageError:
+            # No Tools: a hard power off is the only way to reach a consistent disk state,
+            # and the caller explicitly asked for --shutdown.
+            ops.power_off(entity)
+        return [entity.name]
+    return []
+
+
+def restore_power(session, entity, stopped: list[str], *, is_vapp: bool) -> None:
+    if not stopped:
+        return
+    if is_vapp:
+        power_on(entity)
+        return
+    from . import ops
+
+    ops.power_on(entity)
+
+
+def confirm_by_name(expected: str, given: str | None) -> None:
+    """Name-typing confirmation, for the one command that can destroy several running VMs."""
+    if given != expected:
+        raise Aborted(
+            "the name did not match",
+            detail=f"expected {expected!r}, got {given!r}",
+        )

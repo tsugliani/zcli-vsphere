@@ -1,0 +1,1075 @@
+"""The Textual application: flat list views, the explorer tree, and Ctrl+K.
+
+No query logic lives in these screens. Everything reads through ``zcli_vsphere.inventory``
+and the descriptors in ``zcli_vsphere.objects``, which is why the flat views are one
+widget rather than seven and why the palette searches every type without being told to.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from rich.text import Text
+from textual.app import App, ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.message import Message
+from textual.screen import ModalScreen, Screen
+from textual.widgets import DataTable, Input, Static, Tree
+
+from .. import inventory, theme
+from ..objects import (
+    HIERARCHIES,
+    HIERARCHY_LABELS,
+    LENS_ROOT,
+    PALETTE_ORDER,
+    TYPES,
+    folder_root,
+    is_agent,
+    is_root_folder,
+    is_root_pool,
+)
+from .widgets import HeaderBar, IdLine, KeyHints, key_hint, type_marker
+
+STYLE = Path(__file__).with_name("style.tcss")
+
+# Order of the numbered flat views. 1 is the dashboard, 2 the explorer.
+# Numbered views. Hosts and clusters share one tree rather than two flat lists: a host is
+# only ever meaningful inside its cluster, and splitting them cost a key for no gain.
+VIEWS = ("vm", "hc", "pg", "ds", "va")
+
+
+class ObjectTree(Tree):
+    """A Tree where Enter means "open this", not "toggle this".
+
+    Expansion stays on the arrow keys and Space, which is where it belongs — Enter on a
+    selected object should show the object.
+    """
+
+    BINDINGS = [
+        Binding("enter", "open_object", "open", show=False),
+        Binding("space", "toggle_node", "expand", show=False),
+        # Textual's Tree ships no plain left/right bindings, only shift+left/right for
+        # parent navigation — so the arrows genuinely did nothing. These are the ones
+        # every tree in every file manager has.
+        Binding("right", "expand_or_descend", "expand", show=False),
+        Binding("left", "collapse_or_ascend", "collapse", show=False),
+    ]
+
+    class Open(Message):
+        def __init__(self, node) -> None:
+            super().__init__()
+            self.node = node
+
+    def action_open_object(self) -> None:
+        if self.cursor_node is not None:
+            self.post_message(self.Open(self.cursor_node))
+
+    def on_click(self, event) -> None:
+        """Double-click opens, the same as Enter.
+
+        A single click already moves the cursor — Textual does that — so the second click
+        is free to mean "open this", which is what a double click means in every file
+        manager and in the vSphere client itself.
+        """
+        if event.chain < 2 or self.cursor_node is None:
+            return
+        event.stop()
+        self.post_message(self.Open(self.cursor_node))
+
+    def action_toggle_node(self) -> None:
+        if self.cursor_node is not None:
+            self.cursor_node.toggle()
+
+    def action_expand_or_descend(self) -> None:
+        """Right: open a closed branch, or step into an open one."""
+        node = self.cursor_node
+        if node is None:
+            return
+        if node.allow_expand and not node.is_expanded:
+            node.expand()
+        elif node.children:
+            self.cursor_line += 1
+
+    def action_collapse_or_ascend(self) -> None:
+        """Left: close an open branch, or step out to the parent."""
+        node = self.cursor_node
+        if node is None:
+            return
+        if node.is_expanded and node.allow_expand:
+            node.collapse()
+        elif node.parent is not None and node.parent is not self.root:
+            # move_cursor, not a line number: Textual has no get_node_line, and a node's
+            # line index is meaningless while its branch is collapsed.
+            self.move_cursor(node.parent)
+
+
+def indented(label: Text, *, leaf: bool, extra: bool = False) -> Text:
+    """Line a row up with its siblings, and under its parent.
+
+    Textual draws the expand arrow *inside* the row, so an expandable node's label starts
+    two cells right of a leaf's at the same depth. Left alone that means siblings do not
+    line up with each other, and — worse — a child lands level with its own parent, which
+    is what made folder contents look like folder peers.
+
+    Padding the leaves fixes both at once: every row at a depth starts in the same column,
+    and every child sits two cells right of its parent.
+    """
+    out = Text("  " if leaf else "")
+    if extra:
+        out.append("  ")
+    out.append_text(label)
+    return out
+
+
+def _row_cells(spec, row) -> list[Text]:
+    return [
+        Text(
+            column.get(row),
+            style=theme.hexed(column.style(row) if column.style else None),
+            justify="right" if column.align == "right" else "left",
+        )
+        for column in spec.columns
+    ]
+
+
+class ListScreen(Screen):
+    """One widget for every flat view; the object type is a parameter, not a subclass."""
+
+    BINDINGS = [
+        Binding("slash", "focus_filter", "filter", show=False),
+        Binding("y", "yank_path", "yank path", show=False),
+        Binding("Y", "yank_moref", "yank moref", show=False),
+        Binding("r", "refresh_view", "refresh", show=False),
+        Binding("escape", "clear_filter", "clear", show=False),
+        Binding("space", "toggle_select", "select", show=False),
+        Binding("enter", "open", "open", show=False),
+    ]
+
+    def __init__(self, tag: str, **kw):
+        super().__init__(**kw)
+        self.tag = tag
+        self.spec = TYPES[tag]
+        self.filter_text = ""
+        self.selected: set[str] = set()
+
+    def compose(self) -> ComposeResult:
+        yield HeaderBar(self.app.session, id="header")
+        with Vertical(id="body"):
+            pane = Vertical(classes="pane", id="listpane")
+            pane.border_title = self._pane_title()
+            with pane:
+                yield DataTable(id="rows", cursor_type="row", zebra_stripes=False)
+            yield Static(id="summary")
+        yield IdLine(id="idline")
+        yield KeyHints(self._hints(), id="hints")
+        yield Static(id="logpane")
+
+    def _pane_title(self) -> Text:
+        """Icon then name, so a type looks the same here as it does in the tree."""
+        spec = self.spec
+        title = Text(" ")
+        if self.app.settings.icons and spec.icon:
+            title.append(f"{spec.icon}  ", style=spec.colour or theme.CYAN)
+        title.append(f"{spec.title} ", style=theme.INK)
+        return title
+
+    def _hints(self) -> list[tuple[str, str]]:
+        return [
+            ("enter", "open"),
+            ("/", "filter"),
+            ("space", "select"),
+            ("^K", "search"),
+            ("8", "alarms"),
+            ("9", "tasks"),
+            ("?", "help"),
+        ]
+
+    def on_mount(self) -> None:
+        table = self.query_one("#rows", DataTable)
+        table.add_column("", width=3)  # cursor + selection gutter
+        for column in self.spec.columns:
+            table.add_column(Text(column.header, style=theme.MUTED), width=column.width)
+        self.reload()
+
+    def reload(self) -> None:
+        table = self.query_one("#rows", DataTable)
+        table.clear()
+        rows = inventory.rows_for(self.app.session, self.tag)
+        total = len(rows)
+        if self.filter_text:
+            needle = self.filter_text.strip().lower()
+            rows = [r for r in rows if inventory.matches(self.app.session, r, needle)]
+        self._rows = rows
+        for row in rows:
+            table.add_row(self._gutter(row), *_row_cells(self.spec, row), key=row["moref"])
+
+        noun = self.spec.label.lower() + ("s" if len(rows) != 1 else "")
+        text = f"  {len(rows)} of {total} {noun}" if len(rows) != total else f"  {len(rows)} {noun}"
+        if self.selected:
+            text += f" · {len(self.selected)} selected"
+        if self.filter_text:
+            text += " · filter: " + self.filter_text
+        self.query_one("#summary", Static).update(Text(text, style=theme.MUTED))
+        self._sync_id()
+
+    def _gutter(self, row: dict) -> Text:
+        mark = theme.OK if row["moref"] in self.selected else " "
+        return Text(f"[{mark}]", style=theme.AMBER if mark != " " else theme.MUTED)
+
+    def action_toggle_select(self) -> None:
+        """Selection is per type: a bulk action needs one kind of object."""
+        row = self._current()
+        if not row:
+            return
+        self.selected.symmetric_difference_update({row["moref"]})
+        table = self.query_one("#rows", DataTable)
+        cursor = table.cursor_row
+        self.reload()
+        table.move_cursor(row=min(cursor + 1, len(self._rows) - 1))
+
+    def _current(self) -> dict | None:
+        table = self.query_one("#rows", DataTable)
+        if not self._rows or table.cursor_row < 0 or table.cursor_row >= len(self._rows):
+            return None
+        return self._rows[table.cursor_row]
+
+    def _sync_id(self) -> None:
+        row = self._current()
+        line = self.query_one("#idline", IdLine)
+        line.set_object(row["moref"], row["path"]) if row else line.set_object("", "")
+
+    def on_data_table_row_highlighted(self, _event) -> None:
+        self._sync_id()
+
+    def on_data_table_row_selected(self, _event) -> None:
+        self.action_open()
+
+    def on_click(self, event) -> None:
+        """Double-click a row to open it; the first click has already moved the cursor."""
+        if event.chain >= 2:
+            event.stop()
+            self.action_open()
+
+    def action_open(self) -> None:
+        row = self._current()
+        if row:
+            from .detail import DetailScreen
+
+            self.app.push_screen(DetailScreen(row))
+
+    def action_focus_filter(self) -> None:
+        self.app.push_screen(FilterScreen(self.filter_text), self._apply_filter)
+
+    def _apply_filter(self, text: str | None) -> None:
+        self.filter_text = text or ""
+        self.reload()
+
+    def action_clear_filter(self) -> None:
+        if self.filter_text:
+            self.filter_text = ""
+            self.reload()
+
+    def action_refresh_view(self) -> None:
+        self.app.session.invalidate(self.tag)
+        self.reload()
+
+    def action_yank_path(self) -> None:
+        row = self._current()
+        if row:
+            self.app.copy_to_clipboard(row["path"])
+            self.notify(f"copied {row['path']}")
+
+    def action_yank_moref(self) -> None:
+        row = self._current()
+        if row:
+            self.app.copy_to_clipboard(row["moref"])
+            self.notify(f"copied {row['moref']}")
+
+
+class FilterScreen(ModalScreen[str]):
+    """A one-line filter prompt, opened by ``/``."""
+
+    def __init__(self, initial: str = ""):
+        super().__init__()
+        self.initial = initial
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="palette"):
+            yield Input(value=self.initial, placeholder="filter…", id="palette-input")
+
+    def on_mount(self) -> None:
+        self.query_one(Input).focus()
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        self.dismiss(event.value)
+
+    def on_key(self, event) -> None:
+        if event.key == "escape":
+            self.dismiss(self.initial)
+
+
+class ExplorerScreen(Screen):
+    """One tree, four hierarchies. The lens is a table lookup, not four tree-builders."""
+
+    BINDINGS = [
+        Binding("tab", "cycle_lens", "hierarchy", show=False),
+        Binding("H", "lens('hosts')", "hosts", show=False),
+        Binding("V", "lens('vms')", "vms", show=False),
+        Binding("S", "lens('storage')", "storage", show=False),
+        Binding("N", "lens('networks')", "networks", show=False),
+        Binding("y", "yank_path", "yank", show=False),
+        Binding("Y", "yank_moref", "yank moref", show=False),
+    ]
+
+    def __init__(self, lens: str = "hosts", **kw):
+        super().__init__(**kw)
+        self.lens = lens
+
+    def compose(self) -> ComposeResult:
+        yield HeaderBar(self.app.session, id="header")
+        with Horizontal(id="body"):
+            pane = Vertical(classes="pane", id="treepane")
+            pane.border_title = f"Explorer · {HIERARCHY_LABELS[self.lens]}"
+            with pane:
+                yield ObjectTree("", id="tree")
+            detail = VerticalScroll(classes="pane", id="detail")
+            detail.border_title = "Detail"
+            with detail:
+                yield Static(id="detailbody")
+        yield IdLine(id="idline")
+        yield KeyHints(
+            [
+                ("enter", "open"),
+                ("tab", "hierarchy"),
+                ("→←", "expand"),
+                ("^K", "search"),
+                ("8", "alarms"),
+                ("9", "tasks"),
+                ("?", "help"),
+            ],
+            id="hints",
+        )
+
+    def on_mount(self) -> None:
+        self.build()
+
+    def build(self) -> None:
+        tree = self.query_one("#tree", ObjectTree)
+        tree.clear()
+        tree.show_root = False
+        tree.show_guides = False
+        tree.guide_depth = 2
+        tree.ICON_NODE = f"{theme.CLOSED} "
+        tree.ICON_NODE_EXPANDED = f"{theme.OPEN} "
+        pane = self.query_one("#treepane")
+        pane.border_title = f"Explorer · {HIERARCHY_LABELS[self.lens]}"
+
+        self._tree_index = self._index()
+        for row in inventory.rows_for(self.app.session, "dc"):
+            node = tree.root.add(self._label("dc", row), data=row, expand=True)
+            self.add_branch(node, "dc", row)
+        tree.focus()
+        if tree.cursor_line < 0:
+            tree.cursor_line = 0
+        self._show(tree.cursor_node.data if tree.cursor_node else None)
+
+    def _index(self) -> dict[str, list[dict]]:
+        """Group every showable row under its parent *for this lens*.
+
+        Parenthood is lens-specific and cannot come from the path alone. In Hosts &
+        Clusters the vSphere client shows a VM under its host, but the VM's inventory
+        path lives under ``/DC/vm/...`` — so that edge comes from ``runtime.host``. Where
+        no explicit relation exists, the nearest showable path ancestor is used, which
+        also skips vSphere's four hidden root folders for free.
+        """
+        tags: set[str] = set(HIERARCHIES[self.lens])
+        for children in HIERARCHIES[self.lens].values():
+            tags.update(children)
+
+        rows: list[dict] = []
+        for tag in sorted(tags):
+            rows.extend(inventory.rows_for(self.app.session, tag))
+
+        by_path = {r["path"]: r for r in rows if r.get("path")}
+        # A VM inside a vApp belongs to the vApp, in every lens. The membership is already
+        # on the vApp rows, so this costs nothing.
+        self._vapp_of = {
+            getattr(ref, "_moId", ""): row["moref"]
+            for row in rows
+            if row["tag"] == "va"
+            for ref in (row.get("vm") or [])
+            if getattr(ref, "_moId", "")
+        }
+        # host moref -> cluster moref, from the paths already cached. No extra call.
+        clusters = [r for r in rows if r["tag"] == "cl" and r.get("path")]
+        self._cluster_of = {
+            host["moref"]: cluster["moref"]
+            for host in rows
+            if host["tag"] == "h"
+            for cluster in clusters
+            if host.get("path", "").startswith(cluster["path"].rstrip("/") + "/")
+        }
+
+        tag_of = {r["moref"]: r["tag"] for r in rows}
+        index: dict[str, list[dict]] = {}
+        # Nodes we do not draw but whose children still need somewhere to go.
+        hidden: set[str] = set()
+
+        # Two passes, deliberately. The hidden set has to be complete before anything is
+        # parented through it: rows arrive sorted by name, and "Admin Storages" is parented
+        # before "datastore" is even seen — so a one-pass version dropped whichever
+        # children happened to sort ahead of the node they hang from.
+        for row in rows:
+            if is_root_pool(row) or is_root_folder(row):
+                hidden.add(row["moref"])
+
+        for row in rows:
+            if row["tag"] == "dc" or row["moref"] in hidden:
+                continue
+            # Agent VMs are hidden here and only here: this lens is about what is running
+            # where, and two vCLS entries per cluster crowd out what you came to find.
+            if self.lens == "hosts" and self.app.settings.hide_agent_vms and is_agent(row):
+                continue
+            # A folder only belongs to the lens whose root it sits under, or the storage
+            # tree would sprout the host and network folders as soon as folders could
+            # contain folders.
+            if row["tag"] == "f" and folder_root(row.get("path", "")) != LENS_ROOT[self.lens]:
+                continue
+            parent = self._explicit_parent(row) or self._nearest(row, by_path)
+            # Hiding a node must re-parent its children, not orphan them: everything under
+            # a cluster's root pool — vApps especially — vanished entirely once the pool
+            # itself stopped being drawn.
+            while parent in hidden:
+                owner = next((r for r in rows if r["moref"] == parent), None)
+                parent = self._nearest(owner, by_path) if owner else None
+            if parent:
+                index.setdefault(parent, []).append(row)
+
+        # The hierarchy table already lists each parent's children in the order they should
+        # appear — hosts, then pools, then vApps, then VMs — so use it as the sort key
+        # rather than inventing a second ordering rule beside it.
+        for parent, children in index.items():
+            order = HIERARCHIES[self.lens].get(tag_of.get(parent, ""), ())
+            children.sort(
+                key=lambda r: (
+                    order.index(r["tag"]) if r["tag"] in order else len(order),
+                    r.get("name", "").lower(),
+                )
+            )
+        return index
+
+    def _explicit_parent(self, row: dict) -> str | None:
+        if row["tag"] == "vm":
+            # A vApp owns its VMs in both lenses. Its members' inventory paths sit under a
+            # *folder*, so the path can never reveal this edge — which is why the vApps
+            # rendered as empty containers.
+            owner = self._vapp_of.get(row["moref"])
+            if owner:
+                return owner
+
+        if self.lens == "hosts" and row["tag"] == "vm":
+            host = row.get("runtime.host")
+            if host is None:
+                return None
+            # Up one level: a VM sits under its *cluster*, beside the hosts, not under the
+            # host that happens to be running it right now. DRS moves it; the cluster does
+            # not, and "which host is it on" is a column, not a place in a tree.
+            return self._cluster_of.get(host._moId, host._moId)
+
+        if self.lens == "networks" and row["tag"] == "pg":
+            # A distributed portgroup lives in the same folder as its switch, so the path
+            # makes them siblings. vCenter shows the portgroups inside the switch.
+            switch = row.get("_switch_ref")
+            if switch:
+                return switch
+        return None
+
+    def _nearest(self, row: dict, by_path: dict[str, dict]) -> str | None:
+        path = row.get("path", "")
+        best: dict | None = None
+        for candidate_path, candidate in by_path.items():
+            if candidate_path == path or not path.startswith(candidate_path.rstrip("/") + "/"):
+                continue
+            if best is None or len(candidate_path) > len(best["path"]):
+                best = candidate
+        return best["moref"] if best else None
+
+    def add_branch(self, node, parent_tag: str, parent_row: dict, pad: str = "") -> None:
+        """Add one level. ``pad`` is any indent this branch inherited from its parent.
+
+        It has to be inherited: a vApp under a cluster is pushed out one step, and its own
+        VMs must move with it or they land level with the vApp itself.
+        """
+        wanted = HIERARCHIES[self.lens].get(parent_tag, ())
+        if not wanted:
+            return
+
+        # Under a cluster the hosts are the machines; everything else runs *on* them and
+        # takes one more step to say so. Nesting them under a host would be the lie removed
+        # when VMs moved up to the cluster, so the label carries that step instead.
+        grouped = self.lens == "hosts" and parent_tag == "cl"
+
+        for row in self._tree_index.get(parent_row["moref"], []):
+            tag = row["tag"]
+            if tag not in wanted:
+                continue
+
+            has_children = TYPES[tag].container and any(
+                child["tag"] in HIERARCHIES[self.lens].get(tag, ())
+                for child in self._tree_index.get(row["moref"], [])
+            )
+            extra = grouped and tag != "h"
+            label = Text(pad) + indented(self._label(tag, row), leaf=not has_children,
+                                         extra=extra)
+
+            if has_children:
+                # vApps start closed in Hosts & Clusters. The cluster already lists every
+                # VM in it, so nine open vApps bury the hosts and pools this view is for —
+                # and a vApp is a unit you open when you mean to, not one you read past.
+                closed = self.lens == "hosts" and tag == "va"
+                child_node = node.add(label, data=row, expand=not closed)
+                self.add_branch(child_node, tag, row, pad + ("  " if extra else ""))
+            else:
+                node.add_leaf(label, data=row)
+
+    def _label(self, tag: str, row: dict) -> Text:
+        label = Text()
+        label.append_text(type_marker(tag, self.app.settings.icons))
+        label.append(row.get("name", "?"), style=theme.INK)
+        state = row.get("runtime.powerState")
+        if state:
+            glyph, style = theme.power_glyph(state)
+            label.append(f"  {glyph}", style=theme.hexed(style))
+        if row.get("runtime.inMaintenanceMode"):
+            label.append(f"  {theme.PARTIAL}", style=theme.ORANGE)
+        return label
+
+    def on_object_tree_open(self, event: ObjectTree.Open) -> None:
+        """Enter on a node: open the full view rather than collapsing the branch."""
+        row = event.node.data
+        if not row:
+            return
+        from .detail import DetailScreen
+
+        self.app.push_screen(DetailScreen(row))
+
+    def on_tree_node_highlighted(self, event) -> None:
+        self._show(event.node.data)
+
+    def _show(self, row: dict | None) -> None:
+        if not row:
+            return
+        self.query_one("#idline", IdLine).set_object(row["moref"], row["path"])
+        self.query_one("#detailbody", Static).update(self._detail(row))
+
+    def _detail(self, row: dict) -> Text:
+        spec = TYPES[row["tag"]]
+        out = Text()
+        out.append(f"{spec.label}\n\n", style=f"bold {theme.INK}")
+        for column in spec.columns:
+            out.append(f"{column.header.lower():<12}", style=theme.MUTED)
+            out.append(
+                column.get(row) + "\n",
+                style=theme.hexed(column.style(row) if column.style else None),
+            )
+        return out
+
+    def action_cycle_lens(self) -> None:
+        order = list(HIERARCHIES)
+        self.lens = order[(order.index(self.lens) + 1) % len(order)]
+        self.build()
+
+    def action_lens(self, lens: str) -> None:
+        self.lens = lens
+        self.build()
+
+    def _current(self) -> dict | None:
+        node = self.query_one("#tree", Tree).cursor_node
+        return node.data if node else None
+
+    def action_yank_path(self) -> None:
+        row = self._current()
+        if row:
+            self.app.copy_to_clipboard(row["path"])
+            self.notify(f"copied {row['path']}")
+
+    def action_yank_moref(self) -> None:
+        row = self._current()
+        if row:
+            self.app.copy_to_clipboard(row["moref"])
+            self.notify(f"copied {row['moref']}")
+
+
+class ComputeScreen(ExplorerScreen):
+    """Clusters and their hosts in one tree.
+
+    Previously two flat views. A host is only meaningful inside its cluster, and the split
+    cost a shortcut key while making you cross-reference two screens to answer one question.
+    """
+
+    BINDINGS = [Binding("tab", "noop", "", show=False)]
+
+    def __init__(self, **kw):
+        super().__init__(lens="hosts", **kw)
+
+    def action_noop(self) -> None:
+        """No hierarchy switching here: there is only one sensible shape."""
+
+    def build(self) -> None:
+        tree = self.query_one("#tree", ObjectTree)
+        tree.clear()
+        tree.show_root = False
+        tree.show_guides = False
+        tree.guide_depth = 2
+        tree.ICON_NODE = f"{theme.CLOSED} "
+        tree.ICON_NODE_EXPANDED = f"{theme.OPEN} "
+        # A mixed view, so it takes the cluster's marker — the container you are looking
+        # into, not the hosts you find there.
+        title = Text(" ")
+        spec = TYPES["cl"]
+        if self.app.settings.icons and spec.icon:
+            title.append(f"{spec.icon}  ", style=spec.colour or theme.CYAN)
+        title.append("Clusters & Hosts ", style=theme.INK)
+        self.query_one("#treepane").border_title = title
+
+        for datacenter in inventory.rows_for(self.app.session, "dc"):
+            node = tree.root.add(self._label("dc", datacenter), data=datacenter, expand=True)
+            prefix = datacenter["path"].rstrip("/") + "/"
+            for cluster in inventory.rows_for(self.app.session, "cl"):
+                if not cluster.get("path", "").startswith(prefix):
+                    continue
+                branch = node.add(self._label("cl", cluster), data=cluster, expand=True)
+                cluster_prefix = cluster["path"].rstrip("/") + "/"
+                for host in inventory.rows_for(self.app.session, "h"):
+                    if host.get("path", "").startswith(cluster_prefix):
+                        branch.add_leaf(
+                            indented(self._label("h", host), leaf=True), data=host
+                        )
+        tree.focus()
+        if tree.cursor_line < 0:
+            tree.cursor_line = 0
+        self._show(tree.cursor_node.data if tree.cursor_node else None)
+
+
+class PaletteScreen(ModalScreen[dict]):
+    """Ctrl+K: every object type, grouped live, in a fixed group order."""
+
+    CAP = 3  # rows per group, until that group is expanded
+
+    # Typing is what drives this pane, so navigation cannot use the keys that type. The
+    # arrows are free — Textual's Input does not claim them — and expansion takes a control
+    # key for the same reason. Ctrl+O rather than the obvious Ctrl+E: Textual's Input binds
+    # Ctrl+E to end-of-line and wins, being the focused widget, and Ctrl+E is the
+    # connection manager everywhere else in the app.
+    BINDINGS = [
+        Binding("down", "next", "next", show=False),
+        Binding("up", "prev", "previous", show=False),
+        Binding("ctrl+o", "expand", "expand group", show=False),
+        Binding("escape", "close", "close", show=False),
+    ]
+
+    def __init__(self):
+        super().__init__()
+        self.cursor = 0
+        self._flat: list[dict] = []
+        self._tags: list[str] = []
+        self._lines: list[int] = []
+        self._expanded: set[str] = set()
+        self._hidden: dict[str, int] = {}
+        # Which line holds what, so a mouse click can be turned back into a row or a group.
+        self._row_at: dict[int, int] = {}
+        self._group_at: dict[int, str] = {}
+        self._query = ""
+        self._searched: str | None = None
+        self._groups: list[tuple[str, list[dict]]] = []
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="palette"):
+            yield Input(placeholder="search everything…", id="palette-input")
+            results = VerticalScroll(Static(id="results"), id="palette-results")
+            # A scrollable container takes focus when clicked, and then owns the keyboard:
+            # typing stopped reaching the Input and the arrows scrolled the pane instead of
+            # moving the cursor. The Input must keep focus for the whole life of this pane.
+            results.can_focus = False
+            yield results
+            yield Static(id="palette-preview")
+
+    def on_mount(self) -> None:
+        self.query_one(Input).focus()
+        self._repaint("")
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        # A new query is a new result set: keeping the old index would leave the cursor on
+        # an unrelated object, which is worse than starting at the top.
+        self._repaint(event.value)
+
+    def _plan(self, query: str):
+        """(tag, all rows, rows to draw) per group, in palette order.
+
+        The search result is cached against the query it came from: moving the cursor or
+        opening a group repaints, and re-matching every object in the inventory on each
+        arrow press is work with a guaranteed identical answer.
+        """
+        if query != self._searched:
+            self._groups = self._search(query)
+            self._searched = query
+        return [
+            (tag, rows, rows if tag in self._expanded else rows[: self.CAP])
+            for tag, rows in self._groups
+        ]
+
+    def _search(self, query: str) -> list[tuple[str, list[dict]]]:
+        tag_filter = None
+        text = query
+        # A prefix collapses the palette to one group: "net:mgmt".
+        for tag in TYPES:
+            if query.startswith(f"{tag}:"):
+                tag_filter, text = tag, query[len(tag) + 1 :]
+                break
+
+        grouped = inventory.search(self.app.session, text, (tag_filter,) if tag_filter else None)
+        order = [t for t in PALETTE_ORDER if t in grouped] + [
+            t for t in grouped if t not in PALETTE_ORDER
+        ]
+        return [(tag, grouped[tag]) for tag in order]
+
+    def _repaint(self, query: str, *, keep_cursor: bool = False) -> None:
+        self._query = query
+        plan = self._plan(query)
+
+        # The flat list is built before anything is drawn, because the cursor decides which
+        # row gets the marker and it has to be clamped to a list that exists.
+        self._flat = [row for _tag, _all, shown in plan for row in shown]
+        self._tags = [tag for tag, _all, shown in plan for _row in shown]
+        if not keep_cursor:
+            self.cursor = 0
+        self.cursor = max(0, min(self.cursor, len(self._flat) - 1))
+
+        body = Text()
+        self._hidden = {}
+        self._row_at = {}
+        self._group_at = {}
+        self._lines = []
+        line = 0
+        index = 0
+        total = 0
+        for tag, rows, shown in plan:
+            total += len(rows)
+            spec = TYPES[tag]
+            if self.app.settings.icons and spec.icon:
+                body.append(f" {spec.icon} ", style=spec.colour or theme.CYAN)
+            body.append(f" {spec.plural}", style=theme.CYAN)
+            body.append(f"   {len(rows)}", style=theme.MUTED)
+            # The state marker goes at the *end* of the header. The left gutter belongs to
+            # the row cursor, which is the same triangle: one glyph in one column meaning
+            # two different things is worse than no glyph at all.
+            hidden = len(rows) - len(shown)
+            self._hidden[tag] = hidden
+            # A count is not an affordance. The key goes next to the number it acts on, in
+            # the bracketed form every other hint in the app uses — the footer alone was
+            # not enough, because the eye is on the group it wants, not on the last line.
+            here = self._tags[self.cursor : self.cursor + 1] == [tag]
+            self._group_at[line] = tag
+            if hidden:
+                body.append(f"   ▸ {hidden} hidden", style=theme.AMBER)
+                body.append_text(Text("  ") + key_hint("^O", "expand") if here
+                                 else Text(""))
+            elif tag in self._expanded:
+                body.append(f"   ▾ all {len(rows)} shown", style=theme.AMBER)
+                body.append_text(Text("  ") + key_hint("^O", "collapse") if here
+                                 else Text(""))
+            body.append("\n")
+            line += 1
+
+            for row in shown:
+                self._lines.append(line)
+                self._row_at[line] = index
+                marker = theme.CURSOR if index == self.cursor else " "
+                body.append(f" {marker} ", style=theme.AMBER)
+                # The palette is the one place several types share a list, so the marker
+                # earns its keep most here.
+                body.append_text(type_marker(tag, self.app.settings.icons))
+                body.append(f"{row.get('name', ''):<26.25}",
+                            style=theme.INK if index == self.cursor else theme.MUTED)
+                for column in spec.columns[1:4]:
+                    body.append(f"{column.get(row):<17.16}", style=theme.MUTED)
+                body.append("\n")
+                line += 1
+                index += 1
+
+            if hidden:
+                # A triangle on the line, not only a hint in a heading: the row is where
+                # the reader is looking, and the first version that hinted elsewhere was
+                # missed entirely.
+                names = ", ".join(r.get("name", "") for r in rows[len(shown) : len(shown) + 3])
+                # Clicking the "more" line opens the group too: it is the line that says
+                # rows are missing, so it is the line a mouse goes for.
+                self._group_at[line] = tag
+                body.append(f"      +{hidden} more — {names:.44}\n", style=theme.MUTED)
+                line += 1
+
+        self.query_one("#results", Static).update(body)
+        self._paint_footer(total, len(plan))
+        self._scroll_to_cursor()
+
+    def _paint_footer(self, total: int, groups: int) -> None:
+        """Two lines: what the cursor is on, and what the pane can do."""
+        out = Text()
+        if self._flat:
+            row = self._flat[self.cursor]
+            out.append(f" {row['moref']:<15}", style=theme.CYAN)
+            out.append(f"{row['path']:.62}", style=theme.MUTED)
+        else:
+            out.append(" no matches", style=theme.MUTED)
+
+        out.append("\n ")
+        if not self._flat:
+            # No list means nothing to move through or open; offering both reads as though
+            # the pane were broken rather than empty.
+            out.append("nothing matched   esc close", style=theme.MUTED)
+            self.query_one("#palette-preview", Static).update(out)
+            return
+        # Ctrl+O is not repeated here: it now sits on the group header it acts on, and the
+        # same key twice on one screen reads as two different keys.
+        out.append(f"{total} in {groups} group{'' if groups == 1 else 's'}"
+                   f"   ↑↓ move   ⏎ open   esc close", style=theme.MUTED)
+        self.query_one("#palette-preview", Static).update(out)
+
+    def _scroll_to_cursor(self) -> None:
+        """Keep the selected row on screen.
+
+        The results are one Static rather than a list widget, so scrolling is by line: the
+        line each row was drawn on is recorded while drawing, which is the only moment it
+        is known.
+        """
+        if not self._lines or self.cursor >= len(self._lines):
+            return
+        pane = self.query_one("#palette-results", VerticalScroll)
+        line = self._lines[self.cursor]
+        top = pane.scroll_offset.y
+        height = pane.size.height or 1
+        if line <= top:
+            # One line of slack, so the group header above the row stays visible: a row on
+            # its own does not say what kind of object it is.
+            pane.scroll_to(y=max(0, line - 1), animate=False)
+        elif line >= top + height:
+            pane.scroll_to(y=line - height + 1, animate=False)
+
+    def _move(self, by: int) -> None:
+        if not self._flat:
+            return
+        self.cursor = max(0, min(self.cursor + by, len(self._flat) - 1))
+        # Redraw rather than repaint the marker in place: the cursor also decides the row
+        # style, the footer and which group Ctrl+E acts on.
+        self._repaint(self._query, keep_cursor=True)
+
+    def action_next(self) -> None:
+        self._move(1)
+
+    def action_prev(self) -> None:
+        self._move(-1)
+
+    def action_expand(self) -> None:
+        """Expand the group the cursor is in, or collapse it if it is already expanded."""
+        if not self._tags:
+            return
+        tag = self._tags[self.cursor]
+        if tag not in self._expanded and not self._hidden.get(tag):
+            # Nothing is hidden, so there is nothing to open. Marking it expanded anyway
+            # would leave the header claiming a state the group cannot be in.
+            return
+        self._toggle(tag)
+
+    def _toggle(self, tag: str) -> None:
+        if tag in self._expanded:
+            self._expanded.discard(tag)
+            # Collapsing can strand the cursor past the end of a now-shorter list; the
+            # clamp in _repaint catches that, but landing on the group's first row is the
+            # answer that keeps the reader where they were.
+            self.cursor = next((i for i, t in enumerate(self._tags) if t == tag), 0)
+        else:
+            self._expanded.add(tag)
+        self._repaint(self._query, keep_cursor=True)
+
+    def on_click(self, event) -> None:
+        """Click a row to select it, again to open it; click a group to expand it.
+
+        The results are one Static rather than a list widget, so there is nothing to click
+        on — the line the pointer landed on is looked up in the maps built while drawing.
+        The Static's own coordinate space is the whole rendered body, so a click carries the
+        content line even when the pane is scrolled.
+        """
+        if getattr(event, "widget", None) is not self.query_one("#results", Static):
+            return
+        line = event.y
+
+        index = self._row_at.get(line)
+        if index is not None:
+            self.cursor = index
+            self._repaint(self._query, keep_cursor=True)
+            # A second click on the row already under the cursor opens it — the same
+            # double-click the explorer tree uses, rather than a second gesture to learn.
+            if event.chain >= 2:
+                self.dismiss(self._flat[index])
+            return
+
+        tag = self._group_at.get(line)
+        if tag is not None and (tag in self._expanded or self._hidden.get(tag)):
+            self._toggle(tag)
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+    def on_input_submitted(self, _event) -> None:
+        self.dismiss(self._flat[self.cursor] if self._flat else None)
+
+
+class ZcliApp(App):
+    """Root app. Bindings that work anywhere live here; the rest are per screen."""
+
+    CSS_PATH = STYLE
+    TITLE = "zcli-vsphere"
+
+    BINDINGS = [
+        Binding("ctrl+k", "palette", "search", show=False),
+        Binding("ctrl+e", "environments", "environments", show=False),
+        Binding("ctrl+t", "templates", "templates", show=False),
+        Binding("question_mark", "help", "help", show=False),
+        Binding("f10", "settings", "settings", show=False),
+        Binding("ctrl+l", "toggle_log", "log", show=False),
+        Binding("q", "back_or_quit", "back", show=False),
+        Binding("1", "goto('explorer')", "explorer", show=False),
+        *[
+            Binding(str(i + 2), f"goto('{tag}')", tag, show=False)
+            for i, tag in enumerate(VIEWS)
+        ],
+        Binding("8", "goto('alarms')", "alarms", show=False),
+        Binding("9", "goto('tasks')", "tasks", show=False),
+    ]
+
+    def __init__(self, session=None, **kw):
+        super().__init__(**kw)
+        # None is legitimate: a first run has nothing configured, and the app must offer
+        # the environment manager rather than refuse to start.
+        self.session = session
+        # Transfers outlive the screen that started them, so their state lives here.
+        from .jobs import Registry
+
+        self.sync_jobs = Registry()
+        # Read once. Screens ask the app rather than decrypting the config every repaint.
+        from .. import config as _config
+
+        self.settings = _config.load().settings
+
+    def on_mount(self) -> None:
+        self.theme = "textual-dark"
+        if self.session is None:
+            from .envs import EnvScreen
+
+            self.push_screen(EnvScreen())
+        else:
+            self.push_screen(ExplorerScreen())
+
+    def action_environments(self) -> None:
+        from .envs import EnvScreen
+
+        self.switch_screen(EnvScreen())
+
+    def action_back_or_quit(self) -> None:
+        """`q` goes back when there is somewhere to go back to.
+
+        Quitting from a detail page is almost never what was meant — the muscle memory is
+        "q closes this", not "q closes everything". Only the root screen exits.
+
+        The bottom of ``screen_stack`` is Textual's own default screen, which this app
+        never puts anything on, so its root view sits at depth 2. Counting from 1 popped
+        onto that empty screen instead of exiting: a black terminal that took a second
+        ``q`` to leave.
+        """
+        if len(self.screen_stack) > 2:
+            self.pop_screen()
+            return
+        self.exit()
+
+    def action_templates(self) -> None:
+        from .templates import TemplateScreen
+
+        self.switch_screen(TemplateScreen())
+
+    def get_loading_widget(self):
+        """Every `widget.loading = True` in the app comes through here."""
+        from .widgets import Spinner
+
+        return Spinner()
+
+    def action_settings(self) -> None:
+        from .settings import SettingsScreen
+
+        self.push_screen(SettingsScreen())
+
+    def action_help(self) -> None:
+        from .help import HelpScreen
+
+        self.push_screen(HelpScreen())
+
+    def action_goto(self, target: str) -> None:
+        # Every other view needs a connection; the environment manager is how you get one.
+        if self.session is None:
+            return
+        if target == "explorer":
+            self.switch_screen(ExplorerScreen())
+        elif target == "hc":
+            self.switch_screen(ComputeScreen())
+        elif target == "alarms":
+            from .panes import AlarmScreen
+
+            self.switch_screen(AlarmScreen())
+        elif target == "tasks":
+            from .panes import TaskScreen
+
+            self.switch_screen(TaskScreen())
+        elif target in TYPES:
+            self.switch_screen(ListScreen(target))
+
+    def action_palette(self) -> None:
+        self.push_screen(PaletteScreen(), self._jump)
+
+    def _jump(self, row: dict | None) -> None:
+        """A search result opens the object itself — that is what you were looking for."""
+        if not row:
+            return
+        from .detail import DetailScreen
+
+        self.push_screen(DetailScreen(row))
+
+    def action_toggle_log(self) -> None:
+        try:
+            pane = self.screen.query_one("#logpane")
+        except Exception:
+            return
+        pane.set_class(not pane.has_class("visible"), "visible")
+
+
+def run(state) -> None:
+    """Entry point from the CLI.
+
+    A missing or unreachable environment is not an error here: the app starts on the
+    environment manager so it can be fixed in place. ``ZCLI_VSPHERE_DEMO`` swaps in the
+    documented fixture inventory, which is what the snapshot suite uses.
+    """
+    import os
+
+    from ..errors import ZcliError
+
+    if os.environ.get("ZCLI_VSPHERE_DEMO"):
+        from ..demo import DemoSession
+
+        ZcliApp(DemoSession()).run()
+        return
+
+    try:
+        session = state.session()
+    except ZcliError:
+        session = None
+    ZcliApp(session).run()

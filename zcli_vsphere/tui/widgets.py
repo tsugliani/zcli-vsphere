@@ -1,0 +1,215 @@
+"""Small chrome widgets: the header line, the identity line, and the key hints.
+
+Textual's own Header and Footer are taller and styled to their own conventions. The
+documented look is one line each, so these are plain one-line Statics that render a Rich
+``Text`` — which also means the CLI and TUI share the same colour names.
+"""
+
+from __future__ import annotations
+
+from rich.spinner import Spinner as RichSpinner
+from rich.text import Text
+from textual.binding import Binding
+from textual.widgets import Static
+
+from .. import theme
+
+
+class HeaderBar(Static):
+    """``[ zcli-vsphere ] env cloud · host · ● connected            <right>``"""
+
+    def __init__(self, session=None, right: str = "", **kw):
+        super().__init__(**kw)
+        self._session = session
+        self._right = right
+
+    def set_right(self, text: str) -> None:
+        self._right = text
+        self.refresh()
+
+    def render(self) -> Text:
+        line = Text()
+        line.append(" zcli-vsphere ", style=f"bold {theme.BAR} on {theme.AMBER}")
+        env = getattr(self._session, "env", None)
+        if env is None:
+            line.append("  no environment connected", style=theme.ORANGE)
+        else:
+            line.append(" env ", style=theme.MUTED)
+            line.append(env.name, style=theme.AMBER)
+            line.append(" · ", style=theme.MUTED)
+            line.append(env.host, style=theme.INK)
+            line.append(" · ", style=theme.MUTED)
+            line.append(f"{theme.ON} connected", style=theme.GREEN)
+
+        # Right-align the trailing note by padding to the available width.
+        if self._right:
+            pad = max(1, self.size.width - line.cell_len - len(self._right) - 1)
+            line.append(" " * pad)
+            line.append(self._right, style=theme.MUTED)
+        return line
+
+
+class IdLine(Static):
+    """Both identifiers for the current selection, always visible.
+
+    A power user pastes a moref into a REST call or a ticket, so it does not live behind
+    a keystroke — and the path is what makes a tree position copy-pasteable.
+    """
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self._moref = ""
+        self._path = ""
+
+    def set_object(self, moref: str, path: str) -> None:
+        self._moref, self._path = moref, path
+        self.refresh()
+
+    def render(self) -> Text:
+        if not self._moref and not self._path:
+            return Text("")
+        line = Text(" ")
+        line.append(f"{self._moref:<15}", style=theme.CYAN)
+        line.append(self._path, style=theme.MUTED)
+        hint = "y yank path  Y yank moref"
+        pad = max(1, self.size.width - line.cell_len - len(hint) - 1)
+        line.append(" " * pad)
+        for token in hint.split("  "):
+            key, _, rest = token.partition(" ")
+            line.append(key, style=theme.AMBER)
+            line.append(f" {rest}  ", style=theme.MUTED)
+        return line
+
+
+class KeyHints(Static):
+    """``key label  key label`` — amber keys, muted labels, one line."""
+
+    def __init__(self, hints: list[tuple[str, str]] | None = None, **kw):
+        super().__init__(**kw)
+        self._hints = hints or []
+
+    def set_hints(self, hints: list[tuple[str, str]]) -> None:
+        self._hints = hints
+        self.refresh()
+
+    def render(self) -> Text:
+        line = Text(" ")
+        for key, label in self._hints:
+            line.append(key, style=theme.AMBER)
+            line.append(f" {label}  ", style=theme.MUTED)
+        return line
+
+
+class Toggle(Static, can_focus=True):
+    """A checkbox whose state is a glyph, not a colour.
+
+    Textual's own ``Checkbox`` draws ``▐X▌`` in both states and distinguishes them purely by
+    the X's colour. That is ambiguous on a dark terminal, invisible to a colourblind reader,
+    and it actively misled during testing: an environment with TLS verification *off* looked
+    checked. ``[✓]`` versus ``[ ]`` cannot be misread, and matches the documented mockups.
+    """
+
+    BINDINGS = [
+        # `space` toggles; `enter` deliberately does not. A toggle lives inside a form, and
+        # swallowing enter meant that tabbing onto one silently disarmed the form's own
+        # submit — the key did something, just not the thing the footer promised.
+        Binding("space", "toggle_value", "toggle", show=False),
+    ]
+
+    def __init__(self, label: str, *, value: bool = False, **kw):
+        super().__init__(**kw)
+        self.label = label
+        self._value = value
+
+    @property
+    def value(self) -> bool:
+        return self._value
+
+    @value.setter
+    def value(self, new: bool) -> None:
+        self._value = bool(new)
+        self.refresh()
+
+    def action_toggle_value(self) -> None:
+        self.value = not self._value
+
+    def on_click(self) -> None:
+        self.action_toggle_value()
+
+    def render(self) -> Text:
+        focused = self.has_focus
+        out = Text(" ")
+        out.append("[", style=theme.MUTED)
+        out.append(theme.OK if self._value else " ",
+                   style=theme.AMBER if self._value else theme.MUTED)
+        out.append("] ", style=theme.MUTED)
+        out.append(self.label, style=theme.INK if focused else theme.MUTED)
+        # Say the state in words too: a glyph plus a word is unmistakable.
+        out.append("   " + ("yes" if self._value else "no"),
+                   style=theme.GREEN if self._value else theme.MUTED)
+        return out
+
+
+def type_marker(tag: str, icons: bool) -> Text:
+    """The "what kind of thing is this" cell, as an icon or as coloured text.
+
+    Both forms are exactly four cells wide, so a tree does not reflow when the setting
+    changes. Without a Nerd Font the icons render as boxes, which is why the text form
+    exists and why it is coloured rather than plain: type is still conveyed, just by hue
+    and three letters instead of a glyph.
+    """
+    from ..objects import TYPES
+
+    spec = TYPES.get(tag)
+    colour = (spec.colour if spec and spec.colour else theme.CYAN)
+    if icons and spec and spec.icon:
+        return Text(f"{spec.icon}   ", style=colour)
+    return Text(f"{tag:<4}", style=colour)
+
+
+class Spinner(Static):
+    """Rich's :class:`rich.spinner.Spinner`, as a Textual widget.
+
+    Textual has no widget for this. Its 42 built-ins include exactly two loading-related
+    ones — ``LoadingIndicator`` and ``ProgressBar`` — and ``LoadingIndicator`` does not use
+    Rich's spinner at all: it draws five dots and animates their *colour* through a
+    gradient, which is invisible on a terminal without colour and unverifiable in a text
+    snapshot.
+
+    So this is the whole of the custom code, and it is the pattern Textual's own
+    documentation gives for animating a Rich renderable: a ``Static`` that returns the
+    renderable from ``render()``, plus ``auto_refresh`` to redraw it. The renderable picks
+    its frame from the clock; the widget only has to be repainted often enough to see it.
+    """
+
+    DEFAULT_CSS = """
+    Spinner {
+        width: 100%;
+        height: 100%;
+        content-align: center middle;
+        color: $text-muted;
+    }
+    """
+
+    def __init__(self, text: str = "loading", **kw):
+        super().__init__(**kw)
+        self._spinner = RichSpinner("dots", text=f" {text} …", style=theme.CYAN)
+        # 12 fps: the spinner has ten frames, so this shows every one without redrawing a
+        # pane sixty times a second for an animation nobody is studying.
+        self.auto_refresh = 1 / 12
+
+    def render(self):
+        return self._spinner
+
+
+def key_hint(key: str, what: str) -> Text:
+    """An inline shortcut, for keys that are not on the bottom bar.
+
+    ``[b to expand disk groups]`` — brackets and prose muted, the key itself in the same
+    amber every footer uses. The brackets matter: without them a hint reads as part of the
+    heading it sits beside, which is exactly how the first version went unnoticed.
+    """
+    out = Text("[", style=theme.MUTED)
+    out.append(key, style=f"bold {theme.AMBER}")
+    out.append(f" to {what}]", style=theme.MUTED)
+    return out

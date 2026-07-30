@@ -1,0 +1,368 @@
+"""What a VM actually occupies, and under which policy.
+
+The numbers vSphere reports about VM storage are easy to misread, and the tool was
+misreading them. ``summary.storage.committed`` is space consumed *on the datastore* —
+which on vSAN includes every replica the policy demands — while the disk's own
+``capacityInKB`` is what the guest sees. Dividing one by the other, or committed by
+committed+uncommitted, produces a percentage that means nothing and is red for every
+thick-provisioned VM.
+
+So this module reports the three quantities separately, names them, and leaves percentages
+to the one place a percentage is real: the guest filesystems, as VMware Tools reports them.
+
+Storage policy comes from SPBM, which lives on its own endpoint (``/pbm/sdk``) and needs
+the vCenter session cookie handed to it explicitly. It is queried lazily and its absence is
+never an error: plenty of accounts cannot reach it.
+"""
+
+from __future__ import annotations
+
+import http.cookies
+import ssl
+import threading
+from dataclasses import dataclass, field
+
+from pyVmomi import vim
+
+from .log import mod
+
+log = mod("storage")
+
+GB = 1024**3
+
+
+@dataclass
+class Mount:
+    """One guest filesystem, as VMware Tools sees it."""
+
+    path: str
+    capacity: int
+    free: int
+
+    @property
+    def used(self) -> int:
+        return max(0, self.capacity - self.free)
+
+    @property
+    def pct(self) -> float:
+        return (self.used / self.capacity * 100) if self.capacity else 0.0
+
+
+@dataclass
+class Policy:
+    name: str
+    rules: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def ftt(self) -> int | None:
+        value = self.rules.get("hostFailuresToTolerate")
+        return int(value) if value is not None and str(value).isdigit() else None
+
+    @property
+    def copies(self) -> int:
+        """FTT=1 keeps two copies, FTT=2 keeps three. This is the factor that explains
+        why a 50 GB disk consumes 100 GB of a vSAN datastore."""
+        ftt = self.ftt
+        return (ftt + 1) if ftt is not None else 1
+
+    def summary(self) -> str:
+        bits = [self.name]
+        if self.ftt is not None:
+            bits.append(f"FTT={self.ftt} · {self.copies} copies")
+        stripe = self.rules.get("stripeWidth")
+        if stripe and stripe != "1":
+            bits.append(f"stripe {stripe}")
+        if self.rules.get("forceProvisioning") == "True":
+            bits.append("force-provisioned")
+        return "  ·  ".join(bits)
+
+
+@dataclass
+class VmStorage:
+    configured: int = 0  # the sum of the virtual disks' declared capacities
+    committed: int = 0  # what the datastore has actually given up, replicas included
+    uncommitted: int = 0  # what thin disks could still grow into
+    mounts: list[Mount] = field(default_factory=list)
+    policy: Policy | None = None
+    tools_running: bool = False
+
+    @property
+    def overhead(self) -> int:
+        """Committed beyond the configured size: replicas, swap, snapshots, logs."""
+        return max(0, self.committed - self.configured)
+
+    @property
+    def factor(self) -> float:
+        return (self.committed / self.configured) if self.configured else 0.0
+
+
+def vm_storage(session, vm) -> VmStorage:
+    """Every storage fact about one VM, from data the page already has to read."""
+    out = VmStorage()
+    summary = vm.summary.storage
+    out.committed = summary.committed or 0
+    out.uncommitted = summary.uncommitted or 0
+
+    for device in vm.config.hardware.device:
+        if isinstance(device, vim.VirtualDisk):
+            out.configured += (device.capacityInKB or 0) * 1024
+
+    guest = vm.guest
+    out.tools_running = guest.toolsRunningStatus == "guestToolsRunning"
+    for disk in (guest.disk or []):
+        out.mounts.append(
+            Mount(path=disk.diskPath, capacity=disk.capacity or 0, free=disk.freeSpace or 0)
+        )
+
+    out.policy = policy_for(session, vm)
+    return out
+
+
+# ── SPBM ─────────────────────────────────────────────────────────────────────
+
+
+_PBM_LOCK = threading.Lock()
+
+
+def _arm(session) -> str:
+    """Put the vCenter session cookie where PBM looks for it, on *this* thread.
+
+    pyVmomi's request context is thread-local. Doing this once during the handshake is not
+    enough: the detail page hands the query to a worker thread, and a stub armed on another
+    thread fails with a bare SecurityError — which reads exactly like "no permission" and
+    made the policy silently disappear.
+    """
+    from pyVmomi import VmomiSupport
+
+    token = session.si._stub.cookie.split('"')[1]
+    VmomiSupport.GetRequestContext()["vcSessionCookie"] = token
+    jar = http.cookies.SimpleCookie()
+    jar["vmware_soap_session"] = token
+    VmomiSupport.GetHttpContext()["cookies"] = jar
+    return token
+
+
+def _pbm(session):
+    """PBM content for this session, or None.
+
+    Cached, and behind a lock: the detail page renders on a worker thread while anything
+    else may still be reading, and publishing a "None" sentinel *before* the handshake
+    finished meant a concurrent caller saw failure and dropped the policy silently. The
+    result is only published once it is known.
+    """
+    with _PBM_LOCK:
+        if hasattr(session, "_pbm"):
+            return session._pbm
+
+    content = None
+    try:
+        from pyVmomi import SoapStubAdapter, pbm
+
+        _arm(session)
+        context = ssl._create_unverified_context() if session.env.insecure else None
+        stub = SoapStubAdapter(
+            host=session.env.host, version="pbm.version.version1", path="/pbm/sdk",
+            poolSize=0, sslContext=context,
+        )
+        content = pbm.ServiceInstance("ServiceInstance", stub).RetrieveContent()
+    except Exception as exc:  # noqa: BLE001 - plenty of accounts cannot reach SPBM
+        log.debug(f"storage policy unavailable: {exc}")
+
+    with _PBM_LOCK:
+        session._pbm = content
+    return content
+
+
+def policy_for(session, vm) -> Policy | None:
+    """The storage policy associated with a VM, if SPBM will tell us."""
+    content = _pbm(session)
+    if content is None:
+        return None
+
+    try:
+        from pyVmomi import pbm
+
+        _arm(session)
+        manager = content.profileManager
+        ref = pbm.ServerObjectRef(key=vm._moId, objectType="virtualMachine")
+        ids = manager.PbmQueryAssociatedProfile(ref)
+        if not ids:
+            return None
+        for profile in manager.PbmRetrieveContent(profileIds=list(ids)):
+            rules: dict[str, str] = {}
+            for sub in (getattr(profile.constraints, "subProfiles", None) or []):
+                for capability in sub.capability:
+                    for constraint in capability.constraint:
+                        for prop in constraint.propertyInstance:
+                            rules[prop.id] = str(prop.value)
+            return Policy(name=profile.name, rules=rules)
+    except Exception as exc:  # noqa: BLE001
+        log.debug(f"policy lookup failed: {exc}")
+    return None
+
+
+# ── vSAN disk balance ────────────────────────────────────────────────────────
+
+
+@dataclass
+class DiskGroup:
+    """One vSAN disk group: a cache device and the capacity devices behind it.
+
+    The group is the unit that fails and the unit that rebuilds, so its own balance is
+    the layer between "this host is fine" and "this disk is nearly full".
+    """
+
+    uuid: str = ""   # the cache disk's vSAN uuid: the only identifier guaranteed unique
+    cache: str = ""  # the cache device, which is what vCenter names the group by
+    disks: int = 0
+    capacity: int = 0
+    used: int = 0
+    percents: list[float] = field(default_factory=list)
+
+    @property
+    def pct(self) -> float:
+        return (self.used / self.capacity * 100) if self.capacity else 0.0
+
+    @property
+    def low(self) -> float:
+        return min(self.percents) if self.percents else 0.0
+
+    @property
+    def high(self) -> float:
+        return max(self.percents) if self.percents else 0.0
+
+    @property
+    def spread(self) -> float:
+        return self.high - self.low
+
+
+@dataclass
+class HostDisks:
+    """One host's contribution to a vSAN datastore, disk group by disk group."""
+
+    host: str
+    groups: int = 0
+    disks: int = 0
+    capacity: int = 0
+    used: int = 0
+    percents: list[float] = field(default_factory=list)
+    breakdown: dict[str, DiskGroup] = field(default_factory=dict)
+
+    @property
+    def group_list(self) -> list[DiskGroup]:
+        """Groups in a stable order — fullest first, which is the one you care about."""
+        return sorted(self.breakdown.values(), key=lambda g: (-g.pct, g.uuid))
+
+    @property
+    def pct(self) -> float:
+        return (self.used / self.capacity * 100) if self.capacity else 0.0
+
+    @property
+    def low(self) -> float:
+        return min(self.percents) if self.percents else 0.0
+
+    @property
+    def high(self) -> float:
+        return max(self.percents) if self.percents else 0.0
+
+    @property
+    def spread(self) -> float:
+        """Difference between the fullest and emptiest capacity disk on this host.
+
+        This is what vSAN health calls disk balance. It matters because a rebuild or a
+        resync targets the disk, not the host: one disk at 90% while its neighbours sit at
+        30% will refuse writes long before the host looks full.
+        """
+        return self.high - self.low
+
+
+def vsan_disk_balance(session, hosts: list[dict]) -> list[HostDisks]:
+    """Per-host, per-disk vSAN usage for a cluster.
+
+    ``QueryPhysicalVsanDisks`` answers for the whole cluster from any one host, so this is
+    a single call however many hosts there are. Disks are attributed by their ``owner``,
+    which is the owning host's vSAN node UUID — read for every host in one batched
+    property collection rather than one attribute access each.
+    """
+    import json
+
+    live = [h for h in hosts if h.get("obj") is not None]
+    if not live:
+        return []
+
+    configs = session.collect_for([h["obj"] for h in live], ("config.vsanHostConfig",))
+    by_uuid: dict[str, HostDisks] = {}
+    for host in live:
+        config = configs.get(host["moref"], {}).get("config.vsanHostConfig")
+        uuid = getattr(getattr(config, "clusterInfo", None), "nodeUuid", None)
+        if not uuid:
+            continue
+        mappings = getattr(getattr(config, "storageInfo", None), "diskMapping", None) or []
+        by_uuid[uuid] = HostDisks(host=host.get("name", "?"), groups=len(mappings))
+
+    if not by_uuid:
+        return []
+
+    try:
+        system = live[0]["obj"].configManager.vsanInternalSystem
+        raw = system.QueryPhysicalVsanDisks(
+            props=["uuid", "owner", "isSsd", "capacity", "capacityUsed",
+                   # ssdUuid is the disk-group link: every capacity disk names its cache.
+                   "ssdUuid", "devName"]
+        )
+        disks = json.loads(raw)
+    except Exception as exc:  # noqa: BLE001 - an unreachable internal system is not fatal
+        log.debug(f"vsan disk query failed: {exc}")
+        return []
+
+    # A cache device names its group and every capacity disk points back at it through
+    # ``ssdUuid``, so one pass builds both layers.
+    cache_names = {
+        d.get("uuid"): _device_name(d.get("devName", ""))
+        for d in disks.values() if d.get("isSsd")
+    }
+
+    for disk in disks.values():
+        # Cache devices hold no capacity and are not part of the balance question.
+        if disk.get("isSsd") or not disk.get("capacity"):
+            continue
+        entry = by_uuid.get(disk.get("owner", ""))
+        if entry is None:
+            continue
+        capacity = int(disk["capacity"])
+        used = int(disk.get("capacityUsed", 0))
+        pct = used / capacity * 100 if capacity else 0.0
+
+        entry.disks += 1
+        entry.capacity += capacity
+        entry.used += used
+        entry.percents.append(pct)
+
+        key = disk.get("ssdUuid", "") or "?"
+        group = entry.breakdown.setdefault(
+            key, DiskGroup(uuid=key, cache=cache_names.get(key, "?"))
+        )
+        group.disks += 1
+        group.capacity += capacity
+        group.used += used
+        group.percents.append(pct)
+
+    for entry in by_uuid.values():
+        # Prefer the count we actually saw over the one the config claimed.
+        entry.groups = len(entry.breakdown) or entry.groups
+
+    return sorted((h for h in by_uuid.values() if h.disks), key=lambda h: h.host)
+
+
+def _device_name(raw: str) -> str:
+    """Shorten a device id to something that still identifies it *uniquely*.
+
+    ``t10.NVMe____WUS4CB032D7P3E4_________________________0020651083EE1400:2`` is unusable
+    in a column. Four identical drives in a host share a model, so the serial is the only
+    part that tells them apart — a first attempt kept six characters of it and printed the
+    same label for two different groups.
+    """
+    cleaned = raw.split(":")[0].replace("_", " ").split()
+    if not cleaned:
+        return "?"
+    return cleaned[-1][-10:] if len(cleaned) > 1 else cleaned[0][-10:]

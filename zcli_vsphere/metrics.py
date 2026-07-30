@@ -1,0 +1,613 @@
+"""Performance counters and triggered alarms.
+
+Two things vCenter keeps outside the ordinary property tree.
+
+**Counters** come from ``PerfManager`` and have to be looked up by name before they can be
+queried. The interesting one is memory: ``consumed`` (what the host has handed out) and
+``active`` (what the guests are actually touching) usually differ by a wide margin, and
+seeing only one of them is how capacity gets misjudged in both directions.
+
+**Alarms** hang off every managed entity as ``triggeredAlarmState`` and are the fastest
+answer to "is anything wrong with this object".
+"""
+
+from __future__ import annotations
+
+import contextlib
+from dataclasses import dataclass, field
+
+from pyVmomi import vim, vmodl
+
+from .log import mod
+
+log = mod("metrics")
+
+# name -> (counter key, unit). Resolved once per session; the ids are not stable across
+# vCenters, so they cannot be hard-coded.
+COUNTERS = {
+    "cpu.usage": ("cpu.usage.average", "percent"),
+    "cpu.usagemhz": ("cpu.usagemhz.average", "megaHertz"),
+    "mem.active": ("mem.active.average", "kiloBytes"),
+    "mem.consumed": ("mem.consumed.average", "kiloBytes"),
+    "mem.usage": ("mem.usage.average", "percent"),
+    "net.usage": ("net.usage.average", "kiloBytesPerSecond"),
+    "disk.usage": ("disk.usage.average", "kiloBytesPerSecond"),
+    # A VM does not report disk.usage at all — it reports its virtual disks, read and
+    # write separately. Asking for a counter an entity does not have costs nothing, so one
+    # counter set serves both hosts and VMs.
+    "vdisk.read": ("virtualDisk.read.average", "kiloBytesPerSecond"),
+    "vdisk.write": ("virtualDisk.write.average", "kiloBytesPerSecond"),
+    "disk.latency": ("disk.maxTotalLatency.latest", "millisecond"),
+}
+
+
+@dataclass
+class Sample:
+    """One host's live utilisation."""
+
+    cpu_pct: float = 0.0
+    cpu_mhz: float = 0.0
+    mem_active_kb: float = 0.0
+    mem_consumed_kb: float = 0.0
+    mem_pct: float = 0.0
+    net_kbps: float = 0.0
+    disk_kbps: float = 0.0
+    vdisk_read_kbps: float = 0.0
+    vdisk_write_kbps: float = 0.0
+    latency_ms: float = 0.0
+
+    @property
+    def mem_active_gb(self) -> float:
+        return self.mem_active_kb / 1024 / 1024
+
+    @property
+    def mem_consumed_gb(self) -> float:
+        return self.mem_consumed_kb / 1024 / 1024
+
+
+def _counter_ids(session) -> dict[str, int]:
+    """Resolve counter names to ids, once per session."""
+    cached = getattr(session, "_counter_ids", None)
+    if cached is not None:
+        return cached
+
+    manager = session.content.perfManager
+    wanted = {full for full, _unit in COUNTERS.values()}
+    ids: dict[str, int] = {}
+    for counter in manager.perfCounter:
+        full = f"{counter.groupInfo.key}.{counter.nameInfo.key}.{counter.rollupType}"
+        if full in wanted:
+            ids[full] = counter.key
+    session._counter_ids = ids
+    log.debug(f"resolved {len(ids)} performance counters")
+    return ids
+
+
+def sample_entities(session, entities: list) -> dict[str, Sample]:
+    """Live utilisation for several objects in **one** query.
+
+    ``QueryPerf`` takes a list of specs, so N entities cost one round trip rather than N —
+    the same rule as the property collector. Hosts and VMs are both valid entities.
+    """
+    if not entities:
+        return {}
+
+    ids = _counter_ids(session)
+    if not ids:
+        return {}
+
+    metrics = [
+        vim.PerformanceManager.MetricId(counterId=key, instance="")
+        for key in ids.values()
+    ]
+    specs = [
+        vim.PerformanceManager.QuerySpec(
+            entity=entity, metricId=metrics, maxSample=1, intervalId=20
+        )
+        for entity in entities
+    ]
+
+    by_id = {key: name for name, key in ids.items()}
+    out: dict[str, Sample] = {}
+    try:
+        for result in session.content.perfManager.QueryPerf(querySpec=specs) or []:
+            sample = Sample()
+            for series in result.value or []:
+                name = by_id.get(series.id.counterId, "")
+                value = float(series.value[-1]) if series.value else 0.0
+                if name.startswith("cpu.usage.average"):
+                    sample.cpu_pct = value / 100
+                elif name.startswith("cpu.usagemhz"):
+                    sample.cpu_mhz = value
+                elif name.startswith("mem.active"):
+                    sample.mem_active_kb = value
+                elif name.startswith("mem.consumed"):
+                    sample.mem_consumed_kb = value
+                elif name.startswith("mem.usage"):
+                    sample.mem_pct = value / 100
+                elif name.startswith("net.usage"):
+                    sample.net_kbps = value
+                elif name.startswith("disk.usage"):
+                    sample.disk_kbps = value
+                elif name.startswith("virtualDisk.read"):
+                    sample.vdisk_read_kbps = value
+                elif name.startswith("virtualDisk.write"):
+                    sample.vdisk_write_kbps = value
+                elif name.startswith("disk.maxTotalLatency"):
+                    sample.latency_ms = value
+            out[result.entity._moId] = sample
+    except Exception as exc:  # noqa: BLE001 - counters are a nicety, not a blocker
+        log.warning(f"performance query failed: {exc}")
+    return out
+
+
+@dataclass
+class VmMetrics:
+    """One VM's live utilisation, with the denominator for each figure."""
+
+    cpu_mhz: float = 0.0
+    cpu_max_mhz: float = 0.0
+    active_mb: float = 0.0
+    consumed_mb: float = 0.0
+    total_mb: float = 0.0
+    committed_gb: float = 0.0
+    provisioned_gb: float = 0.0
+    net_kbps: float = 0.0
+    disk_read_kbps: float = 0.0
+    disk_write_kbps: float = 0.0
+    latency_ms: float = 0.0
+    uptime_s: int = 0
+    balloon_mb: float = 0.0
+    swapped_mb: float = 0.0
+
+    @property
+    def cpu_pct(self) -> float:
+        return _ratio(self.cpu_mhz, self.cpu_max_mhz)
+
+    @property
+    def active_pct(self) -> float:
+        return _ratio(self.active_mb, self.total_mb)
+
+    @property
+    def consumed_pct(self) -> float:
+        return _ratio(self.consumed_mb, self.total_mb)
+
+    @property
+    def storage_pct(self) -> float:
+        return _ratio(self.committed_gb, self.provisioned_gb)
+
+
+def _ratio(part: float, whole: float) -> float:
+    return 0.0 if not whole else max(0.0, min(100.0, part / whole * 100))
+
+
+def vm_metrics(session, vm) -> VmMetrics:
+    """Live utilisation for one VM.
+
+    Two reads for one object: ``summary`` — whose ``quickStats`` vCenter has already
+    totalled — and one ``QueryPerf`` for the throughput counters, which ``quickStats`` does
+    not carry. Neither belongs in the VM property set: the list views collect hundreds of
+    VMs at a time and would pay for data only this page shows.
+    """
+    summary = vm.summary
+    stats = summary.quickStats
+    storage = summary.storage
+
+    out = VmMetrics(
+        cpu_mhz=stats.overallCpuUsage or 0,
+        cpu_max_mhz=summary.runtime.maxCpuUsage or 0,
+        # guestMemoryUsage is active memory, hostMemoryUsage is consumed — the same pair
+        # the cluster page shows, and the same reason for showing both.
+        active_mb=stats.guestMemoryUsage or 0,
+        consumed_mb=stats.hostMemoryUsage or 0,
+        total_mb=getattr(summary.config, "memorySizeMB", 0) or 0,
+        committed_gb=(storage.committed or 0) / 1024**3,
+        provisioned_gb=((storage.committed or 0) + (storage.uncommitted or 0)) / 1024**3,
+        uptime_s=stats.uptimeSeconds or 0,
+        balloon_mb=stats.balloonedMemory or 0,
+        swapped_mb=stats.swappedMemory or 0,
+    )
+
+    sample = sample_entities(session, [vm]).get(vm._moId)
+    if sample is not None:
+        out.net_kbps = sample.net_kbps
+        out.disk_read_kbps = sample.vdisk_read_kbps
+        out.disk_write_kbps = sample.vdisk_write_kbps
+        out.latency_ms = sample.latency_ms
+    return out
+
+
+# ── alarms ───────────────────────────────────────────────────────────────────
+
+SEVERITY = {"red": "critical", "yellow": "warning", "green": "ok", "gray": "unknown"}
+
+
+@dataclass
+class Alarm:
+    name: str
+    severity: str  # critical / warning / ok / unknown
+    entity: str
+    entity_type: str
+    time: object = None
+    acknowledged: bool = False
+    acknowledged_by: str = ""
+    description: str = ""
+    key: str = ""
+
+
+def _alarm_name(state) -> tuple[str, str]:
+    """Alarm definitions are separate objects, so the name needs one lookup each.
+
+    Cheap in practice: a vCenter has tens of alarm definitions, not thousands, and only
+    triggered ones are ever resolved.
+    """
+    try:
+        info = state.alarm.info
+        return info.name or "?", (info.description or "").strip()
+    except Exception:  # noqa: BLE001 - a deleted definition must not break the list
+        return "?", ""
+
+
+def alarms_for(session, entity) -> list[Alarm]:
+    """Triggered alarms on one object."""
+    states = getattr(entity, "triggeredAlarmState", None) or []
+    out = []
+    for state in states:
+        name, description = _alarm_name(state)
+        out.append(
+            Alarm(
+                name=name,
+                description=description,
+                severity=SEVERITY.get(str(state.overallStatus), "unknown"),
+                entity=getattr(state.entity, "name", "?"),
+                entity_type=type(state.entity).__name__.replace("vim.", ""),
+                time=state.time,
+                acknowledged=bool(state.acknowledged),
+                acknowledged_by=state.acknowledgedByUser or "",
+                key=state.key,
+            )
+        )
+    return _sorted(out)
+
+
+def all_alarms(session) -> list[Alarm]:
+    """Every triggered alarm on the vCenter, from the root folder down.
+
+    The root folder aggregates its descendants' alarm states, so this is one property read
+    rather than a walk.
+    """
+    # A session may carry its own alarms (the fixture session does); ask before querying.
+    supplied = getattr(session, "alarms", None)
+    if supplied is not None:
+        return _sorted(supplied())
+
+    rows = session.collect(vim.ManagedEntity, ("name", "triggeredAlarmState"))
+    out: list[Alarm] = []
+    seen: set[str] = set()
+    for row in rows:
+        for state in row.get("triggeredAlarmState") or []:
+            if state.key in seen:
+                continue
+            seen.add(state.key)
+            name, description = _alarm_name(state)
+            out.append(
+                Alarm(
+                    name=name,
+                    description=description,
+                    severity=SEVERITY.get(str(state.overallStatus), "unknown"),
+                    entity=getattr(state.entity, "name", row.get("name", "?")),
+                    entity_type=type(state.entity).__name__.replace("vim.", ""),
+                    time=state.time,
+                    acknowledged=bool(state.acknowledged),
+                    acknowledged_by=state.acknowledgedByUser or "",
+                    key=state.key,
+                )
+            )
+    return _sorted(out)
+
+
+def _sorted(alarms: list[Alarm]) -> list[Alarm]:
+    """Critical first, then warning, then the rest; unacknowledged before acknowledged."""
+    order = {"critical": 0, "warning": 1, "unknown": 2, "ok": 3}
+    return sorted(
+        alarms,
+        key=lambda a: (order.get(a.severity, 9), a.acknowledged, a.name.lower()),
+    )
+
+
+# ── running tasks ────────────────────────────────────────────────────────────
+
+
+@dataclass
+class RunningTask:
+    name: str
+    target: str
+    state: str
+    progress: int
+    user: str
+    queued: object = None
+    started: object = None
+    completed: object = None
+    error: str = ""
+    detail: str = ""
+
+
+def recent_tasks(session, limit: int = 40) -> list[RunningTask]:
+    """The vCenter's own recent-task list, newest first.
+
+    ``taskManager.recentTask`` is what the vSphere client's Recent Tasks pane shows, and it
+    already carries live progress — no polling of individual tasks needed.
+    """
+    supplied = getattr(session, "tasks", None)
+    if supplied is not None:
+        return supplied()[:limit]
+
+    manager = session.content.taskManager
+    out: list[RunningTask] = []
+    for task in (manager.recentTask or [])[-limit:]:
+        try:
+            info = task.info
+        except Exception:  # noqa: BLE001 - a task can vanish between listing and reading
+            continue
+        state = str(info.state)
+        out.append(
+            RunningTask(
+                name=(info.descriptionId or "").split(".")[-1] or info.name or "?",
+                target=(info.entityName or "").strip(),
+                state=state,
+                # A finished task reports no progress; showing 100 is truer than 0.
+                progress=100 if state == "success" else (info.progress or 0),
+                user=info.reason.userName
+                if isinstance(info.reason, vim.TaskReasonUser)
+                else "system",
+                queued=info.queueTime,
+                started=info.startTime,
+                completed=info.completeTime,
+                error=getattr(info.error, "msg", "") if info.error else "",
+                detail=(info.description.message if info.description else "") or "",
+            )
+        )
+    out.reverse()
+    return out
+
+
+@dataclass
+class ClusterMetrics:
+    """Aggregate and per-host figures for one cluster."""
+
+    total_cpu_mhz: float = 0.0
+    used_cpu_mhz: float = 0.0
+    total_mem_gb: float = 0.0
+    consumed_mem_gb: float = 0.0
+    active_mem_gb: float = 0.0
+    net_kbps: float = 0.0
+    hosts: list[tuple[str, Sample, float, float]] = field(default_factory=list)
+
+    @property
+    def cpu_pct(self) -> float:
+        return (self.used_cpu_mhz / self.total_cpu_mhz * 100) if self.total_cpu_mhz else 0.0
+
+    @property
+    def consumed_pct(self) -> float:
+        return (self.consumed_mem_gb / self.total_mem_gb * 100) if self.total_mem_gb else 0.0
+
+    @property
+    def active_pct(self) -> float:
+        return (self.active_mem_gb / self.total_mem_gb * 100) if self.total_mem_gb else 0.0
+
+
+def cluster_metrics(session, cluster_row: dict) -> ClusterMetrics:
+    """Roll a cluster's hosts up, keeping the per-host detail.
+
+    Active and consumed memory are both carried through deliberately: consumed is usually
+    far higher, and a cluster that looks full by consumption may be nearly idle by activity.
+    """
+    from . import inventory
+
+    prefix = cluster_row["path"].rstrip("/") + "/"
+    # Sorted by name, not left in whatever order the collector returned: this list is read
+    # by comparing one host against another down the column, and a stable order is what
+    # makes that possible between refreshes.
+    hosts = sorted(
+        (
+            row
+            for row in inventory.rows_for(session, "h")
+            if row.get("path", "").startswith(prefix)
+        ),
+        key=lambda r: r.get("name", "").lower(),
+    )
+    if not hosts:
+        return ClusterMetrics()
+
+    samples = sample_entities(session, [row["obj"] for row in hosts])
+    out = ClusterMetrics()
+
+    for row in hosts:
+        sample = samples.get(row["moref"], Sample())
+        cores = row.get("summary.hardware.numCpuCores", 0) or 0
+        mhz = row.get("summary.hardware.cpuMhz", 0) or 0
+        capacity_mhz = cores * mhz
+        memory_gb = (row.get("summary.hardware.memorySize", 0) or 0) / 1024**3
+
+        # quickStats is the fallback when the counter query came back empty — on a lightly
+        # loaded lab the 20-second interval sometimes has no sample yet.
+        used_mhz = sample.cpu_mhz or (row.get("summary.quickStats.overallCpuUsage", 0) or 0)
+        consumed_gb = sample.mem_consumed_gb or (
+            (row.get("summary.quickStats.overallMemoryUsage", 0) or 0) / 1024
+        )
+
+        out.total_cpu_mhz += capacity_mhz
+        out.used_cpu_mhz += used_mhz
+        out.total_mem_gb += memory_gb
+        out.consumed_mem_gb += consumed_gb
+        out.active_mem_gb += sample.mem_active_gb
+        out.net_kbps += sample.net_kbps
+
+        enriched = Sample(
+            cpu_pct=(used_mhz / capacity_mhz * 100) if capacity_mhz else 0.0,
+            cpu_mhz=used_mhz,
+            mem_active_kb=sample.mem_active_kb,
+            mem_consumed_kb=consumed_gb * 1024 * 1024,
+            mem_pct=(consumed_gb / memory_gb * 100) if memory_gb else 0.0,
+            net_kbps=sample.net_kbps,
+            disk_kbps=sample.disk_kbps,
+        )
+        out.hosts.append((row.get("name", "?"), enriched, capacity_mhz, memory_gb))
+
+    out.hosts.sort(key=lambda item: item[0].lower())
+    return out
+
+
+# ── pushed task updates ──────────────────────────────────────────────────────
+
+
+class TaskWatcher:
+    """Pushed task updates via ``WaitForUpdatesEx``, instead of polling.
+
+    Polling is both wasteful and lossy. Measured against the test vCenter, a snapshot went
+    ``queued → running → 0% → 100% → success`` in 0.6 seconds: a two-second poll would have
+    shown the task appear and finish, and none of the progress in between. ``WaitForUpdatesEx``
+    blocks server-side until something actually changes and then returns immediately — every
+    transition arrived within 0.1 s in the same test.
+
+    Three details make it safe:
+
+    * It runs on its **own** property collector. The mechanism is stateful per collector, so
+      sharing the session's would corrupt the batched reads everything else depends on.
+    * Updates are **incremental**: ``enter`` carries a full object, ``modify`` only the
+      changed fields, so the watcher keeps its own state and applies deltas.
+    * :meth:`stop` calls ``CancelWaitForUpdates``, which unblocks the waiting thread rather
+      than leaving it parked on the socket until its timeout expires.
+    """
+
+    PATHS = [
+        "info.state", "info.progress", "info.entityName", "info.descriptionId",
+        "info.name", "info.error", "info.queueTime", "info.startTime",
+        "info.completeTime", "info.reason", "info.description",
+    ]
+
+    def __init__(self, session, *, wait_seconds: int = 30):
+        self.session = session
+        self.wait_seconds = wait_seconds
+        self._collector = None
+        self._filter = None
+        self._version = ""
+        self._tasks: dict[str, dict] = {}
+        self._order: list[str] = []
+        self._stopped = False
+
+    # ── lifecycle ────────────────────────────────────────────────────────────
+    def start(self) -> None:
+        content = self.session.content
+        self._collector = content.propertyCollector.CreatePropertyCollector()
+
+        traversal = vmodl.query.PropertyCollector.TraversalSpec(
+            name="recentTasks", type=vim.TaskManager, path="recentTask", skip=False
+        )
+        spec = vmodl.query.PropertyCollector.FilterSpec(
+            objectSet=[
+                vmodl.query.PropertyCollector.ObjectSpec(
+                    obj=content.taskManager, skip=False, selectSet=[traversal]
+                )
+            ],
+            propSet=[
+                vmodl.query.PropertyCollector.PropertySpec(
+                    type=vim.TaskManager, pathSet=["recentTask"]
+                ),
+                vmodl.query.PropertyCollector.PropertySpec(type=vim.Task, pathSet=self.PATHS),
+            ],
+        )
+        self._filter = self._collector.CreateFilter(spec, partialUpdates=True)
+        log.info("task watcher armed — updates are pushed, not polled")
+
+    def stop(self) -> None:
+        self._stopped = True
+        for call in (
+            lambda: self._collector.CancelWaitForUpdates(),
+            lambda: self._filter.DestroyPropertyFilter(),
+            lambda: self._collector.DestroyPropertyCollector(),
+        ):
+            # Teardown must never raise: the session may already be gone.
+            with contextlib.suppress(Exception):
+                call()
+        self._collector = self._filter = None
+
+    # ── the blocking wait ────────────────────────────────────────────────────
+    def wait(self) -> list[RunningTask] | None:
+        """Block until something changes, then return the new task list.
+
+        ``None`` means the wait timed out with nothing to report, or the watcher was
+        stopped — the caller simply waits again.
+        """
+        if self._collector is None or self._stopped:
+            return None
+
+        options = vmodl.query.PropertyCollector.WaitOptions(maxWaitSeconds=self.wait_seconds)
+        try:
+            update = self._collector.WaitForUpdatesEx(version=self._version, options=options)
+        except vmodl.fault.RequestCanceled:
+            return None  # stop() was called; this is the expected way out
+        except Exception as exc:  # noqa: BLE001
+            if not self._stopped:
+                log.warning(f"task watcher failed: {exc}")
+            return None
+
+        if update is None or self._stopped:
+            return None
+        self._version = update.version
+
+        for filter_update in update.filterSet or []:
+            for object_update in filter_update.objectSet or []:
+                self._apply(object_update)
+        return self.tasks()
+
+    def _apply(self, object_update) -> None:
+        moref = object_update.obj._moId
+        kind = str(object_update.kind)
+
+        if kind == "leave":
+            self._tasks.pop(moref, None)
+            if moref in self._order:
+                self._order.remove(moref)
+            return
+        if not isinstance(object_update.obj, vim.Task):
+            return  # the TaskManager's own recentTask list; the traversal handles membership
+
+        if kind == "enter":
+            self._tasks[moref] = {}
+            if moref not in self._order:
+                self._order.append(moref)
+
+        state = self._tasks.setdefault(moref, {})
+        # `modify` carries only what changed, which is the entire point — merge, never replace.
+        for change in object_update.changeSet or []:
+            state[change.name] = change.val
+
+    def tasks(self) -> list[RunningTask]:
+        """Current view of the recent tasks, newest first."""
+        out: list[RunningTask] = []
+        for moref in self._order:
+            state = self._tasks.get(moref)
+            if not state:
+                continue
+            status = str(state.get("info.state", "")) or "queued"
+            reason = state.get("info.reason")
+            description = state.get("info.description")
+            out.append(
+                RunningTask(
+                    name=(state.get("info.descriptionId") or "").split(".")[-1]
+                    or state.get("info.name")
+                    or "?",
+                    target=(state.get("info.entityName") or "").strip(),
+                    state=status,
+                    progress=100 if status == "success" else (state.get("info.progress") or 0),
+                    user=reason.userName if isinstance(reason, vim.TaskReasonUser) else "system",
+                    queued=state.get("info.queueTime"),
+                    started=state.get("info.startTime"),
+                    completed=state.get("info.completeTime"),
+                    error=getattr(state.get("info.error"), "msg", "") or "",
+                    detail=getattr(description, "message", "") or "",
+                )
+            )
+        out.reverse()
+        return out

@@ -1,0 +1,742 @@
+"""Template manager screen: the catalog above, its property sheet below.
+
+The catalog is local configuration rather than vSphere rows, so this cannot reuse the
+generic list widget — but it deliberately keeps the same chrome, gutters and key hints so
+it does not read as a different application.
+"""
+
+from __future__ import annotations
+
+import contextlib
+
+from rich.text import Text
+from textual import work
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Vertical, VerticalScroll
+from textual.screen import ModalScreen, Screen
+from textual.widgets import DataTable, Input, Static
+
+from .. import config, inventory, ovf, theme
+from ..objects import human_bytes
+from .panes import progress_bar
+from .widgets import HeaderBar, KeyHints
+
+ASK = "ask at deploy"
+
+
+def _is_secret(key: str) -> bool:
+    return "password" in key.lower() or "secret" in key.lower()
+
+
+def _transfer(app, plan, job) -> None:
+    """Run one import, writing state into the job as it goes.
+
+    Deliberately writes to a plain object rather than calling into widgets: by the time a
+    progress update arrives the screen that started it may not exist any more.
+    """
+    from .. import importer
+
+    session = app.session
+    job.state = "transferring"
+
+    def on_progress(progress) -> None:
+        job.percent = progress.percent
+        job.sent = progress.sent
+        job.total = progress.total or job.total
+        job.rate = progress.rate
+        job.item = progress.item
+        job.method = progress.method
+
+    try:
+        if plan.replaces is not None:
+            importer.replace_template(
+                session, plan,
+                lambda: importer.import_ova(session, plan, on_progress=on_progress),
+            )
+            job.message = "replaced"
+        else:
+            importer.import_ova(session, plan, on_progress=on_progress)
+            job.message = "created"
+    except Exception as exc:  # noqa: BLE001 - a failed transfer is reported, not raised
+        job.state = "failed"
+        job.message = str(exc)[:70]
+        return
+
+    job.state = "done"
+    job.percent = 100.0
+    session.invalidate("tpl")
+
+
+def progress_line(name: str, progress) -> str:
+    """One line of transfer state.
+
+    Lives at module level so it can be tested: the first sync attempt died on
+    ``'Progress' object has no attribute 'stage'`` — a field I invented — and nothing
+    caught it because the formatting was buried in a closure inside a worker thread.
+    """
+    item = f"{progress.item}  " if progress.item else ""
+    return (
+        f"{name}  {item}{progress.percent:>3.0f}%  "
+        f"{human_bytes(progress.sent)} / {human_bytes(progress.total)}  "
+        f"{human_bytes(progress.rate)}/s  via {progress.method}"
+    )
+
+
+class TemplateForm(ModalScreen[dict | None]):
+    """Add or edit a catalog entry.
+
+    The name is fixed once set: it is the key the catalog is stored under and the name the
+    template takes on the vCenter, so renaming here would silently orphan a synced copy.
+    """
+
+    BINDINGS = [
+        Binding("escape", "cancel", "cancel", show=False),
+        Binding("ctrl+s", "submit", "save", show=False),
+    ]
+
+    def __init__(self, existing: config.Template | None = None):
+        super().__init__()
+        self.existing = existing
+
+    def compose(self) -> ComposeResult:
+        title = f"Edit {self.existing.name}" if self.existing else "Add a template"
+        with Vertical(id="tplform"):
+            yield Static(Text(f" {title}", style=f"bold {theme.INK}"), id="tplform-title")
+            if self.existing is None:
+                yield Static(Text("  name", style=theme.MUTED))
+                yield Input(placeholder="zbox-13.6", id="tpl-name", classes="finput")
+            yield Static(Text("  OVA url", style=theme.MUTED))
+            yield Input(
+                value=self.existing.url if self.existing else "",
+                placeholder="https://host/path.ova   or   file:///path/to.ova",
+                id="tpl-url", classes="finput",
+            )
+            yield Static(Text("  description", style=theme.MUTED))
+            yield Input(
+                value=self.existing.description if self.existing else "",
+                placeholder="optional", id="tpl-desc", classes="finput",
+            )
+            yield Static(
+                Text("  saving reads the OVF descriptor — about 2 MB, not the whole OVA — "
+                     "and goes straight to its properties", style=theme.MUTED),
+                id="tplform-note",
+            )
+            yield Static(Text(" enter save   tab next field   esc cancel", style=theme.MUTED),
+                         id="tplform-hint")
+
+    def on_mount(self) -> None:
+        first = "#tpl-url" if self.existing else "#tpl-name"
+        self.query_one(first, Input).focus()
+
+    def on_input_submitted(self, _event) -> None:
+        self.action_submit()
+
+    def action_submit(self) -> None:
+        url = self.query_one("#tpl-url", Input).value.strip()
+        name = (self.existing.name if self.existing
+                else self.query_one("#tpl-name", Input).value.strip())
+        if not name or not url:
+            self.query_one("#tpl-url" if name else "#tpl-name", Input).focus()
+            return
+        self.dismiss({
+            "name": name,
+            "url": url,
+            "description": self.query_one("#tpl-desc", Input).value.strip(),
+        })
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
+
+class PropertyForm(ModalScreen[dict | None]):
+    """Every configurable OVF property on one screen.
+
+    One property per keystroke-and-dialog was the first design and it was miserable: eight
+    properties meant eight round trips through a picker. They are answered together in
+    practice — hostname, address, gateway and DNS are one decision — so they are edited
+    together here. Tab moves, Enter saves the lot.
+    """
+
+    BINDINGS = [
+        Binding("escape", "cancel", "cancel", show=False),
+        Binding("ctrl+s", "submit", "save", show=False),
+    ]
+
+    def __init__(self, template: config.Template):
+        super().__init__()
+        self.template = template
+        self.editable = [p for p in template.properties if p.user_configurable]
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="propform"):
+            yield Static(
+                Text(f" {self.template.name} · OVF properties", style=f"bold {theme.INK}"),
+                id="propform-title",
+            )
+            with VerticalScroll(id="propform-body"):
+                if not self.editable:
+                    yield Static(Text("\n  this OVA has no configurable properties\n",
+                                      style=theme.MUTED))
+                for index, prop in enumerate(self.editable):
+                    yield Static(self._label(prop))
+                    yield Input(
+                        value=prop.value or "",
+                        # The OVA's own default is the placeholder, so an empty field
+                        # visibly means "whatever the OVA ships with".
+                        placeholder=prop.ova_default or ASK,
+                        # The catalog sheet masks secrets; the editor has to agree, or the
+                        # one screen you open to fill in a password is the one that shows it.
+                        password=_is_secret(prop.key),
+                        id=f"prop-{index}",
+                        classes="finput",
+                    )
+            yield Static(
+                Text(" enter save   tab next field   esc cancel   ·   empty = ask at deploy",
+                     style=theme.MUTED),
+                id="propform-hint",
+            )
+
+    def _label(self, prop) -> Text:
+        out = Text(f"  {prop.key}", style=theme.INK)
+        out.append(f"   {prop.type}", style=theme.MUTED)
+        if prop.description:
+            out.append(f"   {prop.description[:52]}", style=theme.MUTED)
+        return out
+
+    def on_mount(self) -> None:
+        if self.editable:
+            self.query_one("#prop-0", Input).focus()
+
+    def on_input_submitted(self, _event) -> None:
+        # Enter anywhere in the form saves it: the fields are one decision, not eight.
+        self.action_submit()
+
+    def action_submit(self) -> None:
+        values = {}
+        for index, prop in enumerate(self.editable):
+            text = self.query_one(f"#prop-{index}", Input).value.strip()
+            values[prop.key] = text or None
+        self.dismiss(values)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
+class TemplateScreen(Screen):
+    """``7`` — the OVA catalog and the values you have pre-answered."""
+
+    BINDINGS = [
+        Binding("r", "refresh_view", "refresh", show=False),
+        Binding("escape,q", "leave", "back", show=False),
+        Binding("a", "add", "add", show=False),
+        Binding("e", "edit", "edit", show=False),
+        Binding("d", "delete", "delete", show=False),
+        Binding("u", "unsync", "unsync", show=False),
+        Binding("p", "set_prop", "set property", show=False),
+        Binding("space", "toggle_select", "select", show=False),
+        Binding("A", "select_all", "select all", show=False),
+        Binding("R", "refresh_url", "refresh from url", show=False),
+        Binding("S", "sync", "sync", show=False),
+        Binding("F", "force_sync", "force sync", show=False),
+    ]
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        # One repaint after the last job finishes, so no row is left stopped mid-bar.
+        self._was_running = False
+        self._on_env: set[str] = set()
+        # Template names, not rows: the table is rebuilt constantly and indices move.
+        self.selected: set[str] = set()
+
+    def compose(self) -> ComposeResult:
+        yield HeaderBar(self.app.session, id="header")
+        with Vertical(id="body"):
+            catalog = Vertical(classes="pane", id="catalogpane")
+            catalog.border_title = "Template catalog"
+            with catalog:
+                yield DataTable(id="catalog", cursor_type="row", zebra_stripes=False)
+            sheet = Vertical(classes="pane", id="sheetpane")
+            sheet.border_title = "OVF properties"
+            with sheet:
+                yield Static(id="sheet")
+        yield Static(id="result")
+        yield KeyHints(
+            [
+                ("space", "select"), ("A", "all"), ("a", "add"), ("e", "edit"),
+                ("d", "delete local"), ("u", "delete on env"), ("p", "properties"),
+                ("R", "refresh url"), ("S", "sync"), ("F", "force"),
+            ],
+            id="hints",
+        )
+
+    def on_mount(self) -> None:
+        table = self.query_one("#catalog", DataTable)
+        table.add_column("", width=3)
+        for header, width in (
+            ("NAME", 20),
+            ("SIZE", 9),
+            ("PROPS", 6),
+            ("DEFAULTS", 9),
+            ("CACHED", 8),
+        ):
+            table.add_column(Text(header, style=theme.MUTED), width=width)
+        # Keyed, because the tick updates this one column in place rather than rebuilding
+        # the table — a full reload would re-read the encrypted config and the inventory
+        # twice a second for a moving bar.
+        table.add_column(Text("ON ENV", style=theme.MUTED), width=30, key="onenv")
+        self.reload()
+        # Jobs write into plain objects from a worker thread, so the screen samples them.
+        # Half a second is smooth enough for a bar and costs nothing: it is a dict read,
+        # not an API call.
+        self.set_interval(0.5, self._tick)
+
+    def _tick(self) -> None:
+        running = self.app.sync_jobs.running()
+        if not running and not self._was_running:
+            return
+
+        if self._was_running and not running:
+            # A job just finished: one full reload picks up the new synced state.
+            self._was_running = False
+            self.reload()
+            return
+
+        self._was_running = True
+        table = self.query_one("#catalog", DataTable)
+        for tpl in self._templates:
+            if self.app.sync_jobs.get(tpl.name) is None:
+                continue
+            with contextlib.suppress(Exception):  # the row may have gone in the meantime
+                table.update_cell(tpl.name, "onenv",
+                                  self._env_cell(tpl.name, tpl.name in self._on_env))
+
+    def reload(self) -> None:
+        cfg = config.load()
+        self._templates = list(cfg.templates.values())
+
+        # Only ask the vCenter which templates exist if one is reachable: the catalog is
+        # meant to be usable with no environment connected.
+        on_env: set[str] = set()
+        with contextlib.suppress(Exception):
+            on_env = {r.get("name", "") for r in inventory.rows_for(self.app.session, "tpl")}
+        self._on_env = on_env
+
+        table = self.query_one("#catalog", DataTable)
+        table.clear()
+        for tpl in self._templates:
+            configurable = [p for p in tpl.properties if p.user_configurable]
+            chosen = [p for p in configurable if p.value is not None]
+            cached = config.cache_dir() / f"{tpl.name}.ova"
+            synced = tpl.name in on_env
+            table.add_row(
+                self._gutter(tpl.name),
+                Text(tpl.name, style=theme.INK),
+                Text(human_bytes(tpl.size), justify="right"),
+                Text(str(len(tpl.properties)), justify="right"),
+                Text(f"{len(chosen)}/{len(configurable)}" if configurable else theme.DASH,
+                     justify="right"),
+                Text(human_bytes(cached.stat().st_size) if cached.exists() else theme.DASH,
+                     justify="right"),
+                self._env_cell(tpl.name, synced),
+                key=tpl.name,
+            )
+        self._show(self._current())
+
+    def _gutter(self, name: str) -> Text:
+        mark = theme.OK if name in self.selected else " "
+        return Text(f"[{mark}]", style=theme.AMBER if name in self.selected else theme.MUTED)
+
+    def action_toggle_select(self) -> None:
+        tpl = self._current()
+        if tpl is None:
+            return
+        self.selected.symmetric_difference_update({tpl.name})
+        table = self.query_one("#catalog", DataTable)
+        cursor = table.cursor_row
+        self.reload()
+        # Advance, so marking a run of templates is one key repeated.
+        table.move_cursor(row=min(cursor + 1, len(self._templates) - 1))
+
+    def action_select_all(self) -> None:
+        """One key both ways: select everything, or clear when everything is selected."""
+        names = {t.name for t in self._templates}
+        self.selected = set() if self.selected >= names else names
+        self.reload()
+
+    def _targets(self) -> list[str]:
+        """What an action applies to: the selection, or the row under the cursor."""
+        if self.selected:
+            return [t.name for t in self._templates if t.name in self.selected]
+        tpl = self._current()
+        return [tpl.name] if tpl is not None else []
+
+    def _env_cell(self, name: str, synced: bool) -> Text:
+        """What this template is doing on the connected environment, right now.
+
+        A transfer in progress belongs on the row it is transferring, not in a status line:
+        several can run at once, and a single line can only ever describe one of them.
+        """
+        job = self.app.sync_jobs.get(name)
+
+        if job is not None and job.state == "transferring":
+            cell = progress_bar(job.percent, width=10)
+            cell.append(f" {human_bytes(job.rate)}/s", style=theme.MUTED)
+            return cell
+        if job is not None and job.state == "planning":
+            return Text("planning …", style=theme.CYAN)
+        if job is not None and job.state == "failed":
+            return Text(f"{theme.FAIL} {job.message[:26]}", style=theme.RED)
+
+        if synced:
+            return Text(f"{theme.OK} synced", style=theme.GREEN)
+        return Text(theme.DASH, style=theme.MUTED)
+
+    def _current(self) -> config.Template | None:
+        table = self.query_one("#catalog", DataTable)
+        if not self._templates or not 0 <= table.cursor_row < len(self._templates):
+            return None
+        return self._templates[table.cursor_row]
+
+    def on_data_table_row_highlighted(self, _event) -> None:
+        self._show(self._current())
+
+    def _show(self, tpl: config.Template | None) -> None:
+        pane = self.query_one("#sheetpane")
+        body = self.query_one("#sheet", Static)
+        if tpl is None:
+            pane.border_title = "OVF properties"
+            body.update(Text("  the catalog is empty   [a to add an OVA]", style=theme.MUTED))
+            return
+
+        pane.border_title = f"{tpl.name} · OVF properties"
+        out = Text()
+        for prop in tpl.properties:
+            secret = _is_secret(prop.key)
+            out.append(f" {prop.key:<22}", style=theme.INK if prop.user_configurable else theme.MUTED)
+            out.append(f"{prop.type:<9}", style=theme.MUTED)
+            if prop.value is None:
+                out.append(f"{ASK:<18}", style=theme.ORANGE)
+            else:
+                out.append(f"{'••••••••' if secret else prop.value:<18.18}", style=theme.AMBER)
+            out.append(f"ova: {prop.ova_default or theme.DASH}\n", style=theme.MUTED)
+        if not tpl.properties:
+            out.append("  no properties recorded\n", style=theme.MUTED)
+        body.update(out)
+
+    # ── catalog CRUD ─────────────────────────────────────────────────────────
+    def action_add(self) -> None:
+        self.app.push_screen(TemplateForm(), self._save_new)
+
+    def action_edit(self) -> None:
+        tpl = self._current()
+        if tpl is None:
+            self._say("nothing to edit   [a to add a template]", True)
+            return
+        self.app.push_screen(TemplateForm(tpl), lambda spec: self._save_edit(tpl, spec))
+
+    def _save_new(self, spec: dict | None) -> None:
+        if not spec:
+            return
+        cfg = config.load()
+        if spec["name"] in cfg.templates:
+            self._say(f"{spec['name']} is already in the catalog   [e to edit it]", True)
+            return
+        tpl = config.Template(name=spec["name"], url=spec["url"],
+                              description=spec["description"])
+        cfg.templates[tpl.name] = tpl
+        config.save(cfg)
+        self.reload()
+        # Read the descriptor, then open the property sheet: adding an OVA and answering
+        # its properties is one task, so it is one flow.
+        self._read_descriptor(tpl.name, then_edit=True)
+
+    def _save_edit(self, tpl: config.Template, spec: dict | None) -> None:
+        if not spec:
+            return
+        cfg = config.load()
+        entry = cfg.templates.get(tpl.name)
+        if entry is None:
+            self._say(f"{tpl.name} is no longer in the catalog", True)
+            return
+        url_changed = entry.url != spec["url"]
+        entry.url = spec["url"]
+        entry.description = spec["description"]
+        config.save(cfg)
+        self.reload()
+        # A new URL means the recorded properties describe the old OVA, which is exactly
+        # the state that makes a deploy fail with a confusing message much later.
+        if url_changed:
+            self._read_descriptor(tpl.name, then_edit=True)
+            return
+        self._say(f"saved {tpl.name}")
+
+    def action_delete(self) -> None:
+        tpl = self._current()
+        if tpl is None:
+            return
+        from .detail import ConfirmActionScreen
+
+        self.app.push_screen(
+            ConfirmActionScreen(
+                f"remove {tpl.name} from the local catalog",
+                "the copy on the vCenter stays   [u to remove that]",
+            ),
+            lambda ok: self._delete(tpl.name) if ok else None,
+        )
+
+    def action_unsync(self) -> None:
+        """Delete the synced copy from the connected environment, keeping the catalog."""
+        tpl = self._current()
+        if tpl is None:
+            return
+        if self.app.session is None:
+            self._say("connect to an environment first   [^E to switch]", True)
+            return
+
+        from .. import importer
+        from .detail import ConfirmActionScreen
+
+        row = importer.find_synced(self.app.session, tpl.name)
+        if row is None:
+            self._say(f"{tpl.name} is not on {self.app.session.env.name}", True)
+            return
+
+        # The row is read straight after a sync invalidated the cache, so its path may not
+        # be indexed yet. A confirmation that says "delete the template at  " is worse than
+        # one that names nothing, so fall back to the path index and then to the moref.
+        where = row.get("path") or self.app.session.path(row["moref"]) or row["moref"]
+        self.app.push_screen(
+            ConfirmActionScreen(
+                f"delete {tpl.name} from {self.app.session.env.name}",
+                f"destroys the template at {where} — "
+                f"the catalog entry stays, so S syncs it back",
+            ),
+            lambda ok: self._start_unsync(tpl.name) if ok else None,
+        )
+
+    def _start_unsync(self, name: str) -> None:
+        self._say(f"deleting {name} from {self.app.session.env.name} …")
+        self._run_unsync(name)
+
+    @work(thread=True, exclusive=True, group="unsync")
+    def _run_unsync(self, name: str) -> None:
+        from .. import importer
+
+        try:
+            result = importer.unsync_template(self.app.session, name)
+        except Exception as exc:  # noqa: BLE001 - refusals are reported, not raised
+            self.app.call_from_thread(self._say, str(exc), True)
+            return
+        self.app.call_from_thread(self._after_unsync, result)
+
+    def _after_unsync(self, message: str) -> None:
+        self.app.session.invalidate("tpl")
+        self.reload()
+        self._say(message)
+
+    def _delete(self, name: str) -> None:
+        cfg = config.load()
+        cfg.templates.pop(name, None)
+        config.save(cfg)
+        self.reload()
+        self._say(f"removed {name} from the catalog")
+
+    def action_set_prop(self) -> None:
+        """Pre-answer the OVF properties, which is the point of the catalog."""
+        tpl = self._current()
+        if tpl is None:
+            return
+        if not tpl.properties:
+            self._say(f"{tpl.name} has no properties recorded   [R to read them]", True)
+            return
+        self._edit_properties(tpl.name)
+
+    def _edit_properties(self, name: str) -> None:
+        cfg = config.load()
+        tpl = cfg.templates.get(name)
+        if tpl is None:
+            return
+        self.app.push_screen(
+            PropertyForm(tpl), lambda values: self._save_properties(name, values)
+        )
+
+    def _save_properties(self, name: str, values: dict | None) -> None:
+        if values is None:
+            return
+        cfg = config.load()
+        tpl = cfg.templates.get(name)
+        if tpl is None:
+            return
+        for prop in tpl.properties:
+            if prop.key in values:
+                prop.value = values[prop.key]
+        config.save(cfg)
+        self.reload()
+        answered = sum(1 for v in values.values() if v)
+        self._say(f"{name}: {answered} of {len(values)} properties answered")
+
+    # ── the descriptor ───────────────────────────────────────────────────────
+    def action_refresh_url(self) -> None:
+        tpl = self._current()
+        if tpl is None:
+            return
+        self._read_descriptor(tpl.name)
+
+    def _read_descriptor(self, name: str, *, then_edit: bool = False) -> None:
+        self._say(f"reading {name} descriptor …")
+        self._fetch_descriptor(name, then_edit)
+
+    @work(thread=True, exclusive=True, group="descriptor")
+    def _fetch_descriptor(self, name: str, then_edit: bool = False) -> None:
+        """Reading an OVF descriptor is an HTTP range request, so it must not block the UI."""
+        cfg = config.load()
+        tpl = cfg.templates.get(name)
+        if tpl is None:
+            return
+        try:
+            descriptor = ovf.fetch(tpl.url)
+        except Exception as exc:  # noqa: BLE001 - a bad URL is a normal outcome here
+            self.app.call_from_thread(
+                self._say, f"cannot read {name}: {str(exc)[:70]}", True)
+            return
+
+        appeared, vanished = ovf.merge_into(tpl, descriptor)
+        config.save(cfg)
+        note = f"read {name}: {len(tpl.properties)} properties"
+        if appeared:
+            note += f" · new: {', '.join(appeared[:3])}"
+        if vanished:
+            note += f" · gone: {', '.join(vanished[:3])}"
+        self.app.call_from_thread(self._after_descriptor, name, note, then_edit)
+
+    def _after_descriptor(self, name: str, note: str, then_edit: bool) -> None:
+        self.reload()
+        self._say(note)
+        if then_edit:
+            self._edit_properties(name)
+
+    # ── sync ─────────────────────────────────────────────────────────────────
+    def action_sync(self) -> None:
+        self._plan(force=False)
+
+    def action_force_sync(self) -> None:
+        self._plan(force=True)
+
+    def _plan(self, *, force: bool) -> None:
+        names = self._targets()
+        if not names:
+            return
+        if self.app.session is None:
+            self._say("connect to an environment first   [^E to switch]", True)
+            return
+        if any(self.app.sync_jobs.busy_with(name) for name in names):
+            self._say("one of those is already syncing", True)
+            return
+        self._say(f"planning {len(names)} template{'s' if len(names) > 1 else ''} …")
+        self._build_plans(names, force)
+
+    @work(thread=True, exclusive=True, group="sync")
+    def _build_plans(self, names: list[str], force: bool) -> None:
+        from .. import importer
+
+        session = self.app.session
+        cfg = config.load()
+        plans, problems = [], []
+        for name in names:
+            tpl = cfg.templates.get(name)
+            if tpl is None:
+                continue
+            try:
+                datacenter = session.datacenter_name()
+                folder = config.template_folder_for(cfg, session.env, datacenter)
+                # build_plan auto-selects placement only where there is exactly one
+                # candidate, and says what to choose otherwise — so an ambiguous vCenter
+                # reports rather than guessing which datastore a template lands on.
+                plans.append(importer.build_plan(session, tpl, folder_path=folder))
+            except Exception as exc:  # noqa: BLE001
+                problems.append(f"{name}: {str(exc)[:50]}")
+        self.app.call_from_thread(self._confirm_sync, plans, problems, force)
+
+    def _confirm_sync(self, plans, problems, force: bool) -> None:
+        from .detail import ConfirmActionScreen
+
+        # sync only ever creates; force-sync replaces. Refusing here means a mistake costs
+        # nothing rather than a gigabyte and a destroyed template.
+        existing = [p for p in plans if p.replaces is not None]
+        if existing and not force:
+            names = ", ".join(p.entity_name for p in existing)
+            self._say(f"already on {self.app.session.env.name}: {names}   [F to force-sync]", True)
+            return
+        if problems and not plans:
+            self._say(problems[0], True)
+            return
+        if not plans:
+            return
+
+        env = self.app.session.env.name
+        total = sum(p.template.size or 0 for p in plans)
+        first = plans[0]
+        details = [("upload", f"{human_bytes(total)}"
+                              + (f"  across {len(plans)} templates" if len(plans) > 1 else ""))]
+        if len(plans) > 1:
+            # Named, not just counted: "3 templates" is not something you can check.
+            details.append(("templates", ", ".join(p.template.name for p in plans)[:52]))
+        details += [
+            ("folder", first.folder_path + ("" if first.folder_exists else "   (created)")),
+            ("datastore", first.datastore.name),
+            ("transfer", first.method),
+        ]
+
+        consequence = ""
+        if existing:
+            consequence = "replaces " + ", ".join(p.entity_name for p in existing)
+        if problems:
+            consequence += ("  ·  " if consequence else "") + f"skipping {len(problems)}"
+
+        title = (f"{'force-sync' if force else 'sync'} "
+                 f"{first.template.name if len(plans) == 1 else f'{len(plans)} templates'} → {env}")
+        self.app.push_screen(
+            ConfirmActionScreen(title, consequence, details),
+            lambda ok: self._start_all(plans) if ok else None,
+        )
+
+    def _start_all(self, plans) -> None:
+        for plan in plans:
+            self._start_sync(plan)
+        self.selected.clear()
+        self.reload()
+
+    def _start_sync(self, plan) -> None:
+        """Hand the transfer to an app-level worker and return to the list.
+
+        The worker belongs to the app, not this screen: a worker owned by a screen is
+        cancelled when the screen unmounts, and cancelling mid-lease leaves a half-imported
+        VM behind. Leaving the Template Manager while a sync runs is entirely reasonable.
+        """
+        name = plan.template.name
+        job = self.app.sync_jobs.start(name, self.app.session.env.name)
+        job.total = plan.template.size or 0
+        job.method = plan.method
+        self._say(f"{name}: syncing in the background — it keeps going if you leave")
+        self.app.run_worker(
+            lambda: _transfer(self.app, plan, job),
+            thread=True,
+            group=f"sync-{name}",
+            description=f"sync {name}",
+        )
+
+    def _say(self, message: str, warn: bool = False) -> None:
+        self.query_one("#result", Static).update(
+            Text(f" {message}", style=theme.RED if warn else theme.GREEN)
+        )
+
+    def action_refresh_view(self) -> None:
+        self.app.session.invalidate("tpl")
+        self.reload()
+
+    def action_leave(self) -> None:
+        from .app import ExplorerScreen
+
+        self.app.switch_screen(ExplorerScreen())

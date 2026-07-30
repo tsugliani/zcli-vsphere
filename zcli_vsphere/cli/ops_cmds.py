@@ -1,0 +1,820 @@
+"""Mutating VM commands: power, snapshots, network, disk, hardware, lifecycle.
+
+Every command that can act on several objects goes through :func:`_targets`, so a name, a
+path, a moref, a glob and ``--filter`` all behave identically everywhere — and every
+destructive one confirms unless ``-y``.
+"""
+
+from __future__ import annotations
+
+import typer
+from rich.padding import Padding
+from rich.text import Text
+
+from .. import inventory, ops, render, theme
+from ..errors import Aborted, Partial, UsageError
+from ..objects import human_bytes
+
+GB = 1024**3
+
+
+def _targets(state, refs: list[str], filter_: list[str] | None = None, tag: str = "vm") -> list[dict]:
+    """Resolve what a command should act on. Accepts several refs and/or a filter."""
+    session = state.session()
+    rows: list[dict] = []
+    seen: set[str] = set()
+
+    for ref in refs or []:
+        for row in inventory.resolve(session, ref, tag, many=True):
+            if row["moref"] not in seen:
+                seen.add(row["moref"])
+                rows.append(row)
+
+    for needle in filter_ or []:
+        low = needle.strip().lower()
+        for row in inventory.rows_for(session, tag):
+            # The same rule the list views use. Matching differently here would mean
+            # `vm list --filter X` and `vm off --filter X` could act on different sets,
+            # which for a power operation is the worst possible surprise.
+            if inventory.matches(session, row, low) and row["moref"] not in seen:
+                seen.add(row["moref"])
+                rows.append(row)
+
+    if not rows:
+        raise UsageError("no objects matched", hint="give a name, path, glob or --filter")
+    return rows
+
+
+def _confirm(state, question: str, rows: list[dict], detail: str = "",
+             *, yes: bool = False) -> None:
+    """Destructive confirmation that lists what will be affected before asking."""
+    if state.yes or yes:
+        return
+    out = render.console()
+    out.print()
+    out.print(Padding(Text(f"{theme.WARN} {question}", style="warn"), (0, 0, 1, 2)))
+    for row in rows:
+        line = Text("    ")
+        line.append(f"{row.get('name', '?'):<28}", style="bold")
+        line.append(row.get("path", ""), style="muted")
+        out.print(line)
+    if detail:
+        out.print(Padding(Text(detail, style="muted"), (1, 0, 0, 4)))
+    out.print()
+    if not typer.confirm(f"  Continue with {len(rows)} object(s)?", default=False):
+        raise Aborted("cancelled by the operator")
+
+
+def _bulk(state, rows, action):
+    """Run an action over rows behind a spinner.
+
+    Every one of these waits on a vCenter task — a power operation, a reconfigure, a
+    relocate, a device edit — and none can report a percentage, so a bar would be a lie.
+    Wrapping the one function they all funnel through means no verb can be added later
+    that silently waits without saying so.
+    """
+    noun = f"{len(rows)} object" + ("" if len(rows) == 1 else "s")
+    with render.working(f"waiting for vCenter · {noun}", quiet=state.as_json or state.quiet):
+        return ops.apply_to_many(rows, action)
+
+
+def _report(state, results: tuple[list, list], verb: str) -> None:
+    """One reporting shape for every bulk-capable operation."""
+    good, bad = results
+    out = render.console()
+
+    if state.as_json:
+        render.print_json(
+            {
+                "action": verb,
+                "ok": [{"name": r.get("name"), "moref": r.get("moref"), "result": text}
+                       for r, text in good],
+                "failed": [{"name": r.get("name"), "moref": r.get("moref"), "error": text}
+                           for r, text in bad],
+            }
+        )
+    else:
+        out.print()
+        for row, text in good:
+            line = Text("  ")
+            line.append(theme.OK, style="ok")
+            line.append(f" {row.get('name', '?'):<26}", style="bold")
+            line.append(text, style="muted")
+            out.print(line)
+        for row, exc in bad if (good or len(bad) > 1) else []:
+            line = Text("  ")
+            line.append(theme.FAIL, style="crit")
+            line.append(f" {row.get('name', '?'):<26}", style="bold")
+            line.append(getattr(exc, "message", None) or str(exc), style="crit")
+            out.print(line)
+        # A single failure re-raises below and prints its own block; a tally saying
+        # "0 ok · 1 failed" above it is just noise.
+        if good or len(bad) > 1:
+            tally = f"{len(good)} ok"
+            if bad:
+                tally += f" · {len(bad)} failed"
+            out.print(Padding(Text(tally, style="muted"), (1, 0, 1, 2)))
+
+    # Partial success is its own exit code so a script can tell the three cases apart.
+    if bad and good:
+        raise Partial(f"{len(bad)} of {len(good) + len(bad)} failed")
+    if len(bad) == 1:
+        # One target, one failure: re-raise the original so its own message, detail and
+        # hint reach the operator instead of a generic wrapper.
+        raise bad[0][1]
+    if bad:
+        raise UsageError(f"all {len(bad)} operations failed")
+
+
+def register(vm_app: typer.Typer) -> None:
+    """Attach the mutating commands. Called from the CLI package to keep imports flat."""
+
+    # ── power ────────────────────────────────────────────────────────────────
+    def _power(verb: str, fn, *, destructive: bool, warning: str = ""):
+        def command(
+            ctx: typer.Context,
+            refs: list[str] = typer.Argument(None, help="Name, path, moref or glob."),
+            filter_: list[str] = typer.Option(None, "--filter"),
+            yes: bool = typer.Option(False, "-y", "--yes", help="Skip the confirmation."),
+        ) -> None:
+            from . import state_of
+
+            state = state_of(ctx)
+            rows = _targets(state, refs, filter_)
+            if state.dry_run:
+                _dry_run(state, verb, rows)
+                return
+            if destructive:
+                _confirm(state, f"{verb}: {warning}", rows, yes=yes)
+            _report(state, _bulk(state, rows, lambda r: fn(r["obj"])), verb)
+
+        command.__doc__ = f"{verb.capitalize()} one or more VMs."
+        return command
+
+    vm_app.command("on")(_power("power on", ops.power_on, destructive=False))
+    vm_app.command("shutdown")(_power("shutdown", ops.shutdown, destructive=False))
+    vm_app.command("restart")(_power("restart", ops.restart, destructive=False))
+    vm_app.command("suspend")(_power("suspend", ops.suspend, destructive=False))
+    vm_app.command("off")(
+        _power("power off", ops.power_off, destructive=True,
+               warning="pulls the cord, the guest is not asked to shut down")
+    )
+    vm_app.command("reset")(
+        _power("reset", ops.reset, destructive=True, warning="hard reset, like the button")
+    )
+
+    # ── network ──────────────────────────────────────────────────────────────
+    net_app = typer.Typer(no_args_is_help=True)
+    vm_app.add_typer(net_app, name="net", help="VM network adapters.")
+
+    @net_app.command("list")
+    def net_list(ctx: typer.Context, ref: str) -> None:
+        """List a VM's NICs, with the backing type each one uses."""
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        row = inventory.resolve_one(session, ref, "vm")
+        cards = ops.nics(row["obj"])
+
+        payload = []
+        for device in cards:
+            connected = bool(device.connectable and device.connectable.connected)
+            payload.append(
+                {
+                    "nic": ops.nic_label(device),
+                    "type": type(device).__name__.replace("vim.vm.device.Virtual", "").lower(),
+                    "mac": device.macAddress,
+                    "connected": connected,
+                    "network": ops.network_name(session, device),
+                    "backing": ops.backing_kind(device),
+                }
+            )
+
+        if state.as_json:
+            render.print_json(payload)
+            return
+
+        out = render.console()
+        out.print()
+        out.print(Padding(Text("NIC   TYPE      MAC                 STATE         NETWORK              BACKING",
+                               style="table.header"), (0, 0, 0, 2)))
+        for item in payload:
+            line = Text("  ")
+            line.append(f"{item['nic']:<6}", style="ink")
+            line.append(f"{item['type']:<10}", style="muted")
+            line.append(f"{item['mac'] or theme.DASH:<20}")
+            line.append(
+                f"{'connected' if item['connected'] else 'disconnected':<14}",
+                style="ok" if item["connected"] else "muted",
+            )
+            line.append(f"{item['network']:<21}", style="ink")
+            line.append(item["backing"], style="head")
+            out.print(line)
+        out.print()
+
+    @net_app.command("set")
+    def net_set(
+        ctx: typer.Context,
+        ref: str,
+        nic: str = typer.Option("nic0", "--nic"),
+        network: str = typer.Option(..., "--network"),
+        connect: bool = typer.Option(None, "--connect/--no-connect"),
+    ) -> None:
+        """Move a NIC to another network, choosing the backing from the target's type."""
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        row = inventory.resolve_one(session, ref, "vm")
+        target = inventory.resolve_one(session, network, "pg")
+
+        if state.dry_run:
+            _dry_run(state, f"move {nic} to {target['name']}", [row])
+            return
+
+        powered_on = row.get("runtime.powerState") == "poweredOn"
+        result = ops.set_network(session, row["obj"], nic, target["obj"], connect=connect)
+        out = render.console()
+        out.print()
+        _step(out, "backing", f"{result['was']} → {result['now']}", result["detail"])
+        _step(out, "reconfig", "ReconfigVM_Task", "applied")
+        # A powered-off VM cannot be "connected" now, only at power-on: saying otherwise
+        # contradicts what `vm net list` shows a second later.
+        if connect is None:
+            note = "connection unchanged"
+        elif not connect:
+            note = "disconnected"
+        else:
+            note = "connected" if powered_on else "will connect at power on"
+        _step(out, result["nic"], result["network"], note)
+        out.print(
+            Padding(
+                Text("guest-side addressing is unchanged — this only moves the port",
+                     style="muted"),
+                (1, 0, 1, 2),
+            )
+        )
+
+    @net_app.command("connect")
+    def net_connect(ctx: typer.Context, ref: str, nic: str = typer.Option("nic0", "--nic")) -> None:
+        """Connect a NIC."""
+        from . import state_of
+
+        state = state_of(ctx)
+        row = inventory.resolve_one(state.session(), ref, "vm")
+        _report(state, _bulk(state, [row], lambda r: ops.set_nic_connected(r["obj"], nic, True)),
+                "connect")
+
+    @net_app.command("disconnect")
+    def net_disconnect(ctx: typer.Context, ref: str, nic: str = typer.Option("nic0", "--nic")) -> None:
+        """Disconnect a NIC."""
+        from . import state_of
+
+        state = state_of(ctx)
+        row = inventory.resolve_one(state.session(), ref, "vm")
+        _report(
+            state,
+            _bulk(state, [row], lambda r: ops.set_nic_connected(r["obj"], nic, False)),
+            "disconnect",
+        )
+
+    @net_app.command("add")
+    def net_add(
+        ctx: typer.Context,
+        ref: str,
+        network: str = typer.Option(..., "--network"),
+        kind: str = typer.Option("vmxnet3", "--type"),
+    ) -> None:
+        """Add a NIC."""
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        row = inventory.resolve_one(session, ref, "vm")
+        target = inventory.resolve_one(session, network, "pg")
+        _report(
+            state,
+            _bulk(state, [row], lambda r: ops.add_nic(r["obj"], target["obj"], kind=kind)),
+            "nic add",
+        )
+
+    # ── disk ─────────────────────────────────────────────────────────────────
+    disk_app = typer.Typer(no_args_is_help=True)
+    vm_app.add_typer(disk_app, name="disk", help="VM disks.")
+
+    @disk_app.command("list")
+    def disk_list(ctx: typer.Context, ref: str) -> None:
+        """List a VM's disks."""
+        from . import state_of
+
+        state = state_of(ctx)
+        row = inventory.resolve_one(state.session(), ref, "vm")
+        payload = []
+        for device in ops.disks(row["obj"]):
+            backing = device.backing
+            payload.append(
+                {
+                    "disk": ops.disk_label(device),
+                    "size_gb": round(device.capacityInKB * 1024 / GB, 1),
+                    "thin": bool(getattr(backing, "thinProvisioned", False)),
+                    "file": getattr(backing, "fileName", ""),
+                    "mode": getattr(backing, "diskMode", ""),
+                }
+            )
+
+        if state.as_json:
+            render.print_json(payload)
+            return
+
+        out = render.console()
+        out.print()
+        out.print(Padding(Text("DEV    SIZE      PROV   MODE          FILE", style="table.header"),
+                          (0, 0, 0, 2)))
+        for item in payload:
+            line = Text("  ")
+            line.append(f"{item['disk']:<7}", style="ink")
+            line.append(f"{item['size_gb']:>6.0f} GB  ")
+            line.append(f"{'thin' if item['thin'] else 'thick':<7}", style="muted")
+            line.append(f"{item['mode']:<14}", style="muted")
+            line.append(item["file"], style="muted")
+            out.print(line)
+        out.print()
+
+    @disk_app.command("grow")
+    def disk_grow(
+        ctx: typer.Context,
+        ref: str,
+        disk: str = typer.Option("disk1", "--disk"),
+        size: str = typer.Option(..., "--size", help="New size, e.g. 80G."),
+    ) -> None:
+        """Grow a disk. Shrinking is refused."""
+        from . import state_of
+
+        state = state_of(ctx)
+        row = inventory.resolve_one(state.session(), ref, "vm")
+        new_gb = _parse_size(size)
+
+        if state.dry_run:
+            _dry_run(state, f"grow {disk} to {new_gb:g} GB", [row])
+            return
+
+        result = ops.grow_disk(row["obj"], disk, new_gb)
+        out = render.console()
+        out.print()
+        if not result["changed"]:
+            out.print(Padding(Text(f"{disk} is already {new_gb:g} GB", style="muted"), (0, 0, 1, 2)))
+            return
+        _step(out, disk, f"{result['from_gb']:.0f} GB → {result['to_gb']:g} GB", "reconfigured")
+        out.print(
+            Padding(
+                Text(f"{theme.WARN} the guest filesystem is not resized — that part is on you",
+                     style="warn"),
+                (1, 0, 1, 2),
+            )
+        )
+
+    @disk_app.command("add")
+    def disk_add(
+        ctx: typer.Context,
+        ref: str,
+        size: str = typer.Option(..., "--size"),
+        thin: bool = typer.Option(True, "--thin/--thick"),
+        datastore: str = typer.Option(None, "--datastore"),
+    ) -> None:
+        """Add a disk."""
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        row = inventory.resolve_one(session, ref, "vm")
+        store = inventory.resolve_one(session, datastore, "ds")["obj"] if datastore else None
+        _report(
+            state,
+            _bulk(state,
+                [row], lambda r: ops.add_disk(r["obj"], _parse_size(size), thin=thin, datastore=store)
+            ),
+            "disk add",
+        )
+
+    # ── hardware ─────────────────────────────────────────────────────────────
+    hw_app = typer.Typer(no_args_is_help=True)
+    vm_app.add_typer(hw_app, name="hw", help="CPU and memory.")
+
+    @hw_app.command("set")
+    def hw_set(
+        ctx: typer.Context,
+        ref: str,
+        cpu: int = typer.Option(None, "--cpu"),
+        memory: str = typer.Option(None, "--memory", help="e.g. 8G."),
+    ) -> None:
+        """Change CPU and/or memory, honouring hot-add."""
+        from . import state_of
+
+        state = state_of(ctx)
+        row = inventory.resolve_one(state.session(), ref, "vm")
+        memory_mb = int(_parse_size(memory) * 1024) if memory else None
+        if cpu is None and memory_mb is None:
+            raise UsageError("nothing to change", hint="give --cpu and/or --memory")
+
+        results = ops.set_hardware(row["obj"], cpu=cpu, memory_mb=memory_mb)
+        if state.as_json:
+            render.print_json(results)
+            return
+
+        out = render.console()
+        out.print()
+        if not results:
+            out.print(Padding(Text("already at those values", style="muted"), (0, 0, 1, 2)))
+            return
+        for item in results:
+            if item["applied"]:
+                _step(out, item["field"], f"{item['from']} → {item['to']}", "applied live")
+            else:
+                _step(out, item["field"], f"{item['from']} → {item['to']} skipped",
+                      item["reason"] + " · power off and retry", warn=True)
+        out.print()
+
+    @hw_app.command("iso")
+    def hw_iso(
+        ctx: typer.Context,
+        ref: str,
+        iso: str = typer.Option(None, "--iso", help='e.g. "[nfs-iso] linux/photon.iso"'),
+        eject: bool = typer.Option(False, "--eject"),
+    ) -> None:
+        """Mount or eject a datastore ISO."""
+        from . import state_of
+
+        state = state_of(ctx)
+        row = inventory.resolve_one(state.session(), ref, "vm")
+        if eject:
+            _report(state, _bulk(state, [row], lambda r: ops.eject_iso(r["obj"])), "iso eject")
+            return
+        if not iso:
+            raise UsageError("give --iso or --eject")
+        _report(state, _bulk(state, [row], lambda r: ops.mount_iso(r["obj"], iso)), "iso mount")
+
+    # ── vApp properties on a live VM ─────────────────────────────────────────
+    props_app = typer.Typer(no_args_is_help=True)
+    vm_app.add_typer(props_app, name="props", help="vApp / OVF properties.")
+
+    @props_app.command("list")
+    def props_list(ctx: typer.Context, ref: str) -> None:
+        """List a VM's vApp properties."""
+        from . import state_of
+
+        state = state_of(ctx)
+        row = inventory.resolve_one(state.session(), ref, "vm")
+        items = ops.vapp_properties(row["obj"])
+        types = ops.vapp_property_types(row["obj"])
+
+        if state.as_json:
+            render.print_json(
+                [
+                    {"key": k, "value": v, "label": label, "type": types.get(k, "string"),
+                     "withheld": types.get(k) == "password"}
+                    for k, v, label in items
+                ]
+            )
+            return
+
+        out = render.console()
+        out.print()
+        if not items:
+            out.print(Padding(Text(f"{row['name']} has no vApp properties", style="muted"),
+                              (0, 0, 1, 2)))
+            return
+        for key, value, label in items:
+            kind = types.get(key, "string")
+            line = Text("    ")
+            line.append(f"{key:<24}", style="muted")
+            line.append(f"{kind:<10}", style="muted")
+            if kind == "password":
+                # vSphere never returns a password-typed value: empty here does NOT mean
+                # the value was not set, and saying "—" would read as a failed injection.
+                line.append(f"{'(withheld by vSphere)':<24}", style="muted")
+            else:
+                line.append(f"{value or theme.DASH:<24}", style="accent" if value else "muted")
+            if label:
+                line.append(label, style="muted")
+            out.print(line)
+        out.print()
+
+    @props_app.command("set")
+    def props_set(
+        ctx: typer.Context,
+        ref: str,
+        assignments: list[str] = typer.Argument(..., help="key=value, short keys accepted."),
+    ) -> None:
+        """Set vApp property values on a live VM."""
+        from .. import ovf
+        from ..config import OvfProperty
+        from . import state_of
+
+        state = state_of(ctx)
+        row = inventory.resolve_one(state.session(), ref, "vm")
+        present = [OvfProperty(key=k) for k, _, _ in ops.vapp_properties(row["obj"])]
+
+        values: dict[str, str] = {}
+        for assignment in assignments:
+            if "=" not in assignment:
+                raise UsageError(f"expected key=value, got {assignment}")
+            key, _, value = assignment.partition("=")
+            values[ovf.resolve_key(present, key.strip())] = value
+
+        changed = ops.set_vapp_properties(row["obj"], values)
+        out = render.console()
+        out.print()
+        for key in changed:
+            _step(out, "set", key, "takes effect at next boot")
+        out.print()
+
+    # ── guest, console, lifecycle ────────────────────────────────────────────
+    guest_app = typer.Typer(no_args_is_help=True)
+    vm_app.add_typer(guest_app, name="guest", help="Guest OS and Tools.")
+
+    @guest_app.command("info")
+    def guest_info(ctx: typer.Context, ref: str) -> None:
+        """Tools state, hostname and every address the guest reports."""
+        from . import state_of
+
+        state = state_of(ctx)
+        row = inventory.resolve_one(state.session(), ref, "vm")
+        guest = row["obj"].guest
+
+        addresses = []
+        for nic in guest.net or []:
+            for address in nic.ipConfig.ipAddress if nic.ipConfig else []:
+                addresses.append(f"{address.ipAddress}/{address.prefixLength}")
+
+        if state.as_json:
+            render.print_json(
+                {
+                    "tools_status": guest.toolsRunningStatus,
+                    "tools_version": guest.toolsVersion,
+                    "tools_version_status": guest.toolsVersionStatus2,
+                    "hostname": guest.hostName,
+                    "family": guest.guestFamily,
+                    "full_name": guest.guestFullName,
+                    "ip": guest.ipAddress,
+                    "addresses": addresses,
+                }
+            )
+            return
+
+        render.sections(
+            [
+                (
+                    "GUEST",
+                    [
+                        render.kv("os", guest.guestFullName or theme.DASH),
+                        render.kv("family", guest.guestFamily or theme.DASH),
+                        render.kv("hostname", guest.hostName or theme.DASH),
+                    ],
+                ),
+                (
+                    "TOOLS",
+                    [
+                        render.kv(
+                            "status",
+                            guest.toolsRunningStatus or theme.DASH,
+                            style="ok" if guest.toolsRunningStatus == "guestToolsRunning" else "warn",
+                        ),
+                        render.kv("version", guest.toolsVersion or theme.DASH),
+                        render.kv("currency", guest.toolsVersionStatus2 or theme.DASH),
+                    ],
+                ),
+                (
+                    "ADDRESSES",
+                    [render.kv("primary", guest.ipAddress or theme.DASH)]
+                    + [("", Text(a, style="muted")) for a in addresses],
+                ),
+            ]
+        )
+
+    @vm_app.command("console")
+    def vm_console(
+        ctx: typer.Context,
+        ref: str,
+        open_browser: bool = typer.Option(False, "--open"),
+    ) -> None:
+        """Print an HTML5 console URL with a one-shot ticket."""
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        row = inventory.resolve_one(session, ref, "vm")
+        urls = ops.console_url(session, row["obj"])
+
+        if state.as_json:
+            render.print_json(urls)
+            return
+
+        out = render.console()
+        out.print()
+        for label, url in urls.items():
+            out.print(Padding(Text(f"{label:<8}", style="muted") + Text(url), (0, 0, 0, 2)))
+        out.print()
+        if open_browser:
+            import webbrowser
+
+            webbrowser.open(urls["html5"])
+
+    @vm_app.command("move")
+    def vm_move(
+        ctx: typer.Context,
+        ref: str,
+        folder: str = typer.Option(None, "--folder"),
+        host: str = typer.Option(None, "--host"),
+        datastore: str = typer.Option(None, "--datastore"),
+        pool: str = typer.Option(None, "--pool"),
+    ) -> None:
+        """Folder move, vMotion or storage vMotion — whichever targets you name."""
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        row = inventory.resolve_one(session, ref, "vm")
+
+        if folder:
+            target = inventory.resolve_one(session, folder, "f")
+            _report(state, _bulk(state, [row], lambda r: ops.move_to_folder(r["obj"], target["obj"])),
+                    "move")
+            return
+
+        host_obj = inventory.resolve_one(session, host, "h")["obj"] if host else None
+        ds_obj = inventory.resolve_one(session, datastore, "ds")["obj"] if datastore else None
+        pool_obj = inventory.resolve_one(session, pool, "rp")["obj"] if pool else None
+        _report(
+            state,
+            _bulk(state,
+                [row],
+                lambda r: ops.relocate(r["obj"], host=host_obj, datastore=ds_obj, pool=pool_obj),
+            ),
+            "move",
+        )
+
+    @vm_app.command("rm")
+    def vm_rm(
+        ctx: typer.Context,
+        refs: list[str] = typer.Argument(...),
+        filter_: list[str] = typer.Option(None, "--filter"),
+        yes: bool = typer.Option(False, "-y", "--yes"),
+    ) -> None:
+        """Destroy VMs. Always confirms, listing what will be lost."""
+        from . import state_of
+
+        state = state_of(ctx)
+        rows = _targets(state, refs, filter_)
+
+        detail_lines = []
+        for row in rows:
+            count, _ = ops.snapshot_count(row["obj"])
+            committed = row.get("summary.storage.committed") or 0
+            detail_lines.append(
+                f"{row['name']}: {human_bytes(committed)} of disk"
+                + (f", {count} snapshot{'s' if count != 1 else ''}" if count else "")
+            )
+        _confirm(state, "DESTROY — disks and snapshots are lost", rows,
+                 "\n    ".join(detail_lines), yes=yes)
+        _report(state, _bulk(state, rows, lambda r: ops.destroy(r["obj"])), "destroy")
+
+    @vm_app.command("clone")
+    def vm_clone(
+        ctx: typer.Context,
+        ref: str,
+        name: str = typer.Option(..., "--name"),
+        folder: str = typer.Option(None, "--folder"),
+        datastore: str = typer.Option(None, "--datastore"),
+        linked: bool = typer.Option(False, "--linked"),
+        power_on: bool = typer.Option(False, "--power-on"),
+    ) -> None:
+        """Clone a VM (as opposed to deploying from a template)."""
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        row = inventory.resolve_one(session, ref, "vm")
+        source = row["obj"]
+
+        target_folder = (
+            inventory.resolve_one(session, folder, "f")["obj"] if folder else source.parent
+        )
+        ds_obj = inventory.resolve_one(session, datastore, "ds")["obj"] if datastore else None
+        pool = source.resourcePool
+
+        if state.dry_run:
+            _dry_run(state, f"clone to {name}", [row])
+            return
+
+        out = render.console()
+        out.print()
+        ops.clone(source, name, target_folder, pool=pool, datastore=ds_obj,
+                  power_on=power_on, linked=linked)
+        _step(out, "clone", name, "linked" if linked else "full clone")
+        if power_on:
+            _step(out, "power", "poweredOn", "")
+        out.print()
+
+    @vm_app.command("tasks")
+    def vm_tasks(ctx: typer.Context, ref: str = typer.Argument(None),
+                 limit: int = typer.Option(15, "-n", "--limit")) -> None:
+        """Recent tasks, for one object or the whole environment."""
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        entity = inventory.resolve_one(session, ref, "vm")["obj"] if ref else None
+        items = ops.recent_tasks(session, entity, limit)
+        _print_activity(state, items, kind="task")
+
+    @vm_app.command("events")
+    def vm_events(ctx: typer.Context, ref: str = typer.Argument(None),
+                  limit: int = typer.Option(15, "-n", "--limit")) -> None:
+        """Recent events, for one object or the whole environment."""
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        entity = inventory.resolve_one(session, ref, "vm")["obj"] if ref else None
+        items = ops.recent_events(session, entity, limit)
+        _print_activity(state, items, kind="event")
+
+
+# ── shared output helpers ────────────────────────────────────────────────────
+
+
+def _step(out, label: str, text: str, note: str = "", *, warn: bool = False) -> None:
+    line = Text("   ")
+    line.append(theme.WARN if warn else theme.OK, style="warn" if warn else "ok")
+    line.append(" ")
+    line.append(f"{label:<10}", style="head")
+    line.append(f"{text:<34}", style="ink")
+    line.append(note, style="warn" if warn else "muted")
+    out.print(line)
+
+
+def _dry_run(state, verb: str, rows: list[dict]) -> None:
+    if state.as_json:
+        render.print_json(
+            {"dry_run": True, "action": verb,
+             "targets": [{"name": r.get("name"), "moref": r["moref"], "path": r["path"]} for r in rows]}
+        )
+        return
+    out = render.console()
+    out.print()
+    out.print(Padding(Text(f"would {verb}", style="bold"), (0, 0, 1, 2)))
+    for row in rows:
+        line = Text("    ")
+        line.append(f"{row.get('name', '?'):<28}")
+        line.append(row.get("path", ""), style="muted")
+        out.print(line)
+    out.print(Padding(Text(f"{len(rows)} object(s) · nothing was changed", style="muted"),
+                      (1, 0, 1, 2)))
+
+
+def _print_activity(state, items: list[dict], *, kind: str) -> None:
+    if state.as_json:
+        render.print_json(items)
+        return
+    out = render.console()
+    out.print()
+    if not items:
+        out.print(Padding(Text(f"no recent {kind}s", style="muted"), (0, 0, 1, 2)))
+        return
+    for item in items:
+        line = Text("  ")
+        if kind == "task":
+            ok = item["state"] == "success"
+            line.append(theme.OK if ok else theme.FAIL if item["state"] == "error" else "·",
+                        style="ok" if ok else "crit" if item["state"] == "error" else "muted")
+            when = item["start"] or item["queued"]
+            line.append(f" {when:%H:%M}  " if when else "  --:--  ", style="muted")
+            line.append(f"{item['name']:<30.30}", style="ink")
+            line.append(f"{item['target'] or '':<20.20}", style="muted")
+            if item["error"]:
+                line.append(item["error"][:40], style="crit")
+            else:
+                line.append(item["user"], style="muted")
+        else:
+            line.append(f"{item['time']:%H:%M}  ", style="muted")
+            line.append(f"{item['message'][:88]}", style="ink")
+        out.print(line)
+    out.print(Padding(Text(f"{len(items)} {kind}s", style="muted"), (1, 0, 1, 2)))
+
+
+def _parse_size(text: str) -> float:
+    """``80G`` / ``8192M`` / ``2T`` / bare number as GB."""
+    if text is None:
+        raise UsageError("no size given")
+    raw = text.strip().upper().rstrip("B")
+    multipliers = {"K": 1 / (1024 * 1024), "M": 1 / 1024, "G": 1.0, "T": 1024.0}
+    if raw and raw[-1] in multipliers:
+        try:
+            return float(raw[:-1]) * multipliers[raw[-1]]
+        except ValueError as exc:
+            raise UsageError(f"cannot read size: {text}") from exc
+    try:
+        return float(raw)
+    except ValueError as exc:
+        raise UsageError(f"cannot read size: {text}", hint="e.g. 80G, 8192M, 2T") from exc

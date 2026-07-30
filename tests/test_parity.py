@@ -1,0 +1,90 @@
+"""Surface parity: no capability may exist on one surface only.
+
+The whole design rests on the CLI and the TUI reading the same descriptors, so this is
+enforced by CI rather than by good intentions.
+"""
+
+from __future__ import annotations
+
+import pytest
+import typer.main
+
+from zcli_vsphere.cli import app as cli_app
+from zcli_vsphere.objects import PALETTE_ORDER, TYPES
+from zcli_vsphere.tui.app import VIEWS
+
+pytestmark = pytest.mark.unit
+
+
+def _command_names(app) -> set[str]:
+    """Every ``group verb`` pair the CLI exposes."""
+    click_app = typer.main.get_command(app)
+    names: set[str] = set()
+    for group_name, group in getattr(click_app, "commands", {}).items():
+        subcommands = getattr(group, "commands", None)
+        if subcommands:
+            names.update(f"{group_name} {verb}" for verb in subcommands)
+        else:
+            names.add(group_name)
+    return names
+
+
+# Types reachable through a dedicated screen rather than a numbered list view. The template
+# catalog is local configuration, not vSphere rows, so it gets its own manager on Ctrl+T
+# beside the connection manager on Ctrl+E.
+DEDICATED_SCREENS = {"tpl": "ctrl+t"}
+
+# One numbered view can serve several types. Hosts and clusters share a two-level tree,
+# because a host is only meaningful inside its cluster.
+COMPOSITE_VIEWS = {"hc": ("h", "cl")}
+
+
+def test_every_listable_type_is_reachable_in_the_tui():
+    """A type with a `list` command must be reachable in the TUI — by a number key, or by
+    a dedicated screen with its own binding."""
+    from zcli_vsphere.tui.app import ZcliApp
+
+    cli = _command_names(cli_app)
+    # Hosts and clusters share the merged two-level tree on 3.
+    listable = {"vm", "h", "cl", "pg", "ds", "va", "tpl"}
+    group_for = {"vm": "vm", "h": "host", "cl": "cluster", "pg": "net", "ds": "ds",
+                 "va": "vapp", "tpl": "template"}
+    app_keys = {b.key for b in ZcliApp.BINDINGS}
+
+    served_by_composite = {t for tags in COMPOSITE_VIEWS.values() for t in tags}
+
+    for tag in listable:
+        assert f"{group_for[tag]} list" in cli, f"{tag} has no CLI list command"
+        if tag in DEDICATED_SCREENS:
+            key = DEDICATED_SCREENS[tag]
+            assert key in app_keys, f"{tag} claims a dedicated screen on {key}, which is unbound"
+        elif tag in served_by_composite:
+            view = next(v for v, tags in COMPOSITE_VIEWS.items() if tag in tags)
+            assert view in VIEWS, f"{tag} is served by {view}, which is not a numbered view"
+        else:
+            assert tag in VIEWS, f"{tag} is listable in the CLI but has no TUI view"
+
+    for view in VIEWS:
+        assert view in TYPES or view in COMPOSITE_VIEWS, (
+            f"TUI view {view} is neither an object type nor a declared composite"
+        )
+
+
+def test_searchable_types_are_all_real():
+    for tag in PALETTE_ORDER:
+        assert tag in TYPES
+
+
+def test_core_commands_exist():
+    """The documented surface, asserted so a refactor cannot quietly drop a verb."""
+    cli = _command_names(cli_app)
+    expected = {
+        "env add", "env list", "env test", "env use", "env rm", "env info",
+        "template add", "template list", "template info", "template inspect",
+        "template set", "template edit", "template refresh", "template rm",
+        "vm list", "vm info", "host list", "host info", "cluster list", "cluster info",
+        "net list", "net info", "ds list", "ds info", "vapp list", "vapp info",
+        "config path", "config show", "ls", "find", "tui",
+    }
+    missing = expected - cli
+    assert not missing, f"missing commands: {sorted(missing)}"
