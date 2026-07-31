@@ -2959,3 +2959,90 @@ def test_a_password_property_is_not_printed_on_screen():
     source = inspect.getsource(DeployForm.compose)
     assert 'password" in key.lower()' in source
     assert "password=secret" in source
+
+
+def test_an_ambiguous_sync_asks_instead_of_giving_up(monkeypatch):
+    """`several datastores — choose one` was the end of the road in the TUI.
+
+    build_plan is right to refuse — guessing which of twelve datastores a template lands on
+    is not a decision a tool should make — but reporting that refusal and stopping left an
+    operator on a real vCenter unable to sync at all. The refusal has to become a question.
+    """
+    import asyncio
+    import types
+
+    from tests.test_tui_snapshot import _seed_catalog
+    from zcli_vsphere import importer
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.errors import UsageError
+    from zcli_vsphere.tui.templates import TemplateScreen
+    from zcli_vsphere.tui.widgets import Choice
+
+    calls: list[dict] = []
+
+    def fake_build_plan(session, template, **kw):
+        calls.append(kw)
+        if not kw.get("datastore"):
+            raise UsageError("several datastores — choose one", detail="a, b, c")
+        return types.SimpleNamespace(
+            template=template, entity_name=template.name, replaces=None,
+            folder_path=kw["folder_path"], folder_exists=True,
+            datastore=types.SimpleNamespace(name=kw["datastore"]), method="auto",
+        )
+
+    monkeypatch.setattr(importer, "build_plan", fake_build_plan)
+
+    async def check():
+        from zcli_vsphere.tui.app import ZcliApp
+
+        _seed_catalog()
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 40)) as pilot:
+            await pilot.pause()
+            app.push_screen(TemplateScreen())
+            for _ in range(10):
+                await pilot.pause()
+            await pilot.press("S")
+            for _ in range(30):
+                await pilot.pause()
+            asked = type(app.screen).__name__
+            if asked != "PlacementForm":
+                return asked, None, calls
+
+            options = {c.label: len(c.options) for c in app.screen.query(Choice)}
+            for choice in app.screen.query(Choice):
+                if choice.label == "datastore":
+                    choice.index = 1
+            await pilot.press("ctrl+s")
+            for _ in range(30):
+                await pilot.pause()
+            return asked, options, calls
+
+    asked, options, made = asyncio.run(check())
+    assert asked == "PlacementForm", f"the refusal must become a question, got {asked}"
+    assert options["datastore"] > 1, "and the question must list what to choose between"
+    assert made[0].get("datastore") in (None, ""), "the first attempt auto-selects"
+    assert made[-1].get("datastore"), "the retry carries the answer"
+
+
+def test_the_placement_question_is_asked_once_for_a_batch():
+    """Five templates going to one vCenter is one decision. Asking per template would be
+    the same question five times, and nobody spreads a batch across five datastores."""
+    import inspect
+
+    from zcli_vsphere.tui.templates import TemplateScreen
+
+    source = inspect.getsource(TemplateScreen._ask_placement)
+    assert "self._build_plans(names, force, answers)" in source, "the answer covers the batch"
+
+
+def test_the_placement_form_says_why_it_is_asking():
+    """A form that appears with no explanation reads as a step someone added. The reason —
+    vCenter's own words — is what makes it obviously a consequence of pressing sync."""
+    import inspect
+
+    from zcli_vsphere.tui.deploy import PlacementForm
+    from zcli_vsphere.tui.templates import TemplateScreen
+
+    assert "self.problem" in inspect.getsource(PlacementForm.compose)
+    assert "ambiguous" in inspect.getsource(TemplateScreen._build_plans)

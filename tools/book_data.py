@@ -1731,6 +1731,25 @@ ISSUES = [
        "running the real thing rather than by reading it: the empty path showed up in the verification "
        "output, the password in the screenshot taken for this book.",
    tag="correctness"),
+
+ dict(n=127, area="Templates", title="A refusal with nothing to press",
+   symptom="Syncing on a production vCenter reported <em>zbox-13.6: several datastores — choose one</em> "
+           "and stopped. There was no way to choose one, so on any environment with more than one "
+           "datastore the Template Manager could not sync at all.",
+   cause="<code>build_plan</code> auto-selects placement only where there is exactly one candidate and "
+         "refuses otherwise. That is the right refusal — which of twelve datastores a template lands on "
+         "is not a decision a tool should make — but the TUI printed it as an error and went no further. "
+         "The CLI has <code>--datastore</code>; the TUI had nothing.",
+   fix="The refusal became a question. A placement form — cluster, datastore, folder, each a list of what "
+       "this vCenter actually has — carrying vCenter's own words for why it appeared, so it reads as a "
+       "consequence of pressing sync rather than a step someone added. Answer it and the plan is rebuilt "
+       "with those choices; escape cancels and says so.",
+   why="Asked once for the whole batch, not once per template: five templates going to one vCenter is one "
+       "decision, and nobody spreads a batch across five datastores on purpose. Verified against the "
+       "production vCenter that reported the original error — the question appears, listing its twelve "
+       "datastores, and answering it produces a plan. Nothing was synced there: the check stops at the "
+       "confirm dialog, which is where anything would start.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -1846,7 +1865,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 305, "no network, no config, no vCenter", "the default run"),
+ ("unit", 309, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

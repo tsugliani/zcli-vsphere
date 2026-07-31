@@ -44,6 +44,81 @@ def synced_rows(session, catalog_names) -> list[dict]:
     return sorted(rows, key=lambda r: r.get("name", "").lower())
 
 
+def option_names(session, tag: str, blank: bool = False) -> list[str]:
+    """Every object of a type, by name, for a Choice field.
+
+    A blank first entry means "not specified", which is a real answer: no datastore
+    override on a deploy means "wherever the template already is".
+    """
+    try:
+        rows = inventory.rows_for(session, tag)
+    except Exception:  # noqa: BLE001 - an empty list is a usable form, a crash is not
+        return [""] if blank else []
+    names = sorted({r.get("name", "") for r in rows if r.get("name")}, key=str.lower)
+    return ([""] + names) if blank else names
+
+
+def vm_folders(session) -> list[str]:
+    """VM folder paths. A datastore folder is not somewhere a VM can live, and offering one
+    is offering a failure."""
+    try:
+        rows = inventory.rows_for(session, "f")
+    except Exception:  # noqa: BLE001
+        return [""]
+    paths = sorted(
+        {r["path"] for r in rows if folder_root(r.get("path", "")) == "vm"}, key=str.lower
+    )
+    return [""] + paths
+
+
+class PlacementForm(ModalScreen[dict | None]):
+    """Where a sync should put a template, when the environment offers a choice.
+
+    build_plan auto-selects only where there is exactly one candidate and otherwise refuses
+    — correct, because guessing which of nine datastores a template lands on is not a
+    decision a tool should make. But the TUI reported that refusal and stopped, which left
+    an operator on a real vCenter with no way to sync at all. This is the missing question.
+    """
+
+    BINDINGS = [
+        Binding("escape", "cancel", "cancel", show=False),
+        Binding("ctrl+s", "submit", "continue", show=False),
+    ]
+
+    def __init__(self, session, title: str, problem: str = ""):
+        super().__init__()
+        self.session = session
+        self.title_text = title
+        self.problem = problem
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="deploy"):
+            yield Static(Text(f" {self.title_text}", style=f"bold {theme.INK}"),
+                         id="deploy-title")
+            with VerticalScroll(id="deploy-body"):
+                if self.problem:
+                    yield Static(Text(f"\n {self.problem}", style=theme.AMBER))
+                yield Static(Text("\n PLACEMENT", style=theme.CYAN))
+                yield Choice("cluster", option_names(self.session, "cl"), id="place-cluster")
+                yield Choice("datastore", option_names(self.session, "ds"), id="place-datastore")
+                yield Choice("folder", vm_folders(self.session), id="place-folder")
+            yield Static(
+                Text(" ^S continue   esc cancel   ←→ change a choice   tab next field",
+                     style=theme.MUTED),
+                id="deploy-hint",
+            )
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+    def action_submit(self) -> None:
+        self.dismiss({
+            "cluster": self.query_one("#place-cluster", Choice).value,
+            "datastore": self.query_one("#place-datastore", Choice).value,
+            "folder": self.query_one("#place-folder", Choice).value,
+        })
+
+
 class DeployForm(ModalScreen[dict | None]):
     """Everything a clone needs, on one page: name, placement, networks, properties."""
 
@@ -62,27 +137,6 @@ class DeployForm(ModalScreen[dict | None]):
         self.source = row.get("obj")
         self.nets: dict[str, Choice] = {}
         self.props: dict[str, Input] = {}
-
-    # ── the choices this vCenter offers ──────────────────────────────────────
-    def _names(self, tag: str, blank: bool = False) -> list[str]:
-        try:
-            rows = inventory.rows_for(self.session, tag)
-        except Exception:  # noqa: BLE001 - an empty list is a usable form, a crash is not
-            return [""] if blank else []
-        names = sorted({r.get("name", "") for r in rows if r.get("name")}, key=str.lower)
-        return ([""] + names) if blank else names
-
-    def _folders(self) -> list[str]:
-        """VM folders only. A datastore folder is not somewhere a VM can live, and offering
-        one is offering a failure."""
-        try:
-            rows = inventory.rows_for(self.session, "f")
-        except Exception:  # noqa: BLE001
-            return [""]
-        paths = sorted(
-            {r["path"] for r in rows if folder_root(r.get("path", "")) == "vm"}, key=str.lower
-        )
-        return [""] + paths
 
     def _catalog(self):
         return config.load().templates.get(self.row.get("name", ""))
@@ -132,12 +186,12 @@ class DeployForm(ModalScreen[dict | None]):
                 yield Input(placeholder="new VM name", id="deploy-name")
 
                 yield Static(Text("\n PLACEMENT", style=theme.CYAN))
-                yield Choice("cluster", self._names("cl"), id="deploy-cluster")
-                yield Choice("datastore", self._names("ds", blank=True), id="deploy-datastore")
-                yield Choice("folder", self._folders(), value=self.row.get("path", "").rsplit(
+                yield Choice("cluster", option_names(self.session, "cl"), id="deploy-cluster")
+                yield Choice("datastore", option_names(self.session, "ds", blank=True), id="deploy-datastore")
+                yield Choice("folder", vm_folders(self.session), value=self.row.get("path", "").rsplit(
                     "/", 1)[0], id="deploy-folder")
 
-                networks = self._names("pg", blank=True)
+                networks = option_names(self.session, "pg", blank=True)
                 nics = self._template_nics()
                 if nics:
                     yield Static(Text("\n NETWORKS", style=theme.CYAN))

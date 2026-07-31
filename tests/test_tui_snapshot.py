@@ -77,6 +77,19 @@ def test_palette_prefix_scopes_to_one_group(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=keys)
 
 
+def test_sync_placement_question(snap_compare):
+    """`several datastores — choose one` used to be the end of the road."""
+    from zcli_vsphere.tui.deploy import PlacementForm
+
+    async def run(pilot):
+        pilot.app.push_screen(PlacementForm(
+            pilot.app.session, "sync → cloud", "several datastores — choose one"))
+        for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(110, 30), run_before=run)
+
+
 def test_deploy_wizard(snap_compare):
     """`D` in the Template Manager: placement, networks and OVF properties on one page."""
     from zcli_vsphere.inventory import rows_for

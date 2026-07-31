@@ -686,26 +686,60 @@ class TemplateScreen(DeployRunner, Screen):
         self._build_plans(names, force)
 
     @work(thread=True, exclusive=True, group="sync")
-    def _build_plans(self, names: list[str], force: bool) -> None:
+    def _build_plans(self, names: list[str], force: bool,
+                     placement: dict | None = None) -> None:
         from .. import importer
 
         session = self.app.session
         cfg = config.load()
-        plans, problems = [], []
+        placement = placement or {}
+        plans, problems, ambiguous = [], [], ""
         for name in names:
             tpl = cfg.templates.get(name)
             if tpl is None:
                 continue
             try:
                 datacenter = session.datacenter_name()
-                folder = config.template_folder_for(cfg, session.env, datacenter)
+                folder = placement.get("folder") or config.template_folder_for(
+                    cfg, session.env, datacenter
+                )
                 # build_plan auto-selects placement only where there is exactly one
-                # candidate, and says what to choose otherwise — so an ambiguous vCenter
-                # reports rather than guessing which datastore a template lands on.
-                plans.append(importer.build_plan(session, tpl, folder_path=folder))
+                # candidate, and refuses otherwise rather than guessing which of nine
+                # datastores a template lands on. Where it refuses, we ask.
+                plans.append(importer.build_plan(
+                    session, tpl, folder_path=folder,
+                    cluster=placement.get("cluster") or None,
+                    datastore=placement.get("datastore") or None,
+                ))
             except Exception as exc:  # noqa: BLE001
-                problems.append(f"{name}: {str(exc)[:50]}")
+                message = str(exc)
+                if "choose one" in message and not placement:
+                    ambiguous = message.split("\n")[0][:60]
+                problems.append(f"{name}: {message[:50]}")
+        if ambiguous:
+            self.app.call_from_thread(self._ask_placement, names, force, ambiguous)
+            return
         self.app.call_from_thread(self._confirm_sync, plans, problems, force)
+
+    def _ask_placement(self, names: list[str], force: bool, problem: str) -> None:
+        """Ask once, and apply the answer to every template in this sync.
+
+        Asking per template would be the same question repeated: a batch is going to one
+        vCenter, and nobody spreads five templates across five datastores on purpose.
+        """
+        from .deploy import PlacementForm
+
+        def chosen(answers: dict | None) -> None:
+            if answers is None:
+                self._say("sync cancelled")
+                return
+            self._say(f"planning {len(names)} template{'s' if len(names) > 1 else ''} …")
+            self._build_plans(names, force, answers)
+
+        self.app.push_screen(
+            PlacementForm(self.app.session, f"sync → {self.app.session.env.name}", problem),
+            chosen,
+        )
 
     def _confirm_sync(self, plans, problems, force: bool) -> None:
         from .detail import ConfirmActionScreen

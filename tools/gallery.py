@@ -87,6 +87,12 @@ SCREENS = [
      "<code>pg:mgmt</code> collapses to one group. Prefixes are <code>vm:</code> "
      "<code>h:</code> <code>cl:</code> <code>va:</code> <code>pg:</code> <code>ds:</code> "
      "<code>t:</code> — and the same shorthand works in the related-objects pane on <kbd>v</kbd>."),
+    ("test_sync_placement_question", "Sync · where should it go?",
+     "On a vCenter with one datastore, sync just works. On one with twelve, it used to stop at "
+     "<em>several datastores — choose one</em> and leave nothing to press. The refusal is right — "
+     "guessing which datastore a template lands on is not a decision a tool should make — so it is now a "
+     "question, carrying vCenter's own words for why it appeared. Asked once per batch, because five "
+     "templates going to one vCenter is one decision — issue 127."),
     ("test_deploy_wizard", "Deploy from a template · D",
      "The Template Manager could sync a template onto a vCenter and then had nothing to say about using "
      "it. <kbd>D</kbd> lists the templates actually present on this environment — the catalog is a local "
