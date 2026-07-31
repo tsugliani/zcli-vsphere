@@ -150,22 +150,20 @@ class Toggle(Static, can_focus=True):
 
 
 class Choice(Static, can_focus=True):
-    """One value from a list: <kbd>Enter</kbd> opens it, the arrows step through it.
+    """One value from a list, chosen with <kbd>Enter</kbd>.
 
-    Both, because the two cases are different. Cycling is quickest when there are three
-    options and you can see the one you want in the field. It is useless at twelve — which
-    is what a production vCenter has in datastores — so Enter opens the same picker the
-    rest of the app uses: filter as you type, arrows, click. Left/right stays for the short
-    lists rather than being replaced by a dialog nobody needed.
+    Cycling with the arrows was the first design and it was wrong: fine at three options,
+    useless at the twelve datastores a production vCenter has, and it made the arrow keys
+    mean something different here than everywhere else in the app. Enter opens the same
+    picker the rest of the tool uses — filter as you type, arrows, click — and that is the
+    only way a value changes.
 
     Empty is a legitimate value where a field is optional, which is why the list may start
     with one: a deploy with no datastore override means "wherever the template already is".
     """
 
     BINDINGS = [
-        Binding("left,up", "previous", "previous", show=False),
-        Binding("right,down", "next", "next", show=False),
-        Binding("enter,space", "pick", "pick from a list", show=False),
+        Binding("enter,space", "pick", "choose", show=False),
     ]
 
     def __init__(self, label: str, options: list[str], *, value: str = "",
@@ -183,7 +181,6 @@ class Choice(Static, can_focus=True):
 
     def action_pick(self) -> None:
         if not self.rows:
-            self.action_next()
             return
         from .detail import ChildPicker
 
@@ -210,26 +207,21 @@ class Choice(Static, can_focus=True):
     def value(self) -> str:
         return self.options[self.index]
 
-    def action_next(self) -> None:
-        self.index = (self.index + 1) % len(self.options)
-        self.refresh()
-
-    def action_previous(self) -> None:
-        self.index = (self.index - 1) % len(self.options)
-        self.refresh()
-
     def on_click(self) -> None:
         self.focus()
-        self.action_next()
+        self.action_pick()
 
     def render(self) -> Text:
         focused = self.has_focus
         out = Text(" ")
         out.append(f"{self.label:<16}", style=theme.INK if focused else theme.MUTED)
         shown = self.value or "—"
-        out.append(f"‹ {shown[:34]:<34} ›", style=theme.AMBER if focused else theme.INK)
+        out.append(f"{shown[:36]:<36}", style=theme.AMBER if focused else theme.INK)
+        # How many there are to choose from, and — when this field has focus — how.
         if len(self.options) > 1:
-            out.append(f"  {self.index + 1}/{len(self.options)}", style=theme.MUTED)
+            out.append(f"  {len(self.options)} to choose from", style=theme.MUTED)
+        if focused:
+            out.append("   ⏎", style=theme.AMBER)
         return out
 
 

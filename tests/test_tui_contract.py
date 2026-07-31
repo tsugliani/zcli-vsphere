@@ -3093,22 +3093,59 @@ def test_each_kind_of_compute_target_tells_the_planner_the_right_thing():
     assert placement.plan_kwargs(None) == {}
 
 
-def test_compute_is_chosen_from_the_explorer_not_a_flat_list():
-    """Compute is the one placement answer with a shape — a pool inside a cluster inside a
-    datacenter — and a flat list of forty pools throws that away. It is the explorer itself
-    rather than a second tree: same lenses, same parenting, same search."""
+def test_compute_is_chosen_from_a_tree_of_targets_only():
+    """Compute is the one placement answer with a shape — a pool inside a cluster — so it is
+    a tree. A modal one: the first version pushed the whole explorer over the form that
+    asked the question, which covered everything and read as the app restarting rather than
+    as answering a field.
+
+    And only the four legal types. A tree with datastores and VMs in it invites picking one.
+    """
     import inspect
 
-    from zcli_vsphere.tui.app import ExplorerScreen
+    from textual.screen import ModalScreen
+
     from zcli_vsphere.tui.deploy import ComputeChoice, ComputePicker
 
-    assert issubclass(ComputePicker, ExplorerScreen)
+    assert issubclass(ComputePicker, ModalScreen), "it must not cover the form it serves"
     source = inspect.getsource(ComputePicker)
     assert "placement.COMPUTE_TAGS" in source, "only a cluster, host, pool or vApp"
     assert "self.dismiss(row)" in source
-    # Borrowed screen, so it must correct what the footer promises.
-    assert "set_hints" in source and "select this" in source
-    assert "ComputePicker()" in inspect.getsource(ComputeChoice.action_pick)
+    assert '"h", "rp", "va"' in source, "hosts, pools and vApps hang under their cluster"
+    assert "ComputePicker(self.session)" in inspect.getsource(ComputeChoice.action_pick)
+
+
+def test_the_root_pool_is_not_offered_twice():
+    """Every cluster has a "Resources" pool that *is* the cluster — the explorer hides it
+    for that reason. Dropping it alone would strand the vApps beneath it, so its children
+    are re-pointed at the cluster."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.deploy import ComputePicker
+
+    async def check():
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        async with app.run_test(size=(110, 34)) as pilot:
+            await pilot.pause()
+            app.push_screen(ComputePicker(session))
+            for _ in range(8):
+                await pilot.pause()
+            tree = app.screen.query_one("#computetree")
+            labels, tags = [], []
+            for node in tree.root.children:
+                for child in node.children:
+                    labels.append(str(child.label))
+                    tags.append((child.data or {}).get("tag"))
+            return labels, tags
+
+    labels, tags = asyncio.run(check())
+    assert labels, "the fixture must have something under a cluster"
+    assert not any("Resources" in label for label in labels), labels
+    assert "va" in tags, "and the vApps that hung under it are still reachable"
 
 
 def test_choosing_compute_re_offers_the_dependent_fields():

@@ -493,6 +493,28 @@ ConsoleScreen {
     margin: 1 0 0 0;
 }
 
+#computepick {
+    width: 66;
+    height: auto;
+    max-height: 70%;
+    border: solid #2B333F;
+    background: #171C24;
+    padding: 0 1;
+}
+
+#computepick-title, #computepick-hint {
+    height: 1;
+    background: #1E242E;
+    margin: 0 -1;
+}
+
+#computetree {
+    height: auto;
+    max-height: 100%;
+    background: #171C24;
+    padding: 0;
+}
+
 #deploy {
     width: 86;
     height: auto;

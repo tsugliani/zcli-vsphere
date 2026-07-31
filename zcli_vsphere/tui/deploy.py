@@ -23,8 +23,8 @@ from textual.widgets import Input, Static
 
 from .. import config, inventory, ops, placement, theme
 from ..objects import TYPES, folder_root
-from .app import ExplorerScreen
-from .widgets import Choice, KeyHints, Toggle
+from .app import ObjectTree
+from .widgets import Choice, Toggle, type_marker
 
 # What a property whose value is empty looks like on the review line. OVF has no "required"
 # marker — only userConfigurable — so an empty value cannot be called fatal from the
@@ -97,45 +97,122 @@ def fill_reachable(session, field, compute: dict | None, tag: str, *,
     field.refresh()
 
 
-class ComputePicker(ExplorerScreen):
-    """The Hosts & Clusters tree, used to choose where a VM will run.
+class ComputePicker(ModalScreen[dict | None]):
+    """A tree of just the things a VM can be placed on.
 
-    The explorer itself, not a copy of it: the same lenses, the same parenting rules, the
-    same search. Anything less would be a second tree to keep in step with the first, and
-    an operator already knows how this one behaves. Enter selects instead of opening —
-    which is the only difference, and the pane title says so.
+    The first version pushed the whole explorer — header, detail pane, its own footer — over
+    the form that asked the question. It covered everything, so choosing a target looked
+    like the app had restarted rather than like answering a field, and there was no visible
+    confirmation that anything had been selected.
+
+    So: a modal, and only the four types that are legal here. Clusters with their hosts,
+    resource pools and vApps beneath them, and nothing else — no datastores to scroll past,
+    no VMs, no folders. The root resource pool is left out because it *is* the cluster, which
+    is the same reason the explorer hides it.
     """
 
-    BINDINGS = [Binding("escape,q", "cancel", "cancel", show=False)]
+    BINDINGS = [
+        Binding("escape,q", "cancel", "cancel", show=False),
+    ]
 
-    def build(self) -> None:
-        # Retitled in build(), not on_mount: switching lens rebuilds the tree and would
-        # otherwise put the explorer's own title back.
-        super().build()
-        self.query_one("#treepane").border_title = (
-            "Choose compute · cluster, host, resource pool or vApp"
-        )
-        self.query_one("#hints", KeyHints).set_hints([
-            ("enter", "select this"),
-            ("tab", "hierarchy"),
-            ("→←", "expand"),
-            ("^K", "search"),
-            ("esc", "cancel"),
-        ])
+    def __init__(self, session):
+        super().__init__()
+        self.session = session
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="computepick"):
+            yield Static(Text(" Choose compute", style=f"bold {theme.INK}"),
+                         id="computepick-title")
+            yield ObjectTree("", id="computetree")
+            yield Static(
+                Text(" ⏎ select   →← expand   esc cancel", style=theme.MUTED),
+                id="computepick-hint",
+            )
+
+    def on_mount(self) -> None:
+        tree = self.query_one("#computetree", ObjectTree)
+        tree.show_root = False
+        tree.show_guides = False
+        tree.guide_depth = 2
+        tree.ICON_NODE = f"{theme.CLOSED} "
+        tree.ICON_NODE_EXPANDED = f"{theme.OPEN} "
+        self._build(tree)
+        tree.focus()
+
+    def _rows(self) -> dict[str, list[dict]]:
+        out = {}
+        for tag in placement.COMPUTE_TAGS:
+            try:
+                out[tag] = sorted(inventory.rows_for(self.session, tag),
+                                  key=lambda r: r.get("name", "").lower())
+            except Exception:  # noqa: BLE001 - a type this account cannot see is not fatal
+                out[tag] = []
+        return out
+
+    def _build(self, tree) -> None:
+        rows = self._rows()
+
+        # The root pool is the cluster wearing a different hat — the explorer hides it for
+        # that reason, and offering both is offering the same answer twice. Dropping it
+        # alone would strand the vApps beneath it, so its children are re-pointed at the
+        # cluster instead.
+        clusters = {r["moref"] for r in rows.get("cl", [])}
+        reparent = {
+            r["moref"]: next(iter(_parent_morefs(r) & clusters))
+            for r in rows.get("rp", [])
+            if _parent_morefs(r) & clusters
+        }
+        rows["rp"] = [r for r in rows.get("rp", []) if r["moref"] not in reparent]
+
+        children: dict[str, list[dict]] = {}
+        for tag in ("h", "rp", "va"):
+            for row in rows.get(tag, []):
+                for parent in _parent_morefs(row):
+                    children.setdefault(reparent.get(parent, parent), []).append(row)
+
+        def add(node, row: dict) -> None:
+            for child in children.get(row["moref"], []):
+                branch = node.add(self._label(child), data=child, expand=True)
+                # No arrow where there is nothing to open: a host with a triangle beside it
+                # reads as a branch someone forgot to expand.
+                branch.allow_expand = bool(children.get(child["moref"]))
+                add(branch, child)
+
+        for cluster in rows.get("cl", []):
+            node = tree.root.add(self._label(cluster), data=cluster, expand=True)
+            node.allow_expand = bool(children.get(cluster["moref"]))
+            add(node, cluster)
+
+        # A standalone host has no cluster above it, so it would otherwise never appear.
+        placed = {r["moref"] for kids in children.values() for r in kids}
+        for host in rows.get("h", []):
+            if host["moref"] not in placed:
+                node = tree.root.add(self._label(host), data=host, expand=True)
+                node.allow_expand = False
+
+    def _label(self, row: dict) -> Text:
+        out = Text()
+        out.append_text(type_marker(row.get("tag", ""), self.app.settings.icons))
+        out.append(row.get("name", "?"), style=theme.INK)
+        return out
 
     def on_object_tree_open(self, event) -> None:
         row = event.node.data
         if not row:
             return
         if row.get("tag") not in placement.COMPUTE_TAGS:
-            # Naming what is acceptable, rather than ignoring the key: a datacenter looks
-            # every bit as selectable as the cluster underneath it.
             self.notify("pick a cluster, host, resource pool or vApp", severity="warning")
             return
         self.dismiss(row)
 
     def action_cancel(self) -> None:
         self.dismiss(None)
+
+
+def _parent_morefs(row: dict) -> set[str]:
+    value = row.get("parent")
+    items = value if isinstance(value, (list, tuple)) else [value]
+    return {ref for ref in (getattr(i, "_moId", None) for i in items if i is not None) if ref}
 
 
 class ComputeChoice(Choice):
@@ -146,8 +223,9 @@ class ComputeChoice(Choice):
     other two depend on, so choosing it re-asks what they can offer.
     """
 
-    def __init__(self, label: str, *, on_chosen=None, **kw):
+    def __init__(self, label: str, session, *, on_chosen=None, **kw):
         super().__init__(label, [""], **kw)
+        self.session = session
         self.on_chosen = on_chosen
         self.row: dict | None = None
 
@@ -162,12 +240,7 @@ class ComputeChoice(Choice):
             if self.on_chosen:
                 self.on_chosen(row)
 
-        self.app.push_screen(ComputePicker(), chosen)
-
-    def action_next(self) -> None:
-        self.action_pick()
-
-    action_previous = action_next
+        self.app.push_screen(ComputePicker(self.session), chosen)
 
     def render(self) -> Text:
         out = super().render()
@@ -207,7 +280,7 @@ class PlacementForm(ModalScreen[dict | None]):
                 if self.problem:
                     yield Static(Text(f"\n {self.problem}", style=theme.AMBER))
                 yield Static(Text("\n PLACEMENT", style=theme.CYAN))
-                yield ComputeChoice("compute", on_chosen=self._compute_chosen,
+                yield ComputeChoice("compute", self.session, on_chosen=self._compute_chosen,
                                     id="place-compute")
                 yield Choice("datastore", [], tag="ds", id="place-datastore")
                 yield Choice("folder", vm_folders(self.session),
@@ -215,7 +288,7 @@ class PlacementForm(ModalScreen[dict | None]):
                                    if folder_root(r.get("path", "")) == "vm"],
                              tag="f", key="path", id="place-folder")
             yield Static(
-                Text(" ^S continue   esc cancel   ⏎ pick from a list   ←→ step   tab next field",
+                Text(" ^S continue   esc cancel   ⏎ choose   tab next field",
                      style=theme.MUTED),
                 id="deploy-hint",
             )
@@ -306,7 +379,7 @@ class DeployForm(ModalScreen[dict | None]):
                 yield Input(placeholder="new VM name", id="deploy-name")
 
                 yield Static(Text("\n PLACEMENT", style=theme.CYAN))
-                yield ComputeChoice("compute", on_chosen=self._compute_chosen,
+                yield ComputeChoice("compute", self.session, on_chosen=self._compute_chosen,
                                     id="deploy-compute")
                 yield Choice("datastore", [""], tag="ds", id="deploy-datastore")
                 yield Choice("folder", vm_folders(self.session),
@@ -345,7 +418,7 @@ class DeployForm(ModalScreen[dict | None]):
                 yield Static(Text("", style=theme.MUTED))
                 yield Toggle("power on when it is created", id="deploy-power")
             yield Static(
-                Text(" ^S deploy   esc cancel   ⏎ pick from a list   ←→ step   tab next field",
+                Text(" ^S deploy   esc cancel   ⏎ choose   tab next field",
                      style=theme.MUTED),
                 id="deploy-hint",
             )

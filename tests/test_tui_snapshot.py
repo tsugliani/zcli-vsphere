@@ -82,7 +82,7 @@ def test_compute_picker(snap_compare):
     from zcli_vsphere.tui.deploy import ComputePicker
 
     async def run(pilot):
-        pilot.app.push_screen(ComputePicker())
+        pilot.app.push_screen(ComputePicker(pilot.app.session))
         for _ in range(8):
             await pilot.pause()
 

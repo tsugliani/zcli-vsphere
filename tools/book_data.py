@@ -1784,6 +1784,23 @@ ISSUES = [
        "which of two similar setters to call. The rule holds: remove what nothing uses, and add it back "
        "with a caller when something does.",
    tag="testing"),
+
+ dict(n=130, area="Placement", title="Borrowing a whole screen to answer one field",
+   symptom="Choosing compute pushed the entire explorer — header, detail pane, its own footer — over the "
+           "form that had asked the question. It covered everything, so picking a target read as the app "
+           "restarting rather than as answering a field, and nothing visibly confirmed a selection had "
+           "been made.",
+   cause="Reuse taken one step too far. Sharing the tree's <em>logic</em> was right; inheriting the whole "
+         "screen brought its chrome, its bindings and its full-window presence along with it.",
+   fix="A modal tree of just the four types that are legal here — clusters, with their hosts, pools and "
+       "vApps beneath. No datastores to scroll past, no VMs, no folders. The root pool is left out because "
+       "it <em>is</em> the cluster, and dropping it alone would have stranded the vApps under it, so its "
+       "children are re-pointed at the cluster.",
+   why="The arrow-key cycling went at the same time. It was fine at three options, useless at twelve, and "
+       "it made the arrows mean something different in this form than everywhere else in the app. Enter "
+       "opens a list and that is the only way a value changes — one gesture, and the field says "
+       "<em>N to choose from</em> so it is obvious there is one.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -1899,7 +1916,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 314, "no network, no config, no vCenter", "the default run"),
+ ("unit", 315, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
