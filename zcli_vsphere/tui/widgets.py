@@ -84,6 +84,13 @@ class KeyHints(Static):
         super().__init__(**kw)
         self._hints = hints or []
 
+    def set_hints(self, hints: list[tuple[str, str]]) -> None:
+        """Replace what the bar promises. Used where a screen is borrowed for a different
+        job — the compute picker is the explorer, but Enter selects rather than opens, and
+        a footer that says otherwise is worse than no footer."""
+        self._hints = hints
+        self.refresh()
+
     def render(self) -> Text:
         line = Text(" ")
         for key, label in self._hints:
@@ -143,12 +150,13 @@ class Toggle(Static, can_focus=True):
 
 
 class Choice(Static, can_focus=True):
-    """One value picked from a short list, cycled with the arrows.
+    """One value from a list: <kbd>Enter</kbd> opens it, the arrows step through it.
 
-    A dropdown would be the obvious widget and the wrong one here: the lists are placement
-    targets — a handful of clusters, datastores, portgroups — and an operator wants to see
-    what the options are without opening anything. So the current value is on screen with a
-    count beside it, and the arrows walk the list.
+    Both, because the two cases are different. Cycling is quickest when there are three
+    options and you can see the one you want in the field. It is useless at twelve — which
+    is what a production vCenter has in datastores — so Enter opens the same picker the
+    rest of the app uses: filter as you type, arrows, click. Left/right stays for the short
+    lists rather than being replaced by a dialog nobody needed.
 
     Empty is a legitimate value where a field is optional, which is why the list may start
     with one: a deploy with no datastore override means "wherever the template already is".
@@ -156,14 +164,47 @@ class Choice(Static, can_focus=True):
 
     BINDINGS = [
         Binding("left,up", "previous", "previous", show=False),
-        Binding("right,down,space", "next", "next", show=False),
+        Binding("right,down", "next", "next", show=False),
+        Binding("enter,space", "pick", "pick from a list", show=False),
     ]
 
-    def __init__(self, label: str, options: list[str], *, value: str = "", **kw):
+    def __init__(self, label: str, options: list[str], *, value: str = "",
+                 rows: list[dict] | None = None, tag: str = "", key: str = "name", **kw):
         super().__init__(**kw)
         self.label = label
         self.options = options or [""]
         self.index = self.options.index(value) if value in self.options else 0
+        # Inventory rows behind the names, so the picker can show where each object lives
+        # rather than a bare list of strings — two datastores called "local" on different
+        # hosts are otherwise a coin toss.
+        self.rows = rows or []
+        self.tag = tag
+        self.key = key
+
+    def action_pick(self) -> None:
+        if not self.rows:
+            self.action_next()
+            return
+        from .detail import ChildPicker
+
+        rows = list(self.rows)
+        if "" in self.options:
+            # Optional fields keep a way back to unset, and it has to be in the list too —
+            # otherwise the only route is to close the picker and cycle.
+            rows = [{"tag": self.tag, "name": "— not specified —", "moref": "", "path": ""},
+                    *rows]
+
+        def chosen(row: dict | None) -> None:
+            if row is None:
+                return
+            value = "" if row["moref"] == "" else row.get(self.key, "")
+            if value in self.options:
+                self.index = self.options.index(value)
+                self.refresh()
+
+        self.app.push_screen(
+            ChildPicker(self.label, [(self.tag or "vm", rows)], subtitle="choose one"), chosen
+        )
 
     @property
     def value(self) -> str:

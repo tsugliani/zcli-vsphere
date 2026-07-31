@@ -21,9 +21,10 @@ from textual.containers import Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Static
 
-from .. import config, inventory, ops, theme
-from ..objects import folder_root
-from .widgets import Choice, Toggle
+from .. import config, inventory, ops, placement, theme
+from ..objects import TYPES, folder_root
+from .app import ExplorerScreen
+from .widgets import Choice, KeyHints, Toggle
 
 # What a property whose value is empty looks like on the review line. OVF has no "required"
 # marker — only userConfigurable — so an empty value cannot be called fatal from the
@@ -42,6 +43,13 @@ def synced_rows(session, catalog_names) -> list[dict]:
     wanted = {name.lower() for name in catalog_names}
     rows = [r for r in inventory.rows_for(session, "tpl") if r.get("name", "").lower() in wanted]
     return sorted(rows, key=lambda r: r.get("name", "").lower())
+
+
+def option_rows(session, tag: str) -> list[dict]:
+    try:
+        return sorted(inventory.rows_for(session, tag), key=lambda r: r.get("name", "").lower())
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def option_names(session, tag: str, blank: bool = False) -> list[str]:
@@ -69,6 +77,106 @@ def vm_folders(session) -> list[str]:
         {r["path"] for r in rows if folder_root(r.get("path", "")) == "vm"}, key=str.lower
     )
     return [""] + paths
+
+
+def fill_reachable(session, field, compute: dict | None, tag: str, *,
+                   blank: bool = False, keep: bool = False) -> None:
+    """Re-stock a Choice with what this compute target can reach.
+
+    ``keep`` holds the current value where it is still valid — a NIC already mapped to a
+    portgroup the new compute can also see should not be silently re-answered.
+    """
+    rows = placement.reachable(session, compute, tag)
+    names = [r.get("name", "") for r in rows]
+    current = field.value
+    field.rows = rows
+    field.options = ([""] + names) if blank else (names or [""])
+    field.index = (
+        field.options.index(current) if keep and current in field.options else 0
+    )
+    field.refresh()
+
+
+class ComputePicker(ExplorerScreen):
+    """The Hosts & Clusters tree, used to choose where a VM will run.
+
+    The explorer itself, not a copy of it: the same lenses, the same parenting rules, the
+    same search. Anything less would be a second tree to keep in step with the first, and
+    an operator already knows how this one behaves. Enter selects instead of opening —
+    which is the only difference, and the pane title says so.
+    """
+
+    BINDINGS = [Binding("escape,q", "cancel", "cancel", show=False)]
+
+    def build(self) -> None:
+        # Retitled in build(), not on_mount: switching lens rebuilds the tree and would
+        # otherwise put the explorer's own title back.
+        super().build()
+        self.query_one("#treepane").border_title = (
+            "Choose compute · cluster, host, resource pool or vApp"
+        )
+        self.query_one("#hints", KeyHints).set_hints([
+            ("enter", "select this"),
+            ("tab", "hierarchy"),
+            ("→←", "expand"),
+            ("^K", "search"),
+            ("esc", "cancel"),
+        ])
+
+    def on_object_tree_open(self, event) -> None:
+        row = event.node.data
+        if not row:
+            return
+        if row.get("tag") not in placement.COMPUTE_TAGS:
+            # Naming what is acceptable, rather than ignoring the key: a datacenter looks
+            # every bit as selectable as the cluster underneath it.
+            self.notify("pick a cluster, host, resource pool or vApp", severity="warning")
+            return
+        self.dismiss(row)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
+class ComputeChoice(Choice):
+    """The compute field: opens the explorer tree rather than a flat list.
+
+    Compute is the one placement answer with a shape — a pool inside a cluster inside a
+    datacenter — and a flat list of forty pools throws that away. It is also the answer the
+    other two depend on, so choosing it re-asks what they can offer.
+    """
+
+    def __init__(self, label: str, *, on_chosen=None, **kw):
+        super().__init__(label, [""], **kw)
+        self.on_chosen = on_chosen
+        self.row: dict | None = None
+
+    def action_pick(self) -> None:
+        def chosen(row: dict | None) -> None:
+            if row is None:
+                return
+            self.row = row
+            self.options = [row.get("name", "")]
+            self.index = 0
+            self.refresh()
+            if self.on_chosen:
+                self.on_chosen(row)
+
+        self.app.push_screen(ComputePicker(), chosen)
+
+    def action_next(self) -> None:
+        self.action_pick()
+
+    action_previous = action_next
+
+    def render(self) -> Text:
+        out = super().render()
+        if self.row is not None:
+            # Which kind of thing was picked, because "Resources" is a pool on every
+            # cluster and the name alone does not say which one, or even what it is.
+            spec = TYPES.get(self.row.get("tag", ""))
+            out.append(f"  {spec.label.lower() if spec else ''}", style=theme.MUTED)
+        return out
 
 
 class PlacementForm(ModalScreen[dict | None]):
@@ -99,21 +207,33 @@ class PlacementForm(ModalScreen[dict | None]):
                 if self.problem:
                     yield Static(Text(f"\n {self.problem}", style=theme.AMBER))
                 yield Static(Text("\n PLACEMENT", style=theme.CYAN))
-                yield Choice("cluster", option_names(self.session, "cl"), id="place-cluster")
-                yield Choice("datastore", option_names(self.session, "ds"), id="place-datastore")
-                yield Choice("folder", vm_folders(self.session), id="place-folder")
+                yield ComputeChoice("compute", on_chosen=self._compute_chosen,
+                                    id="place-compute")
+                yield Choice("datastore", [], tag="ds", id="place-datastore")
+                yield Choice("folder", vm_folders(self.session),
+                             rows=[r for r in option_rows(self.session, "f")
+                                   if folder_root(r.get("path", "")) == "vm"],
+                             tag="f", key="path", id="place-folder")
             yield Static(
-                Text(" ^S continue   esc cancel   ←→ change a choice   tab next field",
+                Text(" ^S continue   esc cancel   ⏎ pick from a list   ←→ step   tab next field",
                      style=theme.MUTED),
                 id="deploy-hint",
             )
+
+    def on_mount(self) -> None:
+        self._compute_chosen(None)
+
+    def _compute_chosen(self, row: dict | None) -> None:
+        """Re-offer the datastores this compute target can actually see."""
+        fill_reachable(self.session, self.query_one("#place-datastore", Choice), row, "ds")
 
     def action_cancel(self) -> None:
         self.dismiss(None)
 
     def action_submit(self) -> None:
-        self.dismiss({
-            "cluster": self.query_one("#place-cluster", Choice).value,
+        compute = self.query_one("#place-compute", ComputeChoice).row
+        return self.dismiss({
+            **placement.plan_kwargs(compute),
             "datastore": self.query_one("#place-datastore", Choice).value,
             "folder": self.query_one("#place-folder", Choice).value,
         })
@@ -186,17 +306,24 @@ class DeployForm(ModalScreen[dict | None]):
                 yield Input(placeholder="new VM name", id="deploy-name")
 
                 yield Static(Text("\n PLACEMENT", style=theme.CYAN))
-                yield Choice("cluster", option_names(self.session, "cl"), id="deploy-cluster")
-                yield Choice("datastore", option_names(self.session, "ds", blank=True), id="deploy-datastore")
-                yield Choice("folder", vm_folders(self.session), value=self.row.get("path", "").rsplit(
-                    "/", 1)[0], id="deploy-folder")
+                yield ComputeChoice("compute", on_chosen=self._compute_chosen,
+                                    id="deploy-compute")
+                yield Choice("datastore", [""], tag="ds", id="deploy-datastore")
+                yield Choice("folder", vm_folders(self.session),
+                             value=self.row.get("path", "").rsplit("/", 1)[0],
+                             rows=[r for r in option_rows(self.session, "f")
+                                   if folder_root(r.get("path", "")) == "vm"],
+                             tag="f", key="path", id="deploy-folder")
 
                 networks = option_names(self.session, "pg", blank=True)
                 nics = self._template_nics()
                 if nics:
                     yield Static(Text("\n NETWORKS", style=theme.CYAN))
                 for index, current in enumerate(nics):
-                    choice = Choice(current[:15] or f"nic {index}", networks, value=current)
+                    choice = Choice(current[:15] or f"nic {index}", networks, value=current,
+                                    rows=option_rows(self.session, "pg"), tag="pg")
+                    # Rebuilt from the compute target once one is chosen.
+                    choice.blank = True
                     self.nets[current] = choice
                     yield choice
 
@@ -218,13 +345,25 @@ class DeployForm(ModalScreen[dict | None]):
                 yield Static(Text("", style=theme.MUTED))
                 yield Toggle("power on when it is created", id="deploy-power")
             yield Static(
-                Text(" ^S deploy   esc cancel   ←→ change a choice   tab next field",
+                Text(" ^S deploy   esc cancel   ⏎ pick from a list   ←→ step   tab next field",
                      style=theme.MUTED),
                 id="deploy-hint",
             )
 
     def on_mount(self) -> None:
+        self._compute_chosen(None)
         self.query_one("#deploy-name", Input).focus()
+
+    def _compute_chosen(self, row: dict | None) -> None:
+        """Datastores and portgroups follow the compute target, because reachability does.
+
+        On a service-provider vCenter a host sees nine of the twenty datastores; offering
+        the other eleven is offering a clone that fails at the end of the copy.
+        """
+        fill_reachable(self.session, self.query_one("#deploy-datastore", Choice), row, "ds",
+                       blank=True)
+        for field in self.nets.values():
+            fill_reachable(self.session, field, row, "pg", blank=True, keep=True)
 
     def action_cancel(self) -> None:
         self.dismiss(None)
@@ -237,7 +376,7 @@ class DeployForm(ModalScreen[dict | None]):
             return
         self.dismiss({
             "name": name,
-            "cluster": self.query_one("#deploy-cluster", Choice).value,
+            "compute": self.query_one("#deploy-compute", ComputeChoice).row,
             "datastore": self.query_one("#deploy-datastore", Choice).value,
             "folder": self.query_one("#deploy-folder", Choice).value,
             "power_on": self.query_one("#deploy-power", Toggle).value,
@@ -246,6 +385,25 @@ class DeployForm(ModalScreen[dict | None]):
                          if field.value and field.value != src},
             "props": {key: field.value for key, field in self.props.items()},
         })
+
+
+def compute_targets(session, compute: dict | None):
+    """(resource pool, host) for a chosen compute target.
+
+    A clone always needs a pool; a host is an extra constraint, and picking one in the tree
+    is how an operator says "this one, not wherever DRS feels like".
+    """
+    if compute is None:
+        first = inventory.rows_for(session, "cl")
+        return (first[0]["obj"].resourcePool if first else None), None
+
+    tag = compute.get("tag")
+    if tag == "h":
+        host = compute["obj"]
+        return host.parent.resourcePool, host
+    if tag in ("rp", "va"):
+        return compute["obj"], None
+    return compute["obj"].resourcePool, None
 
 
 class DeployRunner:
@@ -261,7 +419,8 @@ class DeployRunner:
 
         session = self.app.session
         try:
-            pool = inventory.resolve_one(session, answers["cluster"], "cl")["obj"].resourcePool
+            compute = answers.get("compute")
+            pool, host = compute_targets(session, compute)
             folder = (
                 inventory.resolve_one(session, answers["folder"], "f")["obj"]
                 if answers["folder"] else row["obj"].parent
@@ -274,7 +433,7 @@ class DeployRunner:
             # _deploy_one wants (value, provenance); everything here came from the form.
             values = {key: (value, "form") for key, value in answers["props"].items()}
             _deploy_one(
-                session, row["obj"], answers["name"], folder, pool, datastore, None,
+                session, row["obj"], answers["name"], folder, pool, datastore, host,
                 values, answers["networks"], power_on=answers["power_on"],
             )
         except Exception as exc:  # noqa: BLE001 - a failed deploy must say why, not vanish

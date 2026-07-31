@@ -87,6 +87,12 @@ SCREENS = [
      "<code>pg:mgmt</code> collapses to one group. Prefixes are <code>vm:</code> "
      "<code>h:</code> <code>cl:</code> <code>va:</code> <code>pg:</code> <code>ds:</code> "
      "<code>t:</code> — and the same shorthand works in the related-objects pane on <kbd>v</kbd>."),
+    ("test_compute_picker", "Placement · choose compute",
+     "Compute is the one placement answer with a shape — a pool inside a cluster inside a datacenter — so "
+     "it is chosen from the explorer itself rather than a flat list. Not a copy of it: the same lenses, "
+     "the same parenting rules, the same <kbd>Ctrl+K</kbd>. <kbd>Enter</kbd> selects rather than opens, "
+     "which is the only difference, and both the pane title and the footer say so. What is picked here "
+     "then decides what the datastore and network fields may offer — see issue 128."),
     ("test_sync_placement_question", "Sync · where should it go?",
      "On a vCenter with one datastore, sync just works. On one with twelve, it used to stop at "
      "<em>several datastores — choose one</em> and leave nothing to press. The refusal is right — "

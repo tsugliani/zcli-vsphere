@@ -2929,7 +2929,9 @@ def test_the_deploy_form_offers_real_placement_and_prefilled_properties():
             return {c.label: c.options for c in form.query(Choice)}, row
 
     choices, row = asyncio.run(check())
-    assert "cluster" in choices and choices["cluster"], "a clone needs a resource pool"
+    # Compute is chosen from the explorer tree rather than a flat list, so its own options
+    # are empty until something is picked — the tree is the list.
+    assert "compute" in choices, "a clone needs somewhere to run"
     assert "datastore" in choices
     # Optional fields start blank: no datastore override means "wherever the template is".
     assert choices["datastore"][0] == ""
@@ -3046,3 +3048,97 @@ def test_the_placement_form_says_why_it_is_asking():
 
     assert "self.problem" in inspect.getsource(PlacementForm.compose)
     assert "ambiguous" in inspect.getsource(TemplateScreen._build_plans)
+
+
+def test_reachability_decides_what_placement_offers():
+    """A datastore is only a candidate if the hosts that would run the VM can see it.
+
+    On a service-provider vCenter one host sees nine of twelve datastores. Offering the
+    other three is offering a clone that fails at the end of the copy — so compute is chosen
+    first and the rest of the form follows from it.
+    """
+    from zcli_vsphere import placement
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+
+    session = DemoSession()
+    everything = rows_for(session, "ds")
+    assert len(everything) > 1, "the fixture needs several datastores to prove anything"
+
+    # Nothing chosen yet: everything, because a form that starts empty looks broken.
+    assert len(placement.reachable(session, None, "ds")) == len(everything)
+
+    host = rows_for(session, "h")[0]
+    assert placement.hosts_for(session, host) == [host]
+
+    cluster = rows_for(session, "cl")[0]
+    assert len(placement.hosts_for(session, cluster)) == len(rows_for(session, "h"))
+
+    # A pool and a vApp carry no hosts of their own; the owning cluster is walked to.
+    for tag in ("rp", "va"):
+        rows = rows_for(session, tag)
+        if rows:
+            assert placement.hosts_for(session, rows[0]), f"{tag} must resolve to hosts"
+
+
+def test_each_kind_of_compute_target_tells_the_planner_the_right_thing():
+    """A cluster is a cluster, a pool and a vApp are both pools, a host is a constraint on
+    top of one. Getting this wrong deploys somewhere the operator did not point at."""
+    from zcli_vsphere import placement
+
+    assert placement.plan_kwargs({"tag": "cl", "name": "c"}) == {"cluster": "c"}
+    assert placement.plan_kwargs({"tag": "rp", "name": "p"}) == {"pool": "p"}
+    assert placement.plan_kwargs({"tag": "va", "name": "v"}) == {"pool": "v"}
+    assert placement.plan_kwargs({"tag": "h", "name": "h"}) == {"host": "h"}
+    assert placement.plan_kwargs(None) == {}
+
+
+def test_compute_is_chosen_from_the_explorer_not_a_flat_list():
+    """Compute is the one placement answer with a shape — a pool inside a cluster inside a
+    datacenter — and a flat list of forty pools throws that away. It is the explorer itself
+    rather than a second tree: same lenses, same parenting, same search."""
+    import inspect
+
+    from zcli_vsphere.tui.app import ExplorerScreen
+    from zcli_vsphere.tui.deploy import ComputeChoice, ComputePicker
+
+    assert issubclass(ComputePicker, ExplorerScreen)
+    source = inspect.getsource(ComputePicker)
+    assert "placement.COMPUTE_TAGS" in source, "only a cluster, host, pool or vApp"
+    assert "self.dismiss(row)" in source
+    # Borrowed screen, so it must correct what the footer promises.
+    assert "set_hints" in source and "select this" in source
+    assert "ComputePicker()" in inspect.getsource(ComputeChoice.action_pick)
+
+
+def test_choosing_compute_re_offers_the_dependent_fields():
+    """The whole point: pick a host, and the datastores narrow to what it can see."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.deploy import PlacementForm
+    from zcli_vsphere.tui.widgets import Choice
+
+    async def check():
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        async with app.run_test(size=(110, 34)) as pilot:
+            await pilot.pause()
+            app.push_screen(PlacementForm(session, "sync → demo", "several datastores"))
+            for _ in range(8):
+                await pilot.pause()
+            form = app.screen
+            datastore = next(c for c in form.query(Choice) if c.label == "datastore")
+            before = list(datastore.options)
+            # Selecting compute goes through the same callback the picker uses.
+            form._compute_chosen(rows_for(session, "h")[0])
+            await pilot.pause()
+            return before, list(datastore.options)
+
+    before, after = asyncio.run(check())
+    assert before, "everything is offered until compute is chosen"
+    assert after, "and something is still offered afterwards"
+    assert set(after) <= set(before), "the list narrows, it never grows"

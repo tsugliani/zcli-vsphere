@@ -708,7 +708,10 @@ class TemplateScreen(DeployRunner, Screen):
                 # datastores a template lands on. Where it refuses, we ask.
                 plans.append(importer.build_plan(
                     session, tpl, folder_path=folder,
+                    # cluster / pool / host, whichever kind of compute was chosen.
                     cluster=placement.get("cluster") or None,
+                    pool=placement.get("pool") or None,
+                    host=placement.get("host") or None,
                     datastore=placement.get("datastore") or None,
                 ))
             except Exception as exc:  # noqa: BLE001

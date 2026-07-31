@@ -77,6 +77,18 @@ def test_palette_prefix_scopes_to_one_group(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=keys)
 
 
+def test_compute_picker(snap_compare):
+    """Compute is chosen from the explorer tree, with Enter meaning select."""
+    from zcli_vsphere.tui.deploy import ComputePicker
+
+    async def run(pilot):
+        pilot.app.push_screen(ComputePicker())
+        for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(110, 30), run_before=run)
+
+
 def test_sync_placement_question(snap_compare):
     """`several datastores — choose one` used to be the end of the road."""
     from zcli_vsphere.tui.deploy import PlacementForm

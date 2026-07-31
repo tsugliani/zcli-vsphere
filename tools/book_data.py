@@ -1750,6 +1750,40 @@ ISSUES = [
        "datastores, and answering it produces a plan. Nothing was synced there: the check stops at the "
        "confirm dialog, which is where anything would start.",
    tag="ux"),
+
+ dict(n=128, area="Placement", title="Placement is one question, not three independent ones",
+   symptom="Cycling a field with the arrows is fine for three options and useless for twelve. Worse, the "
+           "three fields were independent: any datastore could be picked for any cluster, including ones "
+           "those hosts cannot see.",
+   cause="The form was built from what the vCenter has, rather than from what the chosen compute target "
+         "can reach. On a service-provider vCenter those are different lists — one host here sees nine of "
+         "twelve datastores — so the form could offer a clone that fails at the end of the copy.",
+   fix="Compute is chosen first, from the explorer tree itself rather than a flat list: a cluster, a host, "
+       "a resource pool or a vApp, with the shape those have. Datastores and portgroups are then re-offered "
+       "from what that target can reach — a union over its hosts' own <code>datastore</code> and "
+       "<code>network</code> properties, which the collector already fetched. Every other field opens the "
+       "same picker the rest of the app uses, so twelve datastores are filtered by typing rather than "
+       "stepped through.",
+   why="It is the explorer, not a copy of it — same lenses, same parenting rules, same search — because a "
+       "second tree is a second thing to keep in step. Enter selects instead of opening, so the pane title "
+       "and the footer both say so; borrowing a screen and leaving its footer lying is worse than not "
+       "borrowing it. Verified against the production vCenter: choosing a host narrowed twelve datastores "
+       "to nine.",
+   tag="ux"),
+
+ dict(n=129, area="Testing", title="Dead code that stopped being dead",
+   symptom="<code>KeyHints.set_hints</code> was deleted in the leftover audit as referenced only where it "
+           "was defined. Two tasks later the compute picker needed exactly it.",
+   cause="Nothing was wrong with the deletion — it was genuinely unused — but "
+         "<em>unused today</em> and <em>wrong</em> are different findings, and an audit can only see the "
+         "first.",
+   fix="Re-added, with the caller that justifies it and a docstring naming the case: a screen borrowed for "
+       "a different job has to correct what its footer promises.",
+   why="Worth writing down because the alternative reading — that the audit was too aggressive — is the "
+       "wrong lesson. Deleting it cost one minute to restore; keeping it would have left a reader guessing "
+       "which of two similar setters to call. The rule holds: remove what nothing uses, and add it back "
+       "with a caller when something does.",
+   tag="testing"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -1865,7 +1899,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 309, "no network, no config, no vCenter", "the default run"),
+ ("unit", 314, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
