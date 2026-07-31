@@ -71,7 +71,7 @@
     "path": "/Datacenter01/datastore/Folder13/StoragePod01/Datastore02",
     "summary.accessible": true,
     "summary.capacity": 3221225472000,
-    "summary.freeSpace": 3142246121472,
+    "summary.freeSpace": 3142246137856,
     "summary.type": "NFS",
     "tag": "ds",
     "vm": [
@@ -112,7 +112,7 @@
     "path": "/Datacenter01/datastore/Folder13/StoragePod01/Datastore04",
     "summary.accessible": true,
     "summary.capacity": 3221225472000,
-    "summary.freeSpace": 3149528854528,
+    "summary.freeSpace": 3149528715264,
     "summary.type": "NFS",
     "tag": "ds",
     "vm": [
@@ -255,7 +255,7 @@
     "path": "/Datacenter01/datastore/Folder16/Datastore12",
     "summary.accessible": true,
     "summary.capacity": 151709598875648,
-    "summary.freeSpace": 116537093018101,
+    "summary.freeSpace": 116537009132021,
     "summary.type": "vsan",
     "tag": "ds",
     "vm": [
@@ -1071,10 +1071,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1092,10 +1092,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": true,
     "_vlan": "100,1636,2636,3336,674",
     "host": [
      "host-14716",
@@ -1113,10 +1113,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1166,10 +1166,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "2636",
     "host": [
      "host-14716",
@@ -1187,10 +1187,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1212,10 +1212,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": true,
     "_vlan": "0-2635,2637-4094",
     "host": [
      "host-14716",
@@ -1233,10 +1233,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1268,10 +1268,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "0-4094",
     "host": [
      "host-14716",
@@ -1293,10 +1293,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "10",
     "host": [
      "host-14716",
@@ -1314,10 +1314,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "11",
     "host": [
      "host-14716",
@@ -1335,10 +1335,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "12",
     "host": [
      "host-14716",
@@ -1356,10 +1356,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "13",
     "host": [
      "host-14716",
@@ -1377,10 +1377,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "14",
     "host": [
      "host-14716",
@@ -1398,10 +1398,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "15",
     "host": [
      "host-14716",
@@ -1419,10 +1419,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "16",
     "host": [
      "host-14716",
@@ -1440,10 +1440,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "17",
     "host": [
      "host-14716",
@@ -1461,10 +1461,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "18",
     "host": [
      "host-14716",
@@ -1482,10 +1482,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "19",
     "host": [
      "host-14716",
@@ -1503,10 +1503,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "20",
     "host": [
      "host-14716",
@@ -1524,10 +1524,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "2636",
     "host": [
      "host-14716",
@@ -1569,10 +1569,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1593,10 +1593,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "10",
     "host": [
      "host-14716",
@@ -1614,10 +1614,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "20",
     "host": [
      "host-14716",
@@ -1635,10 +1635,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11717"
     ],
+    "_uplink": false,
     "_vlan": "66",
     "host": [
      "host-14716",
@@ -1656,10 +1656,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1684,10 +1684,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1713,10 +1713,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1738,10 +1738,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1765,10 +1765,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1792,10 +1792,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1820,10 +1820,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1848,10 +1848,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1876,10 +1876,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-11712"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-14716",
@@ -1918,7 +1918,7 @@
     ],
     "path": "/Datacenter01/datastore/Folder13/StoragePod01",
     "summary.capacity": 12884901888000,
-    "summary.freeSpace": 12734225657856,
+    "summary.freeSpace": 12734225534976,
     "tag": "pod"
    }
   ],

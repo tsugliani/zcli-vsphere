@@ -44,7 +44,8 @@ SCALARS = ("name", "path", "tag", "moref", "runtime.powerState", "runtime.connec
            "runtime.inMaintenanceMode", "config.template", "config.guestFullName",
            "summary.type", "summary.capacity", "summary.freeSpace", "summary.accessible",
            "config.hardware.numCPU", "config.hardware.memoryMB", "guest.ipAddress",
-           "guest.hostName", "config.managedBy", "summary.numPorts", "_kind", "_vlan")
+           "guest.hostName", "config.managedBy", "summary.numPorts", "_kind", "_vlan",
+           "_uplink")
 
 # One readable name per type, in place of whatever the environment calls things.
 TYPE_NAME = {

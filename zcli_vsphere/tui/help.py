@@ -79,13 +79,13 @@ class HelpScreen(ModalScreen[None]):
     BINDINGS = [Binding("escape,question_mark,q", "close", "close", show=False)]
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="help"):
+        with Vertical(id="help", classes="pane-modal"):
             yield Static(
-                Text(" Keys", style=f"bold {theme.INK}"), id="help-title"
+                Text(" Keys", style=f"bold {theme.INK}"), id="help-title", classes="pane-title"
             )
-            with VerticalScroll(id="help-body"):
+            with VerticalScroll(id="help-body", classes="pane-body"):
                 yield Static(self._body())
-            yield Static(Text(" esc close", style=theme.MUTED), id="help-hint")
+            yield Static(Text(" esc close", style=theme.MUTED), id="help-hint", classes="pane-hints")
 
     def _body(self) -> Text:
         out = Text()

@@ -50,7 +50,7 @@
     "path": "/Datacenter01/datastore/Datastore01",
     "summary.accessible": true,
     "summary.capacity": 2705395286016,
-    "summary.freeSpace": 1928564044938,
+    "summary.freeSpace": 1928420275921,
     "summary.type": "vsan",
     "tag": "ds",
     "vm": [
@@ -194,6 +194,7 @@
      "vm-37",
      "vm-28",
      "vm-19",
+     "group-v40",
      "group-v30",
      "group-v11"
     ],
@@ -203,6 +204,15 @@
      "datacenter-3"
     ],
     "path": "/Datacenter01/vm",
+    "tag": "f"
+   },
+   {
+    "moref": "group-v40",
+    "name": "Folder04",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/Folder04",
     "tag": "f"
    }
   ],
@@ -296,10 +306,10 @@
   ],
   "pg": [
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-20"
     ],
+    "_uplink": true,
     "_vlan": "0-4094",
     "host": [
      "host-27",
@@ -316,10 +326,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-20"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-27",
@@ -336,10 +346,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-20"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-27",
@@ -369,10 +379,10 @@
     ]
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-20"
     ],
+    "_uplink": false,
     "_vlan": "10",
     "host": [
      "host-27",
@@ -389,10 +399,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-20"
     ],
+    "_uplink": false,
     "_vlan": "20",
     "host": [
      "host-27",

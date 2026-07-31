@@ -50,7 +50,7 @@
     "path": "/Datacenter01/datastore/Datastore01",
     "summary.accessible": true,
     "summary.capacity": 1081099079680,
-    "summary.freeSpace": 886295379968,
+    "summary.freeSpace": 886228647936,
     "summary.type": "NFS",
     "tag": "ds",
     "vm": [
@@ -263,10 +263,10 @@
   ],
   "pg": [
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-20"
     ],
+    "_uplink": true,
     "_vlan": "0-4094",
     "host": [
      "host-18",
@@ -283,10 +283,10 @@
     "tag": "pg"
    },
    {
-    "_kind": "dvpg",
     "_switch_ref": [
      "dvs-20"
     ],
+    "_uplink": false,
     "_vlan": "0",
     "host": [
      "host-18",

@@ -477,6 +477,11 @@ DVPG_PROPS = (
     "config.distributedVirtualSwitch",
     "config.numPorts",
     "config.type",
+    # True for the switch's uplink portgroup, which carries the physical NICs and can never
+    # hold a VM. vCenter lists it beside the real ones, so anything offering a network to
+    # place something on has to know the difference — the name is not reliable, since an
+    # operator can rename it to anything.
+    "config.uplink",
     "host",
     "vm",
     "parent",
@@ -754,6 +759,7 @@ def enrich_networks(session, rows: list[dict]) -> list[dict]:
             row["_kind"] = "std"
             continue
         row["_kind"] = "dvpg"
+        row["_uplink"] = bool(extra.get("config.uplink"))
         row["_ports"] = str(extra.get("config.numPorts", "") or theme.DASH)
         switch = extra.get("config.distributedVirtualSwitch")
         row["_switch"] = switch_names.get(switch._moId, theme.DASH) if switch else theme.DASH

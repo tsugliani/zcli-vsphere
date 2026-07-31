@@ -302,7 +302,7 @@ class FilterScreen(ModalScreen[str]):
         self.initial = initial
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="palette"):
+        with Vertical(id="palette", classes="pane-modal"):
             yield Input(value=self.initial, placeholder="filter…", id="palette-input")
 
     def on_mount(self) -> None:
@@ -692,15 +692,15 @@ class PaletteScreen(ModalScreen[dict]):
         self._groups: list[tuple[str, list[dict]]] = []
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="palette"):
+        with Vertical(id="palette", classes="pane-modal"):
             yield Input(placeholder="search everything…", id="palette-input")
-            results = VerticalScroll(Static(id="results"), id="palette-results")
+            results = VerticalScroll(Static(id="results"), id="palette-results", classes="pane-body")
             # A scrollable container takes focus when clicked, and then owns the keyboard:
             # typing stopped reaching the Input and the arrows scrolled the pane instead of
             # moving the cursor. The Input must keep focus for the whole life of this pane.
             results.can_focus = False
             yield results
-            yield Static(id="palette-preview")
+            yield Static(id="palette-preview", classes="pane-hints")
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()

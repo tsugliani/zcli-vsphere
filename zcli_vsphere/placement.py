@@ -80,6 +80,16 @@ def hosts_for(session, compute: dict) -> list[dict]:
     return []
 
 
+def placeable(rows: list[dict]) -> list[dict]:
+    """Drop the networks nothing can be placed on.
+
+    A switch's uplink portgroup carries the physical NICs; vCenter lists it beside the real
+    ones and putting a VM on it fails. It is flagged rather than named, because an operator
+    can rename it to anything.
+    """
+    return [r for r in rows if not r.get("_uplink")]
+
+
 def reachable(session, compute: dict | None, tag: str) -> list[dict]:
     """Datastores or networks visible from a compute target, by name.
 
@@ -87,6 +97,8 @@ def reachable(session, compute: dict | None, tag: str) -> list[dict]:
     broken, and the first question is compute anyway.
     """
     rows = sorted(inventory.rows_for(session, tag), key=lambda r: r.get("name", "").lower())
+    if tag == "pg":
+        rows = placeable(rows)
     if compute is None:
         return rows
 

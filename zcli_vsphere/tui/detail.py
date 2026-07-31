@@ -330,16 +330,16 @@ class ChildPicker(ModalScreen[dict | None]):
         self._row_at: dict[int, int] = {}
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="picker"):
+        with Vertical(id="picker", classes="pane-modal"):
             yield Static(Text(f" {self.title_text} · {self.subtitle}",
-                              style=f"bold {theme.INK}"), id="picker-title")
+                              style=f"bold {theme.INK}"), id="picker-title", classes="pane-title")
             yield Input(placeholder="filter…", id="picker-input")
-            body = VerticalScroll(Static(id="picker-list"), id="picker-body")
+            body = VerticalScroll(Static(id="picker-list"), id="picker-body", classes="pane-body")
             # Clicking a scrollable container gives it focus, and it would then eat the
             # arrow keys for its own scrolling and the letters the filter needs.
             body.can_focus = False
             yield body
-            yield Static(id="picker-hint")
+            yield Static(id="picker-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()
@@ -525,13 +525,13 @@ class CopyScreen(ModalScreen[None]):
         self.items = items[: len(self.KEYS)]
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="copy"):
+        with Vertical(id="copy", classes="pane-modal"):
             yield Static(Text(f" Copy · {self.title_text}", style=f"bold {theme.INK}"),
-                         id="copy-title")
-            with VerticalScroll(id="copy-body"):
+                         id="copy-title", classes="pane-title")
+            with VerticalScroll(id="copy-body", classes="pane-body"):
                 yield Static(self._body())
             yield Static(Text(" press a key to copy   esc close", style=theme.MUTED),
-                         id="copy-hint")
+                         id="copy-hint", classes="pane-hints")
 
     def _body(self) -> Text:
         out = Text()

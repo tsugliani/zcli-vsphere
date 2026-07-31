@@ -21,7 +21,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from .. import config, theme
-from .widgets import type_marker
+from .widgets import pane_hints, type_marker
 
 
 @dataclass(frozen=True)
@@ -84,13 +84,13 @@ class SettingsScreen(ModalScreen[None]):
         self.cursor = 0
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="settings"):
-            yield Static(Text(" Settings", style=f"bold {theme.INK}"), id="settings-title")
-            yield Static(id="settings-body")
+        with Vertical(id="settings", classes="pane-modal"):
+            yield Static(Text(" Settings", style=f"bold {theme.INK}"), id="settings-title", classes="pane-title")
+            yield Static(id="settings-body", classes="pane-body")
             yield Static(
-                Text(" space toggle   ←→ adjust   ↑↓ move   esc close   ·   saved as you go",
-                     style=theme.MUTED),
-                id="settings-hint",
+                pane_hints(("space", "toggle"), ("←→", "adjust"), ("↑↓", "move"),
+                           ("esc", "close · saved as you go")),
+                id="settings-hint", classes="pane-hints",
             )
 
     def on_mount(self) -> None:

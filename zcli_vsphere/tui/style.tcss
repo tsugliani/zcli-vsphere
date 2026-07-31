@@ -1,3 +1,41 @@
+/* ── One skeleton for every popup ─────────────────────────────────────────────
+   Header with the title, padding, content, padding, footer of shortcuts — in that
+   order, with the same border, background and type in every pane. Each modal used to
+   carry its own padding and title styling, and the differences were visible: a reader
+   should never have to wonder whether a slightly different-looking pane is a different
+   kind of thing. Width and height stay per-pane, because a confirm and a property sheet
+   genuinely need different room. */
+
+.pane-modal {
+    height: auto;
+    max-height: 85%;
+    border: solid #2B333F;
+    background: #171C24;
+    padding: 0;
+}
+
+.pane-title {
+    height: 1;
+    background: #1E242E;
+    color: #CED6E0;
+    text-style: bold;
+    padding: 0 1;
+}
+
+.pane-body {
+    height: auto;
+    max-height: 100%;
+    padding: 1 1;
+    background: #171C24;
+}
+
+.pane-hints {
+    height: 1;
+    background: #1E242E;
+    color: #737E8C;
+    padding: 0 1;
+}
+
 /* Textual styling for zcli-vsphere.
  *
  * The target is docs/index.html, which is dense: one-cell borders, no widget padding,

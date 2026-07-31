@@ -233,6 +233,27 @@ class Choice(Static, can_focus=True):
         return out
 
 
+def pane_title(text: str) -> Text:
+    """The header line every popup carries."""
+    return Text(f" {text}", style=f"bold {theme.INK}")
+
+
+def pane_hints(*pairs: tuple[str, str]) -> Text:
+    """The footer line every popup carries: what each key does, in one style.
+
+    Written as pairs rather than a sentence so the key is always in the same colour and
+    the same position — a footer that reads differently per pane is one an operator stops
+    reading.
+    """
+    out = Text(" ")
+    for index, (key, what) in enumerate(pairs):
+        if index:
+            out.append("   ")
+        out.append(key, style=theme.AMBER)
+        out.append(f" {what}", style=theme.MUTED)
+    return out
+
+
 def type_marker(tag: str, icons: bool) -> Text:
     """The "what kind of thing is this" cell, as an icon or as coloured text.
 

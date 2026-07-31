@@ -1850,6 +1850,52 @@ ISSUES = [
        "the instance that prompted it is a rule that will be relearned; the widened version was tested by "
        "reintroducing the bug and watching it fail.",
    tag="correctness"),
+
+ dict(n=134, area="Templates", title="The sync form asked where, but not onto which network",
+   symptom="Placement gained compute, datastore and folder, and stopped there. An OVF declares the "
+           "networks its NICs expect, and <code>build_plan</code> refuses with <em>no network chosen "
+           "for …</em> when nothing matches by name — the same dead end the datastore question had, on a "
+           "vCenter with thirty-four candidates.",
+   cause="Two refusals, one of them handled. The form reopened for <em>choose one</em> and not for "
+         "<em>no network chosen</em>, so a template whose declared network does not exist by that name "
+         "could not be synced from the TUI at all.",
+   fix="A field per network the batch declares, filtered by the chosen compute like the datastores are, "
+       "and defaulting to an exact name match where one exists — the same default build_plan applies, "
+       "made visible and changeable. Both refusals now reopen the form.",
+   why="Uplink portgroups are excluded everywhere a network can be picked. A switch's uplink carries the "
+       "physical NICs and cannot hold a VM, but vCenter lists it beside the real ones — and one of them "
+       "here is named <code>dvUplink_dc4438</code>, which no name rule would catch. It is read from "
+       "<code>config.uplink</code> instead.",
+   tag="ux"),
+
+ dict(n=135, area="Layout", title="Nine popups, nine slightly different popups",
+   symptom="Every modal had grown its own padding, title style, footer wording and max height. Side by "
+           "side the differences were visible, and a pane that looks unlike its neighbour makes a reader "
+           "stop to ask whether it is a different kind of thing.",
+   cause="Each pane was written by hand as it was needed, and none of them were wrong on their own.",
+   fix="One skeleton — header with the title, padding, content, padding, footer of shortcuts — as CSS "
+       "classes every modal now carries, with width and height left per-pane because a confirm and a "
+       "property sheet need different room. Footers go through one helper, so the key is always the same "
+       "colour in the same position, and in one order: the action the pane exists for, then how to move, "
+       "then escape last.",
+   why="The user's rule, and it is now a standing one for every terminal app built here: define the "
+       "skeleton once and derive the panes from it, because panes written by hand drift. The keymap "
+       "itself is the next piece of this and is still outstanding — the keys are inconsistent between "
+       "screens and that needs reviewing as one table rather than per screen.",
+   tag="ux"),
+
+ dict(n=136, area="Correctness", title="A &quot;no-op safety&quot; edit that was neither",
+   symptom="A live test failed with <code>KeyError: '_kind'</code>: distributed portgroups stopped being "
+           "recognised as distributed portgroups.",
+   cause="An edit made while adding the uplink flag, commented as a no-op, re-indented "
+         "<code>row[\"_kind\"] = \"dvpg\"</code> by four spaces — placing it after a "
+         "<code>continue</code>, where it could never run. Every DVPG then came back with no kind at all.",
+   fix="One line put back where it belongs.",
+   why="Worth recording for where it was caught. The unit suite passed throughout, because the demo "
+       "fixture sets <code>_kind</code> itself and never exercises the enrichment; only the live tier, "
+       "reading a real vCenter, noticed. It is the argument for keeping that tier fast enough to run on "
+       "every change — nine tests, 2 seconds.",
+   tag="caught-by-test"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -1965,7 +2011,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 341, "no network, no config, no vCenter", "the default run"),
+ ("unit", 346, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

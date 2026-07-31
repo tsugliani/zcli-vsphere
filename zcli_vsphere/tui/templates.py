@@ -102,8 +102,8 @@ class TemplateForm(ModalScreen[dict | None]):
 
     def compose(self) -> ComposeResult:
         title = f"Edit {self.existing.name}" if self.existing else "Add a template"
-        with Vertical(id="tplform"):
-            yield Static(Text(f" {title}", style=f"bold {theme.INK}"), id="tplform-title")
+        with Vertical(id="tplform", classes="pane-modal"):
+            yield Static(Text(f" {title}", style=f"bold {theme.INK}"), id="tplform-title", classes="pane-title")
             if self.existing is None:
                 yield Static(Text("  name", style=theme.MUTED))
                 yield Input(placeholder="zbox-13.6", id="tpl-name", classes="finput")
@@ -124,7 +124,7 @@ class TemplateForm(ModalScreen[dict | None]):
                 id="tplform-note",
             )
             yield Static(Text(" enter save   tab next field   esc cancel", style=theme.MUTED),
-                         id="tplform-hint")
+                         id="tplform-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
         first = "#tpl-url" if self.existing else "#tpl-name"
@@ -713,10 +713,15 @@ class TemplateScreen(DeployRunner, Screen):
                     pool=placement.get("pool") or None,
                     host=placement.get("host") or None,
                     datastore=placement.get("datastore") or None,
+                    network_map=placement.get("networks") or None,
                 ))
             except Exception as exc:  # noqa: BLE001
                 message = str(exc)
-                if "choose one" in message and not placement:
+                # Both refusals mean the same thing: vCenter offers more than one answer
+                # and will not pick for us. A network needs choosing as much as a datastore
+                # does, and on a vCenter with thirty-six portgroups it needs it more.
+                unresolved = "choose one" in message or "no network chosen" in message
+                if unresolved and not placement:
                     ambiguous = message.split("\n")[0][:60]
                 problems.append(f"{name}: {message[:50]}")
         if ambiguous:
@@ -747,6 +752,11 @@ class TemplateScreen(DeployRunner, Screen):
                 default_folder=config.template_folder_for(
                     cfg, session.env, session.datacenter_name()
                 ),
+                # Every network any template in this batch declares, asked once.
+                networks=sorted({
+                    net for name in names
+                    for net in (cfg.templates[name].networks if name in cfg.templates else [])
+                }),
             ),
             chosen,
         )

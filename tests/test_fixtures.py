@@ -142,3 +142,32 @@ def test_the_fixture_session_offers_what_the_real_one_does():
     }
     missing = sorted(real - set(dir(FixtureSession)))
     assert not missing, f"FixtureSession does not implement: {missing}"
+
+
+def test_an_uplink_portgroup_is_never_offered_to_place_something_on(env):
+    """A switch's uplink portgroup carries the physical NICs. vCenter lists it beside the
+    real ones and placing a VM on it fails, so nothing that asks "which network" may show
+    it. It is flagged rather than named — one of these is called `dvUplink_dc4438`, which
+    no name rule would have caught."""
+    rows = inventory.rows_for(env, "pg")
+    uplinks = [r for r in rows if r.get("_uplink")]
+    assert uplinks, "every switch has one, so a fixture without one proves nothing"
+
+    offered = placement.reachable(env, None, "pg")
+    assert not any(r.get("_uplink") for r in offered)
+    assert len(offered) == len(rows) - len(uplinks)
+
+
+def test_a_network_must_be_chosen_where_the_name_does_not_match():
+    """build_plan maps an OVF's declared network onto a real portgroup, and refuses when
+    nothing matches by name. On a vCenter with thirty-four candidates that refusal is as
+    much a dead end as the datastore one was."""
+    import inspect
+
+    from zcli_vsphere.tui.deploy import PlacementForm
+    from zcli_vsphere.tui.templates import TemplateScreen
+
+    assert "self.networks" in inspect.getsource(PlacementForm.compose)
+    # Both refusals reopen the same form.
+    assert "no network chosen" in inspect.getsource(TemplateScreen._build_plans)
+    assert "network_map=" in inspect.getsource(TemplateScreen._build_plans)

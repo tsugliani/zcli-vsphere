@@ -24,7 +24,7 @@ from textual.widgets import Input, Static
 from .. import config, inventory, ops, placement, theme
 from ..objects import TYPES, folder_root
 from .app import ObjectTree
-from .widgets import Choice, Toggle, type_marker
+from .widgets import Choice, Toggle, pane_hints, type_marker
 
 # What a property whose value is empty looks like on the review line. OVF has no "required"
 # marker — only userConfigurable — so an empty value cannot be called fatal from the
@@ -47,9 +47,11 @@ def synced_rows(session, catalog_names) -> list[dict]:
 
 def option_rows(session, tag: str) -> list[dict]:
     try:
-        return sorted(inventory.rows_for(session, tag), key=lambda r: r.get("name", "").lower())
-    except Exception:  # noqa: BLE001
+        rows = sorted(inventory.rows_for(session, tag), key=lambda r: r.get("name", "").lower())
+    except Exception:  # noqa: BLE001 - an empty list is a usable form, a crash is not
         return []
+    # An uplink portgroup is listed by vCenter beside the real ones and cannot hold a VM.
+    return placement.placeable(rows) if tag == "pg" else rows
 
 
 def option_names(session, tag: str, blank: bool = False) -> list[str]:
@@ -58,11 +60,8 @@ def option_names(session, tag: str, blank: bool = False) -> list[str]:
     A blank first entry means "not specified", which is a real answer: no datastore
     override on a deploy means "wherever the template already is".
     """
-    try:
-        rows = inventory.rows_for(session, tag)
-    except Exception:  # noqa: BLE001 - an empty list is a usable form, a crash is not
-        return [""] if blank else []
-    names = sorted({r.get("name", "") for r in rows if r.get("name")}, key=str.lower)
+    names = sorted({r.get("name", "") for r in option_rows(session, tag) if r.get("name")},
+                   key=str.lower)
     return ([""] + names) if blank else names
 
 
@@ -139,13 +138,13 @@ class ComputePicker(ModalScreen[dict | None]):
         self.session = session
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="computepick"):
+        with Vertical(id="computepick", classes="pane-modal"):
             yield Static(Text(" Choose compute", style=f"bold {theme.INK}"),
-                         id="computepick-title")
-            yield ObjectTree("", id="computetree")
+                         id="computepick-title", classes="pane-title")
+            yield ObjectTree("", id="computetree", classes="pane-body")
             yield Static(
-                Text(" ⏎ select   →← expand   esc cancel", style=theme.MUTED),
-                id="computepick-hint",
+                pane_hints(("⏎", "select"), ("→←", "expand"), ("esc", "cancel")),
+                id="computepick-hint", classes="pane-hints",
             )
 
     def on_mount(self) -> None:
@@ -285,20 +284,26 @@ class PlacementForm(ModalScreen[dict | None]):
         Binding("ctrl+s", "submit", "continue", show=False),
     ]
 
-    def __init__(self, session, title: str, problem: str = "", default_folder: str = ""):
+    def __init__(self, session, title: str, problem: str = "", default_folder: str = "",
+                 networks: list[str] | None = None):
         super().__init__()
         self.session = session
         self.title_text = title
         self.problem = problem
+        # The networks the OVF declares, which have to be mapped onto real portgroups. One
+        # per NIC the template will have; build_plan refuses without them unless a
+        # portgroup happens to share the declared name.
+        self.networks = networks or []
+        self.nets: dict[str, Choice] = {}
         # Where templates go unless told otherwise — usually a folder that does not exist
         # yet, which is exactly why it has to be offered rather than assumed.
         self.default_folder = default_folder
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="deploy"):
+        with Vertical(id="deploy", classes="pane-modal"):
             yield Static(Text(f" {self.title_text}", style=f"bold {theme.INK}"),
-                         id="deploy-title")
-            with VerticalScroll(id="deploy-body"):
+                         id="deploy-title", classes="pane-title")
+            with VerticalScroll(id="deploy-body", classes="pane-body"):
                 if self.problem:
                     yield Static(Text(f"\n {self.problem}", style=theme.AMBER))
                 yield Static(Text("\n PLACEMENT", style=theme.CYAN))
@@ -319,18 +324,32 @@ class PlacementForm(ModalScreen[dict | None]):
                              "moref": "", "path": self.default_folder}, *rows]
                 yield Choice("folder", folders, value=self.default_folder, labels=labels,
                              rows=rows, tag="f", key="path", id="place-folder")
+
+                if self.networks:
+                    yield Static(Text("\n NETWORKS", style=theme.CYAN))
+                for declared in self.networks:
+                    field = Choice(declared[:15], [], tag="pg")
+                    self.nets[declared] = field
+                    yield field
             yield Static(
-                Text(" ^S continue   esc cancel   ⏎ choose   tab next field",
-                     style=theme.MUTED),
-                id="deploy-hint",
+                pane_hints(("^S", "continue"), ("⏎", "choose"), ("tab", "next field"),
+                           ("esc", "cancel")),
+                id="deploy-hint", classes="pane-hints",
             )
 
     def on_mount(self) -> None:
         self._compute_chosen(None)
 
     def _compute_chosen(self, row: dict | None) -> None:
-        """Re-offer the datastores this compute target can actually see."""
+        """Re-offer the datastores and portgroups this compute target can actually see."""
         fill_reachable(self.session, self.query_one("#place-datastore", Choice), row, "ds")
+        for declared, field in self.nets.items():
+            fill_reachable(self.session, field, row, "pg", keep=True)
+            # An exact name match is the obvious answer before asking — the same default
+            # build_plan applies, just visible and changeable here.
+            if field.value != declared and declared in field.options:
+                field.index = field.options.index(declared)
+                field.refresh()
 
     def action_cancel(self) -> None:
         self.dismiss(None)
@@ -341,6 +360,8 @@ class PlacementForm(ModalScreen[dict | None]):
             **placement.plan_kwargs(compute),
             "datastore": self.query_one("#place-datastore", Choice).value,
             "folder": self.query_one("#place-folder", Choice).value,
+            "networks": {declared: field.value
+                         for declared, field in self.nets.items() if field.value},
         })
 
 
@@ -401,12 +422,12 @@ class DeployForm(ModalScreen[dict | None]):
 
     # ── layout ───────────────────────────────────────────────────────────────
     def compose(self) -> ComposeResult:
-        with Vertical(id="deploy"):
+        with Vertical(id="deploy", classes="pane-modal"):
             yield Static(
                 Text(f" Deploy from {self.row.get('name', '?')}", style=f"bold {theme.INK}"),
-                id="deploy-title",
+                id="deploy-title", classes="pane-title",
             )
-            with VerticalScroll(id="deploy-body"):
+            with VerticalScroll(id="deploy-body", classes="pane-body"):
                 yield Static(Text(" NAME", style=theme.CYAN))
                 yield Input(placeholder="new VM name", id="deploy-name")
 
@@ -451,9 +472,9 @@ class DeployForm(ModalScreen[dict | None]):
                 yield Static(Text("", style=theme.MUTED))
                 yield Toggle("power on when it is created", id="deploy-power")
             yield Static(
-                Text(" ^S deploy   esc cancel   ⏎ choose   tab next field",
-                     style=theme.MUTED),
-                id="deploy-hint",
+                pane_hints(("^S", "deploy"), ("⏎", "choose"), ("tab", "next field"),
+                           ("esc", "cancel")),
+                id="deploy-hint", classes="pane-hints",
             )
 
     def on_mount(self) -> None:
