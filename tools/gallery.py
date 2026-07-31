@@ -87,6 +87,14 @@ SCREENS = [
      "<code>pg:mgmt</code> collapses to one group. Prefixes are <code>vm:</code> "
      "<code>h:</code> <code>cl:</code> <code>va:</code> <code>pg:</code> <code>ds:</code> "
      "<code>t:</code> — and the same shorthand works in the related-objects pane on <kbd>v</kbd>."),
+    ("test_deploy_wizard", "Deploy from a template · D",
+     "The Template Manager could sync a template onto a vCenter and then had nothing to say about using "
+     "it. <kbd>D</kbd> lists the templates actually present on this environment — the catalog is a local "
+     "file and says nothing about that — then asks for everything a clone needs on one page: name, "
+     "cluster, datastore, folder, a target portgroup per NIC the template carries, and the OVF properties "
+     "pre-answered from the catalog. Placement is picked from what this vCenter has, so a datastore name "
+     "cannot be mistyped. A property whose name says <em>password</em> is masked: this screen gets read "
+     "over shoulders — issue 125."),
     ("test_palette_finds_a_mac_address", "Ctrl+K · by MAC address",
      "The search a troubleshooting session actually starts from: a MAC off a switch port or a DHCP lease, "
      "and the VM that owns it. <code>00:50:56:d1:2d:fd</code> or <code>50:56:d1</code> or "

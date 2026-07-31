@@ -493,6 +493,40 @@ ConsoleScreen {
     margin: 1 0 0 0;
 }
 
+#deploy {
+    width: 86;
+    height: auto;
+    max-height: 90%;
+    border: solid #2B333F;
+    background: #171C24;
+    padding: 0 1;
+}
+
+#deploy-title, #deploy-hint {
+    height: 1;
+    background: #1E242E;
+    margin: 0 -1;
+}
+
+#deploy-body {
+    height: auto;
+    max-height: 100%;
+}
+
+#deploy-body Input {
+    height: 1;
+    border: none;
+    background: #1E242E;
+    color: #CED6E0;
+    padding: 0 1;
+    margin: 0 0 0 1;
+}
+
+#deploy-body Input:focus {
+    border: none;
+    background: #232B36;
+}
+
 #picker {
     width: 76;
     height: auto;

@@ -243,6 +243,12 @@ class Session:
             self._rows.clear()
         else:
             self._rows.pop(tag, None)
+        # The path index is built from the whole inventory, so anything that changed the
+        # inventory has invalidated it too. Leaving it made a freshly deployed VM show an
+        # empty path everywhere — it was created after the index was built, so nothing knew
+        # where it lived. Rebuilt lazily on the next lookup, in two batched calls.
+        self._paths.clear()
+        self._names.clear()
 
     # ── inventory paths ──────────────────────────────────────────────────────
     def _index_paths(self) -> None:

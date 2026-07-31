@@ -142,6 +142,56 @@ class Toggle(Static, can_focus=True):
         return out
 
 
+class Choice(Static, can_focus=True):
+    """One value picked from a short list, cycled with the arrows.
+
+    A dropdown would be the obvious widget and the wrong one here: the lists are placement
+    targets — a handful of clusters, datastores, portgroups — and an operator wants to see
+    what the options are without opening anything. So the current value is on screen with a
+    count beside it, and the arrows walk the list.
+
+    Empty is a legitimate value where a field is optional, which is why the list may start
+    with one: a deploy with no datastore override means "wherever the template already is".
+    """
+
+    BINDINGS = [
+        Binding("left,up", "previous", "previous", show=False),
+        Binding("right,down,space", "next", "next", show=False),
+    ]
+
+    def __init__(self, label: str, options: list[str], *, value: str = "", **kw):
+        super().__init__(**kw)
+        self.label = label
+        self.options = options or [""]
+        self.index = self.options.index(value) if value in self.options else 0
+
+    @property
+    def value(self) -> str:
+        return self.options[self.index]
+
+    def action_next(self) -> None:
+        self.index = (self.index + 1) % len(self.options)
+        self.refresh()
+
+    def action_previous(self) -> None:
+        self.index = (self.index - 1) % len(self.options)
+        self.refresh()
+
+    def on_click(self) -> None:
+        self.focus()
+        self.action_next()
+
+    def render(self) -> Text:
+        focused = self.has_focus
+        out = Text(" ")
+        out.append(f"{self.label:<16}", style=theme.INK if focused else theme.MUTED)
+        shown = self.value or "—"
+        out.append(f"‹ {shown[:34]:<34} ›", style=theme.AMBER if focused else theme.INK)
+        if len(self.options) > 1:
+            out.append(f"  {self.index + 1}/{len(self.options)}", style=theme.MUTED)
+        return out
+
+
 def type_marker(tag: str, icons: bool) -> Text:
     """The "what kind of thing is this" cell, as an icon or as coloured text.
 

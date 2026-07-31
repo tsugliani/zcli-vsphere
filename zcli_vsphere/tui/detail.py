@@ -314,9 +314,11 @@ class ChildPicker(ModalScreen[dict | None]):
         Binding("up", "prev", "previous", show=False),
     ]
 
-    def __init__(self, title: str, groups: list[tuple[str, list[dict]]]):
+    def __init__(self, title: str, groups: list[tuple[str, list[dict]]],
+                 subtitle: str = "related objects"):
         super().__init__()
         self.title_text = title
+        self.subtitle = subtitle
         self.all_groups = groups
         self.groups = groups
         self.rows = [row for _tag, rows in groups for row in rows]
@@ -329,7 +331,7 @@ class ChildPicker(ModalScreen[dict | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="picker"):
-            yield Static(Text(f" {self.title_text} · related objects",
+            yield Static(Text(f" {self.title_text} · {self.subtitle}",
                               style=f"bold {theme.INK}"), id="picker-title")
             yield Input(placeholder="filter…", id="picker-input")
             body = VerticalScroll(Static(id="picker-list"), id="picker-body")

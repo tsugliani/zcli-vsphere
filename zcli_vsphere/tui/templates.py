@@ -19,6 +19,7 @@ from textual.widgets import DataTable, Input, Static
 
 from .. import config, inventory, ovf, theme
 from ..objects import human_bytes
+from .deploy import DeployRunner
 from .panes import progress_bar
 from .widgets import HeaderBar, KeyHints
 
@@ -224,7 +225,7 @@ class PropertyForm(ModalScreen[dict | None]):
         self.dismiss(None)
 
 
-class TemplateScreen(Screen):
+class TemplateScreen(DeployRunner, Screen):
     """``7`` — the OVA catalog and the values you have pre-answered."""
 
     BINDINGS = [
@@ -240,6 +241,7 @@ class TemplateScreen(Screen):
         Binding("R", "refresh_url", "refresh from url", show=False),
         Binding("S", "sync", "sync", show=False),
         Binding("F", "force_sync", "force sync", show=False),
+        Binding("D", "deploy", "deploy", show=False),
     ]
 
     def __init__(self, **kw):
@@ -618,6 +620,52 @@ class TemplateScreen(Screen):
             self._edit_properties(name)
 
     # ── sync ─────────────────────────────────────────────────────────────────
+    # ── deploy ───────────────────────────────────────────────────────────────
+    def action_deploy(self) -> None:
+        """Pick one of the templates that is on this vCenter, then answer for the clone.
+
+        Offered from the catalog screen because that is where an operator already is after
+        syncing — the alternative was finding the template in the explorer, which is a
+        different screen for the same thought.
+        """
+        from .deploy import DeployForm, synced_rows
+        from .detail import ChildPicker
+
+        session = self.app.session
+        if session is None:
+            self._say("connect to an environment first   [^E to switch]", True)
+            return
+        rows = synced_rows(session, config.load().templates)
+        if not rows:
+            self._say(f"nothing synced to {session.env.name} yet   [S to sync]", True)
+            return
+
+        def chosen(row: dict | None) -> None:
+            if row is None:
+                return
+            self.app.push_screen(
+                DeployForm(session, row),
+                lambda answers: self._start_deploy(row, answers) if answers else None,
+            )
+
+        self.app.push_screen(
+            ChildPicker(session.env.name, [("tpl", rows)], subtitle="deploy which template?"),
+            chosen,
+        )
+
+    def _start_deploy(self, row: dict, answers: dict) -> None:
+        self._say(f"deploying {answers['name']} from {row.get('name', '?')} …")
+        self._run_deploy(row, answers)
+
+    def _deploy_done(self, name: str, problem: str, failed: bool) -> None:
+        if failed:
+            self._say(f"deploy failed: {problem}", True)
+            return
+        self._say(f"{theme.OK} {name} deployed")
+        # The catalog table does not list VMs, so nothing here needs redrawing — but the
+        # cached VM rows do, or the explorer would not show what was just created.
+        self.app.session.invalidate("vm")
+
     def action_sync(self) -> None:
         self._plan(force=False)
 

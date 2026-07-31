@@ -1698,6 +1698,39 @@ ISSUES = [
        "matters most and had never been exercised. The fixture now implements it with the same rule the "
        "real session uses.",
    tag="testing"),
+
+ dict(n=125, area="Templates", title="A catalog that could sync a template but not use one",
+   symptom="The Template Manager put templates on a vCenter and stopped there. Deploying one meant finding "
+           "it in the explorer, or dropping to the CLI — a different screen for the same thought.",
+   cause="The TUI's only deploy was an action on a template's own detail page, and it asked for a name and "
+         "nothing else: no placement, no network map, no properties. Everything else went into the CLI's "
+         "<code>vm deploy</code>, which has all of it.",
+   fix="<kbd>D</kbd> in the catalog screen. A picker of the templates <em>present on this environment</em> "
+       "— reusing the related-objects pane, so it filters as you type and takes the mouse — then one "
+       "scrollable form: name, cluster, datastore, folder, a target portgroup per NIC the template "
+       "carries, and every OVF property pre-answered from the catalog. It calls the same "
+       "<code>_deploy_one</code> the CLI does.",
+   why="Placement is chosen from what the vCenter actually has, not typed, so a datastore name cannot be "
+       "misspelled into a failure five minutes later. Properties come from the catalog first and the "
+       "template second — the catalog is where an operator recorded what the value should be, which is the "
+       "whole reason for keeping one. Verified by deploying for real against the lab and checking the VM "
+       "landed on the right network with the typed values, then destroying it.",
+   tag="ux"),
+
+ dict(n=126, area="Correctness", title="Two things the deploy wizard exposed",
+   symptom="A freshly deployed VM had an empty inventory path everywhere it appeared. And the property "
+           "sheet printed <code>guestinfo.password</code> in clear text.",
+   cause="Paths are indexed across the whole inventory in two batched calls and cached; "
+         "<code>invalidate()</code> dropped the row caches and left that index alone, so an object created "
+         "afterwards was simply not in it. The password was an ordinary Input because nothing had "
+         "displayed one before.",
+   fix="<code>invalidate()</code> clears the path index too — anything that changed the inventory has "
+       "invalidated it, and it rebuilds lazily. Any property whose key says password renders as dots.",
+   why="The CLI's dry run already masked these, so the TUI would have been the one surface that printed a "
+       "password — on a screen that gets read over shoulders and pasted into tickets. Both were found by "
+       "running the real thing rather than by reading it: the empty path showed up in the verification "
+       "output, the password in the screenshot taken for this book.",
+   tag="correctness"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -1813,7 +1846,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 299, "no network, no config, no vCenter", "the default run"),
+ ("unit", 305, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -77,6 +77,25 @@ def test_palette_prefix_scopes_to_one_group(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=keys)
 
 
+def test_deploy_wizard(snap_compare):
+    """`D` in the Template Manager: placement, networks and OVF properties on one page."""
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.deploy import DeployForm
+
+    _seed_catalog()
+
+    async def run(pilot):
+        session = pilot.app.session
+        row = next(r for r in rows_for(session, "tpl") if r["name"] == "zbox-13.6")
+        pilot.app.push_screen(DeployForm(session, row))
+        # The screen has to be laid out before the frame is captured, or the snapshot is
+        # of whatever was underneath it.
+        for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(110, 40), run_before=run)
+
+
 def test_palette_finds_a_mac_address(snap_compare):
     """Troubleshooting starts with what you have: a MAC off a switch port or a DHCP lease.
 

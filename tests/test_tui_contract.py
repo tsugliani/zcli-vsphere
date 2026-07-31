@@ -2846,3 +2846,116 @@ def test_the_demo_session_implements_everything_the_real_one_offers():
     }
     missing = sorted(real - set(dir(DemoSession)))
     assert not missing, f"DemoSession does not implement: {missing}"
+
+
+def test_the_template_manager_can_deploy_what_it_synced():
+    """The catalog could put a template on a vCenter and then had nothing to say about
+    using it: deploying meant finding the template in the explorer, or the CLI."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.templates import TemplateScreen
+
+    assert "D" in {b.key for b in TemplateScreen.BINDINGS}
+
+    async def check():
+        from zcli_vsphere.tui.app import ZcliApp
+
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 40)) as pilot:
+            await pilot.pause()
+            app.push_screen(TemplateScreen())
+            for _ in range(8):
+                await pilot.pause()
+            await pilot.press("D")
+            for _ in range(8):
+                await pilot.pause()
+            name = type(app.screen).__name__
+            said = "" if name == "ChildPicker" else app.screen.query_one(
+                "#result").render().plain
+            title = app.screen.query_one("#picker-title").render().plain if (
+                name == "ChildPicker") else ""
+            return name, title, said
+
+    screen, title, said = asyncio.run(check())
+    # With nothing synced, the fixture cannot open a picker — it must say so rather than
+    # offer an empty list, and it must not blow up either.
+    assert screen in ("TemplateScreen", "ChildPicker"), screen
+    if screen == "ChildPicker":
+        assert "deploy which template" in title
+    else:
+        assert "synced" in said or "connect" in said, f"it must explain itself: {said!r}"
+
+
+def test_only_templates_present_on_this_vcenter_can_be_deployed():
+    """The catalog is a local file and says nothing about what an environment has.
+    Offering a template that was never synced here is the one thing this must not do."""
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.deploy import synced_rows
+
+    session = DemoSession()
+    on_vcenter = {r["name"] for r in rows_for(session, "tpl")}
+    assert on_vcenter, "the fixture must have templates for this to prove anything"
+
+    # A catalog naming one real template and one that was never synced.
+    real = sorted(on_vcenter)[0]
+    rows = synced_rows(session, {real: object(), "never-synced-anywhere": object()})
+    assert [r["name"] for r in rows] == [real]
+
+
+def test_the_deploy_form_offers_real_placement_and_prefilled_properties():
+    """Placement comes from this vCenter, not from a text field: an operator picking a
+    datastore should not have to remember its name, and a typo should not be possible."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.deploy import DeployForm
+    from zcli_vsphere.tui.widgets import Choice
+
+    async def check():
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        row = rows_for(session, "tpl")[0]
+        async with app.run_test(size=(110, 40)) as pilot:
+            await pilot.pause()
+            app.push_screen(DeployForm(session, row))
+            for _ in range(8):
+                await pilot.pause()
+            form = app.screen
+            return {c.label: c.options for c in form.query(Choice)}, row
+
+    choices, row = asyncio.run(check())
+    assert "cluster" in choices and choices["cluster"], "a clone needs a resource pool"
+    assert "datastore" in choices
+    # Optional fields start blank: no datastore override means "wherever the template is".
+    assert choices["datastore"][0] == ""
+    assert "folder" in choices
+
+
+def test_a_deploy_does_not_leave_the_new_vm_pathless():
+    """Paths are indexed across the whole inventory, so anything that creates an object
+    invalidates that index. Leaving it made a freshly deployed VM show an empty path
+    everywhere — it did not exist when the index was built."""
+    import inspect
+
+    from zcli_vsphere.vsphere import Session
+
+    source = inspect.getsource(Session.invalidate)
+    assert "_paths.clear()" in source and "_names.clear()" in source
+
+
+def test_a_password_property_is_not_printed_on_screen():
+    """This form is read over shoulders and pasted into tickets, and the CLI's dry run
+    already masks these. vCenter promotes a key whose name says password to a password type
+    on import for the same reason."""
+    import inspect
+
+    from zcli_vsphere.tui.deploy import DeployForm
+
+    source = inspect.getsource(DeployForm.compose)
+    assert 'password" in key.lower()' in source
+    assert "password=secret" in source
