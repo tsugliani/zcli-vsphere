@@ -233,6 +233,50 @@ class Choice(Static, can_focus=True):
         return out
 
 
+# The views, in the order Tab walks them and the order the bar shows them. Here rather
+# than in app.py because the panes need it too, and importing the app from a pane is a
+# circular import waiting to happen.
+VIEW_BAR = (
+    ("explorer", "Explorer"),
+    ("vm", "VMs"),
+    ("hc", "Hosts"),
+    ("pg", "Networks"),
+    ("ds", "Storage"),
+    ("va", "vApps"),
+    ("alarms", "Alarms"),
+    ("tasks", "Tasks"),
+)
+
+
+class ViewBar(Static):
+    """The views, as tags across the top, with the current one lit.
+
+    Replaces the digits-only navigation. The keys still work, but nobody could learn them
+    from a screen that never mentioned them — a row of names says both what exists and
+    where you are, and Tab walks it.
+    """
+
+    def __init__(self, views: list[tuple[str, str]], current: str = "", **kw):
+        super().__init__(**kw)
+        self.views = views
+        self.current = current
+
+    def set_current(self, target: str) -> None:
+        self.current = target
+        self.refresh()
+
+    def render(self) -> Text:
+        out = Text(" ")
+        for target, label in self.views:
+            here = target == self.current
+            # A lit tag rather than an underline: the terminal is the one place a
+            # background colour reads unambiguously at a glance.
+            out.append(f" {label} ",
+                       style=f"bold {theme.BAR} on {theme.AMBER}" if here else theme.MUTED)
+            out.append(" ")
+        return out
+
+
 def pane_title(text: str) -> Text:
     """The header line every popup carries."""
     return Text(f" {text}", style=f"bold {theme.INK}")

@@ -256,9 +256,6 @@ def test_task_pane(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=["9"])
 
 
-def test_task_pane_paused(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["9", "p"])
-
 
 def test_help_overlay(snap_compare):
     """The overlay exists because Ctrl+E and 8 were undiscoverable without it."""

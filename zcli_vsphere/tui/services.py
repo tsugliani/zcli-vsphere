@@ -27,14 +27,21 @@ class ServiceScreen(Screen):
     """Every service on one host, with start/stop/restart and the boot policy."""
 
     BINDINGS = [
+        # Starting and stopping a host service is an operation like any other, so it lives
+        # behind `x` — and `e`/`d` stop meaning enable/disable here while meaning edit and
+        # delete two screens away.
         Binding("escape,q", "leave", "back", show=False),
-        Binding("s", "start", "start", show=False),
-        Binding("x", "stop", "stop", show=False),
-        Binding("t", "restart", "restart", show=False),
-        Binding("e", "enable", "enable", show=False),
-        Binding("d", "disable", "disable", show=False),
+        Binding("x", "operations", "actions", show=False),
         Binding("r", "reload", "refresh", show=False),
     ]
+
+    OPERATIONS = (
+        ("s", "start now", "action_start"),
+        ("t", "stop now", "action_stop"),
+        ("r", "restart", "action_restart"),
+        ("e", "start with the host", "action_enable"),
+        ("d", "do not start with the host", "action_disable"),
+    )
 
     def __init__(self, row: dict, **kw):
         super().__init__(**kw)
@@ -52,8 +59,7 @@ class ServiceScreen(Screen):
             yield Static(id="svcsummary")
         yield Static(id="result")
         yield KeyHints(
-            [("s", "start"), ("x", "stop"), ("t", "restart"), ("e", "enable"),
-             ("d", "disable"), ("esc/q", "back")],
+            [("x", "actions"), ("r", "refresh"), ("esc/q", "back")],
             id="hints",
         )
 
@@ -137,6 +143,22 @@ class ServiceScreen(Screen):
         return self.services[row]
 
     # ── operations ───────────────────────────────────────────────────────────
+    def action_operations(self) -> None:
+        """What can be done to the selected service, in the shared pane."""
+        from .detail import ActionScreen
+
+        class _Op:
+            def __init__(self, key, label, method):
+                self.key, self.label, self.method = key, label, method
+                self.needs = self.confirm = self.prompt = None
+                self.note = ""
+
+        entries = [_Op(*op) for op in self.OPERATIONS]
+        self.app.push_screen(
+            ActionScreen({"name": "service", "tag": "h"}, entries),
+            lambda op: getattr(self, op.method)() if op else None,
+        )
+
     def action_start(self) -> None:
         self._do("start", lambda host, key: ops.service_start(host, key))
 

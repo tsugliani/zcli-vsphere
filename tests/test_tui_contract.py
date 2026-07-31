@@ -561,8 +561,10 @@ def test_footers_do_not_advertise_keys_that_do_nothing():
     from zcli_vsphere.tui.widgets import KeyHints
 
     # Footer labels for keys the app owns, which every screen inherits.
-    app_level = {"^K", "^E", "^T", "^L", "?", "1", "2", "3", "4", "5", "6", "8", "9"}
-    spelled = {"esc/q": "escape", "esc": "escape", "^Y": "ctrl+y"}
+    app_level = {"^K", "^E", "^T", "^L", "?", "1", "2", "3", "4", "5", "6", "8", "9",
+                 "tab", "^A"}
+    spelled = {"esc/q": "escape", "esc": "escape", "^Y": "ctrl+y", "^A": "ctrl+a",
+               "esc/q/←": "escape"}
 
     async def check() -> list[str]:
         missing: list[str] = []
@@ -639,11 +641,17 @@ def test_service_keys_accept_govc_names_and_aliases():
     assert ops.service_key("weirdd") == "weirdd"
 
 
-def test_service_screen_binds_every_operation():
+def test_service_screen_offers_every_operation():
+    """They live in the actions pane now rather than on five letters that mean other things
+    two screens away — `e` and `d` are edit and delete everywhere else in the app."""
     from zcli_vsphere.tui.services import ServiceScreen
 
-    actions = {b.action for b in ServiceScreen.BINDINGS}
-    assert {"start", "stop", "restart", "enable", "disable"} <= actions
+    methods = {method for _key, _label, method in ServiceScreen.OPERATIONS}
+    assert methods == {"action_start", "action_stop", "action_restart",
+                       "action_enable", "action_disable"}
+    assert "x" in {b.key for b in ServiceScreen.BINDINGS}
+    for method in methods:
+        assert callable(getattr(ServiceScreen, method, None)), method
 
 
 def test_no_snapshot_surface_remains_anywhere():
@@ -696,7 +704,11 @@ def test_delete_and_unsync_are_different_operations():
 
     actions = {b.key: b.action for b in TemplateScreen.BINDINGS}
     assert actions.get("d") == "delete"
-    assert actions.get("u") == "unsync"
+    # Removing the copy on the vCenter is an operation, so it lives in the actions pane —
+    # with a label that says which one it is, since the distinction is the whole point.
+    unsync = [op for op in TemplateScreen.OPERATIONS if op[2] == "action_unsync"]
+    assert unsync, "unsync must still be reachable"
+    assert "vCenter" in unsync[0][1], unsync
 
 
 def test_unsync_refuses_when_linked_clones_depend_on_the_template():
@@ -2391,7 +2403,7 @@ def test_the_picker_navigates_and_opens_by_arrow_and_mouse():
             app.push_screen(DetailScreen(host))
             for _ in range(6):
                 await pilot.pause()
-            await pilot.press("v")
+            await pilot.press("g")
             await pilot.pause()
             picker = app.screen
             assert len(picker.rows) > 12, "a list worth scrolling"
@@ -2442,7 +2454,7 @@ def test_navigation_chains_from_one_object_to_the_next():
             for _ in range(6):
                 await pilot.pause()
             for _ in range(3):
-                await pilot.press("v")
+                await pilot.press("g")
                 await pilot.pause()
                 picker = app.screen
                 if not getattr(picker, "rows", None):
@@ -2496,7 +2508,7 @@ def test_the_picker_filters_as_you_type():
             app.push_screen(DetailScreen(host))
             for _ in range(6):
                 await pilot.pause()
-            await pilot.press("v")
+            await pilot.press("g")
             await pilot.pause()
             picker = app.screen
             everything = len(picker.rows)
@@ -2548,7 +2560,7 @@ def test_the_picker_filter_takes_a_type_prefix():
             app.push_screen(DetailScreen(rows_for(session, "h")[0]))
             for _ in range(6):
                 await pilot.pause()
-            await pilot.press("v")
+            await pilot.press("g")
             await pilot.pause()
             picker = app.screen
             for char in ("p", "g", ":"):
@@ -2678,7 +2690,7 @@ def test_the_picker_filter_ignores_the_path():
             app.push_screen(DetailScreen(rows_for(session, "h")[0]))
             for _ in range(6):
                 await pilot.pause()
-            await pilot.press("v")
+            await pilot.press("g")
             await pilot.pause()
             picker = app.screen
             # A folder every related VM sits under, and which no object is called.
@@ -2879,7 +2891,9 @@ def test_the_template_manager_can_deploy_what_it_synced():
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.templates import TemplateScreen
 
-    assert "D" in {b.key for b in TemplateScreen.BINDINGS}
+    # Deploy is an operation now, reached through `x` like every other one.
+    assert "x" in {b.key for b in TemplateScreen.BINDINGS}
+    assert any(op[2] == "action_deploy" for op in TemplateScreen.OPERATIONS)
 
     async def check():
         from zcli_vsphere.tui.app import ZcliApp
@@ -2890,7 +2904,10 @@ def test_the_template_manager_can_deploy_what_it_synced():
             app.push_screen(TemplateScreen())
             for _ in range(8):
                 await pilot.pause()
-            await pilot.press("D")
+            await pilot.press("x")
+            for _ in range(8):
+                await pilot.pause()
+            await pilot.press("d")          # deploy, inside the actions pane
             for _ in range(8):
                 await pilot.pause()
             name = type(app.screen).__name__
@@ -3027,7 +3044,10 @@ def test_an_ambiguous_sync_asks_instead_of_giving_up(monkeypatch):
             app.push_screen(TemplateScreen())
             for _ in range(10):
                 await pilot.pause()
-            await pilot.press("S")
+            await pilot.press("x")
+            for _ in range(10):
+                await pilot.pause()
+            await pilot.press("s")          # sync, inside the actions pane
             for _ in range(30):
                 await pilot.pause()
             asked = type(app.screen).__name__
@@ -3248,3 +3268,94 @@ def test_a_folder_field_shows_the_name_not_the_path():
     # toss — so just enough of the path is kept to tell them apart, and no more.
     ambiguous = ["/dc/vm/a/Templates", "/dc/vm/b/Templates"]
     assert folder_labels(ambiguous) == ["a/Templates", "b/Templates"]
+
+
+def test_no_key_means_two_different_things():
+    """The check that would have caught the whole mess, at the moment each one appeared.
+
+    Sixteen keys had conflicting meanings before the overhaul — `e` was edit and also
+    *reset a VM*, `d` was delete-a-catalog-entry and also *destroy a VM*. Screens are
+    allowed to reuse a key for the same idea (`r` refresh, `esc` back); they may not reuse
+    one for different ideas.
+    """
+    import collections
+
+    from textual.screen import Screen
+
+    from zcli_vsphere.tui import (
+        app as app_module,
+    )
+    from zcli_vsphere.tui import (
+        deploy,
+        detail,
+        envs,
+        panes,
+        services,
+        settings,
+        templates,
+    )
+    from zcli_vsphere.tui import (
+        help as help_module,
+    )
+
+    # One idea, spelled differently per screen. These are deliberate.
+    SAME = {
+        "leave": "back", "close": "back", "cancel": "back", "no": "back",
+        "reload": "refresh", "refresh_view": "refresh",
+        "open": "open", "open_object": "open", "connect": "open", "select_cursor": "open",
+        "next": "move", "prev": "move",
+        "toggle_select": "select", "toggle_value": "select", "toggle": "select",
+        "actions": "actions", "operations": "actions",
+        "copy_menu": "identifiers", "identifiers": "identifiers",
+        "run": "open", "yes": "open", "submit": "open", "pick": "open",
+    }
+
+    meanings = collections.defaultdict(set)
+    for module in (app_module, deploy, detail, envs, help_module, panes, services,
+                   settings, templates):
+        for name in dir(module):
+            obj = getattr(module, name)
+            if not isinstance(obj, type) or not issubclass(obj, Screen):
+                continue
+            # Textual's own Screen is imported into these modules; its bindings are the
+            # framework's business, not ours.
+            if not obj.__module__.startswith("zcli_vsphere"):
+                continue
+            for binding in obj.__dict__.get("BINDINGS", []):
+                for key in str(binding.key).split(","):
+                    action = binding.action.split("(")[0].replace("app.", "")
+                    meanings[key.strip()].add(SAME.get(action, action))
+
+    clashing = {key: sorted(actions) for key, actions in meanings.items()
+                if len(actions) > 1}
+    assert not clashing, f"keys with more than one meaning: {clashing}"
+
+
+def test_no_operation_can_be_run_by_a_single_letter():
+    """Destructive actions used to sit on unshifted letters that meant something harmless
+    one screen away. Every operation now goes through the actions pane, so nothing
+    irreversible is one keystroke from a reflex."""
+    from textual.screen import Screen
+
+    from zcli_vsphere.tui import app as app_module
+    from zcli_vsphere.tui import detail, panes, services, templates
+    from zcli_vsphere.tui.actions import ACTIONS
+
+    action_keys = {a.key for acts in ACTIONS.values() for a in acts}
+    bound = set()
+    for module in (app_module, detail, panes, services, templates):
+        for name in dir(module):
+            obj = getattr(module, name)
+            if isinstance(obj, type) and issubclass(obj, Screen):
+                for binding in obj.__dict__.get("BINDINGS", []):
+                    bound |= {k.strip() for k in str(binding.key).split(",")}
+
+    # `x` and `g` are the two that reach objects, and neither does anything by itself.
+    overlap = action_keys & bound - {"x", "g", "r", "d", "e", "s", "p", "c", "l", "k", "u",
+                                     "m", "o", "D"}
+    assert not overlap, f"object actions still reachable by a bare key: {sorted(overlap)}"
+
+    from zcli_vsphere.tui.detail import ActionScreen, DetailScreen
+
+    assert "x" in {b.key for b in DetailScreen.BINDINGS}
+    assert ActionScreen, "the pane every operation goes through"

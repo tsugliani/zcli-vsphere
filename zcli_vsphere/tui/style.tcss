@@ -91,6 +91,12 @@ IdLine {
     border: solid #39424E;
 }
 
+#viewbar {
+    height: 1;
+    background: #1E242E;
+    padding: 0;
+}
+
 #body {
     padding: 0;
     margin: 0;

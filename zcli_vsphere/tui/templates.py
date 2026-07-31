@@ -229,20 +229,28 @@ class TemplateScreen(DeployRunner, Screen):
     """``7`` — the OVA catalog and the values you have pre-answered."""
 
     BINDINGS = [
+        # Catalog CRUD keeps the letters it has everywhere else; everything that touches a
+        # vCenter — sync, deploy, unsync — is an operation and lives behind `x`, next to the
+        # operations on every other kind of object.
         Binding("r", "refresh_view", "refresh", show=False),
         Binding("escape,q", "leave", "back", show=False),
         Binding("a", "add", "add", show=False),
         Binding("e", "edit", "edit", show=False),
         Binding("d", "delete", "delete", show=False),
-        Binding("u", "unsync", "unsync", show=False),
-        Binding("p", "set_prop", "set property", show=False),
+        Binding("x", "operations", "actions", show=False),
         Binding("space", "toggle_select", "select", show=False),
-        Binding("A", "select_all", "select all", show=False),
-        Binding("R", "refresh_url", "refresh from url", show=False),
-        Binding("S", "sync", "sync", show=False),
-        Binding("F", "force_sync", "force sync", show=False),
-        Binding("D", "deploy", "deploy", show=False),
+        Binding("ctrl+a", "select_all", "select all", show=False),
     ]
+
+    # (key inside the pane, label, method) — the operations this screen offers.
+    OPERATIONS = (
+        ("s", "sync to this environment", "action_sync"),
+        ("f", "force sync (replaces)", "action_force_sync"),
+        ("d", "deploy a VM from it", "action_deploy"),
+        ("u", "unsync (remove from vCenter)", "action_unsync"),
+        ("p", "set a property value", "action_set_prop"),
+        ("r", "refresh from its URL", "action_refresh_url"),
+    )
 
     def __init__(self, **kw):
         super().__init__(**kw)
@@ -266,9 +274,8 @@ class TemplateScreen(DeployRunner, Screen):
         yield Static(id="result")
         yield KeyHints(
             [
-                ("space", "select"), ("A", "all"), ("a", "add"), ("e", "edit"),
-                ("d", "delete local"), ("u", "delete on env"), ("p", "properties"),
-                ("R", "refresh url"), ("S", "sync"), ("F", "force"),
+                ("x", "actions"), ("a", "add"), ("e", "edit"), ("d", "delete"),
+                ("space", "select"), ("^A", "all"), ("esc/q", "back"),
             ],
             id="hints",
         )
@@ -665,6 +672,22 @@ class TemplateScreen(DeployRunner, Screen):
         # The catalog table does not list VMs, so nothing here needs redrawing — but the
         # cached VM rows do, or the explorer would not show what was just created.
         self.app.session.invalidate("vm")
+
+    def action_operations(self) -> None:
+        """The catalog's own operations, in the same pane every object type uses."""
+        from .detail import ActionScreen
+
+        class _Op:
+            def __init__(self, key, label, method):
+                self.key, self.label, self.method = key, label, method
+                self.needs = self.confirm = self.prompt = None
+                self.note = ""
+
+        entries = [_Op(*op) for op in self.OPERATIONS]
+        self.app.push_screen(
+            ActionScreen({"name": "templates", "tag": "tpl"}, entries),
+            lambda op: getattr(self, op.method)() if op else None,
+        )
 
     def action_sync(self) -> None:
         self._plan(force=False)

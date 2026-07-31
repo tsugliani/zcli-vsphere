@@ -16,7 +16,7 @@ from textual.screen import Screen
 from textual.widgets import DataTable, Static
 
 from .. import metrics, theme
-from .widgets import HeaderBar, KeyHints
+from .widgets import VIEW_BAR, HeaderBar, KeyHints, ViewBar
 
 SEVERITY_COLOUR = {
     "critical": theme.RED,
@@ -72,12 +72,16 @@ def progress_bar(percent: float, width: int = 12) -> Text:
 
 
 class AlarmScreen(Screen):
-    """``8`` — every triggered alarm on the vCenter, worst first."""
+    """Every triggered alarm on the vCenter, worst first."""
+
+    view_name = "alarms"
 
     BINDINGS = [
+        Binding("tab", "app.next_view", "next view", show=False),
+        Binding("shift+tab", "app.previous_view", "previous view", show=False),
         Binding("r", "reload", "refresh", show=False),
         Binding("escape,q", "leave", "back", show=False),
-        Binding("a", "toggle_acked", "acknowledged", show=False),
+        Binding("A", "toggle_acked", "acknowledged", show=False),
     ]
 
     def __init__(self, **kw):
@@ -85,8 +89,11 @@ class AlarmScreen(Screen):
         self.show_acked = True
         self._alarms: list[metrics.Alarm] = []
 
+    view_name = "alarms"
+
     def compose(self) -> ComposeResult:
         yield HeaderBar(self.app.session, id="header")
+        yield ViewBar(list(VIEW_BAR), self.view_name, id="viewbar")
         with Vertical(id="body"):
             pane = Vertical(classes="pane", id="alarmpane")
             pane.border_title = "Alarms"
@@ -94,7 +101,8 @@ class AlarmScreen(Screen):
                 yield DataTable(id="alarms", cursor_type="row", zebra_stripes=False)
             yield Static(id="alarmsummary")
         yield KeyHints(
-            [("r", "refresh"), ("a", "hide acknowledged"), ("esc/q", "back"), ("9", "tasks")],
+            [("r", "refresh"), ("A", "hide acknowledged"), ("tab", "next view"),
+             ("esc/q", "back")],
             id="hints",
         )
 
@@ -168,7 +176,9 @@ class AlarmScreen(Screen):
 
 
 class TaskScreen(Screen):
-    """``9`` — what the vCenter is doing, pushed as it happens.
+    """What the vCenter is doing, pushed as it happens.
+
+    view_name is what the view bar and Tab read to know where they are.
 
     Updates arrive through ``WaitForUpdatesEx`` rather than a timer. Polling was both
     wasteful and lossy: a snapshot on the test vCenter went queued → running → 0% → 100% →
@@ -176,20 +186,23 @@ class TaskScreen(Screen):
     """
 
     BINDINGS = [
+        Binding("tab", "app.next_view", "next view", show=False),
+        Binding("shift+tab", "app.previous_view", "previous view", show=False),
         Binding("r", "reload", "refresh", show=False),
         Binding("escape,q", "leave", "back", show=False),
-        Binding("p", "toggle_live", "pause", show=False),
     ]
 
     def __init__(self, **kw):
         super().__init__(**kw)
-        self.live = True
         self._watcher: metrics.TaskWatcher | None = None
         self._closing = False
         self.pushed = True
 
+    view_name = "tasks"
+
     def compose(self) -> ComposeResult:
         yield HeaderBar(self.app.session, id="header")
+        yield ViewBar(list(VIEW_BAR), self.view_name, id="viewbar")
         with Vertical(id="body"):
             pane = Vertical(classes="pane", id="taskpane")
             pane.border_title = "Recent tasks"
@@ -197,7 +210,7 @@ class TaskScreen(Screen):
                 yield DataTable(id="tasks", cursor_type="row", zebra_stripes=False)
             yield Static(id="tasksummary")
         yield KeyHints(
-            [("p", "pause"), ("r", "refresh"), ("esc/q", "back"), ("8", "alarms")],
+            [("r", "refresh"), ("tab", "next view"), ("esc/q", "back")],
             id="hints",
         )
 
@@ -251,8 +264,7 @@ class TaskScreen(Screen):
             tasks = watcher.wait()
             if tasks is None:
                 continue
-            if self.live:
-                self.app.call_from_thread(self._paint, tasks)
+            self.app.call_from_thread(self._paint, tasks)
 
     def _degrade(self, why: str) -> None:
         """A watcher that failed at runtime is worth saying out loud; then fall back."""
@@ -262,7 +274,7 @@ class TaskScreen(Screen):
 
     def _poll(self) -> None:
         self.pushed = False
-        self.set_interval(2.0, lambda: self._fetch() if self.live else None)
+        self.set_interval(2.0, self._fetch)
         self._paint_summary(None)
 
     def reload(self) -> None:
@@ -270,10 +282,6 @@ class TaskScreen(Screen):
 
     def action_reload(self) -> None:
         self._fetch()
-
-    def action_toggle_live(self) -> None:
-        self.live = not self.live
-        self._paint_summary(None)
 
     def _paint(self, tasks: list[metrics.RunningTask]) -> None:
         table = self.query_one("#tasks", DataTable)
@@ -321,9 +329,7 @@ class TaskScreen(Screen):
                 summary.append(f" · {running} running", style=theme.CYAN)
             if failed:
                 summary.append(f" · {failed} failed", style=theme.RED)
-        if not self.live:
-            state, colour = "paused", theme.ORANGE
-        elif self.pushed:
+        if self.pushed:
             state, colour = "live — pushed by vCenter as it happens", theme.GREEN
         else:
             state, colour = "live — polling every 2s", theme.AMBER

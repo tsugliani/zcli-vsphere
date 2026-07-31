@@ -22,7 +22,14 @@ from textual.widgets import Input, Static
 from .. import hostinfo, inventory, metrics, ops, theme
 from ..objects import TYPES, human_bytes
 from . import actions as action_table
-from .widgets import HeaderBar, IdLine, KeyHints, key_hint, type_marker
+from .widgets import (
+    HeaderBar,
+    KeyHints,
+    key_hint,
+    pane_hints,
+    pane_title,
+    type_marker,
+)
 
 GB = 1024**3
 
@@ -506,6 +513,111 @@ class ChildPicker(ModalScreen[dict | None]):
         self.dismiss(None)
 
 
+class ActionScreen(ModalScreen[object]):
+    """Every operation on one object, in a list you filter rather than a key you recall.
+
+    Operations used to be single letters pressed straight on the detail page, which put
+    `d` destroy next to `d` delete-a-catalog-entry and `e` reset next to `e` edit. Two
+    keystrokes instead of one, and none of them can be hit by reflex — the ones that cannot
+    be undone are worth the extra press.
+
+    Availability is shown rather than hidden: an action that needs the VM off says so
+    instead of quietly doing nothing.
+    """
+
+    BINDINGS = [
+        Binding("escape,q", "close", "close", show=False),
+        Binding("down", "next", "next", show=False),
+        Binding("up", "prev", "previous", show=False),
+        Binding("enter", "run", "run", show=False),
+    ]
+
+    def __init__(self, row: dict, actions: list):
+        super().__init__()
+        self.row = row
+        self.actions = actions
+        self.cursor = 0
+        self._lines: list[int] = []
+        self._row_at: dict[int, int] = {}
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="actions", classes="pane-modal"):
+            yield Static(pane_title(f"{self.row.get('name', '?')} · actions"),
+                         id="actions-title", classes="pane-title")
+            body = VerticalScroll(Static(id="actions-list"), id="actions-body",
+                                  classes="pane-body")
+            body.can_focus = False
+            yield body
+            yield Static(pane_hints(("⏎", "run"), ("↑↓", "move"), ("esc", "close")),
+                         id="actions-hint", classes="pane-hints")
+
+    def on_mount(self) -> None:
+        self._paint()
+
+    def _paint(self) -> None:
+        out = Text()
+        self._lines, self._row_at = [], {}
+        for index, action in enumerate(self.actions):
+            usable = action_table.available(action, self.row)
+            selected = index == self.cursor
+            self._lines.append(index)
+            self._row_at[index] = index
+            out.append(f" {theme.CURSOR if selected else ' '} ", style=theme.AMBER)
+            out.append(f"{action.key}  ", style=theme.AMBER if usable else theme.LINE)
+            out.append(f"{action.label:<20}",
+                       style=(theme.INK if selected else theme.MUTED) if usable else theme.LINE)
+            if not usable:
+                short = {"poweredOn": "needs on", "poweredOff": "needs off"}.get(
+                    action.needs or "", f"needs {action.needs}")
+                out.append(short, style=theme.MUTED)
+            elif action.confirm:
+                out.append("confirms", style=theme.ORANGE)
+            elif action.prompt:
+                out.append("asks first", style=theme.MUTED)
+            elif action.note:
+                out.append(action.note[:20], style=theme.MUTED)
+            out.append("\n")
+        self.query_one("#actions-list", Static).update(out)
+
+    def _move(self, by: int) -> None:
+        if not self.actions:
+            return
+        self.cursor = max(0, min(self.cursor + by, len(self.actions) - 1))
+        self._paint()
+
+    def action_next(self) -> None:
+        self._move(1)
+
+    def action_prev(self) -> None:
+        self._move(-1)
+
+    def action_run(self) -> None:
+        if self.actions:
+            self.dismiss(self.actions[self.cursor])
+
+    def on_click(self, event) -> None:
+        if getattr(event, "widget", None) is not self.query_one("#actions-list", Static):
+            return
+        index = self._row_at.get(event.y)
+        if index is None:
+            return
+        self.cursor = index
+        self._paint()
+        if event.chain >= 2:
+            self.dismiss(self.actions[index])
+
+    def on_key(self, event) -> None:
+        """A letter runs its action directly — the accelerator, once the pane is open."""
+        for action in self.actions:
+            if event.key == action.key:
+                event.stop()
+                self.dismiss(action)
+                return
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+
 class CopyScreen(ModalScreen[None]):
     """Pick one of this object's values and put it on the clipboard.
 
@@ -581,9 +693,7 @@ class ConsoleScreen(ModalScreen[None]):
 
     BINDINGS = [
         Binding("escape,q", "close", "close", show=False),
-        Binding("y", "yank_html", "copy web url", show=False),
-        Binding("v", "yank_vmrc", "copy vmrc url", show=False),
-        Binding("ctrl+y", "copy_menu", "copy", show=False),
+        Binding("ctrl+y", "copy_menu", "identifiers", show=False),
         Binding("o", "open_browser", "open", show=False),
     ]
 
@@ -669,16 +779,18 @@ class DetailScreen(Screen):
         # one meaning across the app is worth more than reserving the key.
         Binding("escape,q,left", "leave", "back", show=False),
         Binding("r", "reload", "refresh", show=False),
-        Binding("v", "open_child", "open a related object", show=False),
-        Binding("y", "yank_path", "yank path", show=False),
-        Binding("Y", "yank_moref", "yank moref", show=False),
-        Binding("ctrl+y", "copy_menu", "copy", show=False),
+        Binding("x", "actions", "actions", show=False),
+        Binding("g", "open_child", "related objects", show=False),
+        Binding("ctrl+y", "copy_menu", "identifiers", show=False),
     ]
 
-    def __init__(self, row: dict, **kw):
+    def __init__(self, row: dict, open_actions: bool = False, **kw):
         super().__init__(**kw)
         self.row = row
         self.spec = TYPES[row["tag"]]
+        # Set when the page was opened by `x` from a list: the operations show as soon as
+        # the page is up, so the extra screen costs no extra keystroke.
+        self._open_actions = open_actions
         self._busy = False
         # Set by any block that picks a layout from the pane width, so a resize knows
         # whether it has to redraw or can leave the page alone.
@@ -705,10 +817,9 @@ class DetailScreen(Screen):
             with act:
                 yield Static(id="actionlist")
         yield Static(id="result")
-        yield IdLine(id="idline")
         yield KeyHints(
-            [("esc/q/←", "back"), ("v", "open related"), ("^Y", "copy…"),
-             ("r", "refresh"), ("^K", "search"), ("^E", "envs")],
+            [("x", "actions"), ("g", "related"), ("r", "refresh"), ("^Y", "identifiers"),
+             ("^K", "search"), ("esc/q/←", "back")],
             id="hints",
         )
 
@@ -778,9 +889,10 @@ class DetailScreen(Screen):
         return title
 
     def on_mount(self) -> None:
-        self.query_one("#idline", IdLine).set_object(self.row["moref"], self.row["path"])
         self._fit_panes()
         self.render_all()
+        if self._open_actions:
+            self.action_actions()
 
     def on_resize(self, event: events.Resize) -> None:
         """Rebuild once the resize has settled, rather than during it.
@@ -1012,8 +1124,6 @@ class DetailScreen(Screen):
                 ("IDENTITY", identity),
                 ("VMWARE TOOLS", tools_block),
                 ("RESOURCES", resources),
-                ("IDS", [("path", row["path"], theme.MUTED),
-                         ("moref", row["moref"], theme.MUTED)]),
             ]
 
         # Devices need the live object; a template that was just deleted would raise here.
@@ -1071,7 +1181,6 @@ class DetailScreen(Screen):
              + ([("", Text(""), None)] if storage else []) + storage),
             ("GUEST FILESYSTEMS", self._guest_filesystems(vm)),
             ("OVF PROPERTIES", properties),
-            ("IDS", [("path", row["path"], theme.MUTED), ("moref", row["moref"], theme.MUTED)]),
         ]
 
     def _storage_info(self, vm):
@@ -1265,13 +1374,12 @@ class DetailScreen(Screen):
         # The deep configuration is one extra call for one host — cheap here, and far too
         # expensive to put in the host *list*, which must stay a single batched call.
         if row.get("obj") is None:
-            return [*blocks, ("IDS", self._ids())]
+            return blocks
 
         try:
             detail = hostinfo.gather(self.app.session, row["obj"])
         except Exception as exc:  # noqa: BLE001 - a partial view beats an empty screen
-            return [*blocks, ("CONFIGURATION", [("error", str(exc)[:60], theme.RED)]),
-                    ("IDS", self._ids())]
+            return [*blocks, ("CONFIGURATION", [("error", str(exc)[:60], theme.RED)])]
 
         blocks.append(
             (
@@ -1305,7 +1413,6 @@ class DetailScreen(Screen):
                 [(lun.name, _lun_line(lun), None) for lun in detail.luns],
             )
         )
-        blocks.append(("IDS", self._ids()))
         return blocks
 
     def _host_load(self, row):
@@ -1318,10 +1425,6 @@ class DetailScreen(Screen):
             out.append((label, f"{theme.bar(pct, cells)} {pct:>3.0f}%", theme.gradient(pct)))
         out.append(("vms", str(len(row.get("vm") or [])), None))
         return out
-
-    def _ids(self):  # noqa: D401
-        return [("path", self.row["path"], theme.MUTED),
-                ("moref", self.row["moref"], theme.MUTED)]
 
     def _ds_blocks(self):
         row = self.row
@@ -1359,7 +1462,6 @@ class DetailScreen(Screen):
                 ),
                 self._datastore_vms(),
             ),
-            ("IDS", self._ids()),
         ]
 
     def _net_blocks(self):
@@ -1377,7 +1479,6 @@ class DetailScreen(Screen):
             ),
             # "31 VMs" answers nothing useful. Which thirty-one is the actual question.
             (f"VIRTUAL MACHINES ({len(row.get('vm') or [])})", self._network_vms()),
-            ("IDS", self._ids()),
         ]
 
     def _attached_rows(self):
@@ -1507,7 +1608,6 @@ class DetailScreen(Screen):
             ),
             ("STORAGE DRS", self._sdrs_rows()),
             (f"DATASTORES ({len(members)})", members),
-            ("IDS", self._ids()),
         ]
 
     def _sdrs_rows(self):
@@ -1865,14 +1965,13 @@ class DetailScreen(Screen):
         ]
 
         if row.get("obj") is None:
-            return [("CAPACITY", capacity), ("IDS", self._ids())]
+            return [("CAPACITY", capacity)]
 
         try:
             live = metrics.cluster_metrics(self.app.session, row)
         except Exception as exc:  # noqa: BLE001
             return [("CAPACITY", capacity),
-                    ("UTILISATION", [("error", str(exc)[:60], theme.RED)]),
-                    ("IDS", self._ids())]
+                    ("UTILISATION", [("error", str(exc)[:60], theme.RED)])]
 
         cells = self.bar_cells_for(LABEL, [
             f"{live.used_cpu_mhz / 1000:.1f} / {live.total_cpu_mhz / 1000:.0f} GHz",
@@ -1963,7 +2062,6 @@ class DetailScreen(Screen):
             (heading, vms),
             ("DRS", self._drs_rows()),
             ("HIGH AVAILABILITY", self._ha_rows()),
-            ("IDS", self._ids()),
         ]
 
     def _cluster_vms_rows(self):
@@ -2157,7 +2255,6 @@ class DetailScreen(Screen):
                        ("members", str(len(members)), None)]),
             (f"VIRTUAL MACHINES ({len(vms)})", vms),
             ("START ORDER", order),
-            ("IDS", [("path", row["path"], theme.MUTED), ("moref", row["moref"], theme.MUTED)]),
         ]
 
     def _actions(self) -> Text:
@@ -2188,12 +2285,23 @@ class DetailScreen(Screen):
         return out
 
     # ── running an action ────────────────────────────────────────────────────
+    def action_actions(self) -> None:
+        """Open the operations for this object. The one way to run any of them."""
+        entries = action_table.for_row(self.row)
+        if not entries:
+            self._say("no actions for this object type — its operations belong to what is "
+                      "inside it", warn=True)
+            return
+        self.app.push_screen(
+            ActionScreen(self.row, list(entries)),
+            lambda action: self._begin(action) if action else None,
+        )
+
     def on_key(self, event) -> None:
         if self._busy:
             return
-        # Handled here rather than as a screen binding: `e` is an action key on other
-        # object types, and a binding would have to out-guess that. A datastore has no
-        # actions of its own, so on this page the key is free.
+        # Expansion toggles, not operations: they change what this page shows and nothing
+        # on the vCenter, so they stay on their own keys.
         if self.row["tag"] == "ds" and event.key == "e":
             event.stop()
             self._disks_expanded = not self._disks_expanded
@@ -2203,16 +2311,6 @@ class DetailScreen(Screen):
             event.stop()
             self._groups_expanded = not self._groups_expanded
             self.render_all()
-            return
-
-        for action in action_table.for_row(self.row):
-            if event.key != action.key:
-                continue
-            event.stop()
-            if not action_table.available(action, self.row):
-                self._say(f"{action.label} needs the object {action.needs}", warn=True)
-                return
-            self._begin(action)
             return
 
     def _begin(self, action) -> None:

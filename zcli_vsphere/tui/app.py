@@ -29,7 +29,7 @@ from ..objects import (
     is_root_folder,
     is_root_pool,
 )
-from .widgets import HeaderBar, IdLine, KeyHints, key_hint, type_marker
+from .widgets import VIEW_BAR, HeaderBar, IdLine, KeyHints, ViewBar, key_hint, type_marker
 
 STYLE = Path(__file__).with_name("style.tcss")
 
@@ -137,11 +137,13 @@ class ListScreen(Screen):
     """One widget for every flat view; the object type is a parameter, not a subclass."""
 
     BINDINGS = [
+        Binding("tab", "app.next_view", "next view", show=False),
+        Binding("shift+tab", "app.previous_view", "previous view", show=False),
         Binding("slash", "focus_filter", "filter", show=False),
-        Binding("y", "yank_path", "yank path", show=False),
-        Binding("Y", "yank_moref", "yank moref", show=False),
+        Binding("ctrl+y", "identifiers", "identifiers", show=False),
+        Binding("x", "actions", "actions", show=False),
         Binding("r", "refresh_view", "refresh", show=False),
-        Binding("escape", "clear_filter", "clear", show=False),
+        Binding("escape,q", "leave", "back", show=False),
         Binding("space", "toggle_select", "select", show=False),
         Binding("enter", "open", "open", show=False),
     ]
@@ -149,12 +151,14 @@ class ListScreen(Screen):
     def __init__(self, tag: str, **kw):
         super().__init__(**kw)
         self.tag = tag
+        self.view_name = tag
         self.spec = TYPES[tag]
         self.filter_text = ""
         self.selected: set[str] = set()
 
     def compose(self) -> ComposeResult:
         yield HeaderBar(self.app.session, id="header")
+        yield ViewBar(list(VIEW_BAR), self.view_name, id="viewbar")
         with Vertical(id="body"):
             pane = Vertical(classes="pane", id="listpane")
             pane.border_title = self._pane_title()
@@ -177,11 +181,11 @@ class ListScreen(Screen):
     def _hints(self) -> list[tuple[str, str]]:
         return [
             ("enter", "open"),
+            ("x", "actions"),
             ("/", "filter"),
             ("space", "select"),
-            ("^K", "search"),
-            ("8", "alarms"),
-            ("9", "tasks"),
+            ("^Y", "identifiers"),
+            ("tab", "next view"),
             ("?", "help"),
         ]
 
@@ -272,6 +276,21 @@ class ListScreen(Screen):
         self.filter_text = text or ""
         self.reload()
 
+    def action_leave(self) -> None:
+        """Esc clears the filter if there is one, and otherwise leaves.
+
+        Named `leave` like every other screen's, and not `back`: Textual's own
+        `action_back` walks the screen stack, and shadowing it is how a key starts doing
+        two things at once.
+
+        Two stages rather than two keys: an operator pressing escape wants out of whatever
+        they are in, and a filter is the innermost thing they are in.
+        """
+        if self.filter_text:
+            self.action_clear_filter()
+            return
+        self.app.action_goto("explorer")
+
     def action_clear_filter(self) -> None:
         if self.filter_text:
             self.filter_text = ""
@@ -281,17 +300,35 @@ class ListScreen(Screen):
         self.app.session.invalidate(self.tag)
         self.reload()
 
-    def action_yank_path(self) -> None:
-        row = self._current()
-        if row:
-            self.app.copy_to_clipboard(row["path"])
-            self.notify(f"copied {row['path']}")
+    def action_identifiers(self) -> None:
+        """Everything a script or a support ticket needs about this object, in one place.
 
-    def action_yank_moref(self) -> None:
+        Paths, morefs, UUIDs, addresses — read rarely and never worth a key each, which is
+        why they are here rather than spread across the pages that show the object.
+        """
+        from .detail import CopyScreen, DetailScreen
+
+        row = self._current()
+        if not row:
+            return
+        items = DetailScreen(row)._copyables()
+        if not items:
+            self.notify("nothing to copy on this object", severity="warning")
+            return
+        self.app.push_screen(CopyScreen(row.get("name", "?"), items))
+
+    def action_actions(self) -> None:
+        """Open the object with its actions already showing.
+
+        Running an operation needs somewhere to report progress and failures, and that is
+        the object's own page — so `x` from a list takes you there rather than acting on
+        something you cannot see. One screen deeper, and the result lands where it belongs.
+        """
+        from .detail import DetailScreen
+
         row = self._current()
         if row:
-            self.app.copy_to_clipboard(row["moref"])
-            self.notify(f"copied {row['moref']}")
+            self.app.push_screen(DetailScreen(row, open_actions=True))
 
 
 class FilterScreen(ModalScreen[str]):
@@ -320,14 +357,17 @@ class ExplorerScreen(Screen):
     """One tree, four hierarchies. The lens is a table lookup, not four tree-builders."""
 
     BINDINGS = [
-        Binding("tab", "cycle_lens", "hierarchy", show=False),
+        Binding("tab", "app.next_view", "next view", show=False),
+        Binding("shift+tab", "app.previous_view", "previous view", show=False),
         Binding("H", "lens('hosts')", "hosts", show=False),
         Binding("V", "lens('vms')", "vms", show=False),
         Binding("S", "lens('storage')", "storage", show=False),
         Binding("N", "lens('networks')", "networks", show=False),
-        Binding("y", "yank_path", "yank", show=False),
-        Binding("Y", "yank_moref", "yank moref", show=False),
+        Binding("ctrl+y", "identifiers", "identifiers", show=False),
+        Binding("x", "actions", "actions", show=False),
     ]
+
+    view_name = "explorer"
 
     def __init__(self, lens: str = "hosts", **kw):
         super().__init__(**kw)
@@ -335,6 +375,7 @@ class ExplorerScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield HeaderBar(self.app.session, id="header")
+        yield ViewBar(list(VIEW_BAR), self.view_name, id="viewbar")
         with Horizontal(id="body"):
             pane = Vertical(classes="pane", id="treepane")
             pane.border_title = f"Explorer · {HIERARCHY_LABELS[self.lens]}"
@@ -348,11 +389,11 @@ class ExplorerScreen(Screen):
         yield KeyHints(
             [
                 ("enter", "open"),
-                ("tab", "hierarchy"),
-                ("→←", "expand"),
+                ("x", "actions"),
+                ("g", "related"),
+                ("H V S N", "lens"),
+                ("tab", "next view"),
                 ("^K", "search"),
-                ("8", "alarms"),
-                ("9", "tasks"),
                 ("?", "help"),
             ],
             id="hints",
@@ -595,17 +636,35 @@ class ExplorerScreen(Screen):
         node = self.query_one("#tree", Tree).cursor_node
         return node.data if node else None
 
-    def action_yank_path(self) -> None:
-        row = self._current()
-        if row:
-            self.app.copy_to_clipboard(row["path"])
-            self.notify(f"copied {row['path']}")
+    def action_identifiers(self) -> None:
+        """Everything a script or a support ticket needs about this object, in one place.
 
-    def action_yank_moref(self) -> None:
+        Paths, morefs, UUIDs, addresses — read rarely and never worth a key each, which is
+        why they are here rather than spread across the pages that show the object.
+        """
+        from .detail import CopyScreen, DetailScreen
+
+        row = self._current()
+        if not row:
+            return
+        items = DetailScreen(row)._copyables()
+        if not items:
+            self.notify("nothing to copy on this object", severity="warning")
+            return
+        self.app.push_screen(CopyScreen(row.get("name", "?"), items))
+
+    def action_actions(self) -> None:
+        """Open the object with its actions already showing.
+
+        Running an operation needs somewhere to report progress and failures, and that is
+        the object's own page — so `x` from a list takes you there rather than acting on
+        something you cannot see. One screen deeper, and the result lands where it belongs.
+        """
+        from .detail import DetailScreen
+
         row = self._current()
         if row:
-            self.app.copy_to_clipboard(row["moref"])
-            self.notify(f"copied {row['moref']}")
+            self.app.push_screen(DetailScreen(row, open_actions=True))
 
 
 class ComputeScreen(ExplorerScreen):
@@ -615,13 +674,10 @@ class ComputeScreen(ExplorerScreen):
     cost a shortcut key while making you cross-reference two screens to answer one question.
     """
 
-    BINDINGS = [Binding("tab", "noop", "", show=False)]
+    view_name = "hc"
 
     def __init__(self, **kw):
         super().__init__(lens="hosts", **kw)
-
-    def action_noop(self) -> None:
-        """No hierarchy switching here: there is only one sensible shape."""
 
     def build(self) -> None:
         tree = self.query_one("#tree", ObjectTree)
@@ -939,6 +995,8 @@ class ZcliApp(App):
     TITLE = "zcli-vsphere"
 
     BINDINGS = [
+        Binding("tab", "next_view", "next view", show=False),
+        Binding("shift+tab", "previous_view", "previous view", show=False),
         Binding("ctrl+k", "palette", "search", show=False),
         Binding("ctrl+e", "environments", "environments", show=False),
         Binding("ctrl+t", "templates", "templates", show=False),
@@ -1023,6 +1081,20 @@ class ZcliApp(App):
         from .help import HelpScreen
 
         self.push_screen(HelpScreen())
+
+    def action_next_view(self) -> None:
+        self._step_view(1)
+
+    def action_previous_view(self) -> None:
+        self._step_view(-1)
+
+    def _step_view(self, by: int) -> None:
+        """Walk the bar. Where we are is what the current screen says it is, so a screen
+        that is not a view (a detail page, a manager) starts from the first."""
+        targets = [target for target, _label in VIEW_BAR]
+        here = getattr(self.screen, "view_name", "")
+        index = targets.index(here) if here in targets else 0
+        self.action_goto(targets[(index + by) % len(targets)])
 
     def action_goto(self, target: str) -> None:
         # Every other view needs a connection; the environment manager is how you get one.

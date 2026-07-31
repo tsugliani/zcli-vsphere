@@ -1896,6 +1896,38 @@ ISSUES = [
        "reading a real vCenter, noticed. It is the argument for keeping that tier fast enough to run on "
        "every change — nine tests, 2 seconds.",
    tag="caught-by-test"),
+
+ dict(n=137, area="Shortcuts", title="Sixteen keys that meant two things",
+   symptom="<code>e</code> was <em>edit</em> on two screens and <em>reset a VM</em> on a third. "
+           "<code>d</code> deleted a catalog entry and destroyed a virtual machine. <code>o</code> opened "
+           "a browser and powered a VM off. Twenty-two keys carried more than one meaning.",
+   cause="Bindings were added a screen at a time, each reasonable on its own. Nothing compared them, so "
+         "the collisions were invisible until someone wrote them all down — and the first attempt at "
+         "writing them down, from memory, found only fourteen.",
+   fix="Four kinds of key and nothing else: navigation identical everywhere, a handful of global keys, "
+       "<code>a</code>/<code>e</code>/<code>d</code> only where a screen manages a catalog, and every "
+       "operation behind <code>x</code>. Nothing that changes a vSphere object has its own key any more — "
+       "power on, reset, destroy, maintenance, sync, deploy and service control all live in one pane that "
+       "filters as you type. Inside it each action keeps a letter, so the accelerator survives and the "
+       "reflex does not.",
+   why="A test now groups every binding in the package by key and fails if one acquires a second meaning. "
+       "It found three more while the overhaul was being written — <code>Ctrl+Y</code> under two names, "
+       "<code>Esc</code> as both back and clear-filter, <code>←</code> as both back and \"narrower\" — "
+       "and one of my own methods shadowing Textual's <code>action_back</code>.",
+   tag="ux"),
+
+ dict(n=138, area="Shortcuts", title="A view bar, because digits taught nobody anything",
+   symptom="Views were reachable by <code>1</code>–<code>9</code> and by nothing else. Fast once learned, "
+           "and impossible to learn from a screen that never mentioned them.",
+   cause="The footer listed <em>8 alarms</em> and <em>9 tasks</em> on two screens out of ten, which is "
+         "the sort of hint that reads as noise until the day you need it.",
+   fix="A bar across the top naming every view with the current one lit, and <kbd>Tab</kbd> to walk it. "
+       "The digits still work.",
+   why="<kbd>Tab</kbd> had to be claimed by each view screen individually: Textual's Screen binds it to "
+       "focus-next and a screen binding beats an app one, so the first version moved one view and "
+       "stopped. Also gone: pausing the task pane, which nobody does and which leaves a live-looking pane "
+       "showing stale state.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2011,7 +2043,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 346, "no network, no config, no vCenter", "the default run"),
+ ("unit", 347, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

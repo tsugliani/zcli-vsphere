@@ -72,11 +72,11 @@ OPTIONS: list[Option] = [
 class SettingsScreen(ModalScreen[None]):
     BINDINGS = [
         Binding("escape,q,f10", "close", "close", show=False),
-        Binding("space,enter", "toggle", "toggle", show=False),
+        Binding("space", "toggle", "toggle", show=False),
         Binding("down,j", "next", "next", show=False),
         Binding("up,k", "prev", "previous", show=False),
-        Binding("left,h,minus", "less", "narrower", show=False),
-        Binding("right,l,plus,equals_sign", "more", "wider", show=False),
+        Binding("minus", "less", "narrower", show=False),
+        Binding("plus,equals_sign", "more", "wider", show=False),
     ]
 
     def __init__(self):
@@ -88,7 +88,7 @@ class SettingsScreen(ModalScreen[None]):
             yield Static(Text(" Settings", style=f"bold {theme.INK}"), id="settings-title", classes="pane-title")
             yield Static(id="settings-body", classes="pane-body")
             yield Static(
-                pane_hints(("space", "toggle"), ("←→", "adjust"), ("↑↓", "move"),
+                pane_hints(("space", "toggle"), ("+ -", "adjust"), ("↑↓", "move"),
                            ("esc", "close · saved as you go")),
                 id="settings-hint", classes="pane-hints",
             )
