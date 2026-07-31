@@ -1801,6 +1801,55 @@ ISSUES = [
        "opens a list and that is the only way a value changes — one gesture, and the field says "
        "<em>N to choose from</em> so it is obvious there is one.",
    tag="ux"),
+
+ dict(n=131, area="Templates", title="The template folder was assumed, and shown as plumbing",
+   symptom="Sync put templates in the configured folder without asking, and that folder usually does not "
+           "exist yet. Where a folder <em>was</em> shown, it was the full inventory path.",
+   cause="The folder came from <code>template_folder_for()</code> and never reached the form. And the "
+         "field displayed what it means rather than what it is: a clone is placed by path, so the path "
+         "was on screen.",
+   fix="The configured folder is offered first, preselected, and marked <code>(created)</code> so nobody "
+       "has to work out that it is about to be made — without losing the folders that already exist. The "
+       "field shows the folder <em>name</em> and keeps the path as its value; where two folders share a "
+       "name in different branches, just enough of the path is shown to tell them apart.",
+   why="A default that cannot be seen or changed is a decision made on the operator's behalf. A default "
+       "that is visible, preselected and labelled is the same decision, offered.",
+   tag="ux"),
+
+ dict(n=132, area="Testing", title="Fixtures captured from real vCenters, anonymised",
+   symptom="Every test ran against a hand-written fixture, which only ever contains what somebody thought "
+           "to put in it: one cluster, one datastore, tidy folders. The bugs were in the shapes nobody "
+           "invented.",
+   cause="Realistic topologies cannot be written convincingly by hand. A cluster whose hosts reach nine of "
+         "twelve datastores, thirty-six portgroups across two switches, nine vApps, folders three deep, "
+         "and forty VMs whose parent folder the account is not permitted to see — that last one is why a "
+         "provider vCenter looked half-empty in the explorer months ago.",
+   fix="<code>tools/capture.py</code> reads an environment and writes its structure as JSON, anonymised: "
+       "names become <code>HostSystem01</code>, <code>VirtualApp03</code>, VMs get a city prefix, and "
+       "paths are rebuilt from the parent chain rather than by matching strings. Four environments "
+       "captured; the three nested lab ones keep their own names by permission, the provider vCenter "
+       "keeps nothing. A test asserts that.",
+   why="Only vSphere's four inventory root folders survive renaming — <code>vm</code>, <code>host</code>, "
+       "<code>network</code>, <code>datastore</code> — because <code>folder_root()</code> reads the second "
+       "path component and renaming them silently breaks every lens. The reachability test that motivated "
+       "the placement work now runs against the environment where it is actually true: twelve datastores, "
+       "and a host that sees nine.",
+   tag="testing"),
+
+ dict(n=133, area="Correctness", title="Shadowing Textual, again",
+   symptom="A form field failed to render with <em>invalid value for display (received None, expected "
+           "'block' or 'none')</em> — a CSS error, from inside Textual, for a list of folder names.",
+   cause="<code>self.display = [...]</code> on a widget. <code>display</code> is Textual's own visibility "
+         "property. The same mistake as <code>self.query</code> on a screen two days earlier, and the "
+         "guard written for that one did not catch it: it checked screens rather than widgets, and only "
+         "callables rather than properties.",
+   fix="Renamed to <code>labels</code>, and the guard widened to every Screen <em>and</em> Widget in the "
+       "package, over everything the base classes define — properties and reactives included — with an "
+       "explicit allow-list of the names Textual means to be assigned.",
+   why="Written down because the first guard felt sufficient when it was written. A rule that only covers "
+       "the instance that prompted it is a rule that will be relearned; the widened version was tested by "
+       "reintroducing the bug and watching it fail.",
+   tag="correctness"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -1916,7 +1965,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 315, "no network, no config, no vCenter", "the default run"),
+ ("unit", 341, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

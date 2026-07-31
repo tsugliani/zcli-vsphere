@@ -167,11 +167,19 @@ class Choice(Static, can_focus=True):
     ]
 
     def __init__(self, label: str, options: list[str], *, value: str = "",
-                 rows: list[dict] | None = None, tag: str = "", key: str = "name", **kw):
+                 rows: list[dict] | None = None, tag: str = "", key: str = "name",
+                 labels: list[str] | None = None, **kw):
         super().__init__(**kw)
         self.label = label
         self.options = options or [""]
         self.index = self.options.index(value) if value in self.options else 0
+        # What the field shows, where that differs from what it means. A folder is chosen
+        # by name — an operator knows which folder they want — but a clone is placed by
+        # path, and a form full of `/dc/vm/Infrastructure/Templates` is a form of plumbing.
+        #
+        # Not `self.display`: that is Textual's own visibility property, and assigning a
+        # list to it makes the widget fail to render with a CSS error.
+        self.labels = labels
         # Inventory rows behind the names, so the picker can show where each object lives
         # rather than a bare list of strings — two datastores called "local" on different
         # hosts are otherwise a coin toss.
@@ -215,7 +223,7 @@ class Choice(Static, can_focus=True):
         focused = self.has_focus
         out = Text(" ")
         out.append(f"{self.label:<16}", style=theme.INK if focused else theme.MUTED)
-        shown = self.value or "—"
+        shown = (self.labels[self.index] if self.labels else self.value) or "—"
         out.append(f"{shown[:36]:<36}", style=theme.AMBER if focused else theme.INK)
         # How many there are to choose from, and — when this field has focus — how.
         if len(self.options) > 1:

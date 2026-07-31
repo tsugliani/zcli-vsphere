@@ -79,6 +79,25 @@ def vm_folders(session) -> list[str]:
     return [""] + paths
 
 
+def folder_labels(paths: list[str]) -> list[str]:
+    """Folder names for display, with the path kept as the value.
+
+    Two folders can share a name in different branches, so where a name is not unique the
+    parent is shown with it — enough to tell them apart, still not the whole path.
+    """
+    leaves = [p.rsplit("/", 1)[-1] for p in paths]
+    out = []
+    for path, leaf in zip(paths, leaves, strict=True):
+        if not path:
+            out.append("")
+        elif leaves.count(leaf) > 1:
+            parts = [p for p in path.split("/") if p]
+            out.append("/".join(parts[-2:]) if len(parts) > 1 else leaf)
+        else:
+            out.append(leaf)
+    return out
+
+
 def fill_reachable(session, field, compute: dict | None, tag: str, *,
                    blank: bool = False, keep: bool = False) -> None:
     """Re-stock a Choice with what this compute target can reach.
@@ -266,11 +285,14 @@ class PlacementForm(ModalScreen[dict | None]):
         Binding("ctrl+s", "submit", "continue", show=False),
     ]
 
-    def __init__(self, session, title: str, problem: str = ""):
+    def __init__(self, session, title: str, problem: str = "", default_folder: str = ""):
         super().__init__()
         self.session = session
         self.title_text = title
         self.problem = problem
+        # Where templates go unless told otherwise — usually a folder that does not exist
+        # yet, which is exactly why it has to be offered rather than assumed.
+        self.default_folder = default_folder
 
     def compose(self) -> ComposeResult:
         with Vertical(id="deploy"):
@@ -283,10 +305,20 @@ class PlacementForm(ModalScreen[dict | None]):
                 yield ComputeChoice("compute", self.session, on_chosen=self._compute_chosen,
                                     id="place-compute")
                 yield Choice("datastore", [], tag="ds", id="place-datastore")
-                yield Choice("folder", vm_folders(self.session),
-                             rows=[r for r in option_rows(self.session, "f")
-                                   if folder_root(r.get("path", "")) == "vm"],
-                             tag="f", key="path", id="place-folder")
+                folders = vm_folders(self.session)
+                rows = [r for r in option_rows(self.session, "f")
+                        if folder_root(r.get("path", "")) == "vm"]
+                labels = folder_labels(folders)
+                if self.default_folder and self.default_folder not in folders:
+                    # Offered first and preselected, marked so nobody has to work out that
+                    # it is not there yet. The sync creates it.
+                    leaf = self.default_folder.rsplit("/", 1)[-1]
+                    folders = [self.default_folder, *folders]
+                    labels = [f"{leaf}   (created)", *labels]
+                    rows = [{"tag": "f", "name": f"{leaf}   (created)",
+                             "moref": "", "path": self.default_folder}, *rows]
+                yield Choice("folder", folders, value=self.default_folder, labels=labels,
+                             rows=rows, tag="f", key="path", id="place-folder")
             yield Static(
                 Text(" ^S continue   esc cancel   ⏎ choose   tab next field",
                      style=theme.MUTED),
@@ -382,7 +414,8 @@ class DeployForm(ModalScreen[dict | None]):
                 yield ComputeChoice("compute", self.session, on_chosen=self._compute_chosen,
                                     id="deploy-compute")
                 yield Choice("datastore", [""], tag="ds", id="deploy-datastore")
-                yield Choice("folder", vm_folders(self.session),
+                folders = vm_folders(self.session)
+                yield Choice("folder", folders, labels=folder_labels(folders),
                              value=self.row.get("path", "").rsplit("/", 1)[0],
                              rows=[r for r in option_rows(self.session, "f")
                                    if folder_root(r.get("path", "")) == "vm"],

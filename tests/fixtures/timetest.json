@@ -1,0 +1,399 @@
+{
+ "env": {
+  "anonymised": false,
+  "api_version": "8.0.3.0",
+  "name": "timetest"
+ },
+ "rows": {
+  "cl": [
+   {
+    "host": [
+     "host-12",
+     "host-15"
+    ],
+    "moref": "domain-c9",
+    "name": "ClusterComputeResource01",
+    "parent": [
+     "group-h5"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01",
+    "resourcePool": [
+     "resgroup-10"
+    ],
+    "tag": "cl"
+   }
+  ],
+  "dc": [
+   {
+    "moref": "datacenter-3",
+    "name": "Datacenter01",
+    "parent": [
+     "group-d1"
+    ],
+    "path": "/Datacenter01",
+    "tag": "dc"
+   }
+  ],
+  "ds": [
+   {
+    "host": [
+     "host-15",
+     "host-12"
+    ],
+    "moref": "datastore-13",
+    "name": "Datastore01",
+    "parent": [
+     "group-s6"
+    ],
+    "path": "/Datacenter01/datastore/Datastore01",
+    "summary.accessible": true,
+    "summary.capacity": 1081099079680,
+    "summary.freeSpace": 978318471168,
+    "summary.type": "NFS",
+    "tag": "ds",
+    "vm": [
+     "vm-32",
+     "vm-31",
+     "vm-23",
+     "vm-17"
+    ]
+   }
+  ],
+  "dvs": [
+   {
+    "moref": "dvs-19",
+    "name": "DistributedVirtualSwitch01",
+    "parent": [
+     "group-n7"
+    ],
+    "path": "/Datacenter01/network/DistributedVirtualSwitch01",
+    "summary.hostMember": [
+     "host-12",
+     "host-15"
+    ],
+    "summary.numPorts": 136,
+    "tag": "dvs"
+   }
+  ],
+  "f": [
+   {
+    "childEntity": [
+     "datastore-13"
+    ],
+    "moref": "group-s6",
+    "name": "datastore",
+    "parent": [
+     "datacenter-3"
+    ],
+    "path": "/Datacenter01/datastore",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-17"
+    ],
+    "moref": "group-v11",
+    "name": "Folder01",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/Folder01",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "domain-c9"
+    ],
+    "moref": "group-h5",
+    "name": "host",
+    "parent": [
+     "datacenter-3"
+    ],
+    "path": "/Datacenter01/host",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "dvportgroup-21",
+     "dvportgroup-20",
+     "dvs-19"
+    ],
+    "moref": "group-n7",
+    "name": "network",
+    "parent": [
+     "datacenter-3"
+    ],
+    "path": "/Datacenter01/network",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-18",
+     "vm-16"
+    ],
+    "moref": "group-v8",
+    "name": "Folder02",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/Folder02",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-23",
+     "group-v11",
+     "group-v28",
+     "group-v8"
+    ],
+    "moref": "group-v4",
+    "name": "vm",
+    "parent": [
+     "datacenter-3"
+    ],
+    "path": "/Datacenter01/vm",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-32",
+     "vm-31"
+    ],
+    "moref": "group-v28",
+    "name": "Folder03",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/Folder03",
+    "tag": "f"
+   }
+  ],
+  "h": [
+   {
+    "datastore": [
+     "datastore-13"
+    ],
+    "moref": "host-15",
+    "name": "esxi11.timetest.zpod.io",
+    "network": [
+     "dvportgroup-20",
+     "dvportgroup-21"
+    ],
+    "parent": [
+     "domain-c9"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/esxi11.timetest.zpod.io",
+    "runtime.connectionState": "connected",
+    "runtime.inMaintenanceMode": false,
+    "runtime.powerState": "poweredOn",
+    "tag": "h",
+    "vm": [
+     "vm-32",
+     "vm-18",
+     "vm-17"
+    ]
+   },
+   {
+    "datastore": [
+     "datastore-13"
+    ],
+    "moref": "host-12",
+    "name": "esxi12.timetest.zpod.io",
+    "network": [
+     "dvportgroup-20",
+     "dvportgroup-21"
+    ],
+    "parent": [
+     "domain-c9"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/esxi12.timetest.zpod.io",
+    "runtime.connectionState": "connected",
+    "runtime.inMaintenanceMode": false,
+    "runtime.powerState": "poweredOn",
+    "tag": "h",
+    "vm": [
+     "vm-31",
+     "vm-23",
+     "vm-16"
+    ]
+   }
+  ],
+  "pg": [
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-19"
+    ],
+    "_vlan": "0-4094",
+    "host": [
+     "host-15",
+     "host-12"
+    ],
+    "moref": "dvportgroup-20",
+    "name": "Network01",
+    "parent": [
+     "group-n7"
+    ],
+    "path": "/Datacenter01/network/Network01",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-19"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-15",
+     "host-12"
+    ],
+    "moref": "dvportgroup-21",
+    "name": "Network02",
+    "parent": [
+     "group-n7"
+    ],
+    "path": "/Datacenter01/network/Network02",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-32",
+     "vm-31",
+     "vm-23",
+     "vm-17"
+    ]
+   }
+  ],
+  "pod": [],
+  "rp": [
+   {
+    "moref": "resgroup-10",
+    "name": "ResourcePool01",
+    "parent": [
+     "domain-c9"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool01",
+    "tag": "rp",
+    "vm": [
+     "vm-23",
+     "vm-18",
+     "vm-17",
+     "vm-16"
+    ]
+   }
+  ],
+  "tpl": [
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-32",
+    "name": "london-Template01",
+    "parent": [
+     "group-v28"
+    ],
+    "path": "/Datacenter01/vm/Folder03/london-Template01",
+    "runtime.host": [
+     "host-15"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-31",
+    "name": "paris-Template02",
+    "parent": [
+     "group-v28"
+    ],
+    "path": "/Datacenter01/vm/Folder03/paris-Template02",
+    "runtime.host": [
+     "host-12"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   }
+  ],
+  "va": [],
+  "vm": [
+   {
+    "config.guestFullName": "Ubuntu Linux (64-bit)",
+    "config.hardware.memoryMB": 24576,
+    "config.hardware.numCPU": 6,
+    "config.template": false,
+    "guest.hostName": "london-VirtualMachine01",
+    "guest.ipAddress": "10.20.1.11",
+    "moref": "vm-23",
+    "name": "london-VirtualMachine01",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/london-VirtualMachine01",
+    "runtime.host": [
+     "host-12"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware Photon CRX (64-bit)",
+    "config.hardware.memoryMB": 160,
+    "config.hardware.numCPU": 1,
+    "config.template": false,
+    "guest.hostName": "paris-VirtualMachine02",
+    "moref": "vm-18",
+    "name": "paris-VirtualMachine02",
+    "parent": [
+     "group-v8"
+    ],
+    "path": "/Datacenter01/vm/Folder02/paris-VirtualMachine02",
+    "runtime.host": [
+     "host-15"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware Photon CRX (64-bit)",
+    "config.hardware.memoryMB": 160,
+    "config.hardware.numCPU": 1,
+    "config.template": false,
+    "guest.hostName": "tokyo-VirtualMachine03",
+    "moref": "vm-16",
+    "name": "tokyo-VirtualMachine03",
+    "parent": [
+     "group-v8"
+    ],
+    "path": "/Datacenter01/vm/Folder02/tokyo-VirtualMachine03",
+    "runtime.host": [
+     "host-12"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other 3.x or later Linux (64-bit)",
+    "config.hardware.memoryMB": 21504,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "vcsa.timetest.zpod.io",
+    "guest.ipAddress": "10.20.2.12",
+    "moref": "vm-17",
+    "name": "madrid-VirtualMachine04",
+    "parent": [
+     "group-v11"
+    ],
+    "path": "/Datacenter01/vm/Folder01/madrid-VirtualMachine04",
+    "runtime.host": [
+     "host-15"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   }
+  ]
+ }
+}

@@ -739,8 +739,15 @@ class TemplateScreen(DeployRunner, Screen):
             self._say(f"planning {len(names)} template{'s' if len(names) > 1 else ''} …")
             self._build_plans(names, force, answers)
 
+        cfg = config.load()
+        session = self.app.session
         self.app.push_screen(
-            PlacementForm(self.app.session, f"sync → {self.app.session.env.name}", problem),
+            PlacementForm(
+                session, f"sync → {session.env.name}", problem,
+                default_folder=config.template_folder_for(
+                    cfg, session.env, session.datacenter_name()
+                ),
+            ),
             chosen,
         )
 

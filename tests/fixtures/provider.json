@@ -1,0 +1,3422 @@
+{
+ "env": {
+  "anonymised": true,
+  "api_version": "8.0.3.0",
+  "name": "provider"
+ },
+ "rows": {
+  "cl": [
+   {
+    "host": [
+     "host-14716",
+     "host-16741",
+     "host-23151",
+     "host-14701"
+    ],
+    "moref": "domain-c11699",
+    "name": "ClusterComputeResource01",
+    "parent": [
+     "group-h11696"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01",
+    "resourcePool": [
+     "resgroup-11700"
+    ],
+    "tag": "cl"
+   }
+  ],
+  "dc": [
+   {
+    "moref": "datacenter-11694",
+    "name": "Datacenter01",
+    "parent": [
+     "group-d1"
+    ],
+    "path": "/Datacenter01",
+    "tag": "dc"
+   }
+  ],
+  "ds": [
+   {
+    "host": [
+     "host-23151",
+     "host-14716",
+     "host-16741",
+     "host-14701"
+    ],
+    "moref": "datastore-14745",
+    "name": "Datastore01",
+    "parent": [
+     "group-p24402"
+    ],
+    "path": "/Datacenter01/datastore/Folder13/StoragePod01/Datastore01",
+    "summary.accessible": true,
+    "summary.capacity": 3221225472000,
+    "summary.freeSpace": 3221225357312,
+    "summary.type": "NFS",
+    "tag": "ds"
+   },
+   {
+    "host": [
+     "host-23151",
+     "host-16741",
+     "host-14701",
+     "host-14716"
+    ],
+    "moref": "datastore-14746",
+    "name": "Datastore02",
+    "parent": [
+     "group-p24402"
+    ],
+    "path": "/Datacenter01/datastore/Folder13/StoragePod01/Datastore02",
+    "summary.accessible": true,
+    "summary.capacity": 3221225472000,
+    "summary.freeSpace": 3142246121472,
+    "summary.type": "NFS",
+    "tag": "ds",
+    "vm": [
+     "vm-11794"
+    ]
+   },
+   {
+    "host": [
+     "host-23151",
+     "host-16741",
+     "host-14701",
+     "host-14716"
+    ],
+    "moref": "datastore-11783",
+    "name": "Datastore03",
+    "parent": [
+     "group-p24402"
+    ],
+    "path": "/Datacenter01/datastore/Folder13/StoragePod01/Datastore03",
+    "summary.accessible": true,
+    "summary.capacity": 3221225472000,
+    "summary.freeSpace": 3221225324544,
+    "summary.type": "NFS",
+    "tag": "ds"
+   },
+   {
+    "host": [
+     "host-23151",
+     "host-14716",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "datastore-11784",
+    "name": "Datastore04",
+    "parent": [
+     "group-p24402"
+    ],
+    "path": "/Datacenter01/datastore/Folder13/StoragePod01/Datastore04",
+    "summary.accessible": true,
+    "summary.capacity": 3221225472000,
+    "summary.freeSpace": 3149528854528,
+    "summary.type": "NFS",
+    "tag": "ds",
+    "vm": [
+     "vm-11793"
+    ]
+   },
+   {
+    "host": [
+     "host-14716",
+     "host-16741",
+     "host-23151",
+     "host-14701"
+    ],
+    "moref": "datastore-24439",
+    "name": "Datastore05",
+    "parent": [
+     "group-s11706"
+    ],
+    "path": "/Datacenter01/datastore/Folder13/Datastore05",
+    "summary.accessible": true,
+    "summary.capacity": 6597069766656,
+    "summary.freeSpace": 6597068791808,
+    "summary.type": "NFS",
+    "tag": "ds"
+   },
+   {
+    "host": [
+     "host-16741",
+     "host-14701",
+     "host-14716",
+     "host-23151"
+    ],
+    "moref": "datastore-23150",
+    "name": "Datastore06",
+    "parent": [
+     "group-s11706"
+    ],
+    "path": "/Datacenter01/datastore/Folder13/Datastore06",
+    "summary.accessible": true,
+    "summary.capacity": 3298534883328,
+    "summary.freeSpace": 3297262444544,
+    "summary.type": "NFS",
+    "tag": "ds"
+   },
+   {
+    "host": [
+     "host-16741",
+     "host-14701",
+     "host-14716",
+     "host-23151"
+    ],
+    "moref": "datastore-23149",
+    "name": "Datastore07",
+    "parent": [
+     "group-s11706"
+    ],
+    "path": "/Datacenter01/datastore/Folder13/Datastore07",
+    "summary.accessible": true,
+    "summary.capacity": 3298534883328,
+    "summary.freeSpace": 3298534785024,
+    "summary.type": "NFS",
+    "tag": "ds"
+   },
+   {
+    "host": [
+     "host-23151"
+    ],
+    "moref": "datastore-23159",
+    "name": "Datastore08",
+    "parent": [
+     "group-s11705"
+    ],
+    "path": "/Datacenter01/datastore/Folder06/Datastore08",
+    "summary.accessible": true,
+    "summary.capacity": 891205713920,
+    "summary.freeSpace": 888604196864,
+    "summary.type": "VMFS",
+    "tag": "ds"
+   },
+   {
+    "host": [
+     "host-14701"
+    ],
+    "moref": "datastore-14711",
+    "name": "Datastore09",
+    "parent": [
+     "group-s11705"
+    ],
+    "path": "/Datacenter01/datastore/Folder06/Datastore09",
+    "summary.accessible": true,
+    "summary.capacity": 891205713920,
+    "summary.freeSpace": 887522066432,
+    "summary.type": "VMFS",
+    "tag": "ds"
+   },
+   {
+    "host": [
+     "host-14716"
+    ],
+    "moref": "datastore-14727",
+    "name": "Datastore10",
+    "parent": [
+     "group-s11705"
+    ],
+    "path": "/Datacenter01/datastore/Folder06/Datastore10",
+    "summary.accessible": true,
+    "summary.capacity": 1782411427840,
+    "summary.freeSpace": 1778713100288,
+    "summary.type": "VMFS",
+    "tag": "ds"
+   },
+   {
+    "host": [
+     "host-16741"
+    ],
+    "moref": "datastore-16755",
+    "name": "Datastore11",
+    "parent": [
+     "group-s11705"
+    ],
+    "path": "/Datacenter01/datastore/Folder06/Datastore11",
+    "summary.accessible": true,
+    "summary.capacity": 891205713920,
+    "summary.freeSpace": 888604196864,
+    "summary.type": "VMFS",
+    "tag": "ds"
+   },
+   {
+    "host": [
+     "host-23151",
+     "host-14701",
+     "host-16741",
+     "host-14716"
+    ],
+    "moref": "datastore-15681",
+    "name": "Datastore12",
+    "parent": [
+     "group-s11708"
+    ],
+    "path": "/Datacenter01/datastore/Folder16/Datastore12",
+    "summary.accessible": true,
+    "summary.capacity": 151709598875648,
+    "summary.freeSpace": 116537093018101,
+    "summary.type": "vsan",
+    "tag": "ds",
+    "vm": [
+     "vm-27750",
+     "vm-27470",
+     "vm-27469",
+     "vm-27468",
+     "vm-27465",
+     "vm-27464",
+     "vm-27462",
+     "vm-27463",
+     "vm-27461",
+     "vm-27460",
+     "vm-27454",
+     "vm-27453",
+     "vm-27452",
+     "vm-27303",
+     "vm-22509",
+     "vm-26210",
+     "vm-22182",
+     "vm-23849",
+     "vm-22502",
+     "vm-22051",
+     "vm-15729",
+     "vm-15706",
+     "vm-27749",
+     "vm-22040",
+     "vm-22613",
+     "vm-26085",
+     "vm-22362",
+     "vm-15728",
+     "vm-15720",
+     "vm-22501",
+     "vm-22569",
+     "vm-23145",
+     "vm-23724",
+     "vm-27751",
+     "vm-23850",
+     "vm-26215",
+     "vm-23747",
+     "vm-26235",
+     "vm-23847",
+     "vm-23848",
+     "vm-23852",
+     "vm-23853",
+     "vm-15691",
+     "vm-23897",
+     "vm-24483",
+     "vm-26113",
+     "vm-27455",
+     "vm-26234",
+     "vm-26079",
+     "vm-26101",
+     "vm-26127",
+     "vm-26059",
+     "vm-26062",
+     "vm-27451",
+     "vm-22052",
+     "vm-23144",
+     "vm-26076",
+     "vm-26080",
+     "vm-26084",
+     "vm-24486",
+     "vm-15687",
+     "vm-23727",
+     "vm-26094",
+     "vm-26132",
+     "vm-26214",
+     "vm-26216",
+     "vm-26236",
+     "vm-26218",
+     "vm-26225",
+     "vm-26365",
+     "vm-26394",
+     "vm-26395",
+     "vm-16015",
+     "vm-16757",
+     "vm-23726"
+    ]
+   }
+  ],
+  "dvs": [
+   {
+    "moref": "dvs-11712",
+    "name": "DistributedVirtualSwitch01",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/DistributedVirtualSwitch01",
+    "summary.hostMember": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "summary.numPorts": 912,
+    "tag": "dvs"
+   },
+   {
+    "moref": "dvs-11717",
+    "name": "DistributedVirtualSwitch02",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/DistributedVirtualSwitch02",
+    "summary.hostMember": [
+     "host-14716",
+     "host-23151",
+     "host-16741",
+     "host-14701"
+    ],
+    "summary.numPorts": 3108,
+    "tag": "dvs"
+   }
+  ],
+  "f": [
+   {
+    "moref": "group-s11707",
+    "name": "Folder01",
+    "parent": [
+     "group-s11697"
+    ],
+    "path": "/Datacenter01/datastore/Folder01",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-26113",
+     "vm-26101",
+     "vm-26127",
+     "vm-26094",
+     "vm-26084",
+     "vm-26080",
+     "vm-26079",
+     "vm-26076",
+     "vm-26062",
+     "vm-26059",
+     "vm-26132",
+     "vm-26085"
+    ],
+    "moref": "group-v26053",
+    "name": "Folder02",
+    "parent": [
+     "group-v15690"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "group-s11708",
+     "group-s11707",
+     "group-s11706",
+     "group-s11705"
+    ],
+    "moref": "group-s11697",
+    "name": "datastore",
+    "parent": [
+     "datacenter-11694"
+    ],
+    "path": "/Datacenter01/datastore",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-23724"
+    ],
+    "moref": "group-v15686",
+    "name": "Folder03",
+    "parent": [
+     "group-v14712"
+    ],
+    "path": "/Datacenter01/vm/Folder05/Folder03",
+    "tag": "f"
+   },
+   {
+    "moref": "group-v11737",
+    "name": "Folder04",
+    "parent": [
+     "group-v11695"
+    ],
+    "path": "/Datacenter01/vm/Folder04",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "domain-c11699"
+    ],
+    "moref": "group-h11696",
+    "name": "host",
+    "parent": [
+     "datacenter-11694"
+    ],
+    "path": "/Datacenter01/host",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-23145",
+     "vm-15687",
+     "vm-23144",
+     "vm-22362",
+     "group-v15692",
+     "group-v15686"
+    ],
+    "moref": "group-v14712",
+    "name": "Folder05",
+    "parent": [
+     "group-v11695"
+    ],
+    "path": "/Datacenter01/vm/Folder05",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "datastore-14727",
+     "datastore-23159",
+     "datastore-14711",
+     "datastore-16755"
+    ],
+    "moref": "group-s11705",
+    "name": "Folder06",
+    "parent": [
+     "group-s11697"
+    ],
+    "path": "/Datacenter01/datastore/Folder06",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-22182",
+     "vm-22052",
+     "vm-15720",
+     "vm-15691"
+    ],
+    "moref": "group-v15689",
+    "name": "Folder07",
+    "parent": [
+     "group-v15688"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder07",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-22569"
+    ],
+    "moref": "group-v15692",
+    "name": "Folder08",
+    "parent": [
+     "group-v14712"
+    ],
+    "path": "/Datacenter01/vm/Folder05/Folder08",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "network-11738",
+     "network-16754",
+     "network-11787",
+     "group-n11703",
+     "group-n11702",
+     "group-n11704"
+    ],
+    "moref": "group-n11698",
+    "name": "network",
+    "parent": [
+     "datacenter-11694"
+    ],
+    "path": "/Datacenter01/network",
+    "tag": "f"
+   },
+   {
+    "moref": "group-n11702",
+    "name": "Folder09",
+    "parent": [
+     "group-n11698"
+    ],
+    "path": "/Datacenter01/network/Folder09",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-11794",
+     "vm-11793"
+    ],
+    "moref": "group-v11780",
+    "name": "Folder10",
+    "parent": [
+     "group-v11695"
+    ],
+    "path": "/Datacenter01/vm/Folder10",
+    "tag": "f"
+   },
+   {
+    "moref": "group-v11709",
+    "name": "Folder11",
+    "parent": [
+     "group-v11695"
+    ],
+    "path": "/Datacenter01/vm/Folder11",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "dvportgroup-27466",
+     "dvportgroup-27458",
+     "dvportgroup-27449",
+     "dvportgroup-26392",
+     "dvportgroup-26207",
+     "dvportgroup-11716",
+     "dvportgroup-26221",
+     "dvportgroup-15693",
+     "dvportgroup-15726",
+     "dvportgroup-23845",
+     "dvportgroup-22373",
+     "dvportgroup-11713",
+     "dvportgroup-22038",
+     "dvportgroup-11795",
+     "dvportgroup-11782",
+     "dvs-11712"
+    ],
+    "moref": "group-n11704",
+    "name": "Folder12",
+    "parent": [
+     "group-n11698"
+    ],
+    "path": "/Datacenter01/network/Folder12",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "datastore-24439",
+     "datastore-23149",
+     "datastore-23150",
+     "group-p24402"
+    ],
+    "moref": "group-s11706",
+    "name": "Folder13",
+    "parent": [
+     "group-s11697"
+    ],
+    "path": "/Datacenter01/datastore/Folder13",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-23897",
+     "vm-23747",
+     "vm-24486",
+     "vm-23727",
+     "vm-16757",
+     "vm-16015",
+     "vm-24483",
+     "vm-22613",
+     "vm-23726",
+     "vm-15706",
+     "vm-22051"
+    ],
+    "moref": "group-v14713",
+    "name": "Folder14",
+    "parent": [
+     "group-v11695"
+    ],
+    "path": "/Datacenter01/vm/Folder14",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-27465",
+     "vm-26365",
+     "group-v11780",
+     "group-v11737",
+     "group-v15688",
+     "group-v11709",
+     "group-v14713",
+     "group-v27754",
+     "group-v14712"
+    ],
+    "moref": "group-v11695",
+    "name": "vm",
+    "parent": [
+     "datacenter-11694"
+    ],
+    "path": "/Datacenter01/vm",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "dvportgroup-11723",
+     "dvportgroup-15997",
+     "dvportgroup-15996",
+     "dvportgroup-11718",
+     "dvportgroup-11719",
+     "dvportgroup-11720",
+     "dvportgroup-11725",
+     "dvportgroup-23146",
+     "dvportgroup-11724",
+     "dvportgroup-11729",
+     "dvportgroup-15875",
+     "dvportgroup-11726",
+     "dvportgroup-11730",
+     "dvportgroup-19138",
+     "dvportgroup-11728",
+     "dvportgroup-11722",
+     "dvportgroup-11721",
+     "dvportgroup-11727",
+     "dvs-11717"
+    ],
+    "moref": "group-n11703",
+    "name": "Folder15",
+    "parent": [
+     "group-n11698"
+    ],
+    "path": "/Datacenter01/network/Folder15",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "datastore-15681"
+    ],
+    "moref": "group-s11708",
+    "name": "Folder16",
+    "parent": [
+     "group-s11697"
+    ],
+    "path": "/Datacenter01/datastore/Folder16",
+    "tag": "f"
+   },
+   {
+    "moref": "group-v27754",
+    "name": "Folder17",
+    "parent": [
+     "group-v11695"
+    ],
+    "path": "/Datacenter01/vm/Folder17",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "group-v15689",
+     "group-v15690"
+    ],
+    "moref": "group-v15688",
+    "name": "Folder18",
+    "parent": [
+     "group-v11695"
+    ],
+    "path": "/Datacenter01/vm/Folder18",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "resgroup-v27459",
+     "resgroup-v27450",
+     "resgroup-v26223",
+     "resgroup-v27467",
+     "resgroup-v26209",
+     "resgroup-v23846",
+     "resgroup-v15727",
+     "resgroup-v26393",
+     "resgroup-v22039",
+     "group-v26053"
+    ],
+    "moref": "group-v15690",
+    "name": "Folder19",
+    "parent": [
+     "group-v15688"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19",
+    "tag": "f"
+   }
+  ],
+  "h": [
+   {
+    "datastore": [
+     "datastore-23149",
+     "datastore-14746",
+     "datastore-11783",
+     "datastore-14745",
+     "datastore-23159",
+     "datastore-23150",
+     "datastore-11784",
+     "datastore-24439",
+     "datastore-15681"
+    ],
+    "moref": "host-23151",
+    "name": "HostSystem01",
+    "network": [
+     "network-16754",
+     "network-11738",
+     "dvportgroup-26221",
+     "dvportgroup-26392",
+     "dvportgroup-23146",
+     "dvportgroup-11718",
+     "dvportgroup-15997",
+     "dvportgroup-15996",
+     "dvportgroup-11722",
+     "dvportgroup-27458",
+     "dvportgroup-11727",
+     "dvportgroup-15875",
+     "dvportgroup-11728",
+     "dvportgroup-15693",
+     "dvportgroup-11724",
+     "dvportgroup-11716",
+     "dvportgroup-15726",
+     "dvportgroup-11782",
+     "dvportgroup-22373",
+     "dvportgroup-27466",
+     "dvportgroup-11713",
+     "dvportgroup-26207",
+     "dvportgroup-22038",
+     "dvportgroup-27449",
+     "dvportgroup-11719",
+     "dvportgroup-11729",
+     "dvportgroup-19138",
+     "dvportgroup-11725",
+     "dvportgroup-11726",
+     "dvportgroup-23845",
+     "dvportgroup-11795",
+     "dvportgroup-11720",
+     "dvportgroup-11723",
+     "dvportgroup-11721",
+     "dvportgroup-11730"
+    ],
+    "parent": [
+     "domain-c11699"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/HostSystem01",
+    "runtime.connectionState": "connected",
+    "runtime.inMaintenanceMode": false,
+    "runtime.powerState": "poweredOn",
+    "tag": "h",
+    "vm": [
+     "vm-15691",
+     "vm-27469",
+     "vm-27468",
+     "vm-27461",
+     "vm-26218",
+     "vm-27303",
+     "vm-26235",
+     "vm-26236",
+     "vm-26365",
+     "vm-26132",
+     "vm-26101",
+     "vm-26127",
+     "vm-26084",
+     "vm-27465",
+     "vm-26059",
+     "vm-23848",
+     "vm-23849",
+     "vm-22362",
+     "vm-22569"
+    ]
+   },
+   {
+    "datastore": [
+     "datastore-23149",
+     "datastore-14746",
+     "datastore-11783",
+     "datastore-14745",
+     "datastore-14711",
+     "datastore-23150",
+     "datastore-11784",
+     "datastore-24439",
+     "datastore-15681"
+    ],
+    "moref": "host-14701",
+    "name": "HostSystem02",
+    "network": [
+     "network-11738",
+     "dvportgroup-26221",
+     "dvportgroup-26392",
+     "dvportgroup-23146",
+     "dvportgroup-11718",
+     "dvportgroup-15997",
+     "dvportgroup-15996",
+     "dvportgroup-11722",
+     "dvportgroup-27458",
+     "dvportgroup-11727",
+     "dvportgroup-15875",
+     "dvportgroup-11728",
+     "dvportgroup-15693",
+     "dvportgroup-11724",
+     "dvportgroup-11716",
+     "dvportgroup-15726",
+     "dvportgroup-11782",
+     "dvportgroup-22373",
+     "dvportgroup-27466",
+     "dvportgroup-11713",
+     "dvportgroup-26207",
+     "dvportgroup-22038",
+     "dvportgroup-27449",
+     "dvportgroup-11719",
+     "dvportgroup-11729",
+     "dvportgroup-19138",
+     "dvportgroup-11725",
+     "dvportgroup-11726",
+     "dvportgroup-23845",
+     "dvportgroup-11795",
+     "dvportgroup-11720",
+     "dvportgroup-11723",
+     "dvportgroup-11721",
+     "dvportgroup-11730"
+    ],
+    "parent": [
+     "domain-c11699"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/HostSystem02",
+    "runtime.connectionState": "connected",
+    "runtime.inMaintenanceMode": false,
+    "runtime.powerState": "poweredOn",
+    "tag": "h",
+    "vm": [
+     "vm-27749",
+     "vm-26210",
+     "vm-26234",
+     "vm-15687",
+     "vm-23852",
+     "vm-26214",
+     "vm-23850",
+     "vm-26215",
+     "vm-26094",
+     "vm-26076",
+     "vm-27470",
+     "vm-26079",
+     "vm-22182",
+     "vm-15729",
+     "vm-11793",
+     "vm-23145",
+     "vm-24483",
+     "vm-23747",
+     "vm-22052",
+     "vm-23726"
+    ]
+   },
+   {
+    "datastore": [
+     "datastore-23149",
+     "datastore-14746",
+     "datastore-11783",
+     "datastore-14745",
+     "datastore-14727",
+     "datastore-23150",
+     "datastore-11784",
+     "datastore-24439",
+     "datastore-15681"
+    ],
+    "moref": "host-14716",
+    "name": "HostSystem03",
+    "network": [
+     "network-11738",
+     "dvportgroup-26221",
+     "dvportgroup-26392",
+     "dvportgroup-23146",
+     "dvportgroup-11718",
+     "dvportgroup-15997",
+     "dvportgroup-15996",
+     "dvportgroup-11722",
+     "dvportgroup-27458",
+     "dvportgroup-11727",
+     "dvportgroup-15875",
+     "dvportgroup-11728",
+     "dvportgroup-15693",
+     "dvportgroup-11724",
+     "dvportgroup-11716",
+     "dvportgroup-15726",
+     "dvportgroup-11782",
+     "dvportgroup-22373",
+     "dvportgroup-27466",
+     "dvportgroup-11713",
+     "dvportgroup-26207",
+     "dvportgroup-22038",
+     "dvportgroup-27449",
+     "dvportgroup-11719",
+     "dvportgroup-11729",
+     "dvportgroup-19138",
+     "dvportgroup-11725",
+     "dvportgroup-11726",
+     "dvportgroup-23845",
+     "dvportgroup-11795",
+     "dvportgroup-11720",
+     "dvportgroup-11723",
+     "dvportgroup-11721",
+     "dvportgroup-11730"
+    ],
+    "parent": [
+     "domain-c11699"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/HostSystem03",
+    "runtime.connectionState": "connected",
+    "runtime.inMaintenanceMode": false,
+    "runtime.powerState": "poweredOn",
+    "tag": "h",
+    "vm": [
+     "vm-23847",
+     "vm-15728",
+     "vm-22509",
+     "vm-23853",
+     "vm-22040",
+     "vm-22502",
+     "vm-22501",
+     "vm-27751",
+     "vm-27460",
+     "vm-27451",
+     "vm-26225",
+     "vm-27463",
+     "vm-27462",
+     "vm-26113",
+     "vm-26085",
+     "vm-26080",
+     "vm-11794",
+     "vm-26394",
+     "vm-27750",
+     "vm-16757",
+     "vm-26216",
+     "vm-23897",
+     "vm-22613"
+    ]
+   },
+   {
+    "datastore": [
+     "datastore-23149",
+     "datastore-14746",
+     "datastore-11783",
+     "datastore-14745",
+     "datastore-16755",
+     "datastore-23150",
+     "datastore-11784",
+     "datastore-24439",
+     "datastore-15681"
+    ],
+    "moref": "host-16741",
+    "name": "HostSystem04",
+    "network": [
+     "network-16754",
+     "network-11738",
+     "dvportgroup-26221",
+     "dvportgroup-26392",
+     "dvportgroup-23146",
+     "dvportgroup-11718",
+     "dvportgroup-15997",
+     "dvportgroup-15996",
+     "dvportgroup-11722",
+     "dvportgroup-27458",
+     "dvportgroup-11727",
+     "dvportgroup-15875",
+     "dvportgroup-11728",
+     "dvportgroup-15693",
+     "dvportgroup-11724",
+     "dvportgroup-11716",
+     "dvportgroup-15726",
+     "dvportgroup-11782",
+     "dvportgroup-22373",
+     "dvportgroup-27466",
+     "dvportgroup-11713",
+     "dvportgroup-26207",
+     "dvportgroup-22038",
+     "dvportgroup-27449",
+     "dvportgroup-11719",
+     "dvportgroup-11729",
+     "dvportgroup-19138",
+     "dvportgroup-11725",
+     "dvportgroup-11726",
+     "dvportgroup-23845",
+     "dvportgroup-11795",
+     "dvportgroup-11720",
+     "dvportgroup-11723",
+     "dvportgroup-11721",
+     "dvportgroup-11730"
+    ],
+    "parent": [
+     "domain-c11699"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/HostSystem04",
+    "runtime.connectionState": "connected",
+    "runtime.inMaintenanceMode": false,
+    "runtime.powerState": "poweredOn",
+    "tag": "h",
+    "vm": [
+     "vm-23724",
+     "vm-26395",
+     "vm-27453",
+     "vm-27454",
+     "vm-27455",
+     "vm-27464",
+     "vm-27452",
+     "vm-23144",
+     "vm-24486",
+     "vm-15720",
+     "vm-22051",
+     "vm-15706",
+     "vm-23727",
+     "vm-26062",
+     "vm-16015"
+    ]
+   }
+  ],
+  "pg": [
+   {
+    "_kind": "std",
+    "host": [
+     "host-16741",
+     "host-23151"
+    ],
+    "moref": "network-16754",
+    "name": "Network01",
+    "parent": [
+     "group-n11698"
+    ],
+    "path": "/Datacenter01/network/Network01",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-19138",
+    "name": "Network02",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network02",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "100,1636,2636,3336,674",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11713",
+    "name": "Network03",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network03",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-22373",
+    "name": "Network04",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network04",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "std",
+    "host": [
+     "host-16741",
+     "host-14701",
+     "host-14716",
+     "host-23151"
+    ],
+    "moref": "network-11738",
+    "name": "Network05",
+    "parent": [
+     "group-n11698"
+    ],
+    "path": "/Datacenter01/network/Network05",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "std",
+    "moref": "network-11787",
+    "name": "Network06",
+    "parent": [
+     "group-n11698"
+    ],
+    "path": "/Datacenter01/network/Network06",
+    "summary.accessible": false,
+    "tag": "pg",
+    "vm": [
+     "vm-11794",
+     "vm-11793"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "2636",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11795",
+    "name": "Network07",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network07",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11782",
+    "name": "Network08",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network08",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-11793",
+     "vm-11794"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "0-2635,2637-4094",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11718",
+    "name": "Network09",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network09",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-15693",
+    "name": "Network10",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network10",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-26365",
+     "vm-22182",
+     "vm-22052",
+     "vm-15687",
+     "vm-22569",
+     "vm-16015",
+     "vm-27465",
+     "vm-15720",
+     "vm-23144",
+     "vm-15691",
+     "vm-23724",
+     "vm-22362"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "0-4094",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11719",
+    "name": "Network11",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network11",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-11793",
+     "vm-11794"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "10",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11720",
+    "name": "Network12",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network12",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "11",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11721",
+    "name": "Network13",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network13",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "12",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11722",
+    "name": "Network14",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network14",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "13",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11723",
+    "name": "Network15",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network15",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "14",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11724",
+    "name": "Network16",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network16",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "15",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11725",
+    "name": "Network17",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network17",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "16",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11726",
+    "name": "Network18",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network18",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "17",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11727",
+    "name": "Network19",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network19",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "18",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11728",
+    "name": "Network20",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network20",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "19",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11729",
+    "name": "Network21",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network21",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "20",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11730",
+    "name": "Network22",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network22",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "2636",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-11716",
+    "name": "Network23",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network23",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-26132",
+     "vm-26127",
+     "vm-26094",
+     "vm-26113",
+     "vm-26084",
+     "vm-26085",
+     "vm-26080",
+     "vm-26079",
+     "vm-26062",
+     "vm-26059",
+     "vm-15706",
+     "vm-16757",
+     "vm-22051",
+     "vm-26076",
+     "vm-23727",
+     "vm-22613",
+     "vm-23726",
+     "vm-23747",
+     "vm-24483",
+     "vm-24486",
+     "vm-26101",
+     "vm-23897"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-23146",
+    "name": "Network24",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network24",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-23145"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "10",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-15996",
+    "name": "Network25",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network25",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "20",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-15997",
+    "name": "Network26",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network26",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11717"
+    ],
+    "_vlan": "66",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-15875",
+    "name": "Network27",
+    "parent": [
+     "group-n11703"
+    ],
+    "path": "/Datacenter01/network/Folder15/Network27",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-26221",
+    "name": "Network28",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network28",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-27751",
+     "vm-26236",
+     "vm-26234",
+     "vm-26235",
+     "vm-26225"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-22038",
+    "name": "Network29",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network29",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-23852",
+     "vm-22502",
+     "vm-23853",
+     "vm-22501",
+     "vm-22509",
+     "vm-22040"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-15726",
+    "name": "Network30",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network30",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-15728",
+     "vm-15729"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-26392",
+    "name": "Network31",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network31",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-27749",
+     "vm-27303",
+     "vm-26395",
+     "vm-26394"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-27466",
+    "name": "Network32",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network32",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-27750",
+     "vm-27470",
+     "vm-27469",
+     "vm-27468"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-27449",
+    "name": "Network33",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network33",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-27455",
+     "vm-27454",
+     "vm-27453",
+     "vm-27452",
+     "vm-27451"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-27458",
+    "name": "Network34",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network34",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-27464",
+     "vm-27462",
+     "vm-27463",
+     "vm-27461",
+     "vm-27460"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-26207",
+    "name": "Network35",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network35",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-26218",
+     "vm-26216",
+     "vm-26215",
+     "vm-26214",
+     "vm-26210"
+    ]
+   },
+   {
+    "_kind": "dvpg",
+    "_switch_ref": [
+     "dvs-11712"
+    ],
+    "_vlan": "0",
+    "host": [
+     "host-14716",
+     "host-23151",
+     "host-14701",
+     "host-16741"
+    ],
+    "moref": "dvportgroup-23845",
+    "name": "Network36",
+    "parent": [
+     "group-n11704"
+    ],
+    "path": "/Datacenter01/network/Folder12/Network36",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-23850",
+     "vm-23849",
+     "vm-23848",
+     "vm-23847"
+    ]
+   }
+  ],
+  "pod": [
+   {
+    "childEntity": [
+     "datastore-11784",
+     "datastore-11783",
+     "datastore-14746",
+     "datastore-14745"
+    ],
+    "moref": "group-p24402",
+    "name": "StoragePod01",
+    "parent": [
+     "group-s11706"
+    ],
+    "path": "/Datacenter01/datastore/Folder13/StoragePod01",
+    "summary.capacity": 12884901888000,
+    "summary.freeSpace": 12734225657856,
+    "tag": "pod"
+   }
+  ],
+  "rp": [
+   {
+    "moref": "resgroup-11711",
+    "name": "ResourcePool01",
+    "parent": [
+     "resgroup-11700"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool02/ResourcePool01",
+    "tag": "rp"
+   },
+   {
+    "moref": "resgroup-11700",
+    "name": "ResourcePool02",
+    "parent": [
+     "domain-c11699"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool02",
+    "resourcePool": [
+     "resgroup-v23846",
+     "resgroup-24387",
+     "resgroup-v15727",
+     "resgroup-11711",
+     "resgroup-v22039",
+     "resgroup-v26209",
+     "resgroup-v26393",
+     "resgroup-v27450",
+     "resgroup-v26223",
+     "resgroup-v27459",
+     "resgroup-v27467"
+    ],
+    "tag": "rp",
+    "vm": [
+     "vm-11794",
+     "vm-22182",
+     "vm-26365",
+     "vm-22052",
+     "vm-22569",
+     "vm-15687",
+     "vm-11793",
+     "vm-27465",
+     "vm-23144",
+     "vm-15720",
+     "vm-23724",
+     "vm-15691",
+     "vm-23145",
+     "vm-22362"
+    ]
+   },
+   {
+    "moref": "resgroup-24387",
+    "name": "ResourcePool03",
+    "parent": [
+     "resgroup-11700"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool02/ResourcePool03",
+    "tag": "rp"
+   }
+  ],
+  "tpl": [
+   {
+    "config.guestFullName": "VMware ESXi 6.5 or later",
+    "config.hardware.memoryMB": 8192,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-26062",
+    "name": "london-Template01",
+    "parent": [
+     "group-v26053"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02/london-Template01",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 8192,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-26076",
+    "name": "paris-Template02",
+    "parent": [
+     "group-v26053"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02/paris-Template02",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 8192,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-26080",
+    "name": "tokyo-Template03",
+    "parent": [
+     "group-v26053"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02/tokyo-Template03",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 8192,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-26079",
+    "name": "madrid-Template04",
+    "parent": [
+     "group-v26053"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02/madrid-Template04",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 8192,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-26101",
+    "name": "oslo-Template05",
+    "parent": [
+     "group-v26053"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02/oslo-Template05",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": true,
+    "moref": "vm-26059",
+    "name": "lisbon-Template06",
+    "parent": [
+     "group-v26053"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02/lisbon-Template06",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-26084",
+    "name": "vienna-Template07",
+    "parent": [
+     "group-v26053"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02/vienna-Template07",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-26085",
+    "name": "dublin-Template08",
+    "parent": [
+     "group-v26053"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02/dublin-Template08",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "VMware Photon OS (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": true,
+    "moref": "vm-26094",
+    "name": "porto-Template09",
+    "parent": [
+     "group-v26053"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02/porto-Template09",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "VMware Photon OS (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": true,
+    "moref": "vm-26113",
+    "name": "prague-Template10",
+    "parent": [
+     "group-v26053"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02/prague-Template10",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-22051",
+    "name": "athens-Template11",
+    "parent": [
+     "group-v14713"
+    ],
+    "path": "/Datacenter01/vm/Folder14/athens-Template11",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-15706",
+    "name": "helsinki-Template12",
+    "parent": [
+     "group-v14713"
+    ],
+    "path": "/Datacenter01/vm/Folder14/helsinki-Template12",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-16015",
+    "name": "london-Template13",
+    "parent": [
+     "group-v14713"
+    ],
+    "path": "/Datacenter01/vm/Folder14/london-Template13",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-16757",
+    "name": "paris-Template14",
+    "parent": [
+     "group-v14713"
+    ],
+    "path": "/Datacenter01/vm/Folder14/paris-Template14",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-22613",
+    "name": "tokyo-Template15",
+    "parent": [
+     "group-v14713"
+    ],
+    "path": "/Datacenter01/vm/Folder14/tokyo-Template15",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-23747",
+    "name": "madrid-Template16",
+    "parent": [
+     "group-v14713"
+    ],
+    "path": "/Datacenter01/vm/Folder14/madrid-Template16",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-23897",
+    "name": "oslo-Template17",
+    "parent": [
+     "group-v14713"
+    ],
+    "path": "/Datacenter01/vm/Folder14/oslo-Template17",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-24486",
+    "name": "lisbon-Template18",
+    "parent": [
+     "group-v14713"
+    ],
+    "path": "/Datacenter01/vm/Folder14/lisbon-Template18",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-26132",
+    "name": "vienna-Template19",
+    "parent": [
+     "group-v26053"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02/vienna-Template19",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-23726",
+    "name": "dublin-Template20",
+    "parent": [
+     "group-v14713"
+    ],
+    "path": "/Datacenter01/vm/Folder14/dublin-Template20",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-23727",
+    "name": "porto-Template21",
+    "parent": [
+     "group-v14713"
+    ],
+    "path": "/Datacenter01/vm/Folder14/porto-Template21",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-24483",
+    "name": "prague-Template22",
+    "parent": [
+     "group-v14713"
+    ],
+    "path": "/Datacenter01/vm/Folder14/prague-Template22",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-26127",
+    "name": "athens-Template23",
+    "parent": [
+     "group-v26053"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder19/Folder02/athens-Template23",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   }
+  ],
+  "va": [
+   {
+    "moref": "resgroup-v26223",
+    "name": "VirtualApp01",
+    "parent": [
+     "resgroup-11700"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool02/VirtualApp01",
+    "tag": "va",
+    "vm": [
+     "vm-27751",
+     "vm-26236",
+     "vm-26235",
+     "vm-26234",
+     "vm-26225"
+    ]
+   },
+   {
+    "moref": "resgroup-v22039",
+    "name": "VirtualApp02",
+    "parent": [
+     "resgroup-11700"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool02/VirtualApp02",
+    "tag": "va",
+    "vm": [
+     "vm-23853",
+     "vm-23852",
+     "vm-22040",
+     "vm-22509",
+     "vm-22502",
+     "vm-22501"
+    ]
+   },
+   {
+    "moref": "resgroup-v15727",
+    "name": "VirtualApp03",
+    "parent": [
+     "resgroup-11700"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool02/VirtualApp03",
+    "tag": "va",
+    "vm": [
+     "vm-15729",
+     "vm-15728"
+    ]
+   },
+   {
+    "moref": "resgroup-v26393",
+    "name": "VirtualApp04",
+    "parent": [
+     "resgroup-11700"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool02/VirtualApp04",
+    "tag": "va",
+    "vm": [
+     "vm-27749",
+     "vm-27303",
+     "vm-26395",
+     "vm-26394"
+    ]
+   },
+   {
+    "moref": "resgroup-v27467",
+    "name": "VirtualApp05",
+    "parent": [
+     "resgroup-11700"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool02/VirtualApp05",
+    "tag": "va",
+    "vm": [
+     "vm-27750",
+     "vm-27470",
+     "vm-27469",
+     "vm-27468"
+    ]
+   },
+   {
+    "moref": "resgroup-v27450",
+    "name": "VirtualApp06",
+    "parent": [
+     "resgroup-11700"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool02/VirtualApp06",
+    "tag": "va",
+    "vm": [
+     "vm-27455",
+     "vm-27453",
+     "vm-27454",
+     "vm-27452",
+     "vm-27451"
+    ]
+   },
+   {
+    "moref": "resgroup-v27459",
+    "name": "VirtualApp07",
+    "parent": [
+     "resgroup-11700"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool02/VirtualApp07",
+    "tag": "va",
+    "vm": [
+     "vm-27464",
+     "vm-27463",
+     "vm-27462",
+     "vm-27461",
+     "vm-27460"
+    ]
+   },
+   {
+    "moref": "resgroup-v26209",
+    "name": "VirtualApp08",
+    "parent": [
+     "resgroup-11700"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool02/VirtualApp08",
+    "tag": "va",
+    "vm": [
+     "vm-26215",
+     "vm-26216",
+     "vm-26214",
+     "vm-26218",
+     "vm-26210"
+    ]
+   },
+   {
+    "moref": "resgroup-v23846",
+    "name": "VirtualApp09",
+    "parent": [
+     "resgroup-11700"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool02/VirtualApp09",
+    "tag": "va",
+    "vm": [
+     "vm-23850",
+     "vm-23849",
+     "vm-23848",
+     "vm-23847"
+    ]
+   }
+  ],
+  "vm": [
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "london-VirtualMachine01",
+    "guest.ipAddress": "10.20.1.11",
+    "moref": "vm-27750",
+    "name": "london-VirtualMachine01",
+    "path": "/london-VirtualMachine01",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 1,
+    "config.template": false,
+    "guest.hostName": "paris-VirtualMachine02",
+    "moref": "vm-22052",
+    "name": "paris-VirtualMachine02",
+    "parent": [
+     "group-v15689"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder07/paris-VirtualMachine02",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Ubuntu Linux (64-bit)",
+    "config.hardware.memoryMB": 8192,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "tokyo-VirtualMachine03",
+    "guest.ipAddress": "10.20.2.12",
+    "moref": "vm-11793",
+    "name": "tokyo-VirtualMachine03",
+    "parent": [
+     "group-v11780"
+    ],
+    "path": "/Datacenter01/vm/Folder10/tokyo-VirtualMachine03",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Ubuntu Linux (64-bit)",
+    "config.hardware.memoryMB": 8192,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "madrid-VirtualMachine04",
+    "guest.ipAddress": "10.20.3.13",
+    "moref": "vm-11794",
+    "name": "madrid-VirtualMachine04",
+    "parent": [
+     "group-v11780"
+    ],
+    "path": "/Datacenter01/vm/Folder10/madrid-VirtualMachine04",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 6.5 or later",
+    "config.hardware.memoryMB": 49152,
+    "config.hardware.numCPU": 6,
+    "config.template": false,
+    "guest.hostName": "oslo-VirtualMachine05",
+    "guest.ipAddress": "10.20.4.14",
+    "moref": "vm-26235",
+    "name": "oslo-VirtualMachine05",
+    "path": "/oslo-VirtualMachine05",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 8192,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "lisbon-VirtualMachine06",
+    "guest.ipAddress": "10.20.5.15",
+    "moref": "vm-22501",
+    "name": "lisbon-VirtualMachine06",
+    "path": "/lisbon-VirtualMachine06",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 6.5 or later",
+    "config.hardware.memoryMB": 24576,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "vienna-VirtualMachine07",
+    "guest.ipAddress": "10.20.6.16",
+    "moref": "vm-15729",
+    "name": "vienna-VirtualMachine07",
+    "path": "/vienna-VirtualMachine07",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 6.5 or later",
+    "config.hardware.memoryMB": 49152,
+    "config.hardware.numCPU": 6,
+    "config.template": false,
+    "guest.hostName": "dublin-VirtualMachine08",
+    "guest.ipAddress": "10.20.7.17",
+    "moref": "vm-27470",
+    "name": "dublin-VirtualMachine08",
+    "path": "/dublin-VirtualMachine08",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 131072,
+    "config.hardware.numCPU": 16,
+    "config.template": false,
+    "guest.hostName": "porto-VirtualMachine09",
+    "guest.ipAddress": "10.20.8.18",
+    "moref": "vm-27454",
+    "name": "porto-VirtualMachine09",
+    "path": "/porto-VirtualMachine09",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 131072,
+    "config.hardware.numCPU": 16,
+    "config.template": false,
+    "guest.hostName": "prague-VirtualMachine10",
+    "guest.ipAddress": "10.20.8.18",
+    "moref": "vm-27463",
+    "name": "prague-VirtualMachine10",
+    "path": "/prague-VirtualMachine10",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 131072,
+    "config.hardware.numCPU": 16,
+    "config.template": false,
+    "guest.hostName": "athens-VirtualMachine11",
+    "guest.ipAddress": "10.20.8.18",
+    "moref": "vm-26214",
+    "name": "athens-VirtualMachine11",
+    "path": "/athens-VirtualMachine11",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 6.5 or later",
+    "config.hardware.memoryMB": 49152,
+    "config.hardware.numCPU": 6,
+    "config.template": false,
+    "guest.hostName": "helsinki-VirtualMachine12",
+    "guest.ipAddress": "10.20.9.19",
+    "moref": "vm-26236",
+    "name": "helsinki-VirtualMachine12",
+    "path": "/helsinki-VirtualMachine12",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 8192,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "london-VirtualMachine13",
+    "guest.ipAddress": "10.20.10.20",
+    "moref": "vm-22502",
+    "name": "london-VirtualMachine13",
+    "path": "/london-VirtualMachine13",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 6.5 or later",
+    "config.hardware.memoryMB": 49152,
+    "config.hardware.numCPU": 6,
+    "config.template": false,
+    "guest.hostName": "paris-VirtualMachine14",
+    "guest.ipAddress": "10.20.11.21",
+    "moref": "vm-27469",
+    "name": "paris-VirtualMachine14",
+    "path": "/paris-VirtualMachine14",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 131072,
+    "config.hardware.numCPU": 16,
+    "config.template": false,
+    "guest.hostName": "tokyo-VirtualMachine15",
+    "guest.ipAddress": "10.20.12.22",
+    "moref": "vm-27453",
+    "name": "tokyo-VirtualMachine15",
+    "path": "/tokyo-VirtualMachine15",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 131072,
+    "config.hardware.numCPU": 16,
+    "config.template": false,
+    "guest.hostName": "madrid-VirtualMachine16",
+    "guest.ipAddress": "10.20.12.22",
+    "moref": "vm-27461",
+    "name": "madrid-VirtualMachine16",
+    "path": "/madrid-VirtualMachine16",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 131072,
+    "config.hardware.numCPU": 16,
+    "config.template": false,
+    "guest.hostName": "oslo-VirtualMachine17",
+    "guest.ipAddress": "10.20.12.22",
+    "moref": "vm-26215",
+    "name": "oslo-VirtualMachine17",
+    "path": "/oslo-VirtualMachine17",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 6.5 or later",
+    "config.hardware.memoryMB": 49152,
+    "config.hardware.numCPU": 6,
+    "config.template": false,
+    "guest.hostName": "lisbon-VirtualMachine18",
+    "guest.ipAddress": "10.20.13.23",
+    "moref": "vm-26234",
+    "name": "lisbon-VirtualMachine18",
+    "path": "/lisbon-VirtualMachine18",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 8192,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "vienna-VirtualMachine19",
+    "guest.ipAddress": "10.20.14.24",
+    "moref": "vm-22509",
+    "name": "vienna-VirtualMachine19",
+    "path": "/vienna-VirtualMachine19",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 131072,
+    "config.hardware.numCPU": 16,
+    "config.template": false,
+    "guest.hostName": "dublin-VirtualMachine20",
+    "guest.ipAddress": "10.20.15.25",
+    "moref": "vm-27452",
+    "name": "dublin-VirtualMachine20",
+    "path": "/dublin-VirtualMachine20",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 131072,
+    "config.hardware.numCPU": 16,
+    "config.template": false,
+    "guest.hostName": "porto-VirtualMachine21",
+    "guest.ipAddress": "10.20.15.25",
+    "moref": "vm-27462",
+    "name": "porto-VirtualMachine21",
+    "path": "/porto-VirtualMachine21",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware ESXi 8.0 or later",
+    "config.hardware.memoryMB": 131072,
+    "config.hardware.numCPU": 16,
+    "config.template": false,
+    "guest.hostName": "prague-VirtualMachine22",
+    "guest.ipAddress": "10.20.15.25",
+    "moref": "vm-26216",
+    "name": "prague-VirtualMachine22",
+    "path": "/prague-VirtualMachine22",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "athens-VirtualMachine23",
+    "guest.ipAddress": "10.20.16.26",
+    "moref": "vm-27303",
+    "name": "athens-VirtualMachine23",
+    "path": "/athens-VirtualMachine23",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "helsinki-VirtualMachine24",
+    "guest.ipAddress": "10.20.17.27",
+    "moref": "vm-27749",
+    "name": "helsinki-VirtualMachine24",
+    "path": "/helsinki-VirtualMachine24",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "london-VirtualMachine25",
+    "guest.ipAddress": "10.20.18.28",
+    "moref": "vm-22182",
+    "name": "london-VirtualMachine25",
+    "parent": [
+     "group-v15689"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder07/london-VirtualMachine25",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 49152,
+    "config.hardware.numCPU": 6,
+    "config.template": false,
+    "guest.hostName": "paris-VirtualMachine26",
+    "guest.ipAddress": "10.20.19.29",
+    "moref": "vm-23848",
+    "name": "paris-VirtualMachine26",
+    "path": "/paris-VirtualMachine26",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 49152,
+    "config.hardware.numCPU": 6,
+    "config.template": false,
+    "guest.hostName": "tokyo-VirtualMachine27",
+    "guest.ipAddress": "10.20.20.30",
+    "moref": "vm-23850",
+    "name": "tokyo-VirtualMachine27",
+    "path": "/tokyo-VirtualMachine27",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 49152,
+    "config.hardware.numCPU": 6,
+    "config.template": false,
+    "guest.hostName": "madrid-VirtualMachine28",
+    "guest.ipAddress": "10.20.21.31",
+    "moref": "vm-23849",
+    "name": "madrid-VirtualMachine28",
+    "path": "/madrid-VirtualMachine28",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Ubuntu Linux (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "oslo-VirtualMachine29",
+    "guest.ipAddress": "10.20.22.32",
+    "moref": "vm-22569",
+    "name": "oslo-VirtualMachine29",
+    "parent": [
+     "group-v15692"
+    ],
+    "path": "/Datacenter01/vm/Folder05/Folder08/oslo-VirtualMachine29",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "lisbon-VirtualMachine30",
+    "guest.ipAddress": "10.20.23.33",
+    "moref": "vm-27751",
+    "name": "lisbon-VirtualMachine30",
+    "path": "/lisbon-VirtualMachine30",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware Photon OS (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "vienna-VirtualMachine31",
+    "guest.ipAddress": "10.20.24.34",
+    "moref": "vm-27455",
+    "name": "vienna-VirtualMachine31",
+    "path": "/vienna-VirtualMachine31",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware Photon OS (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "dublin-VirtualMachine32",
+    "guest.ipAddress": "10.20.25.35",
+    "moref": "vm-27464",
+    "name": "dublin-VirtualMachine32",
+    "path": "/dublin-VirtualMachine32",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware Photon OS (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "porto-VirtualMachine33",
+    "guest.ipAddress": "10.20.26.36",
+    "moref": "vm-26218",
+    "name": "porto-VirtualMachine33",
+    "path": "/porto-VirtualMachine33",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Microsoft Windows Server 2016 (64-bit)",
+    "config.hardware.memoryMB": 49152,
+    "config.hardware.numCPU": 6,
+    "config.template": false,
+    "guest.hostName": "prague-VirtualMachine34",
+    "guest.ipAddress": "10.20.27.37",
+    "moref": "vm-22362",
+    "name": "prague-VirtualMachine34",
+    "parent": [
+     "group-v14712"
+    ],
+    "path": "/Datacenter01/vm/Folder05/prague-VirtualMachine34",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "athens-VirtualMachine35",
+    "moref": "vm-23145",
+    "name": "athens-VirtualMachine35",
+    "parent": [
+     "group-v14712"
+    ],
+    "path": "/Datacenter01/vm/Folder05/athens-VirtualMachine35",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "helsinki-VirtualMachine36",
+    "guest.ipAddress": "10.20.28.38",
+    "moref": "vm-15687",
+    "name": "helsinki-VirtualMachine36",
+    "parent": [
+     "group-v14712"
+    ],
+    "path": "/Datacenter01/vm/Folder05/helsinki-VirtualMachine36",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "london-VirtualMachine37",
+    "guest.ipAddress": "10.20.29.39",
+    "moref": "vm-27465",
+    "name": "london-VirtualMachine37",
+    "parent": [
+     "group-v11695"
+    ],
+    "path": "/Datacenter01/vm/london-VirtualMachine37",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 6144,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "moref": "vm-23144",
+    "name": "paris-VirtualMachine38",
+    "parent": [
+     "group-v14712"
+    ],
+    "path": "/Datacenter01/vm/Folder05/paris-VirtualMachine38",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "tokyo-VirtualMachine39",
+    "guest.ipAddress": "10.20.30.40",
+    "moref": "vm-22040",
+    "name": "tokyo-VirtualMachine39",
+    "path": "/tokyo-VirtualMachine39",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "madrid-VirtualMachine40",
+    "guest.ipAddress": "10.20.31.41",
+    "moref": "vm-15728",
+    "name": "madrid-VirtualMachine40",
+    "path": "/madrid-VirtualMachine40",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "oslo-VirtualMachine41",
+    "guest.ipAddress": "10.20.32.42",
+    "moref": "vm-23847",
+    "name": "oslo-VirtualMachine41",
+    "path": "/oslo-VirtualMachine41",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "lisbon-VirtualMachine42",
+    "guest.ipAddress": "10.20.33.43",
+    "moref": "vm-23852",
+    "name": "lisbon-VirtualMachine42",
+    "path": "/lisbon-VirtualMachine42",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "vienna-VirtualMachine43",
+    "guest.ipAddress": "10.20.34.44",
+    "moref": "vm-23853",
+    "name": "vienna-VirtualMachine43",
+    "path": "/vienna-VirtualMachine43",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 49152,
+    "config.hardware.numCPU": 6,
+    "config.template": false,
+    "guest.hostName": "dublin-VirtualMachine44",
+    "guest.ipAddress": "10.20.35.45",
+    "moref": "vm-23724",
+    "name": "dublin-VirtualMachine44",
+    "parent": [
+     "group-v15686"
+    ],
+    "path": "/Datacenter01/vm/Folder05/Folder03/dublin-VirtualMachine44",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "porto-VirtualMachine45",
+    "guest.ipAddress": "10.20.36.46",
+    "moref": "vm-26225",
+    "name": "porto-VirtualMachine45",
+    "path": "/porto-VirtualMachine45",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "prague-VirtualMachine46",
+    "guest.ipAddress": "10.20.37.47",
+    "moref": "vm-26394",
+    "name": "prague-VirtualMachine46",
+    "path": "/prague-VirtualMachine46",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "athens-VirtualMachine47",
+    "guest.ipAddress": "10.20.38.48",
+    "moref": "vm-27468",
+    "name": "athens-VirtualMachine47",
+    "path": "/athens-VirtualMachine47",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "helsinki-VirtualMachine48",
+    "guest.ipAddress": "10.20.39.49",
+    "moref": "vm-27451",
+    "name": "helsinki-VirtualMachine48",
+    "path": "/helsinki-VirtualMachine48",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "london-VirtualMachine49",
+    "guest.ipAddress": "10.20.40.50",
+    "moref": "vm-27460",
+    "name": "london-VirtualMachine49",
+    "path": "/london-VirtualMachine49",
+    "runtime.host": [
+     "host-14716"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "paris-VirtualMachine50",
+    "guest.ipAddress": "10.20.41.51",
+    "moref": "vm-26210",
+    "name": "paris-VirtualMachine50",
+    "path": "/paris-VirtualMachine50",
+    "runtime.host": [
+     "host-14701"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "tokyo-VirtualMachine51",
+    "guest.ipAddress": "10.20.42.52",
+    "moref": "vm-26365",
+    "name": "tokyo-VirtualMachine51",
+    "parent": [
+     "group-v11695"
+    ],
+    "path": "/Datacenter01/vm/tokyo-VirtualMachine51",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 49152,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "madrid-VirtualMachine52",
+    "guest.ipAddress": "10.20.43.53",
+    "moref": "vm-15720",
+    "name": "madrid-VirtualMachine52",
+    "parent": [
+     "group-v15689"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder07/madrid-VirtualMachine52",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "oslo-VirtualMachine53",
+    "guest.ipAddress": "10.20.44.54",
+    "moref": "vm-15691",
+    "name": "oslo-VirtualMachine53",
+    "parent": [
+     "group-v15689"
+    ],
+    "path": "/Datacenter01/vm/Folder18/Folder07/oslo-VirtualMachine53",
+    "runtime.host": [
+     "host-23151"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other (32-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "lisbon-VirtualMachine54",
+    "guest.ipAddress": "10.20.45.55",
+    "moref": "vm-26395",
+    "name": "lisbon-VirtualMachine54",
+    "path": "/lisbon-VirtualMachine54",
+    "runtime.host": [
+     "host-16741"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   }
+  ]
+ }
+}

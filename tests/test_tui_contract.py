@@ -2566,22 +2566,45 @@ def test_the_picker_filter_takes_a_type_prefix():
     assert "nothing matches" in hint, "said out loud rather than as an empty pane"
 
 
-def test_a_screen_must_not_shadow_textual_dom_methods():
-    """`self.query = ""` on a Screen shadows Screen.query — the DOM lookup — and the screen
-    then fails at push time with a TypeError from inside Textual, nowhere near the cause."""
+def test_no_widget_may_shadow_a_textual_dom_attribute():
+    """Twice now: `self.query = ""` on a Screen shadowed the DOM lookup and blew up at push
+    time; `self.display = [...]` on a widget shadowed Textual's own visibility property and
+    failed to render with a CSS error. Both times the traceback pointed inside Textual.
+
+    So this checks every Screen *and* every Widget, and everything the base classes define —
+    properties and reactives as well as methods, which is why the first version missed
+    `display`.
+    """
     from textual.screen import Screen
+    from textual.widget import Widget
 
     from zcli_vsphere.tui import app as app_module
     from zcli_vsphere.tui import detail, envs, panes, services, settings, templates
 
-    # Only methods. Reactives like `title` and `sub_title` are meant to be assigned; the
-    # bug is replacing something callable — `query` — with a string.
-    reserved = {name for name in dir(Screen)
-                if not name.startswith("_") and callable(getattr(Screen, name, None))}
-    for module in (detail, app_module, envs, panes, services, settings, templates):
+    def reserved_on(base) -> set[str]:
+        out = set()
+        for name in dir(base):
+            if name.startswith("_"):
+                continue
+            attr = getattr(base, name, None)
+            if callable(attr) or isinstance(attr, property) or hasattr(attr, "__get__"):
+                out.add(name)
+        return out
+
+    # Names a screen or widget is meant to set are not shadowing: Textual's own __init__
+    # takes them, and its reactives exist to be assigned.
+    allowed = {"name", "id", "classes", "title", "sub_title", "loading", "disabled",
+               "tooltip", "expand", "shrink", "markup", "can_focus", "border_title",
+               "border_subtitle", "auto_refresh", "styles"}
+    reserved = (reserved_on(Screen) | reserved_on(Widget)) - allowed
+
+    from zcli_vsphere.tui import deploy, widgets
+
+    for module in (detail, app_module, envs, panes, services, settings, templates,
+                   deploy, widgets):
         for name in dir(module):
             obj = getattr(module, name)
-            if not isinstance(obj, type) or not issubclass(obj, Screen):
+            if not isinstance(obj, type) or not issubclass(obj, (Screen, Widget)):
                 continue
             init = obj.__dict__.get("__init__")
             if init is None:
@@ -2598,7 +2621,7 @@ def test_a_screen_must_not_shadow_textual_dom_methods():
                 and target.value.id == "self"
             }
             clash = assigned & reserved
-            assert not clash, f"{obj.__name__} shadows Screen.{sorted(clash)}"
+            assert not clash, f"{obj.__name__} shadows Textual's {sorted(clash)}"
 
 
 def test_a_debounced_rebuild_cannot_outlive_its_screen():
@@ -3179,3 +3202,49 @@ def test_choosing_compute_re_offers_the_dependent_fields():
     assert before, "everything is offered until compute is chosen"
     assert after, "and something is still offered afterwards"
     assert set(after) <= set(before), "the list narrows, it never grows"
+
+
+def test_the_template_folder_is_offered_rather_than_assumed():
+    """Sync used the configured template folder silently — usually one that does not exist
+    yet. It is the right default and it should still be visible and changeable, marked so
+    nobody has to work out that it is about to be created."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.deploy import PlacementForm
+    from zcli_vsphere.tui.widgets import Choice
+
+    wanted = "/zpod-dc01/vm/zcli-templates"
+
+    async def check():
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        async with app.run_test(size=(110, 34)) as pilot:
+            await pilot.pause()
+            app.push_screen(PlacementForm(session, "sync → demo", "", default_folder=wanted))
+            for _ in range(8):
+                await pilot.pause()
+            folder = next(c for c in app.screen.query(Choice) if c.label == "folder")
+            return folder.value, folder.options, folder.labels
+
+    value, options, labels = asyncio.run(check())
+    assert value == wanted, "preselected"
+    assert options[0] == wanted, "and offered first"
+    assert "(created)" in labels[0], "and says it does not exist yet"
+    assert len(options) > 1, "without losing the folders that do"
+
+
+def test_a_folder_field_shows_the_name_not_the_path():
+    """The path is what a clone needs; the name is what an operator recognises. A form full
+    of /dc/vm/Infrastructure/Templates is a form of plumbing."""
+    from zcli_vsphere.tui.deploy import folder_labels
+
+    paths = ["", "/dc/vm/Infrastructure", "/dc/vm/Workloads"]
+    assert folder_labels(paths) == ["", "Infrastructure", "Workloads"]
+
+    # Two folders can share a name in different branches, and then the name alone is a coin
+    # toss — so just enough of the path is kept to tell them apart, and no more.
+    ambiguous = ["/dc/vm/a/Templates", "/dc/vm/b/Templates"]
+    assert folder_labels(ambiguous) == ["a/Templates", "b/Templates"]

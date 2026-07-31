@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 129 problems the build actually hit — including one where my own safety guard
+      records the 132 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (129)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (132)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -2309,6 +2309,54 @@
           <dt>Why this way</dt><dd class="why">The arrow-key cycling went at the same time. It was fine at three options, useless at twelve, and it made the arrows mean something different in this form than everywhere else in the app. Enter opens a list and that is the only way a value changes — one gesture, and the field says <em>N to choose from</em> so it is obvious there is one.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-131">
+        <header>
+          <span class="num">131</span>
+          <div>
+            <h3>The template folder was assumed, and shown as plumbing</h3>
+            <p class="area">Templates &middot; <span class="tag t-ux">ux</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Sync put templates in the configured folder without asking, and that folder usually does not exist yet. Where a folder <em>was</em> shown, it was the full inventory path.</dd>
+          <dt>Cause</dt><dd>The folder came from <code>template_folder_for()</code> and never reached the form. And the field displayed what it means rather than what it is: a clone is placed by path, so the path was on screen.</dd>
+          <dt>Fix</dt><dd>The configured folder is offered first, preselected, and marked <code>(created)</code> so nobody has to work out that it is about to be made — without losing the folders that already exist. The field shows the folder <em>name</em> and keeps the path as its value; where two folders share a name in different branches, just enough of the path is shown to tell them apart.</dd>
+          <dt>Why this way</dt><dd class="why">A default that cannot be seen or changed is a decision made on the operator's behalf. A default that is visible, preselected and labelled is the same decision, offered.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-132">
+        <header>
+          <span class="num">132</span>
+          <div>
+            <h3>Fixtures captured from real vCenters, anonymised</h3>
+            <p class="area">Testing &middot; <span class="tag t-testing">testing</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Every test ran against a hand-written fixture, which only ever contains what somebody thought to put in it: one cluster, one datastore, tidy folders. The bugs were in the shapes nobody invented.</dd>
+          <dt>Cause</dt><dd>Realistic topologies cannot be written convincingly by hand. A cluster whose hosts reach nine of twelve datastores, thirty-six portgroups across two switches, nine vApps, folders three deep, and forty VMs whose parent folder the account is not permitted to see — that last one is why a provider vCenter looked half-empty in the explorer months ago.</dd>
+          <dt>Fix</dt><dd><code>tools/capture.py</code> reads an environment and writes its structure as JSON, anonymised: names become <code>HostSystem01</code>, <code>VirtualApp03</code>, VMs get a city prefix, and paths are rebuilt from the parent chain rather than by matching strings. Four environments captured; the three nested lab ones keep their own names by permission, the provider vCenter keeps nothing. A test asserts that.</dd>
+          <dt>Why this way</dt><dd class="why">Only vSphere's four inventory root folders survive renaming — <code>vm</code>, <code>host</code>, <code>network</code>, <code>datastore</code> — because <code>folder_root()</code> reads the second path component and renaming them silently breaks every lens. The reachability test that motivated the placement work now runs against the environment where it is actually true: twelve datastores, and a host that sees nine.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-133">
+        <header>
+          <span class="num">133</span>
+          <div>
+            <h3>Shadowing Textual, again</h3>
+            <p class="area">Correctness &middot; <span class="tag t-correctness">correctness</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>A form field failed to render with <em>invalid value for display (received None, expected 'block' or 'none')</em> — a CSS error, from inside Textual, for a list of folder names.</dd>
+          <dt>Cause</dt><dd><code>self.display = [...]</code> on a widget. <code>display</code> is Textual's own visibility property. The same mistake as <code>self.query</code> on a screen two days earlier, and the guard written for that one did not catch it: it checked screens rather than widgets, and only callables rather than properties.</dd>
+          <dt>Fix</dt><dd>Renamed to <code>labels</code>, and the guard widened to every Screen <em>and</em> Widget in the package, over everything the base classes define — properties and reactives included — with an explicit allow-list of the names Textual means to be assigned.</dd>
+          <dt>Why this way</dt><dd class="why">Written down because the first guard felt sufficient when it was written. A rule that only covers the instance that prompted it is a rule that will be relearned; the widened version was tested by reintroducing the bug and watching it fail.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -2320,7 +2368,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">315</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">341</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>
@@ -6212,7 +6260,7 @@
 </text><text class="s19-terminal-r8" x="0" y="215.2" textLength="12.2" clip-path="url(#s19-terminal-line-8)">│</text><text class="s19-terminal-r4" x="61" y="215.2" textLength="48.8" clip-path="url(#s19-terminal-line-8)">▾&#160;&#160;&#160;</text><text class="s19-terminal-r5" x="109.8" y="215.2" textLength="36.6" clip-path="url(#s19-terminal-line-8)">&#160;&#160;</text><text class="s19-terminal-r12" x="146.4" y="215.2" textLength="12.2" clip-path="url(#s19-terminal-line-8)">│</text><text class="s19-terminal-r14" x="170.8" y="215.2" textLength="122" clip-path="url(#s19-terminal-line-8)">&#160;PLACEMENT</text><text class="s19-terminal-r12" x="1183.4" y="215.2" textLength="12.2" clip-path="url(#s19-terminal-line-8)">│</text><text class="s19-terminal-r9" x="1329.8" y="215.2" textLength="12.2" clip-path="url(#s19-terminal-line-8)">│</text><text class="s19-terminal-r7" x="1342" y="215.2" textLength="12.2" clip-path="url(#s19-terminal-line-8)">
 </text><text class="s19-terminal-r8" x="0" y="239.6" textLength="12.2" clip-path="url(#s19-terminal-line-9)">│</text><text class="s19-terminal-r4" x="85.4" y="239.6" textLength="48.8" clip-path="url(#s19-terminal-line-9)">▸&#160;&#160;&#160;</text><text class="s19-terminal-r5" x="134.2" y="239.6" textLength="12.2" clip-path="url(#s19-terminal-line-9)"></text><text class="s19-terminal-r12" x="146.4" y="239.6" textLength="12.2" clip-path="url(#s19-terminal-line-9)">│</text><text class="s19-terminal-r17" x="183" y="239.6" textLength="195.2" clip-path="url(#s19-terminal-line-9)">compute&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r6" x="378.2" y="239.6" textLength="439.2" clip-path="url(#s19-terminal-line-9)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r12" x="1183.4" y="239.6" textLength="12.2" clip-path="url(#s19-terminal-line-9)">│</text><text class="s19-terminal-r9" x="1329.8" y="239.6" textLength="12.2" clip-path="url(#s19-terminal-line-9)">│</text><text class="s19-terminal-r7" x="1342" y="239.6" textLength="12.2" clip-path="url(#s19-terminal-line-9)">
 </text><text class="s19-terminal-r8" x="0" y="264" textLength="12.2" clip-path="url(#s19-terminal-line-10)">│</text><text class="s19-terminal-r4" x="85.4" y="264" textLength="48.8" clip-path="url(#s19-terminal-line-10)">▸&#160;&#160;&#160;</text><text class="s19-terminal-r5" x="134.2" y="264" textLength="12.2" clip-path="url(#s19-terminal-line-10)"></text><text class="s19-terminal-r12" x="146.4" y="264" textLength="12.2" clip-path="url(#s19-terminal-line-10)">│</text><text class="s19-terminal-r17" x="183" y="264" textLength="195.2" clip-path="url(#s19-terminal-line-10)">datastore&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r6" x="378.2" y="264" textLength="439.2" clip-path="url(#s19-terminal-line-10)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r17" x="817.4" y="264" textLength="219.6" clip-path="url(#s19-terminal-line-10)">&#160;&#160;9&#160;to&#160;choose&#160;from</text><text class="s19-terminal-r12" x="1183.4" y="264" textLength="12.2" clip-path="url(#s19-terminal-line-10)">│</text><text class="s19-terminal-r9" x="1329.8" y="264" textLength="12.2" clip-path="url(#s19-terminal-line-10)">│</text><text class="s19-terminal-r7" x="1342" y="264" textLength="12.2" clip-path="url(#s19-terminal-line-10)">
-</text><text class="s19-terminal-r8" x="0" y="288.4" textLength="12.2" clip-path="url(#s19-terminal-line-11)">│</text><text class="s19-terminal-r4" x="85.4" y="288.4" textLength="48.8" clip-path="url(#s19-terminal-line-11)">▸&#160;&#160;&#160;</text><text class="s19-terminal-r5" x="134.2" y="288.4" textLength="12.2" clip-path="url(#s19-terminal-line-11)"></text><text class="s19-terminal-r12" x="146.4" y="288.4" textLength="12.2" clip-path="url(#s19-terminal-line-11)">│</text><text class="s19-terminal-r17" x="183" y="288.4" textLength="195.2" clip-path="url(#s19-terminal-line-11)">folder&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r6" x="378.2" y="288.4" textLength="439.2" clip-path="url(#s19-terminal-line-11)">/zpod-dc01/vm/Templates&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r17" x="817.4" y="288.4" textLength="219.6" clip-path="url(#s19-terminal-line-11)">&#160;&#160;4&#160;to&#160;choose&#160;from</text><text class="s19-terminal-r12" x="1183.4" y="288.4" textLength="12.2" clip-path="url(#s19-terminal-line-11)">│</text><text class="s19-terminal-r9" x="1329.8" y="288.4" textLength="12.2" clip-path="url(#s19-terminal-line-11)">│</text><text class="s19-terminal-r7" x="1342" y="288.4" textLength="12.2" clip-path="url(#s19-terminal-line-11)">
+</text><text class="s19-terminal-r8" x="0" y="288.4" textLength="12.2" clip-path="url(#s19-terminal-line-11)">│</text><text class="s19-terminal-r4" x="85.4" y="288.4" textLength="48.8" clip-path="url(#s19-terminal-line-11)">▸&#160;&#160;&#160;</text><text class="s19-terminal-r5" x="134.2" y="288.4" textLength="12.2" clip-path="url(#s19-terminal-line-11)"></text><text class="s19-terminal-r12" x="146.4" y="288.4" textLength="12.2" clip-path="url(#s19-terminal-line-11)">│</text><text class="s19-terminal-r17" x="183" y="288.4" textLength="195.2" clip-path="url(#s19-terminal-line-11)">folder&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r6" x="378.2" y="288.4" textLength="439.2" clip-path="url(#s19-terminal-line-11)">Templates&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r17" x="817.4" y="288.4" textLength="219.6" clip-path="url(#s19-terminal-line-11)">&#160;&#160;4&#160;to&#160;choose&#160;from</text><text class="s19-terminal-r12" x="1183.4" y="288.4" textLength="12.2" clip-path="url(#s19-terminal-line-11)">│</text><text class="s19-terminal-r9" x="1329.8" y="288.4" textLength="12.2" clip-path="url(#s19-terminal-line-11)">│</text><text class="s19-terminal-r7" x="1342" y="288.4" textLength="12.2" clip-path="url(#s19-terminal-line-11)">
 </text><text class="s19-terminal-r8" x="0" y="312.8" textLength="12.2" clip-path="url(#s19-terminal-line-12)">│</text><text class="s19-terminal-r4" x="61" y="312.8" textLength="85.4" clip-path="url(#s19-terminal-line-12)">&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r12" x="146.4" y="312.8" textLength="12.2" clip-path="url(#s19-terminal-line-12)">│</text><text class="s19-terminal-r12" x="1183.4" y="312.8" textLength="12.2" clip-path="url(#s19-terminal-line-12)">│</text><text class="s19-terminal-r9" x="1329.8" y="312.8" textLength="12.2" clip-path="url(#s19-terminal-line-12)">│</text><text class="s19-terminal-r7" x="1342" y="312.8" textLength="12.2" clip-path="url(#s19-terminal-line-12)">
 </text><text class="s19-terminal-r8" x="0" y="337.2" textLength="12.2" clip-path="url(#s19-terminal-line-13)">│</text><text class="s19-terminal-r4" x="61" y="337.2" textLength="85.4" clip-path="url(#s19-terminal-line-13)">&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r12" x="146.4" y="337.2" textLength="12.2" clip-path="url(#s19-terminal-line-13)">│</text><text class="s19-terminal-r14" x="170.8" y="337.2" textLength="109.8" clip-path="url(#s19-terminal-line-13)">&#160;NETWORKS</text><text class="s19-terminal-r12" x="1183.4" y="337.2" textLength="12.2" clip-path="url(#s19-terminal-line-13)">│</text><text class="s19-terminal-r9" x="1329.8" y="337.2" textLength="12.2" clip-path="url(#s19-terminal-line-13)">│</text><text class="s19-terminal-r7" x="1342" y="337.2" textLength="12.2" clip-path="url(#s19-terminal-line-13)">
 </text><text class="s19-terminal-r8" x="0" y="361.6" textLength="12.2" clip-path="url(#s19-terminal-line-14)">│</text><text class="s19-terminal-r4" x="61" y="361.6" textLength="85.4" clip-path="url(#s19-terminal-line-14)">&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r12" x="146.4" y="361.6" textLength="12.2" clip-path="url(#s19-terminal-line-14)">│</text><text class="s19-terminal-r17" x="183" y="361.6" textLength="195.2" clip-path="url(#s19-terminal-line-14)">VM&#160;Network&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r6" x="378.2" y="361.6" textLength="439.2" clip-path="url(#s19-terminal-line-14)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="s19-terminal-r17" x="817.4" y="361.6" textLength="231.8" clip-path="url(#s19-terminal-line-14)">&#160;&#160;10&#160;to&#160;choose&#160;from</text><text class="s19-terminal-r12" x="1183.4" y="361.6" textLength="12.2" clip-path="url(#s19-terminal-line-14)">│</text><text class="s19-terminal-r9" x="1329.8" y="361.6" textLength="12.2" clip-path="url(#s19-terminal-line-14)">│</text><text class="s19-terminal-r7" x="1342" y="361.6" textLength="12.2" clip-path="url(#s19-terminal-line-14)">

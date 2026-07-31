@@ -155,6 +155,31 @@ def test_the_build_book_states_the_real_test_counts():
     for path in sorted(here.glob("test_*.py")):
         tree = ast.parse(path.read_text())
         known = ("unit", "live", "mutating", "vcsim")
+
+        # Module-level tuples, so `params=ALL` can be resolved to its length.
+        constants = {
+            target.id: len(node.value.elts)
+            for node in tree.body
+            if isinstance(node, ast.Assign) and isinstance(node.value, (ast.Tuple, ast.List))
+            for target in node.targets
+            if isinstance(target, ast.Name)
+        }
+        # A parametrised fixture multiplies every test that asks for it: four captured
+        # environments turn six functions into twenty-four collected tests.
+        fixture_params: dict[str, int] = {}
+        for node in tree.body:
+            if not isinstance(node, ast.FunctionDef):
+                continue
+            for deco in node.decorator_list:
+                if "fixture" not in ast.dump(deco):
+                    continue
+                for kw in getattr(deco, "keywords", []):
+                    if kw.arg != "params":
+                        continue
+                    if isinstance(kw.value, (ast.Tuple, ast.List)):
+                        fixture_params[node.name] = len(kw.value.elts)
+                    elif isinstance(kw.value, ast.Name):
+                        fixture_params[node.name] = constants.get(kw.value.id, 1)
         module_marks = {
             name
             for node in tree.body
@@ -200,6 +225,8 @@ def test_the_build_book_states_the_real_test_counts():
                 values = [a for a in getattr(deco, "args", []) if isinstance(a, ast.List)]
                 if values:
                     cases = max(cases, len(values[-1].elts))
+            for argument in node.args.args:
+                cases *= fixture_params.get(argument.arg, 1)
             counted[tier] = counted.get(tier, 0) + cases
 
     for tier, number in claimed.items():
