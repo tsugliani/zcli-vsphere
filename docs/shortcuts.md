@@ -230,3 +230,17 @@ One commit, roughly:
 | 4 | Related objects key | |
 | 4b | `y` = yes and yank | |
 | 5 | Digit view switching | |
+
+---
+
+## User recommendations to take into account
+
+*Fill this in — it takes precedence over everything above. Anything written here is the
+decision; §3 is only a starting point, and I will not implement until you say the file is
+ready to read.*
+
+<!-- Notes, corrections, extra actions worth binding, keys you want reserved, screens that
+     should behave differently, anything the analysis got wrong. -->
+
+
+
