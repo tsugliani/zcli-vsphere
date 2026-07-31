@@ -537,6 +537,40 @@ class DemoSession:
             for moref, devices in DEVICES.items()
         ]
 
+    def keep_alive(self, every: float = 600.0) -> None:
+        """Nothing to keep alive: there is no session behind this one.
+
+        Present because the app calls it on mount, and a fixture that does not implement
+        what the real session offers fails every TUI test at once — which is exactly what
+        happened when it was added.
+        """
+
+    def recover(self, _exc) -> bool:
+        """Nothing here can expire, so nothing is ever recovered."""
+        return False
+
+    def relogin(self) -> None:
+        """There is no session to take back."""
+
+    def by_path(self, wanted: str) -> list[str]:
+        """Morefs whose inventory path matches, globs included.
+
+        The same rule the real session uses, over the fixture's own paths. Missing until a
+        test compared the two interfaces: resolving a path or a glob — which is what makes
+        a destructive command safe to scope — simply found nothing here.
+        """
+        import fnmatch
+
+        wanted = wanted.rstrip("/")
+        paths = {row["moref"]: row["path"] for rows in ROWS.values() for row in rows}
+        if any(ch in wanted for ch in "*?["):
+            return [ref for ref, path in paths.items() if fnmatch.fnmatchcase(path, wanted)]
+        return [ref for ref, path in paths.items() if path == wanted]
+
+    def retrying(self, call):
+        """Reads cannot fail from expiry here, so this is just the call."""
+        return call()
+
     def collect_for(self, objs, _props) -> dict[str, dict]:
         """The scoped collector: hardware for exactly these objects, in one call.
 

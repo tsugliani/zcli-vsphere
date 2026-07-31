@@ -13,6 +13,7 @@ import atexit
 import contextlib
 import fnmatch
 import ssl
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -45,6 +46,75 @@ class Session:
     _rows: dict[str, list[dict]] = field(default_factory=dict)
     # There is a real SOAP endpoint here, so WaitForUpdatesEx is available.
     supports_updates: bool = True
+    _keepalive: Any = None
+    reconnects: int = 0
+
+    # ── staying logged in ────────────────────────────────────────────────────
+    def relogin(self) -> None:
+        """Log back in on the *same* stub.
+
+        Not a fresh SmartConnect: that would hand back a new connection, and every managed
+        object already handed out — the ``obj`` on every cached row, the one a detail page
+        is holding — stays bound to the old one and keeps failing. Logging in on the stub
+        the objects already reference revives all of them, which was verified against the
+        lab by logging out and reading an object fetched beforehand.
+        """
+        self.content.sessionManager.Login(self.env.user, self.env.password, None)
+        self.reconnects += 1
+        log.info(f"session re-established on {self.env.host} (reconnect {self.reconnects})")
+
+    def recover(self, exc: BaseException) -> bool:
+        """True if this failure was a dead session and we have logged back in.
+
+        Anything else is the caller's problem — a permission error must not be retried into
+        a loop, and a genuinely wrong password must surface rather than be swallowed.
+        """
+        if not isinstance(exc, vim.fault.NotAuthenticated):
+            return False
+        try:
+            self.relogin()
+        except Exception as relogin_failed:  # noqa: BLE001
+            log.warning(f"could not re-establish the session: {relogin_failed}")
+            return False
+        return True
+
+    def retrying(self, call):
+        """Run a read, and run it once more if the session had expired underneath it."""
+        try:
+            return call()
+        except vim.fault.NotAuthenticated as exc:
+            if not self.recover(exc):
+                raise
+            return call()
+
+    def keep_alive(self, every: float = 600.0) -> None:
+        """Ping vCenter often enough that an idle session never times out.
+
+        vCenter closes an idle session after 30 minutes by default, which is how a TUI left
+        open over lunch comes back to `The session is not authenticated`. One CurrentTime
+        call every ten minutes costs nothing and means the failure does not happen, rather
+        than being recovered from once it has.
+        """
+        import threading
+
+        if self._keepalive is not None:
+            return
+
+        def ping() -> None:
+            while True:
+                time.sleep(every)
+                try:
+                    self.si.CurrentTime()
+                except vim.fault.NotAuthenticated:
+                    # Killed server-side rather than idled out; take it back now so the
+                    # next thing the operator does is not the thing that discovers it.
+                    with contextlib.suppress(Exception):
+                        self.relogin()
+                except Exception as exc:  # noqa: BLE001 - a lost network is not fatal here
+                    log.debug(f"keepalive: {exc}")
+
+        self._keepalive = threading.Thread(target=ping, daemon=True, name="zcli-keepalive")
+        self._keepalive.start()
 
     # ── properties ───────────────────────────────────────────────────────────
     def collect_for(self, objs: list, props: tuple[str, ...] | list[str]) -> dict[str, dict]:
@@ -76,7 +146,11 @@ class Session:
         out: dict[str, dict] = {}
         options = vmodl.query.PropertyCollector.RetrieveOptions()
         try:
-            result = self.content.propertyCollector.RetrievePropertiesEx([filter_spec], options)
+            result = self.retrying(
+                lambda: self.content.propertyCollector.RetrievePropertiesEx(
+                    [filter_spec], options
+                )
+            )
             while result is not None:
                 for obj_content in result.objects:
                     row = {"obj": obj_content.obj, "moref": moid(obj_content.obj)}
@@ -105,8 +179,10 @@ class Session:
         Missing properties are simply absent — vSphere omits unset ones rather than
         returning null, and a powered-off VM legitimately has no ``guest.ipAddress``.
         """
-        view = self.content.viewManager.CreateContainerView(
-            root or self.content.rootFolder, [vim_type], recursive
+        view = self.retrying(
+            lambda: self.content.viewManager.CreateContainerView(
+                root or self.content.rootFolder, [vim_type], recursive
+            )
         )
         try:
             traversal = vmodl.query.PropertyCollector.TraversalSpec(

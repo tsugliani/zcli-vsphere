@@ -1663,6 +1663,41 @@ ISSUES = [
        "CLI-only too. Each needs a form and a confirm, which is a feature to prioritise rather than a gap "
        "to close quietly, so it is written down here instead of half-built.",
    tag="testing"),
+
+ dict(n=123, area="Sessions", title="The session expires while you are reading the screen",
+   symptom="A TUI left open came back to <code>(vim.fault.NotAuthenticated) The session is not "
+           "authenticated</code> on the next thing the operator touched, with the page reporting it as "
+           "<em>cannot read this object</em>.",
+   cause="vCenter closes an idle session after thirty minutes by default. The TUI holds one connection for "
+         "its whole life and never pings, so a window left open over lunch is a dead session — and every "
+         "managed object handed out before it died fails with it.",
+   fix="Prevention and recovery, because either alone is wrong. A daemon thread calls "
+       "<code>CurrentTime</code> every ten minutes, well inside the timeout, so the failure does not "
+       "happen; and <code>Session.recover()</code> takes the session back if it dies anyway — killed "
+       "server-side, or a vCenter restart. The batched read paths retry once, and the detail page, which "
+       "is the one place that reads managed objects directly, rebuilds once after recovering.",
+   why="It logs in on the <em>existing stub</em> rather than opening a new connection. A fresh "
+       "<code>SmartConnect</code> hands back a new one, leaving every object already handed out — the "
+       "<code>obj</code> on every cached row, the one the open page is holding — bound to the dead "
+       "connection and still failing. Verified against the lab by logging out, watching an object raise "
+       "the operator's exact fault, logging back in on the same stub, and reading that same object again. "
+       "That is now a live test.",
+   tag="correctness"),
+
+ dict(n=124, area="Testing", title="A fixture that lags the interface fails everything at once",
+   symptom="Adding <code>keep_alive()</code> to the session broke 48 tests in one go: the app calls it on "
+           "mount, and the demo fixture had no such method.",
+   cause="Third time. <code>collect_for</code> made the datastore page raise on the demo alone, and "
+         "<code>keep_alive</code> took out every TUI test. Both were found by running the suite rather "
+         "than by anything checking, which is luck standing in for a guard.",
+   fix="A test comparing the two interfaces: every public method on <code>Session</code> must exist on "
+       "<code>DemoSession</code>. It found a third gap immediately — <code>by_path</code>, which "
+       "<code>inventory.resolve</code> uses for path and glob lookups, so resolving either simply found "
+       "nothing on the fixture.",
+   why="A glob is what scopes a destructive command to a folder, so the gap was in the one place that "
+       "matters most and had never been exercised. The fixture now implements it with the same rule the "
+       "real session uses.",
+   tag="testing"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -1778,8 +1813,8 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 292, "no network, no config, no vCenter", "the default run"),
- ("live read-only", 8, "a real vCenter, double opt-in", "1.2 s"),
+ ("unit", 299, "no network, no config, no vCenter", "the default run"),
+ ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
 

@@ -827,7 +827,16 @@ class DetailScreen(Screen):
         try:
             sections = self._sections()
         except Exception as exc:  # noqa: BLE001 - a broken page must still say why
-            sections = Text(f"\n  cannot read this object: {exc}", style=theme.RED)
+            # A page reads managed objects directly, so an expired session surfaces here
+            # rather than through the collector's own retry. One re-login and one rebuild:
+            # anything else, or a second failure, is reported as it always was.
+            if self.app.session.recover(exc):
+                try:
+                    sections = self._sections()
+                except Exception as after:  # noqa: BLE001
+                    sections = Text(f"\n  cannot read this object: {after}", style=theme.RED)
+            else:
+                sections = Text(f"\n  cannot read this object: {exc}", style=theme.RED)
         self.app.call_from_thread(self._paint, sections)
 
     def _paint(self, sections: Text) -> None:

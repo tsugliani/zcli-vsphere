@@ -2827,3 +2827,22 @@ def test_opening_a_page_builds_it_once():
             DetailScreen.render_all = original
 
     assert asyncio.run(check()) == 1, "one open, one build"
+
+
+def test_the_demo_session_implements_everything_the_real_one_offers():
+    """Twice now a method was added to Session and the fixture lagged behind it.
+
+    `collect_for` made the datastore page raise only on the demo; `keep_alive` failed every
+    TUI test at once, because the app calls it on mount. Both were found by running the
+    suite rather than by reading, which is luck rather than a check — a fixture that does
+    not offer what the app may call is a trap waiting for the next method.
+    """
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.vsphere import Session
+
+    real = {
+        name for name in vars(Session)
+        if not name.startswith("_") and callable(getattr(Session, name, None))
+    }
+    missing = sorted(real - set(dir(DemoSession)))
+    assert not missing, f"DemoSession does not implement: {missing}"

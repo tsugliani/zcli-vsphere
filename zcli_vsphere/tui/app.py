@@ -976,6 +976,10 @@ class ZcliApp(App):
 
             self.push_screen(EnvScreen())
         else:
+            # Only the TUI needs this: a CLI run is over in seconds, but this window stays
+            # open across a lunch break, and vCenter drops an idle session after thirty
+            # minutes. The CLI would pay for a thread it never uses.
+            self.session.keep_alive()
             self.push_screen(ExplorerScreen())
 
     def action_environments(self) -> None:

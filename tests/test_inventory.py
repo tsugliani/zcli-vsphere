@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import types
+
 import pytest
+from pyVmomi import vim
 
 from zcli_vsphere import inventory, render
 from zcli_vsphere.errors import Ambiguous, NotFound
@@ -113,3 +116,118 @@ def test_json_emits_machine_values_not_display_text(demo_session):
     payload = render.json_row(TYPES["vm"], row)
     assert payload["pwr"] == "poweredOn", "a glyph is for a terminal, not for jq"
     assert isinstance(payload["cpu"], int)
+
+
+# ── session expiry ───────────────────────────────────────────────────────────
+#
+# vCenter drops an idle session after thirty minutes, which is how a TUI left open over
+# lunch comes back to `The session is not authenticated`.
+
+
+class _FakeSessionManager:
+    def __init__(self, fail_login: bool = False):
+        self.logins = 0
+        self.fail_login = fail_login
+
+    def Login(self, user, password, locale):  # noqa: N802 - the vSphere method name
+        self.logins += 1
+        if self.fail_login:
+            raise vim.fault.InvalidLogin(msg="wrong password now")
+
+
+def _session(fail_login: bool = False):
+    from zcli_vsphere.config import Environment
+    from zcli_vsphere.vsphere import Session
+
+    manager = _FakeSessionManager(fail_login)
+    content = types.SimpleNamespace(sessionManager=manager)
+    env = Environment(name="t", host="h", user="u", password="p")
+    return Session(env=env, si=None, content=content), manager
+
+
+def test_an_expired_session_is_taken_back_and_the_read_retried():
+    session, manager = _session()
+    calls = []
+
+    def read():
+        calls.append(1)
+        if len(calls) == 1:
+            raise vim.fault.NotAuthenticated(msg="The session is not authenticated.")
+        return "rows"
+
+    assert session.retrying(read) == "rows"
+    assert calls == [1, 1], "the read runs again after the re-login, exactly once"
+    assert manager.logins == 1
+    assert session.reconnects == 1
+
+
+def test_only_an_expired_session_is_retried():
+    """A permission error retried into a loop would hammer vCenter, and a genuinely wrong
+    password must surface rather than be swallowed."""
+    session, manager = _session()
+
+    def denied():
+        raise vim.fault.NoPermission(msg="nope")
+
+    with pytest.raises(vim.fault.NoPermission):
+        session.retrying(denied)
+    assert manager.logins == 0, "nothing to re-login for"
+
+    assert session.recover(RuntimeError("something else")) is False
+    assert session.recover(vim.fault.NotAuthenticated(msg="x")) is True
+
+
+def test_a_failed_relogin_is_reported_not_hidden():
+    """If the credentials no longer work, the original failure is what the operator needs
+    to see — not a second, more confusing one from the recovery attempt."""
+    session, manager = _session(fail_login=True)
+
+    def read():
+        raise vim.fault.NotAuthenticated(msg="The session is not authenticated.")
+
+    assert session.recover(vim.fault.NotAuthenticated(msg="x")) is False
+    with pytest.raises(vim.fault.NotAuthenticated):
+        session.retrying(read)
+    assert manager.logins == 2, "one attempt per recover() call, and no looping"
+
+
+def test_relogin_uses_the_existing_stub():
+    """A fresh SmartConnect would hand back a new connection, leaving every managed object
+    already handed out — the `obj` on every cached row, the one a detail page is holding —
+    bound to the dead one. Logging in on the stub they already reference revives them all,
+    which is why this must not be "reconnect"."""
+    import inspect
+
+    from zcli_vsphere.vsphere import Session
+
+    source = inspect.getsource(Session.relogin)
+    assert "sessionManager.Login" in source
+    # The call, not the word: the docstring explains why SmartConnect is wrong here.
+    assert "SmartConnect(" not in source
+
+
+def test_the_tui_pings_so_the_session_does_not_expire_at_all():
+    """Recovery is the safety net; the keepalive is the fix. One CurrentTime call every ten
+    minutes costs nothing and means the failure does not happen."""
+    import inspect
+
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.vsphere import Session
+
+    assert "keep_alive()" in inspect.getsource(ZcliApp.on_mount)
+    keepalive = inspect.getsource(Session.keep_alive)
+    assert "CurrentTime" in keepalive
+    assert "daemon=True" in keepalive, "it must not keep the process alive"
+    assert "every: float = 600" in keepalive, "well inside vCenter's 30-minute idle timeout"
+
+
+def test_the_detail_page_recovers_rather_than_printing_the_fault():
+    """A page reads managed objects directly, so an expired session surfaces there rather
+    than through the collector's retry. That is what the operator actually saw."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen._build)
+    assert "self.app.session.recover(exc)" in source
+    assert source.count("cannot read this object") == 2, "still reported if recovery fails"

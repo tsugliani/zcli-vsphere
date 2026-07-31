@@ -537,3 +537,33 @@ def test_zbox_without_an_ip_falls_back_to_dhcp(live_session, live_config, zbox_t
     assert not reported.startswith(("169.254.", "127.")), (
         f"{reported} is link-local: DHCP did not complete"
     )
+
+
+def test_an_expired_session_recovers(live_session):
+    """The reported failure, reproduced and then survived.
+
+    Logging out leaves the connection in exactly the state a thirty-minute idle timeout
+    does: the stub is intact, the session behind it is gone, and every managed object
+    already handed out raises NotAuthenticated. Nothing in the inventory is touched — the
+    only thing this changes is our own session, which it puts back.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import inventory
+
+    vm = inventory.rows_for(live_session, "vm")[0]["obj"]
+    assert vm.name, "a managed object reads before the drop"
+    before = live_session.reconnects
+
+    live_session.content.sessionManager.Logout()
+    with pytest.raises(vim.fault.NotAuthenticated):
+        vm.name  # noqa: B018 - the read is the assertion
+
+    assert live_session.recover(vim.fault.NotAuthenticated(msg="expired")) is True
+    assert live_session.reconnects == before + 1
+    # The object fetched *before* the drop works again: that is the whole reason for
+    # logging in on the existing stub rather than opening a new connection.
+    assert vm.name
+
+    live_session.invalidate()
+    assert inventory.rows_for(live_session, "h"), "and the batched collector path too"

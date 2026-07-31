@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 121 problems the build actually hit — including one where my own safety guard
+      records the 123 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (121)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (123)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -2181,6 +2181,38 @@
           <dt>Why this way</dt><dd class="why"><strong>Still open, deliberately:</strong> the reverse direction. Seven mutating VM commands have no TUI action — <code>vm clone</code>, <code>move</code>, <code>hw set</code>, <code>net set</code>, <code>props set</code>, <code>tag add</code>, <code>export</code> — and most of the vApp group is CLI-only too. Each needs a form and a confirm, which is a feature to prioritise rather than a gap to close quietly, so it is written down here instead of half-built.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-123">
+        <header>
+          <span class="num">123</span>
+          <div>
+            <h3>The session expires while you are reading the screen</h3>
+            <p class="area">Sessions &middot; <span class="tag t-correctness">correctness</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>A TUI left open came back to <code>(vim.fault.NotAuthenticated) The session is not authenticated</code> on the next thing the operator touched, with the page reporting it as <em>cannot read this object</em>.</dd>
+          <dt>Cause</dt><dd>vCenter closes an idle session after thirty minutes by default. The TUI holds one connection for its whole life and never pings, so a window left open over lunch is a dead session — and every managed object handed out before it died fails with it.</dd>
+          <dt>Fix</dt><dd>Prevention and recovery, because either alone is wrong. A daemon thread calls <code>CurrentTime</code> every ten minutes, well inside the timeout, so the failure does not happen; and <code>Session.recover()</code> takes the session back if it dies anyway — killed server-side, or a vCenter restart. The batched read paths retry once, and the detail page, which is the one place that reads managed objects directly, rebuilds once after recovering.</dd>
+          <dt>Why this way</dt><dd class="why">It logs in on the <em>existing stub</em> rather than opening a new connection. A fresh <code>SmartConnect</code> hands back a new one, leaving every object already handed out — the <code>obj</code> on every cached row, the one the open page is holding — bound to the dead connection and still failing. Verified against the lab by logging out, watching an object raise the operator's exact fault, logging back in on the same stub, and reading that same object again. That is now a live test.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-124">
+        <header>
+          <span class="num">124</span>
+          <div>
+            <h3>A fixture that lags the interface fails everything at once</h3>
+            <p class="area">Testing &middot; <span class="tag t-testing">testing</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Adding <code>keep_alive()</code> to the session broke 48 tests in one go: the app calls it on mount, and the demo fixture had no such method.</dd>
+          <dt>Cause</dt><dd>Third time. <code>collect_for</code> made the datastore page raise on the demo alone, and <code>keep_alive</code> took out every TUI test. Both were found by running the suite rather than by anything checking, which is luck standing in for a guard.</dd>
+          <dt>Fix</dt><dd>A test comparing the two interfaces: every public method on <code>Session</code> must exist on <code>DemoSession</code>. It found a third gap immediately — <code>by_path</code>, which <code>inventory.resolve</code> uses for path and glob lookups, so resolving either simply found nothing on the fixture.</dd>
+          <dt>Why this way</dt><dd class="why">A glob is what scopes a destructive command to a folder, so the gap was in the one place that matters most and had never been exercised. The fixture now implements it with the same rule the real session uses.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -2192,8 +2224,8 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">292</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
-            <tr><td>live read-only</td><td class="n">8</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
+            <tr><td>unit</td><td class="n">299</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>
         </table>
