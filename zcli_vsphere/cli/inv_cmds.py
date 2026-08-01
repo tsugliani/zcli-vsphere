@@ -903,7 +903,7 @@ def _vm_storage_rows(session, row) -> list:
     except Exception:  # noqa: BLE001
         return [render.kv("committed", human_bytes(row.get("summary.storage.committed")))]
 
-    ceiling = max(info.committed + info.uncommitted, info.configured)
+    ceiling = info.ceiling
     pct = (info.committed / ceiling * 100) if ceiling else 0.0
     cells = _cli_bar_cells(len("  100.0 GB  100%"))
 
@@ -920,18 +920,26 @@ def _vm_storage_rows(session, row) -> list:
         (info.committed, f"{human_bytes(info.committed)} written", theme.gradient(pct)),
         (info.configured, f"{human_bytes(info.configured)} allocated", theme.INK),
     ]
-    # Only when it says something the allocation does not: on a datastore that keeps
-    # one copy, filling every thin disk costs exactly what the guest was promised, and
-    # a second caret in the same cell is noise.
+    # Only when it says something the allocation does not: on a datastore that keeps one
+    # copy, filling every thin disk costs exactly what the guest was promised.
     if ceiling > info.configured * 1.01:
-        marks.append((ceiling, f"{human_bytes(ceiling)} if the thin disks fill", theme.MUTED))
+        marks.append((ceiling, f"{human_bytes(ceiling)} maximum", theme.MUTED))
     # Blank label: render.sections indents a continuation into the value column, which is
     # where the bar starts and where the carets have to line up.
     rows += [("", line) for line in theme.scale_lines(cells, ceiling, marks)]
-    if info.configured and info.factor > 1.05:
-        rows.append(("", Text(f"{info.factor:.2f}× ", style=theme.AMBER)
-                     + Text(info.policy.protection() if info.policy and info.policy.ftt
-                            else "including swap, snapshots and logs", style="muted")))
+    terms = info.ceiling_terms()
+    if len(terms) > 1 or ceiling > info.configured * 1.01:
+        # Where the maximum comes from. Without it, three thin disks totalling 28 GB
+        # reporting 104 GB reads as a bug rather than as a swap file.
+        sum_line = Text()
+        for index, (what, amount) in enumerate(terms):
+            if index:
+                sum_line.append("  +  ", style="muted")
+            sum_line.append(human_bytes(amount), style="ink")
+            sum_line.append(f" {what}", style="muted")
+        sum_line.append("  =  ", style="muted")
+        sum_line.append(human_bytes(ceiling), style="accent")
+        rows.append(("maximum", sum_line))
     if info.policy:
         # Name and rules on separate lines for the same reason the TUI puts the rules in
         # chips: one is what the policy is called, the others are what it does.

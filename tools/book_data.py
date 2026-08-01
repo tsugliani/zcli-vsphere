@@ -2259,6 +2259,28 @@ ISSUES = [
        "the seven cells each bar's percentage takes. A three-bar row wrapped on a 130-column terminal, "
        "which is how both were found.",
    tag="ux"),
+
+ dict(n=159, area="Storage", title="A ceiling that blamed the disks for the swap file",
+   symptom="Asked how a VM with three thin disks totalling 28 GB reaches a 104.4 GB ceiling. The caret "
+           "on the axis said <em>104.4 GB if the thin disks fill</em>. It is not what the thin disks "
+           "would take: they would take 56 GB.",
+   cause="The label named the figure after the only cause I had thought about. vCenter's "
+         "<code>uncommitted</code> covers every object the VM can grow into, and for this VM most of it "
+         "is the swap file — 48 GB of memory with no reservation — not disk growth at all.",
+   fix="The caret says <em>maximum</em>, and a line under the axis gives the arithmetic: "
+       "<code>56.0 GB disks (28.0 GB × 2 copies) + 48.0 GB swap + 436 MB other objects = 104.4 GB</code>. "
+       "Whatever the decomposition cannot attribute is named rather than dropped, so the terms add up to "
+       "the total — a sum that does not add up is a different lie.",
+   why="The model was checked against fourteen VMs on a service-provider vCenter before it was written "
+       "into the page: disks times the policy's replica factor, plus memory minus reservation while "
+       "powered on, predicts the reported figure to within a per-cent or two. It also explains two cases "
+       "that look like anomalies — a fully reserved appliance whose maximum equals its disks exactly, "
+       "and a powered-off VM whose ceiling drops because vSphere removed the swap object. It also has "
+       "a limit, found by rendering it on the lab: on NFS and VMFS vCenter does not count the swap "
+       "object in <code>uncommitted</code> at all, so the term is claimed only where the remainder is "
+       "large enough to contain it — the first version asserted it everywhere and printed "
+       "<em>minus twenty-one gigabytes of other objects</em>.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2381,7 +2403,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 396, "no network, no config, no vCenter", "the default run"),
+ ("unit", 401, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

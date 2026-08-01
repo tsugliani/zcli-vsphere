@@ -1233,7 +1233,7 @@ class DetailScreen(Screen):
         except Exception as exc:  # noqa: BLE001
             return [("", Text(f"storage unreadable: {str(exc)[:50]}", style=theme.MUTED), None)]
 
-        ceiling = max(info.committed + info.uncommitted, info.configured)
+        ceiling = info.ceiling
         pct = (info.committed / ceiling * 100) if ceiling else 0.0
 
         allocated = Text(human_bytes(info.configured), style=theme.INK)
@@ -1258,22 +1258,30 @@ class DetailScreen(Screen):
         # Only when it says something the allocation does not: on a datastore that keeps
         # one copy, filling every thin disk costs exactly what the guest was promised, and
         # a second caret in the same cell is noise.
+        #
+        # "maximum", not "if the thin disks fill": for a VM with 28 GB of thin disks and
+        # 48 GB of memory the figure is mostly the swap object, and calling it disk growth
+        # was wrong by half. The line under the scale says where it comes from.
         if ceiling > info.configured * 1.01:
-            marks.append((ceiling, f"{human_bytes(ceiling)} if the thin disks fill",
-                          theme.MUTED))
+            marks.append((ceiling, f"{human_bytes(ceiling)} maximum", theme.MUTED))
         # A blank label rather than none: the renderer pads a labelled row into the value
         # column, which is where the bar starts and where these have to line up.
         rows += [(" ", line, None) for line in theme.scale_lines(cells, ceiling, marks)]
 
-        if info.configured and info.factor > 1.05:
-            # Why the datastore gave up more than the guest was promised, in one line.
-            why = Text(f"{info.factor:.2f}× ", style=theme.AMBER)
-            if info.policy and info.policy.ftt:
-                why.append(f"{info.policy.name} keeps {info.policy.protection()}",
-                           style=theme.MUTED)
-            else:
-                why.append("including swap, snapshots and logs", style=theme.MUTED)
-            rows.append((" ", why, None))
+        terms = info.ceiling_terms()
+        if len(terms) > 1 or ceiling > info.configured * 1.01:
+            # The arithmetic, because the total is otherwise unexplainable: three thin
+            # disks adding up to 28 GB reporting a 104 GB maximum reads as a bug until you
+            # see that 48 GB of it is a swap file.
+            sum_line = Text()
+            for index, (what, amount) in enumerate(terms):
+                if index:
+                    sum_line.append("  +  ", style=theme.MUTED)
+                sum_line.append(human_bytes(amount), style=theme.INK)
+                sum_line.append(f" {what}", style=theme.MUTED)
+            sum_line.append("  =  ", style=theme.MUTED)
+            sum_line.append(human_bytes(ceiling), style=theme.AMBER)
+            rows.append(("maximum", sum_line, None))
 
         if info.policy:
             rows.append(("policy", Text(info.policy.name, style=theme.INK), None))

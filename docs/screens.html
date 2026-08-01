@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 157 problems the build actually hit — including one where my own safety guard
+      records the 158 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (157)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (158)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -2758,6 +2758,22 @@
           <dt>Why this way</dt><dd class="why">Drawn in a flat colour rather than the usage gradient, the same as on the VM page: a VM consuming all of its configured memory is normal, and a column that is always red stops meaning anything. The CLI's fit arithmetic was wrong in two ways while this was being checked — it asked <code>bar_cells</code> whether three bars would fit, which answers how wide one bar should be and applies the operator's fixed width, and it divided the room without subtracting the seven cells each bar's percentage takes. A three-bar row wrapped on a 130-column terminal, which is how both were found.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-159">
+        <header>
+          <span class="num">159</span>
+          <div>
+            <h3>A ceiling that blamed the disks for the swap file</h3>
+            <p class="area">Storage &middot; <span class="tag t-ux">ux</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked how a VM with three thin disks totalling 28 GB reaches a 104.4 GB ceiling. The caret on the axis said <em>104.4 GB if the thin disks fill</em>. It is not what the thin disks would take: they would take 56 GB.</dd>
+          <dt>Cause</dt><dd>The label named the figure after the only cause I had thought about. vCenter's <code>uncommitted</code> covers every object the VM can grow into, and for this VM most of it is the swap file — 48 GB of memory with no reservation — not disk growth at all.</dd>
+          <dt>Fix</dt><dd>The caret says <em>maximum</em>, and a line under the axis gives the arithmetic: <code>56.0 GB disks (28.0 GB × 2 copies) + 48.0 GB swap + 436 MB other objects = 104.4 GB</code>. Whatever the decomposition cannot attribute is named rather than dropped, so the terms add up to the total — a sum that does not add up is a different lie.</dd>
+          <dt>Why this way</dt><dd class="why">The model was checked against fourteen VMs on a service-provider vCenter before it was written into the page: disks times the policy's replica factor, plus memory minus reservation while powered on, predicts the reported figure to within a per-cent or two. It also explains two cases that look like anomalies — a fully reserved appliance whose maximum equals its disks exactly, and a powered-off VM whose ceiling drops because vSphere removed the swap object. It also has a limit, found by rendering it on the lab: on NFS and VMFS vCenter does not count the swap object in <code>uncommitted</code> at all, so the term is claimed only where the remainder is large enough to contain it — the first version asserted it everywhere and printed <em>minus twenty-one gigabytes of other objects</em>.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -2769,7 +2785,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">396</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">401</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

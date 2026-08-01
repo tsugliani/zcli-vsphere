@@ -172,6 +172,9 @@ class VmStorage:
     mounts: list[Mount] = field(default_factory=list)
     policy: Policy | None = None
     tools_running: bool = False
+    memory: int = 0  # configured memory, which is also the size of the swap object
+    reservation: int = 0  # memory the VM is guaranteed, and therefore does not swap
+    powered_on: bool = False
 
     @property
     def overhead(self) -> int:
@@ -182,6 +185,60 @@ class VmStorage:
     def factor(self) -> float:
         return (self.committed / self.configured) if self.configured else 0.0
 
+    @property
+    def ceiling(self) -> int:
+        """The most this VM can occupy: what it has, plus what it could still take."""
+        return max(self.committed + self.uncommitted, self.configured)
+
+    @property
+    def swap(self) -> int:
+        """The swap object: configured memory minus whatever is reserved.
+
+        Only while powered on — vSphere creates it at power-on and removes it at
+        power-off, which is why the same VM's ceiling drops when you stop it.
+        """
+        return max(0, self.memory - self.reservation) if self.powered_on else 0
+
+    def ceiling_terms(self) -> list[tuple[str, int]]:
+        """Where the ceiling comes from, as ``(what it is, bytes)``.
+
+        Checked against fourteen VMs on a service-provider vCenter: disks times the
+        policy's replica factor, plus the swap object, accounts for the figure vCenter
+        reports to within a per-cent or two. The remainder is the VM's namespace, its logs
+        and any snapshot metadata — real, unattributable from here, and named as such
+        rather than quietly dropped so the terms add up to the total.
+
+        This exists because the number is otherwise unexplainable: a 28 GB VM with three
+        thin disks reporting a 104 GB ceiling looks like a bug until you notice 48 GB of
+        it is a swap file.
+        """
+        # objects imports nothing from here, so this way round is safe — and the labels
+        # have to be formatted the same way as the figures they sit beside.
+        from .objects import human_bytes
+
+        factor = self.policy.factor if self.policy else 1.0
+        replicated = int(self.configured * factor)
+        # The term is the product, so the parenthetical says what it is a product of —
+        # "56.0 GB disks × 2 copies" reads as though it should be multiplied again.
+        copies = f"{factor:.2f}".rstrip("0").rstrip(".")
+        label = (f"disks ({human_bytes(self.configured)} × {copies} copies)"
+                 if factor > 1.05 else "disks")
+        terms = [(label, replicated)]
+        left = self.ceiling - replicated
+
+        # Swap is claimed only where the arithmetic supports it. On vSAN vCenter counts
+        # the swap object in `uncommitted`; on NFS and VMFS it does not, and asserting it
+        # there produced a term of minus twenty-one gigabytes.
+        if self.swap and left >= self.swap * 0.95:
+            taken = min(self.swap, left)
+            terms.append(("swap", taken))
+            left -= taken
+
+        # A tenth of a gigabyte is below what the figures beside it are rounded to.
+        if left >= GB // 10:
+            terms.append(("other objects", left))
+        return terms
+
 
 def vm_storage(session, vm) -> VmStorage:
     """Every storage fact about one VM, from data the page already has to read."""
@@ -189,6 +246,11 @@ def vm_storage(session, vm) -> VmStorage:
     summary = vm.summary.storage
     out.committed = summary.committed or 0
     out.uncommitted = summary.uncommitted or 0
+
+    config = vm.config
+    out.memory = (config.hardware.memoryMB or 0) * 1024**2
+    out.reservation = (getattr(config.memoryAllocation, "reservation", 0) or 0) * 1024**2
+    out.powered_on = vm.runtime.powerState == "poweredOn"
 
     for device in vm.config.hardware.device:
         if isinstance(device, vim.VirtualDisk):

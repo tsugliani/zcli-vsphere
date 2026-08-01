@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from zcli_vsphere.storage import Policy
+from zcli_vsphere.storage import GB, Policy
 
 pytestmark = pytest.mark.unit
 
@@ -103,3 +103,74 @@ def test_an_empty_policy_says_nothing_rather_than_guessing():
     assert labels(policy) == []
     assert policy.factor == 1.0
     assert policy.summary() == "VVol No Requirements Policy"
+
+
+def storage_for(**kw):
+    from zcli_vsphere.storage import VmStorage
+
+    return VmStorage(**kw)
+
+
+def test_the_maximum_is_explained_rather_than_asserted():
+    """The real case that prompted this: three thin disks totalling 28 GB on a VM with
+    48 GB of memory, reporting a 104.4 GB maximum. Two thirds of that figure is not disk
+    growth at all — 56 GB is the disks mirrored, 48 GB is the swap object — and the label
+    said "if the thin disks fill", which was wrong by half.
+    """
+    info = storage_for(
+        configured=28 * GB, committed=int(5.15 * GB), uncommitted=int(99.27 * GB),
+        memory=48 * GB, powered_on=True,
+        policy=Policy("vSAN Default Storage Policy", VSAN_DEFAULT),
+    )
+
+    assert round(info.ceiling / GB, 1) == 104.4
+    labels = [what for what, _amount in info.ceiling_terms()]
+    amounts = dict(info.ceiling_terms())
+
+    assert labels[0] == "disks (28.0 GB × 2 copies)"
+    assert amounts["disks (28.0 GB × 2 copies)"] == 56 * GB
+    assert amounts["swap"] == 48 * GB
+    # Whatever vCenter counts that this cannot attribute is named, not dropped: the terms
+    # have to add up to the total or the line is just a different lie.
+    assert sum(amounts.values()) == info.ceiling
+
+
+def test_swap_is_only_there_while_the_vm_is_running():
+    """vSphere creates the swap object at power-on and removes it at power-off, which is
+    why the same VM's maximum drops when you stop it."""
+    running = storage_for(configured=10 * GB, committed=10 * GB, memory=8 * GB,
+                          powered_on=True)
+    stopped = storage_for(configured=10 * GB, committed=10 * GB, memory=8 * GB)
+
+    assert running.swap == 8 * GB
+    assert stopped.swap == 0
+    assert "swap" not in dict(stopped.ceiling_terms())
+
+
+def test_reserved_memory_does_not_swap():
+    """A fully reserved VM has no swap object at all — which is exactly what the provider's
+    edge appliances show, and why their maximum equals their disks."""
+    info = storage_for(configured=196 * GB, committed=196 * GB,
+                       memory=8 * GB, reservation=8 * GB, powered_on=True)
+
+    assert info.swap == 0
+    assert info.ceiling_terms() == [("disks", 196 * GB)]
+
+
+def test_a_policy_that_keeps_one_copy_multiplies_by_nothing():
+    info = storage_for(configured=100 * GB, committed=100 * GB, powered_on=False)
+
+    assert info.ceiling_terms() == [("disks", 100 * GB)]
+
+
+def test_swap_is_not_claimed_where_the_arithmetic_does_not_support_it():
+    """On vSAN vCenter counts the swap object in `uncommitted`; on NFS and VMFS it does
+    not. Asserting it either way produced a term of minus twenty-one gigabytes on the lab
+    — a sum that does not add up is a different lie from the one it replaced.
+    """
+    nfs = storage_for(configured=741 * GB, committed=62 * GB,
+                      uncommitted=(741 - 62) * GB, memory=21 * GB, powered_on=True)
+
+    assert nfs.swap == 21 * GB, "the VM does have a swap file"
+    assert nfs.ceiling_terms() == [("disks", 741 * GB)], "but this datastore does not count it"
+    assert sum(amount for _what, amount in nfs.ceiling_terms()) <= nfs.ceiling

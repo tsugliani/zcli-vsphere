@@ -3786,7 +3786,7 @@ def test_a_thin_disk_is_shown_as_three_numbers_on_one_axis():
     session = DemoSession()
     row = next(r for r in session.cached("vm") if r.get("summary.storage.committed"))
     thin = VmStorage(configured=88 * 1024**3, committed=43 * 1024**3,
-                     uncommitted=149 * 1024**3)
+                     uncommitted=149 * 1024**3, memory=16 * 1024**3, powered_on=True)
 
     async def render() -> str:
         app = ZcliApp(session)
@@ -3805,9 +3805,13 @@ def test_a_thin_disk_is_shown_as_three_numbers_on_one_axis():
 
     assert "88.0 GB allocated" in text, "what the guest was promised"
     assert "43.0 GB written" in text, "what the datastore has actually handed over"
-    assert "if the thin disks fill" in text, "and what it would owe if they filled"
+    assert "192.0 GB maximum" in text, "and the most it can ever occupy"
     assert theme.MARK in text, "each of them marked where it falls on the axis"
     assert theme.BAR_FULL in text
+    # And where that maximum comes from, because it is otherwise unexplainable: this VM's
+    # disks are 88 GB and its ceiling is 192 GB, of which 16 GB is a swap file.
+    assert "16.0 GB swap" in text
+    assert "= 192.0 GB" in text.replace("  ", " ")
 
 
 def test_a_vapp_shows_a_bar_per_member_when_the_pane_can_hold_them():
