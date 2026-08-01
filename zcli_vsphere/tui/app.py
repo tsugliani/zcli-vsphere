@@ -1050,6 +1050,10 @@ class ZcliApp(App):
             return
         if target == "explorer":
             self.switch_screen(ExplorerScreen())
+        elif target == "search":
+            from .search import SearchScreen
+
+            self.switch_screen(SearchScreen())
         elif target == "alarms":
             from .panes import AlarmScreen
 

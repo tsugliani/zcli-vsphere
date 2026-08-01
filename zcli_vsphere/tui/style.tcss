@@ -199,6 +199,25 @@ PaletteScreen {
     border: none;
 }
 
+/* The Search view's filter box: the same one-line field the pickers use, so a filter
+   looks the same wherever the app offers one. */
+#searchbox {
+    height: 1;
+    border: none;
+    background: #171C24;
+    color: #CED6E0;
+    padding: 0 1;
+    margin: 0 0 1 0;
+}
+
+#searchbox:focus {
+    border: none;
+}
+
+#optpick, #searchopts {
+    width: 76;
+}
+
 #palette-input {
     height: 1;
     border: none;

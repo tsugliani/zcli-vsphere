@@ -25,9 +25,10 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
             ("", "  inside it: enter connect · a add · e edit · t test · d delete · s default"),
             ("Ctrl+T", "Template manager — OVA catalog and its defaults"),
             ("1", "Explorer — one tree, four hierarchies"),
-            ("2 3", "Networks · Storage"),
-            ("4", "Alarms — everything triggered, worst first"),
-            ("5", "Recent tasks — pushed live by vCenter, with progress"),
+            ("2", "Search — every object, in columns you choose (Ctrl+F)"),
+            ("3 4", "Networks · Storage"),
+            ("5", "Alarms — everything triggered, worst first"),
+            ("6", "Recent tasks — pushed live by vCenter, with progress"),
         ],
     ),
     (

@@ -52,12 +52,23 @@ def test_explorer_networks(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=["N"])
 
 
+def test_search_pane(snap_compare):
+    """Every object, filtered live. `zpod` hits VMs, hosts and networks at once."""
+    assert snap_compare(_app(), terminal_size=SIZE, press=["2", *"esxi1"])
+
+
+def test_search_view_options(snap_compare):
+    """Ctrl+F: the three controls, with the rule that ties them stated on the row it
+    applies to rather than left to be discovered by pressing enter."""
+    assert snap_compare(_app(), terminal_size=SIZE, press=["2", "ctrl+f"])
+
+
 def test_network_list(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["2"])
+    assert snap_compare(_app(), terminal_size=SIZE, press=["3"])
 
 
 def test_datastore_list(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["3"])
+    assert snap_compare(_app(), terminal_size=SIZE, press=["4"])
 
 
 def test_palette_groups_every_type(snap_compare):
@@ -236,18 +247,17 @@ def test_detail_screen_datastore(snap_compare):
 
 
 def test_alarm_pane(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["4"])
+    assert snap_compare(_app(), terminal_size=SIZE, press=["5"])
 
 
 def test_alarm_pane_hides_acknowledged(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["4", "a"])
+    assert snap_compare(_app(), terminal_size=SIZE, press=["5", "a"])
 
 
 def test_task_pane(snap_compare):
     """Also pins the footer text: a fixture session cannot be pushed to, so it must say
     it is polling rather than claim a liveness it does not have."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=["5"])
-
+    assert snap_compare(_app(), terminal_size=SIZE, press=["6"])
 
 
 def test_help_overlay(snap_compare):

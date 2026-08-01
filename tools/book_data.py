@@ -2137,6 +2137,40 @@ ISSUES = [
        "per-portgroup <code>FetchDVPorts</code> call — and it had no uplink portgroup at all, so every "
        "screenshot in this book showed a network list that could not exist.",
    tag="ux"),
+
+ dict(n=152, area="Navigation", title="A search you can shape",
+   symptom="<kbd>Ctrl+K</kbd> answers <em>take me to that thing</em>, and nothing answered the "
+           "other question — <em>show me all of them, like this</em>. Wanting VMs sorted by memory, "
+           "or every datastore with its type and free space, meant dropping to the CLI.",
+   cause="Every view in the tool was written around one object type and one set of columns chosen in "
+         "advance. Nothing let an operator pick the type, the columns and the order themselves.",
+   fix="A Search view on <kbd>2</kbd>: every object, filtered live as in Ctrl+K, with three controls "
+       "behind <kbd>Ctrl+F</kbd> — which types, which fields, and what it is sorted by. Clicking a "
+       "column heading sorts by it, and again reverses. The same three controls arrived on "
+       "<code>find</code> as <code>--type</code>, <code>--fields</code> and <code>--sort</code>, "
+       "reading the same field table, so the two surfaces cannot drift.",
+   why="Fields are only offered once a type is chosen, because objects of different types share no "
+       "properties — a CPU column over datastores and VMs is blank for half its rows. Rather than a "
+       "key that silently does nothing, the row says what it needs. Three controls behind one key "
+       "rather than three keys: the pane's filter is always on, so every letter is a search term, and "
+       "<code>Ctrl+T</code>, <code>Ctrl+S</code> and <code>Ctrl+C</code> were already the template "
+       "manager, form submit, and Textual's own copy.",
+   tag="ux"),
+
+ dict(n=153, area="Sorting", title="Ten before nine, and the empty rows first",
+   symptom="Sorting a column of counts put <code>10</code> before <code>9</code>. Reversing a sort "
+           "filled the top of the table with the rows that had no value in that field at all.",
+   cause="A table cell is text. Sorted as text, <code>10</code> precedes <code>9</code>; and an "
+         "empty cell is the smallest string there is, so reversing promotes it.",
+   fix="A field sorts on its <code>raw</code> accessor where the descriptor has one, on the number "
+       "where the cell is purely numeric, and on the text otherwise — a tuple, so a column holding "
+       "both cannot raise. Rows with no value are held out of the sort and appended, in either "
+       "direction.",
+   why="<em>The ones with nothing there</em> is not what anybody asked to see when they sorted a "
+       "table by IP address. A test sorts every offered field of every type against the fixture inventory, "
+       "which is the only way to be sure a view the user can point anywhere cannot be pointed at a "
+       "TypeError.",
+   tag="bug"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2252,7 +2286,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 373, "no network, no config, no vCenter", "the default run"),
+ ("unit", 387, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

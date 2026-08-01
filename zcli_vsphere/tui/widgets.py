@@ -245,6 +245,7 @@ class Choice(Static, can_focus=True):
 # because their lists carry something the tree cannot — usage bars, VLANs, uplinks.
 VIEW_BAR = (
     ("explorer", "Explorer"),
+    ("search", "Search"),
     ("pg", "Networks"),
     ("ds", "Storage"),
     ("alarms", "Alarms"),

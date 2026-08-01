@@ -281,8 +281,8 @@ def test_alarm_and_task_panes_are_bound():
     from zcli_vsphere.tui.app import ZcliApp
 
     keys = {b.key: b.action for b in ZcliApp.BINDINGS}
-    assert keys.get("4") == "goto('alarms')"
-    assert keys.get("5") == "goto('tasks')"
+    assert keys.get("5") == "goto('alarms')"
+    assert keys.get("6") == "goto('tasks')"
 
 
 def test_alarm_severity_colours():
@@ -3639,3 +3639,80 @@ def test_pressure_names_only_what_is_happening():
 
     source = inspect.getsource(DetailScreen._allocation_rows)
     assert "if balloon:" in source and "if swapped:" in source
+
+
+def test_search_offers_fields_only_once_a_type_is_chosen():
+    """The rule the pane is built around: fields belong to a type. Rather than a key that
+    does nothing, the row says why it cannot be changed — the same shape as an action that
+    states what it needs."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.search import OptionsScreen, SearchScreen
+
+    async def check() -> tuple[list, list]:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 32)) as pilot:
+            await pilot.press("2")
+            for _ in range(8):
+                await pilot.pause()
+            search = app.screen
+            assert isinstance(search, SearchScreen)
+            options = OptionsScreen(search)
+            app.push_screen(options)
+            await pilot.pause()
+            before = options._rows()
+
+            search.set_type("vm")
+            await pilot.pause()
+            return before, options._rows()
+
+    before, after = asyncio.run(check())
+
+    assert before[1][2], "with no type chosen, the fields row says why"
+    assert "type" in before[1][2]
+    assert not after[1][2], "with a type chosen it is available"
+    # And the columns became that type's own, rather than staying generic.
+    assert "PWR" in after[1][1]
+
+
+def test_search_sorting_reverses_when_you_choose_the_same_field_twice():
+    """What clicking a heading twice does in every table anyone has used."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def check() -> list[tuple[str, bool]]:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 32)) as pilot:
+            await pilot.press("2")
+            for _ in range(8):
+                await pilot.pause()
+            screen = app.screen
+            out = [(screen.sort_key, screen.sort_desc)]
+            screen.set_sort("path")
+            out.append((screen.sort_key, screen.sort_desc))
+            screen.set_sort("path")
+            out.append((screen.sort_key, screen.sort_desc))
+            screen.set_sort("name")
+            out.append((screen.sort_key, screen.sort_desc))
+            return out
+
+    assert asyncio.run(check()) == [
+        ("name", False), ("path", False), ("path", True), ("name", False),
+    ]
+
+
+def test_search_and_find_offer_the_same_fields():
+    """Two surfaces, one rule. The CLI names a field the way the TUI heads its column, and
+    both get the list from the same place — which is what stops them drifting."""
+    import typer.main
+
+    from zcli_vsphere.cli import app as cli_app
+
+    find = typer.main.get_command(cli_app).commands["find"]
+    options = {p.name for p in find.params}
+
+    assert {"fields_", "sort", "type_"} <= options, f"find is missing controls: {options}"

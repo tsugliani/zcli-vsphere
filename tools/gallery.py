@@ -68,6 +68,15 @@ SCREENS = [
     ("test_explorer_networks", "Explorer · Networks",
      "Portgroups with their switch and VLAN. Type comes from the object class, never the "
      "name — your real environment has a DVPG literally called <code>VM Network</code>."),
+    ("test_search_pane", "Search · every object at once",
+     "The other half of <kbd>Ctrl+K</kbd>: not <em>take me there</em> but <em>show me all of "
+     "them, like this</em>. Filtering is always on, and one query reaches VMs, hosts and "
+     "datastores at once."),
+    ("test_search_view_options", "Search · view options",
+     "<kbd>Ctrl+F</kbd>. Type, fields and sort in one pane — one key rather than three, because a "
+     "pane whose filter is always on has no plain letters left and every mnemonic control key was "
+     "already taken. The fields row states what it needs rather than doing nothing: fields belong "
+     "to a type, so the choice appears once a type filter is applied."),
     ("test_network_list", "Flat list · Networks",
      "One widget, parameterised by object type. Two views use it now: the flat lists of "
      "VMs, hosts and vApps were removed once the explorer covered them, and these two "

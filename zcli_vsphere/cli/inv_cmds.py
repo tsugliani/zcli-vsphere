@@ -514,15 +514,74 @@ def find_cmd(
     ctx: typer.Context,
     pattern: str = typer.Argument("", help="Substring to search for."),
     type_: str = typer.Option(None, "--type", help="Restrict to one type tag."),
+    fields_: str = typer.Option(
+        None, "--fields",
+        help="Comma-separated columns to show. Needs --type: fields belong to a type. "
+             "Use --fields ? to list what this type offers.",
+    ),
+    sort: str = typer.Option(None, "--sort", help="Field to sort by. Prefix with - to reverse."),
 ) -> None:
-    """Search every object type, grouped by type."""
+    """Search every object type, grouped by type.
+
+    With ``--type`` it becomes a table you shape: ``--fields`` chooses the columns and
+    ``--sort`` orders them, the same two controls the TUI's Search view offers on Ctrl+F.
+    """
+    from .. import fields as field_table
+    from ..errors import UsageError
     from . import state_of
 
     state = state_of(ctx)
     session = state.session()
     tags = (type_,) if type_ else None
     grouped = inventory.search(session, pattern, tags)
+    rows = [row for rows in grouped.values() for row in rows]
 
+    if fields_ and not type_:
+        raise UsageError("--fields needs --type: objects of different types share no fields")
+
+    if fields_ == "?":
+        offered = field_table.available(type_ or "", rows)
+        render.console().print(Padding(
+            Text("\n".join(label for _key, label in offered), style="info"), (1, 0, 1, 2)))
+        return
+
+    # Without --fields this is the flat grouped listing it has always been.
+    if not fields_ and not sort:
+        _find_grouped(state, grouped)
+        return
+
+    keys = field_table.parse_keys(fields_, type_ or "", rows) if fields_ \
+        else field_table.default_keys(type_ or "")
+    sort_key = keys[0]
+    reverse = False
+    if sort:
+        reverse = sort.startswith("-")
+        sort_key = field_table.parse_keys(sort.lstrip("-"), type_ or "", rows)[0]
+    rows = field_table.sorted_rows(rows, sort_key, type_ or "", reverse=reverse)
+
+    if state.as_json:
+        render.print_json([field_table.as_json(r, keys, type_ or "") for r in rows])
+        return
+
+    widths = field_table.widths(rows, keys, type_ or "")
+    out = render.console()
+    out.print()
+    header = Text("  ")
+    for key, width in zip(keys, widths):
+        header.append(f"{field_table.heading(type_ or '', key)[:width]:<{width + 2}}",
+                      style="table.header")
+    out.print(header)
+    for row in rows:
+        line = Text("  ")
+        for key, width in zip(keys, widths):
+            line.append(f"{field_table.value(row, key, type_ or '')[:width]:<{width + 2}}")
+        out.print(line)
+    noun = "object" if len(rows) == 1 else "objects"
+    out.print(Padding(Text(f"{len(rows)} {noun}", style="muted"), (1, 0, 1, 2)))
+
+
+def _find_grouped(state, grouped: dict) -> None:
+    """The default listing: every type, grouped, one line each."""
     if state.as_json:
         render.print_json(
             [
