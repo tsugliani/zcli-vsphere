@@ -2299,6 +2299,23 @@ ISSUES = [
        "allocated. The scale helper this replaced had no callers left and went with it, along with its "
        "tests.",
    tag="ux"),
+
+ dict(n=161, area="Storage", title="Swap is not disk usage",
+   symptom="Every figure vSphere reports about a VM's storage folds the swap object in with the disks. "
+           "For a nested ESXi host with 28 GB of disk and 48 GB of memory that is most of the number, "
+           "so a bar built from any of them answers a question nobody asked.",
+   cause="<code>summary.storage</code> totals the VM, not its disks. The page had been dividing those "
+         "totals by each other and calling the result disk usage.",
+   fix="<code>layoutEx</code> — the VM's actual files, per kind — makes the split exact rather than "
+       "modelled. The bar is the disk files against what the disks were allocated; swap has its own "
+       "line; the maximum keeps it as a term. vSphere files a vSAN disk under "
+       "<code>diskDescriptor</code> and a VMFS or NFS one under <code>diskExtent</code>, and the "
+       "host's userworld swap under <code>uwswap</code>, which belongs with the swap file.",
+   why="Measured also means measured as nothing: on NFS the swap file is sparse and vSphere reports it "
+       "as zero, which is exactly how it counts it in the ceiling. The modelled figure — memory minus "
+       "reservation — is now used only where the layout cannot be read at all, because falling back on "
+       "a real zero invented twenty-one gigabytes on the lab.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2421,7 +2438,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 398, "no network, no config, no vCenter", "the default run"),
+ ("unit", 399, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

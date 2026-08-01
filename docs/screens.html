@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 159 problems the build actually hit — including one where my own safety guard
+      records the 160 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (159)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (160)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -2790,6 +2790,22 @@
           <dt>Why this way</dt><dd class="why">The denominator is the allocation <em>as the datastore stores it</em> — 28 GB of disks under FTT=1 occupy 56 GB — because the numerator is datastore space with every replica in it. Comparing the two directly would call a full 28 GB VM 200% full. On a datastore that keeps one copy the two are the same number, and the line reads exactly as asked: written against allocated. The scale helper this replaced had no callers left and went with it, along with its tests.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-161">
+        <header>
+          <span class="num">161</span>
+          <div>
+            <h3>Swap is not disk usage</h3>
+            <p class="area">Storage &middot; <span class="tag t-ux">ux</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Every figure vSphere reports about a VM's storage folds the swap object in with the disks. For a nested ESXi host with 28 GB of disk and 48 GB of memory that is most of the number, so a bar built from any of them answers a question nobody asked.</dd>
+          <dt>Cause</dt><dd><code>summary.storage</code> totals the VM, not its disks. The page had been dividing those totals by each other and calling the result disk usage.</dd>
+          <dt>Fix</dt><dd><code>layoutEx</code> — the VM's actual files, per kind — makes the split exact rather than modelled. The bar is the disk files against what the disks were allocated; swap has its own line; the maximum keeps it as a term. vSphere files a vSAN disk under <code>diskDescriptor</code> and a VMFS or NFS one under <code>diskExtent</code>, and the host's userworld swap under <code>uwswap</code>, which belongs with the swap file.</dd>
+          <dt>Why this way</dt><dd class="why">Measured also means measured as nothing: on NFS the swap file is sparse and vSphere reports it as zero, which is exactly how it counts it in the ceiling. The modelled figure — memory minus reservation — is now used only where the layout cannot be read at all, because falling back on a real zero invented twenty-one gigabytes on the lab.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -2801,7 +2817,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">398</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">399</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

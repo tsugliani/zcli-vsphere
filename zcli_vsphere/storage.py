@@ -175,6 +175,13 @@ class VmStorage:
     memory: int = 0  # configured memory, which is also the size of the swap object
     reservation: int = 0  # memory the VM is guaranteed, and therefore does not swap
     powered_on: bool = False
+    # Measured from layoutEx rather than modelled: what each of the VM's files actually
+    # takes, per kind. vSphere reports a vSAN disk under `diskDescriptor` and a VMFS or
+    # NFS one under `diskExtent`, so both count as disk.
+    disk_bytes: int = 0
+    swap_bytes: int = 0
+    other_bytes: int = 0
+    layout_read: bool = False  # whether the figures above are measured or modelled
 
     @property
     def overhead(self) -> int:
@@ -191,24 +198,31 @@ class VmStorage:
         return max(self.committed + self.uncommitted, self.configured)
 
     @property
-    def stored_allocation(self) -> int:
-        """The allocation as the datastore sees it: what the guest was promised, times
-        whatever the policy multiplies it by.
+    def written(self) -> int:
+        """What the VM's disks have actually taken, and nothing else.
 
-        The bar's denominator has to be this rather than the raw allocation, because its
-        numerator — ``committed`` — is datastore space with every replica in it. Comparing
-        the two directly says a fully-written 28 GB VM is 200% full.
+        The disk files alone: not the swap object, not the namespace. "How full are the
+        disks" is a question about disks, and on a VM with more memory than disk the swap
+        file is the majority of every other figure vSphere reports.
+
+        Falls back to ``committed`` where the file layout cannot be read — that is the
+        same number plus a percent or two of namespace and logs.
         """
-        factor = self.policy.factor if self.policy else 1.0
-        return int(self.configured * factor)
+        return self.disk_bytes or self.committed
 
     @property
     def swap(self) -> int:
-        """The swap object: configured memory minus whatever is reserved.
+        """The swap object, measured.
 
-        Only while powered on — vSphere creates it at power-on and removes it at
-        power-off, which is why the same VM's ceiling drops when you stop it.
+        vSphere creates it at power-on and removes it at power-off, which is why the same
+        VM's maximum drops when you stop it. Where the layout cannot be read it is
+        modelled as configured memory minus whatever is reserved, which is how big
+        vSphere makes it.
         """
+        if self.layout_read:
+            # Measured, including measured as nothing: on NFS the swap file is sparse and
+            # vSphere counts it as zero, which is also how it counts it in the ceiling.
+            return self.swap_bytes
         return max(0, self.memory - self.reservation) if self.powered_on else 0
 
     def ceiling_terms(self) -> list[tuple[str, int]]:
@@ -238,9 +252,9 @@ class VmStorage:
         terms = [(label, replicated)]
         left = self.ceiling - replicated
 
-        # Swap is claimed only where the arithmetic supports it. On vSAN vCenter counts
-        # the swap object in `uncommitted`; on NFS and VMFS it does not, and asserting it
-        # there produced a term of minus twenty-one gigabytes.
+        # Swap is claimed only where there is room for it in the total. vSphere counts the
+        # swap object in what a vSAN VM could still take and does not on NFS or VMFS, and
+        # asserting it either way produced a term of minus twenty-one gigabytes.
         if self.swap and left >= self.swap * 0.95:
             taken = min(self.swap, left)
             terms.append(("swap", taken))
@@ -264,6 +278,20 @@ def vm_storage(session, vm) -> VmStorage:
     out.reservation = (getattr(config.memoryAllocation, "reservation", 0) or 0) * 1024**2
     out.powered_on = vm.runtime.powerState == "poweredOn"
 
+    # What the VM's files are, from vSphere rather than from arithmetic. `uwswap` is the
+    # userworld swap the host keeps beside the VM; it belongs with the swap file, not with
+    # anything anyone means by disk usage.
+    layout = _layout(vm)
+    out.layout_read = bool(layout)
+    for entry in layout:
+        size = entry.size or 0
+        if entry.type in ("diskExtent", "diskDescriptor"):
+            out.disk_bytes += size
+        elif entry.type in ("swap", "uwswap"):
+            out.swap_bytes += size
+        else:
+            out.other_bytes += size
+
     for device in vm.config.hardware.device:
         if isinstance(device, vim.VirtualDisk):
             out.configured += (device.capacityInKB or 0) * 1024
@@ -277,6 +305,19 @@ def vm_storage(session, vm) -> VmStorage:
 
     out.policy = policy_for(session, vm)
     return out
+
+
+def _layout(vm) -> list:
+    """The VM's files, or nothing.
+
+    A second property on an object the page already holds. Never an error: an account may
+    read a VM and not its layout, and the figures fall back to the modelled ones.
+    """
+    try:
+        return list(vm.layoutEx.file or [])
+    except Exception as exc:  # noqa: BLE001
+        log.debug(f"file layout unavailable: {exc}")
+        return []
 
 
 # ── SPBM ─────────────────────────────────────────────────────────────────────

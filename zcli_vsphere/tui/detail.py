@@ -1234,23 +1234,30 @@ class DetailScreen(Screen):
             return [("", Text(f"storage unreadable: {str(exc)[:50]}", style=theme.MUTED), None)]
 
         ceiling = info.ceiling
-        stored = info.stored_allocation
-        pct = (info.committed / stored * 100) if stored else 0.0
+        pct = (info.written / info.configured * 100) if info.configured else 0.0
 
         allocated = Text(human_bytes(info.configured), style=theme.INK)
         allocated.append(f"   {self._disk_note(vm)}", style=theme.MUTED)
         rows = [("allocated", allocated, None)]
 
-        # Both figures follow the bar, so both are measured for it.
-        figures = f"{human_bytes(info.committed)} of {human_bytes(stored)}"
+        # The disks and nothing else. The swap object is not disk usage by any reading an
+        # operator means, and on a VM with more memory than disk it is the majority of
+        # every other figure vSphere reports — so it gets its own line below.
+        figures = f"{human_bytes(info.written)} of {human_bytes(info.configured)}"
         cells = self.bar_cells_for(LABEL, [figures])
         bar = Text(theme.bar(pct, cells), style=theme.gradient(pct))
         bar.append(f" {figures}", style=theme.INK)
         bar.append(f"  {pct:.0f}%", style=theme.MUTED)
-        rows.append(("on datastore", bar, None))
+        rows.append(("written", bar, None))
+
+        if info.swap:
+            swap = Text(human_bytes(info.swap), style=theme.INK)
+            swap.append("   memory that is not reserved, while the VM runs",
+                        style=theme.MUTED)
+            rows.append(("swap", swap, None))
 
         terms = info.ceiling_terms()
-        if len(terms) > 1 or ceiling > stored * 1.01:
+        if len(terms) > 1 or ceiling > info.configured * 1.01:
             # Where the maximum comes from, rather than a caret pointing at it: the figure
             # is mostly the swap object for any VM with more memory than disk, and a mark
             # on the axis said "this is how far the disks could grow", which it is not.

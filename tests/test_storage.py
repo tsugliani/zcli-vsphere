@@ -176,15 +176,31 @@ def test_swap_is_not_claimed_where_the_arithmetic_does_not_support_it():
     assert sum(amount for _what, amount in nfs.ceiling_terms()) <= nfs.ceiling
 
 
-def test_the_bar_compares_datastore_space_with_datastore_space():
-    """`committed` includes every replica; the allocation does not. Dividing one by the
-    other says a fully-written 28 GB VM on FTT=1 is 200% full."""
-    info = storage_for(configured=28 * GB, committed=56 * GB,
-                       policy=Policy("vSAN Default Storage Policy", VSAN_DEFAULT))
+def test_the_bar_shows_the_disks_and_not_the_swap_file():
+    """"How full are the disks" is a question about disks. On a VM with more memory than
+    disk — every nested ESXi host, for one — the swap object is the majority of every
+    other figure vSphere reports, and it has no business in that bar.
 
-    assert info.stored_allocation == 56 * GB
-    assert info.committed / info.stored_allocation == 1.0, "full, not double"
+    Measured from the file layout rather than modelled: vSphere reports a vSAN disk under
+    `diskDescriptor` and a VMFS or NFS one under `diskExtent`.
+    """
+    info = storage_for(configured=28 * GB, committed=int(5.15 * GB),
+                       disk_bytes=int(4.69 * GB), swap_bytes=48 * GB,
+                       other_bytes=int(0.3 * GB), layout_read=True,
+                       memory=48 * GB, powered_on=True)
 
-    # Without a policy — or with one that keeps a single copy — it is the allocation.
-    plain = storage_for(configured=28 * GB, committed=14 * GB)
-    assert plain.stored_allocation == 28 * GB
+    assert info.written == int(4.69 * GB), "the disk files alone"
+    assert info.swap == 48 * GB, "which is not part of that figure"
+
+
+def test_a_measured_zero_is_not_a_missing_measurement():
+    """On NFS the swap file is sparse and vSphere reports it as nothing — which is also
+    how it counts it in the ceiling. Falling back to the model there invented 21 GB."""
+    measured = storage_for(memory=21 * GB, powered_on=True, layout_read=True,
+                           disk_bytes=62 * GB)
+    unreadable = storage_for(memory=21 * GB, powered_on=True, disk_bytes=0)
+
+    assert measured.swap == 0
+    assert unreadable.swap == 21 * GB, "modelled only where nothing could be measured"
+    # And with no layout at all the written figure falls back to what vCenter totals.
+    assert storage_for(committed=9 * GB).written == 9 * GB

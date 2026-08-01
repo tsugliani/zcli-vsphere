@@ -3772,13 +3772,12 @@ def test_search_and_find_offer_the_same_fields():
 
 
 def test_a_thin_disk_reads_as_written_against_allocated():
-    """The bar compares like with like: `committed` is datastore space with every replica
-    in it, so its denominator is the allocation as the datastore stores it. Against the
-    raw allocation a fully-written 28 GB VM would read 200%.
+    """The bar answers one question — how full are the disks — and carries both figures.
 
-    The maximum is not on the axis at all. It is mostly the swap object for any VM with
-    more memory than disk, and a caret there said "this is how far the disks could grow",
-    which it is not — the line below gives the arithmetic instead.
+    Not the swap object: on a VM with more memory than disk it is the majority of every
+    other figure vSphere reports, so it has its own line. Not the maximum either; that is
+    mostly swap too, and a caret on the axis claimed it was how far the disks could grow.
+    The arithmetic for it goes underneath instead.
     """
     import asyncio
 
@@ -3792,6 +3791,7 @@ def test_a_thin_disk_reads_as_written_against_allocated():
     thin = VmStorage(
         configured=28 * 1024**3, committed=int(5.2 * 1024**3),
         uncommitted=int(99.2 * 1024**3), memory=48 * 1024**3, powered_on=True,
+        disk_bytes=int(4.7 * 1024**3), swap_bytes=48 * 1024**3, layout_read=True,
         policy=Policy("vSAN Default Storage Policy", {"hostFailuresToTolerate": "1"}),
     )
 
@@ -3810,12 +3810,16 @@ def test_a_thin_disk_reads_as_written_against_allocated():
 
     text = asyncio.run(render())
 
-    assert "5.2 GB of 56.0 GB" in text, "written against the allocation as stored"
-    assert "9%" in text, "which is the same ratio either side of the replication"
+    assert "4.7 GB of 28.0 GB" in text, "the disks, against what they were allocated"
+    assert "17%" in text
     assert "▲" not in text, "no caret for a figure the axis cannot honestly carry"
-    # And the maximum, with where it comes from.
-    assert "48.0 GB swap" in text
-    assert "104.4 GB" in text.replace("104.5", "104.4")
+    # Swap on its own line, and in the arithmetic for the maximum — but nowhere near the
+    # bar, which is what "disk usage" means to the person reading it.
+    lines = text.splitlines()
+    written = next(line for line in lines if "of 28.0 GB" in line)
+    assert "48.0 GB" not in written
+    assert any(line.startswith("48.0 GB") for line in lines), "its own line"
+    assert "48.0 GB swap" in text, "and a term in the maximum"
 
 
 def test_a_vapp_shows_a_bar_per_member_when_the_pane_can_hold_them():

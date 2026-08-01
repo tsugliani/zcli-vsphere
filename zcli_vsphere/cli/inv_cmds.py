@@ -904,9 +904,8 @@ def _vm_storage_rows(session, row) -> list:
         return [render.kv("committed", human_bytes(row.get("summary.storage.committed")))]
 
     ceiling = info.ceiling
-    stored = info.stored_allocation
-    pct = (info.committed / stored * 100) if stored else 0.0
-    figures = f"{human_bytes(info.committed)} of {human_bytes(stored)}"
+    pct = (info.written / info.configured * 100) if info.configured else 0.0
+    figures = f"{human_bytes(info.written)} of {human_bytes(info.configured)}"
     cells = _cli_bar_cells(len(figures) + 8)
 
     bar = Text()
@@ -914,12 +913,16 @@ def _vm_storage_rows(session, row) -> list:
     bar.append(f" {figures}", style="ink")
     bar.append(f"  {pct:.0f}%", style="muted")
 
+    # The disks and nothing else; swap is not disk usage and gets its own line.
     rows = [
         render.kv("allocated", human_bytes(info.configured)),
-        ("on datastore", bar),
+        ("written", bar),
     ]
+    if info.swap:
+        rows.append(render.kv("swap", f"{human_bytes(info.swap)}   memory that is not "
+                                      f"reserved, while the VM runs"))
     terms = info.ceiling_terms()
-    if len(terms) > 1 or ceiling > stored * 1.01:
+    if len(terms) > 1 or ceiling > info.configured * 1.01:
         # Where the maximum comes from. Without it, three thin disks totalling 28 GB
         # reporting 104 GB reads as a bug rather than as a swap file.
         sum_line = Text()
