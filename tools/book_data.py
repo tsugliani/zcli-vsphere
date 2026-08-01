@@ -2241,6 +2241,24 @@ ISSUES = [
        "<em>members</em> line that counted vApp entity configs was removed, because it needs the live "
        "object and read <code>0</code> above a list of four VMs whenever it could not be had.",
    tag="ux"),
+
+ dict(n=158, area="vApps", title="Consumed memory, where there is room for it",
+   symptom="The member table showed CPU and active memory. Consumed — what the host has actually handed "
+           "over — was on the VM page and nowhere else, so the gap between the two, which is the "
+           "reclaimable memory in that vApp, could only be found one VM at a time.",
+   cause="Two bars fitted, so two were drawn. Nobody had asked what a third would cost.",
+   fix="Three bars where the pane holds three, two where it does not, none on a narrow one. Consumed is "
+       "the column that goes first: it is the steady state, and the pair that answers <em>is this "
+       "member working</em> is CPU and active. One more scalar on the list collect "
+       "(<code>hostMemoryUsage</code>) and no second call.",
+   why="Drawn in a flat colour rather than the usage gradient, the same as on the VM page: a VM "
+       "consuming all of its configured memory is normal, and a column that is always red stops meaning "
+       "anything. The CLI's fit arithmetic was wrong in two ways while this was being checked — it "
+       "asked <code>bar_cells</code> whether three bars would fit, which answers how wide one bar "
+       "should be and applies the operator's fixed width, and it divided the room without subtracting "
+       "the seven cells each bar's percentage takes. A three-bar row wrapped on a 130-column terminal, "
+       "which is how both were found.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.

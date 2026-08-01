@@ -21,7 +21,14 @@ from textual.widgets import Input, Static
 
 from .. import hostinfo, inventory, metrics, ops, theme
 from ..objects import FIT_MAX as NAME_MAX
-from ..objects import TYPES, human_bytes, shares_text, vm_cpu_pct, vm_mem_pct
+from ..objects import (
+    TYPES,
+    human_bytes,
+    shares_text,
+    vm_consumed_pct,
+    vm_cpu_pct,
+    vm_mem_pct,
+)
 from . import actions as action_table
 from .widgets import (
     HeaderBar,
@@ -111,16 +118,20 @@ def _rate(kbps: float) -> str:
     return f"{kbps:.0f} KB/s"
 
 
-def _bar_cell(pct: float, suffix: str = "", bar_width: int = 6, pad: int = 0) -> Text:
+def _bar_cell(pct: float, suffix: str = "", bar_width: int = 6, pad: int = 0,
+              colour: str = "") -> Text:
     """A bar and its percentage as a fixed-width table cell, with no label of its own.
 
     Used where a column header names the metric, so repeating it on every row would be
     thirteen wasted cells per host and one more thing between the eye and the numbers.
+
+    ``colour`` opts out of the usage gradient, for a column where a high number is the
+    normal state rather than a warning — consumed memory being the case that matters.
     """
     out = Text()
     # Three digits is all a percentage needs, and the cell it saves becomes the gutter
     # between this column and the next.
-    out.append(f"{theme.bar(pct, bar_width)}{pct:>3.0f}%", style=theme.gradient(pct))
+    out.append(f"{theme.bar(pct, bar_width)}{pct:>3.0f}%", style=colour or theme.gradient(pct))
     if suffix:
         out.append(f" {suffix:>4}", style=theme.MUTED)
     if pad:
@@ -1622,14 +1633,19 @@ class DetailScreen(Screen):
         prefix = 2 + width + 16
         figures = 15  # "  2 vCPU    8 GB"
         spare = self.content_width() - SECTION_INDENT - prefix - figures
-        cells = theme.bar_cells(spare // 2 - PCT_CELL, self.app.settings)
+        # Three bars where they fit, two where they do not, none on a narrow pane.
+        # Consumed goes first of the three: it is the steady state, and the pair that
+        # answers "is this member working" is CPU and active.
+        columns = 3 if spare >= 3 * (theme.BAR_MIN + PCT_CELL) else 2
+        cells = theme.bar_cells(spare // columns - PCT_CELL, self.app.settings)
         gauges = spare >= 2 * (theme.BAR_MIN + PCT_CELL)
 
         out = []
         if gauges:
             head = Text(" " * prefix)
-            head.append(f"{'CPU':<{cells + PCT_CELL}}{'MEM ACTIVE':<{cells + PCT_CELL}}",
-                        style=theme.MUTED)
+            names = ["CPU", "MEM ACTIVE", "MEM CONSUMED"][:columns]
+            for name in names:
+                head.append(f"{name:<{cells + PCT_CELL}}", style=theme.MUTED)
             head.append(f"{'SIZE':>{figures}}", style=theme.MUTED)
             out.append(("", head, None))
 
@@ -1638,6 +1654,11 @@ class DetailScreen(Screen):
             if gauges:
                 line.append(_bar_cell(vm_cpu_pct(vm), bar_width=cells, pad=cells + PCT_CELL))
                 line.append(_bar_cell(vm_mem_pct(vm), bar_width=cells, pad=cells + PCT_CELL))
+            if gauges and columns > 2:
+                # Flat, not the gradient: a VM consuming all of its configured memory is
+                # normal, and a column that is always red stops meaning anything.
+                line.append(_bar_cell(vm_consumed_pct(vm), bar_width=cells,
+                                      pad=cells + PCT_CELL, colour=theme.CYAN))
             line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ", style=theme.MUTED)
             memory = vm.get("config.hardware.memoryMB", 0) or 0
             size = f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory:.0f} MB"

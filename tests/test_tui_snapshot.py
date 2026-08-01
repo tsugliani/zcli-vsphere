@@ -241,7 +241,7 @@ def test_detail_screen_vapp(snap_compare):
         for _ in range(8):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(130, 34), run_before=run)
+    assert snap_compare(_app(), terminal_size=(150, 34), run_before=run)
 
 
 def test_detail_screen_datastore(snap_compare):

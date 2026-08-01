@@ -386,16 +386,23 @@ def _cluster_blocks(row: dict, session):
     ]
 
 
-def _cli_bar_cells(reserved: int) -> int:
-    """Bar width for a detail line, from the terminal minus what shares the line.
+def _cli_spare(reserved: int) -> int:
+    """Cells a detail line has left for bars: the terminal minus what shares the line.
 
-    The label column, its gutter, and whatever the caller says follows the bar. Clamped by
-    the same bounds and the same setting as everywhere else, so a fixed width set on F10
-    holds here too.
+    Raw, not passed through ``theme.bar_cells`` — that applies the operator's fixed-width
+    setting, which answers "how wide should one bar be" and not "will three of them fit".
+    Asking the wrong one of those made a three-column table appear on a terminal that
+    could not hold it.
     """
+    return max(0, render.console().width - 4 - 14 - reserved)
+
+
+def _cli_bar_cells(reserved: int) -> int:
+    """One bar's width for a detail line, clamped by the same bounds and the same setting
+    as everywhere else, so a fixed width set on F10 holds here too."""
     from .. import config
 
-    return theme.bar_cells(render.console().width - 4 - 14 - reserved, config.settings())
+    return theme.bar_cells(_cli_spare(reserved), config.settings())
 
 
 def _vapp_member_rows(row: dict, session) -> list:
@@ -411,11 +418,26 @@ def _vapp_member_rows(row: dict, session) -> list:
 
     rows.sort(key=lambda r: r.get("name", "").lower())
     width = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 40)
-    # Two bars share the line, so each gets half of what is left after the names and the
-    # figures — the same arithmetic render._size_bars does for a table.
-    cells = _cli_bar_cells(width + len("  100%  100%   16 vCPU   128 GB")) // 2
+    # The bars share what is left after the names and the figures — the same arithmetic
+    # render._size_bars does for a table. Consumed is the one that goes when there is not
+    # room for three: it is the steady state, and the pair that answers "is this member
+    # working" is CPU and active.
+    from .. import config
 
-    out = []
+    # The glyph and the name in front, the vCPU count and the memory size behind; what is
+    # left is shared between the bars, each of which carries its own "  100%" — the seven
+    # cells the first version divided the room without subtracting, which is how a
+    # three-bar row wrapped on a 130-column terminal.
+    figures = 7
+    spare = _cli_spare(2 + width + len("   16 vCPU   128 GB"))
+    columns = 3 if spare >= 3 * (theme.BAR_MIN + figures) else 2
+    cells = theme.bar_cells(spare // columns - figures, config.settings())
+
+    names = ["CPU", "MEM ACTIVE", "MEM CONSUMED"][:columns]
+    head = Text(" " * (width + 2), style="muted")
+    for name in names:
+        head.append(f"{name:<{cells + figures}}", style="muted")
+    out = [("", head)]
     for vm in rows:
         cpu, mem = objects.vm_cpu_pct(vm), objects.vm_mem_pct(vm)
         glyph, style = theme.power_glyph(vm.get("runtime.powerState", ""))
@@ -425,11 +447,17 @@ def _vapp_member_rows(row: dict, session) -> list:
         line.append(f"{cpu:>4.0f}%  ", style="muted")
         line.append(theme.bar(mem, cells), style=theme.gradient(mem))
         line.append(f"{mem:>4.0f}%  ", style="muted")
+        if columns > 2:
+            # Flat, like the TUI: a VM consuming all of its configured memory is normal,
+            # and a column that is always red stops meaning anything.
+            consumed = objects.vm_consumed_pct(vm)
+            line.append(theme.bar(consumed, cells), style="info")
+            line.append(f"{consumed:>4.0f}%  ", style="muted")
         line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU", style="muted")
         memory = vm.get("config.hardware.memoryMB", 0) or 0
         size = f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory:.0f} MB"
         line.append(f"{size:>9}", style="muted")
-        out.append(("" if out else "cpu · memory", line))
+        out.append(("", line))
     return out
 
 

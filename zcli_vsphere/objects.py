@@ -214,6 +214,17 @@ def vm_mem_pct(row: dict) -> float:
     return (used / total * 100) if total else 0.0
 
 
+def vm_consumed_pct(row: dict) -> float:
+    """Consumed memory against configured — what the host handed over.
+
+    Routinely sits near 100% and stays there, which is the normal steady state rather than
+    a problem, so surfaces draw it in a flat colour instead of the usage gradient.
+    """
+    used = _g(row, "summary.quickStats.hostMemoryUsage", 0)
+    total = _g(row, "config.hardware.memoryMB", 0)
+    return (used / total * 100) if total else 0.0
+
+
 def tools_cell(row: dict) -> str:
     running = _g(row, "guest.toolsRunningStatus", "")
     if running == "guestToolsRunning":
@@ -312,6 +323,9 @@ VM_PROPS = (
     "guest.toolsVersion",
     "summary.quickStats.overallCpuUsage",
     "summary.quickStats.guestMemoryUsage",
+    # What the host has actually handed over, as against what the guest is touching. The
+    # pair is the point: a wide gap is memory that could be reclaimed.
+    "summary.quickStats.hostMemoryUsage",
     # The denominator for that usage, which vCenter has already worked out: vCPUs times
     # the host's clock. One more scalar on a list collect, and it is what lets a vApp draw
     # a CPU bar per member without asking the host anything.

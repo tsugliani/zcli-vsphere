@@ -115,6 +115,11 @@ def _vm(name, moref, path, state, cpu, mem_mb, ip, guest, tools="guestToolsRunni
         "summary.runtime.maxCpuUsage": cpu * 2400,
         "summary.quickStats.guestMemoryUsage":
             int(mem_mb * _load(name, 11, 88) / 100) if state == "poweredOn" else 0,
+        # Consumed is what the host handed over and only falls when it needs the memory
+        # back, so it sits at or above active — often far above, which is the gap the two
+        # bars exist to show.
+        "summary.quickStats.hostMemoryUsage":
+            int(mem_mb * min(99, _load(name, 11, 88) + 18) / 100) if state == "poweredOn" else 0,
         "summary.storage.committed": 33_400_000_000,
         "summary.storage.uncommitted": 6_600_000_000,
         "config.annotation": "",
