@@ -60,11 +60,6 @@ def test_datastore_list(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=["3"])
 
 
-def test_list_selection_gutter(snap_compare):
-    """Space marks a row and advances, so a run of selections is one key repeated."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=["2", "space", "space"])
-
-
 def test_palette_groups_every_type(snap_compare):
     keys = ["ctrl+k", *"zpod"]
     assert snap_compare(_app(), terminal_size=SIZE, press=keys)

@@ -35,7 +35,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         [
             ("Enter", "open the full view: details AND actions"),
             ("→ ←", "expand / collapse — right also descends, left also ascends"),
-            ("Space", "toggle expansion (tree) · select a row (list)"),
+            ("Space", "toggle expansion (tree) · select a template (Ctrl+T)"),
             ("/", "filter the current list"),
             ("Ctrl+Y", "copy… — pick an IP, MAC, hostname, uuid or path from a list"),
             ("y  Y", "copy the inventory path · copy the moref"),

@@ -2102,6 +2102,20 @@ ISSUES = [
        "than merely fixed. The parity rule was restated to match: a listable type must be reachable by "
        "a numbered view, a dedicated screen, <em>or</em> an explorer hierarchy.",
    tag="ux"),
+
+ dict(n=150, area="Safety", title="A checkbox that led nowhere",
+   symptom="Every row in the Networks and Storage lists carried a <code>[ ]</code>, <kbd>Space</kbd> "
+           "marked it, and the summary line counted what was marked. Nothing consumed the selection.",
+   cause="Multi-select was built for the flat views generally, on the assumption that bulk operations "
+         "would follow. For these two types they never should: acting on several datastores or "
+         "portgroups at once is not a convenience, it is a way to make one mistake many times.",
+   fix="Selection removed from the list views entirely — the gutter, the key, the count. The template "
+       "catalog keeps its own, because syncing five templates to an environment is exactly the case "
+       "bulk selection exists for and each one is a separate, reversible operation.",
+   why="A control that suggests an operation the tool will not perform is worse than no control: it "
+       "invites the attempt. Removing it also gave <kbd>Space</kbd> back a single meaning — expand a "
+       "tree node — everywhere except the one screen that genuinely selects.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2217,7 +2231,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 370, "no network, no config, no vCenter", "the default run"),
+ ("unit", 369, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -144,7 +144,6 @@ class ListScreen(Screen):
         Binding("x", "actions", "actions", show=False),
         Binding("r", "refresh_view", "refresh", show=False),
         Binding("escape,q", "leave", "back", show=False),
-        Binding("space", "toggle_select", "select", show=False),
         Binding("enter", "open", "open", show=False),
     ]
 
@@ -154,7 +153,6 @@ class ListScreen(Screen):
         self.view_name = tag
         self.spec = TYPES[tag]
         self.filter_text = ""
-        self.selected: set[str] = set()
 
     def compose(self) -> ComposeResult:
         yield HeaderBar(self.app.session, id="header")
@@ -183,7 +181,6 @@ class ListScreen(Screen):
             ("enter", "open"),
             ("x", "actions"),
             ("/", "filter"),
-            ("space", "select"),
             ("^Y", "identifiers"),
             ("tab", "next view"),
             ("?", "help"),
@@ -191,7 +188,10 @@ class ListScreen(Screen):
 
     def on_mount(self) -> None:
         table = self.query_one("#rows", DataTable)
-        table.add_column("", width=3)  # cursor + selection gutter
+        # A left gutter, and nothing in it. These lists carried a `[ ]` selection box
+        # until multi-select was removed: a datastore or a portgroup is not something to
+        # act on in bulk, and a checkbox that leads nowhere is an invitation to try.
+        table.add_column("", width=2)
         rows = inventory.rows_for(self.app.session, self.tag)
         for column in self.spec.columns:
             # Every column is measured against the rows it will show rather than taking the
@@ -217,31 +217,14 @@ class ListScreen(Screen):
             rows = [r for r in rows if inventory.matches(self.app.session, r, needle)]
         self._rows = rows
         for row in rows:
-            table.add_row(self._gutter(row), *_row_cells(self.spec, row), key=row["moref"])
+            table.add_row(Text(""), *_row_cells(self.spec, row), key=row["moref"])
 
         noun = self.spec.label.lower() + ("s" if len(rows) != 1 else "")
         text = f"  {len(rows)} of {total} {noun}" if len(rows) != total else f"  {len(rows)} {noun}"
-        if self.selected:
-            text += f" · {len(self.selected)} selected"
         if self.filter_text:
             text += " · filter: " + self.filter_text
         self.query_one("#summary", Static).update(Text(text, style=theme.MUTED))
         self._sync_id()
-
-    def _gutter(self, row: dict) -> Text:
-        mark = theme.OK if row["moref"] in self.selected else " "
-        return Text(f"[{mark}]", style=theme.AMBER if mark != " " else theme.MUTED)
-
-    def action_toggle_select(self) -> None:
-        """Selection is per type: a bulk action needs one kind of object."""
-        row = self._current()
-        if not row:
-            return
-        self.selected.symmetric_difference_update({row["moref"]})
-        table = self.query_one("#rows", DataTable)
-        cursor = table.cursor_row
-        self.reload()
-        table.move_cursor(row=min(cursor + 1, len(self._rows) - 1))
 
     def _current(self) -> dict | None:
         table = self.query_one("#rows", DataTable)

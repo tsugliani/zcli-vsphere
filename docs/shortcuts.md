@@ -36,7 +36,7 @@ keystrokes instead of one, and none of them reachable by reflex.
 | `→` | into / expand |
 | `←` | back / collapse |
 | `Enter` | open, run, confirm — commit the highlighted thing |
-| `Space` | select / toggle |
+| `Space` | expand a tree node · select a template in the catalog |
 | `Tab` `Shift+Tab` | next / previous view |
 | `/` | filter this view |
 | `x` | actions for the focused object |
@@ -91,7 +91,7 @@ Everything each screen adds on top of §2.
 | Screen | Keys |
 |---|---|
 | Explorer | `H` `V` `S` `N` lens · `x` actions · `Ctrl+Y` identifiers |
-| List views | `/` filter · `Space` select · `Enter` open · `x` actions · `Ctrl+Y` identifiers |
+| List views | `/` filter · `Enter` open · `x` actions · `Ctrl+Y` identifiers |
 | Detail | `x` actions · `g` related · `r` refresh · `Ctrl+Y` identifiers · `Esc`/`q`/`←` back |
 | Environments | `a` add · `e` edit · `d` delete · `t` test · `s` set default · `Enter` connect |
 | Templates | `a` add · `e` edit · `d` delete · `x` actions · `Space` select · `Ctrl+A` all |
