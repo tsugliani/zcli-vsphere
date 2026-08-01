@@ -1177,7 +1177,8 @@ class DetailScreen(Screen):
                 # live on several, and that is invisible from a single "committed" figure.
                 store = filename.split("]")[0].lstrip("[") if "]" in filename else theme.DASH
                 line = Text()
-                line.append(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ", style=theme.INK)
+                line.append(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ",
+                            style=theme.DISK)
                 line.append(f"{'thin' if thin else 'thick':<6}", style=theme.MUTED)
                 line.append(f"{store:<18}", style=theme.CYAN)
                 line.append(filename.split("] ")[-1] if "] " in filename else "",
@@ -1235,12 +1236,8 @@ class DetailScreen(Screen):
 
         ceiling = info.ceiling
         pct = info.written_pct
-        # The maximum, in the colour it is totalled in below, so the two are read as one
-        # fact: this is the bar, and this is what it could become.
-        tail = (f"  (max {human_bytes(ceiling)})"
-                if ceiling > info.configured * 1.01 else "")
 
-        allocated = Text(human_bytes(info.configured), style=theme.INK)
+        allocated = Text(human_bytes(info.configured), style=theme.DISK)
         allocated.append(f"   {self._disk_note(vm)}", style=theme.MUTED)
         rows = [("allocated", allocated, None)]
 
@@ -1248,15 +1245,17 @@ class DetailScreen(Screen):
         # operator means, and on a VM with more memory than disk it is the majority of
         # every other figure vSphere reports — so it gets its own line below.
         figures = f"{human_bytes(info.written)} of {human_bytes(info.configured)}"
-        cells = self.bar_cells_for(LABEL, [figures + tail])
+        cells = self.bar_cells_for(LABEL, [figures])
+        # The bar keeps the usage gradient: its colour answers "how full", which is a
+        # different question from "which part of the VM is this" — that is what the
+        # figures below are coloured for.
         bar = Text(theme.bar(pct, cells), style=theme.gradient(pct))
         bar.append(f" {figures}", style=theme.INK)
         bar.append(f"  {pct:.0f}%", style=theme.MUTED)
-        bar.append(tail, style=theme.AMBER)
         rows.append(("written", bar, None))
 
         if info.swap:
-            swap = Text(human_bytes(info.swap), style=theme.INK)
+            swap = Text(human_bytes(info.swap), style=theme.SWAP)
             swap.append("   memory that is not reserved, while the VM runs",
                         style=theme.MUTED)
             rows.append(("swap", swap, None))
@@ -1267,11 +1266,12 @@ class DetailScreen(Screen):
             # is mostly the swap object for any VM with more memory than disk, and a mark
             # on the axis said "this is how far the disks could grow", which it is not.
             sum_line = Text()
-            for index, (what, amount) in enumerate(terms):
+            for index, (what, amount, part) in enumerate(terms):
                 if index:
                     sum_line.append("  +  ", style=theme.MUTED)
-                sum_line.append(human_bytes(amount), style=theme.INK)
-                sum_line.append(f" {what}", style=theme.MUTED)
+                colour = theme.STORAGE_PART[part]
+                sum_line.append(human_bytes(amount), style=colour)
+                sum_line.append(f" {what}", style=colour)
             sum_line.append("  =  ", style=theme.MUTED)
             sum_line.append(human_bytes(ceiling), style=theme.AMBER)
             rows.append(("maximum", sum_line, None))
@@ -2018,7 +2018,8 @@ class DetailScreen(Screen):
 
         line = Text("     ")
         line.append(f"{ops.disk_label(device):<8}", style=ink)
-        line.append(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ", style=ink)
+        line.append(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ",
+                    style=theme.DISK if here else theme.LINE)
         line.append(f"{store:<18}", style=theme.CYAN if here else theme.LINE)
         line.append(filename.split("] ")[-1] if "] " in filename else filename,
                     style=theme.MUTED if here else theme.LINE)
@@ -2059,7 +2060,7 @@ class DetailScreen(Screen):
                 else:
                     head.append(f"{len(here)} of {plural(len(disks), 'disk')}",
                                 style=theme.AMBER)
-                head.append(f" · {gb:,.0f} GB here", style=theme.CYAN)
+                head.append(f" · {gb:,.0f} GB here", style=theme.DISK)
                 out.append(("", head, None))
                 continue
 

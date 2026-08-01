@@ -254,8 +254,11 @@ class VmStorage:
             return self.swap_bytes
         return max(0, self.memory - self.reservation) if self.powered_on else 0
 
-    def ceiling_terms(self) -> list[tuple[str, int]]:
-        """Where the ceiling comes from, as ``(what it is, bytes)``.
+    def ceiling_terms(self) -> list[tuple[str, int, str]]:
+        """Where the ceiling comes from, as ``(what it is, bytes, which part)``.
+
+        The part is ``disks``, ``swap`` or ``other`` — the surfaces map it to a colour, so
+        the same fact is the same colour on both and neither has to know the palette.
 
         Checked against fourteen VMs on a service-provider vCenter: disks times the
         policy's replica factor, plus the swap object, accounts for the figure vCenter
@@ -278,7 +281,7 @@ class VmStorage:
         copies = f"{factor:.2f}".rstrip("0").rstrip(".")
         label = (f"disks ({human_bytes(self.configured)} × {copies} copies)"
                  if factor > 1.05 else "disks")
-        terms = [(label, replicated)]
+        terms = [(label, replicated, "disks")]
         left = self.ceiling - replicated
 
         # Swap is claimed only where there is room for it in the total. vSphere counts the
@@ -286,12 +289,12 @@ class VmStorage:
         # asserting it either way produced a term of minus twenty-one gigabytes.
         if self.swap and left >= self.swap * 0.95:
             taken = min(self.swap, left)
-            terms.append(("swap", taken))
+            terms.append(("swap", taken, "swap"))
             left -= taken
 
         # A tenth of a gigabyte is below what the figures beside it are rounded to.
         if left >= GB // 10:
-            terms.append(("other objects", left))
+            terms.append(("other objects", left, "other"))
         return terms
 
 

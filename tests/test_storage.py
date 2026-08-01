@@ -124,8 +124,8 @@ def test_the_maximum_is_explained_rather_than_asserted():
     )
 
     assert round(info.ceiling / GB, 1) == 104.4
-    labels = [what for what, _amount in info.ceiling_terms()]
-    amounts = dict(info.ceiling_terms())
+    labels = [what for what, _amount, _part in info.ceiling_terms()]
+    amounts = {what: amount for what, amount, _part in info.ceiling_terms()}
 
     assert labels[0] == "disks (28.0 GB × 2 copies)"
     assert amounts["disks (28.0 GB × 2 copies)"] == 56 * GB
@@ -144,7 +144,7 @@ def test_swap_is_only_there_while_the_vm_is_running():
 
     assert running.swap == 8 * GB
     assert stopped.swap == 0
-    assert "swap" not in dict(stopped.ceiling_terms())
+    assert "swap" not in [what for what, _a, _p in stopped.ceiling_terms()]
 
 
 def test_reserved_memory_does_not_swap():
@@ -154,13 +154,13 @@ def test_reserved_memory_does_not_swap():
                        memory=8 * GB, reservation=8 * GB, powered_on=True)
 
     assert info.swap == 0
-    assert info.ceiling_terms() == [("disks", 196 * GB)]
+    assert info.ceiling_terms() == [("disks", 196 * GB, "disks")]
 
 
 def test_a_policy_that_keeps_one_copy_multiplies_by_nothing():
     info = storage_for(configured=100 * GB, committed=100 * GB, powered_on=False)
 
-    assert info.ceiling_terms() == [("disks", 100 * GB)]
+    assert info.ceiling_terms() == [("disks", 100 * GB, "disks")]
 
 
 def test_swap_is_not_claimed_where_the_arithmetic_does_not_support_it():
@@ -172,8 +172,8 @@ def test_swap_is_not_claimed_where_the_arithmetic_does_not_support_it():
                       uncommitted=(741 - 62) * GB, memory=21 * GB, powered_on=True)
 
     assert nfs.swap == 21 * GB, "the VM does have a swap file"
-    assert nfs.ceiling_terms() == [("disks", 741 * GB)], "but this datastore does not count it"
-    assert sum(amount for _what, amount in nfs.ceiling_terms()) <= nfs.ceiling
+    assert nfs.ceiling_terms() == [("disks", 741 * GB, "disks")], "but it is not in the total"
+    assert sum(amount for _what, amount, _part in nfs.ceiling_terms()) <= nfs.ceiling
 
 
 def test_the_bar_shows_the_disks_and_not_the_swap_file():
@@ -234,3 +234,15 @@ def test_usage_is_the_guest_view_and_never_passes_a_hundred_per_cent():
     # On a datastore that keeps one copy the two figures are the same number.
     nfs = storage_for(configured=300 * GB, disk_bytes=46 * GB, layout_read=True)
     assert nfs.written == nfs.on_datastore
+
+
+def test_every_part_says_which_part_it_is():
+    """The surfaces colour by part, so the part has to come from here — otherwise the CLI
+    and the TUI each decide what a swap term looks like and they drift."""
+    info = storage_for(configured=28 * GB, committed=int(5.15 * GB),
+                       uncommitted=int(99.27 * GB), memory=48 * GB, powered_on=True,
+                       policy=Policy("vSAN Default Storage Policy", VSAN_DEFAULT))
+
+    assert [part for _what, _amount, part in info.ceiling_terms()] == [
+        "disks", "swap", "other",
+    ]

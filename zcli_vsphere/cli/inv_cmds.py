@@ -906,34 +906,33 @@ def _vm_storage_rows(session, row) -> list:
     ceiling = info.ceiling
     pct = info.written_pct
     figures = f"{human_bytes(info.written)} of {human_bytes(info.configured)}"
-    # The maximum in the colour it is totalled in below, so the two read as one fact.
-    tail = f"  (max {human_bytes(ceiling)})" if ceiling > info.configured * 1.01 else ""
-    cells = _cli_bar_cells(len(figures + tail) + 8)
+    cells = _cli_bar_cells(len(figures) + 8)
 
     bar = Text()
     bar.append(theme.bar(pct, cells), style=theme.gradient(pct))
     bar.append(f" {figures}", style="ink")
     bar.append(f"  {pct:.0f}%", style="muted")
-    bar.append(tail, style="accent")
 
     # The disks and nothing else; swap is not disk usage and gets its own line.
     rows = [
-        render.kv("allocated", human_bytes(info.configured)),
+        ("allocated", Text(human_bytes(info.configured), style=theme.DISK)),
         ("written", bar),
     ]
     if info.swap:
-        rows.append(render.kv("swap", f"{human_bytes(info.swap)}   memory that is not "
-                                      f"reserved, while the VM runs"))
+        swap = Text(human_bytes(info.swap), style=theme.SWAP)
+        swap.append("   memory that is not reserved, while the VM runs", style="muted")
+        rows.append(("swap", swap))
     terms = info.ceiling_terms()
     if len(terms) > 1 or ceiling > info.configured * 1.01:
         # Where the maximum comes from. Without it, three thin disks totalling 28 GB
         # reporting 104 GB reads as a bug rather than as a swap file.
         sum_line = Text()
-        for index, (what, amount) in enumerate(terms):
+        for index, (what, amount, part) in enumerate(terms):
             if index:
                 sum_line.append("  +  ", style="muted")
-            sum_line.append(human_bytes(amount), style="ink")
-            sum_line.append(f" {what}", style="muted")
+            colour = theme.STORAGE_PART[part]
+            sum_line.append(human_bytes(amount), style=colour)
+            sum_line.append(f" {what}", style=colour)
         sum_line.append("  =  ", style="muted")
         sum_line.append(human_bytes(ceiling), style="accent")
         rows.append(("maximum", sum_line))

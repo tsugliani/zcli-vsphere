@@ -30,6 +30,14 @@ ROSE = "#D98CA6"
 
 # Data types that recur everywhere and benefit from being recognisable at a glance.
 MAC = "#8FA3C4"  # hardware addresses: cool, quiet, clearly not a hostname
+
+# What a VM's space is made of. One colour per part, used wherever a part is named — the
+# maximum's terms, the swap row, the allocation — so the same fact is the same colour
+# everywhere and a sum can be read against the rows above it without a legend.
+DISK = CYAN
+SWAP = VIOLET
+OTHER = MAC
+STORAGE_PART = {"disks": DISK, "swap": SWAP, "other": OTHER}
 IP = "#7FC6E8"  # addresses you might type into a browser or ssh
 
 RICH_THEME = Theme(

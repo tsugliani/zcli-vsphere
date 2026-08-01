@@ -3814,7 +3814,7 @@ def test_a_thin_disk_reads_as_written_against_allocated():
     # is the only one where the allocation is the right denominator.
     assert "2.3 GB of 28.0 GB" in text, "the disks, against what they were allocated"
     assert "8%" in text
-    assert "(max 104.4 GB)" in text, "and what it could become, beside the bar"
+    assert "(max" not in text, "the arithmetic below says it; the bar does not repeat it"
     assert "▲" not in text, "no caret for a figure the axis cannot honestly carry"
     # Swap on its own line, and in the arithmetic for the maximum — but nowhere near the
     # bar, which is what "disk usage" means to the person reading it.
@@ -3871,3 +3871,23 @@ def test_both_surfaces_read_the_same_two_percentages():
     for module in (inv_cmds, detail):
         source = inspect.getsource(module)
         assert "vm_cpu_pct" in source and "vm_mem_pct" in source, module.__name__
+
+
+def test_the_parts_of_a_vm_s_space_are_the_same_colour_on_both_surfaces():
+    """Disks, swap and everything else each have one colour, and it comes from the theme
+    rather than from whichever surface is drawing. Two places deciding what a swap figure
+    looks like is two places for it to drift."""
+    import inspect
+
+    from zcli_vsphere import theme
+    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.tui import detail
+
+    assert set(theme.STORAGE_PART) == {"disks", "swap", "other"}
+    assert len(set(theme.STORAGE_PART.values())) == 3, "three parts, three colours"
+
+    for module, source in ((detail, inspect.getsource(detail.DetailScreen._vm_storage_rows)),
+                           (inv_cmds, inspect.getsource(inv_cmds._vm_storage_rows))):
+        assert "theme.STORAGE_PART[part]" in source, module.__name__
+        assert "theme.SWAP" in source, f"{module.__name__}: the swap row too"
+        assert "theme.DISK" in source, f"{module.__name__}: and the allocation"

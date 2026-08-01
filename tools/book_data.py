@@ -2337,6 +2337,24 @@ ISSUES = [
        "replicas against a guest-side denominator — each of which looked reasonable until it was "
        "rendered against a real VM.",
    tag="bug"),
+
+ dict(n=163, area="Storage", title="One colour per part, everywhere a part is named",
+   symptom="The maximum read as a wall of one colour — <code>1.7 TB disks + 128.1 GB swap + 6.8 GB "
+           "other objects = 1.8 TB</code> — so relating a term to the row it came from meant reading "
+           "the words rather than seeing the link.",
+   cause="The line was built as text with a single style, because the parts had no identity beyond "
+         "their labels.",
+   fix="Each term now says which part it is — <code>disks</code>, <code>swap</code>, <code>other</code> "
+       "— and the theme says what a part looks like: cyan, violet, and a cool grey-blue for the "
+       "remainder. The swap row, the allocation and every disk quantity in the tool take the same "
+       "colours, so a figure on one line is recognisable as the same kind of thing on another.",
+   why="The part comes from the model rather than from the surface drawing it, for the same reason a "
+       "storage policy's tags do: two places deciding what a swap figure looks like is two places for "
+       "it to drift. What did <em>not</em> change colour is swapped memory in the pressure line — that "
+       "red means the host is taking memory back from a guest, which is a warning, not a category. "
+       "The <code>(max …)</code> repeated beside the bar went at the same time: with the arithmetic "
+       "spelled out underneath it was saying the same thing twice.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2459,7 +2477,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 400, "no network, no config, no vCenter", "the default run"),
+ ("unit", 402, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
