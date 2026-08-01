@@ -171,3 +171,23 @@ def test_a_network_must_be_chosen_where_the_name_does_not_match():
     # Both refusals reopen the same form.
     assert "no network chosen" in inspect.getsource(TemplateScreen._build_plans)
     assert "network_map=" in inspect.getsource(TemplateScreen._build_plans)
+
+
+def test_a_name_column_is_as_wide_as_the_names_in_it(env):
+    """The datastore column declared twenty cells and the provider's names are twenty-six,
+    so they truncated on a two-hundred-column terminal — the table lying about how much room
+    it had. Names are the column an operator reads; they size to their content now, and the
+    declared width survives as the minimum it was designed around.
+    """
+    from zcli_vsphere.objects import TYPES
+
+    for tag, spec in TYPES.items():
+        name_columns = [c for c in spec.columns if c.header == "NAME"]
+        assert name_columns, f"{tag} has no NAME column"
+        assert all(c.fit for c in name_columns), f"{tag}'s NAME column does not fit"
+
+    # And the case that prompted it: a real inventory with names past the declared width.
+    longest = max((len(r.get("name", "")) for r in inventory.rows_for(env, "ds")), default=0)
+    declared = next(c.width for c in TYPES["ds"].columns if c.header == "NAME")
+    if longest > declared:
+        assert TYPES["ds"].columns[0].fit, "this environment needs the fit, and has it"

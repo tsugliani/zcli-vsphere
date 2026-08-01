@@ -28,6 +28,10 @@ class Column:
     get: Callable[[dict], str]
     align: str = "left"  # "right" for numerics — the rule lives here, once
     grow: bool = False  # a bar column: takes whatever the fixed columns leave over
+    # Size to the longest value instead of the declared width. Names are the column an
+    # operator reads, and a datastore called `storageLocal_10.0.0.51` truncated to twenty
+    # cells on a 200-column terminal is the table lying about how much room it has.
+    fit: bool = False
     style: Callable[[dict], str] | None = None
     raw: Callable[[dict], Any] | None = None  # machine value for --json
 
@@ -276,7 +280,7 @@ VM = ObjectType(
     props=VM_PROPS,
     search_fields=("name", "guest.ipAddress", "guest.hostName"),
     columns=(
-        Column("NAME", 20, lambda r: _g(r, "name", "?")),
+        Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
         Column("PWR", 5, power_cell, style=power_style,
                raw=lambda r: _g(r, "runtime.powerState")),
         Column("GUEST", 20, short_guest, raw=lambda r: _g(r, "config.guestFullName")),
@@ -300,7 +304,7 @@ TEMPLATE = ObjectType(
     vim_type=vim.VirtualMachine,
     props=VM_PROPS,
     columns=(
-        Column("NAME", 26, lambda r: _g(r, "name", "?")),
+        Column("NAME", 26, lambda r: _g(r, "name", "?"), fit=True),
         Column("GUEST", 24, short_guest),
         Column("CPU", 4, lambda r: str(_g(r, "config.hardware.numCPU", 0)), align="right"),
         Column("MEM", 7, mem_cell, align="right"),
@@ -377,7 +381,7 @@ HOST = ObjectType(
     props=HOST_PROPS,
     container=True,
     columns=(
-        Column("NAME", 21, lambda r: _g(r, "name", "?")),
+        Column("NAME", 21, lambda r: _g(r, "name", "?"), fit=True),
         Column("ST", 4, host_state, style=host_state_style,
                raw=lambda r: _g(r, "runtime.connectionState")),
         Column("CPU", 15, host_cpu, grow=True, style=lambda r: theme.gradient(_host_cpu_pct(r)),
@@ -433,7 +437,7 @@ CLUSTER = ObjectType(
     props=CLUSTER_PROPS,
     container=True,
     columns=(
-        Column("NAME", 20, lambda r: _g(r, "name", "?")),
+        Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
         Column("HOSTS", 6, lambda r: str(_sum(r, "numHosts", 0)), align="right"),
         Column("CPU", 11, lambda r: f"{_sum(r, 'totalCpu', 0) / 1000:.0f} GHz", align="right"),
         Column("MEM", 9, lambda r: human_bytes(_sum(r, "totalMemory")), align="right"),
@@ -487,7 +491,7 @@ DATASTORE = ObjectType(
     vim_type=vim.Datastore,
     props=DS_PROPS,
     columns=(
-        Column("NAME", 20, lambda r: _g(r, "name", "?")),
+        Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
         Column("TYPE", 7, lambda r: _g(r, "summary.type", theme.DASH)),
         Column("CAPACITY", 10, lambda r: human_bytes(_g(r, "summary.capacity")), align="right",
                raw=lambda r: _g(r, "summary.capacity", 0)),
@@ -526,7 +530,7 @@ NETWORK = ObjectType(
     vim_type=vim.Network,
     props=NET_PROPS,
     columns=(
-        Column("NAME", 24, lambda r: _g(r, "name", "?")),
+        Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True),
         Column("TYPE", 6, lambda r: _g(r, "_kind", "std")),
         Column("VLAN", 10, lambda r: _g(r, "_vlan", theme.DASH)),
         Column("SWITCH", 18, lambda r: _g(r, "_switch", theme.DASH)),
@@ -545,7 +549,7 @@ DVSWITCH = ObjectType(
     props=("name", "summary.numPorts", "summary.hostMember", "config.uuid", "parent"),
     container=True,
     columns=(
-        Column("NAME", 24, lambda r: _g(r, "name", "?")),
+        Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True),
         Column("PORTS", 8, lambda r: str(_g(r, "summary.numPorts", 0)), align="right"),
         Column(
             "HOSTS", 6, lambda r: str(len(_g(r, "summary.hostMember", []) or [])), align="right"
@@ -605,7 +609,7 @@ VAPP = ObjectType(
     props=VAPP_PROPS,
     container=True,
     columns=(
-        Column("NAME", 22, lambda r: _g(r, "name", "?")),
+        Column("NAME", 22, lambda r: _g(r, "name", "?"), fit=True),
         Column("STATE", 10, vapp_state, style=vapp_state_style,
                raw=lambda r: _g(r, "_state")),
         Column("VMS", 5, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
@@ -637,7 +641,7 @@ RESPOOL = ObjectType(
     ),
     container=True,
     columns=(
-        Column("NAME", 24, lambda r: _g(r, "name", "?")),
+        Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True),
         Column("VMS", 5, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
         Column("CPU LIMIT", 11, lambda r: mhz_limit(_g(r, "config.cpuAllocation")),
                align="right"),
@@ -657,7 +661,7 @@ FOLDER = ObjectType(
     props=("name", "childEntity", "parent"),
     container=True,
     columns=(
-        Column("NAME", 28, lambda r: _g(r, "name", "?")),
+        Column("NAME", 28, lambda r: _g(r, "name", "?"), fit=True),
         Column("CHILDREN", 9, lambda r: str(len(_g(r, "childEntity", []) or [])), align="right"),
     ),
 )
@@ -671,7 +675,7 @@ DATACENTER = ObjectType(
     vim_type=vim.Datacenter,
     props=("name", "parent"),
     container=True,
-    columns=(Column("NAME", 28, lambda r: _g(r, "name", "?")),),
+    columns=(Column("NAME", 28, lambda r: _g(r, "name", "?"), fit=True),),
 )
 
 
@@ -704,7 +708,7 @@ POD = ObjectType(
     props=POD_PROPS,
     container=True,
     columns=(
-        Column("NAME", 26, lambda r: _g(r, "name", "?")),
+        Column("NAME", 26, lambda r: _g(r, "name", "?"), fit=True),
         Column("DATASTORES", 11, lambda r: str(len(_g(r, "childEntity", []) or [])),
                align="right"),
         Column("CAPACITY", 11, lambda r: human_bytes(_g(r, "summary.capacity")), align="right"),

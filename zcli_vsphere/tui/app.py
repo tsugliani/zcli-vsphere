@@ -193,7 +193,10 @@ class ListScreen(Screen):
         table = self.query_one("#rows", DataTable)
         table.add_column("", width=3)  # cursor + selection gutter
         for column in self.spec.columns:
-            table.add_column(Text(column.header, style=theme.MUTED), width=column.width)
+            # width=None makes DataTable size the column to its content. The declared
+            # width stays as documentation of the minimum it was designed around.
+            table.add_column(Text(column.header, style=theme.MUTED),
+                             width=None if column.fit else column.width)
         self.reload()
 
     def reload(self) -> None:

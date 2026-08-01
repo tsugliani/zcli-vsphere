@@ -101,7 +101,8 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
     for column in spec.columns:
         grid.add_column(
             column.header,
-            width=bar + objects.USAGE_SUFFIX if column.grow else column.width,
+            width=(bar + objects.USAGE_SUFFIX if column.grow else
+                   None if column.fit else column.width),
             justify="right" if column.align == "right" else "left",
             no_wrap=True,
         )

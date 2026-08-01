@@ -1985,6 +1985,22 @@ ISSUES = [
        "wrong emphasis. The glyph carries the state rather than colour, which is why this app has never "
        "used Textual's own checkbox.",
    tag="ux"),
+
+ dict(n=143, area="Layout", title="A column that truncated with the room to spare",
+   symptom="Datastore names were cut off in the Storage view on a two-hundred-column terminal. The "
+           "provider vCenter names its local stores <code>storageLocal_10.0.0.51</code> — twenty-six "
+           "characters against a column declaring twenty.",
+   cause="Column widths are declared per type as data, which is right for numbers and wrong for names: "
+         "the number was chosen once against one environment and every environment since has been asked "
+         "to fit it.",
+   fix="A <code>fit</code> flag on the column, set for every NAME column on every type. Both surfaces "
+       "size those to their widest value — <code>width=None</code> is how DataTable and Rich are told to "
+       "measure — and the declared width survives as documentation of the minimum it was designed "
+       "around.",
+   why="Names are the column an operator reads; the numbers beside them are fixed-width by nature and "
+       "gain nothing from measuring. The same rule the detail pages already follow — measure what you "
+       "control, and let free text be last — arriving in the table views a hundred issues later.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2100,7 +2116,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 356, "no network, no config, no vCenter", "the default run"),
+ ("unit", 360, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
