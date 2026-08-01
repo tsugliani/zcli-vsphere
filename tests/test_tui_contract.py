@@ -812,6 +812,49 @@ def test_cluster_vm_list_is_sorted_by_name():
     assert "sorted(rows" in source
 
 
+def test_a_cluster_shows_vm_names_in_full_and_drops_columns_instead():
+    """The name was cut at twenty-five characters by a slice, on a pane with room for
+    forty. Where the pane genuinely cannot hold every column the columns give way from the
+    right — the host is in the table above, and a name is what you arrive here knowing."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    long_name = "vcfinstaller.vcf910latest.zpod.io"  # 33, past the old cut
+    session = DemoSession()
+    cluster = session.cached("cl")[0]
+    hosts = {r["moref"] for r in session.cached("h")}
+    vm = next(r for r in session.cached("vm")
+              if getattr(r.get("runtime.host"), "_moId", None) in hosts)
+    # The demo rows are a module-level table shared by every DemoSession, so this borrows
+    # a name and gives it back — leaving it renamed changed what other tests snapshot.
+    original = vm["name"]
+    vm["name"] = long_name
+
+    # The rest of the cluster page needs a live managed object; this block does not.
+    async def render(width: int) -> str:
+        app = ZcliApp(session)
+        async with app.run_test(size=(width, 40)) as pilot:
+            await pilot.pause()
+            app.push_screen(DetailScreen(cluster))
+            for _ in range(10):
+                await pilot.pause()
+            rows, _agents = app.screen._cluster_vms()
+            return "\n".join(line.plain for _label, line, _style in rows)
+
+    try:
+        wide, narrow = asyncio.run(render(200)), asyncio.run(render(100))
+    finally:
+        vm["name"] = original
+
+    assert long_name in wide, "a wide pane shows the whole name"
+    assert "vCPU" in wide, "and every column beside it"
+    assert long_name in narrow, "a narrow one still shows the whole name"
+    assert "vCPU" not in narrow, "having dropped the columns instead"
+
+
 def test_vapp_heading_is_not_title_cased():
     """`"VAPPS".title()` is `Vapps`. vApp is a product name, not a word."""
     from zcli_vsphere.objects import TYPES

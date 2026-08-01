@@ -20,12 +20,14 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, Static
 
 from .. import hostinfo, inventory, metrics, ops, theme
+from ..objects import FIT_MAX as NAME_MAX
 from ..objects import TYPES, human_bytes, shares_text
 from . import actions as action_table
 from .widgets import (
     HeaderBar,
     KeyHints,
     checkbox,
+    chips,
     key_hint,
     pane_hints,
     pane_title,
@@ -68,6 +70,12 @@ def info_width(screen_width: int) -> int:
 # renderer puts in front of a full-width row.
 PCT_CELL = 7
 SECTION_INDENT = 3
+
+# What each kind of storage-policy fact looks like. FTT is the one an operator scans for,
+# so it takes the accent; the level it implies sits beside it in the informational hue;
+# a rule that trades away a guarantee is warned about rather than listed.
+POLICY_COLOURS = {"ftt": theme.AMBER, "raid": theme.BLUE, "plain": theme.MUTED,
+                  "warn": theme.ORANGE}
 
 # The label column _sections gives a row that has one: its floor of fourteen plus the two
 # cells of gutter. Sections whose labels run longer measure their own; the utilisation
@@ -1215,10 +1223,8 @@ class DetailScreen(Screen):
             committed.append(f"   {info.factor:.2f}×", style=theme.AMBER)
             # Name the cause rather than leaving the reader to wonder.
             if info.policy and info.policy.ftt:
-                committed.append(
-                    f" — {info.policy.name} keeps {info.policy.copies} copies",
-                    style=theme.MUTED,
-                )
+                committed.append(f" — {info.policy.name} keeps {info.policy.protection()}",
+                                 style=theme.MUTED)
             else:
                 committed.append("  including swap, snapshots and logs", style=theme.MUTED)
         rows.append(("on datastore", committed, None))
@@ -1228,7 +1234,14 @@ class DetailScreen(Screen):
                          f"{human_bytes(info.uncommitted)}   room thin disks may still take",
                          None))
         if info.policy:
-            rows.append(("policy", info.policy.summary(), theme.CYAN))
+            rows.append(("policy", Text(info.policy.name, style=theme.INK), None))
+            tags = info.policy.tags()
+            if tags:
+                # The rules on their own line as chips: the name is what the policy is
+                # called, these are what it does, and running them into one sentence made
+                # the reader parse a line they should be able to scan.
+                rows.append((" ", chips([(text, POLICY_COLOURS[kind]) for text, kind in tags]),
+                             None))
         return rows
 
     def _guest_filesystems(self, vm):
@@ -2110,21 +2123,38 @@ class DetailScreen(Screen):
 
         rows, agents = self._cluster_vms_rows()
 
+        # The name is measured against the names in it rather than truncated at a number
+        # somebody picked — `vcfinstaller.vcf910latest.zpod.io` was cut at twenty-five
+        # characters on a pane with room for all of it. Where the pane genuinely cannot
+        # hold every column, the columns give way from the right rather than the name
+        # doing so: the host is already in the table above, and what an operator arrives
+        # here knowing is a name.
+        name_col = min(NAME_MAX, max([0] + [len(r.get("name", "")) for r in rows])) + 2
+        host_col = max([0] + [len(h) for h in hosts.values()])
+        budget = self.content_width() - SECTION_INDENT - LABEL - 2 - name_col
+        show_host = budget >= 16 + 9 + 9 + host_col
+        show_size = budget >= 16 + 9 + 9
+        show_cpu = budget >= 16 + 9
+
         out = []
         for vm in sorted(rows, key=lambda r: r.get("name", "").lower()):
             glyph, style = theme.power_glyph(vm.get("runtime.powerState", ""))
             line = Text(f"{glyph} ", style=theme.hexed(style))
-            line.append(f"{vm.get('name', '')[:25]:<26}", style=theme.INK)
+            line.append(f"{vm.get('name', '')[:name_col]:<{name_col}}", style=theme.INK)
             address = vm.get("guest.ipAddress")
             line.append(f"{address or theme.DASH:<16}",
                         style=theme.IP if address else theme.MUTED)
-            line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ", style=theme.MUTED)
-            # A 160 MB vCLS agent reading "0 GB" looks like missing data rather than a
-            # small VM, so anything under a gigabyte keeps its own unit.
-            memory = vm.get("config.hardware.memoryMB", 0) or 0
-            size = f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory:.0f} MB"
-            line.append(f"{size:>7}  ", style=theme.MUTED)
-            line.append(hosts.get(vm["runtime.host"]._moId, ""), style=theme.MUTED)
+            if show_cpu:
+                line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ",
+                            style=theme.MUTED)
+            if show_size:
+                # A 160 MB vCLS agent reading "0 GB" looks like missing data rather than a
+                # small VM, so anything under a gigabyte keeps its own unit.
+                memory = vm.get("config.hardware.memoryMB", 0) or 0
+                size = f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory:.0f} MB"
+                line.append(f"{size:>7}  ", style=theme.MUTED)
+            if show_host:
+                line.append(hosts.get(vm["runtime.host"]._moId, ""), style=theme.MUTED)
             out.append(("", line, None))
         return out, agents
 

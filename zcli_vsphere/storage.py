@@ -58,23 +58,110 @@ class Policy:
         value = self.rules.get("hostFailuresToTolerate")
         return int(value) if value is not None and str(value).isdigit() else None
 
+    def _int(self, key: str) -> int:
+        value = self.rules.get(key)
+        return int(value) if value is not None and str(value).isdigit() else 0
+
+    @property
+    def raid(self) -> str | None:
+        """The RAID level this policy resolves to, or None if it does not say.
+
+        vCenter stores the choice as a phrase — ``RAID-1 (Mirroring) - Performance`` — and
+        for erasure coding the level depends on FTT: one failure is RAID-5, two is RAID-6.
+        """
+        preference = self.rules.get("replicaPreference") or ""
+        if "RAID-5/6" in preference or "Erasure" in preference:
+            return "RAID-6" if (self.ftt or 0) >= 2 else "RAID-5"
+        if "RAID-1" in preference or "Mirror" in preference:
+            return "RAID-1"
+        return None
+
+    @property
+    def mirrored(self) -> bool:
+        """Mirroring is vSAN's default, so an unstated preference is mirroring."""
+        return self.raid not in ("RAID-5", "RAID-6")
+
     @property
     def copies(self) -> int:
-        """FTT=1 keeps two copies, FTT=2 keeps three. This is the factor that explains
-        why a 50 GB disk consumes 100 GB of a vSAN datastore."""
+        """FTT=1 keeps two copies, FTT=2 keeps three — under mirroring only.
+
+        This is the factor that explains why a 50 GB disk consumes 100 GB of a vSAN
+        datastore. Erasure coding tolerates the same failures without whole replicas,
+        which is what ``factor`` is for.
+        """
         ftt = self.ftt
         return (ftt + 1) if ftt is not None else 1
 
-    def summary(self) -> str:
-        bits = [self.name]
+    @property
+    def factor(self) -> float:
+        """Datastore capacity consumed per gigabyte of disk.
+
+        RAID-5 is 3+1 and RAID-6 is 4+2, hence 1.33 and 1.5 — a mirror of the same FTT
+        would cost twice and three times. Quoting "2 copies" for an erasure-coded policy
+        would be wrong by half.
+        """
+        if self.raid == "RAID-5":
+            return 4 / 3
+        if self.raid == "RAID-6":
+            return 1.5
+        return float(self.copies)
+
+    def protection(self) -> str:
+        """How the policy survives a failure, in the fewest words that stay true."""
+        if self.mirrored:
+            return f"{self.raid or 'RAID-1'} · {self.copies} copies"
+        return f"{self.raid} · {self.factor:.2f}× capacity"
+
+    def tags(self) -> list[tuple[str, str]]:
+        """The policy as short facts, each with what kind of fact it is.
+
+        ``(text, kind)`` where kind is ``ftt``, ``raid``, ``plain`` or ``warn`` — the
+        surfaces decide how a kind looks, so the CLI and the TUI cannot drift.
+        Deliberately not everything SPBM returns: a rule at its default value is noise on
+        a page read to answer "why is this VM taking that much space".
+        """
+        out: list[tuple[str, str]] = []
         if self.ftt is not None:
-            bits.append(f"FTT={self.ftt} · {self.copies} copies")
-        stripe = self.rules.get("stripeWidth")
-        if stripe and stripe != "1":
-            bits.append(f"stripe {stripe}")
+            out.append((f"FTT={self.ftt}", "ftt"))
+            out.append((self.protection(), "raid"))
+        elif self.raid:
+            out.append((self.raid, "raid"))
+
+        sub = self._int("subFailuresToTolerate")
+        if sub:
+            # Stretched clusters only: failures tolerated *within* a site.
+            out.append((f"site FTT={sub}", "plain"))
+
+        stripe = self._int("stripeWidth")
+        if stripe > 1:
+            out.append((f"stripe {stripe}", "plain"))
+
+        if "proportionalCapacity" in self.rules:
+            reserve = self._int("proportionalCapacity")
+            out.append(("thin" if not reserve else
+                        "thick" if reserve >= 100 else f"{reserve}% reserved", "plain"))
+
+        cache = self._int("cacheReservation")
+        if cache:
+            out.append((f"cache {cache}%", "plain"))
+
+        iops = self._int("iopsLimit")
+        if iops:
+            out.append((f"IOPS ≤ {iops:,}", "plain"))
+
+        if (self.rules.get("storageType") or "").lower() == "allflash":
+            out.append(("all-flash", "plain"))
+
+        # Both of these trade a guarantee for something else, which is worth seeing before
+        # you wonder why an object went non-compliant or why corruption went unnoticed.
         if self.rules.get("forceProvisioning") == "True":
-            bits.append("force-provisioned")
-        return "  ·  ".join(bits)
+            out.append(("force-provisioned", "warn"))
+        if self.rules.get("checksumDisabled") == "True":
+            out.append(("checksum off", "warn"))
+        return out
+
+    def summary(self) -> str:
+        return "  ·  ".join([self.name] + [text for text, _kind in self.tags()])
 
 
 @dataclass

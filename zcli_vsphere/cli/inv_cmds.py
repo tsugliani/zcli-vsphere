@@ -776,7 +776,12 @@ def _vm_storage_rows(session, row) -> list:
     if info.uncommitted:
         rows.append(render.kv("thin headroom", human_bytes(info.uncommitted)))
     if info.policy:
-        rows.append(render.kv("policy", info.policy.summary()))
+        # Name and rules on separate lines for the same reason the TUI puts the rules in
+        # chips: one is what the policy is called, the others are what it does.
+        rows.append(render.kv("policy", info.policy.name))
+        tags = info.policy.tags()
+        if tags:
+            rows.append(render.kv("", "  ·  ".join(text for text, _kind in tags), "muted"))
     return rows
 
 

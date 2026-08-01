@@ -2017,8 +2017,8 @@ ISSUES = [
        "from. One helper decides all three, so no view can acquire a private sizing rule.",
    why="Both bounds were earned by rendering against the provider rather than by reasoning. Unbounded "
        "measuring is the same bug in a new place: the first attempt let every column take what it "
-       "wanted, and a trunk portgroup's VLAN list — <code>100,1636,2636,3336,674</code> — took "
-       "twenty-two cells and pushed the switch name off the row. Bounded, the same terminal shows every "
+       "wanted, and a trunk portgroup's VLAN list — five ranges, twenty-two characters — took every "
+       "one of those cells and pushed the switch name off the row. Bounded, the same terminal shows every "
        "column at a hundred cells wide, names complete. The CLI keeps its declared numbers, because "
        "there the bar is the terminal minus the fixed columns and there would be nothing left to "
        "subtract; the measurement fixed a bug there too, since that subtraction had been using a fitted "
@@ -2054,6 +2054,38 @@ ISSUES = [
        "were guarding nothing, and the only reason it surfaced is that this change altered the widths "
        "on screens the names had already stopped matching.",
    tag="test"),
+
+ dict(n=147, area="Layout", title="A cluster's VM names, cut at twenty-five",
+   symptom="Opening a cluster showed <code>vcfinstaller.vcf910latest.z</code> where the pane had room "
+           "for the whole name.",
+   cause="A slice: <code>name[:25]</code>, padded to twenty-six. The same defect the list views had, "
+         "in the one place that had not been looked at, because a detail row is written by hand rather "
+         "than driven by a column descriptor.",
+   fix="The name is measured against the names in the cluster and bounded at forty. Where the pane "
+       "cannot hold every column the columns give way from the right instead — the host, then the "
+       "memory, then the vCPU count — so at a hundred cells the row is a full name and an IP.",
+   why="Which column yields is a judgement, not an accident: the per-host table above already answers "
+       "where load is, and what an operator arrives at a cluster knowing is a name. Ranking the columns "
+       "once, in the code, is what lets the same block work at eighty cells and at two hundred.",
+   tag="ux"),
+
+ dict(n=148, area="Storage", title="A storage policy as a sentence nobody read",
+   symptom="<code>vSAN Default Storage Policy · FTT=1 · 2 copies</code> — one grey line in which the "
+           "policy's name and the rules it enforces looked like the same kind of thing.",
+   cause="<code>Policy.summary()</code> joined everything with a separator and the page printed it. "
+         "Worse, the arithmetic behind it assumed mirroring: replicas are FTT+1 only under RAID-1, and "
+         "the provider vCenter carries erasure-coded policies where FTT=1 costs 1.33× rather than 2×.",
+   fix="The rules are chips beside the name — FTT in the accent, the RAID level it implies beside it, "
+       "and anything that trades away a guarantee (force-provisioned, checksum off) in the warning "
+       "hue. <code>replicaPreference</code> now decides mirroring against erasure coding, and FTT "
+       "decides RAID-5 against RAID-6. Stripe width, space reservation, cache reservation, an IOPS "
+       "limit and a stretched cluster's site FTT show when they are set and stay silent when they sit "
+       "at their default.",
+   why="Tested against the eleven policies that vCenter actually holds, rule dictionaries copied "
+       "verbatim into the suite. Both surfaces read the same <code>tags()</code>, so the CLI cannot "
+       "drift from the pane — it renders them as a second line under the name rather than as chips, "
+       "which is the same information in the form each surface can carry.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2169,7 +2201,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 363, "no network, no config, no vCenter", "the default run"),
+ ("unit", 371, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -293,6 +293,27 @@ def checkbox(label: str, value: bool) -> Text:
     return out
 
 
+def chip(label: str, colour: str = theme.CYAN) -> Text:
+    """A short fact as a lit tag rather than as part of a sentence.
+
+    The same device the view bar uses for the current view: a background rather than a
+    colour on the text, because at a glance a chip is one shape and a phrase is not. For
+    facts that are read as a set — a storage policy's rules, a network's properties —
+    where a comma-separated line makes the reader parse before they can scan.
+    """
+    return Text(f" {label} ", style=f"{colour} on {theme.LINE}")
+
+
+def chips(items: list[tuple[str, str]]) -> Text:
+    """A row of chips, one space apart. `items` is (label, colour)."""
+    out = Text()
+    for index, (label, colour) in enumerate(items):
+        if index:
+            out.append(" ")
+        out.append_text(chip(label, colour))
+    return out
+
+
 def pane_title(text: str) -> Text:
     """The header line every popup carries."""
     return Text(f" {text}", style=f"bold {theme.INK}")
