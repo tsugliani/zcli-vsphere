@@ -1997,10 +1997,63 @@ ISSUES = [
        "size those to their widest value — <code>width=None</code> is how DataTable and Rich are told to "
        "measure — and the declared width survives as documentation of the minimum it was designed "
        "around.",
-   why="Names are the column an operator reads; the numbers beside them are fixed-width by nature and "
-       "gain nothing from measuring. The same rule the detail pages already follow — measure what you "
-       "control, and let free text be last — arriving in the table views a hundred issues later.",
+   why="Names are the column an operator reads. The same rule the detail pages already follow — measure "
+       "what you control, and let free text be last — arriving in the table views a hundred issues "
+       "later. The claim made here that the numbers beside them gain nothing from measuring did not "
+       "survive being checked; see issue 144.",
    tag="ux"),
+
+ dict(n=144, area="Layout", title="Columns that declared a width they did not need",
+   symptom="Asked why the other columns were not measured too, since Textual does it for free. The "
+           "answer given was that they would jitter as rows were filtered, and it was wrong: the drawn "
+           "column positions with twelve datastores (longest name twenty-six) and filtered to one "
+           "(longest ten) were identical — <code>NAME 2, TYPE 30, CAPACITY 39, FREE 51, USED 63</code>. "
+           "Textual holds the width it established.",
+   cause="A plausible mechanism asserted instead of measured. Nothing had ever drawn the same table at "
+         "two row counts and compared.",
+   fix="Every column in a list view is measured against the rows it is about to show, and bounded: a "
+       "name may pass its declared width up to forty cells, everything else may only shrink below it, "
+       "and a bar is not measured at all because its cell count is what the cell rendering was computed "
+       "from. One helper decides all three, so no view can acquire a private sizing rule.",
+   why="Both bounds were earned by rendering against the provider rather than by reasoning. Unbounded "
+       "measuring is the same bug in a new place: the first attempt let every column take what it "
+       "wanted, and a trunk portgroup's VLAN list — <code>100,1636,2636,3336,674</code> — took "
+       "twenty-two cells and pushed the switch name off the row. Bounded, the same terminal shows every "
+       "column at a hundred cells wide, names complete. The CLI keeps its declared numbers, because "
+       "there the bar is the terminal minus the fixed columns and there would be nothing left to "
+       "subtract; the measurement fixed a bug there too, since that subtraction had been using a fitted "
+       "column's declared width rather than the width it renders at.",
+   tag="ux"),
+
+ dict(n=145, area="Layout", title="A bar drawn at whatever the last table decided",
+   symptom="Two snapshot tests failed together and passed individually. The Ctrl+K palette drew a host's "
+           "CPU bar at a different width depending on whether the Storage view had been opened first.",
+   cause="How many cells a usage bar may draw into is a module-level value, because a "
+         "<code>Column.get</code> takes only a row — width is a property of the terminal, not of the "
+         "object. Every table sets it before rendering; the palette renders three columns through the "
+         "same descriptors and never set it, so it inherited the last table's answer and its "
+         "sixteen-cell field chopped the result mid-bar.",
+   fix="The palette states its own width: its sixteen-cell field, minus the five the trailing "
+       "percentage takes. Asserted rather than snapshotted, because a snapshot of one screen cannot see "
+       "what another screen left behind.",
+   why="Found only because reordering the snapshot tests put a bar-drawing view in front of the palette "
+       "for the first time. Third bug this project has caught through tests that pass alone and fail "
+       "together, and all three were shared mutable state.",
+   tag="bug"),
+
+ dict(n=146, area="Testing", title="Snapshot tests asserting the wrong screen",
+   symptom="<code>test_vm_list</code> snapshotted the Hosts view, <code>test_host_list</code> "
+           "snapshotted Networks, <code>test_datastore_list</code> snapshotted the explorer, and "
+           "<code>test_explorer_vms_and_folders</code> snapshotted the VM list. All four passed.",
+   cause="They press digits, and the keymap overhaul inserted the explorer at <code>1</code> and moved "
+         "every view along by one. A snapshot test compares a screen against itself, so a test pointed "
+         "at the wrong screen goes on passing — it just stops guarding the screen it is named after.",
+   fix="Repointed at the right keys, and the explorer one at <code>V</code>, its lens key, rather than "
+       "at <code>Tab</code>, which the view bar had claimed.",
+   why="The failure mode of a snapshot suite is not a false alarm, it is silence. Four of thirty-one "
+       "were guarding nothing, and the only reason it surfaced is that this change altered the widths "
+       "on screens the names had already stopped matching.",
+   tag="test"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2116,7 +2169,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 360, "no network, no config, no vCenter", "the default run"),
+ ("unit", 363, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

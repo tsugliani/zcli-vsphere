@@ -228,6 +228,33 @@ def bar_cells() -> int:
     return _bar_cells
 
 
+# A fitted column is the first one in every table, so a single pathological name pushes
+# every other column right and off a narrow terminal. Forty cells is past the longest name
+# in any environment measured so far and still leaves room for the rest.
+FIT_MAX = 40
+
+
+def column_width(column: "Column", rows: list[dict]) -> int:
+    """What a column needs for the rows it is about to show, bounded by what it may take.
+
+    Textual measures a column itself given `width=None`, but it measures without a bound,
+    and every column here is followed by another one. So:
+
+    * a bar is not measured at all — its cell count is what the cell rendering was computed
+      from, so it has to be decided before the row exists;
+    * a name may pass its declared width, up to `FIT_MAX`, because that number was chosen
+      against one environment and every environment since has been asked to fit it;
+    * everything else may shrink below its declared width but never exceed it. `TYPE` took
+      seven cells to say `dvpg`; a VLAN trunk list is `100,1636,2636,3336,674` and would
+      take twenty-two, pushing the switch name off the row.
+    """
+    if column.grow:
+        return column.width
+    cap = FIT_MAX if column.fit else column.width
+    widest = max((len(str(column.get(row))) for row in rows), default=0)
+    return min(cap, max(len(column.header), widest))
+
+
 def usage_cell(used: float, total: float) -> str:
     if not total:
         return theme.DASH

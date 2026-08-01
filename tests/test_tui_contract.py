@@ -1963,6 +1963,54 @@ def test_auto_size_bars_is_a_setting_on_both_surfaces():
     assert "settings" in config_group.commands, "which must also be able to show them"
 
 
+def test_the_palette_draws_the_same_bar_whatever_was_on_screen_before():
+    """A usage bar reads its cell count from a module global — a Column.get takes only a
+    row, so how wide the output may be cannot travel with it. The palette renders columns
+    through the same descriptors, so it drew a host's bar at the Storage view's width and
+    this field then chopped it mid-bar. Only running the two tests in one process
+    showed it, which is why it is asserted rather than snapshotted.
+    """
+    import asyncio
+
+    from textual.widgets import Static
+
+    from zcli_vsphere import objects, theme
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import PALETTE_BAR, ZcliApp
+
+    async def palette_after(before: list[str]) -> str:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            for key in [*before, "ctrl+k", *"h:"]:
+                await pilot.press(key)
+            for _ in range(6):
+                await pilot.pause()
+            return app.screen.query_one("#results", Static).render().plain
+
+    # Straight to Ctrl+K, or through the Storage list — which sizes bars for its own
+    # table, wider than this field, and used to leave them that way.
+    direct = asyncio.run(palette_after([]))
+    after_storage = asyncio.run(palette_after(["5"]))
+
+    assert theme.BAR_FULL in direct, "the host hits show their CPU and memory usage"
+    assert direct == after_storage, "and show it identically whatever drew last"
+    assert objects.bar_cells() == PALETTE_BAR
+
+
+def test_a_list_view_measures_every_column_against_its_rows():
+    """Declared widths were the table telling the terminal how much room it had, and being
+    wrong in both directions: TYPE took seven cells to say `dvpg`, NAME truncated at twenty
+    with a hundred and eighty to spare. One helper decides all of them now, so a column
+    cannot acquire a private sizing rule here."""
+    import inspect
+
+    from zcli_vsphere.tui.app import ListScreen
+
+    source = inspect.getsource(ListScreen.on_mount)
+    assert "width=objects.column_width(column, rows)" in source
+    assert "column.width" not in source, "no column may size itself in the view"
+
+
 def test_a_hand_edited_config_cannot_draw_an_absurd_bar():
     """The store is a file an operator can edit. The clamp lives on the model, so it holds
     however the value arrives — F10, `config set`, or a text editor."""

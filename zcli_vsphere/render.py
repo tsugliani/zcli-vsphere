@@ -59,7 +59,8 @@ RESERVE_TAGS = 22
 RESERVE_PATH = 34
 
 
-def _size_bars(spec: ObjectType, *, moref: bool, tags: bool, long: bool) -> int:
+def _size_bars(spec: ObjectType, rows: list[dict], *, moref: bool, tags: bool,
+               long: bool) -> int:
     """Give the bar columns whatever the fixed columns leave over.
 
     The TUI can ask Textual how wide a widget came out; a Rich table has no layout to
@@ -73,7 +74,10 @@ def _size_bars(spec: ObjectType, *, moref: bool, tags: bool, long: bool) -> int:
         return objects.bar_cells()
 
     columns = len(spec.columns) + bool(moref) + bool(tags) + bool(long)
-    fixed = sum(c.width for c in spec.columns if not c.grow)
+    # A fitted column renders as wide as its longest name, not as wide as it declares, so
+    # measuring it here is what stops a long name from stealing cells from the bar.
+    fixed = sum(objects.column_width(c, rows) if c.fit else c.width
+                for c in spec.columns if not c.grow)
     reserved = (14 if moref else 0) + (RESERVE_TAGS if tags else 0) + (RESERVE_PATH if long else 0)
     spare = console().width - fixed - reserved - 2 * columns
     cells = theme.bar_cells(spare // len(growers) - objects.USAGE_SUFFIX, config.settings())
@@ -86,7 +90,7 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
     """A list view for one object type."""
     from . import objects
 
-    bar = _size_bars(spec, moref=moref, tags=tags, long=long)
+    bar = _size_bars(spec, rows, moref=moref, tags=tags, long=long)
     grid = Table(
         box=None,
         show_edge=False,
@@ -102,7 +106,7 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
         grid.add_column(
             column.header,
             width=(bar + objects.USAGE_SUFFIX if column.grow else
-                   None if column.fit else column.width),
+                   objects.column_width(column, rows) if column.fit else column.width),
             justify="right" if column.align == "right" else "left",
             no_wrap=True,
         )

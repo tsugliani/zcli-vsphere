@@ -192,11 +192,12 @@ class ListScreen(Screen):
     def on_mount(self) -> None:
         table = self.query_one("#rows", DataTable)
         table.add_column("", width=3)  # cursor + selection gutter
+        rows = inventory.rows_for(self.app.session, self.tag)
         for column in self.spec.columns:
-            # width=None makes DataTable size the column to its content. The declared
-            # width stays as documentation of the minimum it was designed around.
+            # Every column is measured against the rows it will show rather than taking the
+            # number in the descriptor — see objects.column_width for what bounds each one.
             table.add_column(Text(column.header, style=theme.MUTED),
-                             width=None if column.fit else column.width)
+                             width=objects.column_width(column, rows))
         self.reload()
 
     def reload(self) -> None:
@@ -718,6 +719,11 @@ class ComputeScreen(ExplorerScreen):
         self._show(tree.cursor_node.data if tree.cursor_node else None)
 
 
+# The palette gives every column the same sixteen cells, so a bar has that minus the
+# " 100%" that follows it.
+PALETTE_BAR = 16 - objects.USAGE_SUFFIX
+
+
 class PaletteScreen(ModalScreen[dict]):
     """Ctrl+K: every object type, grouped live, in a fixed group order."""
 
@@ -859,6 +865,11 @@ class PaletteScreen(ModalScreen[dict]):
                 body.append(f"{row.get('name', ''):<26.25}",
                             style=theme.INK if index == self.cursor else theme.MUTED)
                 for column in spec.columns[1:4]:
+                    # A bar reads its width from a module global that whichever table drew
+                    # last owns, so a datastore hit came out sized for the Storage view and
+                    # chopped mid-bar by this field. The palette states its own width.
+                    if column.grow:
+                        objects.set_bar_cells(PALETTE_BAR)
                     body.append(f"{column.get(row):<17.16}", style=theme.MUTED)
                 body.append("\n")
                 line += 1

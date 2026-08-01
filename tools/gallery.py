@@ -139,9 +139,6 @@ SCREENS = [
      "as it happens, measured at <strong>0.04&nbsp;s</strong> to the first update. The footer states which "
      "mode is active — this fixture session has no SOAP endpoint behind it, so it honestly reports "
      "<em>polling</em> rather than claiming a liveness it does not have."),
-    ("test_task_pane_paused", "Recent tasks · paused",
-     "<kbd>p</kbd> freezes the view. Useful precisely because the pane is live: reading a row while it "
-     "moves is the problem being solved."),
     ("test_template_manager", "Template manager",
      "The catalog above, the property sheet below — your value against the value the OVA "
      "ships with. Real <code>zbox-13.6</code> keys, read from the live URL."),

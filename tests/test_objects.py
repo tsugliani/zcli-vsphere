@@ -84,6 +84,31 @@ def test_alignment_values_are_valid():
             )
 
 
+def test_a_column_is_measured_against_its_rows_and_bounded():
+    """A name may pass its declared width — that number was chosen against one environment
+    — up to the cap, because the name is the first column and an unbounded one pushes every
+    column after it off the row. Everything else may only shrink."""
+    from zcli_vsphere.objects import FIT_MAX, column_width
+
+    name = next(c for c in TYPES["ds"].columns if c.header == "NAME")
+    kind = next(c for c in TYPES["ds"].columns if c.header == "TYPE")
+    used = next(c for c in TYPES["ds"].columns if c.grow)
+
+    assert column_width(name, [{"name": "NFS-01"}]) == len("NFS-01")
+    assert column_width(name, []) == len("NAME"), "an empty table still shows its heading"
+    assert column_width(name, [{"name": "x"}]) == len("NAME"), "and never sizes below it"
+    assert column_width(name, [{"name": "a" * 200}]) == FIT_MAX
+    # The longest wins, not the first or the last.
+    assert column_width(name, [{"name": "short"}, {"name": "a" * 30}]) == 30
+
+    # A plain column shrinks to its content and stops at what it declared.
+    assert column_width(kind, [{"summary.type": "nfs"}]) == len("TYPE")
+    assert column_width(kind, [{"summary.type": "x" * 40}]) == kind.width
+
+    # A bar is not measured at all: the cells were decided before the row was rendered.
+    assert column_width(used, [{"name": "anything"}]) == used.width
+
+
 def test_bar_never_shows_a_block_at_zero():
     assert theme.bar(0) == theme.BAR_EMPTY * 10
     assert theme.bar(0.4).startswith(theme.BAR_FULL), "a non-zero value must show something"
