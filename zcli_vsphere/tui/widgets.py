@@ -245,11 +245,13 @@ class Choice(Static, can_focus=True):
 # because their lists carry something the tree cannot — usage bars, VLANs, uplinks.
 VIEW_BAR = (
     ("explorer", "Explorer"),
-    ("search", "Search"),
     ("pg", "Networks"),
     ("ds", "Storage"),
     ("alarms", "Alarms"),
     ("tasks", "Tasks"),
+    # Last, and named for what it is: the one view you go to deliberately, when the
+    # question is shaped rather than "where is this thing".
+    ("search", "Advanced Search"),
 )
 
 
@@ -265,10 +267,6 @@ class ViewBar(Static):
         super().__init__(**kw)
         self.views = views
         self.current = current
-
-    def set_current(self, target: str) -> None:
-        self.current = target
-        self.refresh()
 
     def render(self) -> Text:
         out = Text(" ")

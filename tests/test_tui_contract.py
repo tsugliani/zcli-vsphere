@@ -281,8 +281,8 @@ def test_alarm_and_task_panes_are_bound():
     from zcli_vsphere.tui.app import ZcliApp
 
     keys = {b.key: b.action for b in ZcliApp.BINDINGS}
-    assert keys.get("5") == "goto('alarms')"
-    assert keys.get("6") == "goto('tasks')"
+    assert keys.get("4") == "goto('alarms')"
+    assert keys.get("5") == "goto('tasks')"
 
 
 def test_alarm_severity_colours():
@@ -592,6 +592,59 @@ def test_footers_do_not_advertise_keys_that_do_nothing():
 
     missing = asyncio.run(check())
     assert not missing, f"footers advertise keys nothing binds: {missing}"
+
+
+def test_the_help_overlay_only_names_keys_that_exist():
+    """Same rule as the footers, for the one screen whose entire job is telling you what
+    the keys are.
+
+    It had drifted: after operations moved behind `x`, the overlay still listed `p` `o`
+    `s` `k` `c` `l` `m` `D` as if they worked on the object view. They are accelerators
+    inside the actions pane, and the section now says so — which this checks by accepting
+    an action's key as bound.
+    """
+    from zcli_vsphere.tui import actions as action_table
+    from zcli_vsphere.tui.help import SECTIONS
+
+    bound: set[str] = set()
+    for module in _tui_modules():
+        for screen in vars(module).values():
+            for binding in getattr(screen, "BINDINGS", []) or []:
+                key = getattr(binding, "key", "")
+                bound.update(k.strip() for k in key.split(","))
+    # Every letter inside the actions pane, which binds them from the action table rather
+    # than as Bindings.
+    bound.update(action.key for group in action_table.ACTIONS.values() for action in group)
+
+    spelled = {"Ctrl+K": "ctrl+k", "Ctrl+E": "ctrl+e", "Ctrl+T": "ctrl+t",
+               "Ctrl+L": "ctrl+l", "Ctrl+Y": "ctrl+y", "Ctrl+F": "ctrl+f",
+               "Esc": "escape", "Enter": "enter", "Space": "space", "Tab": "tab",
+               "?": "question_mark", "→ ←": "right", "y  Y": "y",
+               # Textual spells it `slash`; the overlay shows the key an operator presses.
+               "/": "slash"}
+
+    missing = []
+    for _heading, rows in SECTIONS:
+        for advertised, _label in rows:
+            if not advertised:
+                continue  # a continuation line, not a key
+            name = spelled.get(advertised, advertised)
+            for part in name.split():
+                if part not in bound:
+                    missing.append(advertised)
+                    break
+
+    assert not missing, f"the help overlay names keys nothing binds: {missing}"
+
+
+def _tui_modules():
+    import importlib
+    import pkgutil
+
+    import zcli_vsphere.tui as package
+
+    return [importlib.import_module(f"zcli_vsphere.tui.{m.name}")
+            for m in pkgutil.iter_modules(package.__path__)]
 
 
 def test_toggle_leaves_enter_to_the_form():
@@ -2903,13 +2956,13 @@ def test_a_cli_render_cannot_change_what_the_tui_draws():
 
         session = DemoSession()
         # A wide CLI table first, which leaves the global at its own width.
-        render.table(objects.TYPES["h"], inventory.rows_for(session, "h"))
+        render.table(objects.TYPES["ds"], inventory.rows_for(session, "ds"))
         leaked = objects.bar_cells()
 
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.pause()
-            app.push_screen(ListScreen("h"))
+            app.push_screen(ListScreen("ds"))
             for _ in range(8):
                 await pilot.pause()
             return leaked, objects.bar_cells()
@@ -3654,7 +3707,7 @@ def test_search_offers_fields_only_once_a_type_is_chosen():
     async def check() -> tuple[list, list]:
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 32)) as pilot:
-            await pilot.press("2")
+            await pilot.press("6")
             for _ in range(8):
                 await pilot.pause()
             search = app.screen
@@ -3687,7 +3740,7 @@ def test_search_sorting_reverses_when_you_choose_the_same_field_twice():
     async def check() -> list[tuple[str, bool]]:
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 32)) as pilot:
-            await pilot.press("2")
+            await pilot.press("6")
             for _ in range(8):
                 await pilot.pause()
             screen = app.screen

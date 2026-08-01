@@ -95,11 +95,13 @@ rename → import → delete so a failed transfer never leaves you with neither.
 **Deploy.** Clone from a synced template with the OVF properties already filled in from your catalog, overriding
 only what changes — hostname, address. `--count 3 --name-pattern 'zbox-{n:02}'` for a batch.
 
-**Two ways to navigate, both in the TUI.** An **explorer tree** (`2`) with the same four hierarchies the vSphere
+**Three ways to navigate, all in the TUI.** An **explorer tree** (`1`) with the same four hierarchies the vSphere
 client gives you — Hosts&Clusters, VMs&Folders, Storage, Networks — because a VM lives under a host *and* under a
 folder. `Tab` cycles them, the right pane follows the selection, and children load only when a node is expanded, so it
-opens instantly on a large vCenter. Alongside it, **flat list views** (`3`–`9`) for sorting, filtering and selecting
-twenty things at once, which is what a tree is bad at.
+opens instantly on a large vCenter. Two **flat lists** — Networks (`2`) and Storage (`3`) — where the columns say what
+a tree cannot: usage bars, VLANs, uplinks, port counts. And **Advanced Search** (`6`), which is every object in the
+vCenter at once: filter as you type, then choose on `Ctrl+F` which types are in the table, which fields are columns
+and what it is sorted by.
 
 **`Ctrl+K` searches everything, grouped.** Not just VMs — virtual machines, hosts, clusters, vApps, networks,
 datastores, templates and commands, regrouped by type on every keystroke, so a query hitting seven kinds of object
@@ -109,8 +111,9 @@ after typing usually lands where you meant. `vm:` `h:` `cl:` `va:` `net:` `ds:` 
 result expands the explorer tree to it.
 
 **Everything else you do daily.** A VM detail view with live CPU/memory/network sparklines; power and guest
-operations; snapshot trees; portgroup switching; disk growth; CPU/RAM changes; tags; bulk actions across a filtered
-selection.
+operations; snapshot trees; portgroup switching; disk growth; CPU/RAM changes; tags. Operations live behind `x`, one
+pane listing everything that can be done to the object in front of you, with the unavailable ones saying what they
+need.
 
 **Keystroke injection.** `vm keys` types directly into a VM's virtual keyboard via `PutUsbScanCodes` — no console
 session, and your own terminal, browser and keymap are all out of the path. What you write is what the guest gets.

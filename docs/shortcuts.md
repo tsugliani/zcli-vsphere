@@ -51,7 +51,8 @@ keystrokes instead of one, and none of them reachable by reflex.
 | `Esc` / `q` | back — clears the filter first if there is one |
 
 The digits switch views and are numbered off the view bar itself, so the two cannot
-disagree — `1` Explorer, `2` Search, `3` Networks, `4` Storage, `5` Alarms, `6` Tasks. The bar across
+disagree — `1` Explorer, `2` Networks, `3` Storage, `4` Alarms, `5` Tasks,
+`6` Advanced Search. The bar across
 the top of every screen names each view and lights the current one, and `Tab` walks it.
 
 The flat lists of VMs, hosts and vApps were removed: the explorer reaches all three
@@ -101,7 +102,7 @@ Everything each screen adds on top of §2.
 | Console links | `o` open in browser · `Ctrl+Y` identifiers |
 | Settings | `Space` toggle · `+` `-` adjust · `↑↓` move |
 | Ctrl+K palette | `↑↓` move · `Ctrl+O` expand a group · `Enter` open |
-| Search | type to filter · `Ctrl+F` type · fields · sort · `Enter` open · click a heading to sort |
+| Advanced Search | type to filter · `Ctrl+F` type · fields · sort · `Enter` open · click a heading to sort |
 | Pickers | `↑↓` move · `Enter` choose · type to filter |
 | Forms | `Ctrl+S` submit · `Esc` cancel · `Tab` next field · `Enter` open a list |
 | Confirms | `y` yes · `n` / `Esc` no |
@@ -115,7 +116,7 @@ use `Ctrl+A` `Ctrl+E` `Ctrl+K` `Ctrl+U` `Ctrl+D` `Ctrl+W` `Ctrl+X` `Ctrl+C` `Ctr
 arrows. That is why the palette expands groups with `Ctrl+O` rather than the obvious
 `Ctrl+E`, and why `q` cannot mean back on a pane with a filter box.
 
-It is also why the Search view has *one* control key rather than three. Its filter is
+It is also why Advanced Search has *one* control key rather than three. Its filter is
 always on, so every letter is a search term; `Ctrl+T` (types), `Ctrl+S` (sort) and
 `Ctrl+C` (columns) are all taken — by the template manager, by form submit, and by
 Textual's own copy. `Ctrl+F` opens a pane holding all three instead, which also gives the

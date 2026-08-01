@@ -2171,6 +2171,42 @@ ISSUES = [
        "which is the only way to be sure a view the user can point anywhere cannot be pointed at a "
        "TypeError.",
    tag="bug"),
+
+ dict(n=154, area="Consistency", title="One object type, one marker — except in three places",
+   symptom="The alarm pane named an object's type as <code>VirtualMachine</code>, truncated to eleven "
+           "cells. The new search table wrote <code>vm</code> as bare text. The explorer, the palette and "
+           "every picker showed an icon. Three renderings of the same fact.",
+   cause="The type marker lived in the tree and was copied outward by hand; anything handed a managed "
+         "object rather than a row had no way to reach it, because the mapping from vSphere's class name "
+         "back to our tag did not exist.",
+   fix="<code>tag_for_vim()</code> — built from the descriptor table itself, so it cannot go stale — and "
+       "both surfaces now render through <code>type_marker</code>, the same four cells whether the "
+       "operator has a Nerd Font or not.",
+   why="Advanced Search moved to the end of the bar and took that name at the same time: it is the view "
+       "you go to deliberately, when the question is shaped, rather than one you tab through. Its PATH "
+       "column is also the one field exempt from the forty-cell cap — a truncated inventory path is "
+       "exactly what that column exists to give you, and being last there is nothing for it to push off "
+       "the row.",
+   tag="ux"),
+
+ dict(n=155, area="Documentation", title="A keymap the application had stopped agreeing with",
+   symptom="The help overlay still listed <kbd>p</kbd> <kbd>o</kbd> <kbd>s</kbd> <kbd>k</kbd> <kbd>c</kbd> "
+           "<kbd>m</kbd> <kbd>D</kbd> as keys for the object view, months after every operation moved "
+           "behind <kbd>x</kbd>. The published artifact listed <kbd>v</kbd> for related objects, "
+           "<kbd>8</kbd> and <kbd>9</kbd> for alarms and tasks, and a numbered view per object type — a "
+           "keymap for an application that no longer existed.",
+   cause="Three copies of one keymap: the bindings, the overlay, and the artifact's hand-written panel. "
+         "Only the first was under test.",
+   fix="The artifact renders its key list from the overlay, so there are two copies rather than three "
+       "— and a test now holds the overlay to the real bindings, accepting an action's letter as bound "
+       "because those live in the action table rather than as Bindings. It caught two more: the "
+       "actions-pane letters, and <code>/</code>, which Textual spells <code>slash</code>.",
+   why="The same rule the footers have been held to since issue 90, applied to the screen whose entire "
+       "job is telling you what the keys are. Documentation that drifts is worse than none: it is "
+       "confidently wrong, and it is what a new operator reads first. The audit also swept out what the "
+       "removals left behind — dead CSS for a form that no longer exists, an unused metric, an unused "
+       "setter, and a test driving a list view nobody can open.",
+   tag="test"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2242,7 +2278,14 @@ FEATURES = [
    "lands on — previously an error telling you to go and use the CLI."),
   ("Explorer", "One tree, four hierarchies, per-lens parenthood, live detail pane, path and moref always on "
    "screen with <kbd>y</kbd>/<kbd>Y</kbd> to yank."),
-  ("Flat lists", "One widget parameterised by object type — not seven screens — with a selection gutter."),
+  ("Flat lists", "One widget parameterised by object type. Two of them now — Networks and Storage — because "
+   "the explorer covers the rest and a flat list of the same rows with less context was a second way to do "
+   "one thing. Neither has a selection gutter: bulk operations on datastores and portgroups are how one "
+   "mistake becomes many."),
+  ("Advanced search", "Every object at once, filtered as you type, with <kbd>Ctrl+F</kbd> choosing which "
+   "types are in the table, which fields are columns and what it is sorted by — the same three controls "
+   "<code>find</code> takes as <code>--type</code>, <code>--fields</code> and <code>--sort</code>. Fields "
+   "are offered once a type is chosen, because objects of different types share none."),
   ("Palette", "<kbd>Ctrl+K</kbd> over every type, grouped in fixed order, three rows per group naming what it "
    "hid, prefix scoping."),
   ("Cluster deep detail", "Aggregate CPU, <strong>consumed and active memory shown separately</strong> "
@@ -2252,10 +2295,10 @@ FEATURES = [
    "table with a gradient bar each, so the gap between consumed and active is something you see rather "
    "than something you calculate. The table folds onto two lines per host when the terminal is too "
    "narrow for it, and folds back on resize."),
-  ("Alarms &amp; tasks", "<kbd>8</kbd> lists every triggered alarm worst-first with severity colouring; "
-   "<kbd>9</kbd> is a recent-tasks pane with progress bars. Alarms also appear at the top of any object's "
-   "detail page."),
-  ("Pushed task updates", "<kbd>9</kbd> does not poll. A dedicated property collector blocks in "
+  ("Alarms &amp; tasks", "<kbd>4</kbd> lists every triggered alarm worst-first with severity colouring, each "
+   "carrying the same type marker the tree uses; <kbd>5</kbd> is a recent-tasks pane with progress bars. "
+   "Alarms also appear at the top of any object's detail page."),
+  ("Pushed task updates", "<kbd>5</kbd> does not poll. A dedicated property collector blocks in "
    "<code>WaitForUpdatesEx</code> and vCenter pushes every state and progress change as it happens — "
    "<strong>0.04 s</strong> to the first update against up to 2 s before, and an idle pane costs nothing "
    "at all. Falls back to polling with a visible warning if the filter cannot be created."),
@@ -2286,7 +2329,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 387, "no network, no config, no vCenter", "the default run"),
+ ("unit", 388, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

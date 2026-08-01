@@ -567,13 +567,13 @@ def find_cmd(
     out = render.console()
     out.print()
     header = Text("  ")
-    for key, width in zip(keys, widths):
+    for key, width in zip(keys, widths, strict=True):
         header.append(f"{field_table.heading(type_ or '', key)[:width]:<{width + 2}}",
                       style="table.header")
     out.print(header)
     for row in rows:
         line = Text("  ")
-        for key, width in zip(keys, widths):
+        for key, width in zip(keys, widths, strict=True):
             line.append(f"{field_table.value(row, key, type_ or '')[:width]:<{width + 2}}")
         out.print(line)
     noun = "object" if len(rows) == 1 else "objects"

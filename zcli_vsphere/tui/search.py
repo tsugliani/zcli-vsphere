@@ -23,7 +23,16 @@ from textual.widgets import DataTable, Input, Static
 from .. import fields as field_table
 from .. import inventory, objects, theme
 from ..objects import PALETTE_ORDER, TYPES
-from .widgets import VIEW_BAR, HeaderBar, IdLine, KeyHints, ViewBar, pane_hints, pane_title
+from .widgets import (
+    VIEW_BAR,
+    HeaderBar,
+    IdLine,
+    KeyHints,
+    ViewBar,
+    pane_hints,
+    pane_title,
+    type_marker,
+)
 
 # What the type row offers, in the order the palette groups objects — the same order for
 # the same reason: it goes from what you look for most to what you look for least.
@@ -160,7 +169,7 @@ class OptionsScreen(ModalScreen[dict | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="searchopts", classes="pane-modal"):
-            yield Static(pane_title("Search · view options"), classes="pane-title")
+            yield Static(pane_title("Advanced Search · view options"), classes="pane-title")
             yield Static(id="searchopts-list", classes="pane-body")
             yield Static(id="searchopts-hints", classes="pane-hints")
 
@@ -213,8 +222,10 @@ class OptionsScreen(ModalScreen[dict | None]):
 
     def _edit_type(self) -> None:
         counts = self.search.counts()
-        items = [("", f"all objects   {sum(counts.values())}")]
-        items += [(tag, f"{TYPES[tag].title}   {counts.get(tag, 0)}")
+        icons = self.app.settings.icons
+        items = [("", f"    all objects   {sum(counts.values())}")]
+        items += [(tag, f"{type_marker(tag, icons).plain}{TYPES[tag].title}"
+                        f"   {counts.get(tag, 0)}")
                   for tag in TYPE_ORDER if counts.get(tag)]
 
         def chosen(result: list[str] | None) -> None:
@@ -297,7 +308,7 @@ class SearchScreen(Screen):
         yield ViewBar(list(VIEW_BAR), self.view_name, id="viewbar")
         with Vertical(id="body"):
             pane = Vertical(classes="pane", id="searchpane")
-            pane.border_title = pane_title("Search ")
+            pane.border_title = pane_title("Advanced Search ")
             with pane:
                 yield Input(placeholder="filter…  (or vm: h: ds: to scope)", id="searchbox")
                 yield DataTable(id="rows", cursor_type="row", zebra_stripes=False)
@@ -343,7 +354,9 @@ class SearchScreen(Screen):
         self.reload(columns=True)
 
     def set_fields(self, keys: list[str]) -> None:
-        self.field_keys = keys
+        # Path last whatever order it was picked in: it is the widest field and the only
+        # one allowed to run past the cap, so anything after it would be pushed off.
+        self.field_keys = [k for k in keys if k != "path"] + [k for k in keys if k == "path"]
         if self.sort_key not in keys:
             self.sort_key = keys[0]
         self.reload(columns=True)
@@ -392,20 +405,32 @@ class SearchScreen(Screen):
 
         if columns or not table.columns:
             table.clear(columns=True)
-            for key, width in zip(self.field_keys,
-                                  field_table.widths(self.rows, self.field_keys,
-                                                     self.tag_filter)):
+            measured = field_table.widths(self.rows, self.field_keys, self.tag_filter)
+            # The type marker is four cells in front of the tag, in both the icon and the
+            # text form — see type_marker, which keeps them the same width on purpose.
+            measured = [w + 4 if key == "type" else w
+                        for key, w in zip(self.field_keys, measured, strict=True)]
+            for key, width in zip(self.field_keys, measured, strict=True):
                 table.add_column(Text(field_table.heading(self.tag_filter, key),
                                       style=theme.MUTED), width=width, key=key)
         else:
             table.clear()
 
         for row in self.rows:
-            table.add_row(*[Text(field_table.value(row, key, self.tag_filter))
-                            for key in self.field_keys],
+            table.add_row(*[self._cell(row, key) for key in self.field_keys],
                           key=row["moref"])
         self._paint_summary()
         self._sync_id()
+
+    def _cell(self, row: dict, key: str) -> Text:
+        """A field as a table cell. Type carries its icon, as it does in the tree and in
+        Ctrl+K — one object type, one marker, wherever it is shown."""
+        if key == "type":
+            tag = row.get("tag", "")
+            out = type_marker(tag, self.app.settings.icons)
+            out.append(tag, style=theme.MUTED)
+            return out
+        return Text(field_table.value(row, key, self.tag_filter))
 
     def _paint_summary(self) -> None:
         spec = TYPES.get(self.tag_filter)

@@ -16,7 +16,8 @@ from textual.screen import Screen
 from textual.widgets import DataTable, Static
 
 from .. import metrics, theme
-from .widgets import VIEW_BAR, HeaderBar, KeyHints, ViewBar
+from ..objects import tag_for_vim
+from .widgets import VIEW_BAR, HeaderBar, KeyHints, ViewBar, type_marker
 
 SEVERITY_COLOUR = {
     "critical": theme.RED,
@@ -110,7 +111,7 @@ class AlarmScreen(Screen):
         table = self.query_one("#alarms", DataTable)
         # Sized to fit a 100-column terminal, the width every screenshot and the docs use.
         for header, width in (
-            ("SEVERITY", 10), ("ALARM", 29), ("OBJECT", 21), ("TYPE", 12), ("SINCE", 12),
+            ("SEVERITY", 10), ("ALARM", 29), ("OBJECT", 21), ("TYPE", 8), ("SINCE", 12),
         ):
             table.add_column(Text(header, style=theme.MUTED), width=width)
         self.reload()
@@ -131,6 +132,14 @@ class AlarmScreen(Screen):
         self.show_acked = not self.show_acked
         self._paint(self._alarms)
 
+    def _type_cell(self, entity_type: str) -> Text:
+        tag = tag_for_vim(entity_type)
+        if not tag:
+            return Text(entity_type[:7], style=theme.MUTED)
+        out = type_marker(tag, self.app.settings.icons)
+        out.append(tag, style=theme.MUTED)
+        return out
+
     def _paint(self, alarms: list[metrics.Alarm]) -> None:
         self._alarms = alarms
         table = self.query_one("#alarms", DataTable)
@@ -144,7 +153,10 @@ class AlarmScreen(Screen):
                 severity_text(alarm.severity, alarm.acknowledged),
                 Text(alarm.name[:28], style=ink),
                 Text(alarm.entity[:20], style=ink),
-                Text(alarm.entity_type[:11], style=theme.MUTED),
+                # The same marker the explorer and the palette use, rather than vSphere's
+                # class name: `VirtualMachine` truncated to eleven cells said less than an
+                # icon does, and said it differently from every other view.
+                self._type_cell(alarm.entity_type),
                 Text(f"{alarm.time:%m-%d %H:%M}" if alarm.time else theme.DASH,
                      style=theme.MUTED),
             )

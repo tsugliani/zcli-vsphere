@@ -39,6 +39,36 @@ def svg(name: str, prefix: str) -> str:
 
 
 # (id, eyebrow, title, prose, screenshots, extra html)
+def keymap_html() -> str:
+    """The key list, rendered from the application's own help overlay.
+
+    Written out by hand here until it drifted: this panel still advertised `v` for related
+    objects, `8` and `9` for the alarm and task panes, and a numbered view for every object
+    type — none of which had been true since the keymap overhaul. There is one keymap and
+    it lives in `zcli_vsphere.tui.help`, which a test holds to the real bindings.
+    """
+    import html as html_mod
+    import sys
+    from pathlib import Path as _Path
+
+    sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+    from zcli_vsphere.tui.help import SECTIONS as KEYS
+
+    out = ['<div class="keys">']
+    for heading, rows in KEYS:
+        out.append(f'<div class="keys-head">{html_mod.escape(heading)}</div>')
+        for key, what in rows:
+            label = html_mod.escape(what).strip()
+            if not key:
+                # A continuation line: prose about the section, not a key.
+                out.append(f'<div><span class="keys-note">{label}</span></div>')
+                continue
+            keys = " ".join(f"<kbd>{html_mod.escape(k)}</kbd>" for k in key.split("  "))
+            out.append(f"<div>{keys}<span>{label}</span></div>")
+    out.append("</div>")
+    return "\n        ".join(out)
+
+
 SECTIONS: list[tuple] = [
     (
         "connect", "Connecting", "Environments, encrypted and tested before they are saved",
@@ -108,7 +138,7 @@ SECTIONS: list[tuple] = [
     ),
     (
         "watch", "Watching", "Alarms worst-first, and tasks pushed as they happen",
-        """<kbd>8</kbd> is every triggered alarm on the vCenter. <kbd>9</kbd> is the recent
+        """<kbd>4</kbd> is every triggered alarm on the vCenter. <kbd>5</kbd> is the recent
         task list, and it does not poll: a dedicated property collector blocks in
         <code>WaitForUpdatesEx</code> and vCenter pushes each change. Measured against a
         real vCenter, the first update arrives 0.04 s after a task is fired — and an idle
@@ -195,24 +225,7 @@ REFERENCE: list[tuple] = [
         """Every footer names the keys that screen actually binds — checked by a test, after
         three separate occasions where a footer advertised something nothing had
         implemented.""",
-        """<div class="keys">
-        <div><kbd>Ctrl+K</kbd><span>Search everything, grouped by type</span></div>
-        <div><kbd>Ctrl+E</kbd><span>Connection manager</span></div>
-        <div><kbd>Ctrl+T</kbd><span>Template manager</span></div>
-        <div><kbd>Ctrl+Y</kbd><span>Copy an IP, MAC, hostname, UUID or path</span></div>
-        <div><kbd>F10</kbd><span>Settings</span></div>
-        <div><kbd>1</kbd><span>Explorer — four hierarchies, <kbd>Tab</kbd> cycles</span></div>
-        <div><kbd>2</kbd>…<kbd>6</kbd><span>VMs · Clusters&amp;Hosts · Networks · Storage · vApps</span></div>
-        <div><kbd>8</kbd> <kbd>9</kbd><span>Alarms · Recent tasks</span></div>
-        <div><kbd>Enter</kbd><span>Open the full view: details and actions</span></div>
-        <div><kbd>v</kbd><span>Open something the page lists</span></div>
-        <div><kbd>→</kbd> <kbd>←</kbd><span>Expand or descend · collapse or ascend</span></div>
-        <div><kbd>esc</kbd> <kbd>q</kbd> <kbd>←</kbd><span>Back — or quit, at the top</span></div>
-        <div><kbd>/</kbd><span>Filter the current list</span></div>
-        <div><kbd>Space</kbd><span>Select — lists and the template catalogue</span></div>
-        <div><kbd>?</kbd><span>Help, grouped by task</span></div>
-        <div><kbd>double-click</kbd><span>Open — the same as <kbd>Enter</kbd></span></div>
-        </div>""",
+        keymap_html(),
     ),
     (
         "errors", "When it goes wrong", "Exit codes a script can branch on",
@@ -235,7 +248,8 @@ REFERENCE: list[tuple] = [
         each type is described <em>once</em> as a frozen dataclass: the properties the
         collector fetches, the columns, the search fields, the icon and its colour, and how
         the explorer nests it. The palette searches every type because it iterates the
-        registry; flat views are one widget parameterised by a type, not seven screens.""",
+        registry; the flat views and the advanced search are one widget parameterised by a
+        type, not a screen each.""",
         """<p class="aside">The rule the descriptor exists to enforce: <strong>no surface may
         touch a managed object attribute directly.</strong> A bare <code>vm.name</code> is a
         SOAP round trip; five attributes over two hundred VMs is a thousand of them. Every
@@ -308,6 +322,11 @@ pre.term .m {{ color:#737E8C; }} pre.term .y {{ color:#F0C24B; }}
 .keys div {{ display:flex; gap:12px; padding:4px 0; border-top:1px solid var(--line); }}
 .keys span {{ color:var(--muted); }}
 .keys kbd {{ flex:0 0 auto; min-width:44px; text-align:center; }}
+/* The overlay's own section headings, and the prose lines that belong to a section
+   rather than to a key. */
+.keys .keys-head {{ grid-column:1/-1; border-top:0; padding:14px 0 2px;
+  font-size:.72rem; letter-spacing:.09em; text-transform:uppercase; color:var(--accent); }}
+.keys .keys-note {{ color:var(--muted); font-style:italic; }}
 .col {{ max-width:66ch; }}
 code, kbd, pre {{ font-family:'zmono',ui-monospace,SFMono-Regular,Menlo,monospace; }}
 code {{ background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.9em; }}

@@ -804,6 +804,21 @@ TYPES: dict[str, ObjectType] = {
     )
 }
 
+# vSphere's class name for a type back to our tag, for the surfaces that are handed a
+# managed object rather than a row — an alarm says its entity is a `VirtualMachine`, and
+# the reader should see the same marker the explorer uses. First tag wins, so a template
+# resolves to `vm`, which is the class it actually is.
+# pyVmomi names its classes `vim.VirtualMachine`, so the prefix comes off both sides.
+TAG_FOR_VIM: dict[str, str] = {}
+for _tag, _spec in TYPES.items():
+    TAG_FOR_VIM.setdefault(_spec.vim_type.__name__.replace("vim.", ""), _tag)
+
+
+def tag_for_vim(name: str) -> str:
+    """``"VirtualMachine"`` -> ``"vm"``. Empty when it is a type this tool does not model."""
+    return TAG_FOR_VIM.get((name or "").replace("vim.", ""), "")
+
+
 # Fixed group order for the Ctrl+K palette. Relevance-ordered groups would move under
 # the operator's fingers between keystrokes; a stable order preserves muscle memory.
 PALETTE_ORDER = ("vm", "h", "cl", "va", "pg", "ds", "tpl")

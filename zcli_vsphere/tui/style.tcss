@@ -508,34 +508,10 @@ ConsoleScreen {
     background: #1E242E;
 }
 
-#snapform {
-    width: 72;
-    height: auto;
-    border: solid #2B333F;
-    background: #171C24;
-    padding: 0 1;
-}
 
-#snapform-title {
-    height: 1;
-    background: #1E242E;
-    margin: 0 -1;
-}
 
-#snapform-note {
-    height: auto;
-    margin: 1 0 0 0;
-}
 
-#snapform-hint {
-    height: 1;
-    background: #1E242E;
-    margin: 0 -1;
-}
 
-#snappane {
-    height: 1fr;
-}
 
 #tplform {
     width: 84;

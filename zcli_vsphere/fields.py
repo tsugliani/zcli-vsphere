@@ -204,11 +204,18 @@ def parse_keys(text: str, tag: str, rows: list[dict]) -> list[str]:
 
 
 def widths(rows: list[dict], keys: list[str], tag: str, cap: int = 40) -> list[int]:
-    """Measured column widths, bounded — the same rule the list views follow."""
+    """Measured column widths, bounded — the same rule the list views follow.
+
+    The bound exists so one long value cannot push every column after it off the row. A
+    path is exempt, because there is nothing after it to push and because a truncated
+    inventory path is the one thing this column exists to give you: it goes into
+    ``-e ENV vm info /dc/vm/…`` and half of it is no use at all.
+    """
     out = []
     for key in keys:
         widest = max((len(value(r, key, tag)) for r in rows), default=0)
-        out.append(min(cap, max(len(heading(tag, key)), widest)))
+        limit = widest if key == "path" else cap
+        out.append(min(limit, max(len(heading(tag, key)), widest)))
     return out
 
 

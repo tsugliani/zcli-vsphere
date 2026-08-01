@@ -172,10 +172,6 @@ class VmMetrics:
     def consumed_pct(self) -> float:
         return _ratio(self.consumed_mb, self.total_mb)
 
-    @property
-    def storage_pct(self) -> float:
-        return _ratio(self.committed_gb, self.provisioned_gb)
-
 
 def _ratio(part: float, whole: float) -> float:
     return 0.0 if not whole else max(0.0, min(100.0, part / whole * 100))
