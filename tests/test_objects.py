@@ -125,3 +125,121 @@ def test_style_names_all_resolve_to_hex():
     """The TUI has no Rich theme, so any style name a descriptor can return must map."""
     for name in ("ok", "warn", "crit", "muted", "info", "head", "accent", "ink"):
         assert theme.hexed(name).startswith("#")
+
+
+def test_a_standard_portgroup_gets_its_vlan_from_the_hosts_that_define_it():
+    """A standard portgroup is defined per host, so nothing on the network object says
+    which VLAN it carries — the column read "—" for every one of them. The hosts know, in
+    one batched call, and where they disagree that disagreement is the answer."""
+    from pyVmomi import vim
+
+    from zcli_vsphere.objects import enrich_networks
+
+    class Spec:
+        def __init__(self, name, vlan, switch):
+            self.name, self.vlanId, self.vswitchName = name, vlan, switch
+
+    class Portgroup:
+        def __init__(self, *args):
+            self.spec = Spec(*args)
+
+    class Session:
+        def collect(self, vim_type, _props):
+            if vim_type is vim.HostSystem:
+                return [
+                    {"config.network.portgroup": [Portgroup("CustomerPrivate", 674, "vSwitch0"),
+                                                  Portgroup("Local", 0, "Local vSwitch")]},
+                    {"config.network.portgroup": [Portgroup("CustomerPrivate", 674, "vSwitch0"),
+                                                  Portgroup("Split", 10, "vSwitch0")]},
+                    {"config.network.portgroup": [Portgroup("Split", 20, "vSwitch0")]},
+                ]
+            return []  # no DVPGs and no switches in this environment
+
+    rows = enrich_networks(Session(), [{"moref": "network-1", "name": "CustomerPrivate"},
+                                       {"moref": "network-2", "name": "Local"},
+                                       {"moref": "network-3", "name": "Split"},
+                                       {"moref": "network-4", "name": "Unknown"}])
+    by_name = {r["name"]: r for r in rows}
+
+    assert by_name["CustomerPrivate"]["_vlan"] == "674"
+    assert by_name["CustomerPrivate"]["_switch"] == "vSwitch0"
+    assert by_name["Local"]["_switch"] == "Local vSwitch"
+    # Two hosts, two different VLANs, one name: say so rather than pick one.
+    assert by_name["Split"]["_vlan"] == "mixed"
+    assert "_vlan" not in by_name["Unknown"], "a name no host defines stays unanswered"
+    assert all(r["_kind"] == "std" for r in rows)
+
+
+def test_an_uplink_portgroup_says_so_in_the_type_column():
+    """It is a distributed portgroup as far as vCenter is concerned, and calling it one
+    hides the only fact that changes what you may do with it."""
+    from zcli_vsphere import theme
+    from zcli_vsphere.objects import pg_kind, pg_kind_style
+
+    uplink = {"_kind": "dvpg", "_uplink": True}
+    assert pg_kind(uplink) == "uplink"
+    assert pg_kind_style(uplink) == theme.ORANGE
+    assert pg_kind({"_kind": "dvpg"}) == "dvpg"
+    assert pg_kind({}) == "std"
+    assert pg_kind_style({"_kind": "dvpg", "summary.accessible": False}) == theme.RED
+
+
+def test_vlan_zero_is_not_a_vlan():
+    from zcli_vsphere.objects import pg_vlan
+
+    assert pg_vlan({"_vlan": "0"}) == "untagged"
+    assert pg_vlan({"_vlan": "674"}) == "674"
+    assert pg_vlan({"_vlan": "0-4094"}) == "0-4094"
+    # One of the provider's networks is called "none", so that word is not available.
+    assert "none" not in pg_vlan({"_vlan": "0"})
+
+
+def test_networks_are_listed_by_switch():
+    """You look for "the networks on this switch", and a name-sorted list interleaves two
+    switches that have nothing to do with each other.
+
+    Driven through a fake collector rather than the demo fixture: the demo hands back
+    pre-built rows, so it never runs the builder this sort lives in.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import inventory
+
+    class Ref:
+        def __init__(self, moid):
+            self._moId = moid
+
+    class Config:
+        def __init__(self, switch):
+            self.distributedVirtualSwitch = Ref(switch)
+
+    class Session:
+        def collect(self, vim_type, _props, *_a, **_kw):
+            if vim_type is vim.Network:
+                # Alphabetical, and deliberately alternating between the two switches.
+                return [{"moref": f"dvportgroup-{i}", "name": name}
+                        for i, name in enumerate(["alpha", "beta", "gamma", "delta"])]
+            if vim_type is vim.dvs.DistributedVirtualPortgroup:
+                return [
+                    {"moref": "dvportgroup-0", "config.distributedVirtualSwitch": Ref("dvs-1")},
+                    {"moref": "dvportgroup-1", "config.distributedVirtualSwitch": Ref("dvs-2")},
+                    {"moref": "dvportgroup-2", "config.distributedVirtualSwitch": Ref("dvs-1")},
+                    {"moref": "dvportgroup-3", "config.distributedVirtualSwitch": Ref("dvs-2")},
+                ]
+            if vim_type is vim.DistributedVirtualSwitch:
+                return [{"moref": "dvs-1", "name": "switch-A"},
+                        {"moref": "dvs-2", "name": "switch-B"}]
+            return []
+
+        def cached(self, _tag, builder):
+            return builder()
+
+        def path(self, _ref):
+            return ""
+
+    rows = inventory.rows_for(Session(), "pg")
+    switches = [r["_switch"] for r in rows]
+
+    assert switches == ["switch-A", "switch-A", "switch-B", "switch-B"]
+    # And by name inside each switch, so the group is still scannable.
+    assert [r["name"] for r in rows] == ["alpha", "gamma", "beta", "delta"]

@@ -2116,6 +2116,27 @@ ISSUES = [
        "invites the attempt. Removing it also gave <kbd>Space</kbd> back a single meaning — expand a "
        "tree node — everywhere except the one screen that genuinely selects.",
    tag="ux"),
+
+ dict(n=151, area="Networking", title="A network list that could not say what a network was",
+   symptom="Every standard portgroup showed <code>—</code> for VLAN and <code>—</code> for switch. "
+           "Uplink portgroups sat in the list as ordinary DVPGs. VLAN 0 — no tagging at all — read as "
+           "the id zero. And the rows were one alphabet across every switch in the vCenter.",
+   cause="A standard portgroup is defined on each host separately, so nothing on the network object "
+         "carries its VLAN; the code only ever read the distributed side. The rest is presentation "
+         "that had never been questioned.",
+   fix="One batched call for the hosts' network config — 0.13s for four hosts — fills in VLAN and "
+       "vSwitch for standard portgroups, and reports <code>mixed</code> where hosts disagree, which is "
+       "a real misconfiguration you would otherwise meet as a VM that will not migrate. An uplink says "
+       "<code>uplink</code> in the type column, in the warning hue, because it is the one network you "
+       "must not place a VM on. VLAN 0 reads <code>untagged</code>. A HOSTS column shows how many hosts "
+       "can see it. And the list is grouped by switch.",
+   why="<code>untagged</code> rather than <code>none</code> because one of the provider's networks is "
+       "itself called <code>none</code>, and a column that can say the same word about two different "
+       "things is worse than the zero it replaced. The demo fixture was corrected in the same pass: it "
+       "was rendering ports as <code>24/128</code>, a shape no vCenter returns — port usage needs a "
+       "per-portgroup <code>FetchDVPorts</code> call — and it had no uplink portgroup at all, so every "
+       "screenshot in this book showed a network list that could not exist.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2231,7 +2252,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 369, "no network, no config, no vCenter", "the default run"),
+ ("unit", 373, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

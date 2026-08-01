@@ -548,6 +548,54 @@ DVPG_PROPS = (
     "parent",
 )
 
+def pg_kind(row: dict) -> str:
+    """What the portgroup is, including the one kind you must not place a VM on.
+
+    An uplink is a distributed portgroup as far as vCenter is concerned, and listing it as
+    one hides the only fact about it that changes what you can do with it.
+    """
+    if row.get("_uplink"):
+        return "uplink"
+    return _g(row, "_kind", "std")
+
+
+def pg_kind_style(row: dict) -> str:
+    if row.get("_uplink"):
+        return theme.ORANGE
+    if row.get("summary.accessible") is False:
+        return theme.RED
+    return theme.CYAN if row.get("_kind") == "dvpg" else theme.MUTED
+
+
+def pg_vlan(row: dict) -> str:
+    """VLAN 0 is not a VLAN. vSphere stores "no tagging" as zero, and a column of zeroes
+    reads as an id somebody configured rather than as the absence of one.
+
+    "untagged" rather than "none", because one of the provider's networks is itself called
+    `none` and a column that can say the same word about two different things is worse
+    than the zero it replaced.
+    """
+    text = str(_g(row, "_vlan", theme.DASH))
+    return "untagged" if text in ("0", "0-0") else text
+
+
+def pg_vlan_style(row: dict) -> str:
+    text = str(_g(row, "_vlan", ""))
+    if text in ("0", "0-0", "", theme.DASH):
+        return theme.MUTED
+    if text == "mixed":
+        # The same portgroup name on different VLANs across hosts: a misconfiguration you
+        # would otherwise only find when a VM lands on the wrong host.
+        return theme.ORANGE
+    if text.startswith("pvlan"):
+        return theme.VIOLET
+    return theme.BLUE if ("-" in text or "," in text) else theme.INK
+
+
+def pg_name_style(row: dict) -> str:
+    return theme.RED if row.get("summary.accessible") is False else theme.INK
+
+
 NETWORK = ObjectType(
     tag="pg",
     colour=theme.MAC,
@@ -557,11 +605,14 @@ NETWORK = ObjectType(
     vim_type=vim.Network,
     props=NET_PROPS,
     columns=(
-        Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True),
-        Column("TYPE", 6, lambda r: _g(r, "_kind", "std")),
-        Column("VLAN", 10, lambda r: _g(r, "_vlan", theme.DASH)),
+        Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True, style=pg_name_style),
+        Column("TYPE", 6, pg_kind, style=pg_kind_style),
+        Column("VLAN", 10, pg_vlan, style=pg_vlan_style, raw=lambda r: _g(r, "_vlan")),
         Column("SWITCH", 18, lambda r: _g(r, "_switch", theme.DASH)),
         Column("PORTS", 8, lambda r: _g(r, "_ports", theme.DASH), align="right"),
+        # How many hosts can see it. A portgroup present on three hosts of five is a
+        # placement trap, and nothing else in the list would tell you.
+        Column("HOSTS", 5, lambda r: str(len(_g(r, "host", []) or [])), align="right"),
         Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
     ),
 )
@@ -832,10 +883,18 @@ def enrich_networks(session, rows: list[dict]) -> list[dict]:
         vim.DistributedVirtualSwitch, ("name",)
     )}
 
+    standard = _standard_portgroups(session)
+
     for row in rows:
         extra = dvpg.get(row["moref"])
         if extra is None:
             row["_kind"] = "std"
+            # A standard portgroup is defined on each host separately, so its VLAN and
+            # switch live in the host's network config rather than on the network object.
+            # Without this the column simply read "—" for every one of them.
+            spec = standard.get(row.get("name", ""))
+            if spec:
+                row["_vlan"], row["_switch"] = spec
             continue
         row["_kind"] = "dvpg"
         row["_uplink"] = bool(extra.get("config.uplink"))
@@ -845,6 +904,40 @@ def enrich_networks(session, rows: list[dict]) -> list[dict]:
         row["_switch_ref"] = switch._moId if switch else ""
         row["_vlan"] = _vlan_text(extra.get("config.defaultPortConfig"))
     return rows
+
+
+def _standard_portgroups(session) -> dict[str, tuple[str, str]]:
+    """``name -> (vlan, vswitch)`` for every standard portgroup, across all hosts.
+
+    One batched call for the hosts, not one per portgroup: 0.13s for four hosts on a
+    provider vCenter, and the answer is cached with the rest of the network rows.
+
+    Hosts can disagree — the same portgroup name on a different VLAN or a different
+    vSwitch is a real and hard-to-spot misconfiguration — so a disagreement is reported as
+    ``mixed`` rather than resolved by taking whichever host answered first.
+    """
+    seen: dict[str, tuple[set, set]] = {}
+    try:
+        hosts = session.collect(vim.HostSystem, ("config.network.portgroup",))
+    except Exception:  # noqa: BLE001 - an account without host config still gets the list
+        return {}
+
+    for host in hosts:
+        for portgroup in host.get("config.network.portgroup") or []:
+            spec = getattr(portgroup, "spec", None)
+            if spec is None:
+                continue
+            vlans, switches = seen.setdefault(spec.name, (set(), set()))
+            vlans.add(spec.vlanId)
+            switches.add(spec.vswitchName)
+
+    def one(values: set, mixed: str) -> str:
+        if len(values) > 1:
+            return mixed
+        return str(next(iter(values))) if values else theme.DASH
+
+    return {name: (one(vlans, "mixed"), one(switches, "mixed"))
+            for name, (vlans, switches) in seen.items()}
 
 
 def _vlan_text(port_config) -> str:

@@ -157,7 +157,8 @@ def _ds(name, moref, kind, cap_gb, free_gb, vms, folder=""):
     }
 
 
-def _pg(name, moref, kind, vlan, switch, ports, vms, folder="", switch_ref=""):
+def _pg(name, moref, kind, vlan, switch, ports, vms, folder="", switch_ref="",
+        uplink=False, hosts=3):
     return {
         "moref": moref,
         "name": name,
@@ -168,9 +169,14 @@ def _pg(name, moref, kind, vlan, switch, ports, vms, folder="", switch_ref=""):
         "_kind": kind,
         "_vlan": vlan,
         "_switch": switch,
+        # config.numPorts, which is a single number. This fixture used to carry "24/128",
+        # a shape no vCenter returns — port *usage* needs a FetchDVPorts call per
+        # portgroup, so the list cannot show it and the fixture must not pretend it can.
         "_ports": ports,
+        "_uplink": uplink,
+        "summary.accessible": True,
         "vm": [None] * vms,
-        "host": [None, None, None],
+        "host": [None] * hosts,
     }
 
 
@@ -322,22 +328,31 @@ ROWS: dict[str, list[dict]] = {
              _POD_MEMBERS, 11916, 11616),
     ],
     "pg": [
-        _pg("zpod-mgmt", "dvportgroup-42", "dvpg", "10", "zpod-dvs", "24/128", 31,
+        _pg("zpod-mgmt", "dvportgroup-42", "dvpg", "10", "zpod-dvs", "128", 31,
             folder="zpod-dvs", switch_ref="dvs-30"),
-        _pg("zpod-vmotion", "dvportgroup-43", "dvpg", "20", "zpod-dvs", "8/128", 0,
+        _pg("zpod-vmotion", "dvportgroup-43", "dvpg", "20", "zpod-dvs", "128", 0,
             folder="zpod-dvs", switch_ref="dvs-30"),
-        _pg("zpod-vsan", "dvportgroup-44", "dvpg", "30", "zpod-dvs", "8/128", 0,
+        _pg("zpod-vsan", "dvportgroup-44", "dvpg", "30", "zpod-dvs", "128", 0,
             folder="zpod-dvs", switch_ref="dvs-30"),
-        _pg("zpod-trunk", "dvportgroup-45", "dvpg", "0-4094", "zpod-dvs", "4/128", 4,
+        _pg("zpod-trunk", "dvportgroup-45", "dvpg", "0-4094", "zpod-dvs", "8", 4,
             folder="zpod-dvs", switch_ref="dvs-30"),
-        _pg("vrack-vlan-10", "dvportgroup-61", "dvpg", "10", "zpod-vrack", "12/128", 9,
+        # Every distributed switch has one, it is listed beside the real portgroups, and
+        # placing a VM on it fails. A fixture without one proves nothing about the code
+        # that has to tell them apart.
+        _pg("zpod-dvs-DVUplinks-30", "dvportgroup-46", "dvpg", "0-4094", "zpod-dvs", "12", 0,
+            folder="zpod-dvs", switch_ref="dvs-30", uplink=True),
+        _pg("vrack-vlan-10", "dvportgroup-61", "dvpg", "10", "zpod-vrack", "128", 9,
             folder="vrack", switch_ref="dvs-31"),
-        _pg("vrack-vlan-20", "dvportgroup-62", "dvpg", "20", "zpod-vrack", "6/128", 4,
+        _pg("vrack-vlan-20", "dvportgroup-62", "dvpg", "20", "zpod-vrack", "128", 4,
             folder="vrack", switch_ref="dvs-31"),
-        _pg("vRack-Public-IP", "dvportgroup-63", "dvpg", "66", "zpod-vrack", "4/128", 2,
+        _pg("vRack-Public-IP", "dvportgroup-63", "dvpg", "66", "zpod-vrack", "64", 2,
             folder="vrack", switch_ref="dvs-31"),
-        _pg("CustomerPrivate", "network-8", "std", "0", "vSwitch0", "—", 3),
-        _pg("Local PortGroup", "network-9", "std", "0", "vSwitch0", "—", 1),
+        _pg("dvUplink_vrack", "dvportgroup-64", "dvpg", "0-4094", "zpod-vrack", "12", 0,
+            folder="vrack", switch_ref="dvs-31", uplink=True),
+        # A standard portgroup on every host, and one that exists on a single host —
+        # which is the case the HOSTS column is there to make visible.
+        _pg("CustomerPrivate", "network-8", "std", "674", "vSwitch0", "—", 3),
+        _pg("Local PortGroup", "network-9", "std", "0", "Local vSwitch", "—", 1, hosts=1),
     ],
     "dvs": [
         _dvs("zpod-dvs", "dvs-30", f"/{DC}/network/zpod-dvs/zpod-dvs"),
@@ -513,7 +528,10 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
         mounted = [owner[0]] if local and owner else hosts
         store["host"] = [_Mount(h["moref"]) for h in mounted]
     for net in rows["pg"]:
-        net["host"] = list(every_host)
+        # Every host sees a distributed portgroup; a standard one exists only on the hosts
+        # it was defined on, which is the case the HOSTS column is there to expose.
+        count = len(net.get("host") or every_host)
+        net["host"] = list(every_host) if net["_kind"] == "dvpg" else every_host[:count]
     for switch in rows["dvs"]:
         switch["summary.hostMember"] = list(every_host)
 

@@ -72,6 +72,12 @@ def rows_for(session, tag: str) -> list[dict]:
             row["path"] = session.path(row["moref"])
             row["tag"] = tag
         rows.sort(key=lambda r: r.get("name", "").lower())
+        if tag == "pg":
+            # Portgroups read as a list of switches, not as one alphabet: what you are
+            # looking for is "the networks on this switch", and a name-sorted list
+            # interleaves two switches that have nothing to do with each other. Standard
+            # portgroups sort last, since they belong to no distributed switch.
+            rows.sort(key=lambda r: (r.get("_switch") or "￿", r.get("name", "").lower()))
         return rows
 
     return session.cached(tag, build)
