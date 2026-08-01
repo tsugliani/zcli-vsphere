@@ -1928,6 +1928,20 @@ ISSUES = [
        "stopped. Also gone: pausing the task pane, which nobody does and which leaves a live-looking pane "
        "showing stale state.",
    tag="ux"),
+
+ dict(n=139, area="Layout", title="A menu the width of the terminal",
+   symptom="The actions pane inherited the full screen width, so ten short labels were spread across two "
+           "hundred columns. It read as a screen rather than as a menu.",
+   cause="The shared pane skeleton deliberately leaves width per-pane, and this one was added without "
+         "setting it — so it took the default, which is everything.",
+   fix="<code>width: auto</code>, which needs the children to be auto as well: a Static claiming 100% of "
+       "an auto-width parent has nothing to resolve against. Forty-two cells for a VM, forty-five for a "
+       "host, and identical at 90 or 160 columns because the width comes from the content.",
+   why="The detail page still lists what can be done to an object, and those letters now only work inside "
+       "the pane — so its title reads <em>Actions · x</em>. A panel showing keys that do nothing where "
+       "they are shown is the same lie a footer advertising an unbound key tells, and that one has been "
+       "caught four times already.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2043,7 +2057,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 347, "no network, no config, no vCenter", "the default run"),
+ ("unit", 349, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

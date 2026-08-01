@@ -3359,3 +3359,48 @@ def test_no_operation_can_be_run_by_a_single_letter():
 
     assert "x" in {b.key for b in DetailScreen.BINDINGS}
     assert ActionScreen, "the pane every operation goes through"
+
+
+def test_the_actions_pane_is_as_wide_as_its_actions():
+    """A list of ten short labels stretched across a 200-column terminal reads as a screen
+    rather than a menu. Auto width needs the children to be auto as well, or a Static
+    claiming 100% of an auto parent has nothing to resolve against."""
+    import asyncio
+    from pathlib import Path
+
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    css = Path("zcli_vsphere/tui/style.tcss").read_text()
+    assert "#actions {" in css and "width: auto" in css.split("#actions {")[1][:120]
+
+    async def check(width: int) -> int:
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        async with app.run_test(size=(width, 30)) as pilot:
+            await pilot.pause()
+            app.push_screen(DetailScreen(inventory.rows_for(session, "vm")[0]))
+            for _ in range(10):
+                await pilot.pause()
+            await pilot.press("x")
+            for _ in range(10):
+                await pilot.pause()
+            return app.screen.query_one("#actions").size.width
+
+    narrow, wide = asyncio.run(check(90)), asyncio.run(check(160))
+    assert narrow == wide, "the width comes from the content, not the terminal"
+    assert wide < 70, f"and it is nowhere near the terminal width: {wide}"
+
+
+def test_a_pane_listing_keys_says_how_to_use_them():
+    """The detail page still shows what can be done to an object, but those letters only
+    work inside the actions pane. A title that does not say so is the same lie a footer
+    advertising an unbound key tells."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    assert 'border_title = "Actions · x"' in inspect.getsource(DetailScreen.compose)

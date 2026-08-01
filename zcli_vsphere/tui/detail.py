@@ -813,7 +813,9 @@ class DetailScreen(Screen):
             with info:
                 yield Static(id="info")
             act = VerticalScroll(classes="pane", id="actionpane")
-            act.border_title = "Actions"
+            # The letters in this list run inside the actions pane, not from here — the
+            # title has to say so, or it is a footer promising keys that do nothing.
+            act.border_title = "Actions · x"
             with act:
                 yield Static(id="actionlist")
         yield Static(id="result")

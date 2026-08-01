@@ -537,6 +537,24 @@ ConsoleScreen {
     margin: 1 0 0 0;
 }
 
+/* The actions pane is as wide as the actions in it: a list of ten short labels stretched
+   across a 200-column terminal reads as a screen, not as a menu. Auto width needs the
+   children to be auto too, or a Static claiming 100% of an auto parent has nothing to
+   resolve against. */
+#actions {
+    width: auto;
+    min-width: 44;
+    max-width: 70%;
+}
+
+#actions-title, #actions-hint, #actions-list {
+    width: auto;
+}
+
+#actions-body {
+    width: auto;
+}
+
 #computepick {
     width: 66;
     height: auto;
