@@ -1234,7 +1234,11 @@ class DetailScreen(Screen):
             return [("", Text(f"storage unreadable: {str(exc)[:50]}", style=theme.MUTED), None)]
 
         ceiling = info.ceiling
-        pct = (info.written / info.configured * 100) if info.configured else 0.0
+        pct = info.written_pct
+        # The maximum, in the colour it is totalled in below, so the two are read as one
+        # fact: this is the bar, and this is what it could become.
+        tail = (f"  (max {human_bytes(ceiling)})"
+                if ceiling > info.configured * 1.01 else "")
 
         allocated = Text(human_bytes(info.configured), style=theme.INK)
         allocated.append(f"   {self._disk_note(vm)}", style=theme.MUTED)
@@ -1244,10 +1248,11 @@ class DetailScreen(Screen):
         # operator means, and on a VM with more memory than disk it is the majority of
         # every other figure vSphere reports — so it gets its own line below.
         figures = f"{human_bytes(info.written)} of {human_bytes(info.configured)}"
-        cells = self.bar_cells_for(LABEL, [figures])
+        cells = self.bar_cells_for(LABEL, [figures + tail])
         bar = Text(theme.bar(pct, cells), style=theme.gradient(pct))
         bar.append(f" {figures}", style=theme.INK)
         bar.append(f"  {pct:.0f}%", style=theme.MUTED)
+        bar.append(tail, style=theme.AMBER)
         rows.append(("written", bar, None))
 
         if info.swap:

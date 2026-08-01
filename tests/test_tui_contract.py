@@ -3810,8 +3810,11 @@ def test_a_thin_disk_reads_as_written_against_allocated():
 
     text = asyncio.run(render())
 
-    assert "4.7 GB of 28.0 GB" in text, "the disks, against what they were allocated"
-    assert "17%" in text
+    # 4.7 GB on the datastore is 2.3 GB written under FTT=1 — the guest's own view, which
+    # is the only one where the allocation is the right denominator.
+    assert "2.3 GB of 28.0 GB" in text, "the disks, against what they were allocated"
+    assert "8%" in text
+    assert "(max 104.4 GB)" in text, "and what it could become, beside the bar"
     assert "▲" not in text, "no caret for a figure the axis cannot honestly carry"
     # Swap on its own line, and in the arithmetic for the maximum — but nowhere near the
     # bar, which is what "disk usage" means to the person reading it.

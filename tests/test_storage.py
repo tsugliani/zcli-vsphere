@@ -189,7 +189,7 @@ def test_the_bar_shows_the_disks_and_not_the_swap_file():
                        other_bytes=int(0.3 * GB), layout_read=True,
                        memory=48 * GB, powered_on=True)
 
-    assert info.written == int(4.69 * GB), "the disk files alone"
+    assert info.on_datastore == int(4.69 * GB), "the disk files alone"
     assert info.swap == 48 * GB, "which is not part of that figure"
 
 
@@ -204,3 +204,33 @@ def test_a_measured_zero_is_not_a_missing_measurement():
     assert unreadable.swap == 21 * GB, "modelled only where nothing could be measured"
     # And with no layout at all the written figure falls back to what vCenter totals.
     assert storage_for(committed=9 * GB).written == 9 * GB
+
+
+def test_usage_is_the_guest_view_and_never_passes_a_hundred_per_cent():
+    """vSphere reports disk usage as datastore space, so under FTT=1 a VM whose thin disks
+    are full reports twice its allocation: 872 GB of disks reading 1.7 TB, which as a
+    percentage is 194% and as a sentence is nonsense.
+
+    The real VM this came from reads 97% once the replication is divided back out, which
+    is what a nearly-full set of thin disks should read.
+    """
+    full = storage_for(
+        configured=872 * GB, disk_bytes=1691 * GB, layout_read=True,
+        policy=Policy("vSAN Default Storage Policy", VSAN_DEFAULT),
+    )
+
+    assert full.on_datastore == 1691 * GB, "what the datastore holds, replicas included"
+    assert round(full.written / GB) == 846, "what the guest wrote"
+    assert 96 <= full.written_pct <= 98
+
+    # And a figure that would still exceed the allocation is clamped rather than shown:
+    # a thin disk cannot hold more than it was given, so anything above is another object.
+    with_snapshots = storage_for(
+        configured=100 * GB, disk_bytes=260 * GB, layout_read=True,
+        policy=Policy("x", VSAN_DEFAULT),
+    )
+    assert with_snapshots.written_pct == 100.0
+
+    # On a datastore that keeps one copy the two figures are the same number.
+    nfs = storage_for(configured=300 * GB, disk_bytes=46 * GB, layout_read=True)
+    assert nfs.written == nfs.on_datastore

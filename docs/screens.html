@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 160 problems the build actually hit — including one where my own safety guard
+      records the 161 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (160)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (161)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -2806,6 +2806,22 @@
           <dt>Why this way</dt><dd class="why">Measured also means measured as nothing: on NFS the swap file is sparse and vSphere reports it as zero, which is exactly how it counts it in the ceiling. The modelled figure — memory minus reservation — is now used only where the layout cannot be read at all, because falling back on a real zero invented twenty-one gigabytes on the lab.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-162">
+        <header>
+          <span class="num">162</span>
+          <div>
+            <h3>194% of a disk</h3>
+            <p class="area">Storage &middot; <span class="tag t-bug">bug</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>A VCF host with 872 GB of thin disks read <code>1.7 TB of 872.0 GB  194%</code>. Thin disks cannot hold more than they were given, so the figure was not a fact about that VM — it was a unit error being shown to the operator.</dd>
+          <dt>Cause</dt><dd>Every storage figure vSphere reports is datastore space, replicas included, and the allocation is what the guest sees. Under FTT=1 a full VM therefore reports exactly twice its allocation. Measuring the disk files with <code>layoutEx</code> made the split between disk and swap exact but did not change the units.</dd>
+          <dt>Fix</dt><dd>The bar divides the policy's replica factor back out, so both sides of it are the guest's view and a full VM reads 100%. The same VM now reads 97%, which is what a nearly-full set of thin disks should read. The datastore side is not lost: it is the first term of the maximum, shown as the multiplication it is, and the total is repeated in that colour beside the bar — <code>(max 1.8 TB)</code> — so the picture and its arithmetic read as one fact.</dd>
+          <dt>Why this way</dt><dd class="why">The percentage is clamped at a hundred as well as corrected. Snapshots and other objects can genuinely push datastore usage past disks × factor, and when they do they belong in the maximum, not in a bar whose question is how full the disks are. This is the third unit confusion in this one block — replicas in the numerator, swap in the numerator, and now replicas against a guest-side denominator — each of which looked reasonable until it was rendered against a real VM.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -2817,7 +2833,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">399</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">400</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

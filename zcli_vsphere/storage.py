@@ -198,8 +198,12 @@ class VmStorage:
         return max(self.committed + self.uncommitted, self.configured)
 
     @property
-    def written(self) -> int:
-        """What the VM's disks have actually taken, and nothing else.
+    def replica_factor(self) -> float:
+        return self.policy.factor if self.policy else 1.0
+
+    @property
+    def on_datastore(self) -> int:
+        """What the VM's disk files take on the datastore, replicas included.
 
         The disk files alone: not the swap object, not the namespace. "How full are the
         disks" is a question about disks, and on a VM with more memory than disk the swap
@@ -209,6 +213,31 @@ class VmStorage:
         same number plus a percent or two of namespace and logs.
         """
         return self.disk_bytes or self.committed
+
+    @property
+    def written(self) -> int:
+        """What the guest has written, with the policy's replication divided back out.
+
+        vSphere reports disk usage as datastore space, so under FTT=1 a VM whose thin
+        disks are full reports twice its own allocation — 872 GB of disks reading 1.7 TB,
+        which as a percentage of the allocation is 194% and as a sentence is nonsense. The
+        allocation and the usage have to be in the same units, and the units an operator
+        means by "how full is that disk" are the guest's.
+
+        The datastore side is not lost: it is the first term of the maximum, where it is
+        shown as the multiplication it is.
+        """
+        return int(self.on_datastore / self.replica_factor) if self.replica_factor else 0
+
+    @property
+    def written_pct(self) -> float:
+        """Never above 100. A thin disk cannot hold more than it was given, and a figure
+        that says otherwise is a unit error being shown to the operator rather than
+        fixed — snapshots and other objects belong in the maximum, not in this bar.
+        """
+        if not self.configured:
+            return 0.0
+        return min(100.0, self.written / self.configured * 100)
 
     @property
     def swap(self) -> int:

@@ -904,14 +904,17 @@ def _vm_storage_rows(session, row) -> list:
         return [render.kv("committed", human_bytes(row.get("summary.storage.committed")))]
 
     ceiling = info.ceiling
-    pct = (info.written / info.configured * 100) if info.configured else 0.0
+    pct = info.written_pct
     figures = f"{human_bytes(info.written)} of {human_bytes(info.configured)}"
-    cells = _cli_bar_cells(len(figures) + 8)
+    # The maximum in the colour it is totalled in below, so the two read as one fact.
+    tail = f"  (max {human_bytes(ceiling)})" if ceiling > info.configured * 1.01 else ""
+    cells = _cli_bar_cells(len(figures + tail) + 8)
 
     bar = Text()
     bar.append(theme.bar(pct, cells), style=theme.gradient(pct))
     bar.append(f" {figures}", style="ink")
     bar.append(f"  {pct:.0f}%", style="muted")
+    bar.append(tail, style="accent")
 
     # The disks and nothing else; swap is not disk usage and gets its own line.
     rows = [

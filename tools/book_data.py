@@ -2316,6 +2316,27 @@ ISSUES = [
        "reservation — is now used only where the layout cannot be read at all, because falling back on "
        "a real zero invented twenty-one gigabytes on the lab.",
    tag="ux"),
+
+ dict(n=162, area="Storage", title="194% of a disk",
+   symptom="A VCF host with 872 GB of thin disks read <code>1.7 TB of 872.0 GB  194%</code>. Thin disks "
+           "cannot hold more than they were given, so the figure was not a fact about that VM — it was "
+           "a unit error being shown to the operator.",
+   cause="Every storage figure vSphere reports is datastore space, replicas included, and the "
+         "allocation is what the guest sees. Under FTT=1 a full VM therefore reports exactly twice its "
+         "allocation. Measuring the disk files with <code>layoutEx</code> made the split between disk "
+         "and swap exact but did not change the units.",
+   fix="The bar divides the policy's replica factor back out, so both sides of it are the guest's view "
+       "and a full VM reads 100%. The same VM now reads 97%, which is what a nearly-full set of thin "
+       "disks should read. The datastore side is not lost: it is the first term of the maximum, shown "
+       "as the multiplication it is, and the total is repeated in that colour beside the bar — "
+       "<code>(max 1.8 TB)</code> — so the picture and its arithmetic read as one fact.",
+   why="The percentage is clamped at a hundred as well as corrected. Snapshots and other objects can "
+       "genuinely push datastore usage past disks × factor, and when they do they belong in the "
+       "maximum, not in a bar whose question is how full the disks are. This is the third unit "
+       "confusion in this one block — replicas in the numerator, swap in the numerator, and now "
+       "replicas against a guest-side denominator — each of which looked reasonable until it was "
+       "rendered against a real VM.",
+   tag="bug"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2438,7 +2459,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 399, "no network, no config, no vCenter", "the default run"),
+ ("unit", 400, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
