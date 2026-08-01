@@ -243,3 +243,59 @@ def test_networks_are_listed_by_switch():
     assert switches == ["switch-A", "switch-A", "switch-B", "switch-B"]
     # And by name inside each switch, so the group is still scannable.
     assert [r["name"] for r in rows] == ["alpha", "gamma", "beta", "delta"]
+
+
+def test_a_marked_scale_puts_each_value_where_it_falls():
+    """Three numbers on one axis — written, allocated, and what the datastore would owe if
+    every thin disk filled — because a bar alone answers "how full", which is the wrong
+    question for a thin disk."""
+    lines = theme.scale_lines(20, 100.0, [
+        (25.0, "quarter", theme.GREEN),
+        (50.0, "half", theme.INK),
+        (100.0, "all", theme.MUTED),
+    ])
+    carets = lines[0].plain
+
+    assert carets.index(theme.MARK) == 5, "a quarter of twenty cells"
+    assert carets.count(theme.MARK) == 3
+    # The last mark is the last cell, not one past it: a value equal to the total marks
+    # the end of the bar rather than falling off it.
+    assert carets.rstrip().endswith(theme.MARK) and len(carets) == 20
+
+    labels = "".join(line.plain for line in lines[1:])
+    for word in ("quarter", "half", "all"):
+        assert word in labels
+
+
+def test_labels_that_would_collide_go_on_the_next_line():
+    """A label reads as a different fact when it runs into its neighbour."""
+    lines = theme.scale_lines(20, 100.0, [
+        (10.0, "a long label here", theme.INK),
+        (15.0, "another long one", theme.INK),
+    ])
+
+    assert len(lines) == 3, "carets, then one line each"
+    assert lines[1].plain.strip() == "a long label here"
+    assert lines[2].plain.strip() == "another long one"
+
+
+def test_a_scale_of_nothing_draws_nothing():
+    assert theme.scale_lines(20, 0, [(1, "x", theme.INK)]) == []
+    assert theme.scale_lines(0, 100, [(1, "x", theme.INK)]) == []
+
+
+def test_two_labels_never_touch():
+    """`46.6 GB written300.0 GB allocated` is what one missing cell reads like — and the
+    first version of the packer tracked the cursor alongside the line instead of measuring
+    the line, which put it exactly one cell out."""
+    lines = theme.scale_lines(20, 300.0, [
+        (46.6, "46.6 GB written", theme.GREEN),
+        (300.0, "300.0 GB allocated", theme.INK),
+    ])
+
+    assert len(lines) == 2, "these two do fit on one line"
+    assert "written 300.0" in lines[1].plain, "with a cell between them"
+    # And each label still starts under its own caret.
+    carets = lines[0].plain
+    assert carets.index(theme.MARK) == lines[1].plain.index("46.6")
+    assert carets.rindex(theme.MARK) == lines[1].plain.index("300.0")

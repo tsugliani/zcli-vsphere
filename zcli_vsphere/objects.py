@@ -194,6 +194,26 @@ def power_style(row: dict) -> str:
     return theme.power_glyph(_g(row, "runtime.powerState", ""))[1]
 
 
+def vm_cpu_pct(row: dict) -> float:
+    """Usage against what this VM could use: its vCPUs times the host's clock, which
+    vCenter totals into `summary.runtime.maxCpuUsage` so nothing has to ask the host."""
+    used = _g(row, "summary.quickStats.overallCpuUsage", 0)
+    ceiling = _g(row, "summary.runtime.maxCpuUsage", 0)
+    return (used / ceiling * 100) if ceiling else 0.0
+
+
+def vm_mem_pct(row: dict) -> float:
+    """Active memory against configured.
+
+    Active rather than consumed: the question a group of VMs is read for is which one is
+    working, and consumed answers what the host handed over — which stays high long after
+    the guest went quiet.
+    """
+    used = _g(row, "summary.quickStats.guestMemoryUsage", 0)
+    total = _g(row, "config.hardware.memoryMB", 0)
+    return (used / total * 100) if total else 0.0
+
+
 def tools_cell(row: dict) -> str:
     running = _g(row, "guest.toolsRunningStatus", "")
     if running == "guestToolsRunning":
@@ -292,6 +312,10 @@ VM_PROPS = (
     "guest.toolsVersion",
     "summary.quickStats.overallCpuUsage",
     "summary.quickStats.guestMemoryUsage",
+    # The denominator for that usage, which vCenter has already worked out: vCPUs times
+    # the host's clock. One more scalar on a list collect, and it is what lets a vApp draw
+    # a CPU bar per member without asking the host anything.
+    "summary.runtime.maxCpuUsage",
     "summary.storage.committed",
     "summary.storage.uncommitted",
     "parent",

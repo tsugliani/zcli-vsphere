@@ -68,6 +68,12 @@ SCREENS = [
     ("test_explorer_networks", "Explorer · Networks",
      "Portgroups with their switch and VLAN. Type comes from the object class, never the "
      "name — your real environment has a DVPG literally called <code>VM Network</code>."),
+    ("test_detail_screen_vapp", "vApp · its members, compared",
+     "A vApp is a handful of VMs deployed together and read together, so each member "
+     "carries a CPU and a memory bar rather than a pair of numbers. Active memory, not "
+     "consumed: the question is which member is working, and consumed stays high long "
+     "after a guest goes quiet. The bars are dropped, not squeezed, when the pane is too "
+     "narrow for them."),
     ("test_search_pane", "Search · every object at once",
      "The other half of <kbd>Ctrl+K</kbd>: not <em>take me there</em> but <em>show me all of "
      "them, like this</em>. Filtering is always on, and one query reaches VMs, hosts and "

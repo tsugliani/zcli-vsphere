@@ -105,12 +105,31 @@ def _vm(name, moref, path, state, cpu, mem_mb, ip, guest, tools="guestToolsRunni
         "guest.toolsRunningStatus": tools,
         "guest.toolsVersionStatus2": "guestToolsCurrent",
         "guest.toolsVersion": "12.4.5",
-        "summary.quickStats.overallCpuUsage": int(cpu * 2000 * 0.18),
-        "summary.quickStats.guestMemoryUsage": int(mem_mb * 0.42),
+        # Load varies per VM, and deliberately: a fixture where every member of a vApp
+        # reads 42% pictures a bar column that answers nothing, which is the whole reason
+        # the column exists. Derived from the name so it is stable between runs.
+        "summary.quickStats.overallCpuUsage":
+            int(cpu * 2400 * _load(name, 3, 74) / 100) if state == "poweredOn" else 0,
+        # vCPUs times the host clock — vCenter's own ceiling for a VM, and the
+        # denominator the CPU bar divides by.
+        "summary.runtime.maxCpuUsage": cpu * 2400,
+        "summary.quickStats.guestMemoryUsage":
+            int(mem_mb * _load(name, 11, 88) / 100) if state == "poweredOn" else 0,
         "summary.storage.committed": 33_400_000_000,
         "summary.storage.uncommitted": 6_600_000_000,
         "config.annotation": "",
     }
+
+
+def _load(name: str, low: int, high: int) -> int:
+    """A stable pseudo-load for a fixture VM, from its name.
+
+    Not random: a fixture that changes between runs makes every snapshot a diff, and the
+    numbers in the documentation would stop matching the prose beside them.
+    """
+    # Times a prime, or three hosts named esxi11/12/13 differ by one percent and the
+    # column looks like a rendering artefact rather than three different machines.
+    return low + (sum(ord(c) for c in name) * 37) % max(1, high - low)
 
 
 def _host(name, moref, cpu_pct, mem_pct, vms, maint=False):

@@ -2207,6 +2207,40 @@ ISSUES = [
        "removals left behind — dead CSS for a form that no longer exists, an unused metric, an unused "
        "setter, and a test driving a list view nobody can open.",
    tag="test"),
+
+ dict(n=156, area="Storage", title="Three numbers a reader had to relate themselves",
+   symptom="<code>configured 88.0 GB · on datastore 43.0 GB · thin headroom 149.8 GB</code>. Three "
+           "figures, one of which silently includes every vSAN replica, and no indication of how they "
+           "sit against each other. Thin provisioning is exactly the case where they differ, and the "
+           "page made the reader do the arithmetic.",
+   cause="Each figure had been named correctly and left as a number. Naming a number is not the same as "
+         "showing what it means.",
+   fix="One axis. A bar filled to what the datastore has actually handed over, then a caret under it "
+       "for each of the three values — written, allocated, and what would be owed if every thin disk "
+       "filled — with the label beneath its own caret. Labels that would collide drop to the next line, "
+       "so the correspondence is always unambiguous.",
+   why="The axis is the ceiling rather than the allocation, because a thin disk can cost more than the "
+       "guest was promised: at FTT=1 an 88 GB VM can owe 192 GB. The replica factor is stated on its own "
+       "line when it exceeds 1.05, naming the policy that causes it. Both surfaces draw it — the CLI "
+       "with a dotted track, which survives a pipe and a terminal without colour.",
+   tag="ux"),
+
+ dict(n=157, area="vApps", title="A vApp that listed its VMs and said nothing about them",
+   symptom="Opening a vApp gave a list of names, vCPU counts and memory sizes. A vApp is deployed as "
+           "one thing and read as one thing, and the question it is opened for — which member is "
+           "working — was unanswerable from the page.",
+   cause="The block was written when a vApp page was a membership list. Everything needed to answer the "
+         "question was already in the property set, unused.",
+   fix="A CPU and a memory bar per member, from <code>summary.quickStats</code> against "
+       "<code>summary.runtime.maxCpuUsage</code> — vCenter's own ceiling, one extra scalar on the list "
+       "collect and no second call. Dropped rather than squeezed when the pane is too narrow, the same "
+       "way the cluster's per-host table folds.",
+   why="Active memory rather than consumed: consumed answers what the host handed over and stays high "
+       "long after a guest goes quiet. The fixture was corrected in the same pass — every VM in it "
+       "reported the same 42%, which pictures a bar column that answers nothing — and a "
+       "<em>members</em> line that counted vApp entity configs was removed, because it needs the live "
+       "object and read <code>0</code> above a list of four VMs whenever it could not be had.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2329,7 +2363,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 388, "no network, no config, no vCenter", "the default run"),
+ ("unit", 396, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

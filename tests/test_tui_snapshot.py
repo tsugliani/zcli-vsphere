@@ -230,6 +230,20 @@ def test_related_picker(snap_compare):
                         press=["down", "down", "down", "down", "enter", "v"])
 
 
+def test_detail_screen_vapp(snap_compare):
+    """A vApp is a handful of VMs read together, so each member carries a CPU and a memory
+    bar — the comparison is the reason you opened it."""
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        vapp = max(pilot.app.session.cached("va"), key=lambda r: len(r.get("vm") or []))
+        pilot.app.push_screen(DetailScreen(vapp))
+        for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(130, 34), run_before=run)
+
+
 def test_detail_screen_datastore(snap_compare):
     """A read-only type says so, rather than showing an empty actions pane."""
     assert snap_compare(_app(), terminal_size=SIZE, press=["S", "down", "enter"])

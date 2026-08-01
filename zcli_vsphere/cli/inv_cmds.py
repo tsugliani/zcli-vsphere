@@ -7,7 +7,7 @@ from rich.padding import Padding
 from rich.table import Table
 from rich.text import Text
 
-from .. import inventory, render, theme
+from .. import inventory, objects, render, theme
 from ..objects import TYPES, human_bytes
 
 vm_app = typer.Typer(no_args_is_help=True)
@@ -386,6 +386,53 @@ def _cluster_blocks(row: dict, session):
     ]
 
 
+def _cli_bar_cells(reserved: int) -> int:
+    """Bar width for a detail line, from the terminal minus what shares the line.
+
+    The label column, its gutter, and whatever the caller says follows the bar. Clamped by
+    the same bounds and the same setting as everywhere else, so a fixed width set on F10
+    holds here too.
+    """
+    from .. import config
+
+    return theme.bar_cells(render.console().width - 4 - 14 - reserved, config.settings())
+
+
+def _vapp_member_rows(row: dict, session) -> list:
+    """The vApp's VMs with a CPU and a memory bar each — what the TUI page shows, from the
+    same two helpers, because "which member is working" is the question either way."""
+    refs = {getattr(v, "_moId", "") for v in (row.get("vm") or [])}
+    if not refs:
+        return []
+    try:
+        rows = [r for r in inventory.rows_for(session, "vm") if r["moref"] in refs]
+    except Exception:  # noqa: BLE001
+        return []
+
+    rows.sort(key=lambda r: r.get("name", "").lower())
+    width = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 40)
+    # Two bars share the line, so each gets half of what is left after the names and the
+    # figures — the same arithmetic render._size_bars does for a table.
+    cells = _cli_bar_cells(width + len("  100%  100%   16 vCPU   128 GB")) // 2
+
+    out = []
+    for vm in rows:
+        cpu, mem = objects.vm_cpu_pct(vm), objects.vm_mem_pct(vm)
+        glyph, style = theme.power_glyph(vm.get("runtime.powerState", ""))
+        line = Text(f"{glyph} ", style=style)
+        line.append(f"{vm.get('name', '')[:width - 1]:<{width}}", style="ink")
+        line.append(theme.bar(cpu, cells), style=theme.gradient(cpu))
+        line.append(f"{cpu:>4.0f}%  ", style="muted")
+        line.append(theme.bar(mem, cells), style=theme.gradient(mem))
+        line.append(f"{mem:>4.0f}%  ", style="muted")
+        line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU", style="muted")
+        memory = vm.get("config.hardware.memoryMB", 0) or 0
+        size = f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory:.0f} MB"
+        line.append(f"{size:>9}", style="muted")
+        out.append(("" if out else "cpu · memory", line))
+    return out
+
+
 def _vapp_blocks(row: dict, session):
     entities = row.get("vAppConfig.entityConfig") or []
     order = sorted(entities, key=lambda e: (e.startOrder or 0))
@@ -399,7 +446,8 @@ def _vapp_blocks(row: dict, session):
         for i, e in enumerate(order)
     ]
     return [
-        ("MEMBERS", [render.kv("vms", str(len(row.get("vm") or [])))] + rows),
+        ("MEMBERS", [render.kv("vms", str(len(row.get("vm") or [])))]
+         + _vapp_member_rows(row, session) + rows),
         (
             "PROPERTIES",
             [render.kv("count", str(len(row.get("vAppConfig.property") or [])))],
@@ -827,13 +875,35 @@ def _vm_storage_rows(session, row) -> list:
     except Exception:  # noqa: BLE001
         return [render.kv("committed", human_bytes(row.get("summary.storage.committed")))]
 
+    ceiling = max(info.committed + info.uncommitted, info.configured)
+    pct = (info.committed / ceiling * 100) if ceiling else 0.0
+    cells = _cli_bar_cells(len("  100.0 GB  100%"))
+
+    bar = Text()
+    bar.append(theme.bar(pct, cells), style=theme.gradient(pct))
+    bar.append(f" {human_bytes(info.committed)}", style="ink")
+    bar.append(f"  {pct:.0f}%", style="muted")
+
     rows = [
-        render.kv("configured", human_bytes(info.configured)),
-        render.kv("on datastore", human_bytes(info.committed)
-                  + (f"   {info.factor:.2f}×" if info.factor > 1.05 else "")),
+        render.kv("allocated", human_bytes(info.configured)),
+        ("on datastore", bar),
     ]
-    if info.uncommitted:
-        rows.append(render.kv("thin headroom", human_bytes(info.uncommitted)))
+    marks = [
+        (info.committed, f"{human_bytes(info.committed)} written", theme.gradient(pct)),
+        (info.configured, f"{human_bytes(info.configured)} allocated", theme.INK),
+    ]
+    # Only when it says something the allocation does not: on a datastore that keeps
+    # one copy, filling every thin disk costs exactly what the guest was promised, and
+    # a second caret in the same cell is noise.
+    if ceiling > info.configured * 1.01:
+        marks.append((ceiling, f"{human_bytes(ceiling)} if the thin disks fill", theme.MUTED))
+    # Blank label: render.sections indents a continuation into the value column, which is
+    # where the bar starts and where the carets have to line up.
+    rows += [("", line) for line in theme.scale_lines(cells, ceiling, marks)]
+    if info.configured and info.factor > 1.05:
+        rows.append(("", Text(f"{info.factor:.2f}× ", style=theme.AMBER)
+                     + Text(info.policy.protection() if info.policy and info.policy.ftt
+                            else "including swap, snapshots and logs", style="muted")))
     if info.policy:
         # Name and rules on separate lines for the same reason the TUI puts the rules in
         # chips: one is what the policy is called, the others are what it does.

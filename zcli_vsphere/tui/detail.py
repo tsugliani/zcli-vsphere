@@ -21,7 +21,7 @@ from textual.widgets import Input, Static
 
 from .. import hostinfo, inventory, metrics, ops, theme
 from ..objects import FIT_MAX as NAME_MAX
-from ..objects import TYPES, human_bytes, shares_text
+from ..objects import TYPES, human_bytes, shares_text, vm_cpu_pct, vm_mem_pct
 from . import actions as action_table
 from .widgets import (
     HeaderBar,
@@ -1204,35 +1204,66 @@ class DetailScreen(Screen):
         return self._storage_cache
 
     def _vm_storage_rows(self, vm):
-        """What the VM occupies, with each number named for what it actually is.
+        """What the VM occupies, on one axis, with each number named for what it is.
 
         The page used to show ``committed / (committed + uncommitted)`` as a percentage
         bar. That is not a usage figure: for any thick-provisioned VM it sits near 100%
         and turns red, and on vSAN the committed side silently includes every replica the
         policy demands. A 50 GB disk reporting "96% of 106 GB" told nobody anything.
+
+        Three figures replace it, and thin provisioning is precisely the case where they
+        differ: what the guest was promised, what the datastore has actually handed over,
+        and what it would owe if every thin disk filled. They are three points on one
+        axis, so they are drawn on one — a bar filled to what is written, with the other
+        two marked where they fall.
         """
         try:
             info = self._storage_info(vm)
         except Exception as exc:  # noqa: BLE001
             return [("", Text(f"storage unreadable: {str(exc)[:50]}", style=theme.MUTED), None)]
 
-        rows = [("configured", human_bytes(info.configured), None)]
+        ceiling = max(info.committed + info.uncommitted, info.configured)
+        pct = (info.committed / ceiling * 100) if ceiling else 0.0
 
-        committed = Text(f"{human_bytes(info.committed)}", style=theme.INK)
+        allocated = Text(human_bytes(info.configured), style=theme.INK)
+        allocated.append(f"   {self._disk_note(vm)}", style=theme.MUTED)
+        rows = [("allocated", allocated, None)]
+
+        # The figure and its percentage are what follows the bar; PCT_CELL already covers
+        # the percentage, so only the figure is measured here.
+        cells = self.bar_cells_for(LABEL, [human_bytes(info.committed)])
+        # Dotted, like every other bar on a detail page: the solid track belongs to the
+        # gauges in the header blocks, and two kinds of bar in one section read as two
+        # kinds of measurement.
+        bar = Text(theme.bar(pct, cells), style=theme.gradient(pct))
+        bar.append(f" {human_bytes(info.committed)}", style=theme.INK)
+        bar.append(f"  {pct:.0f}%", style=theme.MUTED)
+        rows.append(("on datastore", bar, None))
+
+        marks = [
+            (info.committed, f"{human_bytes(info.committed)} written", theme.gradient(pct)),
+            (info.configured, f"{human_bytes(info.configured)} allocated", theme.INK),
+        ]
+        # Only when it says something the allocation does not: on a datastore that keeps
+        # one copy, filling every thin disk costs exactly what the guest was promised, and
+        # a second caret in the same cell is noise.
+        if ceiling > info.configured * 1.01:
+            marks.append((ceiling, f"{human_bytes(ceiling)} if the thin disks fill",
+                          theme.MUTED))
+        # A blank label rather than none: the renderer pads a labelled row into the value
+        # column, which is where the bar starts and where these have to line up.
+        rows += [(" ", line, None) for line in theme.scale_lines(cells, ceiling, marks)]
+
         if info.configured and info.factor > 1.05:
-            committed.append(f"   {info.factor:.2f}×", style=theme.AMBER)
-            # Name the cause rather than leaving the reader to wonder.
+            # Why the datastore gave up more than the guest was promised, in one line.
+            why = Text(f"{info.factor:.2f}× ", style=theme.AMBER)
             if info.policy and info.policy.ftt:
-                committed.append(f" — {info.policy.name} keeps {info.policy.protection()}",
-                                 style=theme.MUTED)
+                why.append(f"{info.policy.name} keeps {info.policy.protection()}",
+                           style=theme.MUTED)
             else:
-                committed.append("  including swap, snapshots and logs", style=theme.MUTED)
-        rows.append(("on datastore", committed, None))
+                why.append("including swap, snapshots and logs", style=theme.MUTED)
+            rows.append((" ", why, None))
 
-        if info.uncommitted:
-            rows.append(("thin headroom",
-                         f"{human_bytes(info.uncommitted)}   room thin disks may still take",
-                         None))
         if info.policy:
             rows.append(("policy", Text(info.policy.name, style=theme.INK), None))
             tags = info.policy.tags()
@@ -1243,6 +1274,24 @@ class DetailScreen(Screen):
                 rows.append((" ", chips([(text, POLICY_COLOURS[kind]) for text, kind in tags]),
                              None))
         return rows
+
+    def _disk_note(self, vm) -> str:
+        """"across 2 disks, both thin" — the fact the three figures follow from."""
+        try:
+            disks = list(ops.disks(vm))
+        except Exception:  # noqa: BLE001
+            return ""
+        if not disks:
+            return ""
+        thin = sum(1 for d in disks if getattr(d.backing, "thinProvisioned", False))
+        noun = "disk" if len(disks) == 1 else "disks"
+        if thin == len(disks):
+            shape = "thin" if len(disks) == 1 else "all thin"
+        elif not thin:
+            shape = "thick" if len(disks) == 1 else "all thick"
+        else:
+            shape = f"{thin} thin, {len(disks) - thin} thick"
+        return f"across {len(disks)} {noun}, {shape}"
 
     def _guest_filesystems(self, vm):
         """The only storage percentage that means anything: what the guest reports.
@@ -1546,28 +1595,55 @@ class DetailScreen(Screen):
         return line
 
     def _vapp_vms(self):
-        """The VMs inside this vApp — the thing a vApp actually is."""
+        """The VMs inside this vApp — the thing a vApp actually is.
+
+        With a bar each for CPU and memory where the pane can hold them. A vApp is a
+        handful of VMs that were deployed together and are read together: "which member is
+        working" is the question you open one to answer, and a column of percentages makes
+        you do the comparison yourself. Falls back to the plain sizes on a narrow pane,
+        the same way the cluster's per-host table does.
+        """
         from .. import inventory
 
         refs = {getattr(v, "_moId", "") for v in (self.row.get("vm") or [])}
         if not refs:
-            return [("", Text("no VMs in this vApp", style=theme.MUTED), None)]
+            return [("", Text("no VMs in this vApp", style=theme.MUTED), None)], 0
         try:
             rows = [r for r in inventory.rows_for(self.app.session, "vm") if r["moref"] in refs]
         except Exception:  # noqa: BLE001
-            return []
+            return [], 0
 
         rows.sort(key=lambda r: r.get("name", "").lower())
         width = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 40)
+
+        # What _vm_head draws before the bars start: the power glyph, the name, and the
+        # address column. Measured from the same numbers rather than guessed, because a
+        # header that is two cells out is worse than no header.
+        prefix = 2 + width + 16
+        figures = 15  # "  2 vCPU    8 GB"
+        spare = self.content_width() - SECTION_INDENT - prefix - figures
+        cells = theme.bar_cells(spare // 2 - PCT_CELL, self.app.settings)
+        gauges = spare >= 2 * (theme.BAR_MIN + PCT_CELL)
+
         out = []
+        if gauges:
+            head = Text(" " * prefix)
+            head.append(f"{'CPU':<{cells + PCT_CELL}}{'MEM ACTIVE':<{cells + PCT_CELL}}",
+                        style=theme.MUTED)
+            head.append(f"{'SIZE':>{figures}}", style=theme.MUTED)
+            out.append(("", head, None))
+
         for vm in rows:
             line = self._vm_head(vm, width)
+            if gauges:
+                line.append(_bar_cell(vm_cpu_pct(vm), bar_width=cells, pad=cells + PCT_CELL))
+                line.append(_bar_cell(vm_mem_pct(vm), bar_width=cells, pad=cells + PCT_CELL))
             line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ", style=theme.MUTED)
             memory = vm.get("config.hardware.memoryMB", 0) or 0
             size = f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory:.0f} MB"
             line.append(f"{size:>7}", style=theme.MUTED)
             out.append(("", line, None))
-        return out
+        return out, len(rows)
 
     def _pod_blocks(self):
         """A datastore cluster: what it holds, how full it is, and how SDRS treats it."""
@@ -2423,11 +2499,13 @@ class DetailScreen(Screen):
                     theme.hexed(style),
                 )
             )
-        vms = self._vapp_vms()
+        vms, count = self._vapp_vms()
         return [
-            ("STATE", [("power", row.get("_state", "?"), None),
-                       ("members", str(len(members)), None)]),
-            (f"VIRTUAL MACHINES ({len(vms)})", vms),
+            # No "members" line: it counted vAppConfig entries, which needs the live
+            # object, so an account or a session that cannot read one showed "0" above a
+            # list of four VMs. The heading below already says how many there are.
+            ("STATE", [("power", row.get("_state", "?"), None)]),
+            (f"VIRTUAL MACHINES ({count})", vms),
             ("START ORDER", order),
         ]
 

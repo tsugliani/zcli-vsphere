@@ -3769,3 +3769,90 @@ def test_search_and_find_offer_the_same_fields():
     options = {p.name for p in find.params}
 
     assert {"fields_", "sort", "type_"} <= options, f"find is missing controls: {options}"
+
+
+def test_a_thin_disk_is_shown_as_three_numbers_on_one_axis():
+    """"88 GB configured, 43 GB on the datastore, 149.8 GB headroom" was three figures the
+    reader had to relate themselves — and on vSAN the middle one silently includes the
+    replicas. They are three points on one axis, so the page draws one."""
+    import asyncio
+
+    from zcli_vsphere import theme
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.storage import VmStorage
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    session = DemoSession()
+    row = next(r for r in session.cached("vm") if r.get("summary.storage.committed"))
+    thin = VmStorage(configured=88 * 1024**3, committed=43 * 1024**3,
+                     uncommitted=149 * 1024**3)
+
+    async def render() -> str:
+        app = ZcliApp(session)
+        async with app.run_test(size=(140, 40)) as pilot:
+            await pilot.pause()
+            screen = DetailScreen(row)
+            app.push_screen(screen)
+            for _ in range(8):
+                await pilot.pause()
+            screen._storage_cache = thin
+            return "\n".join(line.plain for _label, line, _style
+                             in screen._vm_storage_rows(row.get("obj"))
+                             if hasattr(line, "plain"))
+
+    text = asyncio.run(render())
+
+    assert "88.0 GB allocated" in text, "what the guest was promised"
+    assert "43.0 GB written" in text, "what the datastore has actually handed over"
+    assert "if the thin disks fill" in text, "and what it would owe if they filled"
+    assert theme.MARK in text, "each of them marked where it falls on the axis"
+    assert theme.BAR_FULL in text
+
+
+def test_a_vapp_shows_a_bar_per_member_when_the_pane_can_hold_them():
+    """A vApp is a handful of VMs read together, and "which one is working" is what you
+    open it to find out. A column of percentages makes the reader do that comparison."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    session = DemoSession()
+    vapp = max(session.cached("va"), key=lambda r: len(r.get("vm") or []))
+
+    async def render(width: int) -> tuple[str, int]:
+        app = ZcliApp(session)
+        async with app.run_test(size=(width, 40)) as pilot:
+            await pilot.pause()
+            screen = DetailScreen(vapp)
+            app.push_screen(screen)
+            for _ in range(8):
+                await pilot.pause()
+            rows, count = screen._vapp_vms()
+            return "\n".join(line.plain for _l, line, _s in rows), count
+
+    wide, count = asyncio.run(render(160))
+    narrow, _ = asyncio.run(render(90))
+
+    assert "CPU" in wide and "MEM ACTIVE" in wide, "a header naming the two bars"
+    assert "░" in wide, "and a bar per member"
+    assert "MEM ACTIVE" not in narrow, "a narrow pane keeps the sizes and drops the bars"
+    assert "░" not in narrow
+    assert "vCPU" in narrow
+    # The header row is a row; counting rows made a six-member vApp read as seven.
+    assert count == len(vapp.get("vm") or [])
+
+
+def test_both_surfaces_read_the_same_two_percentages():
+    """The vApp page and `vapp info` answer the same question, so they must not compute it
+    twice — the CLI drew a bar from one formula and the TUI from another once already."""
+    import inspect
+
+    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.tui import detail
+
+    for module in (inv_cmds, detail):
+        source = inspect.getsource(module)
+        assert "vm_cpu_pct" in source and "vm_mem_pct" in source, module.__name__
