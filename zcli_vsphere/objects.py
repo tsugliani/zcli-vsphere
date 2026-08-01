@@ -114,6 +114,36 @@ def _g(row: dict, key: str, default: Any = None) -> Any:
     return default if value is None else value
 
 
+def mhz_limit(allocation) -> str:
+    """A CPU limit in the unit an operator reads. ``-1`` means unlimited, not minus one."""
+    if allocation is None:
+        return theme.DASH
+    limit = getattr(allocation, "limit", None)
+    if limit is None or limit < 0:
+        return "unlimited"
+    return f"{limit / 1000:.1f} GHz" if limit >= 1000 else f"{limit} MHz"
+
+
+def mb_limit(allocation) -> str:
+    if allocation is None:
+        return theme.DASH
+    limit = getattr(allocation, "limit", None)
+    if limit is None or limit < 0:
+        return "unlimited"
+    return f"{limit / 1024:.0f} GB" if limit >= 1024 else f"{limit} MB"
+
+
+def shares_text(allocation) -> str:
+    """``normal`` or ``custom 8000`` — the level unless somebody set a number themselves."""
+    if allocation is None:
+        return theme.DASH
+    shares = getattr(allocation, "shares", None)
+    if shares is None:
+        return theme.DASH
+    level = getattr(shares, "level", "")
+    return f"custom {shares.shares}" if level == "custom" else str(level)
+
+
 def size_gb(value: int | None) -> str:
     if not value:
         return theme.DASH
@@ -591,11 +621,24 @@ RESPOOL = ObjectType(
     label="Resource pool",
     plural="RESOURCE POOLS",
     vim_type=vim.ResourcePool,
-    props=("name", "vm", "resourcePool", "parent"),
+    props=(
+        "name", "vm", "resourcePool", "parent", "owner",
+        # What a resource pool *is*: two allocations and what is drawn against them. A
+        # pool page that shows only its name says nothing about the one thing it does.
+        "config.cpuAllocation",
+        "config.memoryAllocation",
+        "runtime.cpu",
+        "runtime.memory",
+    ),
     container=True,
     columns=(
         Column("NAME", 24, lambda r: _g(r, "name", "?")),
         Column("VMS", 5, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
+        Column("CPU LIMIT", 11, lambda r: mhz_limit(_g(r, "config.cpuAllocation")),
+               align="right"),
+        Column("MEM LIMIT", 11, lambda r: mb_limit(_g(r, "config.memoryAllocation")),
+               align="right"),
+        Column("SHARES", 8, lambda r: shares_text(_g(r, "config.cpuAllocation"))),
     ),
 )
 

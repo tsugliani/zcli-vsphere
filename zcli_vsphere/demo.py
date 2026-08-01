@@ -351,7 +351,35 @@ ROWS: dict[str, list[dict]] = {
     "rp": [
         {"moref": "resgroup-10", "name": "Resources", "tag": "rp",
          "path": f"/{DC}/host/{CLUSTER}/Resources", "vm": [], "resourcePool": [],
-         "parent": None},
+         "parent": None,
+         # A cluster's root pool: everything reserved, everything expandable, which is what
+         # vCenter creates and what most pools are never changed from.
+         "config.cpuAllocation": vim.ResourceAllocationInfo(
+             reservation=160000, limit=160000, expandableReservation=True,
+             shares=vim.SharesInfo(level="normal", shares=4000)),
+         "config.memoryAllocation": vim.ResourceAllocationInfo(
+             reservation=524288, limit=524288, expandableReservation=True,
+             shares=vim.SharesInfo(level="normal", shares=163840)),
+         "runtime.cpu": vim.ResourcePool.ResourceUsage(
+             overallUsage=41000, maxUsage=160000, reservationUsed=0),
+         "runtime.memory": vim.ResourcePool.ResourceUsage(
+             overallUsage=int(310 * 1024**3), maxUsage=int(512 * 1024**3),
+             reservationUsed=0)},
+        {"moref": "resgroup-42", "name": "zpod-workloads", "tag": "rp",
+         "path": f"/{DC}/host/{CLUSTER}/Resources/zpod-workloads",
+         "vm": [], "resourcePool": [], "parent": _Ref("resgroup-10"),
+         # A pool somebody actually configured: capped, with a share weighting.
+         "config.cpuAllocation": vim.ResourceAllocationInfo(
+             reservation=0, limit=48000, expandableReservation=False,
+             shares=vim.SharesInfo(level="custom", shares=8000)),
+         "config.memoryAllocation": vim.ResourceAllocationInfo(
+             reservation=32768, limit=131072, expandableReservation=False,
+             shares=vim.SharesInfo(level="high", shares=327680)),
+         "runtime.cpu": vim.ResourcePool.ResourceUsage(
+             overallUsage=12400, maxUsage=48000, reservationUsed=0),
+         "runtime.memory": vim.ResourcePool.ResourceUsage(
+             overallUsage=int(96 * 1024**3), maxUsage=int(128 * 1024**3),
+             reservationUsed=int(32 * 1024**3))},
     ],
     "cl": [
         {"moref": "domain-c9", "name": CLUSTER, "tag": "cl",

@@ -309,3 +309,17 @@ def test_maintenance_mode_is_one_implementation():
         source = inspect.getsource(module)
         assert "ops.maintenance(" in source, module.__name__
         assert "EnterMaintenanceMode_Task" not in source, f"{module.__name__} drives it itself"
+
+
+def test_resource_pools_are_reachable_from_the_cli_too():
+    """The TUI has shown pools in the explorer since it existed; the CLI had no way to see
+    one at all. The parity rule covers types, and this one had slipped through because
+    nothing listed it on either side."""
+    import typer.main
+
+    from zcli_vsphere.objects import TYPES
+
+    commands = typer.main.get_command(cli_app).commands
+    assert "pool" in commands, "resource pools need a CLI group"
+    assert {"list", "info"} <= set(commands["pool"].commands)
+    assert "rp" in TYPES

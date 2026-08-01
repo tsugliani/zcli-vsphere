@@ -1942,6 +1942,33 @@ ISSUES = [
        "they are shown is the same lie a footer advertising an unbound key tells, and that one has been "
        "caught four times already.",
    tag="ux"),
+
+ dict(n=140, area="Inventory", title="A resource pool page that showed nothing",
+   symptom="Opening a resource pool showed its name and an empty page. Which is accurate: the type "
+           "collected four properties, and none of them was the pool's configuration.",
+   cause="Pools were treated as a container to walk through rather than an object to look at. Nothing "
+         "asked vCenter for the allocations, so nothing could show them.",
+   fix="The type now collects <code>config.cpuAllocation</code>, <code>config.memoryAllocation</code> and "
+       "the matching runtime usage. The page shows shares, reservation, whether it is expandable, the "
+       "limit and what is drawn against it, plus the pools, vApps and VMs inside — and the list view "
+       "gained CPU limit, memory limit and shares columns.",
+   why="Two traps in the units. Allocations arrive in MHz and MB while runtime memory arrives in bytes, "
+       "so the conversion lives in one place rather than at each call site. And vSphere spells "
+       "<em>no limit</em> as <code>-1</code>: printing that is printing the wire format, so it reads "
+       "<em>unlimited</em>, with an unset reservation reading <em>none</em> rather than <em>0 MHz</em>.",
+   tag="ux"),
+
+ dict(n=141, area="Parity", title="Resource pools had no CLI at all",
+   symptom="The TUI has listed pools in the explorer since it existed. <code>zcli-vsphere pool</code> "
+           "did not exist — <em>No such command</em>.",
+   cause="The parity test asks whether a type with a <code>list</code> command is reachable in the TUI. "
+         "Pools had no list command on either side, so the check had nothing to compare and said nothing.",
+   fix="A <code>pool</code> group with <code>list</code> and <code>info</code>, built from the same "
+       "helpers every other type uses, showing the same two allocation blocks the TUI page does. A test "
+       "now names the type rather than inferring it.",
+   why="Found while adding the detail page, by running the CLI to compare the two surfaces. A rule that "
+       "only checks what it can infer will keep missing the cases where both sides are empty.",
+   tag="testing"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2057,7 +2084,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 349, "no network, no config, no vCenter", "the default run"),
+ ("unit", 353, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

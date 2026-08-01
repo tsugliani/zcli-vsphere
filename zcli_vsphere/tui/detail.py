@@ -20,7 +20,7 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, Static
 
 from .. import hostinfo, inventory, metrics, ops, theme
-from ..objects import TYPES, human_bytes
+from ..objects import TYPES, human_bytes, shares_text
 from . import actions as action_table
 from .widgets import (
     HeaderBar,
@@ -1037,6 +1037,7 @@ class DetailScreen(Screen):
             "pg": self._net_blocks,
             "cl": self._cluster_blocks,
             "va": self._vapp_blocks,
+            "rp": self._pool_blocks,
             "pod": self._pod_blocks,
         }.get(tag)
         if builder is not None:
@@ -2235,6 +2236,97 @@ class DetailScreen(Screen):
         rows.append(("heartbeat datastores",
                      str(das.hBDatastoreCandidatePolicy or "?"), None))
         return rows
+
+    def _allocation_rows(self, allocation, usage, *, cpu: bool):
+        """One resource's share of a pool: what it is promised, what it may take, what it
+        is using.
+
+        Reservation is a floor and limit a ceiling, and a pool with neither set is doing
+        nothing at all — which is worth saying plainly rather than showing two dashes. The
+        units are not symmetric in the API: allocations come in MHz and MB, while runtime
+        memory arrives in bytes.
+        """
+        if allocation is None:
+            return []
+
+        def amount(value, *, mb: bool) -> str:
+            if value is None or value < 0:
+                return "unlimited"
+            if not value:
+                return "none"
+            return (f"{value / 1024:.0f} GB" if mb else
+                    (f"{value / 1000:.1f} GHz" if value >= 1000 else f"{value} MHz"))
+
+        reservation = amount(getattr(allocation, "reservation", None), mb=cpu is False)
+        if getattr(allocation, "expandableReservation", False):
+            # Expandable means the pool may borrow from its parent, which is the difference
+            # between a guarantee and a preference.
+            reservation += "   expandable"
+        rows = [
+            ("shares", shares_text(allocation), None),
+            ("reservation", reservation, None),
+            ("limit", amount(getattr(allocation, "limit", None), mb=cpu is False), None),
+        ]
+
+        if usage is not None:
+            used = getattr(usage, "overallUsage", None)
+            ceiling = getattr(usage, "maxUsage", None)
+            if used is not None and ceiling:
+                # Runtime memory is bytes where the allocation was MB; converting here
+                # rather than in the caller keeps the asymmetry in one place.
+                shown = (f"{used / 1000:.1f} / {ceiling / 1000:.0f} GHz" if cpu else
+                         f"{used / 1024**3:.0f} / {ceiling / 1024**3:.0f} GB")
+                pct = used / ceiling * 100
+                cells = self.bar_cells(BARE_RESERVE + len(shown) + 2)
+                line = Text(f"{theme.bar(pct, cells)}{pct:>4.0f}%  ",
+                            style=theme.gradient(pct))
+                line.append(shown, style=theme.MUTED)
+                rows.append(("in use", line, None))
+        return rows
+
+    def _pool_blocks(self):
+        """A resource pool is its two allocations and what sits inside it."""
+        row = self.row
+        vms = self._children_rows("vm")
+        pools = self._children_rows("rp") + self._children_rows("va")
+
+        blocks = [
+            ("CPU", self._allocation_rows(row.get("config.cpuAllocation"),
+                                          row.get("runtime.cpu"), cpu=True)),
+            ("MEMORY", self._allocation_rows(row.get("config.memoryAllocation"),
+                                             row.get("runtime.memory"), cpu=False)),
+        ]
+        if not blocks[0][1] and not blocks[1][1]:
+            blocks = [("CONFIGURATION",
+                       [("", Text("this account cannot read the pool's allocation",
+                                  style=theme.MUTED), None)])]
+        if pools:
+            blocks.append((f"POOLS AND VAPPS ({len(pools)})", pools))
+        blocks.append((f"VIRTUAL MACHINES ({len(vms)})", vms))
+        return blocks
+
+    def _children_rows(self, tag: str):
+        """Objects of one type whose parent is this one, as detail rows."""
+        from .. import inventory
+
+        me = self.row["moref"]
+        try:
+            rows = inventory.rows_for(self.app.session, tag)
+        except Exception:  # noqa: BLE001
+            return []
+        out = []
+        for child in sorted(rows, key=lambda r: r.get("name", "").lower()):
+            parent = child.get("parent")
+            if getattr(parent, "_moId", None) != me:
+                continue
+            line = Text()
+            state = child.get("runtime.powerState")
+            if state:
+                glyph, style = theme.power_glyph(state)
+                line.append(f"{glyph} ", style=theme.hexed(style))
+            line.append(child.get("name", "?"), style=theme.INK)
+            out.append(("", line, None))
+        return out
 
     def _vapp_blocks(self):
         from .. import vapps

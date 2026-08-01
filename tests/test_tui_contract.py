@@ -3404,3 +3404,86 @@ def test_a_pane_listing_keys_says_how_to_use_them():
     from zcli_vsphere.tui.detail import DetailScreen
 
     assert 'border_title = "Actions · x"' in inspect.getsource(DetailScreen.compose)
+
+
+def test_a_resource_pool_page_shows_what_a_resource_pool_is():
+    """The page used to show a name and nothing else, because the type collected nothing
+    else. A pool *is* its two allocations and what draws against them."""
+    import asyncio
+
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.objects import TYPES
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    props = TYPES["rp"].props
+    for needed in ("config.cpuAllocation", "config.memoryAllocation",
+                   "runtime.cpu", "runtime.memory"):
+        assert needed in props, needed
+
+    async def check() -> str:
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        async with app.run_test(size=(96, 40)) as pilot:
+            await pilot.pause()
+            row = next(r for r in inventory.rows_for(session, "rp")
+                       if r["name"] == "zpod-workloads")
+            screen = DetailScreen(row)
+            app.push_screen(screen)
+            for _ in range(14):
+                await pilot.pause()
+            return screen._sections().plain
+
+    page = asyncio.run(check())
+    for expected in ("CPU", "MEMORY", "shares", "reservation", "limit", "in use"):
+        assert expected in page, f"{expected!r} missing from the pool page"
+    assert "custom 8000" in page, "a share weight somebody set is worth showing as set"
+    assert "48.0 GHz" in page and "128 GB" in page, "limits in the units an operator reads"
+
+
+def test_unlimited_is_said_in_words_not_as_minus_one():
+    """vSphere spells "no limit" as -1. Printing that is printing the wire format."""
+    from zcli_vsphere.objects import mb_limit, mhz_limit, shares_text
+
+    class _Alloc:
+        def __init__(self, limit, level="normal", shares=4000):
+            self.limit = limit
+            self.shares = type("S", (), {"level": level, "shares": shares})()
+
+    assert mhz_limit(_Alloc(-1)) == "unlimited"
+    assert mb_limit(_Alloc(-1)) == "unlimited"
+    assert mhz_limit(_Alloc(48000)) == "48.0 GHz"
+    assert mhz_limit(_Alloc(500)) == "500 MHz"
+    assert mb_limit(_Alloc(131072)) == "128 GB"
+    assert shares_text(_Alloc(-1, "custom", 8000)) == "custom 8000"
+    assert shares_text(_Alloc(-1, "normal")) == "normal"
+    assert mhz_limit(None) and mb_limit(None) and shares_text(None), "no crash on absent"
+
+
+def test_a_pool_lists_what_sits_inside_it():
+    """A pool with children that shows none of them is a page you leave to go and look."""
+    import asyncio
+
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def check() -> str:
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        async with app.run_test(size=(96, 40)) as pilot:
+            await pilot.pause()
+            root = next(r for r in inventory.rows_for(session, "rp")
+                        if r["name"] == "Resources")
+            screen = DetailScreen(root)
+            app.push_screen(screen)
+            for _ in range(14):
+                await pilot.pause()
+            return screen._sections().plain
+
+    page = asyncio.run(check())
+    assert "zpod-workloads" in page, "the child pool must appear on its parent's page"

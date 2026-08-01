@@ -16,6 +16,7 @@ cluster_app = typer.Typer(no_args_is_help=True)
 net_app = typer.Typer(no_args_is_help=True)
 ds_app = typer.Typer(no_args_is_help=True)
 vapp_app = typer.Typer(no_args_is_help=True)
+pool_app = typer.Typer(no_args_is_help=True)
 
 
 def _list_for(spec_tag: str):
@@ -117,6 +118,7 @@ cluster_app.command("list")(_list_for("cl"))
 net_app.command("list")(_list_for("pg"))
 ds_app.command("list")(_list_for("ds"))
 vapp_app.command("list")(_list_for("va"))
+pool_app.command("list")(_list_for("rp"))
 vm_app.command("templates")(_list_for("tpl"))
 
 
@@ -670,6 +672,45 @@ maint_app.command("enter")(_maint_op(
     True, "Enter maintenance mode. vCenter evacuates the running VMs first, so on a "
           "cluster without DRS this waits until the host is empty."))
 maint_app.command("exit")(_maint_op(False, "Leave maintenance mode."))
+
+
+def _pool_blocks(row: dict, session) -> list:
+    """A resource pool's two allocations, and what is drawn against them.
+
+    Reservation is a floor and limit a ceiling; a pool with neither is doing nothing, which
+    is worth saying rather than leaving as two dashes.
+    """
+    from ..objects import mb_limit, mhz_limit, shares_text
+
+    blocks = []
+    for name, allocation, usage, mhz in (
+        ("CPU", row.get("config.cpuAllocation"), row.get("runtime.cpu"), True),
+        ("MEMORY", row.get("config.memoryAllocation"), row.get("runtime.memory"), False),
+    ):
+        if allocation is None:
+            continue
+        reservation = getattr(allocation, "reservation", 0) or 0
+        shown = (mhz_limit(type("A", (), {"limit": reservation, "shares": None})())
+                 if mhz else mb_limit(type("A", (), {"limit": reservation, "shares": None})()))
+        rows = [
+            render.kv("shares", shares_text(allocation)),
+            render.kv("reservation", "none" if not reservation else shown),
+            render.kv("expandable", "yes" if getattr(
+                allocation, "expandableReservation", False) else "no"),
+            render.kv("limit", mhz_limit(allocation) if mhz else mb_limit(allocation)),
+        ]
+        used = getattr(usage, "overallUsage", None) if usage else None
+        ceiling = getattr(usage, "maxUsage", None) if usage else None
+        if used is not None and ceiling:
+            # Runtime memory arrives in bytes where the allocation was MB.
+            text = (f"{used / 1000:.1f} / {ceiling / 1000:.0f} GHz" if mhz
+                    else f"{used / 1024**3:.0f} / {ceiling / 1024**3:.0f} GB")
+            rows.append(render.kv("in use", text))
+        blocks.append((name, rows))
+    return blocks
+
+
+pool_app.command("info")(_info_for("rp", _pool_blocks))
 
 
 def _vm_storage_rows(session, row) -> list:
