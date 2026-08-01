@@ -34,40 +34,42 @@ def _command_names(app) -> set[str]:
 # beside the connection manager on Ctrl+E.
 DEDICATED_SCREENS = {"tpl": "ctrl+t"}
 
-# One numbered view can serve several types. Hosts and clusters share a two-level tree,
-# because a host is only meaningful inside its cluster.
-COMPOSITE_VIEWS = {"hc": ("h", "cl")}
+# The explorer is a view too, and for most types it is the view: VMs, hosts, clusters and
+# vApps are reached through whichever of its four hierarchies matches the question, which
+# is why none of them has a flat list any more.
 
 
 def test_every_listable_type_is_reachable_in_the_tui():
-    """A type with a `list` command must be reachable in the TUI — by a number key, or by
-    a dedicated screen with its own binding."""
+    """A type with a `list` command must be reachable in the TUI — by a numbered view, by
+    a dedicated screen with its own binding, or by an explorer hierarchy.
+
+    The third route is what removing the VM, Hosts and vApps lists rests on: those types
+    did not become unreachable, they stopped having a second, worse way to reach them.
+    """
+    from zcli_vsphere.objects import HIERARCHIES
     from zcli_vsphere.tui.app import ZcliApp
 
     cli = _command_names(cli_app)
-    # Hosts and clusters share the merged two-level tree on 3.
     listable = {"vm", "h", "cl", "pg", "ds", "va", "tpl"}
     group_for = {"vm": "vm", "h": "host", "cl": "cluster", "pg": "net", "ds": "ds",
                  "va": "vapp", "tpl": "template"}
     app_keys = {b.key for b in ZcliApp.BINDINGS}
 
-    served_by_composite = {t for tags in COMPOSITE_VIEWS.values() for t in tags}
+    in_explorer = {tag for table in HIERARCHIES.values()
+                   for children in table.values() for tag in children}
 
     for tag in listable:
         assert f"{group_for[tag]} list" in cli, f"{tag} has no CLI list command"
         if tag in DEDICATED_SCREENS:
             key = DEDICATED_SCREENS[tag]
             assert key in app_keys, f"{tag} claims a dedicated screen on {key}, which is unbound"
-        elif tag in served_by_composite:
-            view = next(v for v, tags in COMPOSITE_VIEWS.items() if tag in tags)
-            assert view in VIEWS, f"{tag} is served by {view}, which is not a numbered view"
         else:
-            assert tag in VIEWS, f"{tag} is listable in the CLI but has no TUI view"
+            assert tag in VIEWS or tag in in_explorer, (
+                f"{tag} is listable in the CLI and has neither a view nor a place in the tree"
+            )
 
     for view in VIEWS:
-        assert view in TYPES or view in COMPOSITE_VIEWS, (
-            f"TUI view {view} is neither an object type nor a declared composite"
-        )
+        assert view in TYPES, f"TUI view {view} is not an object type"
 
 
 def test_searchable_types_are_all_real():

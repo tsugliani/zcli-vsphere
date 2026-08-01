@@ -266,20 +266,23 @@ def test_tree_binds_the_arrow_keys():
 
 def test_numbered_views_have_no_duplicates():
     """1 and 2 used to open the same screen, which wasted a key."""
-    from zcli_vsphere.tui.app import VIEWS, ZcliApp
+    from zcli_vsphere.tui.app import ZcliApp
 
     numbered = [b for b in ZcliApp.BINDINGS if b.key.isdigit()]
     actions = [b.action for b in numbered]
     assert len(actions) == len(set(actions)), f"two number keys do the same thing: {actions}"
-    assert "h" not in VIEWS and "cl" not in VIEWS, "hosts and clusters share the merged view"
+    # And the digits come from the bar itself, so a view cannot be on one and not the other.
+    from zcli_vsphere.tui.widgets import VIEW_BAR
+
+    assert [b.action for b in numbered] == [f"goto('{t}')" for t, _label in VIEW_BAR]
 
 
 def test_alarm_and_task_panes_are_bound():
     from zcli_vsphere.tui.app import ZcliApp
 
     keys = {b.key: b.action for b in ZcliApp.BINDINGS}
-    assert keys.get("8") == "goto('alarms')"
-    assert keys.get("9") == "goto('tasks')"
+    assert keys.get("4") == "goto('alarms')"
+    assert keys.get("5") == "goto('tasks')"
 
 
 def test_alarm_severity_colours():

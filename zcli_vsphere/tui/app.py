@@ -33,10 +33,10 @@ from .widgets import VIEW_BAR, HeaderBar, IdLine, KeyHints, ViewBar, key_hint, t
 
 STYLE = Path(__file__).with_name("style.tcss")
 
-# Order of the numbered flat views. 1 is the dashboard, 2 the explorer.
-# Numbered views. Hosts and clusters share one tree rather than two flat lists: a host is
-# only ever meaningful inside its cluster, and splitting them cost a key for no gain.
-VIEWS = ("vm", "hc", "pg", "ds", "va")
+# The flat list views, which is now only the two whose lists say something a tree cannot:
+# datastore usage, and a portgroup's VLAN and uplinks. Everything else on the bar is a
+# screen of its own; the order the bar is walked in lives in VIEW_BAR.
+VIEWS = ("pg", "ds")
 
 
 class ObjectTree(Tree):
@@ -671,54 +671,6 @@ class ExplorerScreen(Screen):
             self.app.push_screen(DetailScreen(row, open_actions=True))
 
 
-class ComputeScreen(ExplorerScreen):
-    """Clusters and their hosts in one tree.
-
-    Previously two flat views. A host is only meaningful inside its cluster, and the split
-    cost a shortcut key while making you cross-reference two screens to answer one question.
-    """
-
-    view_name = "hc"
-
-    def __init__(self, **kw):
-        super().__init__(lens="hosts", **kw)
-
-    def build(self) -> None:
-        tree = self.query_one("#tree", ObjectTree)
-        tree.clear()
-        tree.show_root = False
-        tree.show_guides = False
-        tree.guide_depth = 2
-        tree.ICON_NODE = f"{theme.CLOSED} "
-        tree.ICON_NODE_EXPANDED = f"{theme.OPEN} "
-        # A mixed view, so it takes the cluster's marker — the container you are looking
-        # into, not the hosts you find there.
-        title = Text(" ")
-        spec = TYPES["cl"]
-        if self.app.settings.icons and spec.icon:
-            title.append(f"{spec.icon}  ", style=spec.colour or theme.CYAN)
-        title.append("Clusters & Hosts ", style=theme.INK)
-        self.query_one("#treepane").border_title = title
-
-        for datacenter in inventory.rows_for(self.app.session, "dc"):
-            node = tree.root.add(self._label("dc", datacenter), data=datacenter, expand=True)
-            prefix = datacenter["path"].rstrip("/") + "/"
-            for cluster in inventory.rows_for(self.app.session, "cl"):
-                if not cluster.get("path", "").startswith(prefix):
-                    continue
-                branch = node.add(self._label("cl", cluster), data=cluster, expand=True)
-                cluster_prefix = cluster["path"].rstrip("/") + "/"
-                for host in inventory.rows_for(self.app.session, "h"):
-                    if host.get("path", "").startswith(cluster_prefix):
-                        branch.add_leaf(
-                            indented(self._label("h", host), leaf=True), data=host
-                        )
-        tree.focus()
-        if tree.cursor_line < 0:
-            tree.cursor_line = 0
-        self._show(tree.cursor_node.data if tree.cursor_node else None)
-
-
 # The palette gives every column the same sixteen cells, so a bar has that minus the
 # " 100%" that follows it.
 PALETTE_BAR = 16 - objects.USAGE_SUFFIX
@@ -1018,13 +970,12 @@ class ZcliApp(App):
         Binding("f10", "settings", "settings", show=False),
         Binding("ctrl+l", "toggle_log", "log", show=False),
         Binding("q", "back_or_quit", "back", show=False),
-        Binding("1", "goto('explorer')", "explorer", show=False),
+        # Derived from the bar rather than written out beside it: the digits and the bar
+        # drifted apart once already, and nothing failed when they did.
         *[
-            Binding(str(i + 2), f"goto('{tag}')", tag, show=False)
-            for i, tag in enumerate(VIEWS)
+            Binding(str(i + 1), f"goto('{target}')", label.lower(), show=False)
+            for i, (target, label) in enumerate(VIEW_BAR)
         ],
-        Binding("8", "goto('alarms')", "alarms", show=False),
-        Binding("9", "goto('tasks')", "tasks", show=False),
     ]
 
     def __init__(self, session=None, **kw):
@@ -1116,8 +1067,6 @@ class ZcliApp(App):
             return
         if target == "explorer":
             self.switch_screen(ExplorerScreen())
-        elif target == "hc":
-            self.switch_screen(ComputeScreen())
         elif target == "alarms":
             from .panes import AlarmScreen
 

@@ -236,13 +236,17 @@ class Choice(Static, can_focus=True):
 # The views, in the order Tab walks them and the order the bar shows them. Here rather
 # than in app.py because the panes need it too, and importing the app from a pane is a
 # circular import waiting to happen.
+# The views, in bar order. The digit keys are derived from this, so the bar and the
+# shortcuts cannot disagree — they did, silently, for four snapshot tests.
+#
+# VMs, Hosts and vApps had their own flat views and no longer do: the explorer reaches all
+# three through whichever hierarchy the question calls for, and a flat list of them was a
+# second way to look at the same rows with fewer answers on it. Networks and Storage stay
+# because their lists carry something the tree cannot — usage bars, VLANs, uplinks.
 VIEW_BAR = (
     ("explorer", "Explorer"),
-    ("vm", "VMs"),
-    ("hc", "Hosts"),
     ("pg", "Networks"),
     ("ds", "Storage"),
-    ("va", "vApps"),
     ("alarms", "Alarms"),
     ("tasks", "Tasks"),
 )

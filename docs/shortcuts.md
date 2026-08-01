@@ -50,9 +50,14 @@ keystrokes instead of one, and none of them reachable by reflex.
 | `F10` | settings |
 | `Esc` / `q` | back — clears the filter first if there is one |
 
-The digits `1`–`9` still switch views, but they are no longer the only way in: a view bar
-across the top of every screen names each view and lights the current one, and `Tab` walks
-it.
+The digits switch views and are numbered off the view bar itself, so the two cannot
+disagree — `1` Explorer, `2` Networks, `3` Storage, `4` Alarms, `5` Tasks. The bar across
+the top of every screen names each view and lights the current one, and `Tab` walks it.
+
+The flat lists of VMs, hosts and vApps were removed: the explorer reaches all three
+through whichever of its four hierarchies matches the question, and a flat list was a
+second, worse way to look at the same rows. Networks and Storage stayed because their
+columns carry what a tree cannot — usage bars, VLANs, uplinks, port counts.
 
 ---
 

@@ -2086,6 +2086,22 @@ ISSUES = [
        "drift from the pane — it renders them as a second line under the name rather than as chips, "
        "which is the same information in the form each surface can carry.",
    tag="ux"),
+
+ dict(n=149, area="Navigation", title="Three views that were a worse way to see the same rows",
+   symptom="The bar carried eight views. VMs, Hosts and vApps were flat lists of exactly the rows the "
+           "explorer already shows, with fewer answers on them — no parent, no hierarchy, no context.",
+   cause="The flat views were built before the explorer had four lenses. Once it did, they were a "
+         "second route to the same objects, and every extra route costs a key, a snapshot, and a place "
+         "for behaviour to diverge.",
+   fix="Removed, along with the merged clusters-and-hosts tree they shared the bar with. What remains "
+       "is the explorer, Networks, Storage, Alarms and Tasks. Networks and Storage stay because their "
+       "columns carry what a tree cannot: usage bars, VLANs, uplinks, port counts.",
+   why="The digit keys are now derived from the bar rather than written out beside it. They had already "
+       "drifted apart once — four snapshot tests were pressing numbers that had moved and passing "
+       "against the wrong screens (issue 146) — and deriving them is what makes that impossible rather "
+       "than merely fixed. The parity rule was restated to match: a listable type must be reachable by "
+       "a numbered view, a dedicated screen, <em>or</em> an explorer hierarchy.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2201,7 +2217,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 371, "no network, no config, no vCenter", "the default run"),
+ ("unit", 370, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

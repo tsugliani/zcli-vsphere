@@ -234,7 +234,7 @@ def bar_cells() -> int:
 FIT_MAX = 40
 
 
-def column_width(column: "Column", rows: list[dict]) -> int:
+def column_width(column: Column, rows: list[dict]) -> int:
     """What a column needs for the rows it is about to show, bounded by what it may take.
 
     Textual measures a column itself given `width=None`, but it measures without a bound,

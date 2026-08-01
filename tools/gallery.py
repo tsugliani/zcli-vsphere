@@ -68,15 +68,10 @@ SCREENS = [
     ("test_explorer_networks", "Explorer · Networks",
      "Portgroups with their switch and VLAN. Type comes from the object class, never the "
      "name — your real environment has a DVPG literally called <code>VM Network</code>."),
-    ("test_vm_list", "Flat list · Virtual machines",
-     "One widget, parameterised by object type. The gutter is the selection checkbox; "
-     "<kbd>Space</kbd> marks and advances."),
-    ("test_list_selection_gutter", "Flat list · selection",
-     "Two rows selected. The summary line counts them, and selection is deliberately "
-     "per-type because a bulk action needs one kind of object."),
-    ("test_host_list", "Flat list · Hosts",
-     "Same chrome, different columns and footer actions — Clusters, Networks, Storage and "
-     "vApps are this exact widget."),
+    ("test_network_list", "Flat list · Networks",
+     "One widget, parameterised by object type. Two views use it now: the flat lists of "
+     "VMs, hosts and vApps were removed once the explorer covered them, and these two "
+     "stayed because their columns carry what a tree cannot."),
     ("test_datastore_list", "Flat list · Datastores",
      "Usage bars change colour at 75% and 90%."),
     ("test_palette_groups_every_type", "Ctrl+K · everything, grouped",
