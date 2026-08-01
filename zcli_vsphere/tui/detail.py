@@ -1234,45 +1234,26 @@ class DetailScreen(Screen):
             return [("", Text(f"storage unreadable: {str(exc)[:50]}", style=theme.MUTED), None)]
 
         ceiling = info.ceiling
-        pct = (info.committed / ceiling * 100) if ceiling else 0.0
+        stored = info.stored_allocation
+        pct = (info.committed / stored * 100) if stored else 0.0
 
         allocated = Text(human_bytes(info.configured), style=theme.INK)
         allocated.append(f"   {self._disk_note(vm)}", style=theme.MUTED)
         rows = [("allocated", allocated, None)]
 
-        # The figure and its percentage are what follows the bar; PCT_CELL already covers
-        # the percentage, so only the figure is measured here.
-        cells = self.bar_cells_for(LABEL, [human_bytes(info.committed)])
-        # Dotted, like every other bar on a detail page: the solid track belongs to the
-        # gauges in the header blocks, and two kinds of bar in one section read as two
-        # kinds of measurement.
+        # Both figures follow the bar, so both are measured for it.
+        figures = f"{human_bytes(info.committed)} of {human_bytes(stored)}"
+        cells = self.bar_cells_for(LABEL, [figures])
         bar = Text(theme.bar(pct, cells), style=theme.gradient(pct))
-        bar.append(f" {human_bytes(info.committed)}", style=theme.INK)
+        bar.append(f" {figures}", style=theme.INK)
         bar.append(f"  {pct:.0f}%", style=theme.MUTED)
         rows.append(("on datastore", bar, None))
 
-        marks = [
-            (info.committed, f"{human_bytes(info.committed)} written", theme.gradient(pct)),
-            (info.configured, f"{human_bytes(info.configured)} allocated", theme.INK),
-        ]
-        # Only when it says something the allocation does not: on a datastore that keeps
-        # one copy, filling every thin disk costs exactly what the guest was promised, and
-        # a second caret in the same cell is noise.
-        #
-        # "maximum", not "if the thin disks fill": for a VM with 28 GB of thin disks and
-        # 48 GB of memory the figure is mostly the swap object, and calling it disk growth
-        # was wrong by half. The line under the scale says where it comes from.
-        if ceiling > info.configured * 1.01:
-            marks.append((ceiling, f"{human_bytes(ceiling)} maximum", theme.MUTED))
-        # A blank label rather than none: the renderer pads a labelled row into the value
-        # column, which is where the bar starts and where these have to line up.
-        rows += [(" ", line, None) for line in theme.scale_lines(cells, ceiling, marks)]
-
         terms = info.ceiling_terms()
-        if len(terms) > 1 or ceiling > info.configured * 1.01:
-            # The arithmetic, because the total is otherwise unexplainable: three thin
-            # disks adding up to 28 GB reporting a 104 GB maximum reads as a bug until you
-            # see that 48 GB of it is a swap file.
+        if len(terms) > 1 or ceiling > stored * 1.01:
+            # Where the maximum comes from, rather than a caret pointing at it: the figure
+            # is mostly the swap object for any VM with more memory than disk, and a mark
+            # on the axis said "this is how far the disks could grow", which it is not.
             sum_line = Text()
             for index, (what, amount) in enumerate(terms):
                 if index:

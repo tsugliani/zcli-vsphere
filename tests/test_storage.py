@@ -174,3 +174,17 @@ def test_swap_is_not_claimed_where_the_arithmetic_does_not_support_it():
     assert nfs.swap == 21 * GB, "the VM does have a swap file"
     assert nfs.ceiling_terms() == [("disks", 741 * GB)], "but this datastore does not count it"
     assert sum(amount for _what, amount in nfs.ceiling_terms()) <= nfs.ceiling
+
+
+def test_the_bar_compares_datastore_space_with_datastore_space():
+    """`committed` includes every replica; the allocation does not. Dividing one by the
+    other says a fully-written 28 GB VM on FTT=1 is 200% full."""
+    info = storage_for(configured=28 * GB, committed=56 * GB,
+                       policy=Policy("vSAN Default Storage Policy", VSAN_DEFAULT))
+
+    assert info.stored_allocation == 56 * GB
+    assert info.committed / info.stored_allocation == 1.0, "full, not double"
+
+    # Without a policy — or with one that keeps a single copy — it is the allocation.
+    plain = storage_for(configured=28 * GB, committed=14 * GB)
+    assert plain.stored_allocation == 28 * GB

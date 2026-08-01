@@ -191,6 +191,18 @@ class VmStorage:
         return max(self.committed + self.uncommitted, self.configured)
 
     @property
+    def stored_allocation(self) -> int:
+        """The allocation as the datastore sees it: what the guest was promised, times
+        whatever the policy multiplies it by.
+
+        The bar's denominator has to be this rather than the raw allocation, because its
+        numerator — ``committed`` — is datastore space with every replica in it. Comparing
+        the two directly says a fully-written 28 GB VM is 200% full.
+        """
+        factor = self.policy.factor if self.policy else 1.0
+        return int(self.configured * factor)
+
+    @property
     def swap(self) -> int:
         """The swap object: configured memory minus whatever is reserved.
 

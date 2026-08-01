@@ -2281,6 +2281,24 @@ ISSUES = [
        "large enough to contain it — the first version asserted it everywhere and printed "
        "<em>minus twenty-one gigabytes of other objects</em>.",
    tag="ux"),
+
+ dict(n=160, area="Storage", title="A percentage of the wrong number, and a caret that could not be honest",
+   symptom="The bar read <code>5.2 GB  5%</code>. Five per cent of what? Of the maximum — a figure two "
+           "thirds of which is a swap file — so the one number an operator wanted, how much of the disk "
+           "is written, was the one the line did not give.",
+   cause="The axis had been built to hold three values at once, and the percentage inherited its "
+         "denominator from the widest of them rather than from the comparison anybody makes.",
+   fix="The bar is written against allocated, and both figures sit beside it: "
+       "<code>5.2 GB of 56.0 GB  9%</code>. The maximum keeps its line and its arithmetic, and loses "
+       "its caret: it is mostly the swap object for any VM with more memory than disk, and a mark on "
+       "the axis claimed it was how far the disks could grow.",
+   why="The denominator is the allocation <em>as the datastore stores it</em> — 28 GB of disks under "
+       "FTT=1 occupy 56 GB — because the numerator is datastore space with every replica in it. "
+       "Comparing the two directly would call a full 28 GB VM 200% full. On a datastore that keeps one "
+       "copy the two are the same number, and the line reads exactly as asked: written against "
+       "allocated. The scale helper this replaced had no callers left and went with it, along with its "
+       "tests.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2403,7 +2421,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 401, "no network, no config, no vCenter", "the default run"),
+ ("unit", 398, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

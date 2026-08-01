@@ -904,31 +904,22 @@ def _vm_storage_rows(session, row) -> list:
         return [render.kv("committed", human_bytes(row.get("summary.storage.committed")))]
 
     ceiling = info.ceiling
-    pct = (info.committed / ceiling * 100) if ceiling else 0.0
-    cells = _cli_bar_cells(len("  100.0 GB  100%"))
+    stored = info.stored_allocation
+    pct = (info.committed / stored * 100) if stored else 0.0
+    figures = f"{human_bytes(info.committed)} of {human_bytes(stored)}"
+    cells = _cli_bar_cells(len(figures) + 8)
 
     bar = Text()
     bar.append(theme.bar(pct, cells), style=theme.gradient(pct))
-    bar.append(f" {human_bytes(info.committed)}", style="ink")
+    bar.append(f" {figures}", style="ink")
     bar.append(f"  {pct:.0f}%", style="muted")
 
     rows = [
         render.kv("allocated", human_bytes(info.configured)),
         ("on datastore", bar),
     ]
-    marks = [
-        (info.committed, f"{human_bytes(info.committed)} written", theme.gradient(pct)),
-        (info.configured, f"{human_bytes(info.configured)} allocated", theme.INK),
-    ]
-    # Only when it says something the allocation does not: on a datastore that keeps one
-    # copy, filling every thin disk costs exactly what the guest was promised.
-    if ceiling > info.configured * 1.01:
-        marks.append((ceiling, f"{human_bytes(ceiling)} maximum", theme.MUTED))
-    # Blank label: render.sections indents a continuation into the value column, which is
-    # where the bar starts and where the carets have to line up.
-    rows += [("", line) for line in theme.scale_lines(cells, ceiling, marks)]
     terms = info.ceiling_terms()
-    if len(terms) > 1 or ceiling > info.configured * 1.01:
+    if len(terms) > 1 or ceiling > stored * 1.01:
         # Where the maximum comes from. Without it, three thin disks totalling 28 GB
         # reporting 104 GB reads as a bug rather than as a swap file.
         sum_line = Text()

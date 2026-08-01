@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 158 problems the build actually hit — including one where my own safety guard
+      records the 159 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (158)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (159)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -2774,6 +2774,22 @@
           <dt>Why this way</dt><dd class="why">The model was checked against fourteen VMs on a service-provider vCenter before it was written into the page: disks times the policy's replica factor, plus memory minus reservation while powered on, predicts the reported figure to within a per-cent or two. It also explains two cases that look like anomalies — a fully reserved appliance whose maximum equals its disks exactly, and a powered-off VM whose ceiling drops because vSphere removed the swap object. It also has a limit, found by rendering it on the lab: on NFS and VMFS vCenter does not count the swap object in <code>uncommitted</code> at all, so the term is claimed only where the remainder is large enough to contain it — the first version asserted it everywhere and printed <em>minus twenty-one gigabytes of other objects</em>.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-160">
+        <header>
+          <span class="num">160</span>
+          <div>
+            <h3>A percentage of the wrong number, and a caret that could not be honest</h3>
+            <p class="area">Storage &middot; <span class="tag t-ux">ux</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>The bar read <code>5.2 GB  5%</code>. Five per cent of what? Of the maximum — a figure two thirds of which is a swap file — so the one number an operator wanted, how much of the disk is written, was the one the line did not give.</dd>
+          <dt>Cause</dt><dd>The axis had been built to hold three values at once, and the percentage inherited its denominator from the widest of them rather than from the comparison anybody makes.</dd>
+          <dt>Fix</dt><dd>The bar is written against allocated, and both figures sit beside it: <code>5.2 GB of 56.0 GB  9%</code>. The maximum keeps its line and its arithmetic, and loses its caret: it is mostly the swap object for any VM with more memory than disk, and a mark on the axis claimed it was how far the disks could grow.</dd>
+          <dt>Why this way</dt><dd class="why">The denominator is the allocation <em>as the datastore stores it</em> — 28 GB of disks under FTT=1 occupy 56 GB — because the numerator is datastore space with every replica in it. Comparing the two directly would call a full 28 GB VM 200% full. On a datastore that keeps one copy the two are the same number, and the line reads exactly as asked: written against allocated. The scale helper this replaced had no callers left and went with it, along with its tests.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -2785,7 +2801,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">401</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">398</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

@@ -256,65 +256,6 @@ def bar_text(pct: float, width: int, colour: str, track: str = LINE):
     return out
 
 
-MARK = "▲"
-
-
-def scale_lines(width: int, total: float, marks, indent: str = "") -> list:
-    """A caret under a bar for each value that matters, with its label below it.
-
-    A bar answers "how full", and that is the wrong question for a thinly-provisioned
-    disk: what is written, what the guest was promised and what the datastore would owe if
-    every disk filled are three different numbers on one axis. Marking them on the axis
-    puts them in proportion, which no column of figures does.
-
-    ``marks`` is ``(value, label, colour)``. Labels are packed greedily onto as few lines
-    as fit without touching — at eighty columns three of them rarely share one, and a
-    wrapped label reads as a different fact.
-    """
-    from rich.text import Text as _Text
-
-    if width <= 0 or total <= 0:
-        return []
-
-    placed = []
-    for value, label, colour in marks:
-        # The last cell, not one past it: a value equal to the total marks the bar's end
-        # rather than falling off it.
-        column = min(width - 1, max(0, int(round(value / total * width))))
-        placed.append((column, label, colour))
-    placed.sort(key=lambda m: m[0])
-
-    carets = _Text(indent)
-    cursor = 0
-    for column, _label, colour in placed:
-        if column < cursor:
-            # Two values close enough to share a cell: one caret carries both, and their
-            # labels below say which is which.
-            continue
-        carets.append(" " * (column - cursor))
-        carets.append(MARK, style=colour)
-        cursor = column + 1
-
-    lines = [carets]
-    remaining = list(placed)
-    while remaining:
-        line = _Text(indent)
-        left = []
-        for column, label, colour in remaining:
-            # Measured off the line itself rather than tracked alongside it: the first
-            # version tracked it and was one cell out, which is how two labels ended up
-            # rendered as "46.6 GB written300.0 GB allocated".
-            here = len(line.plain) - len(indent)
-            if line.plain.strip() and column < here + 1:
-                left.append((column, label, colour))
-                continue
-            line.append(" " * max(0, column - here))
-            line.append(label, style=colour)
-        lines.append(line)
-        remaining = left
-    return lines
-
-
 # A bar is only worth drawing between these bounds. Under six cells an eighth-block is
 # most of the fill and the picture stops being readable; past forty it is a ruler, and the
 # figure beside it was the answer anyway.

@@ -3771,22 +3771,29 @@ def test_search_and_find_offer_the_same_fields():
     assert {"fields_", "sort", "type_"} <= options, f"find is missing controls: {options}"
 
 
-def test_a_thin_disk_is_shown_as_three_numbers_on_one_axis():
-    """"88 GB configured, 43 GB on the datastore, 149.8 GB headroom" was three figures the
-    reader had to relate themselves — and on vSAN the middle one silently includes the
-    replicas. They are three points on one axis, so the page draws one."""
+def test_a_thin_disk_reads_as_written_against_allocated():
+    """The bar compares like with like: `committed` is datastore space with every replica
+    in it, so its denominator is the allocation as the datastore stores it. Against the
+    raw allocation a fully-written 28 GB VM would read 200%.
+
+    The maximum is not on the axis at all. It is mostly the swap object for any VM with
+    more memory than disk, and a caret there said "this is how far the disks could grow",
+    which it is not — the line below gives the arithmetic instead.
+    """
     import asyncio
 
-    from zcli_vsphere import theme
     from zcli_vsphere.demo import DemoSession
-    from zcli_vsphere.storage import VmStorage
+    from zcli_vsphere.storage import Policy, VmStorage
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.detail import DetailScreen
 
     session = DemoSession()
     row = next(r for r in session.cached("vm") if r.get("summary.storage.committed"))
-    thin = VmStorage(configured=88 * 1024**3, committed=43 * 1024**3,
-                     uncommitted=149 * 1024**3, memory=16 * 1024**3, powered_on=True)
+    thin = VmStorage(
+        configured=28 * 1024**3, committed=int(5.2 * 1024**3),
+        uncommitted=int(99.2 * 1024**3), memory=48 * 1024**3, powered_on=True,
+        policy=Policy("vSAN Default Storage Policy", {"hostFailuresToTolerate": "1"}),
+    )
 
     async def render() -> str:
         app = ZcliApp(session)
@@ -3798,20 +3805,17 @@ def test_a_thin_disk_is_shown_as_three_numbers_on_one_axis():
                 await pilot.pause()
             screen._storage_cache = thin
             return "\n".join(line.plain for _label, line, _style
-                             in screen._vm_storage_rows(row.get("obj"))
-                             if hasattr(line, "plain"))
+                              in screen._vm_storage_rows(row.get("obj"))
+                              if hasattr(line, "plain"))
 
     text = asyncio.run(render())
 
-    assert "88.0 GB allocated" in text, "what the guest was promised"
-    assert "43.0 GB written" in text, "what the datastore has actually handed over"
-    assert "192.0 GB maximum" in text, "and the most it can ever occupy"
-    assert theme.MARK in text, "each of them marked where it falls on the axis"
-    assert theme.BAR_FULL in text
-    # And where that maximum comes from, because it is otherwise unexplainable: this VM's
-    # disks are 88 GB and its ceiling is 192 GB, of which 16 GB is a swap file.
-    assert "16.0 GB swap" in text
-    assert "= 192.0 GB" in text.replace("  ", " ")
+    assert "5.2 GB of 56.0 GB" in text, "written against the allocation as stored"
+    assert "9%" in text, "which is the same ratio either side of the replication"
+    assert "▲" not in text, "no caret for a figure the axis cannot honestly carry"
+    # And the maximum, with where it comes from.
+    assert "48.0 GB swap" in text
+    assert "104.4 GB" in text.replace("104.5", "104.4")
 
 
 def test_a_vapp_shows_a_bar_per_member_when_the_pane_can_hold_them():
