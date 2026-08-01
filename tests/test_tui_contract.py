@@ -3487,3 +3487,61 @@ def test_a_pool_lists_what_sits_inside_it():
 
     page = asyncio.run(check())
     assert "zpod-workloads" in page, "the child pool must appear on its parent's page"
+
+
+def test_a_boolean_reads_as_a_box_not_as_a_word():
+    """`expandable` is the difference between a guarantee and a preference, so it sits
+    beside the number it changes as a box — the same `[✓]`/`[ ]` the settings screen and the
+    environment form use, carrying the state in the glyph rather than in colour alone."""
+    from zcli_vsphere.tui.widgets import checkbox
+
+    assert checkbox("expandable", True).plain == "[✓] expandable"
+    assert checkbox("expandable", False).plain == "[ ] expandable"
+
+
+def test_a_pool_shows_what_the_h5_client_shows():
+    """Shares, floor, ceiling, what is spoken for, what is happening — in that order."""
+    import asyncio
+
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def page(name: str) -> str:
+        from zcli_vsphere.tui.app import ZcliApp
+
+        session = DemoSession()
+        app = ZcliApp(session)
+        async with app.run_test(size=(96, 40)) as pilot:
+            await pilot.pause()
+            row = next(r for r in inventory.rows_for(session, "rp") if r["name"] == name)
+            screen = DetailScreen(row)
+            app.push_screen(screen)
+            for _ in range(14):
+                await pilot.pause()
+            return screen._sections().plain
+
+    workloads = asyncio.run(page("zpod-workloads"))
+    for expected in ("shares", "reservation", "limit", "configured", "reserved",
+                     "in use", "demand", "consumed"):
+        assert expected in workloads, f"{expected!r} missing"
+    assert "[ ] expandable" in workloads, "this pool is capped, and should say so"
+    assert "unreserved" in workloads
+
+    # Ballooning and swapping only appear when the host has started taking memory back.
+    assert "pressure" in workloads and "ballooned" in workloads
+
+    root = asyncio.run(page("Resources"))
+    assert "[✓] expandable" in root, "the root pool borrows from the cluster"
+    assert "pressure" not in root, "a healthy pool says nothing about pressure"
+
+
+def test_pressure_names_only_what_is_happening():
+    """"0 MB ballooned" beside a real swap figure reads as two problems where there is
+    one."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen._allocation_rows)
+    assert "if balloon:" in source and "if swapped:" in source

@@ -629,6 +629,11 @@ RESPOOL = ObjectType(
         "config.memoryAllocation",
         "runtime.cpu",
         "runtime.memory",
+        # What the H5 client's Resource Settings panel reads: how much of the reservation
+        # is spoken for, what is left, and what the guests are actually doing.
+        "summary.quickStats",
+        "summary.configuredMemoryMB",
+        "runtime.overallStatus",
     ),
     container=True,
     columns=(

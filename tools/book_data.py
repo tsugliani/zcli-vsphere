@@ -1969,6 +1969,22 @@ ISSUES = [
    why="Found while adding the detail page, by running the CLI to compare the two surfaces. A rule that "
        "only checks what it can infer will keep missing the cases where both sides are empty.",
    tag="testing"),
+
+ dict(n=142, area="Inventory", title="A pool page as detailed as the client it replaces",
+   symptom="The first pass showed shares, reservation, limit and usage. The H5 client shows what is "
+           "<em>spoken for</em> and what the guests are actually doing, and an operator comparing the two "
+           "would notice the difference immediately.",
+   cause="Only half the available properties were collected. <code>summary.quickStats</code> and the "
+         "reservation figures on <code>runtime.cpu</code> were left on the table.",
+   fix="Shares, floor, ceiling, configured size, reserved against unreserved, usage, demand, consumed by "
+       "guests versus by hosts — in the order the client reads them. Ballooning and swapping appear only "
+       "when the host has started taking memory back, which is the one time they matter.",
+   why="<code>expandable</code> is now a box — <code>[✓]</code> beside the reservation it changes, the "
+       "same glyph the settings screen and the environment form use. It is the difference between a "
+       "guarantee and a preference, and reading it as a word three columns from the number was the "
+       "wrong emphasis. The glyph carries the state rather than colour, which is why this app has never "
+       "used Textual's own checkbox.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2084,7 +2100,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 353, "no network, no config, no vCenter", "the default run"),
+ ("unit", 356, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

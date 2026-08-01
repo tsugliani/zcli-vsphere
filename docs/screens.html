@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 140 problems the build actually hit — including one where my own safety guard
+      records the 141 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (140)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (141)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -2485,6 +2485,22 @@
           <dt>Why this way</dt><dd class="why">Found while adding the detail page, by running the CLI to compare the two surfaces. A rule that only checks what it can infer will keep missing the cases where both sides are empty.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-142">
+        <header>
+          <span class="num">142</span>
+          <div>
+            <h3>A pool page as detailed as the client it replaces</h3>
+            <p class="area">Inventory &middot; <span class="tag t-ux">ux</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>The first pass showed shares, reservation, limit and usage. The H5 client shows what is <em>spoken for</em> and what the guests are actually doing, and an operator comparing the two would notice the difference immediately.</dd>
+          <dt>Cause</dt><dd>Only half the available properties were collected. <code>summary.quickStats</code> and the reservation figures on <code>runtime.cpu</code> were left on the table.</dd>
+          <dt>Fix</dt><dd>Shares, floor, ceiling, configured size, reserved against unreserved, usage, demand, consumed by guests versus by hosts — in the order the client reads them. Ballooning and swapping appear only when the host has started taking memory back, which is the one time they matter.</dd>
+          <dt>Why this way</dt><dd class="why"><code>expandable</code> is now a box — <code>[✓]</code> beside the reservation it changes, the same glyph the settings screen and the environment form use. It is the difference between a guarantee and a preference, and reading it as a word three columns from the number was the wrong emphasis. The glyph carries the state rather than colour, which is why this app has never used Textual's own checkbox.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -2496,7 +2512,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">353</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">356</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

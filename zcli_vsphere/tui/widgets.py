@@ -277,6 +277,22 @@ class ViewBar(Static):
         return out
 
 
+def checkbox(label: str, value: bool) -> Text:
+    """A boolean as a box, not as the word "yes".
+
+    The same `[✓]` / `[ ]` the settings screen and the environment form use, so a boolean
+    reads the same wherever it appears. A checked box is scannable down a column of rows in
+    a way that a word never is, and it carries the state in the glyph rather than in colour
+    alone — which is the whole reason the app does not use Textual's own checkbox.
+    """
+    out = Text()
+    out.append("[", style=theme.MUTED)
+    out.append(theme.OK if value else " ", style=theme.AMBER if value else theme.MUTED)
+    out.append("] ", style=theme.MUTED)
+    out.append(label, style=theme.INK if value else theme.MUTED)
+    return out
+
+
 def pane_title(text: str) -> Text:
     """The header line every popup carries."""
     return Text(f" {text}", style=f"bold {theme.INK}")

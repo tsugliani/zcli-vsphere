@@ -25,6 +25,7 @@ from . import actions as action_table
 from .widgets import (
     HeaderBar,
     KeyHints,
+    checkbox,
     key_hint,
     pane_hints,
     pane_title,
@@ -2237,14 +2238,16 @@ class DetailScreen(Screen):
                      str(das.hBDatastoreCandidatePolicy or "?"), None))
         return rows
 
-    def _allocation_rows(self, allocation, usage, *, cpu: bool):
-        """One resource's share of a pool: what it is promised, what it may take, what it
-        is using.
+    def _allocation_rows(self, allocation, usage, *, cpu: bool, stats=None,
+                         configured_mb: int | None = None):
+        """One resource's share of a pool, in the order the H5 client reads it.
 
-        Reservation is a floor and limit a ceiling, and a pool with neither set is doing
-        nothing at all — which is worth saying plainly rather than showing two dashes. The
-        units are not symmetric in the API: allocations come in MHz and MB, while runtime
-        memory arrives in bytes.
+        Shares, then the floor, then the ceiling, then what is spoken for, then what is
+        actually happening. Reservation is a floor and limit a ceiling, and a pool with
+        neither is doing nothing — worth saying plainly rather than leaving two dashes.
+
+        The units are not symmetric in the API: allocations arrive in MHz and MB, runtime
+        memory in bytes, and quickStats memory in MB again. Every conversion is here.
         """
         if allocation is None:
             return []
@@ -2257,31 +2260,76 @@ class DetailScreen(Screen):
             return (f"{value / 1024:.0f} GB" if mb else
                     (f"{value / 1000:.1f} GHz" if value >= 1000 else f"{value} MHz"))
 
-        reservation = amount(getattr(allocation, "reservation", None), mb=cpu is False)
-        if getattr(allocation, "expandableReservation", False):
-            # Expandable means the pool may borrow from its parent, which is the difference
-            # between a guarantee and a preference.
-            reservation += "   expandable"
+        def bytes_or_mhz(value) -> str:
+            if value is None:
+                return theme.DASH
+            return f"{value / 1000:.1f} GHz" if cpu else f"{value / 1024**3:.0f} GB"
+
+        mb = cpu is False
+        reservation = Text(f"{amount(getattr(allocation, 'reservation', None), mb=mb):<14}",
+                           style=theme.INK)
+        # Expandable is the difference between a guarantee and a preference, so it reads as
+        # a box rather than as the word "yes" three columns away from the number it changes.
+        reservation.append_text(
+            checkbox("expandable", bool(getattr(allocation, "expandableReservation", False)))
+        )
+
         rows = [
             ("shares", shares_text(allocation), None),
             ("reservation", reservation, None),
-            ("limit", amount(getattr(allocation, "limit", None), mb=cpu is False), None),
+            ("limit", amount(getattr(allocation, "limit", None), mb=mb), None),
         ]
+        if configured_mb and mb:
+            rows.append(("configured", f"{configured_mb / 1024:.0f} GB", None))
 
         if usage is not None:
-            used = getattr(usage, "overallUsage", None)
+            used = getattr(usage, "reservationUsed", None)
+            free = getattr(usage, "unreservedForVm", None)
+            if used is not None and free is not None:
+                line = Text(f"{bytes_or_mhz(used):<14}", style=theme.INK)
+                line.append(f"{bytes_or_mhz(free)} unreserved", style=theme.MUTED)
+                rows.append(("reserved", line, None))
+
+            overall = getattr(usage, "overallUsage", None)
             ceiling = getattr(usage, "maxUsage", None)
-            if used is not None and ceiling:
-                # Runtime memory is bytes where the allocation was MB; converting here
-                # rather than in the caller keeps the asymmetry in one place.
-                shown = (f"{used / 1000:.1f} / {ceiling / 1000:.0f} GHz" if cpu else
-                         f"{used / 1024**3:.0f} / {ceiling / 1024**3:.0f} GB")
-                pct = used / ceiling * 100
+            if overall is not None and ceiling:
+                shown = (f"{overall / 1000:.1f} / {ceiling / 1000:.0f} GHz" if cpu else
+                         f"{overall / 1024**3:.0f} / {ceiling / 1024**3:.0f} GB")
+                pct = overall / ceiling * 100
                 cells = self.bar_cells(BARE_RESERVE + len(shown) + 2)
                 line = Text(f"{theme.bar(pct, cells)}{pct:>4.0f}%  ",
                             style=theme.gradient(pct))
                 line.append(shown, style=theme.MUTED)
                 rows.append(("in use", line, None))
+
+        if stats is not None:
+            if cpu:
+                demand = getattr(stats, "overallCpuDemand", None)
+                if demand is not None:
+                    rows.append(("demand", f"{demand / 1000:.1f} GHz", None))
+            else:
+                guest = getattr(stats, "guestMemoryUsage", None)
+                host = getattr(stats, "hostMemoryUsage", None)
+                if guest is not None and host is not None:
+                    line = Text(f"{guest / 1024:.0f} GB", style=theme.INK)
+                    line.append(f" in the guests · {host / 1024:.0f} GB on the hosts",
+                                style=theme.MUTED)
+                    rows.append(("consumed", line, None))
+                # Silence is the normal case: ballooning and swapping only appear when the
+                # host has started taking memory back, which is the one thing worth seeing.
+                balloon = getattr(stats, "balloonedMemory", 0) or 0
+                swapped = getattr(stats, "swappedMemory", 0) or 0
+                if balloon or swapped:
+                    # Only what is actually happening: "0 MB ballooned" beside a real swap
+                    # figure reads as two problems where there is one.
+                    line = Text()
+                    if balloon:
+                        line.append(f"{balloon:,.0f} MB ballooned", style=theme.ORANGE)
+                    if swapped:
+                        if line.plain:
+                            line.append("   ")
+                        line.append(f"{swapped:,.0f} MB swapped", style=theme.RED)
+                    rows.append(("pressure", line, None))
         return rows
 
     def _pool_blocks(self):
@@ -2290,11 +2338,13 @@ class DetailScreen(Screen):
         vms = self._children_rows("vm")
         pools = self._children_rows("rp") + self._children_rows("va")
 
+        stats = row.get("summary.quickStats")
         blocks = [
             ("CPU", self._allocation_rows(row.get("config.cpuAllocation"),
-                                          row.get("runtime.cpu"), cpu=True)),
-            ("MEMORY", self._allocation_rows(row.get("config.memoryAllocation"),
-                                             row.get("runtime.memory"), cpu=False)),
+                                          row.get("runtime.cpu"), cpu=True, stats=stats)),
+            ("MEMORY", self._allocation_rows(
+                row.get("config.memoryAllocation"), row.get("runtime.memory"), cpu=False,
+                stats=stats, configured_mb=row.get("summary.configuredMemoryMB"))),
         ]
         if not blocks[0][1] and not blocks[1][1]:
             blocks = [("CONFIGURATION",

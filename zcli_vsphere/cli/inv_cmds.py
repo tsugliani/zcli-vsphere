@@ -692,20 +692,58 @@ def _pool_blocks(row: dict, session) -> list:
         reservation = getattr(allocation, "reservation", 0) or 0
         shown = (mhz_limit(type("A", (), {"limit": reservation, "shares": None})())
                  if mhz else mb_limit(type("A", (), {"limit": reservation, "shares": None})()))
+        expandable = getattr(allocation, "expandableReservation", False)
         rows = [
             render.kv("shares", shares_text(allocation)),
-            render.kv("reservation", "none" if not reservation else shown),
-            render.kv("expandable", "yes" if getattr(
-                allocation, "expandableReservation", False) else "no"),
+            render.kv("reservation",
+                      ("none" if not reservation else shown)
+                      + ("   [x] expandable" if expandable else "")),
             render.kv("limit", mhz_limit(allocation) if mhz else mb_limit(allocation)),
         ]
-        used = getattr(usage, "overallUsage", None) if usage else None
-        ceiling = getattr(usage, "maxUsage", None) if usage else None
-        if used is not None and ceiling:
-            # Runtime memory arrives in bytes where the allocation was MB.
-            text = (f"{used / 1000:.1f} / {ceiling / 1000:.0f} GHz" if mhz
-                    else f"{used / 1024**3:.0f} / {ceiling / 1024**3:.0f} GB")
-            rows.append(render.kv("in use", text))
+        configured = row.get("summary.configuredMemoryMB")
+        if configured and not mhz:
+            rows.append(render.kv("configured", f"{configured / 1024:.0f} GB"))
+
+        def amount(value, *, mhz: bool = mhz) -> str:
+            # Bound as a default: closing over the loop variable would make both blocks
+            # use whichever unit the loop ended on.
+            if value is None:
+                return "—"
+            return f"{value / 1000:.1f} GHz" if mhz else f"{value / 1024**3:.0f} GB"
+
+        if usage is not None:
+            reserved, free = (getattr(usage, "reservationUsed", None),
+                              getattr(usage, "unreservedForVm", None))
+            if reserved is not None and free is not None:
+                rows.append(render.kv("reserved",
+                                      f"{amount(reserved)}   {amount(free)} unreserved"))
+            used, ceiling = (getattr(usage, "overallUsage", None),
+                             getattr(usage, "maxUsage", None))
+            if used is not None and ceiling:
+                # Runtime memory arrives in bytes where the allocation was MB.
+                text = (f"{used / 1000:.1f} / {ceiling / 1000:.0f} GHz" if mhz
+                        else f"{used / 1024**3:.0f} / {ceiling / 1024**3:.0f} GB")
+                rows.append(render.kv("in use", text))
+
+        stats = row.get("summary.quickStats")
+        if stats is not None and mhz:
+            demand = getattr(stats, "overallCpuDemand", None)
+            if demand is not None:
+                rows.append(render.kv("demand", f"{demand / 1000:.1f} GHz"))
+        elif stats is not None:
+            guest, host = (getattr(stats, "guestMemoryUsage", None),
+                           getattr(stats, "hostMemoryUsage", None))
+            if guest is not None and host is not None:
+                rows.append(render.kv(
+                    "consumed",
+                    f"{guest / 1024:.0f} GB in the guests · {host / 1024:.0f} GB on the hosts"))
+            parts = []
+            if getattr(stats, "balloonedMemory", 0):
+                parts.append(f"{stats.balloonedMemory:,.0f} MB ballooned")
+            if getattr(stats, "swappedMemory", 0):
+                parts.append(f"{stats.swappedMemory:,.0f} MB swapped")
+            if parts:
+                rows.append(render.kv("pressure", "   ".join(parts)))
         blocks.append((name, rows))
     return blocks
 

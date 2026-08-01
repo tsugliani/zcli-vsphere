@@ -364,7 +364,13 @@ ROWS: dict[str, list[dict]] = {
              overallUsage=41000, maxUsage=160000, reservationUsed=0),
          "runtime.memory": vim.ResourcePool.ResourceUsage(
              overallUsage=int(310 * 1024**3), maxUsage=int(512 * 1024**3),
-             reservationUsed=0)},
+             reservationUsed=int(48 * 1024**3), unreservedForVm=int(464 * 1024**3)),
+         "summary.configuredMemoryMB": 512 * 1024,
+         "summary.quickStats": vim.ResourcePool.Summary.QuickStats(
+             overallCpuUsage=41000, overallCpuDemand=44000,
+             guestMemoryUsage=196608, hostMemoryUsage=317440,
+             balloonedMemory=0, swappedMemory=0),
+         "runtime.overallStatus": "green"},
         {"moref": "resgroup-42", "name": "zpod-workloads", "tag": "rp",
          "path": f"/{DC}/host/{CLUSTER}/Resources/zpod-workloads",
          "vm": [], "resourcePool": [], "parent": _Ref("resgroup-10"),
@@ -379,7 +385,15 @@ ROWS: dict[str, list[dict]] = {
              overallUsage=12400, maxUsage=48000, reservationUsed=0),
          "runtime.memory": vim.ResourcePool.ResourceUsage(
              overallUsage=int(96 * 1024**3), maxUsage=int(128 * 1024**3),
-             reservationUsed=int(32 * 1024**3))},
+             reservationUsed=int(32 * 1024**3), unreservedForVm=int(96 * 1024**3)),
+         "summary.configuredMemoryMB": 128 * 1024,
+         # A pool under real pressure, so the row that only appears when something is
+         # wrong has somewhere to appear.
+         "summary.quickStats": vim.ResourcePool.Summary.QuickStats(
+             overallCpuUsage=12400, overallCpuDemand=15800,
+             guestMemoryUsage=81920, hostMemoryUsage=98304,
+             balloonedMemory=2048, swappedMemory=512),
+         "runtime.overallStatus": "yellow"},
     ],
     "cl": [
         {"moref": "domain-c9", "name": CLUSTER, "tag": "cl",
