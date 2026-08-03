@@ -7,6 +7,7 @@ widget rather than seven and why the palette searches every type without being t
 
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 
 from rich.text import Text
@@ -404,21 +405,36 @@ class ExplorerScreen(Screen):
         pane = self.query_one("#treepane")
         pane.border_title = f"Explorer · {HIERARCHY_LABELS[self.lens]}"
 
-        self._tree_index = self._index()
-        # One root: the vCenter, with its datacenters under it. Several registered
-        # environments as several roots is this loop over a list, whenever the app grows
-        # more than one live session — which is why the root is a row like any other.
-        vc = inventory.vcenter_row(self.app.session)
-        root = tree.root.add(self._label("vc", vc), data=vc, expand=True)
-        for row in inventory.rows_for(self.app.session, "dc"):
-            node = root.add(self._label("dc", row), data=row, expand=True)
-            self.add_branch(node, "dc", row)
+        # One root per connected environment. The index is per session — parenthood is
+        # per vCenter and morefs are only unique within one — so it is keyed by env name
+        # and every branch is built from its own.
+        self._indexes = {}
+        self._tree_index = {}
+        sessions = self.app.sessions or (
+            {"": self.app.session} if self.app.session is not None else {})
+        # With one vCenter the tree opens as it always has, down to the clusters. With
+        # several, the roots open and their datacenters do not: three estates expanded at
+        # once is a thousand-line tree in which the second vCenter is off the bottom of the
+        # screen, which is the one thing a multi-vCenter tree exists to show.
+        many = len(sessions) > 1
+        for name, session in sessions.items():
+            self._indexes[name] = self._index(session)
+            if not self._tree_index:
+                self._tree_index = self._indexes[name]
+
+            vc = inventory.vcenter_row(session)
+            vc["_session"] = session
+            root = tree.root.add(self._label("vc", vc), data=vc, expand=True)
+            for row in inventory.rows_for(session, "dc"):
+                row["_session"] = session
+                node = root.add(self._label("dc", row), data=row, expand=not many)
+                self.add_branch(node, "dc", row, index=self._indexes[name])
         tree.focus()
         if tree.cursor_line < 0:
             tree.cursor_line = 0
         self._show(tree.cursor_node.data if tree.cursor_node else None)
 
-    def _index(self) -> dict[str, list[dict]]:
+    def _index(self, session=None) -> dict[str, list[dict]]:
         """Group every showable row under its parent *for this lens*.
 
         Parenthood is lens-specific and cannot come from the path alone. In Hosts &
@@ -431,9 +447,15 @@ class ExplorerScreen(Screen):
         for children in HIERARCHIES[self.lens].values():
             tags.update(children)
 
+        session = session or self.app.session
         rows: list[dict] = []
         for tag in sorted(tags):
-            rows.extend(inventory.rows_for(self.app.session, tag))
+            rows.extend(inventory.rows_for(session, tag))
+        # Stamp the owner onto every row. With more than one vCenter in the tree, a page
+        # opened from a row has to read, act and refresh against the vCenter that row came
+        # from — and by the time it is opened, nothing else knows which that was.
+        for row in rows:
+            row["_session"] = session
 
         by_path = {r["path"]: r for r in rows if r.get("path")}
         # A VM inside a vApp belongs to the vApp, in every lens. The membership is already
@@ -539,12 +561,19 @@ class ExplorerScreen(Screen):
                 best = candidate
         return best["moref"] if best else None
 
-    def add_branch(self, node, parent_tag: str, parent_row: dict, pad: str = "") -> None:
+    def add_branch(self, node, parent_tag: str, parent_row: dict, pad: str = "",
+                   index: dict | None = None) -> None:
         """Add one level. ``pad`` is any indent this branch inherited from its parent.
 
         It has to be inherited: a vApp under a cluster is pushed out one step, and its own
         VMs must move with it or they land level with the vApp itself.
+
+        ``index`` is the parenthood map for the vCenter this branch belongs to. It has to
+        be passed down rather than read off the screen: morefs are unique within one
+        vCenter and not across several, so the wrong index silently grafts one estate's
+        objects under another's.
         """
+        index = index if index is not None else self._tree_index
         wanted = HIERARCHIES[self.lens].get(parent_tag, ())
         if not wanted:
             return
@@ -554,7 +583,7 @@ class ExplorerScreen(Screen):
         # when VMs moved up to the cluster, so the label carries that step instead.
         grouped = self.lens == "hosts" and parent_tag == "cl"
 
-        for row in self._tree_index.get(parent_row["moref"], []):
+        for row in index.get(parent_row["moref"], []):
             tag = row["tag"]
             if tag not in wanted:
                 continue
@@ -573,7 +602,8 @@ class ExplorerScreen(Screen):
                 # and a vApp is a unit you open when you mean to, not one you read past.
                 closed = self.lens == "hosts" and tag == "va"
                 child_node = node.add(label, data=row, expand=not closed)
-                self.add_branch(child_node, tag, row, pad + ("  " if extra else ""))
+                self.add_branch(child_node, tag, row, pad + ("  " if extra else ""),
+                                index=index)
             else:
                 node.add_leaf(label, data=row)
 
@@ -1030,6 +1060,14 @@ class ZcliApp(App):
         # None is legitimate: a first run has nothing configured, and the app must offer
         # the environment manager rather than refuse to start.
         self.session = session
+        # Every environment currently connected, in the order they were connected — the
+        # explorer draws one root per entry. `session` is the *active* one among these:
+        # the one the header names and the one an action without a row of its own uses.
+        # A dict rather than a list because "is this env connected" is asked per repaint
+        # by the environment manager, and insertion order is what the tree wants.
+        self.sessions: dict[str, object] = {}
+        if session is not None:
+            self.sessions[getattr(getattr(session, "env", None), "name", "") or "?"] = session
         # Transfers outlive the screen that started them, so their state lives here.
         from .jobs import Registry
 
@@ -1110,6 +1148,54 @@ class ZcliApp(App):
         here = getattr(self.screen, "view_name", "")
         index = targets.index(here) if here in targets else 0
         self.action_goto(targets[(index + by) % len(targets)])
+
+    def session_for(self, row: dict | None):
+        """The session a row came from, or the active one.
+
+        Rows carry their own session once more than one vCenter is in the tree, because a
+        page opened from another vCenter has to read, act and refresh against *that* one.
+        Falling back to the active session keeps every caller that predates this — and
+        every row built before a second environment was connected — working unchanged.
+        """
+        if row is not None:
+            owner = row.get("_session")
+            if owner is not None:
+                return owner
+        return self.session
+
+    def connect_env(self, env) -> object:
+        """Connect one environment and keep it. Returns the session.
+
+        Connecting is not switching: `c` in the manager adds a vCenter to the tree without
+        moving the active session out from under whatever you were doing. Reconnecting an
+        environment already in the pool returns the session it already has rather than
+        opening a second one to the same place.
+        """
+        from ..vsphere import connect
+
+        existing = self.sessions.get(env.name)
+        if existing is not None:
+            return existing
+        session = connect(env)
+        self.sessions[env.name] = session
+        log.info(f"connected {env.name} · {len(self.sessions)} in the tree")
+        # The first connection is also the active one: there is nothing else it could be.
+        if self.session is None:
+            self.session = session
+        return session
+
+    def disconnect_env(self, name: str) -> None:
+        """Drop one environment from the tree. The active session is never dropped: it is
+        what the header names and what everything without a row of its own reads."""
+        active = getattr(getattr(self.session, "env", None), "name", None)
+        if name == active or name not in self.sessions:
+            return
+        session = self.sessions.pop(name)
+        with contextlib.suppress(Exception):
+            from ..vsphere import _disconnect
+
+            _disconnect(session.si)
+        log.info(f"disconnected {name} · {len(self.sessions)} in the tree")
 
     def action_goto(self, target: str) -> None:
         # Which screen somebody was on when it went wrong. A TUI report is otherwise a

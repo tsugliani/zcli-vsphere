@@ -4371,3 +4371,70 @@ def test_an_action_note_is_cut_only_where_there_is_no_room():
     # An action that cannot run says why, whatever the room.
     blocked = Action("p", "power on", lambda *_: "", needs="poweredOff")
     assert _action_note(blocked, False)[0] == "needs off"
+
+
+def test_connecting_an_environment_does_not_switch_to_it():
+    """`c` in the manager adds a vCenter to the tree; `Enter` switches to one. Connecting
+    three and then going to look at the tree must not have moved the active session three
+    times on the way."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def check():
+        first = DemoSession()
+        app = ZcliApp(first)
+        async with app.run_test(size=(110, 30)) as pilot:
+            await pilot.pause()
+            # The registry directly, not `connect_env`: that one opens a real socket, and
+            # what is under test here is what happens to the *active* session when another
+            # environment joins the tree.
+            other = DemoSession()
+            other.env.name = "lab"
+            app.sessions["lab"] = other
+            await pilot.pause()
+            return app.session is first, set(app.sessions)
+
+    unchanged, names = asyncio.run(check())
+    assert unchanged, "connecting another environment moved the active session"
+    assert names == {"cloud", "lab"}
+
+
+def test_the_active_environment_cannot_be_dropped():
+    """It is what the header names and what everything without a row of its own reads."""
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    session = DemoSession()
+    app = ZcliApp(session)
+    app.disconnect_env("cloud")
+    assert app.sessions.get("cloud") is session
+    assert app.session is session
+
+
+def test_a_row_carries_the_vcenter_it_came_from():
+    """Morefs are unique within one vCenter and not across several, so a page opened from
+    a row has to read against the vCenter that row came from — and by the time it is
+    opened, nothing else knows which that was."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
+
+    async def check():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 30)) as pilot:
+            other = DemoSession()
+            other.env.name, other.env.host = "lab", "vcsa.lab.zpod.io"
+            app.sessions["lab"] = other
+            app.switch_screen(ExplorerScreen())
+            for _ in range(8):
+                await pilot.pause()
+            roots = [node.data for node in app.screen.query_one("#tree").root.children]
+            return roots, other
+
+    roots, other = asyncio.run(check())
+    assert [r["tag"] for r in roots] == ["vc", "vc"], "one root per connected environment"
+    assert roots[1]["_session"] is other
+    assert [r["_session"].env.name for r in roots] == ["cloud", "lab"]

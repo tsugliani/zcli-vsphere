@@ -967,6 +967,17 @@ class DetailScreen(Screen):
     def __init__(self, row: dict, open_actions: bool = False, **kw):
         super().__init__(**kw)
         self.row = row
+        # Opening an object from another vCenter makes that vCenter the active one.
+        #
+        # Everything this page does — events, alarms, metrics, actions, refresh — reads
+        # the active session, and half a page reading one vCenter while the other half
+        # reads another is a worse answer than switching. Done here rather than in
+        # `on_mount` because the header is built during compose and would otherwise name
+        # the environment you just left. The header is also why this is not a surprise:
+        # it says which vCenter you are in, on every screen, all the time.
+        owner = row.get("_session")
+        if owner is not None and owner is not getattr(self.app, "session", None):
+            self.app.session = owner
         self.spec = TYPES[row["tag"]]
         # Set when the page was opened by `x` from a list: the operations show as soon as
         # the page is up, so the extra screen costs no extra keystroke.

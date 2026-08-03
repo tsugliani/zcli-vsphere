@@ -186,6 +186,10 @@ class EnvScreen(Screen):
         Binding("t", "test", "test", show=False),
         Binding("d", "delete", "delete", show=False),
         Binding("s", "make_default", "set default", show=False),
+        # `c` adds this vCenter to the tree without moving the active session out from
+        # under whatever you were doing — which is what Enter does and why it is a
+        # different key. Pressing it again on a connected one drops it.
+        Binding("c", "toggle_connect", "connect", show=False),
         # Declared for discoverability, but a focused DataTable consumes Enter for its own
         # `select_cursor`, so the real entry point is on_data_table_row_selected below.
         Binding("enter", "connect", "connect", show=False),
@@ -216,11 +220,12 @@ class EnvScreen(Screen):
                 ("t", "test"),
                 ("d", "delete"),
                 ("s", "set default"),
+                ("c", "connect / drop"),
             ],
             id="hints",
         )
 
-    HEADERS = ("", "NAME", "HOST", "USER", "TLS", "VERSION", "LAST OK")
+    HEADERS = ("", "NAME", "HOST", "USER", "TLS", "VERSION", "LAST OK", "IN TREE")
 
     def on_mount(self) -> None:
         self.reload()
@@ -257,6 +262,8 @@ class EnvScreen(Screen):
         # merely the saved default. In the environment manager that distinction is the
         # whole point, so it gets its own marker rather than sharing one.
         connected = getattr(getattr(self.app.session, "env", None), "name", None)
+        # Every environment with a live session, which is a superset of the active one.
+        in_tree = set(getattr(self.app, "sessions", {}) or {})
 
         rows: list[list[Text]] = []
         for env in self._envs:
@@ -277,6 +284,10 @@ class EnvScreen(Screen):
                          style=theme.ORANGE if env.insecure else theme.GREEN),
                     Text(env.api_version or theme.DASH),
                     Text(_ago(env.last_ok), style=theme.GREEN if env.last_ok else theme.MUTED),
+                    # A glyph and a word, never a colour on its own — the same rule the
+                    # TLS column and the toggles follow.
+                    Text(f"{theme.OK} yes", style=theme.GREEN) if env.name in in_tree
+                    else Text(f"{theme.DASH} no", style=theme.MUTED),
                 ]
             )
 
@@ -293,9 +304,12 @@ class EnvScreen(Screen):
 
         legend = Text("  ")
         legend.append(theme.ON, style=theme.GREEN)
-        legend.append(" connected now    ", style=theme.MUTED)
+        legend.append(" active    ", style=theme.MUTED)
         legend.append(theme.CURSOR, style=theme.AMBER)
         legend.append(" saved default", style=theme.MUTED)
+        if in_tree:
+            legend.append(f"    {len(in_tree)} in the explorer tree", style=theme.MUTED)
+            legend.append("   [c connects another]", style=theme.MUTED)
         if connected is None:
             legend = Text("  not connected   [enter to connect to an environment]", style=theme.ORANGE)
         self.query_one("#envlegend", Static).update(legend)
@@ -491,10 +505,53 @@ class EnvScreen(Screen):
             return
         self.app.call_from_thread(self.use_session, session)
 
+    def action_toggle_connect(self) -> None:
+        """`c`. Add this vCenter to the tree, or drop it.
+
+        Not Enter: Enter *switches* to an environment and takes you to its explorer, which
+        is a different intent. Connecting three environments and then going to look at the
+        tree should not have moved the active session three times on the way.
+        """
+        env = self._current()
+        if env is None:
+            return
+        if env.name in getattr(self.app, "sessions", {}):
+            active = getattr(getattr(self.app.session, "env", None), "name", None)
+            if env.name == active:
+                self._show(Text(f"\n {env.name} is the active environment — Enter another "
+                                f"first\n", style=theme.ORANGE))
+                return
+            self.app.disconnect_env(env.name)
+            self.reload()
+            self.notify(f"{env.name} dropped from the tree")
+            return
+        self._show(Text(f"\n connecting to {env.name} …\n", style=theme.MUTED))
+        self._connect_into_tree(env)
+
+    @work(thread=True, exclusive=True, group="connect-tree")
+    def _connect_into_tree(self, env: config.Environment) -> None:
+        try:
+            self.app.connect_env(env)
+        except Exception as exc:  # noqa: BLE001 - surfaced in the pane, not a crash
+            message = getattr(exc, "message", None) or str(exc)
+            self.app.call_from_thread(
+                self._show, Text(f"\n {theme.FAIL} {message}\n", style=theme.RED))
+            return
+        self.app.call_from_thread(self._connected, env.name)
+
+    def _connected(self, name: str) -> None:
+        self.reload()
+        count = len(self.app.sessions)
+        self.notify(f"{name} connected · {count} in the tree")
+
     def use_session(self, session) -> None:
         from .app import ExplorerScreen
 
         self.app.session = session
+        # Enter connects *and* switches, so the environment joins the tree either way —
+        # otherwise the vCenter you are actively looking at is the one missing from it.
+        name = getattr(getattr(session, "env", None), "name", "") or "?"
+        self.app.sessions.setdefault(name, session)
         self.app.switch_screen(ExplorerScreen())
 
     def action_leave(self) -> None:

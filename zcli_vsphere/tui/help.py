@@ -24,6 +24,8 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
             ("", "  @ widens it to every other environment, from their cached indexes"),
             ("Ctrl+E", "Connection manager — add / edit / test / switch envs"),
             ("", "  inside it: enter connect · a add · e edit · t test · d delete · s default"),
+            ("", "  c adds a vCenter to the explorer tree without switching to it —"),
+            ("", "  several at once, each a root of its own; c again drops one"),
             ("Ctrl+T", "Template manager — OVA catalog and its defaults"),
             ("1", "Explorer — one tree, four hierarchies"),
             ("2 3", "Networks · Storage"),

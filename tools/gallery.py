@@ -47,6 +47,20 @@ SCREENS = [
      "privileges the import path needs — because discovering you cannot import an OVA <em>after</em> "
      "uploading a gigabyte of it is the failure this whole tool exists to avoid. A failed stage stops "
      "the probe and nothing is saved."),
+    ("test_env_manager_shows_what_is_in_the_tree", "Environments · several in the tree",
+     "<kbd>c</kbd> connects a vCenter <em>without</em> switching to it — which is what "
+     "<kbd>Enter</kbd> does, and why it is a different key: connecting three environments and "
+     "then going to look at the tree should not have moved the active session three times on "
+     "the way. <code>IN TREE</code> is a glyph and a word, never a colour alone, the same rule "
+     "the TLS column follows. The active environment cannot be dropped: it is what the header "
+     "names and what everything without a row of its own reads — issue&nbsp;190."),
+    ("test_explorer_with_two_vcenters", "Explorer · two vCenters",
+     "One root per connected environment. With a single vCenter the tree opens to the clusters "
+     "as it always has; with several only the roots open, because three estates expanded at "
+     "once is a thousand-line tree in which the second vCenter is off the bottom of the screen "
+     "— the one thing a multi-vCenter tree exists to show. Every row is stamped with the "
+     "session it came from, and the parenthood index is built per vCenter: morefs are unique "
+     "within one and not across several."),
     ("test_env_manager", "Environment manager · Ctrl+E",
      "Full CRUD: <kbd>a</kbd> add, <kbd>e</kbd> edit, <kbd>t</kbd> test, <kbd>d</kbd> delete, "
      "<kbd>s</kbd> set default, <kbd>Enter</kbd> connect. Columns are sized to their content, and two "

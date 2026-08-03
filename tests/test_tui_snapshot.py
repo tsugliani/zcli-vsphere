@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 from zcli_vsphere.demo import DemoSession
-from zcli_vsphere.tui.app import ZcliApp
+from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
 
 pytestmark = [pytest.mark.unit, pytest.mark.snapshot]
 
@@ -324,6 +324,62 @@ def test_env_manager(snap_compare):
         )
     )
     assert snap_compare(_app(), terminal_size=SIZE, press=["ctrl+e"])
+
+
+def _two_envs() -> None:
+    from zcli_vsphere import config
+
+    def env(name, host):
+        return config.Environment(name=name, host=host, user=f"administrator@{host}",
+                                  password="x", insecure=True, api_version="8.0.3.0",
+                                  last_ok=None)
+
+    config.save(config.Config(
+        default_env="cloud",
+        environments={
+            "cloud": env("cloud", "vcsa.cloud.zpod.io"),
+            "lab": env("lab", "vcsa.lab.zpod.io"),
+            "edge": env("edge", "vcsa.edge.zpod.io"),
+        },
+    ))
+
+
+def test_env_manager_shows_what_is_in_the_tree(snap_compare):
+    """`c` connects an environment without switching to it, so several can be in the tree
+    at once. The column is a glyph and a word, never a colour alone — the same rule the
+    TLS column follows."""
+    from zcli_vsphere.demo import DemoSession
+
+    _two_envs()
+
+    async def run(pilot):
+        # Two connected — `cloud` is already, being the active one — and `edge` not, so
+        # both states of the column are on screen. The fixture session stands in for a
+        # real one: what this screen reads off a session is the env name.
+        other = DemoSession()
+        other.env.name, other.env.host = "lab", "vcsa.lab.zpod.io"
+        pilot.app.sessions["lab"] = other
+        await pilot.press("ctrl+e")
+        for _ in range(6):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(120, 30), run_before=run)
+
+
+def test_explorer_with_two_vcenters(snap_compare):
+    """One root per connected environment. Only the first is expanded: three estates open
+    at once is a thousand-line tree, and the one you came back to is the one you were in."""
+    from zcli_vsphere.demo import DemoSession
+
+    async def run(pilot):
+        other = DemoSession()
+        other.env.name, other.env.host = "lab", "vcsa.lab.zpod.io"
+        pilot.app.sessions["lab"] = other
+        pilot.app.switch_screen(ExplorerScreen())
+        for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_env_manager_first_run(snap_compare):

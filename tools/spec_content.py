@@ -55,13 +55,17 @@ SECTIONS: list[tuple] = [
              connect, without leaving the app. The probe streams its steps — resolve,
              TCP, TLS, login, API version — so a failure names the stage it failed at
              rather than reporting <em>could not connect</em>.""",
-             ["env_manager"],
+             ["env_manager", "env_manager_shows_what_is_in_the_tree"],
              """<div class="cmds"><table><tbody>
              <tr><td>env add <span class="df">NAME --host H --user U</span></td><td>Prompts for anything omitted, tests, then saves.</td></tr>
              <tr><td>env list · info · test <span class="df">[--all]</span></td><td>Round-trip the credentials; report API version and latency.</td></tr>
              <tr><td>env use <span class="df">NAME</span></td><td>Set the default. <code>-e</code> overrides per command.</td></tr>
              <tr><td>env rm <span class="df">NAME</span></td><td>Forget it. The index for it goes too.</td></tr>
-             </tbody></table></div>"""),
+             </tbody></table></div>
+             <p class="aside"><kbd>c</kbd> connects a vCenter <em>without</em> switching to
+             it, and several can be connected at once — each becomes a root of the explorer
+             tree, so one window shows every estate you are working across. <kbd>Enter</kbd>
+             is the one that switches. The active environment cannot be dropped.</p>"""),
 
             ("connect-add", "Adding one, start to finish",
              """Six fields and a toggle. <strong>Name</strong> is what you will type after

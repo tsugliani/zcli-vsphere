@@ -2867,6 +2867,32 @@ ISSUES = [
        "yet, and it needs more than a tree: several live sessions, their caches, and their "
        "connection lifecycles.",
    tag="reported"),
+
+ dict(n=190, area="Explorer", title="Several vCenters in one tree, and what that costs",
+   symptom="Asked for, once the root node existed: <code>c</code> in the environment "
+           "manager connects an environment without switching to it, a column says which "
+           "are in, and the explorer grows a root per connected vCenter.",
+   cause="Not a bug — a feature the root node made cheap. Worth recording for what it "
+         "forced into the open: the app had exactly one session, and every screen read it "
+         "as <code>self.app.session</code> in forty-one places.",
+   fix="<code>app.sessions</code> holds every live session in connection order and "
+       "<code>app.session</code> is the active one among them. <code>c</code> toggles an "
+       "environment in or out; the active one cannot be dropped, since it is what the "
+       "header names and what everything without a row of its own reads. Every tree row is "
+       "stamped with the session it came from, and the parenthood index is built per "
+       "vCenter — morefs are unique within one and not across several, so a shared index "
+       "would silently graft one estate's objects under another's.",
+   why="Opening an object from another vCenter makes that vCenter active, rather than the "
+       "page reading a session other than the app's. That is the deliberate limit of this "
+       "change: rewriting forty-one call sites to read a per-row session would have been a "
+       "much larger and much riskier edit, and half a page reading one vCenter while the "
+       "other half reads another is a worse answer than switching. It is not a surprise, "
+       "because the header says which environment you are in on every screen. The tree also "
+       "opens differently once there is more than one: with a single vCenter it expands to "
+       "the clusters as it always has, and with several only the roots open — three estates "
+       "expanded at once is a thousand-line tree in which the second vCenter is off the "
+       "bottom of the screen, which is the one thing a multi-vCenter tree exists to show.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -3010,7 +3036,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 498, "no network, no config, no vCenter", "the default run"),
+ ("unit", 503, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
