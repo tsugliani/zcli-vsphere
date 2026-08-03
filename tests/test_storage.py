@@ -350,3 +350,42 @@ def test_cache_devices_are_not_counted_as_capacity():
 
     source = inspect.getsource(storage.vsan_status)
     assert "esa or not d.get(\"isSsd\")" in source
+
+
+def test_a_datastore_is_broken_down_by_what_the_space_is():
+    """vSphere reports usage as one number and the vSAN SDK breaks it down by vSAN's own
+    object types. This does it from the VMs instead, in categories an operator can act on:
+    a snapshot can be deleted, a swap file cannot.
+    """
+    from zcli_vsphere.storage import Breakdown
+
+    breakdown = Breakdown(disks=400 * GB, snapshots=50 * GB, swap=150 * GB,
+                          other=1 * GB, used=735 * GB, vms=10)
+
+    assert breakdown.attributed == 601 * GB
+    assert breakdown.unattributed == 134 * GB, "vSAN's own objects, templates, overhead"
+
+    labels = [label for label, _size, _part in breakdown.parts()]
+    assert labels == ["virtual disks", "snapshots", "swap", "logs, config", "unattributed"]
+    # A category with nothing in it is a row nobody needs.
+    assert [label for label, _s, _p in Breakdown(disks=10, used=10).parts()] == ["virtual disks"]
+    # And the parts name the same four the VM page colours, so one palette serves both.
+    from zcli_vsphere import theme
+
+    assert all(part in theme.STORAGE_PART for _l, _s, part in breakdown.parts())
+
+
+def test_a_vm_on_two_datastores_is_not_counted_twice():
+    """`layoutEx` names files as `[datastore] folder/file`, which is the only link back to
+    where they live — and the only thing stopping a straddling VM's whole footprint being
+    charged to both."""
+    from zcli_vsphere.storage import _on_datastore
+
+    class File:
+        def __init__(self, name):
+            self.name = name
+
+    here = {"name": "vsanDatastore"}
+    assert _on_datastore(File("[vsanDatastore] vm/vm.vmdk"), here)
+    assert not _on_datastore(File("[NFS-01] vm/vm_1.vmdk"), here)
+    assert not _on_datastore(File(""), here)

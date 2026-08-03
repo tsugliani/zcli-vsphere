@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 172 problems the build actually hit — including one where my own safety guard
+      records the 173 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (172)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (173)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -2998,6 +2998,22 @@
           <dt>Why this way</dt><dd class="why">It also found a real bug the moment it ran: the table keyed its rows by moref, which is unique within one vCenter and not across four — every environment has a <code>vm-1</code>. Keys carry the environment now. Opening a row from elsewhere connects and resolves it live rather than drawing the page from the index, which is a photograph.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-174">
+        <header>
+          <span class="num">174</span>
+          <div>
+            <h3>Where the space went, without the SDK that answers it</h3>
+            <p class="area">vSAN &middot; <span class="tag t-ux">ux</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>A datastore reports its usage as one number. Which of the 735 GB on this vSAN cluster is disk, which is swap and which is a snapshot nobody deleted was a question only the vSAN Management SDK could answer.</dd>
+          <dt>Cause</dt><dd>The breakdown was assumed to be vSAN's to give. It is — in vSAN's own categories. The categories an operator can act on are a different list.</dd>
+          <dt>Fix</dt><dd>Taken apart from the VMs instead: every file a VM owns is already classified for its own page, so summing that classification across the datastore gives virtual disks, snapshots, swap, logs, and what is left. One batched <code>collect_for</code> of every VM's layout — ten VMs in 0.02 s — rather than a read each.</dd>
+          <dt>Why this way</dt><dd class="why">The remainder is labelled <em>unattributed</em> and explained rather than folded into another row: it is vSAN's own objects, templates, and anything the datastore does not list as a VM. Files are counted where they live, by the datastore name in their path, so a VM spanning two datastores is not charged to both. The four categories are the four the VM page already colours, so one palette serves the object and the datastore it sits on.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -3009,7 +3025,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">431</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">433</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

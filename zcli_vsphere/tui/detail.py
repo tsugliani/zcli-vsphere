@@ -1761,6 +1761,7 @@ class DetailScreen(Screen):
                     ),
                 ],
             ),
+            ("WHERE THE SPACE WENT", self._ds_breakdown_rows()),
             (self._vsan_heading(), self._vsan_rows()),
             (
                 self._heading_with_hint(
@@ -2017,6 +2018,53 @@ class DetailScreen(Screen):
                 line.append("mounted" if state else "not accessible",
                             style=theme.state_colour("connected" if state else "disconnected"))
             rows.append((CONTINUED if index else "attached to", line, None))
+        return rows
+
+    def _ds_breakdown_rows(self):
+        """What is using this datastore, by what the space actually is.
+
+        vSphere reports usage as one number. This takes it apart from the VMs' own file
+        layouts — the same classification each VM page makes — because the categories an
+        operator can act on are not vSAN's internal ones: a snapshot can be deleted, a
+        swap file cannot, and "not attributable to a VM" is its own answer.
+        """
+        from .. import inventory
+        from .. import storage as storage_info
+
+        row = self.row
+        refs = {getattr(v, "_moId", None) for v in (row.get("vm") or [])}
+        if not refs:
+            return []
+        try:
+            vms = [v for v in inventory.rows_for(self.app.session, "vm")
+                   if v["moref"] in refs]
+            breakdown = storage_info.datastore_breakdown(self.app.session, row, vms)
+        except Exception:  # noqa: BLE001 - the capacity block above still stands
+            return []
+
+        parts = breakdown.parts()
+        if not parts or not breakdown.used:
+            return []
+
+        cells = self.bar_cells_for(LABEL, ["100.0 GB  100%"])
+        rows = []
+        for label, size, part in parts:
+            pct = size / breakdown.used * 100
+            colour = theme.STORAGE_PART[part]
+            line = Text(theme.bar(pct, cells), style=colour)
+            line.append(f" {human_bytes(size)}", style=theme.INK)
+            line.append(f"  {pct:.0f}%", style=theme.MUTED)
+            rows.append((label, line, None))
+
+        rows.append((CONTINUED,
+                     Text(f"{breakdown.vms} VMs read · a VM's files are counted where they "
+                          f"live, so one spanning two datastores is not counted twice",
+                          style=theme.MUTED), None))
+        if breakdown.unattributed:
+            rows.append((CONTINUED,
+                         Text("what is left is vSAN's own objects, templates, and anything "
+                              "this datastore does not list as a VM", style=theme.MUTED),
+                         None))
         return rows
 
     def _vsan_heading(self):

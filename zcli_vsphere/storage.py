@@ -853,3 +853,93 @@ def _resync_bytes(objects: dict) -> int:
                     if isinstance(value, (int, float)):
                         total += int(value)
     return total
+
+
+@dataclass
+class Breakdown:
+    """What is using a datastore, by what the space actually is."""
+
+    disks: int = 0
+    snapshots: int = 0
+    swap: int = 0
+    other: int = 0
+    vms: int = 0
+    used: int = 0  # what the datastore itself reports, for the unattributed remainder
+
+    @property
+    def attributed(self) -> int:
+        return self.disks + self.snapshots + self.swap + self.other
+
+    @property
+    def unattributed(self) -> int:
+        return max(0, self.used - self.attributed)
+
+    def parts(self) -> list[tuple[str, int, str]]:
+        """``(label, bytes, part)`` in the order they are worth reading, largest concern
+        first. Empty categories are left out: a zero row is a row nobody needs."""
+        # Short enough for the narrowest label column either surface uses: a label that
+        # overflows runs into the bar beside it.
+        out = [("virtual disks", self.disks, "disks"),
+               ("snapshots", self.snapshots, "snapshots"),
+               ("swap", self.swap, "swap"),
+               ("logs, config", self.other, "other"),
+               ("unattributed", self.unattributed, "other")]
+        return [(label, size, part) for label, size, part in out if size]
+
+
+def datastore_breakdown(session, store: dict, vms: list[dict]) -> Breakdown:
+    """Where a datastore's space has gone, from one batched read of the VMs on it.
+
+    vSphere reports a datastore's usage as one number and the vSAN Management SDK is what
+    breaks it down by object type. This does it the other way round, from the VMs
+    themselves: every file a VM owns is already classified for its own page, so summing
+    that classification across the datastore answers the same question in terms an
+    operator can act on — a snapshot can be deleted, a swap file cannot.
+
+    One ``collect_for`` for every VM's layout rather than a read each: forty VMs on a
+    datastore would otherwise be forty round trips on a page that has to draw now.
+    """
+    out = Breakdown(used=(store.get("summary.capacity", 0) or 0)
+                    - (store.get("summary.freeSpace", 0) or 0))
+    here = store.get("moref")
+    objs = [vm["obj"] for vm in vms if vm.get("obj") is not None]
+    if not objs:
+        return out
+
+    try:
+        layouts = session.collect_for(objs, ("layoutEx",))
+    except Exception as exc:  # noqa: BLE001 - the totals above are still worth showing
+        log.debug(f"datastore breakdown unavailable: {exc}")
+        return out
+
+    for vm in vms:
+        layout = layouts.get(vm.get("moref"), {}).get("layoutEx")
+        if layout is None:
+            continue
+        out.vms += 1
+        base, delta = _disk_chains(layout)
+        for entry in (getattr(layout, "file", None) or []):
+            # Only the files on *this* datastore: a VM straddling two datastores would
+            # otherwise count its whole footprint against each of them.
+            if here and not _on_datastore(entry, store):
+                continue
+            size = entry.size or 0
+            if entry.key in delta or entry.type in ("snapshotData", "snapshotList"):
+                out.snapshots += size
+            elif entry.key in base or entry.type in ("diskExtent", "diskDescriptor"):
+                out.disks += size
+            elif entry.type in ("swap", "uwswap"):
+                out.swap += size
+            else:
+                out.other += size
+    return out
+
+
+def _on_datastore(entry, store: dict) -> bool:
+    """Whether a file lives on this datastore, by the name in its path.
+
+    ``layoutEx`` names files as ``[datastore] folder/file``, which is the only link it
+    gives back to the datastore they sit on.
+    """
+    name = getattr(entry, "name", "") or ""
+    return name.startswith(f"[{store.get('name', '')}]")

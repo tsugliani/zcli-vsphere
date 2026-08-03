@@ -336,6 +336,31 @@ def _host_blocks(row: dict, session):
     ]
 
 
+def _breakdown_rows(session, row: dict) -> list:
+    """The same decomposition the datastore page shows, from one batched read."""
+    from .. import inventory
+    from .. import storage as storage_info
+
+    refs = {getattr(v, "_moId", None) for v in (row.get("vm") or [])}
+    if not refs:
+        return []
+    try:
+        vms = [v for v in inventory.rows_for(session, "vm") if v["moref"] in refs]
+        breakdown = storage_info.datastore_breakdown(session, row, vms)
+    except Exception:  # noqa: BLE001
+        return []
+    if not breakdown.used:
+        return []
+
+    rows = []
+    for label, size, part in breakdown.parts():
+        pct = size / breakdown.used * 100
+        rows.append((label, Text(theme.bar(pct, objects.bar_cells()),
+                                 style=theme.STORAGE_PART[part])
+                     + Text(f" {human_bytes(size)}  {pct:.0f}%", style="muted")))
+    return rows
+
+
 def _vsan_rows(session, row: dict) -> list:
     """Health, membership, resync and raw capacity — the same four the pane shows."""
     from .. import inventory
@@ -422,6 +447,7 @@ def _ds_blocks(row: dict, session):
                 ),
             ],
         ),
+        ("WHERE THE SPACE WENT", _breakdown_rows(session, row)),
         ("VSAN", _vsan_rows(session, row)),
     ]
 

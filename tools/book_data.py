@@ -2531,6 +2531,23 @@ ISSUES = [
        "the environment now. Opening a row from elsewhere connects and resolves it live rather than "
        "drawing the page from the index, which is a photograph.",
    tag="ux"),
+
+ dict(n=174, area="vSAN", title="Where the space went, without the SDK that answers it",
+   symptom="A datastore reports its usage as one number. Which of the 735 GB on this vSAN cluster is "
+           "disk, which is swap and which is a snapshot nobody deleted was a question only the vSAN "
+           "Management SDK could answer.",
+   cause="The breakdown was assumed to be vSAN's to give. It is — in vSAN's own categories. The "
+         "categories an operator can act on are a different list.",
+   fix="Taken apart from the VMs instead: every file a VM owns is already classified for its own page, "
+       "so summing that classification across the datastore gives virtual disks, snapshots, swap, "
+       "logs, and what is left. One batched <code>collect_for</code> of every VM's layout — ten VMs in "
+       "0.02 s — rather than a read each.",
+   why="The remainder is labelled <em>unattributed</em> and explained rather than folded into another "
+       "row: it is vSAN's own objects, templates, and anything the datastore does not list as a VM. "
+       "Files are counted where they live, by the datastore name in their path, so a VM spanning two "
+       "datastores is not charged to both. The four categories are the four the VM page already "
+       "colours, so one palette serves the object and the datastore it sits on.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2653,7 +2670,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 431, "no network, no config, no vCenter", "the default run"),
+ ("unit", 433, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
