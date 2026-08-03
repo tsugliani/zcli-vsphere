@@ -2443,6 +2443,23 @@ ISSUES = [
        "else. Scoped to the object itself, not its children: a cluster's own events are about the "
        "cluster, and four hundred VM power-ons underneath would bury them.",
    tag="bug"),
+
+ dict(n=169, area="Access", title="The address is on the screen; typing it again is the error",
+   symptom="Reaching a host or a guest meant reading an address off the pane and retyping it into "
+           "another terminal — which is exactly where transcription errors come from.",
+   cause="Nothing connected the tool's knowledge of where an object lives to the shell the operator "
+         "was going to open anyway.",
+   fix="<kbd>h</kbd> on a detail page hands the terminal to <code>ssh</code> and takes it back when the "
+       "session ends, and <code>host ssh</code> / <code>vm ssh</code> do the same from the CLI by "
+       "replacing the process, so the session behaves exactly as if it had been typed — your keys, "
+       "your agent, your exit code.",
+   why="Textual's <code>suspend</code> rather than a bare subprocess: ssh inheriting a screen still in "
+       "raw mode is a session you cannot type into. A host goes as root, since ESXi has no other "
+       "interactive account worth guessing; a VM goes as whoever the operator's own ssh config says, "
+       "because inventing a username on somebody else's guest is how you get a failed login and a "
+       "locked account. Where there is nothing to connect to the pane says which of the three reasons "
+       "applies rather than doing nothing.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2565,7 +2582,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 413, "no network, no config, no vCenter", "the default run"),
+ ("unit", 415, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

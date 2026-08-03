@@ -954,3 +954,32 @@ def reset_alarm(session, alarm) -> str:
         alarm=alarm.alarm_ref, entity=alarm.entity_ref, status="green"
     )
     return f"reset {alarm.name} to green"
+
+
+# ── shell hand-off ───────────────────────────────────────────────────────────
+
+
+def ssh_target(row: dict) -> tuple[str, str]:
+    """``(command, why not)`` for an SSH session to this object.
+
+    Hosts go as root: ESXi has no other interactive account worth guessing at. A VM goes
+    as whoever the operator's own ssh config says, because the guest is somebody else's
+    machine and inventing a username there is how you get a failed login and a locked
+    account.
+
+    The address comes from the guest tools where they are running and from the object's
+    name otherwise — a name that resolves is the common case, and one that does not is a
+    DNS problem the operator would rather see than have papered over.
+    """
+    tag = row.get("tag")
+    if tag == "h":
+        name = row.get("name") or ""
+        return (f"ssh root@{name}" if name else ""), "" if name else "this host has no name"
+    if tag in ("vm", "tpl"):
+        if row.get("runtime.powerState") != "poweredOn":
+            return "", "the VM is not running"
+        target = row.get("guest.ipAddress") or row.get("guest.hostName") or ""
+        if not target:
+            return "", "no address — VMware Tools is not reporting one"
+        return f"ssh {target}", ""
+    return "", "only hosts and VMs can be reached over ssh"

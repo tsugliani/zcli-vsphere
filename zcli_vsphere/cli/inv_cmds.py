@@ -1190,3 +1190,43 @@ def events_cmd(
     if ref:
         entity = inventory.resolve_one(session, ref, type_)["obj"]
     _print_activity(state, ops.recent_events(session, entity, limit), kind="event")
+
+
+def _ssh_cmd(tag: str):
+    def command(ctx: typer.Context,
+                ref: str = typer.Argument(..., help="Name, path or moref."),
+                print_only: bool = typer.Option(False, "--print",
+                                                help="Print the command instead of running it.")) -> None:
+        """Open an SSH session to this object.
+
+        Replaces this process rather than wrapping it, so the session behaves exactly as
+        if you had typed it: your keys, your agent, your escape sequences, your exit code.
+        """
+        import os
+        import shutil
+
+        from .. import ops
+        from ..errors import UsageError
+        from . import state_of
+
+        state = state_of(ctx)
+        row = inventory.resolve_one(state.session(), ref, tag)
+        line, why = ops.ssh_target(row)
+        if not line:
+            raise UsageError(why or "nothing to connect to")
+        if print_only or state.as_json:
+            if state.as_json:
+                render.print_json({"command": line})
+            else:
+                render.console().print(line)
+            return
+        if shutil.which("ssh") is None:
+            raise UsageError("ssh is not on PATH")
+        parts = line.split()
+        os.execvp(parts[0], parts)
+
+    return command
+
+
+vm_app.command("ssh")(_ssh_cmd("vm"))
+host_app.command("ssh")(_ssh_cmd("h"))

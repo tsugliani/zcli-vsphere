@@ -4064,3 +4064,44 @@ def test_events_are_one_key_from_any_detail_page():
     source = inspect.getsource(DetailScreen.on_key)
     assert 'event.key == "space"' in source
     assert 'event.key == "e"' not in source
+
+
+def test_ssh_goes_somewhere_defensible_or_says_why_not():
+    """The tool knows the address; retyping it off a screen is where transcription errors
+    come from. But it will not guess a username for a guest: ESXi has one interactive
+    account worth assuming and a VM belongs to somebody else."""
+    from zcli_vsphere import ops
+
+    host = {"tag": "h", "name": "esxi11.cloud.zpod.io"}
+    assert ops.ssh_target(host) == ("ssh root@esxi11.cloud.zpod.io", "")
+
+    running = {"tag": "vm", "runtime.powerState": "poweredOn", "guest.ipAddress": "10.0.0.5"}
+    assert ops.ssh_target(running) == ("ssh 10.0.0.5", "")
+
+    # A name is the fallback, because a name that resolves is the common case and one
+    # that does not is a DNS problem an operator would rather see than have hidden.
+    named = {"tag": "vm", "runtime.powerState": "poweredOn", "guest.hostName": "web01"}
+    assert ops.ssh_target(named)[0] == "ssh web01"
+
+    for row, why in (
+        ({"tag": "vm", "runtime.powerState": "poweredOff"}, "not running"),
+        ({"tag": "vm", "runtime.powerState": "poweredOn"}, "VMware Tools"),
+        ({"tag": "ds", "name": "NFS-01"}, "only hosts and VMs"),
+    ):
+        command, reason = ops.ssh_target(row)
+        assert command == "" and why in reason
+
+
+def test_the_tui_suspends_rather_than_spawning():
+    """ssh inheriting a screen in raw mode is a session you cannot type into. Textual's
+    suspend restores the terminal first and takes it back afterwards."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen.action_shell)
+    assert "self.app.suspend()" in source
+    assert "subprocess.call" in source
+
+    keys = {b.key: b.action for b in DetailScreen.BINDINGS}
+    assert keys.get("h") == "shell"

@@ -42,6 +42,7 @@ keystrokes instead of one, and none of them reachable by reflex.
 | `x` | actions for the focused object |
 | `g` | go to a related object |
 | `v` | events — what vCenter recorded about this object |
+| `h` | ssh to this host, or to a running VM's address |
 | `r` | refresh |
 | `Ctrl+Y` | identifiers panel — paths, morefs, UUIDs, addresses, MACs |
 | `Ctrl+K` | search everything |
@@ -94,7 +95,7 @@ Everything each screen adds on top of §2.
 |---|---|
 | Explorer | `H` `V` `S` `N` lens · `x` actions · `Ctrl+Y` identifiers |
 | List views | `/` filter · `Enter` open · `x` actions · `Ctrl+Y` identifiers |
-| Detail | `x` actions · `v` events · `g` related · `r` refresh · `Ctrl+Y` identifiers · `Esc`/`q`/`←` back |
+| Detail | `x` actions · `v` events · `h` ssh · `g` related · `r` refresh · `Ctrl+Y` identifiers · `Esc`/`q`/`←` back |
 | Environments | `a` add · `e` edit · `d` delete · `t` test · `s` set default · `Enter` connect |
 | Templates | `a` add · `e` edit · `d` delete · `x` actions · `Space` select · `Ctrl+A` all |
 | Host services | `x` actions · `r` refresh |

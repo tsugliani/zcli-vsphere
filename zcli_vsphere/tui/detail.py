@@ -879,6 +879,7 @@ class DetailScreen(Screen):
         # mean edit on one screen and events on another. `v` sits beside `g` — both are
         # views of what surrounds an object rather than operations on it.
         Binding("v", "events", "events", show=False),
+        Binding("h", "shell", "ssh", show=False),
         Binding("g", "open_child", "related objects", show=False),
         Binding("ctrl+y", "copy_menu", "identifiers", show=False),
     ]
@@ -919,7 +920,8 @@ class DetailScreen(Screen):
                 yield Static(id="actionlist")
         yield Static(id="result")
         yield KeyHints(
-            [("x", "actions"), ("v", "events"), ("g", "related"), ("r", "refresh"),
+            [("x", "actions"), ("v", "events"), ("h", "ssh"), ("g", "related"),
+             ("r", "refresh"),
              ("^Y", "identifiers"),
              ("^K", "search"), ("esc/q/←", "back")],
             id="hints",
@@ -2814,6 +2816,30 @@ class DetailScreen(Screen):
         return out
 
     # ── running an action ────────────────────────────────────────────────────
+    def action_shell(self) -> None:
+        """Hand the terminal to ssh, and take it back when the session ends.
+
+        The tool already knows the address, and retyping it off a screen is where
+        transcription errors come from. Textual's suspend restores the terminal properly
+        first — without it ssh inherits a screen in raw mode and the session is unusable.
+        """
+        import subprocess
+
+        command, why = ops.ssh_target(self.row)
+        if not command:
+            self._say(why or "nothing to connect to", warn=True)
+            return
+
+        with self.app.suspend():
+            print(f"\n{command}\n", flush=True)
+            try:
+                subprocess.call(command.split())
+            except FileNotFoundError:
+                print("ssh is not on PATH", flush=True)
+            except KeyboardInterrupt:
+                pass
+        self._say(f"back from {command}")
+
     def action_events(self) -> None:
         """What vCenter has recorded about this object lately."""
         if self.row.get("obj") is None:
