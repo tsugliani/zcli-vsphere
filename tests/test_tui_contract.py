@@ -26,6 +26,15 @@ pytestmark = pytest.mark.unit
 DELIBERATE = {"compose", "on_mount", "render", "notify", "get_loading_widget"}
 
 
+def _view_key(target: str) -> str:
+    """The digit that opens a view, read from the bar the app reads it from.
+
+    A test that names the digit is testing its own memory of the view bar, and stopped
+    being true the first time a view was inserted before the one it meant.
+    """
+    return str([tag for tag, _label in widgets.VIEW_BAR].index(target) + 1)
+
+
 def _framework_names() -> set[str]:
     names: set[str] = set()
     for base in (Widget, Screen, ModalScreen, App):
@@ -3707,7 +3716,7 @@ def test_search_offers_fields_only_once_a_type_is_chosen():
     async def check() -> tuple[list, list]:
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 32)) as pilot:
-            await pilot.press("6")
+            await pilot.press(_view_key("search"))
             for _ in range(8):
                 await pilot.pause()
             search = app.screen
@@ -3741,7 +3750,7 @@ def test_search_sorting_reverses_when_you_choose_the_same_field_twice():
     async def check() -> list[tuple[str, bool]]:
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 32)) as pilot:
-            await pilot.press("6")
+            await pilot.press(_view_key("search"))
             for _ in range(8):
                 await pilot.pause()
             screen = app.screen

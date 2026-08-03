@@ -36,6 +36,27 @@ FIELDS = [
 # vCenter needs an override. `zcli-vsphere env add --datacenter` remains for that case.
 
 
+def probe_step(lines: Text, step: probe.Step) -> Text:
+    """Append one probe step to the running transcript.
+
+    At module level for the same reason ``progress_line`` is: this used to live inside the
+    thread worker, where nothing could render it without a vCenter on the other end — so
+    the only way to see what a probe looks like was to run one.
+    """
+    if step.ok is True:
+        mark, colour = theme.OK, theme.GREEN
+    elif step.ok is None:
+        mark, colour = "!", theme.ORANGE
+    else:
+        mark, colour = theme.FAIL, theme.RED
+    lines.append(f" {mark} ", style=colour)
+    lines.append(f"{step.name:<8}", style=theme.CYAN)
+    lines.append(f"{step.text}\n", style=theme.RED if step.ok is False else theme.INK)
+    if step.note:
+        lines.append(f"            {step.note}\n", style=theme.MUTED)
+    return lines
+
+
 class EnvFormScreen(ModalScreen[config.Environment | None]):
     """Add or edit one environment. Same field list as the CLI prompts."""
 
@@ -338,7 +359,25 @@ class EnvScreen(Screen):
         ):
             out.append(f" {label:<12}", style=theme.MUTED)
             out.append(f"{value}\n", style=theme.INK)
+
+        # Only for the environment we are actually connected to: `about` is read off a live
+        # session, and the other rows in this table are saved facts about environments that
+        # may not have been reached in a week.
+        update = self._update_for(env)
+        if update is not None:
+            out.append(f" {'update':<12}", style=theme.MUTED)
+            out.append(f"{theme.UP} {update.latest.name}  build {update.latest.build}\n",
+                       style=theme.GREEN)
         body.update(out)
+
+    def _update_for(self, env: config.Environment):
+        """A newer vCenter on this one's own release line, if this is the live session."""
+        from .. import lifecycle
+
+        session = self.app.session
+        if session is None or session.env.name != env.name:
+            return None
+        return lifecycle.for_session(lifecycle.cached("vcenter"), session)
 
     # ── actions ──────────────────────────────────────────────────────────────
     def action_add(self) -> None:
@@ -367,18 +406,8 @@ class EnvScreen(Screen):
         lines = Text()
         ok = True
         for step in probe.probe(env):
-            if step.ok is True:
-                mark, colour = theme.OK, theme.GREEN
-            elif step.ok is None:
-                mark, colour = "!", theme.ORANGE
-            else:
-                mark, colour = theme.FAIL, theme.RED
-                ok = False
-            lines.append(f" {mark} ", style=colour)
-            lines.append(f"{step.name:<8}", style=theme.CYAN)
-            lines.append(f"{step.text}\n", style=theme.RED if step.ok is False else theme.INK)
-            if step.note:
-                lines.append(f"            {step.note}\n", style=theme.MUTED)
+            probe_step(lines, step)
+            ok = ok and step.ok is not False
             self.app.call_from_thread(self._show, lines.copy())
 
         if not ok:

@@ -76,6 +76,9 @@ CURSOR = "▸"
 OPEN = "▾"
 CLOSED = "▸"
 DASH = "—"
+# A newer build exists. Deliberately not a coloured dot: an update is a direction, and
+# type or state is never conveyed by colour alone anywhere else in this app either.
+UP = "↑"
 BAR_FULL = "█"
 BAR_EMPTY = "░"
 SPINNER = "⠿"

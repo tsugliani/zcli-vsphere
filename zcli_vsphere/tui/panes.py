@@ -15,7 +15,7 @@ from textual.containers import Vertical
 from textual.screen import Screen
 from textual.widgets import DataTable, Static
 
-from .. import metrics, ops, theme
+from .. import lifecycle, metrics, ops, theme
 from ..log import mod
 from ..objects import tag_for_vim
 from .resilient import guarded
@@ -49,6 +49,25 @@ def severity_text(severity: str, acknowledged: bool = False) -> Text:
     if acknowledged:
         return Text(f"{theme.OK}{severity:<9}", style=theme.MUTED)
     return Text(f" {severity:<9}", style=f"bold {colour}")
+
+
+def available(update, feed) -> Text:
+    """What the update column says about one vCenter or host.
+
+    Three states, and the third is the one worth writing a function for: *no newer build*
+    and *we have never fetched the feed* are not the same claim, and a column that drew
+    nothing for both would silently report an unpatched estate as current.
+    """
+    if update is not None:
+        cell = Text(f"{theme.UP} ", style=f"bold {theme.GREEN}")
+        cell.append(f"{update.latest.name}  ", style=theme.GREEN)
+        cell.append(f"{update.latest.build}", style=theme.MUTED)
+        if update.behind > 1:
+            cell.append(f"  ({update.behind} behind)", style=theme.MUTED)
+        return cell
+    if not feed:
+        return Text("no release data", style=theme.MUTED)
+    return Text(f"{theme.OK} newest on its line", style=theme.GREEN)
 
 
 def short_user(name: str) -> str:
@@ -430,6 +449,164 @@ class TaskScreen(Screen):
             state, colour = "live — polling every 2s", theme.AMBER
         summary.append(f"   ·   {state}", style=colour)
         self.query_one("#tasksummary", Static).update(summary)
+
+    def action_leave(self) -> None:
+        from .app import ExplorerScreen
+
+        self.app.switch_screen(ExplorerScreen())
+
+
+class UpdateScreen(Screen):
+    """What is out of date, in its own release line.
+
+    The third whole-vCenter report. Alarms say what is wrong now and tasks what is
+    happening now; this says what has been published since the estate was last patched —
+    and nothing more. There is no action pane here on purpose: this tool does not upgrade
+    a vCenter or remediate a host, and a screen that offered to would be lying about what
+    it can do.
+
+    Nothing is fetched to draw it. The feed is read from disk, its age is on the summary
+    line, and ``r`` is what goes to the network — the same rule the cross-environment
+    index follows, for the same reason.
+    """
+
+    view_name = "updates"
+
+    BINDINGS = [
+        Binding("tab", "app.next_view", "next view", show=False),
+        Binding("shift+tab", "app.previous_view", "previous view", show=False),
+        Binding("r", "reload", "refresh", show=False),
+        Binding("escape,q", "leave", "back", show=False),
+    ]
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.feeds: dict[str, lifecycle.Feed] = {}
+        self.fetching = False
+
+    def compose(self) -> ComposeResult:
+        yield HeaderBar(self.app.session, id="header")
+        yield ViewBar(list(VIEW_BAR), self.view_name, id="viewbar")
+        with Vertical(id="body"):
+            pane = Vertical(classes="pane", id="updatepane")
+            pane.border_title = "Updates"
+            with pane:
+                yield DataTable(id="updates", cursor_type="row", zebra_stripes=False)
+            yield Static(id="updatesummary")
+        yield KeyHints(
+            [("r", "fetch release data"), ("tab", "next view"), ("esc/q", "back")],
+            id="hints",
+        )
+
+    def on_mount(self) -> None:
+        table = self.query_one("#updates", DataTable)
+        # Sized for a 100-column terminal, like every other pane here.
+        for header, width in (
+            ("OBJECT", 21), ("KIND", 7), ("RUNNING", 16), ("AVAILABLE ON ITS LINE", 50),
+        ):
+            table.add_column(Text(header, style=theme.MUTED), width=width)
+        self.paint()
+
+    # ── data ─────────────────────────────────────────────────────────────────
+    def action_reload(self) -> None:
+        """`r` here means fetch, because the feed is the only thing this pane shows."""
+        if self.fetching:
+            return
+        self.fetching = True
+        self._say(Text("  fetching release data from virten.net …", style=theme.CYAN))
+        self._fetch_feeds()
+
+    @work(thread=True, exclusive=True, group="releases")
+    @guarded
+    def _fetch_feeds(self) -> None:
+        # `guarded` is the house rule for every threaded worker, and it costs nothing here:
+        # this one talks to virten.net rather than to vCenter, so there is no session to
+        # recover — but a worker outside the rule is a worker nobody checks.
+        try:
+            lifecycle.refresh_all()
+            problem = ""
+        except Exception as exc:  # noqa: BLE001 - a feed we could not reach is reported
+            problem = str(getattr(exc, "message", exc))
+        self.app.call_from_thread(self._fetched, problem)
+
+    def _fetched(self, problem: str) -> None:
+        self.fetching = False
+        self.paint()
+        if problem:
+            self._say(Text(f"  {theme.FAIL} {problem}", style=theme.RED))
+
+    def rows(self) -> list[tuple]:
+        """(name, kind, version, build, update) for the vCenter and every host.
+
+        Both come from what is already in hand: the vCenter's ``about`` off the session,
+        and each host's version and build off the row the host list has already collected.
+        No extra round trip is made to answer this.
+        """
+        from .. import inventory
+
+        session = self.app.session
+        out = []
+
+        about = lifecycle.about_of(session)
+        if about is not None:
+            out.append((
+                session.env.host, "vCenter",
+                getattr(about, "version", ""), str(getattr(about, "build", "")),
+                lifecycle.newer(self.feeds.get("vcenter") or lifecycle.Feed("vcenter"),
+                                getattr(about, "version", ""), getattr(about, "build", None)),
+            ))
+
+        esxi = self.feeds.get("esxi") or lifecycle.Feed("esxi")
+        try:
+            hosts = inventory.rows_for(session, "h")
+        except Exception:  # noqa: BLE001 - no hosts is an empty table, not a crash
+            hosts = []
+        for row in hosts:
+            out.append((
+                row.get("name", "?"), "ESXi",
+                row.get("config.product.version", ""),
+                str(row.get("config.product.build", "")),
+                lifecycle.for_host(esxi, row),
+            ))
+        return out
+
+    def paint(self) -> None:
+        self.feeds = {product: lifecycle.load(product) for product in lifecycle.FEEDS}
+        table = self.query_one("#updates", DataTable)
+        table.clear()
+
+        behind = 0
+        for name, kind, version, build, update in self.rows():
+            if update is not None:
+                behind += 1
+            table.add_row(
+                Text(name, style=theme.INK),
+                Text(kind, style=theme.CYAN),
+                Text(f"{version}  {build}", style=theme.MUTED),
+                available(update, self.feeds.get(
+                    "vcenter" if kind == "vCenter" else "esxi")),
+            )
+        self._summary(behind)
+
+    def _summary(self, behind: int) -> None:
+        known = [f for f in self.feeds.values() if f]
+        out = Text("  ")
+        if not known:
+            out.append("no release data yet", style=theme.AMBER)
+            out.append("   ·   r to fetch it from virten.net", style=theme.MUTED)
+        else:
+            oldest = max(known, key=lambda f: f.age)
+            out.append(f"{behind} behind" if behind else "everything is on its newest build",
+                       style=theme.AMBER if behind else theme.GREEN)
+            out.append(f"   ·   release data {oldest.age_text()}", style=theme.MUTED)
+            if not oldest.fresh():
+                out.append("  (stale)", style=theme.AMBER)
+            out.append("   ·   virten.net   ·   information only, nothing is changed",
+                       style=theme.MUTED)
+        self._say(out)
+
+    def _say(self, text: Text) -> None:
+        self.query_one("#updatesummary", Static).update(text)
 
     def action_leave(self) -> None:
         from .app import ExplorerScreen

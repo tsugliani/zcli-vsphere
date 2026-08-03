@@ -113,6 +113,7 @@ from . import (  # noqa: E402
     env_cmds,
     inv_cmds,
     keys_cmds,
+    lifecycle_cmds,
     ops_cmds,
     sync_cmds,
     tag_cmds,
@@ -144,6 +145,7 @@ app.command("find")(inv_cmds.find_cmd)
 app.command("related")(inv_cmds.related_cmd)
 app.command("events")(inv_cmds.events_cmd)
 app.command("index")(inv_cmds.index_cmd)
+lifecycle_cmds.register(app)
 app.command("tui")(tui_cmds.tui_cmd)
 
 

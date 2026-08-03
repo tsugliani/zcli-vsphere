@@ -314,6 +314,23 @@ class ConfirmActionScreen(ModalScreen[bool]):
         self.dismiss(False)
 
 
+def _update_row(row: dict) -> list[tuple[str, str, str | None]]:
+    """The `update` line under a host's version, or nothing at all.
+
+    Nothing, rather than *up to date*, when there is no release data: this page states
+    facts, and "we have not looked" is not one worth a row. The Updates pane is where the
+    absence is explained, because that is the screen with the key that fixes it.
+    """
+    from .. import lifecycle
+
+    update = lifecycle.for_host(lifecycle.cached("esxi"), row)
+    if update is None:
+        return []
+    behind = f"   ({update.behind} releases behind)" if update.behind > 1 else ""
+    return [("update", f"{theme.UP} {update.latest.name}  build {update.latest.build}"
+                       f"{behind}", theme.GREEN)]
+
+
 def short_host(name: str) -> str:
     """Drop the domain from a hostname — but never from an address.
 
@@ -1649,6 +1666,7 @@ class DetailScreen(Screen):
                     ),
                     ("version", f"ESXi {row.get('config.product.version', '?')} "
                                 f"build {row.get('config.product.build', '?')}", None),
+                    *_update_row(row),
                 ],
             ),
             (

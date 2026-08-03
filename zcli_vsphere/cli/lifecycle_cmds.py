@@ -1,0 +1,119 @@
+"""``zcli-vsphere updates`` — newer builds, on each thing's own release line.
+
+The CLI half of the TUI's Updates pane, and the same refusal: a 7.0 host is told about
+7.0 U3w and never about 8.0, because "there is a newer major version" is not an update,
+it is a project.
+
+Nothing here changes anything. There is no ``--apply``, and there will not be one.
+"""
+
+from __future__ import annotations
+
+import typer
+from rich.padding import Padding
+from rich.text import Text
+
+from .. import lifecycle, render, theme
+
+
+def updates_cmd(
+    ctx: typer.Context,
+    refresh: bool = typer.Option(
+        False, "--refresh", help="Fetch the release feeds from virten.net first."),
+    behind_only: bool = typer.Option(
+        False, "--behind", help="Only what has a newer build available."),
+) -> None:
+    """What newer builds exist for this vCenter and its hosts, within their release lines.
+
+    Read from a cached copy of the Virten community release feeds. ``--refresh`` is the
+    only thing here that goes to the network — without it this command works offline, and
+    says how old the data it used is.
+    """
+    from . import state_of
+
+    state = state_of(ctx)
+    out = render.console()
+
+    if refresh:
+        with render.working("fetching release data", quiet=state.as_json):
+            lifecycle.refresh_all()
+
+    feeds = {product: lifecycle.load(product) for product in lifecycle.FEEDS}
+    session = state.session()
+
+    rows = []
+    about = lifecycle.about_of(session)
+    if about is not None:
+        rows.append(_row("vCenter", session.env.host,
+                         getattr(about, "version", ""), getattr(about, "build", ""),
+                         lifecycle.for_session(feeds["vcenter"], session)))
+
+    from .. import inventory
+
+    for host in inventory.rows_for(session, "h"):
+        rows.append(_row("ESXi", host.get("name", "?"),
+                         host.get("config.product.version", ""),
+                         host.get("config.product.build", ""),
+                         lifecycle.for_host(feeds["esxi"], host)))
+
+    if behind_only:
+        rows = [r for r in rows if r["available"]]
+
+    if state.as_json:
+        render.print_json(rows)
+        return
+
+    known = [f for f in feeds.values() if f]
+    if not known:
+        out.print()
+        out.print(Padding(Text("no release data cached — run with --refresh", style="warn"),
+                          (0, 0, 1, 2)))
+        return
+
+    out.print()
+    for row in rows:
+        line = Text("  ")
+        line.append(f"{row['name']:<26.26}", style="ink")
+        line.append(f"{row['kind']:<9}", style="muted")
+        line.append(f"{row['version']:<9}{row['build']:<11}", style="muted")
+        if row["available"]:
+            line.append(f"{theme.UP} ", style="ok")
+            line.append(f"{row['available']}  ", style="ok")
+            line.append(f"build {row['available_build']}", style="muted")
+            if row["behind"] > 1:
+                line.append(f"   ({row['behind']} behind)", style="muted")
+        else:
+            line.append(f"{theme.OK} newest on its line", style="muted")
+        out.print(line)
+
+    oldest = max(known, key=lambda f: f.age)
+    behind = sum(1 for r in rows if r["available"])
+    note = Text()
+    note.append(f"{behind} behind" if behind else "everything is on its newest build",
+                style="warn" if behind else "ok")
+    note.append(f"   ·   release data {oldest.age_text()}"
+                f"{'  (stale)' if not oldest.fresh() else ''}   ·   virten.net",
+                style="muted")
+    out.print()
+    out.print(Padding(note, (0, 0, 1, 2)))
+
+
+def _row(kind: str, name: str, version: str, build, update) -> dict:
+    """One line, shaped so ``--json`` and the printed form cannot drift apart."""
+    return {
+        "kind": kind,
+        "name": name,
+        "version": version,
+        "build": str(build or ""),
+        "line": lifecycle.line_of(version),
+        # None rather than a sentence, because a script asking "is anything available"
+        # should test for a value, not parse "newest on its line".
+        "available": update.latest.name if update else None,
+        "available_build": update.latest.build if update else None,
+        "available_date": update.latest.date if update else None,
+        "behind": update.behind if update else 0,
+    }
+
+
+def register(parent: typer.Typer) -> None:
+    parent.command("updates")(updates_cmd)

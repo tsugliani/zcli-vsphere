@@ -137,7 +137,14 @@ def _load(name: str, low: int, high: int) -> int:
     return low + (sum(ord(c) for c in name) * 37) % max(1, high - low)
 
 
-def _host(name, moref, cpu_pct, mem_pct, vms, maint=False):
+def _host(name, moref, cpu_pct, mem_pct, vms, maint=False,
+          version="8.0.3", build="24022515"):
+    """One ESXi host.
+
+    The build is a parameter because an estate where every host runs the same one cannot
+    show the update check at all: the interesting states — behind, current, and on an
+    older line entirely — only exist side by side.
+    """
     cores, mhz = 40, 2500
     mem = 128 * 1024**3
     return {
@@ -157,8 +164,8 @@ def _host(name, moref, cpu_pct, mem_pct, vms, maint=False):
         "summary.hardware.memorySize": mem,
         "summary.quickStats.overallCpuUsage": int(cores * mhz * cpu_pct / 100),
         "summary.quickStats.overallMemoryUsage": int(mem / 1024**2 * mem_pct / 100),
-        "config.product.version": "8.0.3",
-        "config.product.build": "24022515",
+        "config.product.version": version,
+        "config.product.build": build,
         "vm": [None] * vms,
         "datastore": [None, None],
         "network": [None, None],
@@ -326,10 +333,14 @@ ROWS: dict[str, list[dict]] = {
                8, 32768, None, ESXI), "config.template": True},
     ],
     "h": [
-        _host("esxi11.cloud.zpod.io", "host-20", 38, 61, 14),
-        _host("esxi12.cloud.zpod.io", "host-21", 27, 44, 13),
-        _host("esxi13.cloud.zpod.io", "host-22", 31, 57, 11),
-        _host("esxi14.cloud.zpod.io", "host-23", 0, 0, 0, maint=True),
+        # Four hosts, four answers from the update check: two builds behind on 8.0, the
+        # newest 8.0 there is, one host still on the 7.0 line — which must be offered 7.0
+        # U3w and never 8.0 — and one in maintenance, which changes nothing about its build.
+        _host("esxi11.cloud.zpod.io", "host-20", 38, 61, 14, build="24022515"),
+        _host("esxi12.cloud.zpod.io", "host-21", 27, 44, 13, build="25429389"),
+        _host("esxi13.cloud.zpod.io", "host-22", 31, 57, 11,
+              version="7.0.3", build="23794027"),
+        _host("esxi14.cloud.zpod.io", "host-23", 0, 0, 0, maint=True, build="24022515"),
     ],
     "ds": [
         _ds("vsanDatastore", "datastore-11", "vsan", 141312, 108544, 61,
@@ -584,6 +595,29 @@ ROWS = _wire(ROWS)
 
 
 
+@dataclass(frozen=True)
+class _About:
+    """The part of vCenter's ``AboutInfo`` anything in this codebase reads.
+
+    Named exactly as pyVmomi names it, camelCase and all: a fixture that renames the
+    fields is a fixture that passes while the real path fails.
+    """
+
+    name: str = "VMware vCenter Server"
+    fullName: str = "VMware vCenter Server 8.0.3 build-24022515"  # noqa: N815
+    version: str = "8.0.3"
+    build: str = "24022515"
+    apiVersion: str = "8.0.3.0"  # noqa: N815
+    osType: str = "linux-x64"  # noqa: N815
+
+
+@dataclass(frozen=True)
+class _Content:
+    """``session.content`` — only ``about``, which is all a fixture is ever asked for."""
+
+    about: _About = field(default_factory=_About)
+
+
 @dataclass
 class DemoSession:
     env: Environment = field(
@@ -597,6 +631,7 @@ class DemoSession:
     )
     latency_ms: int = 31
     built: dict = field(default_factory=dict)
+    content: _Content = field(default_factory=_Content)
     # No SOAP endpoint behind this session, so nothing can be pushed to it. The task pane
     # reads this rather than discovering it by having CreatePropertyCollector explode.
     supports_updates: bool = False

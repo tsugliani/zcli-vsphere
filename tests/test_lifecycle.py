@@ -1,0 +1,282 @@
+"""The update helper, and the things it must refuse to say.
+
+Run against trimmed copies of the real Virten V2 feeds rather than hand-written records,
+because the shape is the part that breaks: the two feeds nest differently and name the
+same field differently, and a fixture invented here would agree with whatever this module
+happened to expect.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from zcli_vsphere import lifecycle
+
+pytestmark = pytest.mark.unit
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _feed(product: str) -> lifecycle.Feed:
+    name = {"vcenter": "vcenterReleasesV2.json", "esxi": "esxiReleasesV2.json"}[product]
+    payload = json.loads((FIXTURES / name).read_text())
+    return lifecycle.Feed(product=product, written=1.0,
+                          releases=lifecycle.parse(product, payload))
+
+
+@pytest.fixture
+def vcenter():
+    return _feed("vcenter")
+
+
+@pytest.fixture
+def esxi():
+    return _feed("esxi")
+
+
+# ── the rule ─────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("version,line", [
+    ("8.0.3", "8.0"),
+    ("8.0.3.00900", "8.0"),
+    ("9.0.2.0", "9.0"),
+    ("9.1", "9.1"),
+    ("7", "7"),
+    ("", ""),
+    (None, ""),
+])
+def test_line_of(version, line):
+    assert lifecycle.line_of(version) == line
+
+
+def test_a_vcenter_8_is_never_offered_9(vcenter):
+    """The headline rule. 9.0 is in this feed and must not come out of an 8.0 question."""
+    update = lifecycle.newer(vcenter, "8.0.3", 24022515)
+    assert update is not None
+    assert update.line == "8.0"
+    assert update.latest.line == "8.0"
+    assert "9." not in update.latest.name
+
+
+def test_a_vcenter_9_0_is_never_offered_a_higher_line(vcenter):
+    """Nothing above 9.0 may be suggested to a 9.0 — and 8.0 carries the *higher build*
+    number of the two, which is exactly the trap ordering by build alone falls into."""
+    update = lifecycle.newer(vcenter, "9.0.0.0", 24755230)
+    assert update is not None
+    assert update.line == "9.0"
+    assert update.latest.line == "9.0"
+    # The proof that build alone would have been wrong: 8.0's newest outranks 9.0's.
+    newest_8 = max(r.build for r in vcenter.releases.values() if r.line == "8.0")
+    assert newest_8 > update.latest.build
+
+
+def test_esxi_arm_is_a_line_of_its_own(esxi):
+    """`8.0ARM` is not `8.0`, so an x86 host is never offered an ARM fling and vice versa."""
+    update = lifecycle.newer(esxi, "8.0.3", 24022510)
+    assert update is not None
+    assert update.latest.line == "8.0"
+    assert "Arm" not in update.latest.name and "ARM" not in update.latest.name
+
+
+def test_up_to_date_is_none_not_an_arrow(esxi):
+    """The newest build on a line has no update — reported as nothing, not as itself."""
+    newest = max((r for r in esxi.releases.values() if r.line == "8.0"), key=lambda r: r.build)
+    assert lifecycle.newer(esxi, "8.0.3", newest.build) is None
+
+
+def test_a_build_ahead_of_the_feed_is_up_to_date(esxi):
+    """A feed older than the estate must not report a downgrade."""
+    assert lifecycle.newer(esxi, "8.0.3", 99999999) is None
+
+
+def test_an_unknown_line_says_nothing(vcenter):
+    """A line the feed has never heard of gets no answer rather than the nearest one."""
+    assert lifecycle.newer(vcenter, "10.0.0", 26000000) is None
+
+
+def test_a_missing_build_is_not_a_crash(vcenter):
+    """Hosts disconnected long enough report no build at all."""
+    assert lifecycle.newer(vcenter, "8.0.3", None) is None
+    assert lifecycle.newer(vcenter, "8.0.3", "") is None
+
+
+def test_an_empty_feed_says_nothing(vcenter):
+    """No cache and up-to-date must not look the same to the caller."""
+    assert lifecycle.newer(lifecycle.Feed(product="vcenter"), "8.0.3", 24022515) is None
+
+
+def test_behind_counts_the_releases_since(esxi):
+    """One release behind and eleven behind are different situations."""
+    update = lifecycle.newer(esxi, "8.0.3", 24022510)
+    ahead = [r for r in esxi.releases.values() if r.line == "8.0" and r.build > 24022510]
+    assert update.behind == len(ahead) > 1
+
+
+def test_the_running_build_is_named_when_the_feed_knows_it(esxi):
+    """`you are on 8.0 U3b` is worth more than `you are on build 23305546`."""
+    known = min((r for r in esxi.releases.values() if r.line == "8.0"), key=lambda r: r.build)
+    update = lifecycle.newer(esxi, "8.0.3", known.build)
+    assert update is not None and update.current == known
+
+
+# ── the two feed shapes ──────────────────────────────────────────────────────
+
+
+def test_vcenter_feed_is_read_through_its_os_split(vcenter):
+    """vCenter nests by installer OS and ESXi does not; both must come out as builds."""
+    assert len(vcenter.releases) > 50
+    assert all(isinstance(build, int) for build in vcenter.releases)
+
+
+def test_both_feeds_name_their_release(vcenter, esxi):
+    """`fullName` on one, `friendlyName` on the other — neither may come out blank."""
+    for feed in (vcenter, esxi):
+        assert all(r.name and not r.name.startswith("build ") for r in feed.releases.values())
+
+
+def test_a_malformed_release_is_skipped_not_fatal():
+    """One bad record in four hundred must not cost the other three hundred and ninety-nine."""
+    payload = {"data": {"esxiReleases": {
+        "1": {"build": 1, "minorRelease": "8.0", "friendlyName": "ok"},
+        "2": {"minorRelease": "8.0", "friendlyName": "no build"},
+        "3": "not a record at all",
+    }}}
+    releases = lifecycle.parse("esxi", payload)
+    assert list(releases) == [1]
+
+
+# ── the cache ────────────────────────────────────────────────────────────────
+
+
+def test_load_with_no_cache_is_empty_not_an_error():
+    feed = lifecycle.load("esxi")
+    assert not feed and feed.age_text() == "never fetched"
+
+
+def test_a_corrupt_cache_is_a_miss():
+    lifecycle.directory().mkdir(parents=True, exist_ok=True)
+    lifecycle.path_for("esxi").write_text("{ not json")
+    assert not lifecycle.load("esxi")
+
+
+def test_save_then_load_round_trips(esxi):
+    lifecycle.save("esxi", esxi.releases)
+    back = lifecycle.load("esxi")
+    assert back.releases == esxi.releases
+    assert back.fresh()
+
+
+def test_freshness_is_reported_not_enforced(esxi):
+    """A stale feed is still read: a four-day-old answer about last month's release is
+    still the right answer, and the age is shown next to it."""
+    old = lifecycle.Feed(product="esxi", written=1.0, releases=esxi.releases)
+    assert not old.fresh()
+    assert lifecycle.newer(old, "8.0.3", 24022510) is not None
+
+
+def test_the_memo_notices_a_rewritten_feed(esxi):
+    """A refresh in another process — or the next test's config directory — must be seen.
+
+    A memo keyed only by product answered with the previous run's feed, which showed up as
+    a host detail page that had an update row in one test and none in the next.
+    """
+    lifecycle.forget()
+    assert not lifecycle.cached("esxi")
+
+    lifecycle.save("esxi", esxi.releases)
+    assert lifecycle.cached("esxi").releases == esxi.releases
+
+    lifecycle.save("esxi", {b: r for b, r in esxi.releases.items() if r.line == "7.0"})
+    assert all(r.line == "7.0" for r in lifecycle.cached("esxi").releases.values())
+
+
+def test_the_memo_does_not_reparse_an_unchanged_file(esxi, monkeypatch):
+    """The point of it: the host list asks per row per repaint."""
+    lifecycle.forget()
+    lifecycle.save("esxi", esxi.releases)
+    lifecycle.cached("esxi")
+
+    reads = []
+    monkeypatch.setattr(lifecycle, "load", lambda p: reads.append(p) or lifecycle.Feed(p))
+    for _ in range(20):
+        lifecycle.cached("esxi")
+    assert not reads
+
+
+def test_refresh_never_runs_in_the_unit_suite(monkeypatch):
+    """The rule from `index`, held by a test: nothing is fetched unless asked for."""
+    called = []
+    monkeypatch.setattr(lifecycle, "refresh", lambda *a, **k: called.append(a))
+    lifecycle.load("esxi")
+    lifecycle.newer(_feed("esxi"), "8.0.3", 24022510)
+    assert not called
+
+
+# ── the two callers ──────────────────────────────────────────────────────────
+
+
+def test_for_host_reads_the_properties_already_collected(esxi, demo_session):
+    """No extra round trip: version and build are on the row the host list already has."""
+    from zcli_vsphere import inventory
+
+    row = next(r for r in inventory.rows_for(demo_session, "h")
+               if r.get("config.product.build"))
+    update = lifecycle.for_host(esxi, row)
+    assert update is not None
+    assert update.line == lifecycle.line_of(row["config.product.version"])
+
+
+def test_for_session_reads_the_vcenter_about(esxi, demo_session):
+    vcenter = _feed("vcenter")
+    update = lifecycle.for_session(vcenter, demo_session)
+    assert update is not None
+    assert update.line == "8.0"
+
+
+def test_for_session_with_no_connection_says_nothing(esxi):
+    assert lifecycle.for_session(esxi, None) is None
+
+
+# ── what the surfaces say ────────────────────────────────────────────────────
+
+
+def test_the_cell_tells_no_data_apart_from_up_to_date(esxi, demo_session):
+    """The distinction the whole feature rests on. A column that drew nothing for both
+    would report an unpatched estate as current, which is the one wrong answer here."""
+    from zcli_vsphere.tui.panes import available
+
+    behind = lifecycle.for_host(esxi, {"config.product.version": "8.0.3",
+                                       "config.product.build": "24022515"})
+    assert "↑" in available(behind, esxi).plain
+    assert available(None, esxi).plain == "✓ newest on its line"
+    assert available(None, lifecycle.Feed("esxi")).plain == "no release data"
+
+
+def test_the_host_detail_row_appears_only_with_data(esxi, demo_session):
+    """No row at all when nothing has been fetched: this page states facts, and `we have
+    not looked` is not one."""
+    from zcli_vsphere.tui.detail import _update_row
+
+    row = {"config.product.version": "8.0.3", "config.product.build": "24022515"}
+    lifecycle.forget()
+    assert _update_row(row) == []
+
+    lifecycle.save("esxi", esxi.releases)
+    (label, value, style), = _update_row(row)
+    assert label == "update" and value.startswith("↑ ESXi 8.0")
+
+
+def test_the_host_column_keeps_json_clean(esxi):
+    """`--json` carries the bare version. A script must not have to know what ↑ means."""
+    from zcli_vsphere.objects import HOST
+
+    lifecycle.save("esxi", esxi.releases)
+    lifecycle.forget()
+    row = {"config.product.version": "8.0.3", "config.product.build": "24022515"}
+    column = next(c for c in HOST.columns if c.header == "VER")
+    assert column.get(row) == "8.0.3 ↑"
+    assert column.raw(row) == "8.0.3"

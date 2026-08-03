@@ -29,7 +29,8 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
             ("2 3", "Networks · Storage"),
             ("4", "Alarms — everything triggered, worst first"),
             ("5", "Recent tasks — pushed live by vCenter, with progress"),
-            ("6", "Advanced search — every object, in columns you choose (Ctrl+F)"),
+            ("6", "Updates — newer builds on each thing's own release line (r fetches)"),
+            ("7", "Advanced search — every object, in columns you choose (Ctrl+F)"),
         ],
     ),
     (

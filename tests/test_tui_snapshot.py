@@ -18,6 +18,17 @@ pytestmark = [pytest.mark.unit, pytest.mark.snapshot]
 SIZE = (100, 30)
 
 
+def _view_key(target: str) -> str:
+    """The digit that opens a view, read from the bar the app reads it from.
+
+    Written out here once and it went stale the first time a view was inserted: the app
+    derives the digits from `VIEW_BAR`, so a test naming one is testing its own memory.
+    """
+    from zcli_vsphere.tui.widgets import VIEW_BAR
+
+    return str([tag for tag, _label in VIEW_BAR].index(target) + 1)
+
+
 def _app(*, icons: bool = True) -> ZcliApp:
     app = ZcliApp(DemoSession())
     # Snapshots must not depend on whatever is in the developer's own config.
@@ -142,32 +153,48 @@ def test_palette_no_matches(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=keys)
 
 
-def _seed_catalog() -> None:
-    """Give the template screen something to show, in the isolated test config."""
+def _template(version: str, *, answered: bool):
+    """One catalog entry.
+
+    Two versions of the same appliance is the realistic case and the one the website walks
+    through: 13.6 has been answered and pushed, 13.5 has just been catalogued and every
+    property is still `ask at deploy`. The unanswered form is not a degenerate case — it is
+    what every template looks like for the minute between adding it and filling the sheet.
+    """
     from zcli_vsphere import config
 
-    tpl = config.Template(
-        name="zbox-13.6",
-        url="https://cloud.tsugliani.fr/ova/zbox-13.6.ova",
+    def prop(key, label, value):
+        return config.OvfProperty(key=key, label=label, value=value if answered else None)
+
+    return config.Template(
+        name=f"zbox-{version}",
+        url=f"https://cloud.tsugliani.fr/ova/zbox-{version}.ova",
         description="Amazing Linux Template",
-        size=1006775808,
+        size=1006775808 if version == "13.6" else 998632448,
         product="zBox Appliance",
-        version="13.6",
+        version=version,
         vendor="Timo Sugliani",
         disk_gb=50.0,
         networks=["VM Network"],
         properties=[
-            config.OvfProperty(key="guestinfo.hostname", label="Hostname", value="zcli-vsphere-test"),
+            prop("guestinfo.hostname", "Hostname", "zcli-vsphere-test"),
             config.OvfProperty(key="guestinfo.ipaddress", label="IP Address"),
-            config.OvfProperty(key="guestinfo.netprefix", label="Prefix", value="26"),
-            config.OvfProperty(key="guestinfo.gateway", label="Gateway", value="10.60.60.1"),
-            config.OvfProperty(key="guestinfo.dns", label="DNS", value="10.60.60.2"),
-            config.OvfProperty(key="guestinfo.domain", label="Domain", value="cloud.zpod.io"),
-            config.OvfProperty(key="guestinfo.password", label="Root Password", value="secret"),
+            prop("guestinfo.netprefix", "Prefix", "26"),
+            prop("guestinfo.gateway", "Gateway", "10.60.60.1"),
+            prop("guestinfo.dns", "DNS", "10.60.60.2"),
+            prop("guestinfo.domain", "Domain", "cloud.zpod.io"),
+            prop("guestinfo.password", "Root Password", "secret"),
             config.OvfProperty(key="guestinfo.sshkey", label="SSH Public Key"),
         ],
     )
-    config.save(config.Config(templates={"zbox-13.6": tpl}))
+
+
+def _seed_catalog(*versions: str) -> None:
+    """Give the template screen something to show, in the isolated test config."""
+    from zcli_vsphere import config
+
+    entries = [_template(v, answered=v == "13.6") for v in (versions or ("13.6",))]
+    config.save(config.Config(templates={t.name: t for t in entries}))
 
 
 def test_template_manager(snap_compare):
@@ -177,6 +204,101 @@ def test_template_manager(snap_compare):
 
 def test_template_manager_empty(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=["ctrl+t"])
+
+
+def test_template_add_form(snap_compare):
+    """`a` in the catalog: a name and a URL, and saving reads the descriptor."""
+    _seed_catalog()
+    keys = ["ctrl+t", "a", *"zbox-13.5", "tab",
+            *"https://cloud.tsugliani.fr/ova/zbox-13.5.ova"]
+    assert snap_compare(_app(), terminal_size=SIZE, press=keys)
+
+
+def test_template_catalog_pair(snap_compare):
+    """Two versions side by side — one answered and on the vCenter, one neither.
+
+    The DEFAULTS column is the whole point of the screen: 7/8 against 0/8 says which of the
+    two can be deployed without being asked eight questions.
+    """
+    _seed_catalog("13.5", "13.6")
+    assert snap_compare(_app(), terminal_size=SIZE, press=["ctrl+t"])
+
+
+def test_template_property_sheet(snap_compare):
+    """`p` on a freshly added template: every configurable property, empty, with the OVA's
+    own default as the placeholder so a blank field visibly means `ask at deploy`."""
+    from zcli_vsphere import config
+    from zcli_vsphere.tui.templates import PropertyForm
+
+    _seed_catalog("13.5", "13.6")
+
+    async def run(pilot):
+        tpl = config.load().templates["zbox-13.5"]
+        pilot.app.push_screen(PropertyForm(tpl))
+        for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(100, 34), run_before=run)
+
+
+def test_sync_confirm(snap_compare):
+    """The last screen before a gigabyte moves: what, where, and how much.
+
+    Built through `confirm_spec`, the same function the screen calls, so the rows here are
+    the rows a real sync shows rather than a plausible-looking transcription of them.
+    """
+    from types import SimpleNamespace
+
+    from zcli_vsphere.tui.detail import ConfirmActionScreen
+    from zcli_vsphere.tui.templates import confirm_spec
+
+    plan = SimpleNamespace(
+        template=SimpleNamespace(name="zbox-13.5", size=998632448),
+        entity_name="zbox-13.5",
+        replaces=None,
+        folder_path="/zpod-dc01/vm/Templates",
+        folder_exists=True,
+        datastore=SimpleNamespace(name="vsanDatastore"),
+        method="stream",
+    )
+    _seed_catalog("13.5", "13.6")
+    title, consequence, details = confirm_spec([plan], "cloud", force=False, problems=[])
+
+    async def run(pilot):
+        await pilot.press("ctrl+t")
+        for _ in range(4):
+            await pilot.pause()
+        pilot.app.push_screen(ConfirmActionScreen(title, consequence, details))
+        for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_sync_in_progress(snap_compare):
+    """A transfer draws on the row it belongs to, because several can run at once.
+
+    The job registry is app-level state a worker writes into, so seeding it is exactly what
+    a running sync looks like to this screen — no vCenter, no thread, same cells.
+    """
+    _seed_catalog("13.5", "13.6")
+
+    async def run(pilot):
+        job = pilot.app.sync_jobs.start("zbox-13.5", "cloud")
+        job.state = "transferring"
+        job.total = 998632448
+        job.sent = 411041792
+        job.percent = 41.2
+        job.rate = 47185920.0
+        job.method = "stream"
+        await pilot.press("ctrl+t")
+        for _ in range(4):
+            await pilot.pause()
+        pilot.app.screen._say(
+            "zbox-13.5: syncing in the background — it keeps going if you leave")
+        await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_env_manager(snap_compare):
@@ -216,6 +338,69 @@ def test_env_add_form(snap_compare):
     from zcli_vsphere.tui.app import ZcliApp
 
     assert snap_compare(ZcliApp(None), terminal_size=SIZE, press=["a"])
+
+
+def test_env_add_form_filled(snap_compare):
+    """The same form with an answer in every field.
+
+    An empty form shows what is asked for; a filled one shows what an answer looks like —
+    including that the password is masked as you type it, which is the question anyone
+    typing a vCenter administrator password into a terminal actually has.
+    """
+    from zcli_vsphere.tui.app import ZcliApp
+
+    keys = ["a", *"cloud", "tab", *"vcsa.cloud.zpod.io", "tab",
+            *"administrator@cloud.zpod.io", "tab", *"correct-horse", "tab"]
+    assert snap_compare(ZcliApp(None), terminal_size=SIZE, press=keys)
+
+
+# A probe against the lab vCenter, step for step. Written down rather than run so the
+# screenshot is stable, and fed through the app's own renderer so it cannot drift from
+# what a real probe prints.
+PROBE_STEPS = [
+    ("tcp", True, "vcsa.cloud.zpod.io:443", "21 ms"),
+    ("tls", None, "verification disabled", "self-signed accepted"),
+    ("login", True, "administrator@cloud.zpod.io", "session acquired"),
+    ("api", True, "VMware vCenter Server 8.0.3", "build 24022515"),
+    ("scope", True, "1 datacenter · 1 cluster · 4 hosts · 77 VMs", ""),
+    ("privs", True, "provisioning privileges present", "import + clone ok"),
+]
+
+
+def test_env_probe(snap_compare):
+    """What `t` prints: the connection taken apart into the stages that can fail."""
+    from rich.text import Text
+
+    from zcli_vsphere import config, probe, theme
+    from zcli_vsphere.tui.envs import probe_step
+
+    config.save(
+        config.Config(
+            default_env="cloud",
+            environments={
+                "cloud": config.Environment(
+                    name="cloud", host="vcsa.cloud.zpod.io",
+                    user="administrator@cloud.zpod.io", password="x",
+                    insecure=True, api_version="8.0.3.0", last_ok=None,
+                )
+            },
+        )
+    )
+
+    async def run(pilot):
+        await pilot.press("ctrl+e")
+        for _ in range(4):
+            await pilot.pause()
+        lines = Text()
+        for name, ok, text, note in PROBE_STEPS:
+            probe_step(lines, probe.Step(name, ok, text, note))
+        lines.append(f"\n {theme.OK} saved\n", style=theme.GREEN)
+        pilot.app.screen._show(lines)
+        await pilot.pause()
+
+    # Taller than the default: six steps and the result do not fit in thirty rows, and a
+    # probe screenshot that stops at `scope` is missing the two lines worth showing.
+    assert snap_compare(_app(), terminal_size=(100, 36), run_before=run)
 
 
 def test_detail_screen_vm(snap_compare):
@@ -266,13 +451,62 @@ def test_task_pane(snap_compare):
 def test_search_pane(snap_compare):
     """Every object, filtered live. `esxi1` hits VMs, hosts and datastores at once, and
     each row carries the same type marker the tree uses."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=["6", *"esxi1"])
+    assert snap_compare(_app(), terminal_size=SIZE, press=[_view_key("search"), *"esxi1"])
 
 
 def test_search_view_options(snap_compare):
     """Ctrl+F: the three controls, with the rule that ties them stated on the row it
     applies to rather than left to be discovered by pressing enter."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=["6", "ctrl+f"])
+    assert snap_compare(_app(), terminal_size=SIZE, press=[_view_key("search"), "ctrl+f"])
+
+
+def _seed_release_feeds() -> None:
+    """Put the release data on disk, exactly as `r` would have left it.
+
+    From the trimmed real feeds in `tests/fixtures`, so the names in the screenshot are
+    names VMware actually shipped.
+    """
+    import json
+    from pathlib import Path
+
+    from zcli_vsphere import lifecycle
+
+    fixtures = Path(__file__).parent / "fixtures"
+    for product, name in (("vcenter", "vcenterReleasesV2.json"),
+                          ("esxi", "esxiReleasesV2.json")):
+        payload = json.loads((fixtures / name).read_text())
+        lifecycle.save(product, lifecycle.parse(product, payload))
+
+
+def test_update_pane(snap_compare):
+    """The lifecycle rule, visible in one screen.
+
+    The fixture estate is deliberately uneven: two hosts behind on 8.0, one already on the
+    newest 8.0 build, and one still on 7.0 — which is offered 7.0 U3w and never 8.0, even
+    though 8.0 and 9.0 are both in the same feed.
+    """
+    _seed_release_feeds()
+    assert snap_compare(_app(), terminal_size=SIZE, press=[_view_key("updates")])
+
+
+def test_host_list_marks_what_is_behind(snap_compare):
+    """The arrow where you already look. `raw` keeps it out of `--json`, which still
+    carries the bare version — a script must not have to know what an arrow means."""
+    from zcli_vsphere.tui.app import ListScreen
+
+    _seed_release_feeds()
+
+    async def run(pilot):
+        pilot.app.switch_screen(ListScreen("h"))
+        for _ in range(6):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_update_pane_with_no_release_data(snap_compare):
+    """Never fetched must not read as up to date — the two states mean opposite things."""
+    assert snap_compare(_app(), terminal_size=SIZE, press=[_view_key("updates")])
 
 
 def test_help_overlay(snap_compare):

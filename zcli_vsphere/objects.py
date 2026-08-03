@@ -429,6 +429,28 @@ def _host_mem_pct(row: dict) -> float:
     return (_g(row, "summary.quickStats.overallMemoryUsage", 0) / total * 100) if total else 0.0
 
 
+def host_version(row: dict) -> str:
+    """The running version, marked when a newer build exists on its own release line.
+
+    Display only — the machine value stays the bare version, because a script branching on
+    an ESXi version must not have to know what an arrow means.
+    """
+    from . import lifecycle
+
+    version = _g(row, "config.product.version", theme.DASH)
+    if lifecycle.for_host(lifecycle.cached("esxi"), row) is not None:
+        return f"{version} {theme.UP}"
+    return version
+
+
+def host_version_style(row: dict) -> str:
+    from . import lifecycle
+
+    if lifecycle.for_host(lifecycle.cached("esxi"), row) is not None:
+        return theme.GREEN
+    return theme.INK
+
+
 def host_cpu(row: dict) -> str:
     total = _g(row, "summary.hardware.cpuMhz", 0) * _g(row, "summary.hardware.numCpuCores", 0)
     return usage_cell(_g(row, "summary.quickStats.overallCpuUsage", 0), total)
@@ -457,7 +479,8 @@ HOST = ObjectType(
         Column("MEM", 15, host_mem, grow=True, style=lambda r: theme.gradient(_host_mem_pct(r)),
                raw=lambda r: round(_host_mem_pct(r), 1)),
         Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
-        Column("VER", 6, lambda r: _g(r, "config.product.version", theme.DASH)),
+        Column("VER", 8, host_version, style=host_version_style,
+               raw=lambda r: _g(r, "config.product.version")),
     ),
 )
 

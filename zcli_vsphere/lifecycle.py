@@ -1,0 +1,322 @@
+"""What newer builds exist for a vCenter or an ESXi host, *within its own release line*.
+
+Purely informational: this module reports, it never upgrades and never offers to. The
+whole value is in what it refuses to say. A 7.0 U3 host does not want to be told that
+ESXi 9.0 exists — that is a migration project, not an update — and a 9.0 vCenter does not
+want to hear about 9.1. So a build is only ever compared with builds carrying the same
+``minorRelease``, which is the release line the running version is already on.
+
+The data comes from Virten's community release feeds, which are the only machine-readable
+list of VMware build numbers there is. Two rules, taken from `index`, apply to it:
+
+* **Nothing is fetched behind your back.** The feed is read from a file on disk. Fetching
+  is something you ask for — ``lifecycle refresh`` on the CLI, ``R`` in the TUI — and the
+  age of what is on disk is always shown next to what it claims.
+* **A missing feed is not an error.** With no cache, every surface says the data has not
+  been fetched rather than quietly reporting that everything is up to date. Those two
+  states look identical if you only ever draw the arrow, and they mean opposite things.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from .log import mod
+
+log = mod("lifecycle")
+
+# The V2 feeds, which are keyed by build number. That shape is the one this module wants:
+# the two questions asked here are "what is build 24022515?" and "what is the highest
+# build on its line?", and the first is a dict lookup rather than a scan of 400 entries.
+FEEDS = {
+    "vcenter": "https://www.virten.net/repo/vcenterReleasesV2.json",
+    "esxi": "https://www.virten.net/repo/esxiReleasesV2.json",
+}
+
+# Both feeds are `{"data": {"<product>Releases": ...}}`, but what sits under that key is
+# *not* the same shape: ESXi is a flat build → release map, while vCenter is split by
+# installer OS first. Handled explicitly, because guessing between the two silently
+# produced an empty feed for vCenter and an arrow that never appeared.
+ROOT = {"vcenter": "vcenterReleases", "esxi": "esxiReleases"}
+
+# Windows vCenter ended at 6.7 — everything from 7.0 on is the appliance — so `linux` is
+# the branch that matters, and the other is read only for an estate old enough to need it.
+DEFAULT_OS = "linux"
+
+# How old the file may be before a surface calls it stale. It is never discarded: a
+# four-day-old answer about a release from last month is still the right answer, and the
+# age is displayed beside it. This is only where "stale" starts.
+TTL = 24 * 3600
+
+
+@dataclass(frozen=True)
+class Release:
+    """One published build."""
+
+    build: int
+    line: str  # `minorRelease` in the feed: 8.0, 9.0, 7.0ARM …
+    name: str
+    version: str
+    date: str
+    notes: str = ""
+
+    def __str__(self) -> str:
+        return f"{self.name} (build {self.build})"
+
+
+@dataclass(frozen=True)
+class Update:
+    """A newer build on the same line as the one that is running.
+
+    ``behind`` is the number of releases published on this line since — one release behind
+    after a patch Tuesday and eleven behind are different situations, and a single arrow
+    cannot tell them apart.
+    """
+
+    running: int
+    line: str
+    latest: Release
+    behind: int
+    current: Release | None = None  # what the running build is, when the feed names it
+
+
+@dataclass
+class Feed:
+    """One product's releases, as they were when the file was written."""
+
+    product: str
+    written: float = 0.0
+    releases: dict[int, Release] = None  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        if self.releases is None:
+            self.releases = {}
+
+    def __bool__(self) -> bool:
+        return bool(self.releases)
+
+    @property
+    def age(self) -> float:
+        return max(0.0, time.time() - self.written)
+
+    def fresh(self, ttl: float = TTL) -> bool:
+        return bool(self.written) and self.age <= ttl
+
+    def age_text(self) -> str:
+        if not self.written:
+            return "never fetched"
+        seconds = int(self.age)
+        if seconds < 5400:
+            return f"{max(seconds // 60, 1)}m ago"
+        if seconds < 172800:
+            return f"{seconds // 3600}h ago"
+        return f"{seconds // 86400}d ago"
+
+
+def line_of(version: str) -> str:
+    """The release line a version belongs to: ``8.0.3`` → ``8.0``, ``9.0.2.0`` → ``9.0``.
+
+    This is the whole lifecycle rule in one function. The feed calls the same thing
+    ``minorRelease``, and matching it exactly is what keeps 9.1 out of a 9.0 answer — and,
+    because the ARM builds carry lines of their own (``8.0ARM``), keeps an ARM fling out
+    of an x86 answer without needing to know that ARM exists.
+    """
+    parts = str(version or "").split(".")
+    return ".".join(parts[:2]) if len(parts) >= 2 else (parts[0] if parts else "")
+
+
+def parse(product: str, payload: dict, *, os_type: str = DEFAULT_OS) -> dict[int, Release]:
+    """Feed JSON → builds. Tolerant of one release being malformed, not of the file being."""
+    data = payload.get("data", payload).get(ROOT[product], {})
+    if product == "vcenter":
+        # Split by installer OS. Both branches are read when the running one is unknown,
+        # because a 6.5 estate on Windows is a real thing and half a feed is worse than a
+        # slightly wider one — build numbers are unique across both.
+        branches = [data.get(os_type, {})] if os_type in data else list(data.values())
+        entries = {k: v for branch in branches for k, v in branch.items()}
+    else:
+        entries = data
+
+    releases: dict[int, Release] = {}
+    for record in entries.values():
+        try:
+            build = int(record["build"])
+            releases[build] = Release(
+                build=build,
+                line=record["minorRelease"],
+                # The two feeds name the same field differently, and neither name is wrong.
+                name=record.get("fullName") or record.get("friendlyName") or f"build {build}",
+                version=record.get("version") or record.get("imageProfile", ""),
+                date=record.get("releaseDate", ""),
+                notes=record.get("releaseNotes", ""),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            log.debug(f"{product}: skipping unreadable release: {exc}")
+    return releases
+
+
+# ── on disk ──────────────────────────────────────────────────────────────────
+
+
+def directory() -> Path:
+    from .config import config_dir
+
+    return config_dir() / "releases"
+
+
+def path_for(product: str) -> Path:
+    return directory() / f"{product}.json"
+
+
+def load(product: str) -> Feed:
+    """Whatever is cached. Never fetches — see the module docstring."""
+    try:
+        data = json.loads(path_for(product).read_text())
+    except FileNotFoundError:
+        return Feed(product=product)
+    except Exception as exc:  # noqa: BLE001 - a corrupt cache is a miss, not an error
+        log.debug(f"release cache for {product} unreadable: {exc}")
+        return Feed(product=product)
+    return Feed(
+        product=product,
+        written=data.get("written", 0.0),
+        releases={int(b): Release(**r) for b, r in data.get("releases", {}).items()},
+    )
+
+
+_MEMO: dict[str, tuple[tuple, Feed]] = {}
+
+
+def cached(product: str) -> Feed:
+    """The feed, parsed once per file rather than once per lookup.
+
+    The host list asks this per row per repaint, and parsing four hundred releases at that
+    rate is not free — but a memo keyed only by product is wrong twice over: a refresh in
+    another process would never be seen, and in the test suite one temporary config
+    directory would answer for the next. So the file's mtime is the key. A `stat` per row
+    is not something anyone will measure.
+    """
+    try:
+        stat = path_for(product).stat()
+        # Size as well as time: the two are the usual pair, and a filesystem with
+        # one-second mtime granularity would otherwise serve a stale feed for a second.
+        stamp = (stat.st_mtime, stat.st_size)
+    except OSError:
+        stamp = (0.0, 0)
+    hit = _MEMO.get(product)
+    if hit is not None and hit[0] == stamp:
+        return hit[1]
+    feed = load(product)
+    _MEMO[product] = (stamp, feed)
+    return feed
+
+
+def forget() -> None:
+    """Drop the memo. Only tests should need this; `cached` notices a rewritten file."""
+    _MEMO.clear()
+
+
+def save(product: str, releases: dict[int, Release]) -> Feed:
+    directory().mkdir(parents=True, exist_ok=True)
+    feed = Feed(product=product, written=time.time(), releases=releases)
+    file = path_for(product)
+    # Whole file, then a rename: a half-written feed read by the TUI is a feed that
+    # reports the wrong latest build, which is worse than no feed at all.
+    temporary = file.with_suffix(".tmp")
+    temporary.write_text(json.dumps({
+        "written": feed.written,
+        "releases": {str(b): vars(r) for b, r in releases.items()},
+    }))
+    temporary.replace(file)
+    return feed
+
+
+def refresh(product: str, *, timeout: float = 10.0) -> Feed:
+    """Fetch one feed and cache it. Raises on a network or parse failure — a refresh you
+    asked for and did not get is something you need told, unlike a missing cache."""
+    import httpx
+
+    from .errors import ConnectionFailed, ZcliError
+
+    url = FEEDS[product]
+    try:
+        response = httpx.get(url, timeout=timeout, follow_redirects=True)
+        response.raise_for_status()
+        payload = response.json()
+    except Exception as exc:  # noqa: BLE001 - one message, whatever httpx called it
+        raise ConnectionFailed(f"could not fetch the {product} release feed",
+                               detail=f"{url}: {exc}") from exc
+
+    releases = parse(product, payload)
+    if not releases:
+        raise ZcliError(f"the {product} release feed had no releases in it",
+                        detail=f"{url} parsed, but no build carried a minorRelease")
+    log.info(f"{product}: {len(releases)} releases from {url}")
+    return save(product, releases)
+
+
+def refresh_all(*, timeout: float = 10.0) -> dict[str, Feed]:
+    return {product: refresh(product, timeout=timeout) for product in FEEDS}
+
+
+# ── the question this module exists to answer ────────────────────────────────
+
+
+def newer(feed: Feed, version: str, build: int | str | None) -> Update | None:
+    """The newest release on this version's own line, or None if it is already there.
+
+    Both arguments are needed and neither is redundant: the build says what is running and
+    the version says which line it is on. Build alone cannot say — build numbers rise
+    monotonically per product, so vCenter 8.0 U3j (25413364) is a *higher* build than 9.0.2
+    (25148086), and anything ordering by build alone would offer a 9.0 vCenter a downgrade
+    to 8.0 and call it an update.
+    """
+    try:
+        running = int(build)
+    except (TypeError, ValueError):
+        return None
+    if not feed.releases:
+        return None
+
+    line = line_of(version)
+    same_line = [r for r in feed.releases.values() if r.line == line]
+    if not same_line:
+        return None
+
+    ahead = [r for r in same_line if r.build > running]
+    if not ahead:
+        return None
+
+    return Update(
+        running=running,
+        line=line,
+        latest=max(ahead, key=lambda r: r.build),
+        behind=len(ahead),
+        current=feed.releases.get(running),
+    )
+
+
+def for_host(feed: Feed, row: dict) -> Update | None:
+    """The update for one collected host row, from the properties already fetched."""
+    return newer(feed, row.get("config.product.version", ""), row.get("config.product.build"))
+
+
+def for_session(feed: Feed, session) -> Update | None:
+    """The update for the vCenter a session is connected to."""
+    about = about_of(session)
+    return newer(feed, getattr(about, "version", ""), getattr(about, "build", None)) if about else None
+
+
+def about_of(session):
+    """The connected vCenter's ``AboutInfo``, or None if there is not one.
+
+    Through ``content`` rather than off the session, because that is where pyVmomi puts it
+    and the fixture session mirrors the same path.
+    """
+    try:
+        return session.content.about
+    except Exception:  # noqa: BLE001 - no session, or one that cannot answer
+        return None

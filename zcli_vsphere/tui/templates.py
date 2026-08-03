@@ -85,6 +85,38 @@ def progress_line(name: str, progress) -> str:
     )
 
 
+def confirm_spec(plans, env: str, *, force: bool, problems: list[str]) -> tuple:
+    """What the sync confirmation says: title, consequence, and the detail rows.
+
+    Separated from the screen for the same reason ``progress_line`` is — this is the last
+    thing shown before a gigabyte moves, and it should be checkable without a vCenter.
+    """
+    existing = [p for p in plans if p.replaces is not None]
+    first = plans[0]
+    total = sum(p.template.size or 0 for p in plans)
+
+    details = [("upload", f"{human_bytes(total)}"
+                          + (f"  across {len(plans)} templates" if len(plans) > 1 else ""))]
+    if len(plans) > 1:
+        # Named, not just counted: "3 templates" is not something you can check.
+        details.append(("templates", ", ".join(p.template.name for p in plans)[:52]))
+    details += [
+        ("folder", first.folder_path + ("" if first.folder_exists else "   (created)")),
+        ("datastore", first.datastore.name),
+        ("transfer", first.method),
+    ]
+
+    consequence = ""
+    if existing:
+        consequence = "replaces " + ", ".join(p.entity_name for p in existing)
+    if problems:
+        consequence += ("  ·  " if consequence else "") + f"skipping {len(problems)}"
+
+    title = (f"{'force-sync' if force else 'sync'} "
+             f"{first.template.name if len(plans) == 1 else f'{len(plans)} templates'} → {env}")
+    return title, consequence, details
+
+
 class TemplateForm(ModalScreen[dict | None]):
     """Add or edit a catalog entry.
 
@@ -804,28 +836,9 @@ class TemplateScreen(DeployRunner, Screen):
         if not plans:
             return
 
-        env = self.app.session.env.name
-        total = sum(p.template.size or 0 for p in plans)
-        first = plans[0]
-        details = [("upload", f"{human_bytes(total)}"
-                              + (f"  across {len(plans)} templates" if len(plans) > 1 else ""))]
-        if len(plans) > 1:
-            # Named, not just counted: "3 templates" is not something you can check.
-            details.append(("templates", ", ".join(p.template.name for p in plans)[:52]))
-        details += [
-            ("folder", first.folder_path + ("" if first.folder_exists else "   (created)")),
-            ("datastore", first.datastore.name),
-            ("transfer", first.method),
-        ]
-
-        consequence = ""
-        if existing:
-            consequence = "replaces " + ", ".join(p.entity_name for p in existing)
-        if problems:
-            consequence += ("  ·  " if consequence else "") + f"skipping {len(problems)}"
-
-        title = (f"{'force-sync' if force else 'sync'} "
-                 f"{first.template.name if len(plans) == 1 else f'{len(plans)} templates'} → {env}")
+        title, consequence, details = confirm_spec(
+            plans, self.app.session.env.name, force=force, problems=problems
+        )
         self.app.push_screen(
             ConfirmActionScreen(title, consequence, details),
             lambda ok: self._start_all(plans) if ok else None,

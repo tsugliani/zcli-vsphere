@@ -1119,6 +1119,10 @@ class ZcliApp(App):
             from .panes import TaskScreen
 
             self.switch_screen(TaskScreen())
+        elif target == "updates":
+            from .panes import UpdateScreen
+
+            self.switch_screen(UpdateScreen())
         elif target in TYPES:
             self.switch_screen(ListScreen(target))
 
