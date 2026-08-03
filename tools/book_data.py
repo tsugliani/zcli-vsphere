@@ -2355,6 +2355,41 @@ ISSUES = [
        "The <code>(max …)</code> repeated beside the bar went at the same time: with the arithmetic "
        "spelled out underneath it was saying the same thing twice.",
    tag="ux"),
+
+ dict(n=164, area="Storage", title="A 131 GB snapshot the tool could not see",
+   symptom="Four VMs on the provider vCenter carry snapshots. The oldest is 341 days old and its redo "
+           "log has grown to 131 GB — larger than the 52 GB base disk under it. Another holds 441 GB. "
+           "Nothing in this tool showed any of them, and the disk figures counted the redo logs as disk "
+           "usage, so the VM read as having written two and a half times its own allocation.",
+   cause="<code>summary.storage</code> totals the VM. Splitting disks from swap with "
+         "<code>layoutEx</code> was not enough: a redo log is a disk file, and it is the one file that "
+         "grows for a reason that has nothing to do with the disk.",
+   fix="<code>layoutEx.disk[].chain</code> is ordered — the first unit is the flat file the VM was "
+       "created with and every unit above it exists because a snapshot is pinning the one below. The "
+       "base is disk usage, the rest is snapshot consumption, and the two are separate figures, "
+       "separate colours and separate terms in the maximum. The tree itself is on the storage page: "
+       "when each was taken, how old, with memory or without, which one is current, and what each is "
+       "holding.",
+   why="Read-only, and deliberately. A snapshot operation on the wrong VM is unrecoverable, so there "
+       "is no create, revert or delete on either surface and a test fails the build if one appears. "
+       "Per-snapshot sizes are shown only for a linear chain: a branched tree has more redo logs than "
+       "the mapping can account for, and a size attributed to the wrong branch is worse than none.",
+   tag="ux"),
+
+ dict(n=165, area="Safety", title="The CD-ROM nobody remembers connecting",
+   symptom="A VM with a mounted ISO or a passed-through client device will not vMotion, and the tool "
+           "showed neither — not in a list, not on the detail page, nowhere.",
+   cause="CD devices were only ever written to, by <code>vm iso mount</code>. Nothing read them back.",
+   fix="A loud <code>CDROM</code> chip at the top of the VM page whenever a device is <em>connected</em>, "
+       "and a row per device in the storage section including the ones that are configured but "
+       "disconnected — those are a stale mount rather than a blocked migration, so they are named "
+       "without being shouted about.",
+   why="A client device is the worse case and gets the same treatment: the drive belongs to whichever "
+       "workstation had the console open, so the VM is pinned to a host by something that is not even "
+       "in the datacentre. The chip sits beside the snapshot one and a third for a VM blocked on a "
+       "question — three facts that are invisible in every list and each of which turns a routine "
+       "operation into an incident.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2477,7 +2512,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 402, "no network, no config, no vCenter", "the default run"),
+ ("unit", 406, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

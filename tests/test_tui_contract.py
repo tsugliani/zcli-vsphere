@@ -3883,11 +3883,50 @@ def test_the_parts_of_a_vm_s_space_are_the_same_colour_on_both_surfaces():
     from zcli_vsphere.cli import inv_cmds
     from zcli_vsphere.tui import detail
 
-    assert set(theme.STORAGE_PART) == {"disks", "swap", "other"}
-    assert len(set(theme.STORAGE_PART.values())) == 3, "three parts, three colours"
+    assert set(theme.STORAGE_PART) == {"disks", "snapshots", "swap", "other"}
+    assert len(set(theme.STORAGE_PART.values())) == 4, "one colour each, none shared"
 
     for module, source in ((detail, inspect.getsource(detail.DetailScreen._vm_storage_rows)),
                            (inv_cmds, inspect.getsource(inv_cmds._vm_storage_rows))):
         assert "theme.STORAGE_PART[part]" in source, module.__name__
         assert "theme.SWAP" in source, f"{module.__name__}: the swap row too"
         assert "theme.DISK" in source, f"{module.__name__}: and the allocation"
+
+
+def test_a_snapshot_is_shown_and_never_offered():
+    """Read-only, deliberately. A snapshot operation on the wrong VM is unrecoverable and
+    this tool has no business putting one two keystrokes from an operator — so the tree is
+    on the page and there is no create, revert or delete anywhere in the app."""
+    import inspect
+
+    from zcli_vsphere.tui import actions, detail
+
+    shown = inspect.getsource(detail.DetailScreen._snapshot_rows)
+    assert "snapshot.age_days" in shown and "with memory" in shown
+
+    every_action = " ".join(a.label.lower() for group in actions.ACTIONS.values()
+                            for a in group)
+    for forbidden in ("snapshot", "revert", "consolidate"):
+        assert forbidden not in every_action, f"{forbidden} must not be an action"
+
+
+def test_a_connected_cd_device_is_flagged_loudly():
+    """It stops the VM migrating and nothing else in the tool says so. A client device is
+    worse than an ISO: the drive belongs to whichever workstation had the console open."""
+    from pyVmomi import vim
+
+    from zcli_vsphere import ops
+
+    def cdrom(backing, connected):
+        device = vim.vm.device.VirtualCdrom()
+        device.backing = backing
+        device.connectable = vim.vm.device.VirtualDevice.ConnectInfo(connected=connected)
+        return device
+
+    iso = cdrom(vim.vm.device.VirtualCdrom.IsoBackingInfo(fileName="[ds] x/y.iso"), True)
+    client = cdrom(vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo(deviceName=""), True)
+    empty = cdrom(vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo(deviceName=""), False)
+
+    assert ops.cdrom_attachment(iso) == ("[ds] x/y.iso", True)
+    assert ops.cdrom_attachment(client) == ("client device", True)
+    assert ops.cdrom_attachment(empty)[0] == "", "an empty drive is not an attachment"

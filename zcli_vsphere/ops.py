@@ -194,6 +194,30 @@ def devices(vm, kind: type) -> list:
     return [d for d in vm.config.hardware.device if isinstance(d, kind)]
 
 
+def cdroms(vm) -> list:
+    return devices(vm, vim.vm.device.VirtualCdrom)
+
+
+def cdrom_attachment(device) -> tuple[str, bool]:
+    """``(what it is attached to, whether that pins the VM to its host)``.
+
+    A mounted ISO and a passed-through client device both stop a VM migrating, and
+    neither is visible anywhere until the migration fails. The client-device case is
+    worse: the drive belongs to whichever workstation had the console open.
+    """
+    backing = getattr(device, "backing", None)
+    connected = bool(device.connectable and device.connectable.connected)
+    if isinstance(backing, vim.vm.device.VirtualCdrom.IsoBackingInfo):
+        return (backing.fileName or "iso"), connected
+    if isinstance(backing, vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo):
+        return ("client device" if connected else ""), connected
+    if isinstance(backing, vim.vm.device.VirtualCdrom.AtapiBackingInfo):
+        return (getattr(backing, "deviceName", "") or "host device"), connected
+    if isinstance(backing, vim.vm.device.VirtualCdrom.PassthroughBackingInfo):
+        return (getattr(backing, "deviceName", "") or "host passthrough"), connected
+    return "", connected
+
+
 def nics(vm) -> list:
     return devices(vm, vim.vm.device.VirtualEthernetCard)
 

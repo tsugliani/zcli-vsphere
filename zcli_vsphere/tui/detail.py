@@ -20,6 +20,7 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, Static
 
 from .. import hostinfo, inventory, metrics, ops, theme
+from .. import storage as storage_mod
 from ..objects import FIT_MAX as NAME_MAX
 from ..objects import (
     TYPES,
@@ -1192,8 +1193,13 @@ class DetailScreen(Screen):
             for key, value, _label in ops.vapp_properties(vm)
         ] if vm is not None else []
 
+        try:
+            flagged = self._vm_flags(vm, self._storage_info(vm) if vm is not None else None)
+        except Exception:  # noqa: BLE001 - a flag that cannot be read is not an error
+            flagged = []
+
         return [
-            ("IDENTITY", identity),
+            ("IDENTITY", flagged + identity),
             ("UTILISATION", self._vm_utilisation(vm)),
             ("VMWARE TOOLS", tools_block),
             ("RESOURCES", resources),
@@ -1202,10 +1208,108 @@ class DetailScreen(Screen):
             # two different readings, and running them together invites reading a
             # per-disk size as if it were one of the figures above.
             ("STORAGE", self._vm_storage_rows(vm)
-             + ([("", Text(""), None)] if storage else []) + storage),
+             + ([("", Text(""), None)] if storage else []) + storage
+             + self._cdrom_rows(vm)),
             ("GUEST FILESYSTEMS", self._guest_filesystems(vm)),
             ("OVF PROPERTIES", properties),
         ]
+
+    def _vm_flags(self, vm, info) -> list:
+        """The things about a VM you want to know before you touch it, as chips.
+
+        A snapshot nobody remembers taking, a CD device pinning the VM to one host, a
+        question the VM is blocked on. Each is invisible in every list and each turns a
+        routine operation into an incident — so they go at the top of the page rather than
+        in the section they technically belong to.
+        """
+        chips_out: list[tuple[str, str]] = []
+
+        if info is not None and info.snapshots:
+            oldest = max(snapshot.age_days for snapshot in info.snapshots)
+            # Age is the warning, not the snapshot: one taken this morning is a backup,
+            # one from last year is a datastore leak nobody is watching.
+            colour = (theme.RED if oldest > 90 else
+                      theme.ORANGE if oldest > 7 else theme.SNAPSHOT)
+            label = storage_mod.plural(len(info.snapshots), "SNAPSHOT").upper()
+            chips_out.append((f"{label} · {oldest}d", colour))
+
+        for device in self._cdroms(vm):
+            what, connected = ops.cdrom_attachment(device)
+            if what and connected:
+                # Loud on purpose: this is why the VM will not vMotion.
+                name = what.rsplit("/", 1)[-1] if "/" in what else what
+                chips_out.append((f"CDROM · {name}", theme.AMBER))
+
+        if self.row.get("runtime.question") is not None:
+            chips_out.append(("BLOCKED ON A QUESTION", theme.RED))
+
+        if not chips_out:
+            return []
+        return [("flags", chips(chips_out), None)]
+
+    def _cdroms(self, vm) -> list:
+        if vm is None:
+            return []
+        try:
+            return ops.cdroms(vm)
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _cdrom_rows(self, vm) -> list:
+        """One row per CD device that is attached to something."""
+        out = []
+        for index, device in enumerate(self._cdroms(vm), start=1):
+            what, connected = ops.cdrom_attachment(device)
+            if not what:
+                continue
+            line = Text(what if connected else f"{what} (disconnected)",
+                        style=theme.AMBER if connected else theme.MUTED)
+            if connected:
+                line.append("   pins this VM to its host", style=theme.MUTED)
+            out.append((f"cdrom{index}", line, None))
+        return out
+
+    def _snapshot_rows(self, info) -> list:
+        """The tree, read-only: when each was taken, how old, and what it is holding.
+
+        No create, no revert, no delete — on either surface. A snapshot operation on the
+        wrong VM is unrecoverable, and this tool has no business making it two keystrokes
+        away.
+        """
+        if info is None or not info.snapshots:
+            return []
+
+        oldest = max(snapshot.age_days for snapshot in info.snapshots)
+        head = Text(human_bytes(info.snapshot_bytes), style=theme.SNAPSHOT)
+        head.append(f"   {storage_mod.plural(len(info.snapshots), 'snapshot')}",
+                    style=theme.MUTED)
+        head.append(f" · oldest {oldest} days",
+                    style=theme.RED if oldest > 90 else
+                    theme.ORANGE if oldest > 7 else theme.MUTED)
+        rows = [("snapshots", head, None)]
+
+        for snapshot in info.snapshots:
+            line = Text("  " * snapshot.depth)
+            line.append(f"{theme.CURSOR if snapshot.current else ' '} ",
+                        style=theme.AMBER)
+            line.append(f"{snapshot.name[:33]:<35}",
+                        style=theme.INK if snapshot.current else theme.MUTED)
+            when = snapshot.created
+            line.append(f"{when:%Y-%m-%d %H:%M}  " if when else " " * 18,
+                        style=theme.MUTED)
+            line.append(f"{snapshot.age_days:>4}d  ",
+                        style=theme.RED if snapshot.age_days > 90 else
+                        theme.ORANGE if snapshot.age_days > 7 else theme.MUTED)
+            if snapshot.size is not None:
+                line.append(f"{human_bytes(snapshot.size):>9}  ", style=theme.SNAPSHOT)
+            # With memory is the difference between a revert that resumes and one that
+            # boots, and it is the difference between a small file and one the size of RAM.
+            line.append("with memory" if snapshot.has_memory else "disk only",
+                        style=theme.MUTED)
+            if snapshot.quiesced:
+                line.append("  quiesced", style=theme.MUTED)
+            rows.append((" ", line, None))
+        return rows
 
     def _storage_info(self, vm):
         """One read per page: the policy lookup is a second endpoint, not a free call."""
@@ -1275,6 +1379,8 @@ class DetailScreen(Screen):
             sum_line.append("  =  ", style=theme.MUTED)
             sum_line.append(human_bytes(ceiling), style=theme.AMBER)
             rows.append(("maximum", sum_line, None))
+
+        rows += self._snapshot_rows(info)
 
         if info.policy:
             rows.append(("policy", Text(info.policy.name, style=theme.INK), None))

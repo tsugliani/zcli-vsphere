@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 162 problems the build actually hit — including one where my own safety guard
+      records the 164 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (162)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (164)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -2838,6 +2838,38 @@
           <dt>Why this way</dt><dd class="why">The part comes from the model rather than from the surface drawing it, for the same reason a storage policy's tags do: two places deciding what a swap figure looks like is two places for it to drift. What did <em>not</em> change colour is swapped memory in the pressure line — that red means the host is taking memory back from a guest, which is a warning, not a category. The <code>(max …)</code> repeated beside the bar went at the same time: with the arithmetic spelled out underneath it was saying the same thing twice.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-164">
+        <header>
+          <span class="num">164</span>
+          <div>
+            <h3>A 131 GB snapshot the tool could not see</h3>
+            <p class="area">Storage &middot; <span class="tag t-ux">ux</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Four VMs on the provider vCenter carry snapshots. The oldest is 341 days old and its redo log has grown to 131 GB — larger than the 52 GB base disk under it. Another holds 441 GB. Nothing in this tool showed any of them, and the disk figures counted the redo logs as disk usage, so the VM read as having written two and a half times its own allocation.</dd>
+          <dt>Cause</dt><dd><code>summary.storage</code> totals the VM. Splitting disks from swap with <code>layoutEx</code> was not enough: a redo log is a disk file, and it is the one file that grows for a reason that has nothing to do with the disk.</dd>
+          <dt>Fix</dt><dd><code>layoutEx.disk[].chain</code> is ordered — the first unit is the flat file the VM was created with and every unit above it exists because a snapshot is pinning the one below. The base is disk usage, the rest is snapshot consumption, and the two are separate figures, separate colours and separate terms in the maximum. The tree itself is on the storage page: when each was taken, how old, with memory or without, which one is current, and what each is holding.</dd>
+          <dt>Why this way</dt><dd class="why">Read-only, and deliberately. A snapshot operation on the wrong VM is unrecoverable, so there is no create, revert or delete on either surface and a test fails the build if one appears. Per-snapshot sizes are shown only for a linear chain: a branched tree has more redo logs than the mapping can account for, and a size attributed to the wrong branch is worse than none.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-165">
+        <header>
+          <span class="num">165</span>
+          <div>
+            <h3>The CD-ROM nobody remembers connecting</h3>
+            <p class="area">Safety &middot; <span class="tag t-ux">ux</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>A VM with a mounted ISO or a passed-through client device will not vMotion, and the tool showed neither — not in a list, not on the detail page, nowhere.</dd>
+          <dt>Cause</dt><dd>CD devices were only ever written to, by <code>vm iso mount</code>. Nothing read them back.</dd>
+          <dt>Fix</dt><dd>A loud <code>CDROM</code> chip at the top of the VM page whenever a device is <em>connected</em>, and a row per device in the storage section including the ones that are configured but disconnected — those are a stale mount rather than a blocked migration, so they are named without being shouted about.</dd>
+          <dt>Why this way</dt><dd class="why">A client device is the worse case and gets the same treatment: the drive belongs to whichever workstation had the console open, so the VM is pinned to a host by something that is not even in the datacentre. The chip sits beside the snapshot one and a third for a VM blocked on a question — three facts that are invisible in every list and each of which turns a routine operation into an incident.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -2849,7 +2881,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">402</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">406</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

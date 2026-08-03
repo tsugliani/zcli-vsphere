@@ -36,8 +36,9 @@ MAC = "#8FA3C4"  # hardware addresses: cool, quiet, clearly not a hostname
 # everywhere and a sum can be read against the rows above it without a legend.
 DISK = CYAN
 SWAP = VIOLET
+SNAPSHOT = ROSE
 OTHER = MAC
-STORAGE_PART = {"disks": DISK, "swap": SWAP, "other": OTHER}
+STORAGE_PART = {"disks": DISK, "snapshots": SNAPSHOT, "swap": SWAP, "other": OTHER}
 IP = "#7FC6E8"  # addresses you might type into a browser or ssh
 
 RICH_THEME = Theme(

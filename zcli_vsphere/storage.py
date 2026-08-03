@@ -165,6 +165,32 @@ class Policy:
 
 
 @dataclass
+class Snapshot:
+    """One node of a VM's snapshot tree."""
+
+    name: str
+    created: object  # datetime, as vSphere hands it over
+    state: str  # the power state it was taken in: with memory, or not
+    description: str = ""
+    quiesced: bool = False
+    current: bool = False
+    depth: int = 0
+    size: int | None = None  # None where a branched tree makes attribution a guess
+
+    @property
+    def age_days(self) -> int:
+        import datetime as dt
+
+        if self.created is None:
+            return 0
+        return (dt.datetime.now(dt.UTC) - self.created).days
+
+    @property
+    def has_memory(self) -> bool:
+        return self.state == "poweredOn"
+
+
+@dataclass
 class VmStorage:
     configured: int = 0  # the sum of the virtual disks' declared capacities
     committed: int = 0  # what the datastore has actually given up, replicas included
@@ -182,6 +208,8 @@ class VmStorage:
     swap_bytes: int = 0
     other_bytes: int = 0
     layout_read: bool = False  # whether the figures above are measured or modelled
+    snapshot_bytes: int = 0  # the delta disks and state files a snapshot chain holds
+    snapshots: list = field(default_factory=list)
 
     @property
     def overhead(self) -> int:
@@ -196,6 +224,10 @@ class VmStorage:
     def ceiling(self) -> int:
         """The most this VM can occupy: what it has, plus what it could still take."""
         return max(self.committed + self.uncommitted, self.configured)
+
+    @property
+    def oldest_snapshot(self) -> Snapshot | None:
+        return min(self.snapshots, key=lambda s: s.age_days * -1) if self.snapshots else None
 
     @property
     def replica_factor(self) -> float:
@@ -287,6 +319,11 @@ class VmStorage:
         # Swap is claimed only where there is room for it in the total. vSphere counts the
         # swap object in what a vSAN VM could still take and does not on NFS or VMFS, and
         # asserting it either way produced a term of minus twenty-one gigabytes.
+        if self.snapshot_bytes and left >= self.snapshot_bytes * 0.95:
+            taken = min(self.snapshot_bytes, left)
+            terms.append((plural(len(self.snapshots), "snapshot"), taken, "snapshots"))
+            left -= taken
+
         if self.swap and left >= self.swap * 0.95:
             taken = min(self.swap, left)
             terms.append(("swap", taken, "swap"))
@@ -314,15 +351,24 @@ def vm_storage(session, vm) -> VmStorage:
     # userworld swap the host keeps beside the VM; it belongs with the swap file, not with
     # anything anyone means by disk usage.
     layout = _layout(vm)
-    out.layout_read = bool(layout)
-    for entry in layout:
+    out.layout_read = bool(layout.file if layout else None)
+    base, delta = _disk_chains(layout)
+    for entry in (layout.file if layout else []):
         size = entry.size or 0
-        if entry.type in ("diskExtent", "diskDescriptor"):
+        if entry.key in delta:
+            # A redo log: the writes that happened *because* a snapshot is holding the
+            # base file still. Not disk usage — the disks did not grow.
+            out.snapshot_bytes += size
+        elif entry.key in base or entry.type in ("diskExtent", "diskDescriptor"):
             out.disk_bytes += size
         elif entry.type in ("swap", "uwswap"):
             out.swap_bytes += size
+        elif entry.type in ("snapshotData", "snapshotList"):
+            out.snapshot_bytes += size
         else:
             out.other_bytes += size
+
+    out.snapshots = _snapshots(vm, layout)
 
     for device in vm.config.hardware.device:
         if isinstance(device, vim.VirtualDisk):
@@ -339,17 +385,99 @@ def vm_storage(session, vm) -> VmStorage:
     return out
 
 
-def _layout(vm) -> list:
-    """The VM's files, or nothing.
+def _layout(vm):
+    """The VM's file layout, or None.
 
     A second property on an object the page already holds. Never an error: an account may
     read a VM and not its layout, and the figures fall back to the modelled ones.
     """
     try:
-        return list(vm.layoutEx.file or [])
+        return vm.layoutEx
     except Exception as exc:  # noqa: BLE001
         log.debug(f"file layout unavailable: {exc}")
+        return None
+
+
+def _disk_chains(layout) -> tuple[set, set]:
+    """File keys of the base disks, and of the redo logs stacked on top of them.
+
+    ``layoutEx.disk[].chain`` is ordered: the first unit is the flat file the VM was
+    created with, and every unit after it is a delta that exists because a snapshot is
+    pinning the one below. Splitting them is what stops a snapshot being counted as disk
+    growth — a real VM here has a 52 GB base disk under a 131 GB redo log.
+    """
+    base: set = set()
+    delta: set = set()
+    for disk in (getattr(layout, "disk", None) or []):
+        for index, unit in enumerate(disk.chain or []):
+            (base if index == 0 else delta).update(unit.fileKey or [])
+    return base, delta
+
+
+def _snapshots(vm, layout) -> list:
+    """The snapshot tree, flattened depth-first, with sizes where they are unambiguous.
+
+    Each redo log holds the writes made *after* its snapshot was taken, so on a linear
+    chain the nth delta belongs to the nth snapshot. A branched tree has more deltas than
+    that mapping can account for, and a size attributed to the wrong branch is worse than
+    no size at all — so those are left unsized rather than guessed.
+    """
+    try:
+        tree = vm.snapshot
+    except Exception as exc:  # noqa: BLE001
+        log.debug(f"snapshot tree unavailable: {exc}")
         return []
+    if tree is None:
+        return []
+
+    current = getattr(tree, "currentSnapshot", None)
+    out: list[Snapshot] = []
+
+    def walk(nodes, depth: int) -> None:
+        for node in nodes or []:
+            out.append(Snapshot(
+                name=node.name or "",
+                created=node.createTime,
+                state=str(node.state or ""),
+                description=(node.description or "").strip(),
+                quiesced=bool(node.quiesced),
+                current=node.snapshot == current,
+                depth=depth,
+            ))
+            walk(node.childSnapshotList, depth + 1)
+
+    walk(getattr(tree, "rootSnapshotList", None), 0)
+
+    sizes = {f.key: (f.size or 0) for f in (getattr(layout, "file", None) or [])}
+    branched = any(len(node.childSnapshotList or []) > 1
+                   for node in _flat_nodes(getattr(tree, "rootSnapshotList", None)))
+    if not branched:
+        deltas = []
+        for disk in (getattr(layout, "disk", None) or []):
+            for index, unit in enumerate(disk.chain or []):
+                if index:
+                    while len(deltas) < index:
+                        deltas.append(0)
+                    deltas[index - 1] += sum(sizes.get(k, 0) for k in unit.fileKey or [])
+        state = {s.dataKey for s in (getattr(layout, "snapshot", None) or [])}
+        for position, snapshot in enumerate(out):
+            if position < len(deltas):
+                snapshot.size = deltas[position]
+        # The .vmsn files are the memory captured with a snapshot taken powered on.
+        for snapshot, key in zip(out, sorted(state), strict=False):
+            if snapshot.size is not None:
+                snapshot.size += sizes.get(key, 0)
+    return out
+
+
+def _flat_nodes(nodes):
+    for node in nodes or []:
+        yield node
+        yield from _flat_nodes(node.childSnapshotList)
+
+
+def plural(count: int, noun: str) -> str:
+    return f"{count} {noun}" + ("" if count == 1 else "s")
 
 
 # ── SPBM ─────────────────────────────────────────────────────────────────────

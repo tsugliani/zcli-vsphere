@@ -185,7 +185,7 @@ def vm_info(ctx: typer.Context, ref: str) -> None:
         [
             (
                 "IDENTITY",
-                [
+                _vm_flag_rows(session, row) + [
                     render.kv("guest os", row.get("config.guestFullName", theme.DASH)),
                     render.kv("hostname", row.get("guest.hostName", theme.DASH)),
                     ("tools", tools_text),
@@ -229,7 +229,7 @@ def vm_info(ctx: typer.Context, ref: str) -> None:
                 "NETWORK",
                 [render.kv("ip", row.get("guest.ipAddress", theme.DASH))],
             ),
-            ("STORAGE", _vm_storage_rows(session, row)),
+            ("STORAGE", _vm_storage_rows(session, row) + _vm_cdrom_rows(row)),
             ("GUEST FILESYSTEMS", _vm_mount_rows(session, row)),
             ("IDS", _identity(session, row) + [render.kv("uuid", row.get("config.uuid", theme.DASH))]),
         ]
@@ -886,6 +886,94 @@ def _pool_blocks(row: dict, session) -> list:
 pool_app.command("info")(_info_for("rp", _pool_blocks))
 
 
+def _vm_flag_rows(session, row) -> list:
+    """What is unusual about this VM, before anything else about it.
+
+    The same three the TUI puts at the top of the page: a snapshot nobody remembers, a CD
+    device pinning the VM to one host, a question it is blocked on. Each is invisible in
+    every list and each turns a routine operation into an incident.
+    """
+    from .. import ops
+    from .. import storage as storage_info
+
+    parts: list[tuple[str, str]] = []
+    obj = row.get("obj")
+    if obj is not None:
+        try:
+            info = storage_info.vm_storage(session, obj)
+        except Exception:  # noqa: BLE001
+            info = None
+        if info is not None and info.snapshots:
+            oldest = max(s.age_days for s in info.snapshots)
+            colour = ("crit" if oldest > 90 else "warn" if oldest > 7 else theme.SNAPSHOT)
+            parts.append((f"{storage_info.plural(len(info.snapshots), 'SNAPSHOT').upper()} "
+                          f"· {oldest}d", colour))
+        for device in ops.cdroms(obj):
+            what, connected = ops.cdrom_attachment(device)
+            if what and connected:
+                parts.append((f"CDROM · {what.rsplit('/', 1)[-1]}", "accent"))
+    if row.get("runtime.question") is not None:
+        parts.append(("BLOCKED ON A QUESTION", "crit"))
+
+    if not parts:
+        return []
+    line = Text()
+    for index, (label, colour) in enumerate(parts):
+        if index:
+            line.append(" ")
+        line.append(f" {label} ", style=f"{colour} on {theme.LINE}")
+    return [("flags", line)]
+
+
+def _vm_cdrom_rows(row: dict) -> list:
+    """One row per CD device that is attached to something."""
+    from .. import ops
+
+    obj = row.get("obj")
+    if obj is None:
+        return []
+    out = []
+    for index, device in enumerate(ops.cdroms(obj), start=1):
+        what, connected = ops.cdrom_attachment(device)
+        if not what:
+            continue
+        line = Text(what if connected else f"{what} (disconnected)",
+                    style="accent" if connected else "muted")
+        if connected:
+            line.append("   pins this VM to its host", style="muted")
+        out.append((f"cdrom{index}", line))
+    return out
+
+
+def _vm_snapshot_rows(info) -> list:
+    """The tree, read-only. No create, revert or delete on either surface: a snapshot
+    operation on the wrong VM is unrecoverable."""
+    from .. import storage as storage_info
+
+    if info is None or not info.snapshots:
+        return []
+    oldest = max(s.age_days for s in info.snapshots)
+    head = Text(human_bytes(info.snapshot_bytes), style=theme.SNAPSHOT)
+    head.append(f"   {storage_info.plural(len(info.snapshots), 'snapshot')}", style="muted")
+    head.append(f" · oldest {oldest} days",
+                style="crit" if oldest > 90 else "warn" if oldest > 7 else "muted")
+    rows = [("snapshots", head)]
+    for snapshot in info.snapshots:
+        line = Text("  " * snapshot.depth)
+        line.append(f"{theme.CURSOR if snapshot.current else ' '} ", style="accent")
+        line.append(f"{snapshot.name[:33]:<35}", style="ink" if snapshot.current else "muted")
+        line.append(f"{snapshot.created:%Y-%m-%d %H:%M}  " if snapshot.created else "",
+                    style="muted")
+        line.append(f"{snapshot.age_days:>4}d  ",
+                    style="crit" if snapshot.age_days > 90 else
+                    "warn" if snapshot.age_days > 7 else "muted")
+        if snapshot.size is not None:
+            line.append(f"{human_bytes(snapshot.size):>9}  ", style=theme.SNAPSHOT)
+        line.append("with memory" if snapshot.has_memory else "disk only", style="muted")
+        rows.append(("", line))
+    return rows
+
+
 def _vm_storage_rows(session, row) -> list:
     """The same three named quantities the TUI shows, for the same reason.
 
@@ -936,6 +1024,7 @@ def _vm_storage_rows(session, row) -> list:
         sum_line.append("  =  ", style="muted")
         sum_line.append(human_bytes(ceiling), style="accent")
         rows.append(("maximum", sum_line))
+    rows += _vm_snapshot_rows(info)
     if info.policy:
         # Name and rules on separate lines for the same reason the TUI puts the rules in
         # chips: one is what the policy is called, the others are what it does.

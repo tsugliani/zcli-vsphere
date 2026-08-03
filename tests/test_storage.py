@@ -246,3 +246,60 @@ def test_every_part_says_which_part_it_is():
     assert [part for _what, _amount, part in info.ceiling_terms()] == [
         "disks", "swap", "other",
     ]
+
+
+class Unit:
+    def __init__(self, *keys):
+        self.fileKey = list(keys)
+
+
+class Chain:
+    def __init__(self, key, *units):
+        self.key, self.chain = key, list(units)
+
+
+class File:
+    def __init__(self, key, size, kind="diskDescriptor"):
+        self.key, self.size, self.type = key, size, kind
+        self.name = f"[ds] vm/file{key}.vmdk"
+
+
+class Layout:
+    def __init__(self, files, disks, snapshots=()):
+        self.file, self.disk, self.snapshot = files, disks, list(snapshots)
+
+
+def test_a_redo_log_is_not_disk_growth():
+    """A real VM here has a 52 GB base disk under a 131 GB redo log. Counted as disk usage
+    it reads as a VM that has written two and a half times its own allocation; counted as
+    what it is, it reads as a snapshot nobody has deleted since last August.
+    """
+    from zcli_vsphere.storage import _disk_chains
+
+    layout = Layout(
+        files=[File(1, 52 * GB), File(2, 131 * GB), File(3, 2 * GB)],
+        disks=[Chain(2000, Unit(1), Unit(2)), Chain(2001, Unit(3))],
+    )
+    base, delta = _disk_chains(layout)
+
+    assert base == {1, 3}, "the flat files the VM was created with"
+    assert delta == {2}, "and the log stacked on top by a snapshot"
+
+
+def test_a_snapshot_is_a_part_of_the_maximum_like_swap_is():
+    """Figures from the VM that prompted this: 580 GB of thin disks under a 131 GB redo
+    log, on vSAN at FTT=1, with 44 GB of swap."""
+    info = storage_for(configured=580 * GB, committed=230 * GB, uncommitted=1134 * GB,
+                       disk_bytes=55 * GB, snapshot_bytes=131 * GB, swap_bytes=44 * GB,
+                       layout_read=True, snapshots=[object()],
+                       policy=Policy("vSAN Default Storage Policy", VSAN_DEFAULT))
+
+    parts = {part: amount for _what, amount, part in info.ceiling_terms()}
+    assert parts["disks"] == 1160 * GB, "the allocation, mirrored"
+    assert parts["snapshots"] == 131 * GB
+    assert parts["swap"] == 44 * GB
+    assert sum(parts.values()) == info.ceiling, "and the terms add up"
+
+    # The bar is the disks alone: without the split it would read 55 + 131 GB of writes
+    # against a 580 GB allocation, which is a snapshot being reported as disk growth.
+    assert round(info.written / GB) == 28, "55 GB of base disk, halved by the mirror"
