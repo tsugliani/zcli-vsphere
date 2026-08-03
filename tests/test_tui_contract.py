@@ -1529,21 +1529,6 @@ def test_related_never_costs_a_round_trip_per_object():
     assert source.count("inventory.rows_for") >= 1
 
 
-def test_vapps_start_collapsed_in_hosts_and_clusters():
-    """The cluster already lists every VM in it, so nine open vApps bury the hosts.
-
-    A vApp is a unit you open when you mean to. It stays expanded in VMs & Folders, where
-    containers are the organising principle.
-    """
-    import inspect
-
-    from zcli_vsphere.tui.app import ExplorerScreen
-
-    source = inspect.getsource(ExplorerScreen.add_branch)
-    assert 'self.lens == "hosts" and tag == "va"' in source
-    assert "expand=not closed" in source
-
-
 def test_storage_quantities_are_named_not_divided():
     """`committed / (committed + uncommitted)` is not a usage percentage.
 
@@ -4545,3 +4530,49 @@ def test_no_row_is_attributed_to_the_wrong_vcenter():
         owner = root["_session"]
         wrong = [d["name"] for d in descendants if d.get("_session") is not owner]
         assert not wrong, f"under {root['name']}, these came from another vCenter: {wrong[:5]}"
+
+
+def test_only_pools_and_vapps_start_closed():
+    """Everything else in the tree is structure and starts open.
+
+    A resource pool and a vApp are units you open when you mean to; the cluster above them
+    already lists every VM they hold, so opening them by default buries the hosts and pools
+    the view is for. Everything else — datacenters, clusters, folders, switches — is the
+    shape of the estate, and a tree that hides the machines behind two more keystrokes is a
+    tree you have to work to read. The rule is the same however many vCenters are connected:
+    it briefly was not, and collapsing the datacenters to make room made the tree unreadable
+    for the one environment most people have.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import CLOSED, ExplorerScreen, ZcliApp
+
+    async def check(count: int):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            if count > 1:
+                other = DemoSession()
+                other.env.name, other.env.host = "lab", "vcsa.lab.zpod.io"
+                app.sessions["lab"] = other
+                app.switch_screen(ExplorerScreen())
+            for _ in range(8):
+                await pilot.pause()
+
+            shut: list[str] = []
+            opened: list[str] = []
+
+            def walk(node):
+                for child in node.children:
+                    tag = (child.data or {}).get("tag", "?")
+                    if child.children:
+                        (shut if not child.is_expanded else opened).append(tag)
+                    walk(child)
+
+            walk(app.screen.query_one("#tree").root)
+            return set(shut), set(opened)
+
+    for count in (1, 2):
+        shut, opened = asyncio.run(check(count))
+        assert shut <= set(CLOSED), f"{count} env(s): unexpectedly closed: {shut - set(CLOSED)}"
+        assert "dc" in opened and "cl" in opened, f"{count} env(s): structure must start open"

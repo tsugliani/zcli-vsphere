@@ -2920,6 +2920,29 @@ ISSUES = [
        "one broke on a renamed local — and were rewritten to build the tree and look at it, "
        "which is what they were always meant to be checking.",
    tag="reported"),
+
+ dict(n=192, area="Explorer", title="Making room for a second vCenter collapsed the first one",
+   symptom="Reported straight after the multi-environment tree: it &ldquo;tends to collapse "
+           "the tree view&rdquo;. Only resource pools and vApps should start closed.",
+   cause="Two rules where there should have been one. Datacenters were collapsed whenever "
+         "more than one environment was connected — my own attempt to stop three estates "
+         "filling the screen — and vApps were collapsed only in Hosts&nbsp;&amp;&nbsp;Clusters. "
+         "So what started open depended on the lens <em>and</em> on how many vCenters "
+         "happened to be connected, which is not something a reader can hold.",
+   fix="One list, <code>CLOSED = (\"rp\", \"va\")</code>, applied everywhere and however "
+       "many environments are connected. Everything else is the shape of the estate and "
+       "starts open.",
+   why="A pool and a vApp are units you open when you mean to — the cluster above them "
+       "already lists every VM they hold, so opening them by default buries the hosts the "
+       "view is for. Everything else is structure, and a tree that hides the machines behind "
+       "two more keystrokes is a tree you have to work to read. Trading that away to make "
+       "room for a second vCenter was a bad trade: it degraded the case almost everyone is "
+       "in — one environment — to improve the one they are sometimes in. The test that "
+       "guarded the old behaviour turned out to be the third in this file asserting on "
+       "<em>source text</em>: it checked that two particular strings appeared inside "
+       "<code>add_branch</code>. It is gone, replaced by one that opens the tree with one "
+       "environment and with two and looks at which nodes are actually closed.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.

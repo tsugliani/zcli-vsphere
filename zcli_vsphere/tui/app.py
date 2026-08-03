@@ -45,6 +45,13 @@ log = mod("tui")
 # screen of its own; the order the bar is walked in lives in VIEW_BAR.
 VIEWS = ("pg", "ds")
 
+# What starts closed, everywhere, whatever else is on screen. Both are *units you open
+# when you mean to* rather than structure you read past: the cluster above them already
+# lists every VM they hold, so opening them by default buries the hosts and pools the view
+# is for. Everything else is structure and starts open — a tree that hides the machines
+# behind two more keystrokes is a tree you have to work to read.
+CLOSED = ("rp", "va")
+
 
 @dataclass
 class LensIndex:
@@ -433,11 +440,6 @@ class ExplorerScreen(Screen):
         self._tree_index = LensIndex()
         sessions = self.app.sessions or (
             {"": self.app.session} if self.app.session is not None else {})
-        # With one vCenter the tree opens as it always has, down to the clusters. With
-        # several, the roots open and their datacenters do not: three estates expanded at
-        # once is a thousand-line tree in which the second vCenter is off the bottom of the
-        # screen, which is the one thing a multi-vCenter tree exists to show.
-        many = len(sessions) > 1
         for name, session in sessions.items():
             self._indexes[name] = self._index(session)
             if not self._tree_index.children:
@@ -448,7 +450,7 @@ class ExplorerScreen(Screen):
             root = tree.root.add(self._label("vc", vc), data=vc, expand=True)
             for row in inventory.rows_for(session, "dc"):
                 row["_session"] = session
-                node = root.add(self._label("dc", row), data=row, expand=not many)
+                node = root.add(self._label("dc", row), data=row, expand=True)
                 self.add_branch(node, "dc", row, index=self._indexes[name])
         tree.focus()
         if tree.cursor_line < 0:
@@ -622,11 +624,7 @@ class ExplorerScreen(Screen):
                                          extra=extra)
 
             if has_children:
-                # vApps start closed in Hosts & Clusters. The cluster already lists every
-                # VM in it, so nine open vApps bury the hosts and pools this view is for —
-                # and a vApp is a unit you open when you mean to, not one you read past.
-                closed = self.lens == "hosts" and tag == "va"
-                child_node = node.add(label, data=row, expand=not closed)
+                child_node = node.add(label, data=row, expand=tag not in CLOSED)
                 self.add_branch(child_node, tag, row, pad + ("  " if extra else ""),
                                 index=index)
             else:

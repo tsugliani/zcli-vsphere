@@ -60,7 +60,9 @@ SCREENS = [
      "once is a thousand-line tree in which the second vCenter is off the bottom of the screen "
      "— the one thing a multi-vCenter tree exists to show. Every row is stamped with the "
      "session it came from, and the parenthood index is built per vCenter: morefs are unique "
-     "within one and not across several."),
+     "within one and not across several. Only resource pools and vApps start closed — "
+     "everything else is the shape of the estate, and collapsing the datacenters to make room "
+     "for a second vCenter degraded the case almost everyone is in — issue&nbsp;192."),
     ("test_env_manager", "Environment manager · Ctrl+E",
      "Full CRUD: <kbd>a</kbd> add, <kbd>e</kbd> edit, <kbd>t</kbd> test, <kbd>d</kbd> delete, "
      "<kbd>s</kbd> set default, <kbd>Enter</kbd> connect. Columns are sized to their content, and two "
