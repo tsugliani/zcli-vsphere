@@ -100,6 +100,25 @@ class Settings(BaseModel):
     icons: bool = True
     hide_agent_vms: bool = True
 
+    # Which container types open by default in the explorer. Pools and vApps are left out:
+    # they are units you open when you mean to, and the cluster above them already lists
+    # every VM they hold. Everything else is the shape of the estate, and a tree that hides
+    # the machines behind two more keystrokes is a tree you have to work to read.
+    #
+    # A list rather than a set because this is serialised to JSON, and sorted on the way in
+    # so a hand-edited config cannot make the settings pane draw its rows in a new order
+    # every time it is opened.
+    tree_expanded: list[str] = Field(default_factory=lambda: ["cl", "dc", "dvs", "f", "pod"])
+
+    @field_validator("tree_expanded")
+    @classmethod
+    def _known_types(cls, value: list[str]) -> list[str]:
+        """Drop anything that is not an expandable type, so a stale or hand-edited config
+        cannot leave a name in here that no longer means anything."""
+        from .objects import EXPANDABLE
+
+        return sorted(set(value) & set(EXPANDABLE))
+
     # Bars are sized from the space they are drawn into by default, because the audience
     # ranges from a 80x24 serial console to a 240-column ultrawide and neither is served
     # by one number. Operators who want the picture identical everywhere — comparing two

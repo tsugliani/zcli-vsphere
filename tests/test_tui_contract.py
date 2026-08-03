@@ -4545,8 +4545,12 @@ def test_only_pools_and_vapps_start_closed():
     """
     import asyncio
 
+    from zcli_vsphere.config import Settings
     from zcli_vsphere.demo import DemoSession
-    from zcli_vsphere.tui.app import CLOSED, ExplorerScreen, ZcliApp
+    from zcli_vsphere.objects import EXPANDABLE
+    from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
+
+    closed = set(EXPANDABLE) - set(Settings().tree_expanded)
 
     async def check(count: int):
         app = ZcliApp(DemoSession())
@@ -4574,5 +4578,75 @@ def test_only_pools_and_vapps_start_closed():
 
     for count in (1, 2):
         shut, opened = asyncio.run(check(count))
-        assert shut <= set(CLOSED), f"{count} env(s): unexpectedly closed: {shut - set(CLOSED)}"
+        assert shut <= closed, f"{count} env(s): unexpectedly closed: {shut - closed}"
         assert "dc" in opened and "cl" in opened, f"{count} env(s): structure must start open"
+
+
+def test_the_settings_arrows_move_the_selection_not_the_scrollbar():
+    """The body became a scroll container when the list grew sections, and a focusable one
+    takes `up`/`down` for its own scrolling — so the cursor sat on the first setting while
+    the pane scrolled underneath it. The keys did something, just not the thing the footer
+    promises."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.settings import OPTIONS
+
+    async def check():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.press("f10")
+            for _ in range(4):
+                await pilot.pause()
+            for _ in range(len(OPTIONS) - 1):
+                await pilot.press("down")
+            await pilot.pause()
+            body = app.screen.query_one("#settings-body")
+            return app.screen.cursor, app.screen._line_of[app.screen.cursor], \
+                body.scroll_offset.y, body.size.height
+
+    cursor, line, top, height = asyncio.run(check())
+    assert cursor == len(OPTIONS) - 1, "the arrows never reached the last setting"
+    assert top <= line < top + height, "the selected setting scrolled out of view"
+
+
+def test_every_expandable_type_can_be_toggled_and_nothing_else_is_offered():
+    """The toggles are built from the hierarchy table rather than listed by hand, so an
+    edge added there cannot leave the settings pane behind."""
+    from zcli_vsphere.objects import EXPANDABLE
+    from zcli_vsphere.tui.settings import OPTIONS
+
+    offered = [o.member for o in OPTIONS if o.attr == "tree_expanded"]
+    assert sorted(offered) == sorted(EXPANDABLE)
+    assert "vc" not in offered, "the root cannot start closed — that is an empty tree"
+
+
+def test_toggling_expansion_changes_the_tree():
+    """The setting is the thing the tree reads, not a preference recorded beside it."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
+
+    async def closed_tags(expanded: list[str]) -> set[str]:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            app.settings = app.settings.model_copy(update={"tree_expanded": expanded})
+            app.switch_screen(ExplorerScreen())
+            for _ in range(8):
+                await pilot.pause()
+
+            shut: set[str] = set()
+
+            def walk(node):
+                for child in node.children:
+                    if child.children and not child.is_expanded:
+                        shut.add((child.data or {}).get("tag", "?"))
+                    walk(child)
+
+            walk(app.screen.query_one("#tree").root)
+            return shut
+
+    assert "cl" not in asyncio.run(closed_tags(["cl", "dc", "f", "pod", "dvs"]))
+    assert "cl" in asyncio.run(closed_tags(["dc"])), "unticking a type must close it"

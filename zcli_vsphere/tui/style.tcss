@@ -633,7 +633,7 @@ ConsoleScreen {
 
 #settings {
     width: 88;
-    height: auto;
+    height: 80%;
     border: round #2B333F;
     background: #171C24;
     padding: 0;
@@ -659,6 +659,14 @@ ConsoleScreen {
 /* The one thing the skeleton cannot know: this body takes the slack, so the footer sits
    at the bottom of the pane rather than floating up under the last line. */
 #logs-body {
+    height: 1fr;
+    max-height: 100%;
+    scrollbar-size: 1 1;
+}
+
+/* The settings body takes the slack so the footer stays at the bottom, exactly as the
+   log viewer's does. */
+#settings-body {
     height: 1fr;
     max-height: 100%;
     scrollbar-size: 1 1;

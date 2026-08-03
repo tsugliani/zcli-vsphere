@@ -45,13 +45,6 @@ log = mod("tui")
 # screen of its own; the order the bar is walked in lives in VIEW_BAR.
 VIEWS = ("pg", "ds")
 
-# What starts closed, everywhere, whatever else is on screen. Both are *units you open
-# when you mean to* rather than structure you read past: the cluster above them already
-# lists every VM they hold, so opening them by default buries the hosts and pools the view
-# is for. Everything else is structure and starts open — a tree that hides the machines
-# behind two more keystrokes is a tree you have to work to read.
-CLOSED = ("rp", "va")
-
 
 @dataclass
 class LensIndex:
@@ -624,7 +617,12 @@ class ExplorerScreen(Screen):
                                          extra=extra)
 
             if has_children:
-                child_node = node.add(label, data=row, expand=tag not in CLOSED)
+                # One rule, from the settings, in every lens and however many vCenters
+                # are connected. It briefly depended on both, which is not something a
+                # reader can hold — and the defaults leave pools and vApps closed because
+                # the cluster above them already lists every VM they hold.
+                expanded = tag in self.app.settings.tree_expanded
+                child_node = node.add(label, data=row, expand=expanded)
                 self.add_branch(child_node, tag, row, pad + ("  " if extra else ""),
                                 index=index)
             else:

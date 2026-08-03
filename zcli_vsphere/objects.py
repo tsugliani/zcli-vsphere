@@ -947,6 +947,17 @@ HIERARCHIES: dict[str, dict[str, tuple[str, ...]]] = {
                  "f": ("f", "dvs", "pg"), "dvs": ("pg",)},
 }
 
+# Every type that can hold children in at least one lens, and therefore every type whose
+# default expansion is a choice worth offering. Derived from the hierarchy table rather
+# than written beside it, so adding an edge there cannot leave this behind. The vCenter is
+# excluded: it is the root, and a root that starts closed is a tree that starts empty.
+EXPANDABLE: tuple[str, ...] = tuple(sorted({
+    parent
+    for lens in HIERARCHIES.values()
+    for parent, children in lens.items()
+    if children and parent != "vc"
+}))
+
 HIERARCHY_LABELS = {
     "hosts": "Hosts & Clusters",
     "vms": "VMs & Folders",

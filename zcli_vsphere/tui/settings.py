@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
-from textual.containers import Vertical
+from textual.containers import Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Static
 
@@ -30,7 +30,12 @@ class Option:
 
     attr: str
     label: str
-    why: str
+    why: str = ""
+    # Which block of the pane it belongs to. Headings, not tabs or sub-screens: the list
+    # is long enough to need grouping and nowhere near long enough to need navigating,
+    # and a heading costs no key and no new idea. `↑↓` still walks the settings and skips
+    # the headings, so there is exactly one way to move around in here.
+    section: str = ""
     lo: int = 0
     hi: int = 0
     # A fixed set of values, stepped with the same keys a number is. Third and last kind
@@ -39,6 +44,10 @@ class Option:
     # Attribute that, when on, makes this one inert — shown, but greyed and explained
     # rather than hidden, so nobody hunts for a setting that is only temporarily moot.
     inert_when: str = ""
+    # When set, `attr` names a *list* on the settings and this is the value toggled in and
+    # out of it. The fourth and last kind of control here — anything needing a fifth wants
+    # a screen of its own rather than another branch in this one.
+    member: str = ""
 
     @property
     def numeric(self) -> bool:
@@ -49,22 +58,46 @@ class Option:
         """Anything `+`/`-` walks, which is both the numbers and the choices."""
         return self.numeric or bool(self.choices)
 
+    def value_of(self, settings):
+        if self.member:
+            return self.member in getattr(settings, self.attr)
+        return getattr(settings, self.attr)
+
+
+def _tree_options() -> list[Option]:
+    """One toggle per expandable type, built from the registry.
+
+    Written out by hand this would be seven records that go stale the moment the hierarchy
+    table grows an edge — which is the same argument the column descriptors make, and the
+    reason `EXPANDABLE` is derived there rather than listed here.
+    """
+    from ..objects import EXPANDABLE, TYPES
+
+    return [
+        Option(
+            "tree_expanded",
+            # `.title`, not `plural.title()`: "VAPPS".title() is "Vapps", and vApp is a
+            # product name rather than a word. The descriptor already knows this.
+            TYPES[tag].title,
+            member=tag,
+            section="EXPLORER · expand these by default",
+        )
+        for tag in EXPANDABLE
+    ]
+
 
 OPTIONS: list[Option] = [
     Option(
         "icons",
         "Nerd Font icons for object types",
         "off shows coloured three-letter tags — for a font without icons",
-    ),
-    Option(
-        "hide_agent_vms",
-        "Hide vCLS and other agent VMs in Hosts & Clusters",
-        "by config.managedBy, never by name — always shown in VMs & Folders",
+        section="APPEARANCE",
     ),
     Option(
         "auto_bars",
         "Auto-size bars to the terminal",
         "bars grow with the pane they are drawn in — one layout from 80x24 to ultrawide",
+        section="APPEARANCE",
     ),
     Option(
         "bar_width",
@@ -73,19 +106,29 @@ OPTIONS: list[Option] = [
         lo=theme.BAR_MIN,
         hi=theme.BAR_MAX,
         inert_when="auto_bars",
+        section="APPEARANCE",
     ),
+    Option(
+        "hide_agent_vms",
+        "Hide vCLS and other agent VMs in Hosts & Clusters",
+        "by config.managedBy, never by name — always shown in VMs & Folders",
+        section="EXPLORER",
+    ),
+    *_tree_options(),
     Option(
         "index_ttl_minutes",
         "Cross-environment index: minutes before stale",
         "an older answer is still shown, with its age — this is where stale starts",
         lo=1,
         hi=1440,
+        section="DATA",
     ),
     Option(
         "log_level",
         "Log viewer level  [F12]",
         "what F12 shows — the file always records DEBUG, so this costs you nothing",
         choices=log.PANE_LEVELS,
+        section="DATA",
     ),
 ]
 
@@ -107,7 +150,17 @@ class SettingsScreen(ModalScreen[None]):
     def compose(self) -> ComposeResult:
         with Vertical(id="settings", classes="pane-modal"):
             yield Static(Text(" Settings", style=f"bold {theme.INK}"), id="settings-title", classes="pane-title")
-            yield Static(id="settings-body", classes="pane-body")
+            # Scrolls, like the help overlay and the log viewer. The list grew past a
+            # screen the moment it had sections, and a settings pane you cannot reach the
+            # bottom of is the same fault the website's rail had.
+            body = VerticalScroll(id="settings-body", classes="pane-body")
+            # A focusable scroll container takes `up`/`down` for its own scrolling, which
+            # left the cursor stuck on the first setting while the pane scrolled underneath
+            # it — the keys did something, just not the thing the footer promises. The
+            # arrows belong to the list; this pane scrolls because the selection moves.
+            body.can_focus = False
+            with body:
+                yield Static(id="settings-text")
             yield Static(
                 pane_hints(("space", "toggle"), ("+ -", "adjust"), ("↑↓", "move"),
                            ("esc", "close · saved as you go")),
@@ -129,7 +182,7 @@ class SettingsScreen(ModalScreen[None]):
             # WARNING is the longest level, and it is exactly what this fits.
             return Text(f"‹{getattr(settings, option.attr):^7}›", style=style)
         if not option.numeric:
-            on = getattr(settings, option.attr)
+            on = option.value_of(settings)
             return Text(f"{'[✓]' if on else '[ ]':<{self.CELL}}",
                         style=theme.AMBER if on else theme.MUTED)
         return Text(f"{f'‹{getattr(settings, option.attr):>3} ›':<{self.CELL}}", style=style)
@@ -137,15 +190,32 @@ class SettingsScreen(ModalScreen[None]):
     def _paint(self) -> None:
         settings = self.app.settings
         out = Text()
+        section = ""
+        previous = ""
+        # Where each option's row actually landed, counted as the text is built. An
+        # estimate from the option list was wrong on the first row and scrolled the pane
+        # away from the top the moment it opened — and there is no need to guess when the
+        # thing being measured is being written right here.
+        self._line_of: list[int] = []
         for index, option in enumerate(OPTIONS):
+            previous = section
+            if option.section != section:
+                section = option.section
+                out.append(f"\n  {section}\n", style=f"bold {theme.CYAN}")
             inert = bool(option.inert_when) and getattr(settings, option.inert_when)
             selected = index == self.cursor
-            out.append("\n  ")
+            # A cursor mark, not just a brighter label. The rows in a group of toggles are
+            # three words each, and "which one is selected" cannot rest on weight alone.
+            gap = "\n" if option.why or option.section != previous else ""
+            self._line_of.append(out.plain.count("\n") + len(gap))
+            out.append(f"{gap} {theme.CURSOR if selected else ' '} ", style=theme.AMBER)
             out.append_text(self._value(option, settings, inert=inert))
             out.append(f" {option.label}\n",
                        style=theme.MUTED if inert or not selected else theme.INK)
-            why = f"{option.why} · auto-size is on" if inert else option.why
-            out.append(f"       {why}\n", style=theme.MUTED)
+            if option.why:
+                why = f"{option.why} · auto-size is on" if inert else option.why
+                out.append(f"       {why}\n", style=theme.MUTED)
+            previous = option.section
 
         # Show the effect rather than describing it: the same row, both ways.
         out.append("\n  preview   ", style=theme.MUTED)
@@ -166,7 +236,23 @@ class SettingsScreen(ModalScreen[None]):
             note += f" — {settings.bar_width} will not fit this terminal"
         out.append(f"  64%   {note}", style=theme.MUTED)
         out.append("\n")
-        self.query_one("#settings-body", Static).update(out)
+        self.query_one("#settings-text", Static).update(out)
+        self._reveal()
+
+    def _reveal(self) -> None:
+        """Keep the selected row on screen. Without this the cursor walks off the bottom
+        and the pane looks like it has stopped responding."""
+        body = self.query_one("#settings-body", VerticalScroll)
+        if not self._line_of or body.size.height <= 0:
+            return
+        line = self._line_of[self.cursor]
+        top, bottom = body.scroll_offset.y, body.scroll_offset.y + body.size.height
+        # Two lines of context either side: a selected row flush against the edge reads as
+        # the end of the list.
+        if line - 2 < top:
+            body.scroll_to(y=max(0, line - 2), animate=False)
+        elif line + 3 > bottom:
+            body.scroll_to(y=line + 3 - body.size.height, animate=False)
 
     def _preview_space(self) -> int:
         """What a bar could have on the page behind this modal, not inside it.
@@ -177,6 +263,16 @@ class SettingsScreen(ModalScreen[None]):
         from .detail import BARE_RESERVE, info_width
 
         return info_width(self.app.size.width) - BARE_RESERVE
+
+    def _toggle_member(self, option: Option) -> None:
+        """Add or remove one type from a list setting, kept sorted.
+
+        Sorted on write so the pane's own rows cannot start reordering themselves as a
+        side effect of being changed.
+        """
+        current = set(getattr(self.app.settings, option.attr))
+        current.symmetric_difference_update({option.member})
+        self._save(option.attr, sorted(current))
 
     def _save(self, attr: str, value: object) -> None:
         setattr(self.app.settings, attr, value)
@@ -197,6 +293,9 @@ class SettingsScreen(ModalScreen[None]):
 
     def action_toggle(self) -> None:
         option = OPTIONS[self.cursor]
+        if option.member:
+            self._toggle_member(option)
+            return
         if option.stepped:
             # Space on a number or a choice is a miss, not a request to do nothing: step
             # it, so the one key that works everywhere else works here too.

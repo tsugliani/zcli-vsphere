@@ -2943,6 +2943,32 @@ ISSUES = [
        "<code>add_branch</code>. It is gone, replaced by one that opens the tree with one "
        "environment and with two and looks at which nodes are actually closed.",
    tag="reported"),
+
+ dict(n=193, area="Settings", title="What starts expanded is a preference, and F10 needed sections to hold it",
+   symptom="Asked for, after the expansion rule was settled: make it an option, and split "
+           "F10 into sections — &ldquo;it&rsquo;s starting to have a lot of potential options "
+           "for power users&rdquo;.",
+   cause="Not a bug. Two of the three settings arguments in a row had been about which "
+         "nodes start open, which is the signal that it is a preference rather than a rule "
+         "to get right.",
+   fix="<code>tree_expanded</code> on the settings, and one toggle per expandable type — "
+       "built from the hierarchy table rather than listed by hand, so an edge added there "
+       "cannot leave the pane behind. The pane grew section headings (APPEARANCE, EXPLORER, "
+       "DATA) and a scrolling body, which needed a fourth kind of control: membership of a "
+       "list, beside the checkbox, the number and the choice.",
+   why="Headings, not tabs or sub-screens. The list is long enough to want grouping and "
+       "nowhere near long enough to want navigating, and a heading costs no key and no new "
+       "idea — <kbd>↑↓</kbd> still walks the settings and skips the headings, so there is "
+       "one way to move around in there. Two things went wrong in the doing, both worth "
+       "keeping: a scrolling body is <em>focusable</em> by default and took "
+       "<kbd>↑</kbd>/<kbd>↓</kbd> for its own scrolling, so the cursor sat on the first "
+       "setting while the pane scrolled underneath it — the keys did something, just not "
+       "what the footer promised. And the scroll position was first computed from an "
+       "estimate of how tall each row would be, which was wrong on the very first row and "
+       "opened the pane already scrolled; it now records where each row actually landed as "
+       "the text is built, because there is no need to guess about a thing being written "
+       "right there.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -3086,7 +3112,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 508, "no network, no config, no vCenter", "the default run"),
+ ("unit", 511, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

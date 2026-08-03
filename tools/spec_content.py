@@ -778,8 +778,10 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
 
     (
         "appearance", "Making it yours", "Icons, bar widths, and what the app hides",
-        """<p><kbd>F10</kbd>. Six settings, each stored and each explained in the pane
-        rather than in a manual.</p>""",
+        """<p><kbd>F10</kbd>, in three sections — appearance, explorer, data. Each setting
+        is stored the moment you change it and explained in the pane rather than in a
+        manual, and <kbd>↑↓</kbd> walks them past the headings, so there is one way to move
+        around in there however many there come to be.</p>""",
         [
             ("look-icons", "Icons, or three letters and a colour",
              """Object types are drawn with Nerd Font glyphs from the Font Awesome block —
@@ -790,6 +792,19 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              ["settings_screen", "explorer_without_icons"],
              """<p class="aside">Type is never conveyed by colour alone, which is why the
              fallback is a tag rather than a coloured dot.</p>"""),
+
+            ("look-tree", "What the explorer opens by default",
+             """One toggle per container type. The defaults leave <strong>resource pools and
+             vApps</strong> closed and everything else open: a pool and a vApp are units you
+             open when you mean to, and the cluster above them already lists every VM they
+             hold — while a tree that hides the machines behind two more keystrokes is a
+             tree you have to work to read. Anyone who organises by pool rather than by
+             cluster wants the opposite, which is why it is a setting and not a rule.<br><br>
+             The list of types is built from the same hierarchy table the tree walks, so a
+             type that gains children cannot leave this pane behind.""",
+             [],
+             """<p class="aside">The vCenter itself is never offered: it is the root, and a
+             root that starts closed is a tree that starts empty.</p>"""),
 
             ("look-bars", "Bars, and how wide they should be",
              """Usage bars size themselves to the pane they are drawn in, which is what makes

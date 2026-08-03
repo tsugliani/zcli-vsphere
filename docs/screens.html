@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 191 problems the build actually hit — including one where my own safety guard
+      records the 192 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 508 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 511 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (191)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (192)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3324,6 +3324,22 @@
           <dt>Why this way</dt><dd class="why">A pool and a vApp are units you open when you mean to — the cluster above them already lists every VM they hold, so opening them by default buries the hosts the view is for. Everything else is structure, and a tree that hides the machines behind two more keystrokes is a tree you have to work to read. Trading that away to make room for a second vCenter was a bad trade: it degraded the case almost everyone is in — one environment — to improve the one they are sometimes in. The test that guarded the old behaviour turned out to be the third in this file asserting on <em>source text</em>: it checked that two particular strings appeared inside <code>add_branch</code>. It is gone, replaced by one that opens the tree with one environment and with two and looks at which nodes are actually closed.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-193">
+        <header>
+          <span class="num">193</span>
+          <div>
+            <h3>What starts expanded is a preference, and F10 needed sections to hold it</h3>
+            <p class="area">Settings &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked for, after the expansion rule was settled: make it an option, and split F10 into sections — &ldquo;it&rsquo;s starting to have a lot of potential options for power users&rdquo;.</dd>
+          <dt>Cause</dt><dd>Not a bug. Two of the three settings arguments in a row had been about which nodes start open, which is the signal that it is a preference rather than a rule to get right.</dd>
+          <dt>Fix</dt><dd><code>tree_expanded</code> on the settings, and one toggle per expandable type — built from the hierarchy table rather than listed by hand, so an edge added there cannot leave the pane behind. The pane grew section headings (APPEARANCE, EXPLORER, DATA) and a scrolling body, which needed a fourth kind of control: membership of a list, beside the checkbox, the number and the choice.</dd>
+          <dt>Why this way</dt><dd class="why">Headings, not tabs or sub-screens. The list is long enough to want grouping and nowhere near long enough to want navigating, and a heading costs no key and no new idea — <kbd>↑↓</kbd> still walks the settings and skips the headings, so there is one way to move around in there. Two things went wrong in the doing, both worth keeping: a scrolling body is <em>focusable</em> by default and took <kbd>↑</kbd>/<kbd>↓</kbd> for its own scrolling, so the cursor sat on the first setting while the pane scrolled underneath it — the keys did something, just not what the footer promised. And the scroll position was first computed from an estimate of how tall each row would be, which was wrong on the very first row and opened the pane already scrolled; it now records where each row actually landed as the text is built, because there is no need to guess about a thing being written right there.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -3335,7 +3351,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">508</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">511</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>
