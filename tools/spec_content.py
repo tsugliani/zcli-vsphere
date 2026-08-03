@@ -1,0 +1,695 @@
+"""What the website says, separated from how it is drawn.
+
+`spec.py` renders; this holds the words, the screenshots each part shows and the examples
+under them. Same split as `book_data.py` and the gallery, and for the same reason: prose
+and code ship in one commit, and a section can be rewritten without touching a template.
+
+Every screenshot name here is a snapshot test in `tests/__snapshots__`, so nothing on the
+page can show a screen the suite does not render. Every terminal example is copied from a
+real run against a lab vCenter — never the provider one, which is read-only and whose
+names do not leave it.
+
+The audience is somebody who already administers vSphere. That decides the register: no
+explanation of what a datastore is, and no apology for saying `RetrievePropertiesEx`.
+"""
+
+from __future__ import annotations
+
+CAPABILITIES = [
+    ("Inventory", "VMs, hosts, clusters, datastores, datastore clusters, networks, "
+                  "distributed switches, resource pools, vApps, folders and templates — "
+                  "one batched property read per type."),
+    ("Lifecycle", "Deploy from a catalogued OVA with properties pre-answered, clone, "
+                  "move, resize, mount, tag, export."),
+    ("Hosts", "Maintenance mode with a pre-flight, and services over "
+              "<code>ServiceSystem</code> — SSH, the shell, ntpd — with boot policy."),
+    ("vApps", "Ordered power with the group sequence reported, membership, properties, "
+              "and a members table with CPU and memory per VM."),
+    ("Console", "Send keystrokes over <code>PutUsbScanCodes</code>, take a screenshot, or "
+                "hand the terminal to <code>ssh</code> and take it back."),
+    ("Scripting", "<code>--json</code> on everything, exit codes that distinguish "
+                  "not-found from ambiguous from refused, and a field picker that turns "
+                  "<code>find</code> into a query tool."),
+]
+
+
+# ── one long page, in nine parts ─────────────────────────────────────────────
+# (anchor, eyebrow, title, intro, [(sub anchor, sub title, prose, shots, extra)])
+
+SECTIONS: list[tuple] = [
+    (
+        "connect", "Connecting", "Several vCenters, one keystroke apart",
+        """<p>Credentials live in one Fernet-encrypted store with a <code>0600</code>
+        keyfile, so they are never in shell history or a dotfile. An environment is written
+        only after it has connected — there is no way to save one that has never
+        worked.</p>""",
+        [
+            ("connect-manage", "The connection manager",
+             """<kbd>Ctrl+E</kbd> anywhere. Add, edit, test, delete, set the default and
+             connect, without leaving the app. The probe streams its steps — resolve,
+             TCP, TLS, login, API version — so a failure names the stage it failed at
+             rather than reporting <em>could not connect</em>.""",
+             ["env_manager", "env_add_form"],
+             """<div class="cmds"><table><tbody>
+             <tr><td>env add <span class="df">NAME --host H --user U</span></td><td>Prompts for anything omitted, tests, then saves.</td></tr>
+             <tr><td>env list · info · test <span class="df">[--all]</span></td><td>Round-trip the credentials; report API version and latency.</td></tr>
+             <tr><td>env use <span class="df">NAME</span></td><td>Set the default. <code>-e</code> overrides per command.</td></tr>
+             <tr><td>env rm <span class="df">NAME</span></td><td>Forget it. The index for it goes too.</td></tr>
+             </tbody></table></div>"""),
+
+            ("connect-first", "First run",
+             """With nothing configured the app opens on the manager rather than an error
+             telling you to go and use the CLI. The first environment you add becomes the
+             default.""",
+             ["env_manager_first_run"],
+             """<p class="aside">Certificates: <code>--insecure</code> is per invocation and
+             per environment, never global. A saved environment records which choice was
+             made, so a lab with a self-signed certificate does not quietly lower the bar
+             for production.</p>"""),
+
+            ("connect-session", "Staying connected",
+             """A TUI holds one connection for hours. vCenter closes an idle session after
+             thirty minutes, a load balancer recycles the socket sooner, and a NAT table
+             has its own opinion. A keep-alive ping every ten minutes prevents the first;
+             recovery handles the rest — the session is taken back <em>on the same stub</em>,
+             so every managed object already handed out keeps working.""",
+             [],
+             """<p class="aside">Recovery is invisible on purpose: a dropped connection is
+             reconnected and the work re-run once, with nothing on screen. Anything that
+             survives that becomes one line, and the traceback goes to the log. What is
+             never retried is a refusal — if vCenter answered, the connection is alive and
+             the answer is real, including <em>wrong password</em>.</p>"""),
+        ],
+    ),
+
+    (
+        "find", "Finding", "Four hierarchies, one palette, and a search across every vCenter",
+        """<p>Everything here reads from one cached inventory per type. Opening the palette
+        after a list view costs nothing, because it is the same rows.</p>""",
+        [
+            ("find-explorer", "The explorer's four lenses",
+             """An object's parent depends on the question. A host lives under a cluster;
+             the same VM lives under a folder. <kbd>H</kbd> <kbd>V</kbd> <kbd>S</kbd>
+             <kbd>N</kbd> switch lens, and parenthood comes from a per-lens table rather
+             than the inventory path — which is why a VM hangs off the <em>cluster</em> in
+             Hosts &amp; Clusters: DRS moves it between hosts, and a tree that reshuffles
+             while you read it is worse than one that tells you slightly less.""",
+             ["explorer_hosts_and_clusters", "explorer_vms_and_folders"],
+             """<p class="aside">vCLS agents are hidden in Hosts &amp; Clusters and nowhere
+             else, recognised by <code>config.managedBy</code> and never by name. A
+             cluster's root resource pool is not drawn at all, because it <em>is</em> the
+             cluster.</p>"""),
+
+            ("find-lenses", "Storage and networks",
+             """The same tree, rooted differently. Datastores carry their usage colour in
+             the tree itself, so a nearly-full one is visible before you select it.
+             Portgroups sit under the switch that owns them, and type comes from the
+             object's class rather than its name — a real environment has a DVPG literally
+             called <code>VM Network</code>.""",
+             ["explorer_storage", "explorer_networks"],
+             ""),
+
+            ("find-lists", "The two flat lists",
+             """Networks and Storage are the only types with a list view of their own, and
+             they earn it: usage bars, VLANs, uplinks and port counts are columns a tree
+             cannot carry. VMs, hosts and vApps had lists once and lost them — the explorer
+             reaches all three through whichever hierarchy matches the question, and a flat
+             list of the same rows with less context was a second way to do one thing.""",
+             ["datastore_list"],
+             """<p class="aside">Neither list has a selection gutter. Acting on several
+             datastores or portgroups at once is not a convenience, it is a way to make one
+             mistake many times — and a checkbox that leads nowhere is an invitation to
+             try.</p>"""),
+
+            ("find-palette", "Ctrl+K",
+             """Every type at once, grouped in a fixed order so the shape of the result does
+             not move under your fingers between keystrokes. Three rows per group with a
+             line naming what was hidden, <kbd>Ctrl+O</kbd> to expand one, and the best
+             overall match preselected so <kbd>Enter</kbd> straight after typing usually
+             lands where you meant.""",
+             ["palette_groups_every_type", "palette_prefix_scopes_to_one_group"],
+             """<p class="aside">Prefixes scope it: <code>vm:</code> <code>h:</code>
+             <code>cl:</code> <code>va:</code> <code>pg:</code> <code>ds:</code>
+             <code>t:</code>. Matching is on names and addresses only — never paths, or
+             <code>vm</code> would select every object in a datacenter with a /vm
+             folder.</p>"""),
+
+            ("find-address", "By address, MAC or guest hostname",
+             """The three things you have when something is broken and none of them is the
+             VM's name. A MAC search builds an index of every virtual NIC on first use —
+             0.22 s for 77 VMs, then a millisecond — and a guest hostname is matched from
+             VMware Tools, which is often not what vCenter calls the VM.""",
+             ["palette_finds_an_ip_address", "palette_finds_a_mac_address",
+              "palette_finds_a_guest_hostname"],
+             ""),
+
+            ("find-nothing", "When nothing matches",
+             """The nearest names, not a blank pane. Everything in this tool that cannot
+             find something offers what it does have — the CLI does the same, with exit
+             code 3.""",
+             ["palette_no_matches"],
+             ""),
+
+            ("find-advanced", "Advanced search",
+             """The other question. Ctrl+K answers <em>take me to that thing</em>; this
+             answers <em>show me all of them, like this</em>. Filter as you type, then
+             <kbd>Ctrl+F</kbd> for scope, type, fields and sort. Fields are offered once a
+             type is chosen, because objects of different types share no properties — a CPU
+             column over datastores and VMs is blank for half its rows.""",
+             ["search_pane", "search_view_options"],
+             """<p class="aside">Clicking a column heading sorts by it and again reverses.
+             Sorting is numeric where a cell is a number — a VMS column of 9 and 10 ordered
+             as text puts ten first — and rows with no value in that field sort last in
+             both directions.</p>"""),
+
+            ("find-across", "Across every vCenter",
+             """Advanced search spans all registered environments by default; the others are
+             read from a small on-disk index rather than logged into. <kbd>Enter</kbd> on a
+             result connects to that vCenter and opens the object, resolved live by moref.
+             In Ctrl+K the same is available on demand with an <code>@</code> prefix,
+             because that pane is about getting somewhere fast.""",
+             [],
+             """<pre class="term">$ zcli-vsphere index --show
+  <span class="y">cloud</span>             27 objects   2h ago
+  <span class="y">timetest</span>          22 objects   2h ago
+  <span class="y">vcf910400</span>         33 objects   2h ago
+  <span class="y">prod-dc2</span>          <span class="r">never indexed</span>
+
+$ zcli-vsphere -e cloud find esxi11 --all-envs
+  h     esxi11.cloud.zpod.io    /Datacenter/host/Cluster/esxi11.cloud.zpod.io
+  <span class="m">elsewhere</span>
+  <span class="y">timetest</span>     h     esxi11.timetest.zpod.io   /Datacenter/host/Cluster/…   2h ago
+  <span class="y">vcf910400</span>    h     esxi11.vcf910400.zpod.io  /mgmt-domain-dc01/host/…     2h ago</pre>
+             <p class="aside">The index holds names, paths, morefs and the addresses a
+             search matches — nothing that is not already on screen, written
+             <code>0600</code> beside the config. The environment you are connected to is
+             never served from it, an environment with no index is reported rather than
+             quietly connected to, and every answer carries its age.</p>"""),
+
+            ("find-cli", "From the CLI",
+             """<code>find</code> is the same search. With <code>--type</code> it becomes a
+             query tool: <code>--fields</code> chooses columns from the descriptor and from
+             the raw properties, <code>--sort</code> orders them, <code>--json</code> takes
+             the lot away.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e cloud find esxi --type h --fields name,ST,VER,summary.hardware.memorySize --sort -summary.hardware.memorySize
+  <span class="m">NAME                  ST  VER    SUMMARY.HARDWARE.MEMORYSIZE</span>
+  esxi11.cloud.zpod.io  ok  8.0.3  51534311424
+  esxi12.cloud.zpod.io  ok  8.0.3  51534311424
+  esxi13.cloud.zpod.io  ok  8.0.3  51534311424
+
+  <span class="m">3 objects</span>
+
+$ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type offers</span>
+  ENV · NAME · PATH · MOREF · TYPE · CAPACITY · FREE · USED · VMS
+  summary.type · summary.capacity · summary.freeSpace · summary.accessible …</pre>"""),
+        ],
+    ),
+
+    (
+        "read", "Reading an object", "Everything known about it, beside everything you can do to it",
+        """<p><kbd>Enter</kbd> opens the full view: the object on the left, its operations
+        on the right. Actions declare their own preconditions, so one you cannot use says
+        <em>needs on</em> rather than failing when pressed.</p>""",
+        [
+            ("read-vm", "A virtual machine",
+             """Identity, live utilisation against that VM's <em>own</em> allocation, the
+             network cards with their backing type and MAC, storage, guest filesystems and
+             OVF properties. The flags line at the top carries the three facts that are
+             invisible in every list and each of which turns a routine operation into an
+             incident: a snapshot nobody remembers, a connected CD device, and a VM blocked
+             on a question.""",
+             ["detail_screen_vm"],
+             """<pre class="term">$ zcli-vsphere -e cloud vm info vcsa
+  <span class="m">IDENTITY</span>
+    guest os      Other 3.x or later Linux (64-bit)
+    hostname      vcsa.cloud.zpod.io
+    tools         <span class="g">running</span> · 13312
+  <span class="m">RESOURCES</span>
+    cpu           4 vCPU · 1 core/socket    █░░░░░░░░░    7%  525 MHz
+    memory        21 GB                     █░░░░░░░░░   13%  2795 MB active
+  <span class="m">STORAGE</span>
+    allocated     741.8 GB
+    written       █░░░░░░░░░░░░░░░░░░░ 62.9 GB of 741.8 GB  8%
+    cdrom1        CD/DVD drive 0 (disconnected)</pre>"""),
+
+            ("read-live", "Live counters, per VM",
+             """CPU against what that VM could use, active memory against configured,
+             consumed beside it, network and per-disk throughput with storage latency, and
+             uptime. Percentages are of the VM's own allocation — 80% of two vCPUs and 80%
+             of thirty-two are the same colour and the same problem. Consumed memory is
+             drawn flat rather than in the usage gradient: a VM consuming all of its
+             configured memory is the normal steady state, and a column that is always red
+             stops meaning anything.""",
+             [],
+             """<p class="aside">Ballooning and swapping appear only when they are
+             happening. They are the memory-pressure signals that matter, and printing
+             <em>0 MB ballooned</em> next to a real swap figure reads as two problems where
+             there is one.</p>"""),
+
+            ("read-host", "A host",
+             """ESXi build, hardware, load, and then the deep configuration: the network
+             topology as a diagram, every physical NIC with MAC, speed, driver and the
+             switch it serves, VMkernel ports with their services, storage adapters and
+             every LUN. Fetched on open — the host <em>list</em> stays one batched
+             call.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io
+  <span class="m">EVACUATION</span>
+    vms to move   3 running
+    memory        29 GB needed · 38 GB free on 2 other hosts
+    blocked       <span class="g">✓ nothing stops these VMs moving</span></pre>
+             <p class="aside">The evacuation block is the pre-flight for maintenance mode:
+             how many VMs, whether the memory fits on the rest of the cluster, and which
+             VMs cannot move — a CD device pinning one to this host, a disk on storage no
+             other host mounts, a portgroup no other host has.</p>"""),
+
+            ("read-cluster", "A cluster",
+             """Aggregate CPU, and consumed against active memory as two separate bars —
+             they routinely differ by three or four times, and a capacity decision needs
+             both. Per host, all four metrics form a table with a gradient bar each, so the
+             gap between consumed and active is something you see rather than calculate.
+             DRS and HA are decoded into words, including the admission-control policy and
+             any DRS fault with the VM it applies to.""",
+             [],
+             """<p class="aside">The per-host table folds onto two lines when the terminal
+             is too narrow for it, and folds back on resize. Names are never truncated to
+             make room — the columns give way from the right instead.</p>"""),
+
+            ("read-datastore", "A datastore",
+             """Capacity, what is attached, where the space went, the vSAN block when it is
+             vSAN, and every VM with disks here — collapsed to one line each by default,
+             <kbd>Space</kbd> to expand into the individual disks. A VM straddling two
+             datastores says so.""",
+             ["detail_screen_datastore"],
+             """<p class="aside">Hosts in the same cluster that <em>cannot</em> see a shared
+             datastore are named: three hosts of four is a placement trap that works until
+             HA puts a VM on the fourth. Local disks are exempt, by
+             <code>summary.multipleHostAccess</code> rather than by name.</p>"""),
+
+            ("read-vapp", "A vApp",
+             """A vApp is deployed as one thing and read as one thing, so its members carry
+             a CPU and a memory bar each — three where the pane has room, two where it does
+             not, none on a narrow one. Then the start order, group by group, with the stop
+             action each member is configured for.""",
+             ["detail_screen_vapp"],
+             ""),
+
+            ("read-related", "Going to what a page mentions",
+             """<kbd>g</kbd> opens anything the page lists — a vApp's VMs, the VMs on a
+             datastore, the datastores a cluster can reach, the portgroup a NIC is on.
+             Grouped by type, filtered as you type, because <em>which datastore</em> and
+             <em>which network</em> are different questions and a flat list of twenty rows
+             answers neither quickly.""",
+             ["related_picker"],
+             ""),
+
+            ("read-events", "What happened to it",
+             """<kbd>v</kbd> on any object: what vCenter has recorded about it lately,
+             newest first, errors in red. Scoped to the object itself rather than its
+             children — a cluster's own events are about the cluster, and four hundred VM
+             power-ons underneath would bury them.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e cloud events esxi11.cloud.zpod.io -n 4
+  07-15 18:09  <span class="m">system</span>  DRS migrated zbox-01 from esxi12 to esxi11 in cluster Cluster
+  07-15 18:09  <span class="m">system</span>  Migrating zbox-01 off host esxi12
+  07-08 15:04  <span class="m">system</span>  Alarm 'Host memory usage' changed from Gray to Green
+  07-08 15:02  <span class="m">system</span>  Task: Migrate virtual machine</pre>"""),
+        ],
+    ),
+
+    (
+        "storage", "Storage", "Three numbers that mean three different things",
+        """<p>vSphere reports VM storage in ways that are easy to misread, and this tool
+        was misreading them for a while. <code>summary.storage.committed</code> is space on
+        the datastore with every replica in it; a disk's <code>capacityInKB</code> is what
+        the guest sees. Dividing one by the other produces a percentage that means
+        nothing.</p>""",
+        [
+            ("storage-vm", "What a VM occupies",
+             """The bar is the disks and only the disks, against what they were allocated,
+             in the guest's own units — so a VM whose thin disks are full reads 100% rather
+             than 194%. Swap has its own line, because on anything with more memory than
+             disk it is most of every other figure vSphere reports. And the maximum is
+             spelled out, because <em>104 GB</em> on a VM with 28 GB of disk is
+             unexplainable otherwise.""",
+             [],
+             """<pre class="term">  <span class="m">STORAGE</span>
+    allocated       28.0 GB   <span class="m">across 3 disks, all thin</span>
+    written         ███░░░░░░░░░░░░░░░░░ 4.7 GB of 28.0 GB  17%
+    swap            48.1 GB   <span class="m">memory that is not reserved, while the VM runs</span>
+    maximum         56.0 GB disks (28.0 GB × 2 copies)  +  48.1 GB swap  +  346 MB other  =  104.4 GB
+    policy          vSAN Default Storage Policy
+                     <span class="y">FTT=1</span>  RAID-1 · 2 copies  thin</pre>
+             <p class="aside">The decomposition is measured from <code>layoutEx</code>, not
+             modelled: vSphere files a vSAN disk under <code>diskDescriptor</code> and a
+             VMFS or NFS one under <code>diskExtent</code>, and the host's userworld swap
+             under <code>uwswap</code>. Checked against fourteen VMs on a production
+             cluster before it was written into the page.</p>"""),
+
+            ("storage-policy", "Storage policies, as facts rather than a sentence",
+             """The policy's name is what it is called; the chips are what it does. FTT
+             takes the accent, the RAID level it implies sits beside it, and anything that
+             trades away a guarantee — force provisioning, disabled checksums — is in the
+             warning hue. Stripe width, space reservation, cache reservation, an IOPS limit
+             and a stretched cluster's site FTT appear when set and stay silent at their
+             defaults.""",
+             [],
+             """<p class="aside">Replicas are FTT+1 only under mirroring.
+             <code>replicaPreference</code> decides mirroring against erasure coding and
+             FTT decides RAID-5 against RAID-6, so an erasure-coded FTT=1 reads
+             <em>1.33× capacity</em> rather than <em>2 copies</em> — the difference between
+             a correct capacity plan and one that is wrong by half.</p>"""),
+
+            ("storage-snapshots", "Snapshots, read-only",
+             """The tree, with when each was taken, how old it is, whether it holds memory,
+             which one is current, and what it is holding. Age carries the warning colour:
+             one taken this morning is a backup, one from last year is a datastore leak
+             nobody is watching.""",
+             [],
+             """<pre class="term">  <span class="m">STORAGE</span>
+    snapshots       131.2 GB   1 snapshot · <span class="r">oldest 341 days</span>
+                     ▸ VM Snapshot 8/26/2025  2025-08-26 10:26   <span class="r">341d</span>   131.2 GB  disk only</pre>
+             <p class="aside">There is no create, revert or delete on either surface, and a
+             test fails the build if an action with one of those words appears. A snapshot
+             operation on the wrong VM is unrecoverable, and this tool has no business
+             putting one two keystrokes from an operator. Its <em>size</em> is the redo log
+             the snapshot is pinning — on one real VM, 131 GB sitting on top of a 52 GB base
+             disk.</p>"""),
+
+            ("storage-datastore", "Where a datastore's space went",
+             """vSphere reports usage as one number and the vSAN Management SDK breaks it
+             down by vSAN's own object types. This does it from the VMs instead, in
+             categories you can act on — a snapshot can be deleted, a swap file cannot —
+             from one batched read of every VM's file layout.""",
+             [],
+             """<pre class="term">  <span class="m">WHERE THE SPACE WENT</span>
+    virtual disks █████░░░░░ 418.5 GB  57%
+    swap          ██░░░░░░░░ 155.9 GB  21%
+    logs, config  █░░░░░░░░░ 29 MB  0%
+    unattributed  ██░░░░░░░░ 161.3 GB  22%</pre>
+             <p class="aside">The remainder is named rather than folded into another row:
+             vSAN's own objects, templates, and anything the datastore does not list as a
+             VM. Files are counted where they live, by the datastore in their path, so a VM
+             spanning two datastores is not charged to both.</p>"""),
+
+            ("storage-vsan", "vSAN health, membership and resync",
+             """The three questions asked before touching a vSAN cluster, and two of them
+             turn out not to need the vSAN Management SDK at all.
+             <code>QueryHostStatus</code> per host gives health, the master/backup/agent
+             role and — the useful part — how many members <em>that host</em> can see.
+             <code>QuerySyncingVsanObjects</code> gives the resync queue.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e vcf910400 ds info mgmt-domain-cl01-ds-vsan01
+  <span class="m">VSAN</span>
+    architecture  ESA (express storage)
+    nodes         3   <span class="g">all healthy</span>
+    partition     <span class="g">✓ every node sees all 3</span>
+    resyncing     <span class="g">✓ nothing — safe to take a host out</span>
+    raw capacity  ██░░░░░░░░ 735.8 GB of 2.5 TB  29%</pre>
+             <p class="aside">Membership is checked even when it passes: a partition halves
+             your availability while every VM keeps running, and a silent check is one
+             nobody knows is being made. Capacity here is <em>raw</em>, before replication —
+             a VM's own figures already account for its policy, and adding the two together
+             is how a cluster appears to have twice the room it has.</p>"""),
+
+            ("storage-balance", "Disk balance",
+             """Per host, and per device within the host. The host figure alone hides the
+             thing that bites: a rebuild targets a <em>disk</em>, so one device at 90% while
+             its neighbours sit at 30% refuses writes long before the host looks full. vSAN
+             health calls the gap disk balance and flags it at 30%; the table shows the
+             spread and the points between them.""",
+             [],
+             """<pre class="term">    <span class="m">HOST / STORAGE POOL     USED                       DISKS  SPREAD ACROSS DISKS</span>
+      ▸ esxi11              █████▉                29%  2       27% →  72%   <span class="y">45 pts</span>
+      ▸ esxi12              █████▉                29%  2       28% →  46%   18 pts
+      ▸ esxi13              █████▉                29%  2       27% →  72%   <span class="y">45 pts</span></pre>
+             <p class="aside">ESA claims every device into one pool per host and has no
+             cache tier, so the column is headed <em>storage pool</em> there and
+             <em>disk group</em> on OSA — and cache devices are excluded from capacity on
+             OSA and included on ESA, which is the difference between a correct total and
+             one inflated by every SSD in the cluster.</p>"""),
+        ],
+    ),
+
+    (
+        "network", "Networking", "What a portgroup is, not just what it is called",
+        """<p>Type comes from the object's class, never its name. A real environment has a
+        DVPG called <code>VM Network</code>, and any check keying off that name is wrong on
+        the first vCenter it meets.</p>""",
+        [
+            ("net-list", "The networks view",
+             """Grouped by switch, because what you look for is <em>the networks on this
+             switch</em> and a name-sorted list interleaves two that have nothing to do with
+             each other. An uplink says <code>uplink</code> in the warning hue — it is the
+             one network you must not place a VM on, and vCenter lists it beside the real
+             ones. VLAN 0 reads <code>untagged</code>.""",
+             ["network_list"],
+             """<pre class="term">$ zcli-vsphere -e cloud net list
+  <span class="m">NAME                  TYPE    VLAN        SWITCH                 PORTS  HOSTS   VMS</span>
+  DSwitch-DVUplinks-20  <span class="y">uplink</span>  0-4094      DSwitch                   12      3     0
+  VM Network            dvpg    untagged    DSwitch                  128      3     7</pre>"""),
+
+            ("net-standard", "Standard portgroups",
+             """A standard portgroup is defined on each host separately, so nothing on the
+             network object carries its VLAN — the column read <code>—</code> for every one
+             of them. One batched call for the hosts' network configuration fills it in, and
+             where hosts disagree the answer is <code>mixed</code>: the same portgroup name
+             on two VLANs is a real misconfiguration you would otherwise meet as a VM that
+             will not migrate.""",
+             [],
+             """<p class="aside">The HOSTS column exists for the same reason. A portgroup
+             present on three hosts of five is a placement trap, and nothing else in the
+             list would tell you.</p>"""),
+
+            ("net-topology", "Host network topology",
+             """On a host page: each switch drawn with the portgroups fanning into it and
+             the uplinks out of it, then every physical NIC with its MAC, negotiated speed
+             and driver, and every VMkernel port with its address, MTU and the services it
+             carries — management, vMotion, vSAN.""",
+             [],
+             ""),
+        ],
+    ),
+
+    (
+        "operate", "Operating", "One key opens everything you can do; nothing runs by reflex",
+        """<p>No operation has a key of its own. Power, maintenance mode, deploy, destroy —
+        all of them live behind <kbd>x</kbd>, two keystrokes instead of one, and none of
+        them reachable by accident.</p>""",
+        [
+            ("op-actions", "The actions pane",
+             """Availability is shown rather than hidden: an action that needs the VM off
+             says so instead of quietly doing nothing. Destructive ones state the
+             consequence — a host's maintenance action reads <em>evacuates or refuses
+             depending on DRS</em> rather than the word <em>confirms</em>. Inside the pane
+             each action keeps its letter, so <kbd>x</kbd> <kbd>p</kbd> powers on.""",
+             [],
+             """<div class="cmds"><table><tbody>
+             <tr><td>VM</td><td>power on · shutdown guest · restart guest · power off · reset · send keys · screenshot · console links · grow disk · destroy</td></tr>
+             <tr><td>Host</td><td>enter maintenance · exit maintenance · services</td></tr>
+             <tr><td>vApp</td><td>power on · shutdown · power off · suspend</td></tr>
+             <tr><td>Template</td><td>deploy from this · delete template</td></tr>
+             <tr><td>Alarm</td><td>acknowledge · clear alarms of this kind</td></tr>
+             </tbody></table></div>"""),
+
+            ("op-power", "Power and guest operations",
+             """Guest operations refuse without VMware Tools rather than silently falling
+             back to a hard action — <em>shutdown guest</em> failing over to <em>power
+             off</em> is how a database loses a write. Every task reports progress on the
+             object's own page, so the result lands where it belongs.""",
+             [],
+             """<div class="cmds"><table><tbody>
+             <tr><td>vm on · off · shutdown · restart · reset</td><td><code>--wait-for-ip</code> where it makes sense.</td></tr>
+             <tr><td>vm rm <span class="df">REF</span></td><td>Names the disks and any snapshots first, and refuses a linked clone.</td></tr>
+             <tr><td>vapp on · shutdown · off · suspend</td><td>vCenter drives the sequence; the group order is reported as it runs.</td></tr>
+             </tbody></table></div>"""),
+
+            ("op-maint", "Maintenance mode",
+             """The pre-flight first — VMs, memory headroom, and what cannot move — then the
+             mode itself. vCenter reports that a VM cannot be migrated at the moment it
+             fails to migrate it, with the host half evacuated and DRS retrying; the three
+             reasons that account for almost all of it are knowable before you start.""",
+             [],
+             """<div class="cmds"><table><tbody>
+             <tr><td>host maint enter <span class="df">REF</span></td><td>Same <code>ops.maintenance</code> the TUI calls.</td></tr>
+             <tr><td>host maint exit <span class="df">REF</span></td><td></td></tr>
+             <tr><td>host service <span class="df">REF start|stop|policy</span></td><td>SSH, the shell, ntpd — with boot policy.</td></tr>
+             </tbody></table></div>"""),
+
+            ("op-alarms", "Alarms",
+             """Every triggered alarm worst-first, with severity colouring, the object it is
+             on carrying the same type marker the tree uses, and acknowledged ones dimmed
+             rather than hidden. <kbd>A</kbd> hides them entirely.""",
+             ["alarm_pane", "alarm_pane_hides_acknowledged"],
+             """<p class="aside">Two operations, because two is what vSphere offers.
+             <em>Acknowledge</em> takes one alarm and leaves it red, recording who accepted
+             it. There is no per-alarm reset: <code>AlarmManager</code> clears by
+             <em>filter</em> — status, entity type, trigger type, with no entity field at
+             all — so the second action says <em>clear N of this kind</em>, lists exactly
+             which alarms that is, and confirms. Event-triggered only: a metric alarm is
+             re-evaluated within seconds and comes straight back.</p>"""),
+
+            ("op-tasks", "Tasks, pushed",
+             """The task pane does not poll. A dedicated property collector blocks in
+             <code>WaitForUpdatesEx</code> and vCenter pushes each state and progress change
+             — 0.04 s to the first update against up to two seconds before, and an idle pane
+             costs nothing at all because the call blocks server-side. If the collector
+             cannot be created it falls back to polling and says so.""",
+             ["task_pane"],
+             """<p class="aside">It survives a dropped connection by rebuilding the
+             collector and going back to waiting, which is the one worker that needs more
+             than a single retry: it is open for as long as the pane is on screen.</p>"""),
+
+            ("op-console", "Reaching the guest",
+             """<code>vm keys</code> types into the virtual keyboard over
+             <code>PutUsbScanCodes</code> — no console session, and your terminal, browser
+             and keymap are all out of the path. One invocation is one login, so a whole
+             interaction is one command. <code>vm screenshot</code> is the read-back half,
+             and <kbd>h</kbd> hands the terminal to <code>ssh</code> and takes it back when
+             the session ends.""",
+             [],
+             """<pre class="term"><span class="m"># log into a tty1 and restart a service you locked yourself out of</span>
+$ zcli-vsphere vm keys zbox-01 "root" @enter @wait:1s "$ROOT_PW" @enter
+$ zcli-vsphere vm keys zbox-01 "systemctl restart sshd" @enter
+$ zcli-vsphere vm screenshot zbox-01 -o /tmp/after.png
+$ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; your keys, your agent</span></pre>
+             <p class="aside">The 40 ms default delay is not decoration: BIOS, GRUB and DCUI
+             screens drop input sent at full speed. <code>@wait:2s</code>, <code>@f2</code>,
+             <code>@ctrl-alt-del</code> and <code>@0x52</code> are all items in the same
+             sequence.</p>"""),
+        ],
+    ),
+
+    (
+        "deploy", "Templates and deployment", "A catalogue of OVAs, pushed into whichever vCenter you are pointed at",
+        """<p>Add an OVA by URL and its descriptor is read immediately — a ranged GET of
+        about 2 MB, not the whole archive — so its OVF properties can be pre-answered on one
+        sheet and reused on every vCenter you sync it to.</p>""",
+        [
+            ("deploy-catalog", "The catalogue",
+             """Your defaults against the OVA's own, side by side. The properties are read
+             from the descriptor with the standard library — no SDK — and a property with no
+             default is <em>ask at deploy</em> until the catalogue answers it.""",
+             ["template_manager", "template_manager_empty"],
+             """<div class="cmds"><table><tbody>
+             <tr><td>template add <span class="df">NAME --url URL</span></td><td>Catalogue it and read the descriptor.</td></tr>
+             <tr><td>template set <span class="df">NAME k=v</span></td><td>Your default for an OVF property. Short keys accepted when unambiguous.</td></tr>
+             <tr><td>template inspect <span class="df">URL</span></td><td>Properties, networks, disks and deployment options, without cataloguing it.</td></tr>
+             <tr><td>template status</td><td>Which templates exist on this vCenter, and which have drifted.</td></tr>
+             </tbody></table></div>"""),
+
+            ("deploy-placement", "Placement, as a question rather than a refusal",
+             """Where a plan needs a decision the tool asks for it. Compute is chosen from a
+             tree — cluster, host, resource pool or vApp — and datastore and network are then
+             filtered by what that target can actually reach. On the provider vCenter this was
+             built against, each host reaches nine of the twelve datastores in its own
+             cluster — offering all twelve is offering failure.""",
+             ["compute_picker", "sync_placement_question"],
+             """<p class="aside">Uplink portgroups are never offered — placing a VM on one
+             fails, and they are recognised by <code>config.uplink</code> rather than by
+             name, since one real switch's uplink group is called
+             <code>dvUplink_dc4438</code>.</p>"""),
+
+            ("deploy-wizard", "Deploying",
+             """Placement, networks and the OVF properties on one page, with the catalogue's
+             answers already filled in. <code>--dry-run</code> on either surface prints the
+             fully resolved plan — every property, and where each value came from — and
+             stops.""",
+             ["deploy_wizard"],
+             """<div class="cmds"><table><tbody>
+             <tr><td>template sync <span class="df">NAME... -e ENV</span></td><td>Import over an <code>HttpNfcLease</code>, set properties, mark as template.</td></tr>
+             <tr><td>vm deploy <span class="df">--template T --name N</span></td><td><code>--count 3 --name-pattern 'web{n:02}'</code> for a batch.</td></tr>
+             <tr><td>vm deploy <span class="df">--power-on --wait-for-ip</span></td><td>Reports the address once Tools comes up.</td></tr>
+             </tbody></table></div>
+             <p class="aside">Transfers run in the background with a bar on their own row —
+             several at once, and leaving the screen does not cancel them. A stalled source
+             falls back from streaming to a cached download rather than failing.</p>"""),
+        ],
+    ),
+
+    (
+        "appearance", "Making it yours", "Icons, bar widths, and what the app hides",
+        """<p><kbd>F10</kbd>. Six settings, each stored and each explained in the pane
+        rather than in a manual.</p>""",
+        [
+            ("look-icons", "Icons, or three letters and a colour",
+             """Object types are drawn with Nerd Font glyphs from the Font Awesome block —
+             the one range that has survived every Nerd Font release, including the v2→v3
+             renumbering that moved most Material Design icons. Turning them off gives
+             coloured three-letter tags instead. Both forms are exactly four cells wide, so
+             nothing reflows when you change your mind.""",
+             ["settings_screen", "explorer_without_icons"],
+             """<p class="aside">Type is never conveyed by colour alone, which is why the
+             fallback is a tag rather than a coloured dot.</p>"""),
+
+            ("look-bars", "Bars, and how wide they should be",
+             """Usage bars size themselves to the pane they are drawn in, which is what makes
+             one layout work on both an 80×24 serial console and a 240-column ultrawide.
+             Anyone who wants the picture identical between terminals — comparing two side
+             by side, pasting into a ticket — turns auto-size off and pins a width. The
+             clamp lives on the settings model, so a hand-edited config file cannot draw a
+             900-cell bar.""",
+             [],
+             ""),
+
+            ("look-help", "The keys, from inside",
+             """<kbd>?</kbd> is the overlay, grouped by task rather than alphabetically, and
+             a test holds every key it names to a real binding — it had drifted before, and
+             confidently wrong documentation is worse than none.""",
+             ["help_overlay"],
+             ""),
+        ],
+    ),
+
+    (
+        "automate", "Automating", "Everything the TUI does, scriptable",
+        """<p>Every action in the TUI maps to a command, and a test fails the build if one
+        appears without. The reverse is not a rule — the CLI goes deeper in places, because
+        an operation that wants a form and a confirm is a different thing from a flag on a
+        command you already run in a loop.</p>""",
+        [
+            ("auto-json", "--json, everywhere",
+             """Machine values, never display text: <code>poweredOn</code>, not a glyph.
+             Every payload carries both identifiers, because a name is not unique in vSphere
+             and a script should store the moref.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e cloud vm list --json | jq -r '.[] | select(.power=="poweredOff") | .moref'
+vm-4471
+vm-9902
+
+$ zcli-vsphere -e cloud find --type ds --fields name,capacity,free --json | jq .
+[
+  { "name": "NFS-01", "capacity": "1006.9 GB", "free": "824.0 GB" }
+]</pre>"""),
+
+            ("auto-exit", "Exit codes that mean something",
+             """Not-found, ambiguous and refused are three different things, and a script
+             should be able to branch on which. Nothing prints a traceback unless
+             <code>-v</code>; passwords, session tokens and NFC tickets are redacted at every
+             log sink.""",
+             [],
+             """<div class="cmds"><table><tbody>
+             <tr><td>0</td><td>Success.</td></tr>
+             <tr><td>2</td><td>Usage: a flag, a value or a precondition the command can see is wrong.</td></tr>
+             <tr><td>3</td><td>Not found — with the nearest names offered.</td></tr>
+             <tr><td>4</td><td>Ambiguous: several objects match, nothing was done.</td></tr>
+             <tr><td>5</td><td>The vCenter refused, or a task failed. Carries the fault message.</td></tr>
+             <tr><td>6</td><td>Cannot connect, or the certificate was rejected.</td></tr>
+             <tr><td>7</td><td>Partial: some objects succeeded and some did not. Every one was attempted.</td></tr>
+             </tbody></table></div>"""),
+
+            ("auto-playbooks", "Two things worth stealing",
+             """The point of the field picker and the index is that questions which used to
+             mean four logins and a spreadsheet become one line.""",
+             [],
+             """<pre class="term"><span class="m"># every VM with a snapshot older than a week, across every vCenter you have indexed</span>
+$ for e in $(zcli-vsphere env list --json | jq -r '.[].name'); do
+    zcli-vsphere -e $e vm list --json | jq -r --arg e "$e" '.[] | "\\($e) \\(.name)"'
+  done
+
+<span class="m"># which hosts cannot see the datastore a VM is on, before you ask for maintenance mode</span>
+$ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^$/p'</pre>"""),
+        ],
+    ),
+]

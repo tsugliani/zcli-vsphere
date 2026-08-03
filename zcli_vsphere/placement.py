@@ -2,8 +2,8 @@
 
 Placement is not three independent questions. A datastore is only a candidate if the hosts
 that would run the VM can see it, and the same goes for a portgroup — on a service-provider
-vCenter, where a cluster reaches nine of the twenty datastores and a different one reaches
-another six, offering all twenty is offering failure. So compute is chosen first, and the
+vCenter, where each host reaches nine of the twelve datastores its cluster can see,
+offering all twelve is offering failure. So compute is chosen first, and the
 rest of the form is what follows from it.
 
 Everything here reads the properties the collector already fetched: a host carries its

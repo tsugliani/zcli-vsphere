@@ -10,7 +10,11 @@ from __future__ import annotations
 
 import base64
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from spec_content import CAPABILITIES, SECTIONS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SNAPS = ROOT / "tests" / "__snapshots__" / "test_tui_snapshot"
@@ -67,114 +71,6 @@ def keymap_html() -> str:
             out.append(f"<div>{keys}<span>{label}</span></div>")
     out.append("</div>")
     return "\n        ".join(out)
-
-
-SECTIONS: list[tuple] = [
-    (
-        "connect", "Connecting", "Environments, encrypted and tested before they are saved",
-        """Every vCenter you work with lives in one encrypted store — Fernet, with a
-        <code>0600</code> keyfile — so credentials never sit in shell history or a dotfile.
-        An environment is only written after it has connected: there is no way to save one
-        that has never worked. <kbd>Ctrl+E</kbd> switches between them without leaving the
-        app.""",
-        ["env_manager", "env_add_form"],
-        """<div class="cmds"><table><tbody>
-        <tr><td>env add <span class="df">NAME --host H --user U</span></td><td>Prompts for anything omitted, tests, then saves.</td></tr>
-        <tr><td>env list · info · test</td><td>Round-trip the credentials and report API version and latency.</td></tr>
-        <tr><td>env use <span class="df">NAME</span></td><td>Set the default. <code>-e</code> overrides per command.</td></tr>
-        </tbody></table></div>""",
-    ),
-    (
-        "explore", "Exploring", "One tree, four hierarchies — the way vCenter means them",
-        """An object's parent depends on the question. A host lives under a cluster; the
-        same VM lives under a folder. So the explorer carries four lenses and
-        <kbd>Tab</kbd> cycles them, with the type table deciding parenthood per lens rather
-        than the inventory path alone. Under a cluster you get the hosts, then pools,
-        vApps and every VM in it — a VM hangs off the <em>cluster</em>, because DRS moves
-        it between hosts and a tree that reshuffles while you read it is worse than one
-        that tells you slightly less.""",
-        ["explorer_hosts_and_clusters", "explorer_storage", "explorer_networks"],
-        """<p class="aside">vCLS agents are hidden here and only here — recognised by
-        <code>config.managedBy</code>, never by name — and a cluster's root resource pool is
-        not drawn at all, because it <em>is</em> the cluster.</p>""",
-    ),
-    (
-        "search", "Finding", "One keystroke to anything, grouped by what it is",
-        """<kbd>Ctrl+K</kbd> searches every object type at once and groups the hits in a
-        fixed order, so the shape of the result does not move under your fingers between
-        keystrokes. Prefixes scope it — <code>vm:</code>, <code>h:</code>, <code>ds:</code>
-        — and an empty result offers the nearest names rather than a blank pane.""",
-        ["palette_groups_every_type", "palette_prefix_scopes_to_one_group"],
-        "",
-    ),
-    (
-        "objects", "Reading an object", "Everything known about it, beside everything you can do to it",
-        """<kbd>Enter</kbd> opens the full view. Actions declare their own preconditions, so
-        one you cannot use says <em>needs on</em> instead of failing when pressed, and
-        destructive ones state the consequence before they run. Storage is reported as three
-        named quantities rather than a ratio: what the guest is configured for, what the
-        datastore has actually given up — with the multiplier its storage policy explains —
-        and what a thin disk could still take. The only percentage is the one that is real:
-        guest filesystem usage, as VMware Tools reports it.""",
-        ["detail_screen_vm", "detail_screen_datastore"],
-        """<p class="aside"><kbd>v</kbd> opens anything the page lists — a vApp's VMs, the VMs
-        on a datastore, the datastores in a cluster. <kbd>Ctrl+Y</kbd> copies any address,
-        MAC, hostname or UUID on it.</p>""",
-    ),
-    (
-        "templates", "Templates", "A catalogue of OVAs, pushed into whichever vCenter you are pointed at",
-        """Add an OVA by URL and its descriptor is read immediately — about 2 MB, not the
-        whole archive — so its OVF properties can be pre-answered on one sheet. Sync imports
-        it over an <code>HttpNfcLease</code>, sets those properties and marks it a template.
-        Transfers run in the background with a bar on their own row: several at once, and
-        leaving the screen does not cancel them.""",
-        ["template_manager"],
-        """<div class="cmds"><table><tbody>
-        <tr><td>template add <span class="df">NAME --url URL</span></td><td>Catalogue it and read the descriptor.</td></tr>
-        <tr><td>template sync <span class="df">NAME...</span></td><td>Import, set properties, mark as template. <code>--dry-run</code> prints the resolved plan.</td></tr>
-        <tr><td>template force-sync <span class="df">NAME</span></td><td>Replace what is already there — rename, import, then destroy the old one.</td></tr>
-        <tr><td>template unsync <span class="df">NAME</span></td><td>Delete the copy on this vCenter, keep the catalogue entry.</td></tr>
-        </tbody></table></div>""",
-    ),
-    (
-        "watch", "Watching", "Alarms worst-first, and tasks pushed as they happen",
-        """<kbd>4</kbd> is every triggered alarm on the vCenter. <kbd>5</kbd> is the recent
-        task list, and it does not poll: a dedicated property collector blocks in
-        <code>WaitForUpdatesEx</code> and vCenter pushes each change. Measured against a
-        real vCenter, the first update arrives 0.04 s after a task is fired — and an idle
-        pane costs nothing at all, because the call blocks server-side instead of returning
-        an unchanged list.""",
-        ["task_pane", "alarm_pane"],
-        "",
-    ),
-    (
-        "settings", "Settings", "Icons, or three letters and a colour",
-        """<kbd>F10</kbd>. Object types are drawn with Nerd Font glyphs from the Font Awesome
-        block — the one range that has survived every Nerd Font release — and turning them
-        off gives coloured three-letter tags instead. Both forms are exactly four cells
-        wide, so nothing reflows when you change your mind.""",
-        ["settings_screen", "explorer_without_icons"],
-        "",
-    ),
-]
-
-CAPABILITIES = [
-    ("Inventory", "VMs, hosts, clusters, datastores, datastore clusters, networks, "
-                  "switches, folders, resource pools, vApps and templates — one batched "
-                  "collector call per type, shared by every surface."),
-    ("Lifecycle", "Deploy from a catalogued OVA with properties pre-answered, clone, "
-                  "power and guest operations, hardware and device edits, disk grow, "
-                  "portgroup moves across both backing types."),
-    ("Hosts", "Maintenance mode, and services over <code>ServiceSystem</code> — SSH, the "
-              "shell, ntpd — with running state and boot policy reported separately."),
-    ("vApps", "Ordered power with the group sequence reported, membership, properties, "
-              "and export to OVA or an OVF directory."),
-    ("Console", "Send keystrokes over <code>PutUsbScanCodes</code>, take a screenshot, or "
-                "copy a web/VMRC console link."),
-    ("Scripting", "<code>--json</code> on everything, exit codes that distinguish "
-                  "not-found from ambiguous from partial failure, and a resolver that "
-                  "refuses to guess between two VMs of the same name."),
-]
 
 
 REFERENCE: list[tuple] = [
@@ -311,6 +207,10 @@ nav.rail p {{ margin:22px 0 8px; font-size:.68rem; letter-spacing:.13em;
 nav.rail a {{ display:block; padding:3px 0; color:var(--muted); text-decoration:none;
               border-left:2px solid transparent; padding-left:12px; margin-left:-14px; }}
 nav.rail a:hover {{ color:var(--accent); border-left-color:var(--accent); }}
+nav.rail p {{ margin-top:20px; }}
+nav.rail a.head {{ color:var(--accent); font-size:.68rem; letter-spacing:.13em;
+                   text-transform:uppercase; font-weight:660; border-left:0;
+                   padding-left:0; margin-left:0; }}
 pre.term {{
   background:#12161C; color:#CED6E0; border:1px solid var(--line); border-radius:10px;
   padding:16px 18px; overflow-x:auto; font-size:.86rem; line-height:1.5; margin:28px 0 0;
@@ -356,6 +256,21 @@ h1 .dim {{ color:var(--muted); font-weight:420; }}
            color:var(--accent); font-weight:640; }}
 .cap p {{ margin:0; font-size:.94rem; color:var(--muted); }}
 section {{ padding-top:80px; }}
+/* A part is a chapter and its subsections are the entries: the chapter heading gets air
+   above it and a rule, so scrolling past one is unmistakable on a page this long. */
+section.part {{ padding-top:104px; }}
+section.part > .col {{ border-top:2px solid var(--accent); padding-top:26px; }}
+.sub {{ padding-top:52px; }}
+.sub h3 {{
+  font-size:1.16rem; line-height:1.25; letter-spacing:-.01em; margin:0 0 12px;
+  font-weight:640; color:var(--ink); text-wrap:balance;
+}}
+.sub .col {{ max-width:66ch; }}
+@media (min-width:1080px) {{
+  /* Screens sit beside their prose where there is room for both, and under it where
+     there is not — a 100-column terminal capture at half width is unreadable. */
+  .sub {{ display:grid; grid-template-columns:minmax(0,1fr); gap:0; }}
+}}
 .eyebrow {{ font-size:.72rem; letter-spacing:.14em; text-transform:uppercase;
             color:var(--accent); font-weight:660; margin-bottom:10px; }}
 h2 {{ font-size:clamp(1.5rem,2.6vw,2rem); line-height:1.15; letter-spacing:-.02em;
@@ -401,8 +316,9 @@ footer {{ margin-top:96px; padding-top:28px; border-top:1px solid var(--line);
 <footer>
   Every screenshot on this page is an SVG export of the real TUI, rendered against a
   fixture inventory shaped after a service-provider vCenter — nested folders, a datastore
-  cluster, distributed switches, vApps holding their VMs. 233 unit tests including 25
-  screen snapshots, plus a live tier run against real hardware.
+  cluster, distributed switches, vApps holding their VMs. Every terminal example is copied
+  from a real run against a lab vCenter. {tests} unit tests including {snaps} screen
+  snapshots, plus a live tier run against real hardware.
 </footer>
 </div>
 """
@@ -414,17 +330,25 @@ def build() -> None:
     )
 
     blocks = []
-    for index, (anchor, eyebrow, title, prose, shots, extra) in enumerate(SECTIONS):
-        images = "\n".join(
-            f'<div class="frame">{svg(f"test_{name}", f"s{index}{n}")}</div>'
-            for n, name in enumerate(shots)
-        )
-        blocks.append(
-            f'<section id="{anchor}">'
+    for index, (anchor, eyebrow, title, intro, subs) in enumerate(SECTIONS):
+        parts = [
+            f'<section id="{anchor}" class="part">'
             f'<div class="col"><div class="eyebrow">{eyebrow}</div>'
-            f"<h2>{title}</h2><p>{prose}</p>{extra}</div>"
-            f'<div class="shots">{images}</div></section>'
-        )
+            f"<h2>{title}</h2>{intro}</div>"
+        ]
+        for number, (sub_id, sub_title, prose, shots, extra) in enumerate(subs):
+            images = "\n".join(
+                f'<div class="frame">{svg(f"test_{name}", f"s{index}{number}{n}")}</div>'
+                for n, name in enumerate(shots)
+            )
+            parts.append(
+                f'<div class="sub" id="{sub_id}">'
+                f'<div class="col"><h3>{sub_title}</h3><p>{prose}</p>{extra}</div>'
+                + (f'<div class="shots">{images}</div>' if images else "")
+                + "</div>"
+            )
+        parts.append("</section>")
+        blocks.append("".join(parts))
     for anchor, eyebrow, title, prose, extra in REFERENCE:
         blocks.append(
             f'<section id="{anchor}">'
@@ -435,15 +359,24 @@ def build() -> None:
     def links(items):
         return "\n".join(f'<a href="#{a}">{t}</a>' for a, t in items)
 
-    rail = (
-        "<p>Using it</p>"
-        + links([(s[0], s[1]) for s in SECTIONS])
-        + "<p>Reference</p>"
-        + links([(r[0], r[1]) for r in REFERENCE])
-    )
+    # The rail carries every subsection under its part: this page is long enough that a
+    # list of nine headings is a table of contents for a book you cannot navigate.
+    rail_parts = []
+    for anchor, eyebrow, _title, _intro, subs in SECTIONS:
+        rail_parts.append(f'<p><a class="head" href="#{anchor}">{eyebrow}</a></p>')
+        rail_parts.append(links([(sub[0], sub[1]) for sub in subs]))
+    rail_parts.append("<p>Reference</p>")
+    rail_parts.append(links([(r[0], r[1]) for r in REFERENCE]))
+    rail = "\n".join(rail_parts)
 
+    # The counts come from the same table the build book quotes and a test checks, rather
+    # than from a number typed into a template two hundred tests ago.
+    from book_data import TESTS
+
+    unit = next((count for name, count, *_ in TESTS if name == "unit"), 0)
+    snaps = len(list(SNAPS.glob("*.svg")))
     OUT.write_text(PAGE.format(font=font_face(), capabilities=caps, rail=rail,
-                               sections="\n".join(blocks)))
+                               sections="\n".join(blocks), tests=unit, snaps=snaps))
     print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB)")
 
 
