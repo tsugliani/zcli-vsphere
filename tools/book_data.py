@@ -2460,6 +2460,22 @@ ISSUES = [
        "locked account. Where there is nothing to connect to the pane says which of the three reasons "
        "applies rather than doing nothing.",
    tag="ux"),
+
+ dict(n=170, area="Operations", title="Maintenance mode, before you ask for it",
+   symptom="Entering maintenance mode was one action and a hope. vCenter reports that a VM cannot be "
+           "migrated at the moment it fails to migrate it — with the host half evacuated, DRS retrying, "
+           "and somebody watching a progress bar that has stopped.",
+   cause="Everything needed to answer <em>will this work</em> was already collected and nothing put it "
+         "together.",
+   fix="An EVACUATION block on the host page and in <code>host info</code>: how many VMs are running, "
+       "how much memory they need against what the rest of the cluster has free, and which VMs cannot "
+       "move — with the reason. A host alone in its cluster says so rather than showing an encouraging "
+       "green tick.",
+   why="Three reasons account for almost all of it and all three are knowable in advance: a CD device "
+       "pinning the VM to this host, a disk on storage no other host mounts, and a portgroup no other "
+       "host has. This is deliberately not a compatibility check — vCenter does that properly and this "
+       "cannot. It is the list of things you would rather know before you start.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2582,7 +2598,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 415, "no network, no config, no vCenter", "the default run"),
+ ("unit", 417, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

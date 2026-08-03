@@ -322,3 +322,109 @@ def topology(switches: list[Switch]) -> list[tuple[str, str]]:
         lines.append(("", "line"))
 
     return lines
+
+
+# ── evacuation ───────────────────────────────────────────────────────────────
+
+
+@dataclass
+class Evacuation:
+    """What entering maintenance mode on this host would involve."""
+
+    running: int = 0
+    stopped: int = 0
+    memory_needed: int = 0  # MB, the running VMs' configured memory
+    memory_free: int = 0  # MB, on the rest of the cluster
+    peers: int = 0
+    blocked: list = field(default_factory=list)  # (vm name, why it cannot move)
+
+    @property
+    def fits(self) -> bool:
+        return self.memory_free >= self.memory_needed
+
+
+def evacuation(session, host: dict) -> Evacuation:
+    """A pre-flight for maintenance mode, from properties already collected.
+
+    vCenter will tell you a VM cannot be migrated at the moment it fails to migrate it,
+    with the host half evacuated and DRS retrying. The three reasons that account for
+    almost all of it are knowable in advance: a CD device pinning the VM to this host,
+    a disk on storage no other host mounts, and a portgroup no other host has.
+
+    Not a compatibility check — that is vCenter's job and it does it properly. This is the
+    list of things you would rather know before you start.
+    """
+    from . import inventory, ops
+
+    out = Evacuation()
+    prefix = ""
+    for cluster in inventory.rows_for(session, "cl"):
+        if host.get("path", "").startswith(cluster.get("path", "").rstrip("/") + "/"):
+            prefix = cluster.get("path", "").rstrip("/") + "/"
+            break
+
+    peers = [h for h in inventory.rows_for(session, "h")
+             if h["moref"] != host["moref"] and h.get("path", "").startswith(prefix)
+             and prefix and not h.get("runtime.inMaintenanceMode")]
+    out.peers = len(peers)
+    for peer in peers:
+        total = (peer.get("summary.hardware.memorySize") or 0) / 1024**2
+        used = peer.get("summary.quickStats.overallMemoryUsage") or 0
+        out.memory_free += int(max(0, total - used))
+
+    # What the peers can offer, by name: a portgroup or a datastore this host has and
+    # they do not is what strands a VM.
+    peer_networks = {ref for peer in peers for ref in _refs(peer.get("network"))}
+    peer_stores = {ref for peer in peers for ref in _refs(peer.get("datastore"))}
+
+    on_this_host = [vm for vm in inventory.rows_for(session, "vm")
+                    if getattr(vm.get("runtime.host"), "_moId", None) == host["moref"]]
+    for vm in on_this_host:
+        if vm.get("runtime.powerState") != "poweredOn":
+            out.stopped += 1
+            continue
+        out.running += 1
+        out.memory_needed += vm.get("config.hardware.memoryMB") or 0
+
+        why = _stranded(session, vm, peer_networks, peer_stores, ops)
+        if why:
+            out.blocked.append((vm.get("name", "?"), why))
+    return out
+
+
+def _refs(value) -> set:
+    if not value:
+        return set()
+    return {getattr(item, "_moId", None) for item in value} - {None}
+
+
+def _stranded(session, vm, peer_networks: set, peer_stores: set, ops) -> str:
+    """Why this VM could not move, in the fewest words that name the fix."""
+    obj = vm.get("obj")
+    if obj is not None:
+        try:
+            for device in ops.cdroms(obj):
+                what, connected = ops.cdrom_attachment(device)
+                if connected:
+                    return f"connected {what.rsplit('/', 1)[-1][:28]}"
+        except Exception:  # noqa: BLE001 - a device we cannot read is not a blocker
+            pass
+
+    stores = _refs(vm.get("datastore"))
+    if stores and not stores <= peer_stores:
+        missing = stores - peer_stores
+        names = _names(session, "ds", missing)
+        return f"disks on {names}"
+
+    networks = _refs(vm.get("network"))
+    if networks and not networks <= peer_networks:
+        names = _names(session, "pg", networks - peer_networks)
+        return f"network {names} is not on the other hosts"
+    return ""
+
+
+def _names(session, tag: str, refs: set) -> str:
+    from . import inventory
+
+    by_ref = {row["moref"]: row.get("name", "?") for row in inventory.rows_for(session, tag)}
+    return ", ".join(sorted(by_ref.get(ref, ref) for ref in refs)[:3])

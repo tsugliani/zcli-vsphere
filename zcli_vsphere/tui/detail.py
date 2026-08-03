@@ -1634,6 +1634,7 @@ class DetailScreen(Screen):
                 ],
             ),
             ("LOAD", self._host_load(row)),
+            ("EVACUATION", self._evacuation_rows(row)),
         ]
 
         # The deep configuration is one extra call for one host — cheap here, and far too
@@ -1679,6 +1680,47 @@ class DetailScreen(Screen):
             )
         )
         return blocks
+
+    def _evacuation_rows(self, row):
+        """What entering maintenance mode would involve, before you ask for it.
+
+        vCenter tells you a VM cannot be migrated at the moment it fails to migrate it,
+        with the host half evacuated and DRS retrying. The reasons that account for almost
+        all of it are knowable in advance.
+        """
+        try:
+            plan = hostinfo.evacuation(self.app.session, row)
+        except Exception:  # noqa: BLE001 - a pre-flight that fails is not an error page
+            return []
+        if not plan.peers:
+            return [("", Text("no other host in this cluster to move anything to",
+                              style=theme.ORANGE), None)]
+
+        vms = Text(f"{plan.running} running", style=theme.INK)
+        if plan.stopped:
+            vms.append(f" · {plan.stopped} off", style=theme.MUTED)
+            vms.append("   powered-off VMs stay registered here", style=theme.MUTED)
+        rows = [("vms to move", vms, None)]
+
+        memory = Text(f"{plan.memory_needed / 1024:.0f} GB", style=theme.INK)
+        memory.append(f" needed · {plan.memory_free / 1024:.0f} GB free on "
+                      f"{plan.peers} other host{'s' if plan.peers != 1 else ''}",
+                      style=theme.MUTED)
+        if not plan.fits:
+            memory.append("   will not fit", style=theme.RED)
+        rows.append(("memory", memory, theme.GREEN if plan.fits else None))
+
+        if not plan.blocked:
+            rows.append(("blocked", Text(f"{theme.OK} nothing stops these VMs moving",
+                                         style=theme.GREEN), None))
+            return rows
+
+        rows.append(("blocked", Text(f"{len(plan.blocked)} cannot move", style=theme.RED), None))
+        for name, why in plan.blocked[:8]:
+            line = Text(f"{name[:30]:<32}", style=theme.INK)
+            line.append(why, style=theme.ORANGE)
+            rows.append((" ", line, None))
+        return rows
 
     def _host_load(self, row):
         """CPU and memory usage, coloured by the gradient rather than by three buckets."""

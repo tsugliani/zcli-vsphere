@@ -260,6 +260,35 @@ def _info_for(tag: str, blocks):
     return command
 
 
+def _evacuation_rows(session, row: dict) -> list:
+    """The same pre-flight the host page shows: what maintenance mode would involve."""
+    from .. import hostinfo
+
+    try:
+        plan = hostinfo.evacuation(session, row)
+    except Exception:  # noqa: BLE001
+        return []
+    if not plan.peers:
+        return [render.kv("evacuation", "no other host in this cluster", "warn")]
+
+    rows = [
+        render.kv("vms to move", f"{plan.running} running"
+                                 + (f" · {plan.stopped} off" if plan.stopped else "")),
+        render.kv("memory", f"{plan.memory_needed / 1024:.0f} GB needed · "
+                            f"{plan.memory_free / 1024:.0f} GB free on {plan.peers} other "
+                            f"host{'s' if plan.peers != 1 else ''}"
+                            + ("" if plan.fits else "   will not fit"),
+                  "" if plan.fits else "crit"),
+    ]
+    if not plan.blocked:
+        rows.append(render.kv("blocked", f"{theme.OK} nothing stops these VMs moving", "ok"))
+        return rows
+    rows.append(render.kv("blocked", f"{len(plan.blocked)} cannot move", "crit"))
+    for name, why in plan.blocked[:8]:
+        rows.append(("", Text(f"{name[:30]:<32}", style="ink") + Text(why, style="warn")))
+    return rows
+
+
 def _host_blocks(row: dict, session):
     hardware = (
         f"{row.get('summary.hardware.vendor', '?')} {row.get('summary.hardware.model', '?')}"
@@ -303,6 +332,7 @@ def _host_blocks(row: dict, session):
                 render.kv("networks", str(len(row.get("network") or []))),
             ],
         ),
+        ("EVACUATION", _evacuation_rows(session, row)),
     ]
 
 

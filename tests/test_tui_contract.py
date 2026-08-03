@@ -4105,3 +4105,42 @@ def test_the_tui_suspends_rather_than_spawning():
 
     keys = {b.key: b.action for b in DetailScreen.BINDINGS}
     assert keys.get("h") == "shell"
+
+
+def test_the_evacuation_pre_flight_names_what_would_strand_a_vm():
+    """vCenter tells you a VM cannot be migrated at the moment it fails to migrate it,
+    with the host half evacuated and DRS retrying. The three reasons that account for
+    almost all of it are knowable before you start."""
+    from zcli_vsphere import hostinfo, ops
+
+    class Ref:
+        def __init__(self, moid):
+            self._moId = moid
+
+    peers_networks = {"pg-1"}
+    peers_stores = {"ds-shared"}
+
+    class Session:
+        """Enough for the name lookup, which falls back to the moref it cannot name."""
+
+        def cached(self, _tag, builder=None):
+            return []
+
+    def why(vm):
+        return hostinfo._stranded(Session(), vm, peers_networks, peers_stores, ops)
+
+    assert "disks on" in why({"datastore": [Ref("ds-local")], "network": [Ref("pg-1")]})
+    assert "network" in why({"datastore": [Ref("ds-shared")], "network": [Ref("pg-9")]})
+    assert why({"datastore": [Ref("ds-shared")], "network": [Ref("pg-1")]}) == ""
+
+
+def test_the_pre_flight_says_whether_the_memory_fits():
+    """"Will they fit" is the other half of the question, and it is arithmetic nobody
+    should be doing off two other panes."""
+    from zcli_vsphere.hostinfo import Evacuation
+
+    assert Evacuation(memory_needed=300, memory_free=400).fits
+    assert not Evacuation(memory_needed=500, memory_free=400).fits
+    # A host alone in its cluster has nowhere to send anything, which the page says
+    # instead of showing an encouraging green tick.
+    assert Evacuation(peers=0).peers == 0
