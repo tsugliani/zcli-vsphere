@@ -160,7 +160,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 186 problems the build actually hit — including one where my own safety guard
+      records the 187 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 497 unit &middot; 9 live read-only &middot; 16 live mutating</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (186)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (187)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3242,6 +3242,22 @@
           <dt>Cause</dt><dd>Logging had been added where something had once gone wrong — twelve calls in the importer, eight in the session — and nowhere else. The modules a report actually implicates were silent: the collector every screen reads through, the precedence that decides which vCenter is used, and the command line itself.</dd>
           <dt>Fix</dt><dd>Four additions, each at a choke point rather than spread over call sites. The collector logs type, object count and elapsed time, and says so when a type comes back empty. <code>resolve_env</code> names which of <code>--env</code>, the environment variable and the saved default won. The CLI logs its invocation and version on the way in and its exit code and reason on the way out. And every one of the forty mutating operations logs through <code>ops.task</code>, the single function they all wait in.</dd>
           <dt>Why this way</dt><dd class="why">Sprinkling forty log lines by hand is how logging drifts: the next operation added gets none. One line in the funnel covers powering on a VM, growing a disk and entering maintenance mode alike and cannot be forgotten. The empty-inventory line earns its place for the same reason the update check distinguishes <em>no data</em> from <em>up to date</em> — <em>the list is empty</em> and <em>the list took nine seconds</em> are identical in a log that says nothing either way.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-188">
+        <header>
+          <span class="num">188</span>
+          <div>
+            <h3>Two INFO lines saying the same thing, one of them mine</h3>
+            <p class="area">Logging &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Reported, from a real session, an hour after the logging pass landed: <code>task VirtualMachine.createScreenshot on zBox-136</code> immediately followed by <code>task VirtualMachine.createScreenshot on zBox-136 ok in 0.5s</code>. <em>Why do we have 2 identical lines, should we just keep the one with the timings?</em></dd>
+          <dt>Cause</dt><dd>Both were at INFO, and the second is the first plus the outcome and the duration — so the default view of the log carried every task twice, and the opening line said nothing the closing line did not. The opening line does earn its place in exactly one situation: a task that never finishes, where it is the only record of what was running. That situation is not INFO's job.</dd>
+          <dt>Fix</dt><dd>The opening line drops to DEBUG; the completion line keeps INFO and the timing. Nothing is lost, because the file sink records DEBUG unconditionally — so the hang case is still in the file, and is still found by dropping the level, which is the first thing anyone does when a log at INFO does not explain something.</dd>
+          <dt>Why this way</dt><dd class="why">The same report exposed a second pair I had introduced in the same pass and not noticed: <code>inventory.rows_for</code> logged type, property count and row count immediately after <code>Session.collect</code> had logged type, property count and row count. That one is now reworded to say only what the collector cannot — the tag, since <code>vm</code> and <code>tpl</code> share one call and are split afterwards, and the elapsed time including enrichment, which is the number that answers <em>why was that screen slow</em>. Adding logging and reading logging are different jobs, and the second one found both of these within the hour.</dd>
         </dl>
       </article>
     </section>

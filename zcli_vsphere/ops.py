@@ -53,7 +53,12 @@ def task(handle, *, timeout: int = 1800, poll: float = 0.4) -> object:
     """
     subject = _task_subject(handle)
     started = time.monotonic()
-    log.info(f"task {subject}")
+    # DEBUG, not INFO. The completion line below says the same thing plus the outcome and
+    # the duration, so at INFO this was one task per two identical-looking lines. Nothing
+    # is lost by demoting it: the file sink always records DEBUG, so the "what was it
+    # doing when it hung" case — the only case the opening line answers on its own — is
+    # still in the file, and is still the first thing you drop the level to find.
+    log.debug(f"task {subject} started")
     deadline = started + timeout
     while True:
         state = handle.info.state

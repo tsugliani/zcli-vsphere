@@ -2808,6 +2808,31 @@ ISSUES = [
        "from <em>up to date</em> — <em>the list is empty</em> and <em>the list took nine "
        "seconds</em> are identical in a log that says nothing either way.",
    tag="reported"),
+
+ dict(n=188, area="Logging", title="Two INFO lines saying the same thing, one of them mine",
+   symptom="Reported, from a real session, an hour after the logging pass landed: "
+           "<code>task VirtualMachine.createScreenshot on zBox-136</code> immediately followed "
+           "by <code>task VirtualMachine.createScreenshot on zBox-136 ok in 0.5s</code>. "
+           "<em>Why do we have 2 identical lines, should we just keep the one with the "
+           "timings?</em>",
+   cause="Both were at INFO, and the second is the first plus the outcome and the duration — "
+         "so the default view of the log carried every task twice, and the opening line said "
+         "nothing the closing line did not. The opening line does earn its place in exactly "
+         "one situation: a task that never finishes, where it is the only record of what was "
+         "running. That situation is not INFO's job.",
+   fix="The opening line drops to DEBUG; the completion line keeps INFO and the timing. "
+       "Nothing is lost, because the file sink records DEBUG unconditionally — so the hang "
+       "case is still in the file, and is still found by dropping the level, which is the "
+       "first thing anyone does when a log at INFO does not explain something.",
+   why="The same report exposed a second pair I had introduced in the same pass and not "
+       "noticed: <code>inventory.rows_for</code> logged type, property count and row count "
+       "immediately after <code>Session.collect</code> had logged type, property count and "
+       "row count. That one is now reworded to say only what the collector cannot — the tag, "
+       "since <code>vm</code> and <code>tpl</code> share one call and are split afterwards, "
+       "and the elapsed time including enrichment, which is the number that answers <em>why "
+       "was that screen slow</em>. Adding logging and reading logging are different jobs, and "
+       "the second one found both of these within the hour.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.

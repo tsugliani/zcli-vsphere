@@ -146,9 +146,8 @@ def test_the_collector_records_type_count_and_time(monkeypatch, tmp_path):
     inventory.rows_for(_CollectingSession([{"moref": "host-20", "name": "esxi11"}]), "h")
     logger.remove()
 
-    said = " ".join(e.message for e in tail)
-    assert "collect h (vim.HostSystem)" in said
-    assert "objects=1" in said and " in 0." in said
+    said = " ".join(e.message for e in tail if e.mod == "inventory")
+    assert "h: 1 rows ready in 0." in said
 
 
 def test_an_empty_inventory_says_so_rather_than_logging_nothing(monkeypatch, tmp_path):
@@ -199,9 +198,12 @@ def test_every_vsphere_task_is_logged_by_the_one_funnel(monkeypatch, tmp_path):
     assert ops.task(handle) == "done"
     logger.remove()
 
-    said = " ".join(e.message for e in tail)
-    assert "VirtualMachine.powerOn on zbox-01" in said
-    assert "ok in" in said
+    done = [e for e in tail if e.level == "INFO"]
+    assert len(done) == 1, "one line per task at INFO, not one before and one after"
+    assert "VirtualMachine.powerOn on zbox-01 ok in" in done[0].message
+    # The opening line is still there for the case it exists for — a task that never
+    # finishes — it just does not compete with the one that carries the outcome.
+    assert any("started" in e.message and e.level == "DEBUG" for e in tail)
 
 
 def test_a_failed_task_is_logged_at_error_with_the_fault(monkeypatch, tmp_path):
