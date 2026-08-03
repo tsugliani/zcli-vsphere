@@ -2603,6 +2603,24 @@ ISSUES = [
        "vCenter is not written, it is guessed — and this one was guessed from a method name that sounds "
        "right.",
    tag="api-drift"),
+
+ dict(n=178, area="Layout", title="Actions cut at twenty, in two places, differently",
+   symptom="The alarm pane's action menu read <code>stays red, records w</code> and "
+           "<code>clear 1 of this kindconfirms</code> — a note missing its last characters and a label "
+           "with no gap after it.",
+   cause="Both renderings of the action list — the modal on <kbd>x</kbd> and the column the detail page "
+         "draws beside the object — padded the label to twenty and cut the note at twenty, or sixteen, "
+         "depending on which of the two you were looking at. A label exactly twenty characters long "
+         "left no gap; a note longer than twenty lost its end.",
+   fix="One helper for the note, shared by both, and widths measured from the actions actually in front "
+       "of the reader. The modal is auto-width and cuts nothing. The detail page's column is fixed, so "
+       "it measures the widget and cuts what is left over with an ellipsis — a note that ends mid-word "
+       "with no marker reads as the whole note.",
+   why="A short confirmation now shows itself instead of the word <em>confirms</em>: <em>evacuates or "
+       "refuses depending on DRS</em> tells an operator what they are agreeing to, where <em>confirms</em> "
+       "only says that something is dangerous. Long ones still collapse to the word, because half a "
+       "warning is worse than one that means <em>read this first</em>.",
+   tag="layout"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2725,7 +2743,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 438, "no network, no config, no vCenter", "the default run"),
+ ("unit", 439, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -4333,3 +4333,29 @@ def test_clearing_names_every_alarm_it_will_take_with_it():
     # Metric alarms are excluded: vCenter re-evaluates those within seconds, so clearing
     # one is a flicker that hides a condition which is still true.
     assert spec.typeTrigger == "triggerTypeEvent"
+
+
+def test_an_action_note_is_cut_only_where_there_is_no_room():
+    """Both renderings of the action list padded to twenty and cut at twenty, so
+    "stays red, records who" lost three characters and a label exactly twenty characters
+    long ran into the word beside it. The modal is auto-width and has no reason to cut;
+    the detail page's column is fixed and has every reason to."""
+    from zcli_vsphere.tui.actions import Action
+    from zcli_vsphere.tui.detail import _action_note
+
+    plain = Action("a", "acknowledge", lambda *_: "", note="stays red, records who")
+    assert _action_note(plain, True)[0] == "stays red, records who", "in full, in the modal"
+
+    cut, _colour = _action_note(plain, True, limit=12)
+    assert cut.endswith("…") and len(cut) <= 12, "and marked where it had to be cut"
+
+    # A confirm short enough to read says what it will do; a long one says "confirms",
+    # because half a warning is worse than a word that means "read this first".
+    short = Action("m", "enter maintenance", lambda *_: "", confirm="evacuates first")
+    assert _action_note(short, True)[0] == "evacuates first"
+    long = Action("g", "clear", lambda *_: "", confirm="x" * 80)
+    assert _action_note(long, True)[0] == "confirms"
+
+    # An action that cannot run says why, whatever the room.
+    blocked = Action("p", "power on", lambda *_: "", needs="poweredOff")
+    assert _action_note(blocked, False)[0] == "needs off"

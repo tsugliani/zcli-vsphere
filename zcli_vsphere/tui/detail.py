@@ -155,6 +155,35 @@ def _gauge(label: str, pct: float, suffix: str = "", width: int = 6) -> Text:
     return out
 
 
+def _action_note(action, usable: bool, limit: int = 0) -> tuple[str, str]:
+    """What follows an action's name: why it cannot run, or what running it means.
+
+    Shared by the pane on `x` and the list the detail page draws beside it — they are the
+    same actions, and they were cutting their notes at two different lengths.
+
+    ``limit`` is what the caller can actually spend. The modal is auto-width and passes
+    none, so a note is read in full there; the detail page's column is fixed and narrow,
+    and a note that wraps onto a second line there costs a row for every action below it.
+    """
+    if not usable:
+        # Say why rather than just greying it out: "needs off" is actionable.
+        short = {"poweredOn": "needs on", "poweredOff": "needs off"}.get(
+            action.needs or "", f"needs {action.needs}")
+        return short, theme.MUTED
+    if action.confirm:
+        # The confirmation itself where it is short enough to read here: "confirms" alone
+        # says an operation is dangerous without saying how.
+        room = limit or 46
+        return (action.confirm if len(action.confirm) <= room else "confirms"), theme.ORANGE
+    if action.prompt:
+        return "asks first", theme.MUTED
+    note = action.note
+    if limit and len(note) > limit:
+        # Cut with a marker: a note silently ending mid-word reads as the whole note.
+        note = note[: max(1, limit - 1)].rstrip() + "…"
+    return note, theme.MUTED
+
+
 def _spaced(name: str) -> str:
     """`VmToHostAntiAffinityRuleViolation` -> `Vm To Host Anti Affinity Rule Violation`."""
     import re
@@ -586,6 +615,11 @@ class ActionScreen(ModalScreen[object]):
     def _paint(self) -> None:
         out = Text()
         self._lines, self._row_at = [], {}
+        # Measured, not declared. Both columns were padded and cut at twenty, so
+        # "stays red, records who" lost its last three characters and a label that was
+        # exactly twenty ran straight into the word beside it. The pane is auto-width, so
+        # the only thing a fixed number bought was the truncation.
+        label_width = max((len(a.label) for a in self.actions), default=0) + 2
         for index, action in enumerate(self.actions):
             usable = action_table.available(action, self.row)
             selected = index == self.cursor
@@ -593,18 +627,11 @@ class ActionScreen(ModalScreen[object]):
             self._row_at[index] = index
             out.append(f" {theme.CURSOR if selected else ' '} ", style=theme.AMBER)
             out.append(f"{action.key}  ", style=theme.AMBER if usable else theme.LINE)
-            out.append(f"{action.label:<20}",
+            out.append(f"{action.label:<{label_width}}",
                        style=(theme.INK if selected else theme.MUTED) if usable else theme.LINE)
-            if not usable:
-                short = {"poweredOn": "needs on", "poweredOff": "needs off"}.get(
-                    action.needs or "", f"needs {action.needs}")
-                out.append(short, style=theme.MUTED)
-            elif action.confirm:
-                out.append("confirms", style=theme.ORANGE)
-            elif action.prompt:
-                out.append("asks first", style=theme.MUTED)
-            elif action.note:
-                out.append(action.note[:20], style=theme.MUTED)
+            note, colour = _action_note(action, usable)
+            if note:
+                out.append(note, style=colour)
             out.append("\n")
         self.query_one("#actions-list", Static).update(out)
 
@@ -2984,22 +3011,23 @@ class DetailScreen(Screen):
             return out
 
         out.append("\n")
+        # Measured from the actions this object has, like the pane on `x` — the two are
+        # the same list and were cutting their notes at two different lengths.
+        label_width = max((len(a.label) for a in entries), default=0) + 2
+        # What is left of this column once the key and the widest label have had their
+        # share. Measured off the widget, like every other width in the app.
+        try:
+            column = self.query_one("#actionpane").size.width
+        except Exception:  # noqa: BLE001 - before the first layout there is no width
+            column = 40
+        room = max(8, column - label_width - 7)
         for action in entries:
             usable = action_table.available(action, self.row)
             out.append(f"  {action.key}  ", style=theme.AMBER if usable else theme.LINE)
-            out.append(f"{action.label:<17}", style=theme.INK if usable else theme.MUTED)
-            if not usable:
-                # Say why rather than just greying it out: "needs off" is actionable.
-                short = {"poweredOn": "needs on", "poweredOff": "needs off"}.get(
-                    action.needs or "", f"needs {action.needs}"
-                )
-                out.append(f"{short}\n", style=theme.MUTED)
-            elif action.confirm:
-                out.append("confirms\n", style=theme.ORANGE)
-            elif action.note:
-                out.append(f"{action.note[:16]}\n", style=theme.MUTED)
-            else:
-                out.append("\n")
+            out.append(f"{action.label:<{label_width}}",
+                       style=theme.INK if usable else theme.MUTED)
+            note, colour = _action_note(action, usable, limit=room)
+            out.append(f"{note}\n" if note else "\n", style=colour)
         return out
 
     # ── running an action ────────────────────────────────────────────────────
