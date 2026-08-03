@@ -3985,3 +3985,39 @@ def test_a_vm_blocked_on_a_question_is_collected_and_flagged():
 
     assert "runtime.question" in TYPES["vm"].props
     assert "runtime.question" in inspect.getsource(detail.DetailScreen._vm_flags)
+
+
+def test_the_alarm_pane_offers_exactly_two_operations():
+    """Acknowledging and resetting are the only two things vCenter lets you do to a
+    triggered alarm, and both are behind `x` like every other operation in the tool."""
+    import inspect
+
+    from zcli_vsphere.tui.panes import AlarmScreen
+
+    keys = {b.key for b in AlarmScreen.BINDINGS}
+    assert "x" in keys, "the same key operations live behind everywhere else"
+
+    source = inspect.getsource(AlarmScreen.action_actions)
+    assert "acknowledge" in source and "reset to green" in source
+    assert "ops.acknowledge_alarm" in source and "ops.reset_alarm" in source
+    # Neither is destructive, so neither confirms — but both say what they really do:
+    # acknowledging does not fix anything, and a reset condition alarm comes back.
+    assert "stays red" in source and "returns if still true" in source
+
+
+def test_an_alarm_carries_what_vcenter_needs_to_act_on_it():
+    """Names identify an alarm for a reader. AlarmManager wants the two managed objects,
+    and without them the pane can list alarms it cannot touch."""
+    from zcli_vsphere.metrics import Alarm
+
+    fields = Alarm.__dataclass_fields__
+    assert "alarm_ref" in fields and "entity_ref" in fields
+
+    import pytest as _pytest
+
+    from zcli_vsphere import ops
+    from zcli_vsphere.errors import UsageError
+
+    with _pytest.raises(UsageError):
+        ops.acknowledge_alarm(None, Alarm(name="x", severity="critical", entity="y",
+                                          entity_type="HostSystem"))

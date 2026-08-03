@@ -229,6 +229,11 @@ class Alarm:
     acknowledged_by: str = ""
     description: str = ""
     key: str = ""
+    # The two managed objects AlarmManager needs to be told about. `entity` above is the
+    # name a reader identifies it by; these are what vCenter identifies it by.
+    alarm_ref: object = None
+    entity_ref: object = None
+
 
 
 def _alarm_name(state) -> tuple[str, str]:
@@ -261,6 +266,8 @@ def alarms_for(session, entity) -> list[Alarm]:
                 acknowledged=bool(state.acknowledged),
                 acknowledged_by=state.acknowledgedByUser or "",
                 key=state.key,
+                alarm_ref=state.alarm,
+                entity_ref=state.entity,
             )
         )
     return _sorted(out)
@@ -297,6 +304,8 @@ def all_alarms(session) -> list[Alarm]:
                     acknowledged=bool(state.acknowledged),
                     acknowledged_by=state.acknowledgedByUser or "",
                     key=state.key,
+                    alarm_ref=state.alarm,
+                    entity_ref=state.entity,
                 )
             )
     return _sorted(out)

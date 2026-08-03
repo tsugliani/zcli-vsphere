@@ -15,7 +15,7 @@ from textual.containers import Vertical
 from textual.screen import Screen
 from textual.widgets import DataTable, Static
 
-from .. import metrics, theme
+from .. import metrics, ops, theme
 from ..objects import tag_for_vim
 from .widgets import VIEW_BAR, HeaderBar, KeyHints, ViewBar, type_marker
 
@@ -83,6 +83,7 @@ class AlarmScreen(Screen):
         Binding("r", "reload", "refresh", show=False),
         Binding("escape,q", "leave", "back", show=False),
         Binding("A", "toggle_acked", "acknowledged", show=False),
+        Binding("x", "actions", "actions", show=False),
     ]
 
     def __init__(self, **kw):
@@ -102,8 +103,8 @@ class AlarmScreen(Screen):
                 yield DataTable(id="alarms", cursor_type="row", zebra_stripes=False)
             yield Static(id="alarmsummary")
         yield KeyHints(
-            [("r", "refresh"), ("A", "hide acknowledged"), ("tab", "next view"),
-             ("esc/q", "back")],
+            [("x", "actions"), ("r", "refresh"), ("A", "hide acknowledged"),
+             ("tab", "next view"), ("esc/q", "back")],
             id="hints",
         )
 
@@ -131,6 +132,48 @@ class AlarmScreen(Screen):
     def action_toggle_acked(self) -> None:
         self.show_acked = not self.show_acked
         self._paint(self._alarms)
+
+    def _current(self) -> metrics.Alarm | None:
+        table = self.query_one("#alarms", DataTable)
+        shown = [a for a in self._alarms if self.show_acked or not a.acknowledged]
+        if not shown or table.cursor_row < 0 or table.cursor_row >= len(shown):
+            return None
+        return shown[table.cursor_row]
+
+    def action_actions(self) -> None:
+        """The two things you can do to a triggered alarm, behind the same key every
+        object's operations are behind."""
+        from .actions import Action
+        from .detail import ActionScreen
+
+        alarm = self._current()
+        if alarm is None:
+            return
+
+        entries = [
+            Action("a", "acknowledge", lambda session, row, value=None:
+                   ops.acknowledge_alarm(session, row["obj"]),
+                   note="stays red, records who"),
+            Action("g", "reset to green", lambda session, row, value=None:
+                   ops.reset_alarm(session, row["obj"]),
+                   note="returns if still true"),
+        ]
+        row = {"name": f"{alarm.name} · {alarm.entity}", "obj": alarm, "tag": "alarm"}
+        self.app.push_screen(
+            ActionScreen(row, entries),
+            lambda action: self._run(action, alarm) if action else None,
+        )
+
+    @work(thread=True, exclusive=True, group="alarm-action")
+    def _run(self, action, alarm) -> None:
+        """On a worker: an alarm operation is a round trip, and the pane stays live."""
+        try:
+            message = action.run(self.app.session, {"obj": alarm})
+        except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
+            self.app.call_from_thread(self.notify, str(exc)[:120], severity="error")
+            return
+        self.app.call_from_thread(self.notify, message)
+        self.app.call_from_thread(self.reload)
 
     def _type_cell(self, entity_type: str) -> Text:
         tag = tag_for_vim(entity_type)

@@ -14,6 +14,7 @@ vm_app = typer.Typer(no_args_is_help=True)
 host_app = typer.Typer(no_args_is_help=True)
 cluster_app = typer.Typer(no_args_is_help=True)
 net_app = typer.Typer(no_args_is_help=True)
+alarm_app = typer.Typer(no_args_is_help=True)
 ds_app = typer.Typer(no_args_is_help=True)
 vapp_app = typer.Typer(no_args_is_help=True)
 pool_app = typer.Typer(no_args_is_help=True)
@@ -1057,3 +1058,111 @@ def _vm_mount_rows(session, row) -> list:
         )
         for mount in sorted(info.mounts, key=lambda m: m.path)
     ]
+
+
+# ── alarms ───────────────────────────────────────────────────────────────────
+
+
+def _alarms(state, pattern: str = "") -> list:
+    from .. import metrics
+
+    alarms = metrics.all_alarms(state.session())
+    if not pattern:
+        return alarms
+    needle = pattern.lower()
+    return [a for a in alarms
+            if needle in a.name.lower() or needle in a.entity.lower()
+            or needle == a.key.lower()]
+
+
+@alarm_app.command("list")
+def alarm_list(
+    ctx: typer.Context,
+    pattern: str = typer.Argument("", help="Filter by alarm name, object or key."),
+    acknowledged: bool = typer.Option(True, "--acknowledged/--unacknowledged",
+                                      help="Include alarms somebody has already accepted."),
+) -> None:
+    """Every triggered alarm on this vCenter, worst first."""
+    from . import state_of
+
+    state = state_of(ctx)
+    alarms = [a for a in _alarms(state, pattern) if acknowledged or not a.acknowledged]
+
+    if state.as_json:
+        render.print_json([
+            {"key": a.key, "name": a.name, "severity": a.severity, "object": a.entity,
+             "type": a.entity_type, "acknowledged": a.acknowledged,
+             "acknowledged_by": a.acknowledged_by,
+             "time": a.time.isoformat() if a.time else None}
+            for a in alarms
+        ])
+        return
+
+    out = render.console()
+    out.print()
+    for alarm in alarms:
+        line = Text("  ")
+        line.append(f"{alarm.severity:<9}",
+                    style={"critical": "crit", "warning": "warn"}.get(alarm.severity, "muted"))
+        line.append(f"{alarm.name[:38]:<40}", style="muted" if alarm.acknowledged else "ink")
+        line.append(f"{alarm.entity[:22]:<24}", style="muted")
+        line.append(alarm.key, style="info")
+        if alarm.acknowledged:
+            line.append(f"   acknowledged by {alarm.acknowledged_by or '?'}", style="muted")
+        out.print(line)
+    out.print(Padding(Text(f"{len(alarms)} triggered", style="muted"), (1, 0, 1, 2)))
+
+
+def _report(line: str, note: str = "") -> None:
+    out = render.console()
+    out.print()
+    text = Text(f"  {line}", style="ok")
+    if note:
+        text.append(f"   {note}", style="muted")
+    out.print(text)
+    out.print()
+
+
+def _one_alarm(state, ref: str):
+    from ..errors import NotFound, UsageError
+
+    matches = _alarms(state, ref)
+    if not matches:
+        raise NotFound(f"no triggered alarm matches {ref!r}",
+                       hint="zcli-vsphere alarm list")
+    if len(matches) > 1:
+        # The same rule the object resolver follows: name every candidate, do nothing.
+        lines = "\n".join(f"    {a.key}  {a.name} on {a.entity}" for a in matches[:8])
+        raise UsageError(f"{ref!r} matches {len(matches)} alarms:\n{lines}",
+                         hint="use the key")
+    return matches[0]
+
+
+@alarm_app.command("ack")
+def alarm_ack(ctx: typer.Context, ref: str = typer.Argument(..., help="Alarm key or name.")) -> None:
+    """Acknowledge a triggered alarm: it stays red, and records who accepted it."""
+    from .. import ops
+    from . import state_of
+
+    state = state_of(ctx)
+    alarm = _one_alarm(state, ref)
+    message = ops.acknowledge_alarm(state.session(), alarm)
+    _report(f"{theme.OK} {message}", f"on {alarm.entity}")
+
+
+@alarm_app.command("reset")
+def alarm_reset(ctx: typer.Context, ref: str = typer.Argument(..., help="Alarm key or name.")) -> None:
+    """Set a triggered alarm back to green.
+
+    For the event-triggered alarms, which stay red until somebody says the event is dealt
+    with. A condition alarm reset while its condition still holds goes red again — that is
+    vCenter re-evaluating, not the reset failing.
+    """
+    from .. import ops
+    from . import state_of
+
+    state = state_of(ctx)
+    alarm = _one_alarm(state, ref)
+    message = ops.reset_alarm(state.session(), alarm)
+    _report(f"{theme.OK} {message}",
+            "a condition alarm goes red again if its condition still holds")

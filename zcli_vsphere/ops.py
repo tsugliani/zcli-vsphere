@@ -918,3 +918,34 @@ def service_set_policy(host, policy: str, name: str | None = None) -> str:
     svc = find_service(host, name)
     _service_system(host).UpdateServicePolicy(id=svc.key, policy=policy)
     return f"{svc.key} policy is now {policy} ({POLICIES[policy]})"
+
+
+# ── alarms ───────────────────────────────────────────────────────────────────
+
+
+def acknowledge_alarm(session, alarm) -> str:
+    """Stop an alarm nagging without pretending it is fixed.
+
+    Acknowledging leaves the alarm red and records who accepted it, which is the honest
+    thing to do while you work on the cause: the alarm pane dims it rather than hiding it.
+    """
+    if alarm.alarm_ref is None or alarm.entity_ref is None:
+        raise UsageError("this alarm carries no reference to act on")
+    session.si.content.alarmManager.AcknowledgeAlarm(alarm=alarm.alarm_ref, entity=alarm.entity_ref)
+    return f"acknowledged {alarm.name} on {alarm.entity}"
+
+
+def reset_alarm(session, alarm) -> str:
+    """Set a triggered alarm back to green.
+
+    Only meaningful for alarms whose condition vCenter cannot re-evaluate on its own —
+    the event-triggered ones, which stay red until somebody says the event is dealt with.
+    A condition alarm reset while the condition holds simply goes red again, which is
+    vCenter behaving correctly rather than the reset failing.
+    """
+    if alarm.alarm_ref is None or alarm.entity_ref is None:
+        raise UsageError("this alarm carries no reference to act on")
+    session.si.content.alarmManager.SetAlarmStatus(
+        alarm=alarm.alarm_ref, entity=alarm.entity_ref, status="green"
+    )
+    return f"reset {alarm.name} to green"

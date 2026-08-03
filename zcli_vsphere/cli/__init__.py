@@ -129,6 +129,7 @@ app.add_typer(inv_cmds.net_app, name="net", help="Networks.")
 app.add_typer(inv_cmds.ds_app, name="ds", help="Datastores.")
 app.add_typer(inv_cmds.vapp_app, name="vapp", help="vApps (VirtualApp containers).")
 app.add_typer(inv_cmds.pool_app, name="pool", help="Resource pools.")
+app.add_typer(inv_cmds.alarm_app, name="alarm", help="Triggered alarms.")
 
 # Mutating commands are attached after the read-only ones so `vm list` stays first in help.
 ops_cmds.register(inv_cmds.vm_app)

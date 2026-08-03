@@ -2406,6 +2406,22 @@ ISSUES = [
        "gating on it turned four false alarms into silence. A check that cries wolf is one nobody reads "
        "— so the fixture now carries a genuinely partial mount, to prove the check still fires.",
    tag="ux"),
+
+ dict(n=167, area="Alarms", title="A pane that could show an alarm and not touch it",
+   symptom="The alarms pane listed every triggered alarm on the vCenter and offered nothing to do about "
+           "one. Acknowledging a known problem so it stops shouting meant the H5 client.",
+   cause="The alarm records carried names — enough to read, not enough to act. "
+         "<code>AlarmManager</code> identifies an alarm by two managed objects, and neither was kept.",
+   fix="Alarms carry those two references now, and <kbd>x</kbd> opens the same actions pane every "
+       "object's operations are behind, with the only two things vCenter permits: acknowledge, and "
+       "reset to green. Both exist on the CLI as <code>alarm ack</code> and <code>alarm reset</code>, "
+       "with an <code>alarm list</code> that prints the key each takes.",
+   why="Each says what it really does rather than what it sounds like. Acknowledging leaves the alarm "
+       "red and records who accepted it — it is not a fix and should not look like one. A reset "
+       "condition alarm goes red again the moment vCenter re-evaluates it, which is the alarm working, "
+       "not the reset failing. Neither was exercised against a live vCenter: no lab environment has a "
+       "triggered alarm, and the one that does is production and read-only by standing rule.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2528,7 +2544,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 409, "no network, no config, no vCenter", "the default run"),
+ ("unit", 411, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
