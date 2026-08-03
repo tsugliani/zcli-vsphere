@@ -3,8 +3,12 @@
 A CLI **and** a TUI for everyday vSphere operations, over one codebase. Built for an operator who already knows
 vSphere and would rather not click through four screens and a spinner to change a portgroup.
 
-Every capability exists on both surfaces. There are no TUI-only features and no CLI-only features — the TUI command
-palette lists the same verbs as `--help`, and a test enforces it.
+Nothing in the TUI that you cannot script. Every action the TUI offers has a command behind it, and a test fails the
+build if one appears without — so anything you learn to do interactively can go into a runbook unchanged.
+
+The reverse is not a rule. The CLI goes deeper in places, and deliberately: some operations want a form, a confirm and
+a page to report on, and some are a flag on a command you already run in a loop. Where a verb is worth having on both,
+it is on both.
 
 > **Status: pre-implementation.** The full UX is specified and signed off; the code is not written yet.
 > Read the spec first — it is the contract this implementation is being built against:

@@ -1657,11 +1657,10 @@ ISSUES = [
        "existed. And an explicit <code>ACTION_TO_COMMAND</code> table, written out rather than guessed at: "
        "a new TUI action with no entry fails the suite, as does an entry pointing at a command that has "
        "been removed.",
-   why="<strong>Still open, deliberately:</strong> the reverse direction. Seven mutating VM commands have "
-       "no TUI action — <code>vm clone</code>, <code>move</code>, <code>hw set</code>, <code>net set</code>, "
-       "<code>props set</code>, <code>tag add</code>, <code>export</code> — and most of the vApp group is "
-       "CLI-only too. Each needs a form and a confirm, which is a feature to prioritise rather than a gap "
-       "to close quietly, so it is written down here instead of half-built.",
+   why="Only in that direction, and that is now the rule rather than half of one — see issue 175. Seven "
+       "mutating VM commands and most of the vApp group have no TUI action, and no longer count as debt: "
+       "an operation that wants a form, a confirm and a page to report on is a different thing from a "
+       "flag on a command you already run in a loop.",
    tag="testing"),
 
  dict(n=123, area="Sessions", title="The session expires while you are reading the screen",
@@ -2548,6 +2547,23 @@ ISSUES = [
        "datastores is not charged to both. The four categories are the four the VM page already "
        "colours, so one palette serves the object and the datastore it sits on.",
    tag="ux"),
+
+ dict(n=175, area="Scope", title="Parity, in one direction",
+   symptom="Seven mutating VM commands and most of the vApp group had no TUI action, and three documents "
+           "described that as an open debt to be closed.",
+   cause="The founding rule was written as <em>every capability exists on both surfaces</em>, which reads "
+         "as symmetric and is not. It was a good rule about the TUI and an accidental one about the CLI.",
+   fix="Stated as it is meant: <strong>nothing in the TUI that you cannot script</strong>. Every TUI "
+       "action still has to map to a command, and a test still fails the build if one appears without. "
+       "The reverse is not required — the README, the artifact and the audit that recorded the debt all "
+       "say so now.",
+   why="The two surfaces are not the same tool. An operation that wants a form, a confirm and somewhere "
+       "to report progress is a different thing from a flag on a command you already run in a loop, and "
+       "building every CLI verb a wizard would add screens nobody opens. Kept one-way because that "
+       "direction is what makes the tool trustworthy: anything you learn interactively can go into a "
+       "runbook unchanged. What goes into the TUI from here is decided case by case, on request, rather "
+       "than by a list that has to be worked through.",
+   tag="decision"),
 ]
 
 # Features, grouped, with what proves each one works.

@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 173 problems the build actually hit — including one where my own safety guard
+      records the 174 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (173)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (174)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -2179,7 +2179,7 @@
           <dt>Symptom</dt><dd>The TUI could put a host into maintenance mode and the CLI could not. Nothing failed, because the parity tests ask whether a <em>type</em> is reachable on both surfaces, never whether what you can do to one is.</dd>
           <dt>Cause</dt><dd>Verbs cannot be matched by name across the two surfaces: a button says <em>power on</em> and a command says <code>vm on</code>, a button says <em>destroy</em> and a command says <code>vm rm</code>. So no automated comparison existed, and the check was left to whoever remembered.</dd>
           <dt>Fix</dt><dd><code>host maint enter|exit</code> added, calling the same <code>ops.maintenance</code> the TUI now calls — the TUI drove the task itself, so the two could have drifted even once the command existed. And an explicit <code>ACTION_TO_COMMAND</code> table, written out rather than guessed at: a new TUI action with no entry fails the suite, as does an entry pointing at a command that has been removed.</dd>
-          <dt>Why this way</dt><dd class="why"><strong>Still open, deliberately:</strong> the reverse direction. Seven mutating VM commands have no TUI action — <code>vm clone</code>, <code>move</code>, <code>hw set</code>, <code>net set</code>, <code>props set</code>, <code>tag add</code>, <code>export</code> — and most of the vApp group is CLI-only too. Each needs a form and a confirm, which is a feature to prioritise rather than a gap to close quietly, so it is written down here instead of half-built.</dd>
+          <dt>Why this way</dt><dd class="why">Only in that direction, and that is now the rule rather than half of one — see issue 175. Seven mutating VM commands and most of the vApp group have no TUI action, and no longer count as debt: an operation that wants a form, a confirm and a page to report on is a different thing from a flag on a command you already run in a loop.</dd>
         </dl>
       </article>
 
@@ -3012,6 +3012,22 @@
           <dt>Cause</dt><dd>The breakdown was assumed to be vSAN's to give. It is — in vSAN's own categories. The categories an operator can act on are a different list.</dd>
           <dt>Fix</dt><dd>Taken apart from the VMs instead: every file a VM owns is already classified for its own page, so summing that classification across the datastore gives virtual disks, snapshots, swap, logs, and what is left. One batched <code>collect_for</code> of every VM's layout — ten VMs in 0.02 s — rather than a read each.</dd>
           <dt>Why this way</dt><dd class="why">The remainder is labelled <em>unattributed</em> and explained rather than folded into another row: it is vSAN's own objects, templates, and anything the datastore does not list as a VM. Files are counted where they live, by the datastore name in their path, so a VM spanning two datastores is not charged to both. The four categories are the four the VM page already colours, so one palette serves the object and the datastore it sits on.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-175">
+        <header>
+          <span class="num">175</span>
+          <div>
+            <h3>Parity, in one direction</h3>
+            <p class="area">Scope &middot; <span class="tag t-decision">decision</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Seven mutating VM commands and most of the vApp group had no TUI action, and three documents described that as an open debt to be closed.</dd>
+          <dt>Cause</dt><dd>The founding rule was written as <em>every capability exists on both surfaces</em>, which reads as symmetric and is not. It was a good rule about the TUI and an accidental one about the CLI.</dd>
+          <dt>Fix</dt><dd>Stated as it is meant: <strong>nothing in the TUI that you cannot script</strong>. Every TUI action still has to map to a command, and a test still fails the build if one appears without. The reverse is not required — the README, the artifact and the audit that recorded the debt all say so now.</dd>
+          <dt>Why this way</dt><dd class="why">The two surfaces are not the same tool. An operation that wants a form, a confirm and somewhere to report progress is a different thing from a flag on a command you already run in a loop, and building every CLI verb a wizard would add screens nobody opens. Kept one-way because that direction is what makes the tool trustworthy: anything you learn interactively can go into a runbook unchanged. What goes into the TUI from here is decided case by case, on request, rather than by a list that has to be worked through.</dd>
         </dl>
       </article>
     </section>
