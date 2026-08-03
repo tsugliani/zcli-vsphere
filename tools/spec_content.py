@@ -730,11 +730,11 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              as an update. Matching the line exactly also keeps the ARM builds — which carry
              lines of their own, <code>8.0ARM</code> — out of an x86 answer, without the code
              needing to know that ARM exists.""",
-             ["update_pane"],
-             """<p class="aside">The fixture estate below is deliberately uneven: two hosts
-             behind on 8.0, one already on the newest 8.0 build there is, and one still on
-             7.0 — offered 7.0 U3w, never 8.0, though 8.0 and 9.0 are both in the same
-             feed.</p>"""),
+             ["vcenter_detail", "host_detail_update_block"],
+             """<p class="aside">It lives on the two pages it is about rather than in a view
+             of its own — which is also why the explorer now roots on the vCenter. A
+             datacenter is a thing <em>inside</em> a vCenter, and a tree starting there left
+             the vCenter with nowhere to be selected and nowhere to have a page.</p>"""),
 
             ("lifecycle-arrow", "The arrow, where you already look",
              """The <span class="up">↑</span> sits in the <code>VER</code> column of the host
@@ -744,8 +744,8 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              arrow means.""",
              ["host_list_marks_what_is_behind"],
              """<div class="cmds"><table><tbody>
-             <tr><td>6</td><td>The Updates pane — this vCenter and every host, with what is available on each line.</td></tr>
-             <tr><td>r</td><td>Fetch the release data. The only thing here that goes to the network.</td></tr>
+             <tr><td>Enter</td><td>On the tree's root, the vCenter's own page; on a host, that host's.</td></tr>
+             <tr><td>U</td><td>Fetch the release data. The only thing on either page that goes to the network.</td></tr>
              <tr><td>updates <span class="df">--behind</span></td><td>Same answer on the CLI. <code>--refresh</code> fetches first, <code>--json</code> for a script.</td></tr>
              </tbody></table></div>"""),
 
@@ -759,7 +759,7 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              and <em>we have never fetched the feed</em> are not the same claim, and a column
              that drew nothing for both would silently report an unpatched estate as current.
              So it says <em>no release data</em>, on every row, until you fetch some.""",
-             ["update_pane_with_no_release_data"],
+             ["detail_says_when_no_release_data_was_fetched"],
              """<pre class="term">$ zcli-vsphere -e cloud updates --refresh
   vcsa.cloud.zpod.io    vCenter  8.0.3  24022515   <span class="g">↑ vCenter Server 8.0 U3j</span>  <span class="m">build 25413364   (10 behind)</span>
   esxi11.cloud.zpod.io  ESXi     8.0.3  24022515   <span class="g">↑ ESXi 8.0 Update 3j</span>  <span class="m">build 25429389   (21 behind)</span>

@@ -2833,6 +2833,40 @@ ISSUES = [
        "was that screen slow</em>. Adding logging and reading logging are different jobs, and "
        "the second one found both of these within the hour.",
    tag="reported"),
+
+ dict(n=189, area="Explorer", title="The tree started at the datacenter, so the vCenter had nowhere to be",
+   symptom="Asked for the update information on the vCenter's and the ESXi host's detail "
+           "pages rather than in a view of its own. The host had a page. The vCenter did not "
+           "— and could not, because nothing in the app represented it.",
+   cause="The explorer's roots were the datacenters. A datacenter is not the top of "
+         "anything, it is a thing <em>inside</em> a vCenter, and a tree that starts there "
+         "quietly asserts otherwise — which is why there was no row to select, no page to "
+         "open, and nowhere for the vCenter's own version and updates to live.",
+   fix="A <code>vc</code> object type, and one root node above the datacenters in every "
+       "lens. Its row is <em>built</em> rather than collected: vSphere has no managed "
+       "object for &ldquo;the vCenter&rdquo;, so the row comes from the session's "
+       "<code>about</code> and the environment it connected with, which costs no round trip "
+       "and works against the fixture session as well as a live one. Its page carries "
+       "product, version and build, the update block, the connection, and inventory counts "
+       "read from caches the tree has already filled. The Updates pane is gone; the same "
+       "block renders on both pages through one function, so the same question is answered "
+       "in the same shape whichever kind of thing you are looking at.",
+   why="Three contract tests caught what the change broke, which is the entire argument for "
+       "having them. <em>Two types share a glyph</em> — the new type had borrowed the "
+       "host's icon. <em>Nothing to open from vc</em> — a page you can reach and cannot "
+       "leave is where navigation stops, and the datacenters had to be spelled out as its "
+       "children because their <code>parent</code> is a vSphere root folder rather than "
+       "this. And a call to a <code>reload()</code> that does not exist. The glyph is the "
+       "interesting one: the font the published pages embed is subsetted to the 155 glyphs "
+       "the screenshots actually use, so a thirteenth type's icon would have rendered as a "
+       "box for every reader of the website. It has no icon and falls back to the coloured "
+       "three-letter tag every type already has for exactly this — which is right anyway, "
+       "since it appears once, at the root, beside its own hostname.<br><br>"
+       "The root is a row like any other, so several registered environments as several "
+       "roots of one tree is a loop over a list rather than a redesign — but it is not built "
+       "yet, and it needs more than a tree: several live sessions, their caches, and their "
+       "connection lifecycles.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2976,7 +3010,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 497, "no network, no config, no vCenter", "the default run"),
+ ("unit", 498, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -10,6 +10,8 @@ a host specifically supports.
 
 from __future__ import annotations
 
+import contextlib
+
 from pyVmomi import vim
 from rich.text import Text
 from textual import events, work
@@ -315,20 +317,20 @@ class ConfirmActionScreen(ModalScreen[bool]):
 
 
 def _update_row(row: dict) -> list[tuple[str, str, str | None]]:
-    """The `update` line under a host's version, or nothing at all.
+    """The update block under a host's version.
 
-    Nothing, rather than *up to date*, when there is no release data: this page states
-    facts, and "we have not looked" is not one worth a row. The Updates pane is where the
-    absence is explained, because that is the screen with the key that fixes it.
+    Through the same renderer the vCenter page uses, so the two read identically — the
+    question is the same question and an operator should not have to notice which kind of
+    thing they are looking at to read the answer.
     """
     from .. import lifecycle
 
-    update = lifecycle.for_host(lifecycle.cached("esxi"), row)
-    if update is None:
-        return []
-    behind = f"   ({update.behind} releases behind)" if update.behind > 1 else ""
-    return [("update", f"{theme.UP} {update.latest.name}  build {update.latest.build}"
-                       f"{behind}", theme.GREEN)]
+    feed = lifecycle.cached("esxi")
+    update = lifecycle.for_host(feed, row)
+    colour = theme.GREEN if update else theme.MUTED
+    return [(label, f"{theme.UP} {value}" if label == "update" and update else value,
+             colour if label in ("update", "released") else None)
+            for label, value in lifecycle.lines(update, feed)]
 
 
 def short_host(name: str) -> str:
@@ -726,6 +728,31 @@ class EventScreen(ModalScreen[None]):
             Text(" reading…", style=theme.MUTED))
         self._fetch()
 
+    def action_check_updates(self) -> None:
+        """`U`. The one thing on this page that goes to the network for something other
+        than vCenter, so it is a keystroke rather than something that happens on open."""
+        if self.row["tag"] not in self.UPDATABLE:
+            return
+        self.notify("fetching release data from virten.net …")
+        self._fetch_releases()
+
+    @work(thread=True, exclusive=True, group="releases")
+    @guarded
+    def _fetch_releases(self) -> None:
+        from .. import lifecycle
+
+        product = "vcenter" if self.row["tag"] == "vc" else "esxi"
+        try:
+            feed = lifecycle.refresh(product)
+            note = f"{len(feed.releases)} {product} releases"
+        except Exception as exc:  # noqa: BLE001 - a feed we could not reach is reported
+            note = str(getattr(exc, "message", exc))
+        self.app.call_from_thread(self._releases_fetched, note)
+
+    def _releases_fetched(self, note: str) -> None:
+        self.notify(note)
+        self.action_reload()
+
     def action_reload(self) -> None:
         self._fetch()
 
@@ -928,7 +955,14 @@ class DetailScreen(Screen):
         Binding("h", "shell", "ssh", show=False),
         Binding("g", "open_child", "related objects", show=False),
         Binding("ctrl+y", "copy_menu", "identifiers", show=False),
+        # Shift, like `F` for force-sync and `D` for deploy: a related-but-distinct action
+        # on a key of its own. `u` is already vApp suspend, and one key cannot mean two
+        # things. Only the two pages that show an update offer it.
+        Binding("U", "check_updates", "check for updates", show=False),
     ]
+
+    # The pages the release feed says anything about.
+    UPDATABLE = ("vc", "h")
 
     def __init__(self, row: dict, open_actions: bool = False, **kw):
         super().__init__(**kw)
@@ -968,6 +1002,9 @@ class DetailScreen(Screen):
         yield KeyHints(
             [("x", "actions"), ("v", "events"), ("h", "ssh"), ("g", "related"),
              ("r", "refresh"),
+             # Only where it does something. A footer that names a key this page ignores
+             # is the drift the keymap test exists to catch.
+             *([("U", "check updates")] if self.row["tag"] in self.UPDATABLE else []),
              ("^Y", "identifiers"),
              ("^K", "search"), ("esc/q/←", "back")],
             id="hints",
@@ -1188,6 +1225,7 @@ class DetailScreen(Screen):
             "va": self._vapp_blocks,
             "rp": self._pool_blocks,
             "pod": self._pod_blocks,
+            "vc": self._vcenter_blocks,
         }.get(tag)
         if builder is not None:
             return builder()
@@ -1199,6 +1237,53 @@ class DetailScreen(Screen):
                  for c in self.spec.columns],
             )
         ]
+
+    def _vcenter_blocks(self):
+        """The vCenter itself: what answered, who as, and what is newer.
+
+        Every value here is already in hand — the environment it connected with and the
+        `about` on the session — so opening this page costs no round trip. The counts are
+        read from the caches the tree has already filled for the same reason.
+        """
+        from .. import inventory, lifecycle
+
+        row = self.row
+        session = self.app.session
+        version = row.get("about.version", "")
+        build = row.get("about.build", "")
+
+        identity = [
+            ("product", row.get("about.name") or "vCenter Server", None),
+            ("version", f"{version}   build {build}".strip(), None),
+            ("api", row.get("about.apiVersion", "") or theme.DASH, None),
+            ("os", row.get("about.osType", "") or theme.DASH, None),
+        ]
+
+        feed = lifecycle.cached("vcenter")
+        update = lifecycle.newer(feed, version, build)
+        colour = theme.GREEN if update else theme.MUTED
+        marker = f"{theme.UP} " if update else ""
+        identity += [(label, f"{marker}{value}" if label == "update" else value,
+                      colour if label in ("update", "released") else None)
+                     for label, value in lifecycle.lines(update, feed)]
+
+        connection = [
+            ("environment", row.get("env", "") or theme.DASH, None),
+            ("host", f"{row.get('name', '')}:{row.get('port', 443)}", None),
+            ("user", row.get("user", "") or theme.DASH, None),
+            ("tls", "verification skipped" if row.get("insecure") else "verified",
+             theme.hexed("warn") if row.get("insecure") else None),
+        ]
+
+        # Counted from what is already cached rather than collected again: the tree filled
+        # these to draw itself, so this is a len() on a list, not a round trip.
+        scope = []
+        for tag, label in (("dc", "datacenters"), ("cl", "clusters"), ("h", "hosts"),
+                           ("vm", "VMs"), ("tpl", "templates"), ("ds", "datastores")):
+            with contextlib.suppress(Exception):
+                scope.append((label, str(len(inventory.rows_for(session, tag))), None))
+
+        return [("VCENTER", identity), ("CONNECTION", connection), ("INVENTORY", scope)]
 
     def _vm_blocks(self):
         row = self.row
@@ -1667,6 +1752,7 @@ class DetailScreen(Screen):
                     ("version", f"ESXi {row.get('config.product.version', '?')} "
                                 f"build {row.get('config.product.build', '?')}", None),
                     *_update_row(row),
+
                 ],
             ),
             (
@@ -3166,6 +3252,31 @@ class DetailScreen(Screen):
         )
 
     # ── navigation ───────────────────────────────────────────────────────────
+    def action_check_updates(self) -> None:
+        """`U`. The one thing on this page that goes to the network for something other
+        than vCenter, so it is a keystroke rather than something that happens on open."""
+        if self.row["tag"] not in self.UPDATABLE:
+            return
+        self.notify("fetching release data from virten.net …")
+        self._fetch_releases()
+
+    @work(thread=True, exclusive=True, group="releases")
+    @guarded
+    def _fetch_releases(self) -> None:
+        from .. import lifecycle
+
+        product = "vcenter" if self.row["tag"] == "vc" else "esxi"
+        try:
+            feed = lifecycle.refresh(product)
+            note = f"{len(feed.releases)} {product} releases"
+        except Exception as exc:  # noqa: BLE001 - a feed we could not reach is reported
+            note = str(getattr(exc, "message", exc))
+        self.app.call_from_thread(self._releases_fetched, note)
+
+    def _releases_fetched(self, note: str) -> None:
+        self.notify(note)
+        self.action_reload()
+
     def action_reload(self) -> None:
         from .. import inventory
 

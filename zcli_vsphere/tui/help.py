@@ -29,8 +29,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
             ("2 3", "Networks · Storage"),
             ("4", "Alarms — everything triggered, worst first"),
             ("5", "Recent tasks — pushed live by vCenter, with progress"),
-            ("6", "Updates — newer builds on each thing's own release line (r fetches)"),
-            ("7", "Advanced search — every object, in columns you choose (Ctrl+F)"),
+            ("6", "Advanced search — every object, in columns you choose (Ctrl+F)"),
         ],
     ),
     (
@@ -47,6 +46,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
             ("Ctrl+Y", "copy… — pick an IP, MAC, hostname, uuid or path from a list"),
             ("y  Y", "copy the inventory path · copy the moref"),
             ("r", "refresh"),
+            ("U", "newer builds on this thing's own release line — vCenter and hosts"),
         ],
     ),
     (

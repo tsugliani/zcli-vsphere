@@ -478,17 +478,6 @@ def _seed_release_feeds() -> None:
         lifecycle.save(product, lifecycle.parse(product, payload))
 
 
-def test_update_pane(snap_compare):
-    """The lifecycle rule, visible in one screen.
-
-    The fixture estate is deliberately uneven: two hosts behind on 8.0, one already on the
-    newest 8.0 build, and one still on 7.0 — which is offered 7.0 U3w and never 8.0, even
-    though 8.0 and 9.0 are both in the same feed.
-    """
-    _seed_release_feeds()
-    assert snap_compare(_app(), terminal_size=SIZE, press=[_view_key("updates")])
-
-
 def test_host_list_marks_what_is_behind(snap_compare):
     """The arrow where you already look. `raw` keeps it out of `--json`, which still
     carries the bare version — a script must not have to know what an arrow means."""
@@ -504,9 +493,51 @@ def test_host_list_marks_what_is_behind(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
-def test_update_pane_with_no_release_data(snap_compare):
-    """Never fetched must not read as up to date — the two states mean opposite things."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=[_view_key("updates")])
+def test_vcenter_detail(snap_compare):
+    """The tree's root, opened. There is no managed object for "the vCenter", so this row
+    is built from the session's `about` and the environment it connected with — which is
+    why the page costs no round trip, and why the vCenter had nowhere to live until the
+    tree stopped starting at the datacenter."""
+    _seed_release_feeds()
+
+    async def run(pilot):
+        await pilot.press("enter")          # the root is where the cursor starts
+        for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(110, 34), run_before=run)
+
+
+def test_host_detail_update_block(snap_compare):
+    """The same block, on a host — the same question answered in the same shape."""
+    _seed_release_feeds()
+
+    async def run(pilot):
+        from zcli_vsphere.inventory import rows_for
+        from zcli_vsphere.tui.detail import DetailScreen
+
+        row = next(r for r in rows_for(pilot.app.session, "h") if "esxi11" in r["name"])
+        pilot.app.push_screen(DetailScreen(row))
+        for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(110, 34), run_before=run)
+
+
+def test_detail_says_when_no_release_data_was_fetched(snap_compare):
+    """Never fetched must not read as up to date — the two mean opposite things — and with
+    no Updates pane left to explain the absence, the page has to say it and name the key."""
+
+    async def run(pilot):
+        from zcli_vsphere.inventory import rows_for
+        from zcli_vsphere.tui.detail import DetailScreen
+
+        row = next(r for r in rows_for(pilot.app.session, "h") if "esxi11" in r["name"])
+        pilot.app.push_screen(DetailScreen(row))
+        for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(110, 34), run_before=run)
 
 
 # A plausible minute of a real session, at every level the viewer colours. Written down

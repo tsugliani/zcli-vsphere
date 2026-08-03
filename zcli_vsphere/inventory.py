@@ -49,6 +49,14 @@ def rows_for(session, tag: str) -> list[dict]:
     ``vm`` and ``tpl`` share ``vim.VirtualMachine``; they are split on
     ``config.template`` so one collector call serves both.
     """
+    # The vCenter is built, not collected: there is no managed object for it, so handing
+    # its descriptor to a property collector asks vSphere for `vim.Folder` and gets every
+    # folder on the estate. Special-cased here rather than left out of the registry, so
+    # every surface that walks TYPES — the explorer's index, `find --type`, the tree —
+    # sees it like any other type.
+    if tag == "vc":
+        return [vcenter_row(session)]
+
     spec = _spec(tag)
 
     def build() -> list[dict]:
@@ -97,6 +105,36 @@ def rows_for(session, tag: str) -> list[dict]:
         return rows
 
     return session.cached(tag, build)
+
+
+def vcenter_row(session) -> dict:
+    """The vCenter, as a row.
+
+    Built rather than collected: vSphere has no managed object for "the vCenter", so there
+    is nothing to hand a property collector. What it knows comes from two places that are
+    already in hand — the environment it connected with, and the `about` on the session —
+    so this costs no round trip and works on a fixture session as well as a live one.
+    """
+    about = getattr(getattr(session, "content", None), "about", None)
+    env = getattr(session, "env", None)
+    host = getattr(env, "host", "") or "vCenter"
+    return {
+        "moref": "vcenter",
+        "name": host,
+        "path": "/",
+        "tag": "vc",
+        "obj": None,
+        "env": getattr(env, "name", ""),
+        "user": getattr(env, "user", ""),
+        "port": getattr(env, "port", 443),
+        "insecure": bool(getattr(env, "insecure", False)),
+        "about.name": getattr(about, "name", ""),
+        "about.fullName": getattr(about, "fullName", ""),
+        "about.version": getattr(about, "version", ""),
+        "about.build": str(getattr(about, "build", "") or ""),
+        "about.apiVersion": getattr(about, "apiVersion", ""),
+        "about.osType": getattr(about, "osType", ""),
+    }
 
 
 def all_rows(session, tags=None) -> list[dict]:

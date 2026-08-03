@@ -213,19 +213,24 @@ SCREENS = [
      "this screen: a worker owned by a screen is cancelled when the screen unmounts, and cancelling "
      "mid-lease leaves a half-imported VM and a stranded <code>HttpNfcLease</code> — so leaving the "
      "Template Manager, which is entirely reasonable during a two-minute upload, does not stop it."),
-    ("test_update_pane", "Updates · 6",
-     "The third whole-vCenter report, beside alarms and tasks: alarms say what is wrong now, tasks what "
-     "is happening now, this says what has been published since the estate was last patched. A build is "
-     "only ever compared with builds carrying the same <code>minorRelease</code>, so the host still on "
-     "7.0 is offered 7.0 U3w and never 8.0 — though 8.0 and 9.0 are both in the same feed. There is no "
-     "actions pane here on purpose: this tool does not upgrade a vCenter, and a screen that offered to "
-     "would be lying about what it can do."),
-    ("test_update_pane_with_no_release_data", "Updates · nothing fetched yet",
-     "The state worth being careful about. <em>No newer build</em> and <em>we have never looked</em> are "
-     "not the same claim, and a column that drew nothing for both would report an unpatched estate as "
-     "current. Nothing is fetched behind your back — the feed is read from a file beside the config, "
-     "<kbd>r</kbd> is what goes to the network, and the age of what is on disk is printed beside what it "
-     "claims. The same rule the cross-environment index follows."),
+    ("test_vcenter_detail", "The vCenter itself · Enter on the root",
+     "The explorer used to start at the datacenter — which is a thing <em>inside</em> a "
+     "vCenter, so the tree quietly asserted otherwise and the vCenter had no row to select and "
+     "no page to open. It has both now. The row is <em>built</em> rather than collected, from "
+     "the session's <code>about</code> and the environment it connected with, because vSphere "
+     "has no managed object for &ldquo;the vCenter&rdquo; — so the page costs no round trip, "
+     "and the inventory counts are <code>len()</code> on caches the tree already filled. "
+     "<kbd>U</kbd> fetches the release data — issue&nbsp;189."),
+    ("test_host_detail_update_block", "A host · the same block",
+     "The same question, answered in the same shape, through one renderer shared by both "
+     "pages: an operator should not have to notice which kind of thing they are looking at to "
+     "read it. A build is only ever compared with builds on its own release line, so a 7.0 "
+     "host is offered 7.0 U3w and never 8.0."),
+    ("test_detail_says_when_no_release_data_was_fetched", "A host · nothing fetched yet",
+     "<em>No newer build</em> and <em>we have never looked</em> are not the same claim. While "
+     "a separate Updates pane existed, this page showed no row at all and left the pane to "
+     "explain the absence; with the pane gone, a silent page <em>is</em> the page saying "
+     "everything is current. So it says which it is, and names the key that fixes it."),
     ("test_host_list_marks_what_is_behind", "Host list · the arrow, where you already look",
      "The <code>VER</code> column answers the question without going anywhere. Display text only: "
      "<code>--json</code> still carries the bare version, because a script branching on an ESXi version "

@@ -811,6 +811,31 @@ FOLDER = ObjectType(
     ),
 )
 
+# The vCenter itself. Synthetic: there is no managed object for "the vCenter" to collect,
+# so its row is built from the session's `about` and the environment it connected with.
+# It exists to be the root of the explorer tree — a datacenter is not the top of anything,
+# it is a thing *inside* a vCenter, and the tree said otherwise — and to give the vCenter
+# somewhere to have a detail page, which is where its version and its available updates
+# belong. It also leaves room for the obvious next step: several registered environments
+# as several roots of one tree is an extra row here, not a redesign.
+VCENTER = ObjectType(
+    tag="vc",
+    colour=theme.AMBER,
+    # No glyph, deliberately, and it falls back to the coloured `vc  ` tag every type has
+    # as its no-Nerd-Font form. Two reasons: this appears exactly once, at the root, next
+    # to its own hostname — the glyphs exist to tell types apart in a mixed list, which
+    # the root is never in — and the font the published pages embed is subsetted to the
+    # glyphs the screenshots actually use, so a thirteenth would render as a box for every
+    # reader of the website.
+    icon="",
+    label="vCenter",
+    plural="VCENTERS",
+    vim_type=vim.Folder,  # never collected; the row is built, see `inventory.vcenter_row`
+    props=("name",),
+    container=True,
+    columns=(Column("NAME", 28, lambda r: _g(r, "name", "?"), fit=True),),
+)
+
 DATACENTER = ObjectType(
     tag="dc",
     colour=theme.ORANGE,
@@ -867,7 +892,7 @@ TYPES: dict[str, ObjectType] = {
     t.tag: t
     for t in (
         VM, TEMPLATE, HOST, CLUSTER, VAPP, RESPOOL, FOLDER, DATASTORE, POD, NETWORK,
-        DVSWITCH, DATACENTER,
+        DVSWITCH, DATACENTER, VCENTER,
     )
 }
 
@@ -907,13 +932,19 @@ ROOT_FOR = {
 }
 
 HIERARCHIES: dict[str, dict[str, tuple[str, ...]]] = {
-    "hosts": {"dc": ("cl", "h"), "cl": ("h", "rp", "va", "vm"), "h": (),
+    # `vc` is the root of every lens: a datacenter is not the top of anything, it is a
+    # thing inside a vCenter, and a tree that started at the datacenter said otherwise —
+    # which left the vCenter itself with nowhere to be selected and nowhere to have a page.
+    "hosts": {"vc": ("dc",), "dc": ("cl", "h"), "cl": ("h", "rp", "va", "vm"), "h": (),
               "rp": ("rp", "va", "vm"), "va": ("vm",)},
-    "vms": {"dc": ("f", "vm", "tpl", "va"), "f": ("f", "vm", "tpl", "va"), "va": ("vm",)},
+    "vms": {"vc": ("dc",), "dc": ("f", "vm", "tpl", "va"),
+            "f": ("f", "vm", "tpl", "va"), "va": ("vm",)},
     # Folders nest inside folders, in every lens. Leaving that edge out is why a vCenter
     # that organises its storage or networks into folders showed almost nothing.
-    "storage": {"dc": ("f", "pod", "ds"), "f": ("f", "pod", "ds"), "pod": ("ds",)},
-    "networks": {"dc": ("f", "dvs", "pg"), "f": ("f", "dvs", "pg"), "dvs": ("pg",)},
+    "storage": {"vc": ("dc",), "dc": ("f", "pod", "ds"),
+                "f": ("f", "pod", "ds"), "pod": ("ds",)},
+    "networks": {"vc": ("dc",), "dc": ("f", "dvs", "pg"),
+                 "f": ("f", "dvs", "pg"), "dvs": ("pg",)},
 }
 
 HIERARCHY_LABELS = {

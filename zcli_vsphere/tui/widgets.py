@@ -249,9 +249,6 @@ VIEW_BAR = (
     ("ds", "Storage"),
     ("alarms", "Alarms"),
     ("tasks", "Tasks"),
-    # Beside the other two whole-vCenter reports, because that is what it is: alarms say
-    # what is wrong now, tasks what is happening now, updates what is out of date.
-    ("updates", "Updates"),
     # Last, and named for what it is: the one view you go to deliberately, when the
     # question is shaped rather than "where is this thing".
     ("search", "Advanced Search"),

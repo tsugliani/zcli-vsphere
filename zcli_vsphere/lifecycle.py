@@ -310,6 +310,28 @@ def for_session(feed: Feed, session) -> Update | None:
     return newer(feed, getattr(about, "version", ""), getattr(about, "build", None)) if about else None
 
 
+def lines(update: Update | None, feed: Feed) -> list[tuple[str, str]]:
+    """The update block as label/value rows, for a detail page to render.
+
+    Shared by the two pages that show it — the vCenter's and a host's — because the same
+    three states have to read the same way in both. The third state is the one worth the
+    function: *no newer build* and *we have never fetched the feed* are not the same claim,
+    and a page that showed nothing for both would report an unpatched estate as current.
+    """
+    age = feed.age_text() + ("  (stale)" if feed.written and not feed.fresh() else "")
+    if update is None and not feed:
+        return [("update", "no release data — U fetches it from virten.net")]
+    if update is None:
+        return [("update", "newest build on its release line"), ("release data", age)]
+
+    behind = f"   ({update.behind} behind)" if update.behind > 1 else ""
+    rows = [("update", f"{update.latest.name}   build {update.latest.build}{behind}")]
+    if update.latest.date:
+        rows.append(("released", update.latest.date))
+    rows.append(("release data", age))
+    return rows
+
+
 def about_of(session):
     """The connected vCenter's ``AboutInfo``, or None if there is not one.
 

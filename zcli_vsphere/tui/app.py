@@ -405,8 +405,13 @@ class ExplorerScreen(Screen):
         pane.border_title = f"Explorer · {HIERARCHY_LABELS[self.lens]}"
 
         self._tree_index = self._index()
+        # One root: the vCenter, with its datacenters under it. Several registered
+        # environments as several roots is this loop over a list, whenever the app grows
+        # more than one live session — which is why the root is a row like any other.
+        vc = inventory.vcenter_row(self.app.session)
+        root = tree.root.add(self._label("vc", vc), data=vc, expand=True)
         for row in inventory.rows_for(self.app.session, "dc"):
-            node = tree.root.add(self._label("dc", row), data=row, expand=True)
+            node = root.add(self._label("dc", row), data=row, expand=True)
             self.add_branch(node, "dc", row)
         tree.focus()
         if tree.cursor_line < 0:
@@ -1128,10 +1133,6 @@ class ZcliApp(App):
             from .panes import TaskScreen
 
             self.switch_screen(TaskScreen())
-        elif target == "updates":
-            from .panes import UpdateScreen
-
-            self.switch_screen(UpdateScreen())
         elif target in TYPES:
             self.switch_screen(ListScreen(target))
 

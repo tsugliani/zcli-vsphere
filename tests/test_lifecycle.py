@@ -244,30 +244,35 @@ def test_for_session_with_no_connection_says_nothing(esxi):
 # ── what the surfaces say ────────────────────────────────────────────────────
 
 
-def test_the_cell_tells_no_data_apart_from_up_to_date(esxi, demo_session):
-    """The distinction the whole feature rests on. A column that drew nothing for both
-    would report an unpatched estate as current, which is the one wrong answer here."""
-    from zcli_vsphere.tui.panes import available
-
-    behind = lifecycle.for_host(esxi, {"config.product.version": "8.0.3",
-                                       "config.product.build": "24022515"})
-    assert "↑" in available(behind, esxi).plain
-    assert available(None, esxi).plain == "✓ newest on its line"
-    assert available(None, lifecycle.Feed("esxi")).plain == "no release data"
-
-
-def test_the_host_detail_row_appears_only_with_data(esxi, demo_session):
-    """No row at all when nothing has been fetched: this page states facts, and `we have
-    not looked` is not one."""
+def test_the_host_detail_says_it_has_no_data_rather_than_nothing(esxi, demo_session):
+    """It used to show no row at all, on the grounds that "we have not looked" is not a
+    fact worth one — which was right while a separate Updates pane existed to explain the
+    absence. With the pane gone, a silent page is the page saying nothing is available."""
     from zcli_vsphere.tui.detail import _update_row
 
     row = {"config.product.version": "8.0.3", "config.product.build": "24022515"}
     lifecycle.forget()
-    assert _update_row(row) == []
+    (label, value, _style), = _update_row(row)
+    assert label == "update" and "no release data" in value and "U" in value
 
     lifecycle.save("esxi", esxi.releases)
-    (label, value, style), = _update_row(row)
-    assert label == "update" and value.startswith("↑ ESXi 8.0")
+    rows = dict((label, value) for label, value, _ in _update_row(row))
+    assert rows["update"].startswith("↑ ESXi 8.0")
+    assert "released" in rows and "release data" in rows
+
+
+def test_both_detail_pages_render_the_update_the_same_way(esxi):
+    """The vCenter's page and a host's ask the same question, so they must not answer it
+    in two shapes — an operator should not have to notice which kind of thing they are
+    looking at to read it."""
+    vcenter = _feed("vcenter")
+    lifecycle.save("esxi", esxi.releases)
+
+    host = lifecycle.lines(
+        lifecycle.for_host(esxi, {"config.product.version": "8.0.3",
+                                  "config.product.build": "24022515"}), esxi)
+    vc = lifecycle.lines(lifecycle.newer(vcenter, "8.0.3", 24022515), vcenter)
+    assert [label for label, _ in host] == [label for label, _ in vc]
 
 
 def test_the_host_column_keeps_json_clean(esxi):

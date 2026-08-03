@@ -12,6 +12,8 @@ whole thing is dictionary lookups over data the tool has already read.
 
 from __future__ import annotations
 
+import contextlib
+
 from . import inventory
 from .objects import HIERARCHIES, PALETTE_ORDER, TYPES, is_root_folder
 
@@ -155,6 +157,14 @@ def related(session, row: dict) -> list[tuple[str, list[dict]]]:
         for holder in holders:
             if me in _morefs(holder.get(prop)):
                 keep(holder)
+
+    # The vCenter contains the datacenters. It has to be spelled out because its row is
+    # synthetic — a datacenter's `parent` is a vSphere root folder, not this — and because
+    # a page you can open and cannot leave is where navigation stops.
+    if tag == "vc":
+        with contextlib.suppress(Exception):
+            for datacenter in inventory.rows_for(session, "dc"):
+                keep(datacenter)
 
     # A cluster does not list VMs; its hosts run them. The cluster page shows them, so they
     # have to be openable from it.
