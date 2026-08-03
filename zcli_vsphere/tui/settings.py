@@ -141,12 +141,10 @@ class SettingsScreen(ModalScreen[None]):
         # to the toggle below, which is what acting on a setting is.
         Binding("escape,q,f10,left", "close", "close", show=False),
         Binding("space", "toggle", "toggle", show=False),
-        # Enter acts on the selection, which is what Enter does everywhere in this app —
-        # it opens the object under the cursor in a tree and it applies the setting under
-        # the cursor here. Named `submit` rather than aliased onto the toggle because the
-        # keymap test compares *ideas*, and "act on this" and "tick this" are two: space
-        # is the tick, Enter is the confirm, and here they happen to do the same thing.
-        Binding("enter", "submit", "apply", show=False),
+        # Enter submits, as it submits every other form in this app — the environment
+        # form, the template form and the property sheet all apply and close on it. This
+        # pane is a form; `space` ticks a row and Enter is done with the whole thing.
+        Binding("enter", "submit", "apply and close", show=False),
         Binding("down,j", "next", "next", show=False),
         Binding("up,k", "prev", "previous", show=False),
         Binding("minus", "less", "narrower", show=False),
@@ -172,8 +170,8 @@ class SettingsScreen(ModalScreen[None]):
             with body:
                 yield Static(id="settings-text")
             yield Static(
-                pane_hints(("space/enter", "apply"), ("+ -", "adjust"), ("↑↓", "move"),
-                           ("esc/←", "close")),
+                pane_hints(("space", "toggle"), ("+ -", "adjust"), ("↑↓", "move"),
+                           ("enter", "apply & close"), ("esc/←", "close")),
                 id="settings-hint", classes="pane-hints",
             )
 
@@ -306,9 +304,12 @@ class SettingsScreen(ModalScreen[None]):
         self._paint()
 
     def action_submit(self) -> None:
-        """Enter on a setting: apply it. There is no OK button and nothing to submit but
-        the row you are on."""
-        self.action_toggle()
+        """Enter: apply and close, as it does in every other form here.
+
+        Every change is already saved and already applied to the view behind, so this is
+        the form's OK button rather than the moment anything takes effect.
+        """
+        self.action_close()
 
     def action_toggle(self) -> None:
         option = OPTIONS[self.cursor]
@@ -344,10 +345,11 @@ class SettingsScreen(ModalScreen[None]):
         self._step(-2)
 
     def action_close(self) -> None:
-        # Rebuild the view underneath with what was just changed. Saving a setting and
-        # seeing nothing happen is the same as the setting not working: icons, bar widths
-        # and which nodes start open are all decided while a screen is built, so leaving
-        # this pane has to build it again. Before dismissing, because after it this screen
-        # is gone and has no app to ask.
-        self.app.settings_changed()
+        """Close, and make sure the view behind carries the settings.
+
+        Dismiss *first*. Rebuilding the explorer re-focuses its tree, and a screen that is
+        no longer the focused one cannot dismiss itself — so doing it the other way round
+        applied the settings perfectly and then left the pane open on top of them.
+        """
         self.dismiss(None)
+        self.app.settings_changed()

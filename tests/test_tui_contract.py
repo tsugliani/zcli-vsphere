@@ -4661,7 +4661,7 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
 
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
-    from zcli_vsphere.tui.settings import OPTIONS
+    from zcli_vsphere.tui.settings import OPTIONS, SettingsScreen
 
     async def check():
         app = ZcliApp(DemoSession())
@@ -4688,24 +4688,29 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
             await pilot.press("f10")
             for _ in range(4):
                 await pilot.pause()
-            # Walk to the Clusters toggle and press Enter on it.
+            # Walk to the Clusters toggle and untick it with space.
             target = next(i for i, o in enumerate(OPTIONS) if o.member == "cl")
             for _ in range(target):
                 await pilot.press("down")
-            await pilot.press("enter")
+            await pilot.press("space")
             for _ in range(6):
                 await pilot.pause()
             live = closed_clusters()
 
-            await pilot.press("escape")
+            # Enter applies and closes, as it does in every other form here.
+            await pilot.press("enter")
             for _ in range(6):
                 await pilot.pause()
-            return before, live, closed_clusters()
+            # What the assertion means, rather than a stack depth that also counts
+            # Textual's own base screen underneath everything.
+            still_open = isinstance(app.screen, SettingsScreen)
+            return before, live, closed_clusters(), still_open
 
-    before, live, after = asyncio.run(check())
+    before, live, after, still_open = asyncio.run(check())
     assert before == 0, "clusters start open by default"
     assert live > 0, "the view behind the pane did not follow the setting"
     assert after > 0, "closing the pane lost the change"
+    assert not still_open, "enter must apply and close, as it does in every other form"
 
 
 def test_every_view_can_reapply_its_settings():

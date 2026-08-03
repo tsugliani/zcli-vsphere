@@ -2985,15 +2985,20 @@ ISSUES = [
        "setting now rebuilds the view <em>as it changes</em> rather than on close, so the "
        "effect is visible behind the pane while you are still choosing. <kbd>←</kbd> joins "
        "<kbd>Esc</kbd> and <kbd>q</kbd> as back, the same as on a detail page.",
-   why="<kbd>Enter</kbd> is the interesting part. The obvious reading of the request was "
-       "&ldquo;Enter closes the pane&rdquo;, and the keymap test refused it: Enter means "
-       "<em>act on the selection</em> in every other screen, and a key that also means "
-       "<em>close</em> in one pane is the exact drift that test exists to stop. So Enter "
-       "applies the setting under the cursor — which <em>is</em> acting on the selection — "
-       "and the closing keys stayed the closing keys. Bound as <code>submit</code> rather "
-       "than aliased onto the toggle, because the test compares ideas rather than "
-       "functions: <kbd>space</kbd> ticks a row and <kbd>Enter</kbd> confirms it, and here "
-       "the two happen to do the same thing.",
+   why="<kbd>Enter</kbd> took two goes. My first answer was that it should apply the "
+       "setting under the cursor and <em>not</em> close, because the keymap test refuses a "
+       "key that means <em>act on the selection</em> in every other screen and "
+       "<em>close</em> in one pane. The operator said no: Enter applies the configuration "
+       "and closes the pane. They were right, and the rule was never in the way — every "
+       "other modal here already does exactly that. The environment form, the template "
+       "form and the property sheet all submit and close on Enter, and the test maps "
+       "<code>submit</code> to the same idea as <code>open</code>. The settings pane is a "
+       "form; it just had not been treated as one. <kbd>space</kbd> ticks a row, "
+       "<kbd>Enter</kbd> is done with the whole thing.<br><br>"
+       "One ordering trap on the way: <code>dismiss()</code> has to come <em>before</em> "
+       "the rebuild. Rebuilding the explorer re-focuses its tree, and a screen that is no "
+       "longer focused cannot dismiss itself — so the other order applied every setting "
+       "perfectly and then left the pane sitting open on top of them.",
    tag="reported"),
 ]
 
