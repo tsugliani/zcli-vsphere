@@ -25,27 +25,15 @@ body {
   -webkit-font-smoothing:antialiased;
 }
 .wrap { max-width:1180px; margin:0 auto; padding:0 28px 96px; }
-.layout { display:grid; grid-template-columns:1fr; gap:0; }
+/* One column, and the article centred in it with a measure of its own. `justify-self`
+   rather than an auto margin — see the note in the top-bar stylesheet. */
+.layout { display:grid; grid-template-columns:minmax(0,1fr); }
+main { width:100%; max-width:900px; justify-self:center; }
 /* A grid item's automatic minimum size is its *content*, so one wide table or terminal
    capture pushed the whole column past the viewport and the page scrolled sideways on a
    phone — despite every one of those blocks already having its own overflow-x. The
    scroller only works once the track is allowed to be narrower than what is inside it. */
-.layout > main, .layout > nav, .sub, .col, .shots, .frame { min-width:0; }
-@media (min-width:1080px) {
-  .layout { grid-template-columns:190px 1fr; gap:56px; align-items:start; }
-  nav.rail { position:sticky; top:32px; }
-}
-nav.rail { font-size:.86rem; padding-top:80px; }
-@media (max-width:1079px) { nav.rail { display:none; } }
-nav.rail p { margin:22px 0 8px; font-size:.68rem; letter-spacing:.13em;
-              text-transform:uppercase; color:var(--muted); font-weight:660; }
-nav.rail a { display:block; padding:3px 0; color:var(--muted); text-decoration:none;
-              border-left:2px solid transparent; padding-left:12px; margin-left:-14px; }
-nav.rail a:hover { color:var(--accent); border-left-color:var(--accent); }
-nav.rail p { margin-top:20px; }
-nav.rail a.head { color:var(--accent); font-size:.68rem; letter-spacing:.13em;
-                   text-transform:uppercase; font-weight:660; border-left:0;
-                   padding-left:0; margin-left:0; }
+.layout > main, .sub, .col, .shots, .frame { min-width:0; }
 pre.term {
   background:#12161C; color:#CED6E0; border:1px solid var(--line); border-radius:10px;
   padding:16px 18px; overflow-x:auto; font-size:.86rem; line-height:1.5; margin:28px 0 0;
@@ -131,13 +119,6 @@ section p strong, section p em { color:var(--ink); }
 footer { margin-top:96px; padding-top:28px; border-top:1px solid var(--line);
           color:var(--muted); font-size:.9rem; }
 
-.searchbar {
-  position:sticky; top:0; z-index:40; background:var(--paper);
-  border-bottom:1px solid transparent; transition:border-color .15s;
-}
-.searchbar.stuck { border-bottom-color:var(--line); }
-.searchbar .inner { max-width:1180px; margin:0 auto; padding:10px 28px;
-                    display:flex; justify-content:flex-end; }
 .searchwrap { position:relative; width:100%; max-width:340px; }
 #q {
   width:100%; font:inherit; font-size:.88rem; color:var(--ink);
@@ -167,11 +148,89 @@ footer { margin-top:96px; padding-top:28px; border-top:1px solid var(--line);
 section[id], .sub[id] { scroll-margin-top:64px; }
 .up { color:#61BC8D; font-weight:700; }
 
+
+/* Sections across the top, subsections underneath — and the second row is whichever part
+   you are reading, so it costs no clicks and is never longer than one part's worth. */
+.topnav {
+  position:sticky; top:0; z-index:40; background:var(--paper);
+  border-bottom:1px solid transparent; transition:border-color .15s;
+}
+.topnav.stuck { border-bottom-color:var(--line); box-shadow:0 1px 12px rgba(0,0,0,.06); }
+.topnav .inner { max-width:1180px; margin:0 auto; padding:9px 28px;
+                 display:flex; align-items:center; gap:20px; }
+.topnav .brand { font-weight:680; letter-spacing:-.01em; color:var(--ink);
+                 text-decoration:none; font-size:.92rem; flex:0 0 auto; }
+.topnav .searchwrap { margin-left:auto; max-width:260px; flex:1 1 200px; }
+/* Both rows scroll sideways rather than wrapping: eleven parts do not fit on a phone, and
+   a nav that reflows to three lines moves the article every time you scroll past a
+   boundary. */
+.parts { display:flex; gap:2px; overflow-x:auto; scrollbar-width:none;
+         -webkit-overflow-scrolling:touch; min-width:0;
+         /* A row that scrolls and does not say so is a row that looks truncated. The
+            fade is the only affordance a scrollbar-less horizontal list gets. */
+         -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 24px),transparent);
+         mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 24px),transparent); }
+.parts::-webkit-scrollbar { display:none; }
+.parts a {
+  white-space:nowrap; text-decoration:none; color:var(--muted); font-size:.72rem;
+  letter-spacing:.1em; text-transform:uppercase; font-weight:660; padding:6px 9px;
+  border-radius:6px; border-bottom:2px solid transparent;
+}
+.parts a:hover { color:var(--ink); background:var(--code); }
+.parts a.on { color:var(--accent); border-bottom-color:var(--accent); }
+.subrow { border-top:1px solid var(--line); background:var(--surface); }
+.subrow .inner { max-width:1180px; margin:0 auto; padding:0 28px; display:block; }
+.subs { display:flex; gap:0; overflow-x:auto; scrollbar-width:none; }
+/* `display:flex` beats the `hidden` attribute's own `display:none`, so without this every
+   part's row is stacked at once and the bar is seven hundred pixels tall. */
+.subs[hidden] { display:none; }
+.subs::-webkit-scrollbar { display:none; }
+.subs a {
+  white-space:nowrap; text-decoration:none; color:var(--muted); font-size:.83rem;
+  padding:8px 13px; border-bottom:2px solid transparent;
+}
+.subs a:hover { color:var(--ink); }
+.subs a.on { color:var(--accent); border-bottom-color:var(--accent); }
+/* Two sticky rows, so anything jumped to has to clear both. */
+section[id], .sub[id] { scroll-margin-top:104px; }
+/* On a phone the three things cannot share one line — the search field was squeezed to a
+   30px sliver. The parts drop to a line of their own, and the subsection row goes: on a
+   screen this size two rows of chrome is already most of what you can see at once, and
+   the parts are the half you cannot get anywhere without. */
+@media (max-width:760px) {
+  .topnav .inner { flex-wrap:wrap; gap:10px 14px; padding:8px 20px; }
+  .topnav .searchwrap { flex:0 1 220px; max-width:220px; }
+  .parts { flex:1 0 100%; order:3; }
+  .subrow { display:none; }
+  section[id], .sub[id] { scroll-margin-top:92px; }
+}
+/* `justify-self`, not `margin:0 auto`. An auto inline margin on a grid item makes it
+   shrink-to-fit its max-content instead of filling the track, so on a phone `main` sized
+   itself to the 66ch measure — 665px inside a 334px column — and the page scrolled
+   sideways for a completely different reason than the overflow above. */
+
 </style>
 
-
-<div class="searchbar" id="searchbar">
+<div class="topnav" id="topnav">
   <div class="inner">
+    <a class="brand" href="#top">zcli-vsphere</a>
+    <nav class="parts"><a data-nav="connect" href="#connect">Connecting</a>
+<a data-nav="find" href="#find">Finding</a>
+<a data-nav="read" href="#read">Reading an object</a>
+<a data-nav="storage" href="#storage">Storage</a>
+<a data-nav="network" href="#network">Networking</a>
+<a data-nav="operate" href="#operate">Operating</a>
+<a data-nav="deploy" href="#deploy">Templates and deployment</a>
+<a data-nav="lifecycle" href="#lifecycle">Staying current</a>
+<a data-nav="appearance" href="#appearance">Making it yours</a>
+<a data-nav="automate" href="#automate">Automating</a>
+<a data-nav="install" href="#install">Running it</a>
+<a data-nav="conventions" href="#conventions">Conventions</a>
+<a data-nav="identity" href="#identity">Identity</a>
+<a data-nav="keymap" href="#keymap">Keymap</a>
+<a data-nav="errors" href="#errors">When it goes wrong</a>
+<a data-nav="objects" href="#objects">Object model</a>
+<a data-nav="testing" href="#testing">Verification</a></nav>
     <div class="searchwrap">
       <input id="q" type="search" autocomplete="off" spellcheck="false"
              placeholder="Search this page — press /" aria-label="Search this page"
@@ -179,10 +238,110 @@ section[id], .sub[id] { scroll-margin-top:64px; }
       <div class="results" id="results" role="listbox" hidden></div>
     </div>
   </div>
+  <div class="subrow"><div class="inner"><nav class="subs" data-subs="connect" hidden><a href="#connect-manage">The connection manager</a>
+<a href="#connect-add">Adding one, start to finish</a>
+<a href="#connect-probe">What the test actually tests</a>
+<a href="#connect-first">First run</a>
+<a href="#connect-session">Staying connected</a></nav>
+<nav class="subs" data-subs="find" hidden><a href="#find-explorer">The explorer's four lenses</a>
+<a href="#find-lenses">Storage and networks</a>
+<a href="#find-lists">The two flat lists</a>
+<a href="#find-palette">Ctrl+K</a>
+<a href="#find-address">By address, MAC or guest hostname</a>
+<a href="#find-nothing">When nothing matches</a>
+<a href="#find-advanced">Advanced search</a>
+<a href="#find-across">Across every vCenter</a>
+<a href="#find-cli">From the CLI</a></nav>
+<nav class="subs" data-subs="read" hidden><a href="#read-vm">A virtual machine</a>
+<a href="#read-live">Live counters, per VM</a>
+<a href="#read-host">A host</a>
+<a href="#read-cluster">A cluster</a>
+<a href="#read-datastore">A datastore</a>
+<a href="#read-vapp">A vApp</a>
+<a href="#read-related">Going to what a page mentions</a>
+<a href="#read-events">What happened to it</a></nav>
+<nav class="subs" data-subs="storage" hidden><a href="#storage-vm">What a VM occupies</a>
+<a href="#storage-policy">Storage policies, as facts rather than a sentence</a>
+<a href="#storage-snapshots">Snapshots, read-only</a>
+<a href="#storage-datastore">Where a datastore's space went</a>
+<a href="#storage-vsan">vSAN health, membership and resync</a>
+<a href="#storage-balance">Disk balance</a></nav>
+<nav class="subs" data-subs="network" hidden><a href="#net-list">The networks view</a>
+<a href="#net-standard">Standard portgroups</a>
+<a href="#net-topology">Host network topology</a></nav>
+<nav class="subs" data-subs="operate" hidden><a href="#op-actions">The actions pane</a>
+<a href="#op-power">Power and guest operations</a>
+<a href="#op-maint">Maintenance mode</a>
+<a href="#op-alarms">Alarms</a>
+<a href="#op-tasks">Tasks, pushed</a>
+<a href="#op-console">Reaching the guest</a></nav>
+<nav class="subs" data-subs="deploy" hidden><a href="#deploy-catalog">The catalogue</a>
+<a href="#deploy-add">Cataloguing an OVA, start to finish</a>
+<a href="#deploy-sync">Pushing it to a vCenter</a>
+<a href="#deploy-placement">Placement, as a question rather than a refusal</a>
+<a href="#deploy-wizard">Deploying</a></nav>
+<nav class="subs" data-subs="lifecycle" hidden><a href="#lifecycle-rule">What it refuses to say</a>
+<a href="#lifecycle-arrow">The arrow, where you already look</a>
+<a href="#lifecycle-data">Where the numbers come from</a></nav>
+<nav class="subs" data-subs="appearance" hidden><a href="#look-icons">Icons, or three letters and a colour</a>
+<a href="#look-bars">Bars, and how wide they should be</a>
+<a href="#look-help">The keys, from inside</a></nav>
+<nav class="subs" data-subs="automate" hidden><a href="#auto-json">--json, everywhere</a>
+<a href="#auto-exit">Exit codes that mean something</a>
+<a href="#auto-playbooks">Two things worth stealing</a></nav>
+<nav class="subs" data-subs="install" hidden><a href="#install">Running it</a>
+<a href="#conventions">Conventions</a>
+<a href="#identity">Identity</a>
+<a href="#keymap">Keymap</a>
+<a href="#errors">When it goes wrong</a>
+<a href="#objects">Object model</a>
+<a href="#testing">Verification</a></nav>
+<nav class="subs" data-subs="conventions" hidden><a href="#install">Running it</a>
+<a href="#conventions">Conventions</a>
+<a href="#identity">Identity</a>
+<a href="#keymap">Keymap</a>
+<a href="#errors">When it goes wrong</a>
+<a href="#objects">Object model</a>
+<a href="#testing">Verification</a></nav>
+<nav class="subs" data-subs="identity" hidden><a href="#install">Running it</a>
+<a href="#conventions">Conventions</a>
+<a href="#identity">Identity</a>
+<a href="#keymap">Keymap</a>
+<a href="#errors">When it goes wrong</a>
+<a href="#objects">Object model</a>
+<a href="#testing">Verification</a></nav>
+<nav class="subs" data-subs="keymap" hidden><a href="#install">Running it</a>
+<a href="#conventions">Conventions</a>
+<a href="#identity">Identity</a>
+<a href="#keymap">Keymap</a>
+<a href="#errors">When it goes wrong</a>
+<a href="#objects">Object model</a>
+<a href="#testing">Verification</a></nav>
+<nav class="subs" data-subs="errors" hidden><a href="#install">Running it</a>
+<a href="#conventions">Conventions</a>
+<a href="#identity">Identity</a>
+<a href="#keymap">Keymap</a>
+<a href="#errors">When it goes wrong</a>
+<a href="#objects">Object model</a>
+<a href="#testing">Verification</a></nav>
+<nav class="subs" data-subs="objects" hidden><a href="#install">Running it</a>
+<a href="#conventions">Conventions</a>
+<a href="#identity">Identity</a>
+<a href="#keymap">Keymap</a>
+<a href="#errors">When it goes wrong</a>
+<a href="#objects">Object model</a>
+<a href="#testing">Verification</a></nav>
+<nav class="subs" data-subs="testing" hidden><a href="#install">Running it</a>
+<a href="#conventions">Conventions</a>
+<a href="#identity">Identity</a>
+<a href="#keymap">Keymap</a>
+<a href="#errors">When it goes wrong</a>
+<a href="#objects">Object model</a>
+<a href="#testing">Verification</a></nav></div></div>
 </div>
 
 
-<div class="wrap">
+<div class="wrap" id="top">
 <header>
   <h1>zcli-vsphere<br><span class="dim">vSphere from the terminal, without the client</span></h1>
   <p class="lede">A CLI and a TUI over the same code, for people who already know vSphere and
@@ -201,75 +360,6 @@ section[id], .sub[id] { scroll-margin-top:64px; }
 </header>
 
 <div class="layout">
-<nav class="rail"><p><a class="head" href="#connect">Connecting</a></p>
-<a href="#connect-manage">The connection manager</a>
-<a href="#connect-add">Adding one, start to finish</a>
-<a href="#connect-probe">What the test actually tests</a>
-<a href="#connect-first">First run</a>
-<a href="#connect-session">Staying connected</a>
-<p><a class="head" href="#find">Finding</a></p>
-<a href="#find-explorer">The explorer's four lenses</a>
-<a href="#find-lenses">Storage and networks</a>
-<a href="#find-lists">The two flat lists</a>
-<a href="#find-palette">Ctrl+K</a>
-<a href="#find-address">By address, MAC or guest hostname</a>
-<a href="#find-nothing">When nothing matches</a>
-<a href="#find-advanced">Advanced search</a>
-<a href="#find-across">Across every vCenter</a>
-<a href="#find-cli">From the CLI</a>
-<p><a class="head" href="#read">Reading an object</a></p>
-<a href="#read-vm">A virtual machine</a>
-<a href="#read-live">Live counters, per VM</a>
-<a href="#read-host">A host</a>
-<a href="#read-cluster">A cluster</a>
-<a href="#read-datastore">A datastore</a>
-<a href="#read-vapp">A vApp</a>
-<a href="#read-related">Going to what a page mentions</a>
-<a href="#read-events">What happened to it</a>
-<p><a class="head" href="#storage">Storage</a></p>
-<a href="#storage-vm">What a VM occupies</a>
-<a href="#storage-policy">Storage policies, as facts rather than a sentence</a>
-<a href="#storage-snapshots">Snapshots, read-only</a>
-<a href="#storage-datastore">Where a datastore's space went</a>
-<a href="#storage-vsan">vSAN health, membership and resync</a>
-<a href="#storage-balance">Disk balance</a>
-<p><a class="head" href="#network">Networking</a></p>
-<a href="#net-list">The networks view</a>
-<a href="#net-standard">Standard portgroups</a>
-<a href="#net-topology">Host network topology</a>
-<p><a class="head" href="#operate">Operating</a></p>
-<a href="#op-actions">The actions pane</a>
-<a href="#op-power">Power and guest operations</a>
-<a href="#op-maint">Maintenance mode</a>
-<a href="#op-alarms">Alarms</a>
-<a href="#op-tasks">Tasks, pushed</a>
-<a href="#op-console">Reaching the guest</a>
-<p><a class="head" href="#deploy">Templates and deployment</a></p>
-<a href="#deploy-catalog">The catalogue</a>
-<a href="#deploy-add">Cataloguing an OVA, start to finish</a>
-<a href="#deploy-sync">Pushing it to a vCenter</a>
-<a href="#deploy-placement">Placement, as a question rather than a refusal</a>
-<a href="#deploy-wizard">Deploying</a>
-<p><a class="head" href="#lifecycle">Staying current</a></p>
-<a href="#lifecycle-rule">What it refuses to say</a>
-<a href="#lifecycle-arrow">The arrow, where you already look</a>
-<a href="#lifecycle-data">Where the numbers come from</a>
-<p><a class="head" href="#appearance">Making it yours</a></p>
-<a href="#look-icons">Icons, or three letters and a colour</a>
-<a href="#look-bars">Bars, and how wide they should be</a>
-<a href="#look-help">The keys, from inside</a>
-<p><a class="head" href="#automate">Automating</a></p>
-<a href="#auto-json">--json, everywhere</a>
-<a href="#auto-exit">Exit codes that mean something</a>
-<a href="#auto-playbooks">Two things worth stealing</a>
-<p>Reference</p>
-<a href="#install">Running it</a>
-<a href="#conventions">Conventions</a>
-<a href="#identity">Identity</a>
-<a href="#keymap">Keymap</a>
-<a href="#errors">When it goes wrong</a>
-<a href="#objects">Object model</a>
-<a href="#testing">Verification</a></nav>
 <main><section id="connect" class="part"><div class="col"><div class="eyebrow">Connecting</div><h2>Several vCenters, one keystroke apart</h2><p>Credentials live in one Fernet-encrypted store with a <code>0600</code>
         keyfile, so they are never in shell history or a dotfile. An environment is written
         only after it has connected — there is no way to save one that has never
@@ -8582,7 +8672,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
 (function () {
   var input = document.getElementById('q');
   var panel = document.getElementById('results');
-  var bar = document.getElementById('searchbar');
+  var bar = document.getElementById('topnav');
   var entries = [];
   var hits = [];
   var cursor = -1;
@@ -8773,7 +8863,68 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
   });
 
   addEventListener('scroll', function () {
-    bar.classList.toggle('stuck', scrollY > 8);
+    if (bar) bar.classList.toggle('stuck', scrollY > 8);
   }, { passive: true });
+})();
+</script>
+<script>
+(function () {
+  var marks = [].slice.call(document.querySelectorAll('section[id]'));
+  var links = {};
+  [].forEach.call(document.querySelectorAll('[data-nav]'), function (a) {
+    (links[a.getAttribute('data-nav')] = links[a.getAttribute('data-nav')] || []).push(a);
+  });
+  var groups = {};
+  [].forEach.call(document.querySelectorAll('[data-subs]'), function (g) {
+    groups[g.getAttribute('data-subs')] = g;
+  });
+  var current = null;
+
+  function here() {
+    // The last heading that has passed the bar, rather than the first one still visible:
+    // those differ for the whole height of a section, and only the first is "where am I".
+    var found = marks.length ? marks[0].id : null;
+    for (var i = 0; i < marks.length; i++) {
+      if (marks[i].getBoundingClientRect().top <= 140) found = marks[i].id;
+    }
+    // At the very bottom nothing more can pass the line, so the last section wins however
+    // short it is — otherwise the final entry is never reachable by scrolling.
+    if (innerHeight + scrollY >= document.body.scrollHeight - 4 && marks.length) {
+      found = marks[marks.length - 1].id;
+    }
+    return found;
+  }
+
+  // Scrolls the container itself rather than calling scrollIntoView, which walks *every*
+  // scrollable ancestor including the document — and did, dragging the whole page 32px
+  // sideways every time the top bar caught up with where you were reading.
+  function keepVisible(box, el) {
+    if (!box || !el) return;
+    var offset = el.getBoundingClientRect().left - box.getBoundingClientRect().left;
+    var span = el.getBoundingClientRect().width;
+    var want = box.scrollLeft;
+    if (offset < 0) want = box.scrollLeft + offset - 12;
+    else if (offset + span > box.clientWidth) {
+      want = box.scrollLeft + (offset + span - box.clientWidth) + 12;
+    }
+    if (want !== box.scrollLeft) box.scrollLeft = want;
+  }
+
+  function paint() {
+    var id = here();
+    if (id === current) return;
+    current = id;
+    for (var key in links) {
+      links[key].forEach(function (a) { a.classList.toggle('on', key === id); });
+    }
+    for (var key2 in groups) { groups[key2].hidden = key2 !== id; }
+
+    var parts = document.querySelector('.parts');
+    if (parts) keepVisible(parts, parts.querySelector('a.on'));
+  }
+
+  addEventListener('scroll', paint, { passive: true });
+  addEventListener('resize', paint);
+  paint();
 })();
 </script>

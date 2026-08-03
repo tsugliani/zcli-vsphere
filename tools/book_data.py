@@ -2705,6 +2705,32 @@ ISSUES = [
        "three widths — which also checked the new search box for console errors, ranking and keyboard "
        "behaviour, and is a far better test of a page than reading its source.",
    tag="layout"),
+
+ dict(n=184, area="Docs", title="The website's left rail had a bottom half you could not reach",
+   symptom="Reported by the operator: the menu does not scroll, so getting to a link near the "
+           "end of it means scrolling the article past everything you were reading.",
+   cause="<code>position: sticky</code> pins a box; it does not make a box taller than the "
+         "viewport usable. The rail listed every part <em>and</em> every subsection — sixty-eight "
+         "links, roughly 2,600&nbsp;px — inside a 900&nbsp;px window with no scroller of its own, "
+         "so its last third existed only in the document, never on screen. It was also "
+         "<code>display: none</code> below 1080&nbsp;px, which is to say a phone had no navigation "
+         "at all and nobody had noticed because the page is built on a desktop.",
+   fix="Three replacements built side by side and driven in a headless browser rather than "
+       "argued about: a rail that scrolls itself and follows the article, a rail folded to "
+       "just the part you are in, and a horizontal top bar whose second row is the current "
+       "part's subsections. The top bar was chosen. Two rows, both scrolling sideways rather "
+       "than wrapping, and on a phone the subsection row is dropped and the parts get a line "
+       "of their own — so a phone finally has a way around the page.",
+   why="The losing two were deleted rather than kept behind a flag. A layout nobody renders is "
+       "a stylesheet that rots, and this repository already made that call once when the flat "
+       "list views were removed for being a second way to do one thing. What is worth keeping "
+       "is the comparison, which is this entry. Two real bugs fell out of building them: "
+       "<code>margin:0 auto</code> on a grid item makes it shrink-to-fit its max-content "
+       "instead of filling the track, so on a phone <code>main</code> sized itself to the "
+       "66-character measure inside a 334&nbsp;px column; and <code>scrollIntoView</code> walks "
+       "every scrollable ancestor including the document, so keeping the active tab visible "
+       "dragged the whole page 32&nbsp;px sideways.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.

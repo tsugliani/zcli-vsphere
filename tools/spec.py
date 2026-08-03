@@ -185,13 +185,6 @@ REFERENCE: list[tuple] = [
 # stylesheet or a script has to be doubled — which is how the last hand-doubled block
 # ended up with a `}}` that silently swallowed the rule after it.
 SEARCH_CSS = """
-.searchbar {
-  position:sticky; top:0; z-index:40; background:var(--paper);
-  border-bottom:1px solid transparent; transition:border-color .15s;
-}
-.searchbar.stuck { border-bottom-color:var(--line); }
-.searchbar .inner { max-width:1180px; margin:0 auto; padding:10px 28px;
-                    display:flex; justify-content:flex-end; }
 .searchwrap { position:relative; width:100%; max-width:340px; }
 #q {
   width:100%; font:inherit; font-size:.88rem; color:var(--ink);
@@ -222,18 +215,175 @@ section[id], .sub[id] { scroll-margin-top:64px; }
 .up { color:#61BC8D; font-weight:700; }
 """
 
-SEARCH_HTML = """
-<div class="searchbar" id="searchbar">
-  <div class="inner">
-    <div class="searchwrap">
+SEARCH_FIELD = """<div class="searchwrap">
       <input id="q" type="search" autocomplete="off" spellcheck="false"
              placeholder="Search this page — press /" aria-label="Search this page"
              aria-controls="results" aria-expanded="false">
       <div class="results" id="results" role="listbox" hidden></div>
-    </div>
-  </div>
-</div>
+    </div>"""
+
+
+
+# ── navigation ───────────────────────────────────────────────────────────────
+# A sticky left rail was wrong in a way that is obvious the moment you scroll: taller than
+# the viewport, so its bottom half could never be reached — the only way to the last few
+# links was to scroll the article past them. It was also hidden outright below 1080px,
+# which is to say a phone had no navigation at all. Three replacements were built and
+# compared in a browser; this is the one that won. See issue 184.
+
+# Which part you are currently reading — it lights the section in the top row and chooses
+# which set of subsections the second row shows.
+SPY_JS = """
+(function () {
+  var marks = [].slice.call(document.querySelectorAll('section[id]'));
+  var links = {};
+  [].forEach.call(document.querySelectorAll('[data-nav]'), function (a) {
+    (links[a.getAttribute('data-nav')] = links[a.getAttribute('data-nav')] || []).push(a);
+  });
+  var groups = {};
+  [].forEach.call(document.querySelectorAll('[data-subs]'), function (g) {
+    groups[g.getAttribute('data-subs')] = g;
+  });
+  var current = null;
+
+  function here() {
+    // The last heading that has passed the bar, rather than the first one still visible:
+    // those differ for the whole height of a section, and only the first is "where am I".
+    var found = marks.length ? marks[0].id : null;
+    for (var i = 0; i < marks.length; i++) {
+      if (marks[i].getBoundingClientRect().top <= 140) found = marks[i].id;
+    }
+    // At the very bottom nothing more can pass the line, so the last section wins however
+    // short it is — otherwise the final entry is never reachable by scrolling.
+    if (innerHeight + scrollY >= document.body.scrollHeight - 4 && marks.length) {
+      found = marks[marks.length - 1].id;
+    }
+    return found;
+  }
+
+  // Scrolls the container itself rather than calling scrollIntoView, which walks *every*
+  // scrollable ancestor including the document — and did, dragging the whole page 32px
+  // sideways every time the top bar caught up with where you were reading.
+  function keepVisible(box, el) {
+    if (!box || !el) return;
+    var offset = el.getBoundingClientRect().left - box.getBoundingClientRect().left;
+    var span = el.getBoundingClientRect().width;
+    var want = box.scrollLeft;
+    if (offset < 0) want = box.scrollLeft + offset - 12;
+    else if (offset + span > box.clientWidth) {
+      want = box.scrollLeft + (offset + span - box.clientWidth) + 12;
+    }
+    if (want !== box.scrollLeft) box.scrollLeft = want;
+  }
+
+  function paint() {
+    var id = here();
+    if (id === current) return;
+    current = id;
+    for (var key in links) {
+      links[key].forEach(function (a) { a.classList.toggle('on', key === id); });
+    }
+    for (var key2 in groups) { groups[key2].hidden = key2 !== id; }
+
+    var parts = document.querySelector('.parts');
+    if (parts) keepVisible(parts, parts.querySelector('a.on'));
+  }
+
+  addEventListener('scroll', paint, { passive: true });
+  addEventListener('resize', paint);
+  paint();
+})();
 """
+
+TOPBAR_CSS = """
+/* Sections across the top, subsections underneath — and the second row is whichever part
+   you are reading, so it costs no clicks and is never longer than one part's worth. */
+.topnav {
+  position:sticky; top:0; z-index:40; background:var(--paper);
+  border-bottom:1px solid transparent; transition:border-color .15s;
+}
+.topnav.stuck { border-bottom-color:var(--line); box-shadow:0 1px 12px rgba(0,0,0,.06); }
+.topnav .inner { max-width:1180px; margin:0 auto; padding:9px 28px;
+                 display:flex; align-items:center; gap:20px; }
+.topnav .brand { font-weight:680; letter-spacing:-.01em; color:var(--ink);
+                 text-decoration:none; font-size:.92rem; flex:0 0 auto; }
+.topnav .searchwrap { margin-left:auto; max-width:260px; flex:1 1 200px; }
+/* Both rows scroll sideways rather than wrapping: eleven parts do not fit on a phone, and
+   a nav that reflows to three lines moves the article every time you scroll past a
+   boundary. */
+.parts { display:flex; gap:2px; overflow-x:auto; scrollbar-width:none;
+         -webkit-overflow-scrolling:touch; min-width:0;
+         /* A row that scrolls and does not say so is a row that looks truncated. The
+            fade is the only affordance a scrollbar-less horizontal list gets. */
+         -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 24px),transparent);
+         mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 24px),transparent); }
+.parts::-webkit-scrollbar { display:none; }
+.parts a {
+  white-space:nowrap; text-decoration:none; color:var(--muted); font-size:.72rem;
+  letter-spacing:.1em; text-transform:uppercase; font-weight:660; padding:6px 9px;
+  border-radius:6px; border-bottom:2px solid transparent;
+}
+.parts a:hover { color:var(--ink); background:var(--code); }
+.parts a.on { color:var(--accent); border-bottom-color:var(--accent); }
+.subrow { border-top:1px solid var(--line); background:var(--surface); }
+.subrow .inner { max-width:1180px; margin:0 auto; padding:0 28px; display:block; }
+.subs { display:flex; gap:0; overflow-x:auto; scrollbar-width:none; }
+/* `display:flex` beats the `hidden` attribute's own `display:none`, so without this every
+   part's row is stacked at once and the bar is seven hundred pixels tall. */
+.subs[hidden] { display:none; }
+.subs::-webkit-scrollbar { display:none; }
+.subs a {
+  white-space:nowrap; text-decoration:none; color:var(--muted); font-size:.83rem;
+  padding:8px 13px; border-bottom:2px solid transparent;
+}
+.subs a:hover { color:var(--ink); }
+.subs a.on { color:var(--accent); border-bottom-color:var(--accent); }
+/* Two sticky rows, so anything jumped to has to clear both. */
+section[id], .sub[id] { scroll-margin-top:104px; }
+/* On a phone the three things cannot share one line — the search field was squeezed to a
+   30px sliver. The parts drop to a line of their own, and the subsection row goes: on a
+   screen this size two rows of chrome is already most of what you can see at once, and
+   the parts are the half you cannot get anywhere without. */
+@media (max-width:760px) {
+  .topnav .inner { flex-wrap:wrap; gap:10px 14px; padding:8px 20px; }
+  .topnav .searchwrap { flex:0 1 220px; max-width:220px; }
+  .parts { flex:1 0 100%; order:3; }
+  .subrow { display:none; }
+  section[id], .sub[id] { scroll-margin-top:92px; }
+}
+/* `justify-self`, not `margin:0 auto`. An auto inline margin on a grid item makes it
+   shrink-to-fit its max-content instead of filling the track, so on a phone `main` sized
+   itself to the 66ch measure — 665px inside a 334px column — and the page scrolled
+   sideways for a completely different reason than the overflow above. */
+"""
+
+
+def topbar_html(sections, reference) -> str:
+    parts = "\n".join(
+        f'<a data-nav="{a}" href="#{a}">{e}</a>' for a, e, *_ in sections)
+    parts += "\n" + "\n".join(
+        f'<a data-nav="{a}" href="#{a}">{t}</a>' for a, t, *_ in reference)
+
+    rows = []
+    for anchor, _eyebrow, _title, _intro, subs in sections:
+        links = "\n".join(f'<a href="#{s[0]}">{s[1]}</a>' for s in subs)
+        rows.append(f'<nav class="subs" data-subs="{anchor}" hidden>{links}</nav>')
+    # A reference entry has no subsections, so its row is the other reference entries —
+    # an empty second row that appears and disappears as you scroll is worse than none.
+    ref_links = "\n".join(f'<a href="#{a}">{t}</a>' for a, t, *_ in reference)
+    for anchor, *_ in reference:
+        rows.append(f'<nav class="subs" data-subs="{anchor}" hidden>{ref_links}</nav>')
+
+    return (
+        '<div class="topnav" id="topnav">\n'
+        '  <div class="inner">\n'
+        '    <a class="brand" href="#top">zcli-vsphere</a>\n'
+        f'    <nav class="parts">{parts}</nav>\n'
+        f'    {SEARCH_FIELD}\n'
+        "  </div>\n"
+        f'  <div class="subrow"><div class="inner">{chr(10).join(rows)}</div></div>\n'
+        "</div>\n"
+    )
 
 # Indexed from the rendered page rather than from SECTIONS, so the search cannot fall out
 # of step with what is actually on screen — including the keymap, which is generated from
@@ -242,7 +392,7 @@ SEARCH_JS = """
 (function () {
   var input = document.getElementById('q');
   var panel = document.getElementById('results');
-  var bar = document.getElementById('searchbar');
+  var bar = document.getElementById('topnav');
   var entries = [];
   var hits = [];
   var cursor = -1;
@@ -433,7 +583,7 @@ SEARCH_JS = """
   });
 
   addEventListener('scroll', function () {
-    bar.classList.toggle('stuck', scrollY > 8);
+    if (bar) bar.classList.toggle('stuck', scrollY > 8);
   }, { passive: true });
 })();
 """
@@ -466,27 +616,15 @@ body {{
   -webkit-font-smoothing:antialiased;
 }}
 .wrap {{ max-width:1180px; margin:0 auto; padding:0 28px 96px; }}
-.layout {{ display:grid; grid-template-columns:1fr; gap:0; }}
+/* One column, and the article centred in it with a measure of its own. `justify-self`
+   rather than an auto margin — see the note in the top-bar stylesheet. */
+.layout {{ display:grid; grid-template-columns:minmax(0,1fr); }}
+main {{ width:100%; max-width:900px; justify-self:center; }}
 /* A grid item's automatic minimum size is its *content*, so one wide table or terminal
    capture pushed the whole column past the viewport and the page scrolled sideways on a
    phone — despite every one of those blocks already having its own overflow-x. The
    scroller only works once the track is allowed to be narrower than what is inside it. */
-.layout > main, .layout > nav, .sub, .col, .shots, .frame {{ min-width:0; }}
-@media (min-width:1080px) {{
-  .layout {{ grid-template-columns:190px 1fr; gap:56px; align-items:start; }}
-  nav.rail {{ position:sticky; top:32px; }}
-}}
-nav.rail {{ font-size:.86rem; padding-top:80px; }}
-@media (max-width:1079px) {{ nav.rail {{ display:none; }} }}
-nav.rail p {{ margin:22px 0 8px; font-size:.68rem; letter-spacing:.13em;
-              text-transform:uppercase; color:var(--muted); font-weight:660; }}
-nav.rail a {{ display:block; padding:3px 0; color:var(--muted); text-decoration:none;
-              border-left:2px solid transparent; padding-left:12px; margin-left:-14px; }}
-nav.rail a:hover {{ color:var(--accent); border-left-color:var(--accent); }}
-nav.rail p {{ margin-top:20px; }}
-nav.rail a.head {{ color:var(--accent); font-size:.68rem; letter-spacing:.13em;
-                   text-transform:uppercase; font-weight:660; border-left:0;
-                   padding-left:0; margin-left:0; }}
+.layout > main, .sub, .col, .shots, .frame {{ min-width:0; }}
 pre.term {{
   background:#12161C; color:#CED6E0; border:1px solid var(--line); border-radius:10px;
   padding:16px 18px; overflow-x:auto; font-size:.86rem; line-height:1.5; margin:28px 0 0;
@@ -572,11 +710,12 @@ section p strong, section p em {{ color:var(--ink); }}
 footer {{ margin-top:96px; padding-top:28px; border-top:1px solid var(--line);
           color:var(--muted); font-size:.9rem; }}
 {search_css}
+{nav_css}
 </style>
 
-{search_html}
+{nav_html}
 
-<div class="wrap">
+<div class="wrap" id="top">
 <header>
   <h1>zcli-vsphere<br><span class="dim">vSphere from the terminal, without the client</span></h1>
   <p class="lede">A CLI and a TUI over the same code, for people who already know vSphere and
@@ -588,7 +727,6 @@ footer {{ margin-top:96px; padding-top:28px; border-top:1px solid var(--line);
 </header>
 
 <div class="layout">
-<nav class="rail">{rail}</nav>
 <main>{sections}</main>
 </div>
 
@@ -602,10 +740,11 @@ footer {{ margin-top:96px; padding-top:28px; border-top:1px solid var(--line);
 </div>
 
 <script>{search_js}</script>
+<script>{spy_js}</script>
 """
 
 
-def build() -> None:
+def build(out: Path | None = None) -> None:
     caps = "\n".join(
         f'<div class="cap"><h3>{title}</h3><p>{text}</p></div>' for title, text in CAPABILITIES
     )
@@ -637,26 +776,18 @@ def build() -> None:
             f"<h2>{title}</h2><p>{prose}</p>{extra}</div></section>"
         )
 
-    def links(items):
-        return "\n".join(f'<a href="#{a}">{t}</a>' for a, t in items)
-
-    # The rail carries every subsection under its part: this page is long enough that a
-    # list of nine headings is a table of contents for a book you cannot navigate.
-    rail_parts = []
-    for anchor, eyebrow, _title, _intro, subs in SECTIONS:
-        rail_parts.append(f'<p><a class="head" href="#{anchor}">{eyebrow}</a></p>')
-        rail_parts.append(links([(sub[0], sub[1]) for sub in subs]))
-    rail_parts.append("<p>Reference</p>")
-    rail_parts.append(links([(r[0], r[1]) for r in REFERENCE]))
-    rail = "\n".join(rail_parts)
-
     unit, snaps = _counts()
-    OUT.write_text(PAGE.format(font=font_face(), capabilities=caps, rail=rail,
-                               sections="\n".join(blocks), tests=unit, snaps=snaps,
-                               search_css=SEARCH_CSS, search_html=SEARCH_HTML,
-                               search_js=SEARCH_JS))
-    print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB)")
+    target = out or OUT
+    target.write_text(PAGE.format(
+        font=font_face(), capabilities=caps,
+        nav_html=topbar_html(SECTIONS, REFERENCE), nav_css=TOPBAR_CSS,
+        sections="\n".join(blocks), tests=unit, snaps=snaps,
+        search_css=SEARCH_CSS, search_js=SEARCH_JS, spy_js=SPY_JS,
+    ))
+    print(f"wrote {target} ({target.stat().st_size // 1024} KB)")
 
 
 if __name__ == "__main__":
-    build()
+    import sys as _sys
+
+    build(Path(_sys.argv[1]) if len(_sys.argv) > 1 else None)

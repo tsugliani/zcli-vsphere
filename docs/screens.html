@@ -93,6 +93,9 @@
   .t-latent, .t-surprise, .t-api-drift { border-color:var(--warn); color:var(--warn); }
   .t-caught-by-test { border-color:var(--ok); color:var(--ok); }
   .t-spec-was-wrong, .t-deviation { border-color:var(--info); color:var(--info); }
+  /* Found by the person using it rather than by a test or by me — worth marking as its
+     own kind, because it is the kind that says which checks were missing. */
+  .t-reported { border-color:var(--info); color:var(--info); }
 
   .issue dl { margin:0; display:grid; grid-template-columns:7.5rem minmax(0,1fr); gap:0.35rem 1rem; }
   @media (max-width:640px) { .issue dl { grid-template-columns:minmax(0,1fr); gap:0.1rem; }
@@ -157,7 +160,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 182 problems the build actually hit — including one where my own safety guard
+      records the 183 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 482 unit &middot; 9 live read-only &middot; 16 live mutating</span>
@@ -173,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (182)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (183)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3175,6 +3178,22 @@
           <dt>Cause</dt><dd>Every wide block — the command tables, the terminal captures, the SVG frames — already had its own <code>overflow-x: auto</code>. But a grid item's automatic minimum size is its content, so the column itself grew to fit the widest thing inside it and the scrollers never had anything to scroll. The rule was right; the track it lived in was not allowed to be narrower than its contents.</dd>
           <dt>Fix</dt><dd><code>min-width: 0</code> on the grid children. This book had the same fault for the same reason — its tests table and its wider captures — plus long inline <code>&lt;code&gt;</code> spans, which are single unbreakable tokens by nature and needed <code>overflow-wrap: anywhere</code> before they would fold.</dd>
           <dt>Why this way</dt><dd class="why">It had been in both pages since they were written and nothing caught it, because they are only ever built and eyeballed on a desktop. Found by driving the built files in a headless browser at three widths — which also checked the new search box for console errors, ranking and keyboard behaviour, and is a far better test of a page than reading its source.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-184">
+        <header>
+          <span class="num">184</span>
+          <div>
+            <h3>The website's left rail had a bottom half you could not reach</h3>
+            <p class="area">Docs &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Reported by the operator: the menu does not scroll, so getting to a link near the end of it means scrolling the article past everything you were reading.</dd>
+          <dt>Cause</dt><dd><code>position: sticky</code> pins a box; it does not make a box taller than the viewport usable. The rail listed every part <em>and</em> every subsection — sixty-eight links, roughly 2,600&nbsp;px — inside a 900&nbsp;px window with no scroller of its own, so its last third existed only in the document, never on screen. It was also <code>display: none</code> below 1080&nbsp;px, which is to say a phone had no navigation at all and nobody had noticed because the page is built on a desktop.</dd>
+          <dt>Fix</dt><dd>Three replacements built side by side and driven in a headless browser rather than argued about: a rail that scrolls itself and follows the article, a rail folded to just the part you are in, and a horizontal top bar whose second row is the current part's subsections. The top bar was chosen. Two rows, both scrolling sideways rather than wrapping, and on a phone the subsection row is dropped and the parts get a line of their own — so a phone finally has a way around the page.</dd>
+          <dt>Why this way</dt><dd class="why">The losing two were deleted rather than kept behind a flag. A layout nobody renders is a stylesheet that rots, and this repository already made that call once when the flat list views were removed for being a second way to do one thing. What is worth keeping is the comparison, which is this entry. Two real bugs fell out of building them: <code>margin:0 auto</code> on a grid item makes it shrink-to-fit its max-content instead of filling the track, so on a phone <code>main</code> sized itself to the 66-character measure inside a 334&nbsp;px column; and <code>scrollIntoView</code> walks every scrollable ancestor including the document, so keeping the active tab visible dragged the whole page 32&nbsp;px sideways.</dd>
         </dl>
       </article>
     </section>

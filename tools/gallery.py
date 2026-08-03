@@ -475,6 +475,9 @@ TEMPLATE = """<title>zcli-vsphere — build book</title>
   .t-latent, .t-surprise, .t-api-drift { border-color:var(--warn); color:var(--warn); }
   .t-caught-by-test { border-color:var(--ok); color:var(--ok); }
   .t-spec-was-wrong, .t-deviation { border-color:var(--info); color:var(--info); }
+  /* Found by the person using it rather than by a test or by me — worth marking as its
+     own kind, because it is the kind that says which checks were missing. */
+  .t-reported { border-color:var(--info); color:var(--info); }
 
   .issue dl { margin:0; display:grid; grid-template-columns:7.5rem minmax(0,1fr); gap:0.35rem 1rem; }
   @media (max-width:640px) { .issue dl { grid-template-columns:minmax(0,1fr); gap:0.1rem; }
