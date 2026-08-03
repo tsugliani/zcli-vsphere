@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import sys
 from collections import deque
+from dataclasses import dataclass
 from pathlib import Path
 
 from loguru import logger
@@ -32,8 +33,28 @@ _PATTERNS = [
 # -v turns on DEBUG, -vv adds protocol detail. The file sink always records DEBUG.
 LEVELS = ["WARNING", "DEBUG", "TRACE"]
 
-# The TUI log pane drains this instead of owning a sink of its own.
-TAIL: deque[str] = deque(maxlen=500)
+@dataclass(frozen=True)
+class Entry:
+    """One record, as the log viewer needs it: already redacted, not yet formatted."""
+
+    time: str
+    level: str
+    mod: str
+    message: str
+
+
+# The TUI log viewer drains this instead of owning a sink of its own.
+#
+# Structured rather than pre-formatted, because the pane filters by level: a list of
+# strings can only be filtered by looking for the word WARNING inside one, which is both
+# slow and wrong the moment a message contains it.
+TAIL: deque[Entry] = deque(maxlen=500)
+
+# loguru's own numbering, so a comparison here means what it means to a sink.
+LEVEL_NO = {"DEBUG": 10, "INFO": 20, "SUCCESS": 25, "WARNING": 30, "ERROR": 40, "CRITICAL": 50}
+# What the TUI offers. SUCCESS and CRITICAL are real levels but not useful thresholds —
+# nobody wants "everything at SUCCESS and above".
+PANE_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 
 
 def register_secret(value: str | None) -> None:
@@ -109,7 +130,7 @@ def setup(verbose: int = 0, quiet: bool = False, log_file: Path | None = None) -
         format=FILE_FORMAT,
         rotation="10 MB",
         retention=5,
-        filter=_scrub,
+        filter=_scrub_and_tail,
         enqueue=True,
     )
 
@@ -126,11 +147,36 @@ def setup(verbose: int = 0, quiet: bool = False, log_file: Path | None = None) -
 
 
 def _scrub(record) -> bool:
-    """loguru filter, abused as a mutation hook: rewrite the message in place, then
-    let it through. Also feeds the TUI's tail buffer so there is one scrubbed copy."""
+    """loguru filter, abused as a mutation hook: rewrite the message in place, then let it
+    through. Idempotent, which matters — every sink runs its own filter over the same
+    record, so this runs more than once per line."""
     record["message"] = redact(record["message"])
-    TAIL.append(f"{record['time']:%H:%M:%S} {record['level'].name:<5} {record['message']}")
     return True
+
+
+def _scrub_and_tail(record) -> bool:
+    """The file sink's filter: scrub, and keep a copy for the TUI's log viewer.
+
+    Tailing belongs to exactly one sink, and it has to be this one. It was on the shared
+    filter, which runs once per sink — so anything at WARNING or above passed both the
+    console and the file filter and was appended to the buffer twice, while DEBUG lines
+    appeared once. This sink is unconditional and always at DEBUG, so hanging the buffer
+    off it captures every record exactly once.
+    """
+    _scrub(record)
+    TAIL.append(Entry(
+        time=f"{record['time']:%H:%M:%S}",
+        level=record["level"].name,
+        mod=str(record["extra"].get("mod", "-")),
+        message=record["message"],
+    ))
+    return True
+
+
+def tail(level: str = "DEBUG") -> list[Entry]:
+    """Buffered records at or above ``level``, oldest first."""
+    floor = LEVEL_NO.get(level, 0)
+    return [e for e in TAIL if LEVEL_NO.get(e.level, 0) >= floor]
 
 
 def mod(name: str):

@@ -10,11 +10,15 @@ from __future__ import annotations
 
 import fnmatch
 import re
+import time
 
 from pyVmomi import vim
 
 from .errors import Ambiguous, NotFound, UsageError
+from .log import mod
 from .objects import TYPES, ObjectType, enrich_networks, enrich_vapps
+
+log = mod("inventory")
 
 # vSphere issues morefs with a fixed set of type prefixes. Matching on shape alone is
 # not enough: a pattern like ``[a-z]+-\d+`` also matches ordinary names such as
@@ -48,7 +52,15 @@ def rows_for(session, tag: str) -> list[dict]:
     spec = _spec(tag)
 
     def build() -> list[dict]:
+        # Every screen and every command reads through here, so this is where a slow or
+        # empty inventory has to be explainable: which type, how many objects, how long,
+        # and — from the absence of this line on a second read — whether the cache served
+        # it. Without it, "the VM list is empty" and "the VM list took nine seconds" look
+        # identical in a log.
+        started = time.monotonic()
         rows = session.collect(spec.vim_type, spec.props)
+        log.debug(f"collect {tag} ({spec.vim_type.__name__}) props={len(spec.props)} "
+                  f"objects={len(rows)} in {time.monotonic() - started:.2f}s")
         if tag == "vm":
             rows = [r for r in rows if not r.get("config.template")]
         elif tag == "tpl":
@@ -78,6 +90,10 @@ def rows_for(session, tag: str) -> list[dict]:
             # interleaves two switches that have nothing to do with each other. Standard
             # portgroups sort last, since they belong to no distributed switch.
             rows.sort(key=lambda r: (r.get("_switch") or "￿", r.get("name", "").lower()))
+        if not rows:
+            # Legitimate on a small vCenter and a symptom on a large one; either way the
+            # reader should not have to infer it from a missing line.
+            log.info(f"{tag}: no objects — this vCenter has none, or the account cannot see them")
         return rows
 
     return session.cached(tag, build)

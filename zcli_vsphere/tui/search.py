@@ -333,7 +333,6 @@ class SearchScreen(Screen):
             yield Static(id="summary")
         yield IdLine(id="idline")
         yield KeyHints(self._hints(), id="hints")
-        yield Static(id="logpane")
 
     def _hints(self) -> list[tuple[str, str]]:
         return [

@@ -251,21 +251,6 @@ Input > .input--placeholder {
     color: #4A5462;
 }
 
-/* ── log pane ─────────────────────────────────────────────────────────────── */
-
-#logpane {
-    height: 8;
-    border-top: solid #2B333F;
-    background: #171C24;
-    color: #737E8C;
-    padding: 0 1;
-    display: none;
-}
-
-#logpane.visible {
-    display: block;
-}
-
 /* ── scrollbars: one cell, in the border colour, so they read as chrome ───── */
 
 * {
@@ -647,7 +632,7 @@ ConsoleScreen {
 }
 
 #settings {
-    width: 78;
+    width: 88;
     height: auto;
     border: round #2B333F;
     background: #171C24;
@@ -657,4 +642,24 @@ ConsoleScreen {
 #settings-title, #settings-hint {
     height: 1;
     background: #1E242E;
+}
+
+/* ── log viewer (F12) ─────────────────────────────────────────────────────── */
+/* Width and height only. Everything else — the header bar, the padding, the footer —
+   comes from `.pane-modal`, `.pane-title`, `.pane-body` and `.pane-hints`, which is the
+   whole point of having a skeleton. Hand-writing them here got a `border-top` onto a
+   one-cell footer and squeezed its text out of existence.
+   Wider and taller than the help overlay because a log line carries a time, a level, a
+   module and a message, and wrapping any of those costs more than the space does. */
+#logs {
+    width: 96%;
+    height: 85%;
+}
+
+/* The one thing the skeleton cannot know: this body takes the slack, so the footer sits
+   at the bottom of the pane rather than floating up under the last line. */
+#logs-body {
+    height: 1fr;
+    max-height: 100%;
+    scrollbar-size: 1 1;
 }

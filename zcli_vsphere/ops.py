@@ -28,20 +28,48 @@ log = mod("ops")
 GB = 1024**3
 
 
+def _task_subject(handle) -> str:
+    """``PowerOnVM_Task on zbox-01``, best effort.
+
+    Best effort on purpose: this runs on the failure path as well as the happy one, and a
+    log line that raises while describing a task is worse than a vague log line.
+    """
+    try:
+        info = handle.info
+        what = info.descriptionId or type(handle).__name__
+        who = getattr(info.entityName, "strip", lambda: None)() or info.entityName or "?"
+        return f"{what} on {who}"
+    except Exception:  # noqa: BLE001 - see above
+        return "task"
+
+
 def task(handle, *, timeout: int = 1800, poll: float = 0.4) -> object:
-    """Wait for a vSphere task, translating the outcome into our error family."""
-    deadline = time.monotonic() + timeout
+    """Wait for a vSphere task, translating the outcome into our error family.
+
+    Every mutation in this module funnels through here, which is why the logging lives
+    here and not at forty call sites: one line before and one after covers powering on a
+    VM, growing a disk, moving a NIC and entering maintenance mode alike, and cannot fall
+    out of step with an operation somebody adds later.
+    """
+    subject = _task_subject(handle)
+    started = time.monotonic()
+    log.info(f"task {subject}")
+    deadline = started + timeout
     while True:
         state = handle.info.state
         if state == vim.TaskInfo.State.success:
+            log.info(f"task {subject} ok in {time.monotonic() - started:.1f}s")
             return handle.info.result
         if state == vim.TaskInfo.State.error:
             fault = handle.info.error
+            detail = getattr(fault, "msg", None) or str(fault)
+            log.error(f"task {subject} failed after {time.monotonic() - started:.1f}s: {detail}")
             raise TaskFailed(
                 handle.info.descriptionId or "task failed",
-                detail=getattr(fault, "msg", None) or str(fault),
+                detail=detail,
             )
         if time.monotonic() > deadline:
+            log.error(f"task {subject} timed out after {timeout}s in state {state}")
             raise TaskFailed(f"timed out after {timeout}s", detail=handle.info.descriptionId)
         time.sleep(poll)
 

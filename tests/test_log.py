@@ -101,7 +101,156 @@ def test_config_path_prints_the_log_location(tmp_path, monkeypatch, capsys):
     assert "log " in printed  # labelled, not just present
 
 
-def test_readme_documents_the_log_for_every_platform():
+# ── what a DEBUG log has to be able to answer ────────────────────────────────
+#
+# The point of the file is that a report can be "here is what I did and here is the log".
+# That only works if the paths a report comes from actually write something, so the ones
+# that answer the first questions asked of any report are held here rather than left to
+# whoever edits them next.
+
+
+def _capture(monkeypatch, tmp_path):
+    monkeypatch.setenv("ZCLI_VSPHERE_STATE_DIR", str(tmp_path / "state"))
+    log.TAIL.clear()
+    log.setup(quiet=True)
+    return log.TAIL
+
+
+class _CollectingSession:
+    """A session that actually runs the builder.
+
+    Not `DemoSession`: that one serves fixture rows straight out of a dict and never calls
+    the collector, so a test written against it would pass while the line it is checking
+    was never reached.
+    """
+
+    def __init__(self, rows):
+        self.rows = rows
+
+    def cached(self, _tag, builder):
+        return builder()
+
+    def collect(self, _vim_type, _props):
+        return [dict(row) for row in self.rows]
+
+    def path(self, ref):
+        return f"/dc/host/{ref}"
+
+
+def test_the_collector_records_type_count_and_time(monkeypatch, tmp_path):
+    """*Why is the list empty* and *why did it take nine seconds* are the same missing
+    line: without it both look identical in a log."""
+    from zcli_vsphere import inventory
+
+    tail = _capture(monkeypatch, tmp_path)
+    inventory.rows_for(_CollectingSession([{"moref": "host-20", "name": "esxi11"}]), "h")
+    logger.remove()
+
+    said = " ".join(e.message for e in tail)
+    assert "collect h (vim.HostSystem)" in said
+    assert "objects=1" in said and " in 0." in said
+
+
+def test_an_empty_inventory_says_so_rather_than_logging_nothing(monkeypatch, tmp_path):
+    """Legitimate on a small vCenter and a symptom on a large one — either way the reader
+    should not have to infer it from a line that is not there."""
+    from zcli_vsphere import inventory
+
+    tail = _capture(monkeypatch, tmp_path)
+    inventory.rows_for(_CollectingSession([]), "h")
+    logger.remove()
+
+    assert any("no objects" in e.message and e.level == "INFO" for e in tail)
+
+
+def test_resolving_an_environment_says_which_source_won(monkeypatch, tmp_path):
+    """`-e` beats the env var beats the saved default, and *it connected to the wrong
+    vCenter* is unanswerable without knowing which of the three did."""
+    from zcli_vsphere import config
+
+    tail = _capture(monkeypatch, tmp_path)
+    cfg = config.Config(
+        default_env="cloud",
+        environments={"cloud": config.Environment(
+            name="cloud", host="vcsa.cloud.zpod.io", user="admin@vsphere.local")},
+    )
+    config.resolve_env(cfg, None)
+    config.resolve_env(cfg, "cloud")
+    logger.remove()
+
+    messages = [e.message for e in tail if e.mod == "config"]
+    assert any("from saved default" in m for m in messages)
+    assert any("from --env" in m for m in messages)
+
+
+def test_every_vsphere_task_is_logged_by_the_one_funnel(monkeypatch, tmp_path):
+    """Forty mutating functions, one place they all wait. The log belongs there, or it
+    falls out of step with whichever operation is added next."""
+    from types import SimpleNamespace
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import ops
+
+    tail = _capture(monkeypatch, tmp_path)
+    handle = SimpleNamespace(info=SimpleNamespace(
+        state=vim.TaskInfo.State.success, result="done",
+        descriptionId="VirtualMachine.powerOn", entityName="zbox-01"))
+    assert ops.task(handle) == "done"
+    logger.remove()
+
+    said = " ".join(e.message for e in tail)
+    assert "VirtualMachine.powerOn on zbox-01" in said
+    assert "ok in" in said
+
+
+def test_a_failed_task_is_logged_at_error_with_the_fault(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    import pytest as _pytest
+    from pyVmomi import vim
+
+    from zcli_vsphere import ops
+    from zcli_vsphere.errors import TaskFailed
+
+    tail = _capture(monkeypatch, tmp_path)
+    handle = SimpleNamespace(info=SimpleNamespace(
+        state=vim.TaskInfo.State.error,
+        error=SimpleNamespace(msg="The operation is not allowed in the current state."),
+        descriptionId="VirtualMachine.powerOn", entityName="zbox-01"))
+    with _pytest.raises(TaskFailed):
+        ops.task(handle)
+    logger.remove()
+
+    failure = [e for e in tail if e.level == "ERROR"]
+    assert failure and "not allowed in the current state" in failure[0].message
+
+
+def test_a_task_handle_that_cannot_describe_itself_still_logs(monkeypatch, tmp_path):
+    """The description runs on the failure path too, so it must never be the thing that
+    raises while reporting a failure."""
+    from types import SimpleNamespace
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import ops
+
+    class Awkward:
+        @property
+        def info(self):
+            raise RuntimeError("no info on this handle")
+
+    assert ops._task_subject(Awkward()) == "task"
+
+    tail = _capture(monkeypatch, tmp_path)
+    handle = SimpleNamespace(info=SimpleNamespace(
+        state=vim.TaskInfo.State.success, result=None, descriptionId=None, entityName=None))
+    ops.task(handle)
+    logger.remove()
+    assert any(e.message.startswith("task ") for e in tail)
+
+
+def test_the_readme_documents_the_log_for_every_platform():
     """It documented the Linux path only, which is wrong on macOS and Windows — including
     on the machine this is developed on."""
     from pathlib import Path

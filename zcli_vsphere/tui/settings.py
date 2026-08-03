@@ -20,7 +20,7 @@ from textual.containers import Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Static
 
-from .. import config, theme
+from .. import config, log, theme
 from .widgets import pane_hints, type_marker
 
 
@@ -33,6 +33,9 @@ class Option:
     why: str
     lo: int = 0
     hi: int = 0
+    # A fixed set of values, stepped with the same keys a number is. Third and last kind
+    # of control here — anything needing a fourth belongs on a screen of its own.
+    choices: tuple[str, ...] = ()
     # Attribute that, when on, makes this one inert — shown, but greyed and explained
     # rather than hidden, so nobody hunts for a setting that is only temporarily moot.
     inert_when: str = ""
@@ -40,6 +43,11 @@ class Option:
     @property
     def numeric(self) -> bool:
         return self.hi > self.lo
+
+    @property
+    def stepped(self) -> bool:
+        """Anything `+`/`-` walks, which is both the numbers and the choices."""
+        return self.numeric or bool(self.choices)
 
 
 OPTIONS: list[Option] = [
@@ -73,6 +81,12 @@ OPTIONS: list[Option] = [
         lo=1,
         hi=1440,
     ),
+    Option(
+        "log_level",
+        "Log viewer level  [F12]",
+        "what F12 shows — the file always records DEBUG, so this costs you nothing",
+        choices=log.PANE_LEVELS,
+    ),
 ]
 
 
@@ -103,16 +117,22 @@ class SettingsScreen(ModalScreen[None]):
     def on_mount(self) -> None:
         self._paint()
 
+    # All three controls are this wide, so every label starts in the same column. A
+    # checkbox and a stepper next to each other is exactly the sort of pairing that
+    # otherwise ends up two cells apart — and adding the level chooser at its natural
+    # width shifted every label below it by two.
+    CELL = 9
+
     def _value(self, option: Option, settings, *, inert: bool) -> Text:
-        # Both forms are six cells wide, so every label starts in the same column. A
-        # checkbox and a stepper next to each other is exactly the sort of pairing that
-        # otherwise ends up two cells apart.
+        style = theme.MUTED if inert else theme.AMBER
+        if option.choices:
+            # WARNING is the longest level, and it is exactly what this fits.
+            return Text(f"‹{getattr(settings, option.attr):^7}›", style=style)
         if not option.numeric:
             on = getattr(settings, option.attr)
-            return Text(f"{'[✓]' if on else '[ ]':<6}",
+            return Text(f"{'[✓]' if on else '[ ]':<{self.CELL}}",
                         style=theme.AMBER if on else theme.MUTED)
-        value = getattr(settings, option.attr)
-        return Text(f"‹{value:>3} ›", style=theme.MUTED if inert else theme.AMBER)
+        return Text(f"{f'‹{getattr(settings, option.attr):>3} ›':<{self.CELL}}", style=style)
 
     def _paint(self) -> None:
         settings = self.app.settings
@@ -177,15 +197,23 @@ class SettingsScreen(ModalScreen[None]):
 
     def action_toggle(self) -> None:
         option = OPTIONS[self.cursor]
-        if option.numeric:
-            # Space on a number is a miss, not a request to do nothing: step it, so the
-            # one key that works everywhere else works here too.
+        if option.stepped:
+            # Space on a number or a choice is a miss, not a request to do nothing: step
+            # it, so the one key that works everywhere else works here too.
             self.action_more()
             return
         self._save(option.attr, not getattr(self.app.settings, option.attr))
 
     def _step(self, by: int) -> None:
         option = OPTIONS[self.cursor]
+        if option.choices:
+            values = list(option.choices)
+            current = getattr(self.app.settings, option.attr)
+            index = values.index(current) if current in values else 0
+            # Wraps, unlike a number: a four-item ring has no far end to get stuck at,
+            # and stepping off it would leave `space` doing nothing on the last value.
+            self._save(option.attr, values[(index + (1 if by > 0 else -1)) % len(values)])
+            return
         if not option.numeric:
             return
         value = getattr(self.app.settings, option.attr) + by

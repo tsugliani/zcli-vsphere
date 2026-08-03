@@ -280,7 +280,10 @@ under `-v` to have something to send. It rotates at 10 MB and keeps 5.
 Passwords, session tokens and NFC lease tickets are redacted in **every** log sink — at the sink, not the call site,
 because call sites forget — so `-vv` output and the log file are both safe to paste into an issue.
 
-The TUI has no sink of its own: <kbd>Ctrl+L</kbd> opens a pane over the same redacted stream, last 500 lines.
+The TUI has no sink of its own: <kbd>F12</kbd> opens a viewer over the same redacted stream — the last 500 records,
+with the level coloured, <kbd>+</kbd>/<kbd>-</kbd> moving the display threshold and <kbd>y</kbd> copying the file's
+path. That threshold is display only; the file stays at DEBUG whatever it is set to. <kbd>F10</kbd> holds the same
+setting, so it survives a restart.
 
 ---
 

@@ -509,6 +509,63 @@ def test_update_pane_with_no_release_data(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=[_view_key("updates")])
 
 
+# A plausible minute of a real session, at every level the viewer colours. Written down
+# rather than produced by driving the app, so the screenshot is stable and the levels are
+# the ones being demonstrated rather than whatever happened to fire.
+LOG_LINES = [
+    ("DEBUG", "vsphere", "connect vcsa.cloud.zpod.io:443 tls=skip-verify"),
+    ("INFO", "vsphere", "session VMware vCenter Server 8.0.3 api 8.0.3.0 build 24022515"),
+    ("DEBUG", "collect", "RetrievePropertiesEx vm props=18 objects=77 in 0.31s"),
+    ("DEBUG", "collect", "cache hit vm (77 rows, age 2.1s)"),
+    ("INFO", "index", "indexed 214 objects in cloud"),
+    ("WARNING", "lifecycle", "release feed is 9d old — r in the Updates pane refetches"),
+    ("DEBUG", "importer", "ranged GET 2.0 MB of zbox-13.5.ova for the descriptor"),
+    ("INFO", "importer", "lease ready, 4 file items, 952.4 MB to transfer"),
+    ("ERROR", "importer", "PUT disk-0.vmdk failed: 403 File exists, overwrite not requested"),
+    ("INFO", "importer", "retrying disk-0.vmdk with Overwrite: t"),
+    ("SUCCESS", "importer", "zbox-13.5 imported in 68.2s at 14.0 MB/s"),
+]
+
+
+def _seed_log() -> None:
+    from zcli_vsphere import log
+
+    log.TAIL.clear()
+    for level, module, message in LOG_LINES:
+        log.TAIL.append(log.Entry(time="14:02:11", level=level, mod=module, message=message))
+
+
+def test_log_viewer(snap_compare):
+    """`F12`. Time, level, module, message — the level coloured as loguru colours it, and
+    bold as well as coloured for the ones that matter, because type and state are never
+    conveyed by colour alone anywhere else in this app either."""
+    _seed_log()
+
+    async def run(pilot):
+        await pilot.press("f12")
+        for _ in range(6):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(110, 30), run_before=run)
+
+
+def test_log_viewer_at_warning(snap_compare):
+    """`-` raises the threshold. The title says which level and how much it is hiding, so
+    an empty-looking viewer is never mistaken for a quiet application."""
+    _seed_log()
+
+    async def run(pilot):
+        await pilot.press("f12")
+        for _ in range(4):
+            await pilot.pause()
+        await pilot.press("minus")
+        await pilot.press("minus")
+        for _ in range(4):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(110, 30), run_before=run)
+
+
 def test_help_overlay(snap_compare):
     """The overlay exists because Ctrl+E and 8 were undiscoverable without it."""
     assert snap_compare(_app(), terminal_size=SIZE, press=["question_mark"])

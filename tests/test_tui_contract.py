@@ -626,7 +626,10 @@ def test_the_help_overlay_only_names_keys_that_exist():
     bound.update(action.key for group in action_table.ACTIONS.values() for action in group)
 
     spelled = {"Ctrl+K": "ctrl+k", "Ctrl+E": "ctrl+e", "Ctrl+T": "ctrl+t",
-               "Ctrl+L": "ctrl+l", "Ctrl+Y": "ctrl+y", "Ctrl+F": "ctrl+f",
+               "Ctrl+Y": "ctrl+y", "Ctrl+F": "ctrl+f",
+               # Textual lowercases the function keys; the overlay shows them as printed
+               # on the keyboard.
+               "F10": "f10", "F12": "f12",
                "Esc": "escape", "Enter": "enter", "Space": "space", "Tab": "tab",
                "?": "question_mark", "→ ←": "right", "y  Y": "y",
                # Textual spells it `slash`; the overlay shows the key an operator presses.

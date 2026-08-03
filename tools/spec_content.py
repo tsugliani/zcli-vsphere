@@ -836,9 +836,10 @@ $ zcli-vsphere -e cloud find --type ds --fields name,capacity,free --json | jq .
              Passwords, session tokens and NFC lease tickets are redacted <em>at the sink</em>
              rather than at the call site — call sites forget, a sink cannot — which is what
              makes both the file and <code>-vv</code> output safe to paste into an issue. The
-             TUI has no sink of its own: <kbd>Ctrl+L</kbd> opens a pane over the same
-             redacted stream.""",
-             [],
+             TUI has no sink of its own: <kbd>F12</kbd> opens a viewer over the same
+             redacted stream, with <kbd>+</kbd> and <kbd>-</kbd> moving the display
+             threshold and <kbd>y</kbd> copying the file's path.""",
+             ["log_viewer"],
              """<pre class="term">$ zcli-vsphere config path
   <span class="m">config  </span> ~/.config/zcli-vsphere/config.enc
   <span class="m">key     </span> ~/.config/zcli-vsphere/key

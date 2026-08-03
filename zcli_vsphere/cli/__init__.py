@@ -84,6 +84,13 @@ def main_callback(
     log.setup(verbose=verbose, quiet=quiet, log_file=log_file)
     render.console(no_color=no_color)
 
+    # The first line of any report: what was run, and with what. Nothing else in the file
+    # says which command produced the pages of collector traffic underneath it, and the
+    # version matters because half of what gets reported is already fixed.
+    cli = log.mod("cli")
+    cli.info(f"zcli-vsphere {_version()} · {' '.join(sys.argv[1:]) or '(tui)'}")
+    cli.debug(f"python {sys.version.split()[0]} on {sys.platform} · log {log.log_path()}")
+
     state = Ctx(
         env_name=env,
         as_json=as_json,
@@ -97,6 +104,11 @@ def main_callback(
         cfg=config.load(),
     )
     ctx.obj = state
+    # Precedence bugs are otherwise invisible: -e beats ZCLI_VSPHERE_ENV beats the saved
+    # default, and "it used the wrong vCenter" is unanswerable without knowing which of
+    # the three won.
+    cli.debug(f"env: flag={env or '-'} default={state.cfg.default_env or '-'} "
+              f"registered={len(state.cfg.environments)} · json={as_json} dry-run={dry_run}")
 
     # No subcommand means the TUI, on the default environment. That is the entire mode
     # selection: bare invocation is interactive, anything else is headless.
@@ -157,11 +169,17 @@ def main() -> None:
         app()
     except ZcliError as exc:
         verbose = "-v" in sys.argv or "-vv" in sys.argv
+        # The log has to record how the command ended, not just what it attempted. A file
+        # that stops mid-operation with no last line reads as a crash, and this is the
+        # difference between "it refused, with a reason" and "it died".
+        log.mod("cli").error(f"exit {exc.exit_code} · {exc.label}: {exc.message}"
+                             + (f" · {exc.detail}" if exc.detail else ""))
         render.print_error(exc, verbose=verbose)
         if verbose:
             raise
         raise SystemExit(exc.exit_code) from None
     except KeyboardInterrupt:
+        log.mod("cli").warning("exit 6 · interrupted by the operator")
         render.console().print("\n  aborted\n", style="warn")
         raise SystemExit(6) from None
     except Exception as exc:  # noqa: BLE001 - last resort, see below
@@ -170,6 +188,7 @@ def main() -> None:
         # Convert here so the operator sees the fault instead of a pyvmomi traceback.
         from ..errors import TaskFailed
 
+        log.mod("cli").exception(f"exit 5 · unhandled {type(exc).__name__}: {exc}")
         if "-v" in sys.argv or "-vv" in sys.argv:
             raise
         render.print_error(

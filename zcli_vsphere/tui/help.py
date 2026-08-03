@@ -76,7 +76,9 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
     (
         "Elsewhere",
         [
-            ("Ctrl+L", "toggle the log pane"),
+            ("F10", "settings — icons, bar widths, and the log level below"),
+            ("F12", "logs — what the app has been doing, at the level F10 sets"),
+            ("", "  + and - change the level; the file always records everything"),
             ("?", "this help"),
             ("q", "back — or quit, when already at the top"),
         ],

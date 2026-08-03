@@ -67,6 +67,20 @@ SCREENS = [
     ("test_detail_screen_datastore", "Object detail · a read-only type",
      "A datastore has no actions of its own, and says so rather than showing an empty pane — its useful "
      "operations belong to the objects inside it."),
+    ("test_log_viewer", "Logs · F12",
+     "The same records that go to the file, shown where the operator already is — so "
+     "<em>what just happened</em> does not mean leaving the app to find a path that differs on "
+     "every platform. Levels carry loguru's own colours in this app's palette, and are bold as "
+     "well as coloured, because state is never conveyed by colour alone here. It replaced an "
+     "eight-row strip on <kbd>Ctrl+L</kbd> that toggled a box nothing ever filled: the buffer "
+     "behind it had been written to since the first commit and read by nothing at all — "
+     "issue&nbsp;186."),
+    ("test_log_viewer_at_warning", "Logs · raised to ERROR",
+     "<kbd>+</kbd> and <kbd>-</kbd> move the threshold, the same keys that adjust a value in "
+     "Settings. It is a <em>display</em> threshold and the title says what it is hiding — "
+     "<code>1 of 11 buffered</code> — because the file sink stays at DEBUG whatever this says, "
+     "so turning it down can never cost you the line you would have wanted afterwards. An "
+     "empty-looking viewer is never mistaken for a quiet application."),
     ("test_help_overlay", "Help · ?",
      "Added because both managers were unreachable in practice: <kbd>Ctrl+E</kbd> and <kbd>Ctrl+T</kbd> "
      "worked, but nothing on screen said so. Grouped by task rather than alphabetically."),

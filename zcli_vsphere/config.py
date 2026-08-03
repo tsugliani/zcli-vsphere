@@ -113,6 +113,21 @@ class Settings(BaseModel):
     # estate where things are renamed and moved by hand; raise it if yours is quieter.
     index_ttl_minutes: int = 15
 
+    # What the F12 log viewer shows. It is a *display* threshold and nothing else: the
+    # file sink always records DEBUG, so turning this up never costs you the record you
+    # would have wanted afterwards. INFO by default because DEBUG on a busy screen is a
+    # firehose of property-collector traffic, and the point of the viewer is to notice
+    # something, not to read everything.
+    log_level: str = "INFO"
+
+    @field_validator("log_level")
+    @classmethod
+    def _known_level(cls, value: str) -> str:
+        """A hand-edited config file must not be able to hide every line."""
+        from .log import PANE_LEVELS
+
+        return value if value in PANE_LEVELS else "INFO"
+
     @field_validator("bar_width")
     @classmethod
     def _clamp_bar_width(cls, value: int) -> int:
@@ -235,6 +250,11 @@ def resolve_env(cfg: Config, name: str | None = None, *, insecure: bool | None =
     Also supports a fully ad-hoc environment from variables alone, with nothing
     registered — which is what CI wants.
     """
+    # Named so a log can say which of the three won. "It connected to the wrong vCenter"
+    # is otherwise a report nobody can act on.
+    source = ("--env" if name else
+              "ZCLI_VSPHERE_ENV" if env_var("ENV") else
+              "saved default" if cfg.default_env else "nothing")
     chosen = name or env_var("ENV") or cfg.default_env
 
     if chosen and chosen in cfg.environments:
@@ -271,6 +291,14 @@ def resolve_env(cfg: Config, name: str | None = None, *, insecure: bool | None =
         )
 
     register_secret(env.password)
+    from .log import mod
+
+    overrides = [v for v in ("HOST", "USER", "PASSWORD", "PORT", "INSECURE") if env_var(v)]
+    mod("config").debug(
+        f"env {env.name} from {source} · {env.user}@{env.host}:{env.port} "
+        f"tls={'skip' if env.insecure else 'verify'}"
+        + (f" · overridden by {'+'.join(overrides)}" if overrides else "")
+    )
     return env
 
 

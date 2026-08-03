@@ -2755,6 +2755,59 @@ ISSUES = [
        "without it, any test that configured logging appended to the operator's own rotating "
        "log, which is how these tests would have been written wrong.",
    tag="reported"),
+
+ dict(n=186, area="Logging", title="The log pane was a box nothing ever filled",
+   symptom="Asked whether the TUI could set a log level. It could not — and the pane the "
+           "question was about turned out to display nothing at all.",
+   cause="<code>Ctrl+L</code> toggled an eight-row <code>#logpane</code> Static. The buffer "
+         "behind it, <code>log.TAIL</code>, had been written to since the first commit and "
+         "read by <em>nothing</em>: no code anywhere called <code>update()</code> on that "
+         "widget. Toggling it swapped a blank box in and out. No test touched it, which is "
+         "how it survived. The buffer had a second fault of its own — it was appended from "
+         "<code>_scrub</code>, which loguru runs once <em>per sink</em>, so every line at "
+         "WARNING or above passed both the console and the file filter and was recorded "
+         "twice while DEBUG lines were recorded once.",
+   fix="A real viewer on <kbd>F12</kbd>, beside <kbd>F10</kbd> for settings — the app-level "
+       "panes are function keys. Time, level, module and message, with loguru's own colour "
+       "scheme in this app's palette and bold as well as coloured for the levels that "
+       "matter. <kbd>+</kbd>/<kbd>-</kbd> move the threshold as they adjust a value in "
+       "Settings, <kbd>r</kbd> refreshes and <kbd>y</kbd> copies the file path, as they do "
+       "everywhere else. Tailing moved onto the file sink's filter, which is unconditional "
+       "and always at DEBUG, so every record is buffered exactly once. The level is also an "
+       "F10 setting, which needed a third kind of control there — a choice — and every "
+       "control was widened to one column so adding it did not shift every label below it.",
+   why="Two ways to look at the logs would have been an accumulation, and one of them did "
+       "not work, so <kbd>Ctrl+L</kbd> and its stylesheet went. The threshold is deliberately "
+       "a <em>display</em> setting: the file sink stays at DEBUG whatever it says, so turning "
+       "it down can never cost you the line you would have wanted afterwards. Its first "
+       "stylesheet re-declared the header, padding and footer the shared modal skeleton "
+       "already provides, and put a <code>border-top</code> on a one-cell footer — which "
+       "squeezed the footer text out of existence. That is precisely the failure the "
+       "skeleton exists to prevent, in the first pane written after it.",
+   tag="latent"),
+
+ dict(n=187, area="Logging", title="A log with nothing in it to read",
+   symptom="Asked for logs good enough that a report could be a description plus a "
+           "<code>DEBUG</code> file. Forty-six log calls in the whole codebase, and none in "
+           "<code>inventory</code>, <code>config</code>, or the CLI entry point.",
+   cause="Logging had been added where something had once gone wrong — twelve calls in the "
+         "importer, eight in the session — and nowhere else. The modules a report actually "
+         "implicates were silent: the collector every screen reads through, the precedence "
+         "that decides which vCenter is used, and the command line itself.",
+   fix="Four additions, each at a choke point rather than spread over call sites. The "
+       "collector logs type, object count and elapsed time, and says so when a type comes "
+       "back empty. <code>resolve_env</code> names which of <code>--env</code>, the "
+       "environment variable and the saved default won. The CLI logs its invocation and "
+       "version on the way in and its exit code and reason on the way out. And every one of "
+       "the forty mutating operations logs through <code>ops.task</code>, the single "
+       "function they all wait in.",
+   why="Sprinkling forty log lines by hand is how logging drifts: the next operation added "
+       "gets none. One line in the funnel covers powering on a VM, growing a disk and "
+       "entering maintenance mode alike and cannot be forgotten. The empty-inventory line "
+       "earns its place for the same reason the update check distinguishes <em>no data</em> "
+       "from <em>up to date</em> — <em>the list is empty</em> and <em>the list took nine "
+       "seconds</em> are identical in a log that says nothing either way.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2898,7 +2951,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 489, "no network, no config, no vCenter", "the default run"),
+ ("unit", 497, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

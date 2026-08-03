@@ -19,6 +19,7 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Input, Static, Tree
 
 from .. import inventory, objects, theme
+from ..log import mod
 from ..objects import (
     HIERARCHIES,
     HIERARCHY_LABELS,
@@ -34,6 +35,8 @@ from .resilient import guarded
 from .widgets import VIEW_BAR, HeaderBar, IdLine, KeyHints, ViewBar, key_hint, type_marker
 
 STYLE = Path(__file__).with_name("style.tcss")
+
+log = mod("tui")
 
 # The flat list views, which is now only the two whose lists say something a tree cannot:
 # datastore usage, and a portgroup's VLAN and uplinks. Everything else on the bar is a
@@ -167,7 +170,6 @@ class ListScreen(Screen):
             yield Static(id="summary")
         yield IdLine(id="idline")
         yield KeyHints(self._hints(), id="hints")
-        yield Static(id="logpane")
 
     def _pane_title(self) -> Text:
         """Icon then name, so a type looks the same here as it does in the tree."""
@@ -1008,7 +1010,7 @@ class ZcliApp(App):
         Binding("ctrl+t", "templates", "templates", show=False),
         Binding("question_mark", "help", "help", show=False),
         Binding("f10", "settings", "settings", show=False),
-        Binding("ctrl+l", "toggle_log", "log", show=False),
+        Binding("f12", "logs", "logs", show=False),
         Binding("q", "back_or_quit", "back", show=False),
         # Derived from the bar rather than written out beside it: the digits and the bar
         # drifted apart once already, and nothing failed when they did.
@@ -1034,6 +1036,9 @@ class ZcliApp(App):
 
     def on_mount(self) -> None:
         self.theme = "textual-dark"
+        env = getattr(getattr(self.session, "env", None), "name", None)
+        log.info(f"TUI up · {self.size.width}x{self.size.height} · "
+                 f"env {env or 'none — starting on the environment manager'}")
         if self.session is None:
             from .envs import EnvScreen
 
@@ -1102,8 +1107,12 @@ class ZcliApp(App):
         self.action_goto(targets[(index + by) % len(targets)])
 
     def action_goto(self, target: str) -> None:
+        # Which screen somebody was on when it went wrong. A TUI report is otherwise a
+        # description of a screen, and there are seventeen of them.
+        log.debug(f"view -> {target}")
         # Every other view needs a connection; the environment manager is how you get one.
         if self.session is None:
+            log.debug("view refused: no session yet")
             return
         if target == "explorer":
             self.switch_screen(ExplorerScreen())
@@ -1176,12 +1185,14 @@ class ZcliApp(App):
         self.switch_screen(ExplorerScreen())
         self.push_screen(DetailScreen(row))
 
-    def action_toggle_log(self) -> None:
-        try:
-            pane = self.screen.query_one("#logpane")
-        except Exception:
+    def action_logs(self) -> None:
+        from .logs import LogScreen
+
+        # Not while one is already open: F12 is also the close key, and pushing a second
+        # copy makes the first press look like it did nothing.
+        if isinstance(self.screen, LogScreen):
             return
-        pane.set_class(not pane.has_class("visible"), "visible")
+        self.push_screen(LogScreen())
 
 
 def run(state) -> None:
