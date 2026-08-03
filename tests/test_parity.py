@@ -263,7 +263,7 @@ ACTION_TO_COMMAND = {
     ("va", "suspend"): "vapp suspend",
     # The alarm pane's own two, which act on a triggered alarm rather than on an object.
     ("alarm", "acknowledge"): "alarm ack",
-    ("alarm", "reset to green"): "alarm reset",
+    ("alarm", "clear of this kind"): "alarm clear",
 }
 
 

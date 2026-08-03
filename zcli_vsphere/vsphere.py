@@ -12,8 +12,11 @@ from __future__ import annotations
 import atexit
 import contextlib
 import fnmatch
+import http.client
+import socket
 import ssl
 import time
+import urllib.error
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -28,6 +31,58 @@ log = mod("vsphere")
 
 # Folders vSphere creates under every datacenter. Their names are the first segment of
 # every inventory path, and they are exactly the explorer's four hierarchies.
+
+# What a dropped connection looks like from here. pyVmomi surfaces the session expiring
+# as a fault and the socket dying as whatever the transport raised, so recovery has to
+# recognise both — and a stack trace containing `RemoteDisconnected` is the tool telling
+# an operator about its own plumbing.
+TRANSIENT = (
+    http.client.RemoteDisconnected,
+    http.client.BadStatusLine,
+    http.client.IncompleteRead,
+    ConnectionResetError,
+    ConnectionAbortedError,
+    BrokenPipeError,
+    socket.timeout,
+    ssl.SSLEOFError,
+    ssl.SSLZeroReturnError,
+)
+
+
+def is_transient(exc: BaseException) -> bool:
+    """Whether this failure is the connection rather than the request.
+
+    An expired session counts, because taking it back is exactly what recovery does. Any
+    other fault does not, and the check for that comes first: a fault means vCenter
+    answered, so the connection is alive and the refusal is real.
+
+    That ordering is not fussiness. Python links an exception raised inside an ``except``
+    block to the one being handled, so a wrong password raised while recovering from an
+    expired session carries the expired session in its context — and a chain walk that
+    does not stop at the fault first will retry a bad credential forever.
+    """
+    if isinstance(exc, vim.fault.NotAuthenticated):
+        return True
+    if isinstance(exc, vmodl.MethodFault):
+        return False
+
+    # Below the fault layer: pyVmomi surfaces a dead socket as whatever the transport
+    # raised, sometimes wrapped, so the chain is walked — bounded, since a cycle in
+    # __context__ is possible and an infinite loop here would hang the reconnect.
+    seen = 0
+    while exc is not None and seen < 8:
+        if isinstance(exc, TRANSIENT):
+            return True
+        # `urlopen error [Errno 54] Connection reset by peer` arrives as URLError with the
+        # real cause inside, and vCenter behind a proxy produces a plain OSError.
+        if isinstance(exc, urllib.error.URLError) and isinstance(exc.reason, OSError):
+            return True
+        if isinstance(exc, OSError) and exc.errno in (54, 32, 104, 110, 60):
+            return True
+        exc = exc.__cause__ or exc.__context__
+        seen += 1
+    return False
+
 
 def moid(obj) -> str:
     """``vm-1042``. Stable for the life of the object and what scripts should store."""
@@ -64,26 +119,45 @@ class Session:
         log.info(f"session re-established on {self.env.host} (reconnect {self.reconnects})")
 
     def recover(self, exc: BaseException) -> bool:
-        """True if this failure was a dead session and we have logged back in.
+        """True if this failure was the connection, and we have a working one again.
 
-        Anything else is the caller's problem — a permission error must not be retried into
-        a loop, and a genuinely wrong password must surface rather than be swallowed.
+        Two different deaths look alike from a caller's point of view. The session can
+        expire — vCenter says so with ``NotAuthenticated`` — and the socket underneath it
+        can be closed by vCenter, a load balancer or a NAT table with a shorter idea of
+        idle than ours, which arrives as ``RemoteDisconnected`` or a reset connection with
+        no fault attached at all. Both are recoverable and neither is the operator's
+        business; anything else is the caller's problem, because a permission error must
+        not be retried into a loop and a wrong password must surface rather than be
+        swallowed.
         """
-        if not isinstance(exc, vim.fault.NotAuthenticated):
+        if not is_transient(exc):
             return False
         try:
             self.relogin()
         except Exception as relogin_failed:  # noqa: BLE001
-            log.warning(f"could not re-establish the session: {relogin_failed}")
-            return False
+            # The first attempt after a dropped socket often fails on the same dead
+            # connection; pyVmomi opens a new one for the next call, so one more try is
+            # worth it before giving up on a connection the operator cannot see.
+            if not is_transient(relogin_failed):
+                log.warning(f"could not re-establish the session: {relogin_failed}")
+                return False
+            try:
+                self.relogin()
+            except Exception as second_failure:  # noqa: BLE001
+                log.warning(f"could not re-establish the session: {second_failure}")
+                return False
         return True
 
     def retrying(self, call):
-        """Run a read, and run it once more if the session had expired underneath it."""
+        """Run a call, and run it again if the connection died underneath it.
+
+        Once, not in a loop: a failure that survives a reconnect is a real failure, and a
+        retry loop over a broken vCenter is how a TUI hangs instead of reporting.
+        """
         try:
             return call()
-        except vim.fault.NotAuthenticated as exc:
-            if not self.recover(exc):
+        except Exception as exc:  # noqa: BLE001 - narrowed by is_transient
+            if not is_transient(exc) or not self.recover(exc):
                 raise
             return call()
 

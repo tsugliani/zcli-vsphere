@@ -1268,22 +1268,47 @@ def alarm_ack(ctx: typer.Context, ref: str = typer.Argument(..., help="Alarm key
     _report(f"{theme.OK} {message}", f"on {alarm.entity}")
 
 
-@alarm_app.command("reset")
-def alarm_reset(ctx: typer.Context, ref: str = typer.Argument(..., help="Alarm key or name.")) -> None:
-    """Set a triggered alarm back to green.
+@alarm_app.command("clear")
+def alarm_clear(
+    ctx: typer.Context,
+    ref: str = typer.Argument(..., help="Alarm key or name — picks the kind to clear."),
+    yes: bool = typer.Option(False, "-y", "--yes"),
+) -> None:
+    """Clear the event-triggered alarms of one kind.
 
-    For the event-triggered alarms, which stay red until somebody says the event is dealt
-    with. A condition alarm reset while its condition still holds goes red again — that is
-    vCenter re-evaluating, not the reset failing.
+    vSphere has no per-alarm reset. `AlarmManager` acknowledges one alarm and clears by
+    *filter* — status, entity type, trigger type — so this takes an alarm to say which
+    kind you mean and then clears all of them. It lists what it will clear first.
+
+    Only the event-triggered ones: a metric alarm is re-evaluated within seconds and comes
+    straight back, so clearing it achieves nothing but a flicker and hides that the
+    condition is still true.
     """
+    import typer as _typer
+
     from .. import ops
+    from ..errors import Aborted
     from . import state_of
 
     state = state_of(ctx)
     alarm = _one_alarm(state, ref)
-    message = ops.reset_alarm(state.session(), alarm)
+    also = ops.clears_with(alarm, _alarms(state))
+
+    out = render.console()
+    out.print()
+    out.print(Padding(Text(f"{theme.WARN} this clears by kind, not by row — "
+                           f"{len(also)} alarm(s):", style="warn"), (0, 0, 1, 2)))
+    for other in also[:12]:
+        out.print(Text(f"    {other.severity:<9}", style="muted")
+                  + Text(f"{other.name[:40]:<42}", style="ink")
+                  + Text(other.entity, style="muted"))
+    if not (yes or state.yes) and not _typer.confirm(f"\n  Clear {len(also)} alarm(s)?",
+                                                     default=False):
+        raise Aborted("cancelled by the operator")
+
+    message = ops.clear_alarms(state.session(), alarm)
     _report(f"{theme.OK} {message}",
-            "a condition alarm goes red again if its condition still holds")
+            "metric alarms are not touched: vCenter re-evaluates those itself")
 
 
 def events_cmd(

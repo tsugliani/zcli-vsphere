@@ -17,6 +17,7 @@ from textual.screen import Screen
 from textual.widgets import DataTable, Static
 
 from .. import ops, theme
+from .resilient import guarded
 from .widgets import HeaderBar, KeyHints
 
 # The ones an operator actually reaches for, floated to the top of the list.
@@ -80,6 +81,7 @@ class ServiceScreen(Screen):
         self._fetch()
 
     @work(thread=True, exclusive=True, group="services")
+    @guarded
     def _fetch(self) -> None:
         try:
             found = ops.services(self.row["obj"])
@@ -183,6 +185,7 @@ class ServiceScreen(Screen):
         self._execute(verb, svc.key, run)
 
     @work(thread=True, exclusive=True, group="service-op")
+    @guarded
     def _execute(self, verb: str, key: str, run) -> None:
         try:
             result = run(self.row["obj"], key)

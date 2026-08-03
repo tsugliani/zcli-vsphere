@@ -24,6 +24,7 @@ from textual.widgets import Input, Static
 from .. import config, inventory, ops, placement, theme
 from ..objects import TYPES, folder_root
 from .app import ObjectTree
+from .resilient import guarded
 from .widgets import Choice, Toggle, pane_hints, type_marker
 
 # What a property whose value is empty looks like on the review line. OVF has no "required"
@@ -541,6 +542,7 @@ class DeployRunner:
     """
 
     @work(thread=True, exclusive=True, group="deploy")
+    @guarded
     def _run_deploy(self, row: dict, answers: dict) -> None:
         from ..cli.sync_cmds import _deploy_one
 

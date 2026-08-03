@@ -30,6 +30,7 @@ from ..objects import (
     is_root_folder,
     is_root_pool,
 )
+from .resilient import guarded
 from .widgets import VIEW_BAR, HeaderBar, IdLine, KeyHints, ViewBar, key_hint, type_marker
 
 STYLE = Path(__file__).with_name("style.tcss")
@@ -1147,6 +1148,7 @@ class ZcliApp(App):
         self._follow(row)
 
     @work(thread=True, exclusive=True, group="jump")
+    @guarded
     def _follow(self, row: dict) -> None:
         from .. import config as config_mod
         from .. import inventory as inventory_mod

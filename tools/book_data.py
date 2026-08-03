@@ -2564,6 +2564,45 @@ ISSUES = [
        "runbook unchanged. What goes into the TUI from here is decided case by case, on request, rather "
        "than by a list that has to be worked through.",
    tag="decision"),
+
+ dict(n=176, area="Sessions", title="RemoteDisconnected, over the inventory somebody was reading",
+   symptom="A TUI left open long enough came back with "
+           "<code>RemoteDisconnected: Remote end closed connection without response</code> — as a "
+           "traceback, filling the screen, reported by an operator rather than by a test.",
+   cause="Recovery only understood one death. A session expiring says <code>NotAuthenticated</code> and "
+         "was handled; the socket underneath being recycled by vCenter, a load balancer or a firewall "
+         "arrives as a transport error with no fault attached, and nothing caught it. Textual reports "
+         "an exception inside a worker by replacing the screen with a traceback, which is right for a "
+         "bug and wrong for plumbing.",
+   fix="<code>is_transient</code> recognises both deaths, and every worker that talks to vCenter runs "
+       "behind a guard that reconnects and runs the same work again — once. A failure that survives "
+       "that becomes one line at the bottom of the screen, with the traceback in the log where it can "
+       "be read afterwards. The task pane, which holds a collector open for as long as it is on screen, "
+       "rebuilds the collector instead and keeps waiting.",
+   why="Writing the classifier broke an existing test, which was right to break: Python links an "
+       "exception raised inside an <code>except</code> block to the one being handled, so a wrong "
+       "password raised while recovering from an expired session carries the expired session in its "
+       "context. A chain walk that did not stop at the fault first would have retried a bad credential "
+       "forever and locked the account. Any answer from vCenter — including a refusal — now means the "
+       "connection is alive and the failure is real.",
+   tag="incident"),
+
+ dict(n=177, area="Alarms", title="A reset that called a method vSphere does not have",
+   symptom="Choosing <em>reset to green</em> on an alarm reported <code>unexpected error</code>.",
+   cause="<code>AlarmManager.SetAlarmStatus</code> does not exist. The pane was written against a method "
+         "name that reads exactly like the H5 client's button, and the pane could not be exercised: no "
+         "lab environment has a triggered alarm, and the one that does is production and read-only. "
+         "That was written down at the time and it was not enough.",
+   fix="What the API actually offers: <code>AcknowledgeAlarm</code> takes one alarm, and "
+       "<code>ClearTriggeredAlarms</code> takes a <em>filter</em> — status, entity type, trigger type, "
+       "with no entity field at all. So there is no per-alarm reset to build, and the action now says "
+       "<em>clear N of this kind</em>, lists exactly which alarms that is, and confirms.",
+   why="Only the event-triggered ones are cleared. A metric alarm is re-evaluated within seconds and "
+       "comes straight back, so sweeping it up is a flicker that hides a condition which is still true. "
+       "The lesson is the one the tool keeps relearning: a call that cannot be run against a real "
+       "vCenter is not written, it is guessed — and this one was guessed from a method name that sounds "
+       "right.",
+   tag="api-drift"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2686,7 +2725,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 433, "no network, no config, no vCenter", "the default run"),
+ ("unit", 438, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

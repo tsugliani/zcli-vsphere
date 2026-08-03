@@ -21,6 +21,7 @@ from .. import config, inventory, ovf, theme
 from ..objects import human_bytes
 from .deploy import DeployRunner
 from .panes import progress_bar
+from .resilient import guarded
 from .widgets import HeaderBar, KeyHints
 
 ASK = "ask at deploy"
@@ -530,6 +531,7 @@ class TemplateScreen(DeployRunner, Screen):
         self._run_unsync(name)
 
     @work(thread=True, exclusive=True, group="unsync")
+    @guarded
     def _run_unsync(self, name: str) -> None:
         from .. import importer
 
@@ -598,6 +600,7 @@ class TemplateScreen(DeployRunner, Screen):
         self._fetch_descriptor(name, then_edit)
 
     @work(thread=True, exclusive=True, group="descriptor")
+    @guarded
     def _fetch_descriptor(self, name: str, then_edit: bool = False) -> None:
         """Reading an OVF descriptor is an HTTP range request, so it must not block the UI."""
         cfg = config.load()
@@ -709,6 +712,7 @@ class TemplateScreen(DeployRunner, Screen):
         self._build_plans(names, force)
 
     @work(thread=True, exclusive=True, group="sync")
+    @guarded
     def _build_plans(self, names: list[str], force: bool,
                      placement: dict | None = None) -> None:
         from .. import importer

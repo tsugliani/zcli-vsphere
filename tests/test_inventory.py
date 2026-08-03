@@ -231,3 +231,57 @@ def test_the_detail_page_recovers_rather_than_printing_the_fault():
     source = inspect.getsource(DetailScreen._build)
     assert "self.app.session.recover(exc)" in source
     assert source.count("cannot read this object") == 2, "still reported if recovery fails"
+
+
+def test_a_dropped_socket_is_recoverable_and_a_refusal_is_not():
+    """A TUI holds one connection for hours. In that time vCenter restarts a service, a
+    load balancer recycles an idle socket, a firewall forgets the flow — and the call in
+    flight fails with no fault attached and nothing the operator did wrong.
+    """
+    import http.client
+    import ssl
+
+    from zcli_vsphere.vsphere import is_transient
+
+    for exc in (
+        http.client.RemoteDisconnected("Remote end closed connection without response"),
+        ConnectionResetError(54, "Connection reset by peer"),
+        BrokenPipeError(32, "Broken pipe"),
+        ssl.SSLEOFError("EOF occurred in violation of protocol"),
+        vim.fault.NotAuthenticated(msg="The session is not authenticated."),
+    ):
+        assert is_transient(exc), type(exc).__name__
+
+    # vCenter answering is not the connection failing, whatever the answer says.
+    for exc in (vim.fault.NoPermission(), vim.fault.InvalidLogin(),
+                vim.fault.InvalidState(), ValueError("a bug in this tool")):
+        assert not is_transient(exc), type(exc).__name__
+
+
+def test_a_wrong_password_is_never_retried_because_of_where_it_was_raised():
+    """Python links an exception raised inside an `except` block to the one being handled,
+    so a wrong password raised while recovering from an expired session carries the
+    expired session in its context. A chain walk that does not stop at the fault first
+    retries a bad credential forever — and locks the account."""
+    import http.client
+
+    from zcli_vsphere.vsphere import is_transient
+
+    try:
+        try:
+            raise vim.fault.NotAuthenticated(msg="expired")
+        except vim.fault.NotAuthenticated:
+            # Deliberately not `from`: implicit chaining is exactly what is under test.
+            raise vim.fault.InvalidLogin(msg="wrong password now")  # noqa: B904
+    except vim.fault.InvalidLogin as exc:
+        assert not is_transient(exc)
+
+    # The same position, but a dead socket: that one *is* worth another attempt.
+    try:
+        try:
+            raise vim.fault.NotAuthenticated(msg="expired")
+        except vim.fault.NotAuthenticated:
+            raise http.client.RemoteDisconnected(  # noqa: B904
+                "socket died during the relogin")
+    except http.client.RemoteDisconnected as exc:
+        assert is_transient(exc)

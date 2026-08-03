@@ -16,8 +16,12 @@ from textual.screen import Screen
 from textual.widgets import DataTable, Static
 
 from .. import metrics, ops, theme
+from ..log import mod
 from ..objects import tag_for_vim
+from .resilient import guarded
 from .widgets import VIEW_BAR, HeaderBar, KeyHints, ViewBar, type_marker
+
+log = mod("tui")
 
 SEVERITY_COLOUR = {
     "critical": theme.RED,
@@ -118,6 +122,7 @@ class AlarmScreen(Screen):
         self.reload()
 
     @work(thread=True, exclusive=True, group="alarms")
+    @guarded
     def _fetch(self) -> None:
         alarms = metrics.all_alarms(self.app.session)
         self.app.call_from_thread(self._paint, alarms)
@@ -150,13 +155,20 @@ class AlarmScreen(Screen):
         if alarm is None:
             return
 
+        # vSphere has no per-alarm reset: AlarmManager takes one alarm to acknowledge and
+        # a *filter* to clear. So the second action says what it will really do, and how
+        # many alarms that is, rather than promising to reset the row under the cursor.
+        also = ops.clears_with(alarm, self._alarms)
         entries = [
             Action("a", "acknowledge", lambda session, row, value=None:
                    ops.acknowledge_alarm(session, row["obj"]),
                    note="stays red, records who"),
-            Action("g", "reset to green", lambda session, row, value=None:
-                   ops.reset_alarm(session, row["obj"]),
-                   note="returns if still true"),
+            Action("g", f"clear {len(also)} of this kind", lambda session, row, value=None:
+                   ops.clear_alarms(session, row["obj"]),
+                   confirm=(f"clears every event-triggered {alarm.severity} alarm on "
+                            f"{'hosts' if alarm.entity_type == 'HostSystem' else 'VMs' if alarm.entity_type == 'VirtualMachine' else 'this vCenter'}"
+                            f" — {len(also)} of them. vSphere cannot clear one alarm."),
+                   note="by kind, not by row"),
         ]
         row = {"name": f"{alarm.name} · {alarm.entity}", "obj": alarm, "tag": "alarm"}
         self.app.push_screen(
@@ -165,6 +177,7 @@ class AlarmScreen(Screen):
         )
 
     @work(thread=True, exclusive=True, group="alarm-action")
+    @guarded
     def _run(self, action, alarm) -> None:
         """On a worker: an alarm operation is a round trip, and the pane stays live."""
         try:
@@ -294,32 +307,59 @@ class TaskScreen(Screen):
             self._watcher = None
 
     @work(thread=True, exclusive=True, group="tasks")
+    @guarded
     def _fetch(self) -> None:
         tasks = metrics.recent_tasks(self.app.session)
         self.app.call_from_thread(self._paint, tasks)
 
     @work(thread=True, exclusive=True, group="taskwatch")
+    @guarded
     def _watch(self) -> None:
-        """Block on the server until something changes, forever, off the UI thread."""
-        watcher = metrics.TaskWatcher(self.app.session)
-        try:
-            watcher.start()
-        except Exception as exc:  # noqa: BLE001 - fall back rather than lose the pane
-            self.app.call_from_thread(self._degrade, str(exc))
-            return
+        """Block on the server until something changes, forever, off the UI thread.
 
-        # Leaving the screen while start() was still running would otherwise let this
-        # assignment resurrect a watcher nobody will ever stop.
-        if self._closing:
-            watcher.stop()
-            return
+        The one worker that is not a request and a reply: it holds a property collector
+        open for as long as the pane is on screen, which is exactly long enough for the
+        connection under it to be recycled. So a dropped socket rebuilds the collector and
+        goes back to waiting — the guard above only retries a worker once, and once over a
+        pane somebody leaves open all afternoon is not enough.
+        """
+        from ..vsphere import is_transient
 
-        self._watcher = watcher
-        while self._watcher is watcher and not self._closing:
-            tasks = watcher.wait()
-            if tasks is None:
-                continue
-            self.app.call_from_thread(self._paint, tasks)
+        while not self._closing:
+            watcher = metrics.TaskWatcher(self.app.session)
+            try:
+                watcher.start()
+            except Exception as exc:  # noqa: BLE001 - fall back rather than lose the pane
+                if is_transient(exc) and self.app.session.recover(exc):
+                    continue
+                self.app.call_from_thread(self._degrade, str(exc))
+                return
+
+            # Leaving the screen while start() was still running would otherwise let this
+            # assignment resurrect a watcher nobody will ever stop.
+            if self._closing:
+                watcher.stop()
+                return
+
+            self._watcher = watcher
+            try:
+                while self._watcher is watcher and not self._closing:
+                    tasks = watcher.wait()
+                    if tasks is None:
+                        continue
+                    self.app.call_from_thread(self._paint, tasks)
+                return
+            except Exception as exc:  # noqa: BLE001
+                watcher.stop()
+                if self._closing:
+                    return
+                if not (is_transient(exc) and self.app.session.recover(exc)):
+                    self.app.call_from_thread(self._degrade, str(exc))
+                    return
+                # Around again: the collector died with the connection, and the new one
+                # needs its own. Nothing is said to the operator, because the pane keeps
+                # updating and nothing was lost.
+                log.info("task watcher rebuilt after the connection was remade")
 
     def _degrade(self, why: str) -> None:
         """A watcher that failed at runtime is worth saying out loud; then fall back."""

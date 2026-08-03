@@ -940,20 +940,55 @@ def acknowledge_alarm(session, alarm) -> str:
     return f"acknowledged {alarm.name} on {alarm.entity}"
 
 
-def reset_alarm(session, alarm) -> str:
-    """Set a triggered alarm back to green.
+def clear_filter(alarm) -> object:
+    """The narrowest ``ClearTriggeredAlarms`` filter that would include this alarm.
 
-    Only meaningful for alarms whose condition vCenter cannot re-evaluate on its own —
-    the event-triggered ones, which stay red until somebody says the event is dealt with.
-    A condition alarm reset while the condition holds simply goes red again, which is
-    vCenter behaving correctly rather than the reset failing.
+    vSphere has no per-alarm reset. ``AlarmManager`` offers ``AcknowledgeAlarm``, which
+    takes one alarm, and ``ClearTriggeredAlarms``, which takes a filter of status, entity
+    type and trigger type and clears everything matching it across the whole vCenter.
+    There is no entity field: "reset this one" is not a thing the API can be asked for.
+
+    So the narrowest filter that still contains the selected alarm is what a caller gets,
+    and it is the caller's job to say out loud how much it will clear.
+    """
+    status = {"critical": "red", "warning": "yellow"}.get(alarm.severity, "yellow")
+    entity = {"HostSystem": "entityTypeHost",
+              "VirtualMachine": "entityTypeVm"}.get(alarm.entity_type, "entityTypeAll")
+    return vim.alarm.AlarmFilterSpec(
+        status=[status],
+        typeEntity=entity,
+        # Only the event-triggered ones. A metric alarm is re-evaluated by vCenter within
+        # seconds and comes straight back, so clearing it achieves nothing but a flicker —
+        # and sweeping it up with the rest hides that the condition is still true.
+        typeTrigger="triggerTypeEvent",
+    )
+
+
+def clears_with(alarm, alarms: list) -> list:
+    """Every alarm the filter for this one would also clear.
+
+    Shown before the operation runs, because the operation is not the one the button
+    appears to offer: it clears by kind, not by row.
+    """
+    status = {"critical": "red", "warning": "yellow"}.get(alarm.severity, "yellow")
+    entity_type = alarm.entity_type
+    return [
+        other for other in alarms
+        if {"critical": "red", "warning": "yellow"}.get(other.severity, "yellow") == status
+        and (entity_type not in ("HostSystem", "VirtualMachine")
+             or other.entity_type == entity_type)
+    ]
+
+
+def clear_alarms(session, alarm) -> str:
+    """Clear the event-triggered alarms of this alarm's kind.
+
+    Not a reset of one alarm — vSphere cannot do that. See :func:`clear_filter`.
     """
     if alarm.alarm_ref is None or alarm.entity_ref is None:
         raise UsageError("this alarm carries no reference to act on")
-    session.si.content.alarmManager.SetAlarmStatus(
-        alarm=alarm.alarm_ref, entity=alarm.entity_ref, status="green"
-    )
-    return f"reset {alarm.name} to green"
+    session.si.content.alarmManager.ClearTriggeredAlarms(clear_filter(alarm))
+    return f"cleared event-triggered {alarm.severity} alarms of this kind"
 
 
 # ── shell hand-off ───────────────────────────────────────────────────────────

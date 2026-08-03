@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 174 problems the build actually hit — including one where my own safety guard
+      records the 176 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (174)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (176)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3030,6 +3030,38 @@
           <dt>Why this way</dt><dd class="why">The two surfaces are not the same tool. An operation that wants a form, a confirm and somewhere to report progress is a different thing from a flag on a command you already run in a loop, and building every CLI verb a wizard would add screens nobody opens. Kept one-way because that direction is what makes the tool trustworthy: anything you learn interactively can go into a runbook unchanged. What goes into the TUI from here is decided case by case, on request, rather than by a list that has to be worked through.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-176">
+        <header>
+          <span class="num">176</span>
+          <div>
+            <h3>RemoteDisconnected, over the inventory somebody was reading</h3>
+            <p class="area">Sessions &middot; <span class="tag t-incident">incident</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>A TUI left open long enough came back with <code>RemoteDisconnected: Remote end closed connection without response</code> — as a traceback, filling the screen, reported by an operator rather than by a test.</dd>
+          <dt>Cause</dt><dd>Recovery only understood one death. A session expiring says <code>NotAuthenticated</code> and was handled; the socket underneath being recycled by vCenter, a load balancer or a firewall arrives as a transport error with no fault attached, and nothing caught it. Textual reports an exception inside a worker by replacing the screen with a traceback, which is right for a bug and wrong for plumbing.</dd>
+          <dt>Fix</dt><dd><code>is_transient</code> recognises both deaths, and every worker that talks to vCenter runs behind a guard that reconnects and runs the same work again — once. A failure that survives that becomes one line at the bottom of the screen, with the traceback in the log where it can be read afterwards. The task pane, which holds a collector open for as long as it is on screen, rebuilds the collector instead and keeps waiting.</dd>
+          <dt>Why this way</dt><dd class="why">Writing the classifier broke an existing test, which was right to break: Python links an exception raised inside an <code>except</code> block to the one being handled, so a wrong password raised while recovering from an expired session carries the expired session in its context. A chain walk that did not stop at the fault first would have retried a bad credential forever and locked the account. Any answer from vCenter — including a refusal — now means the connection is alive and the failure is real.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-177">
+        <header>
+          <span class="num">177</span>
+          <div>
+            <h3>A reset that called a method vSphere does not have</h3>
+            <p class="area">Alarms &middot; <span class="tag t-api-drift">api drift</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Choosing <em>reset to green</em> on an alarm reported <code>unexpected error</code>.</dd>
+          <dt>Cause</dt><dd><code>AlarmManager.SetAlarmStatus</code> does not exist. The pane was written against a method name that reads exactly like the H5 client's button, and the pane could not be exercised: no lab environment has a triggered alarm, and the one that does is production and read-only. That was written down at the time and it was not enough.</dd>
+          <dt>Fix</dt><dd>What the API actually offers: <code>AcknowledgeAlarm</code> takes one alarm, and <code>ClearTriggeredAlarms</code> takes a <em>filter</em> — status, entity type, trigger type, with no entity field at all. So there is no per-alarm reset to build, and the action now says <em>clear N of this kind</em>, lists exactly which alarms that is, and confirms.</dd>
+          <dt>Why this way</dt><dd class="why">Only the event-triggered ones are cleared. A metric alarm is re-evaluated within seconds and comes straight back, so sweeping it up is a flicker that hides a condition which is still true. The lesson is the one the tool keeps relearning: a call that cannot be run against a real vCenter is not written, it is guessed — and this one was guessed from a method name that sounds right.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -3041,7 +3073,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">433</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">438</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

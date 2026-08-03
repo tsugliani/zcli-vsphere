@@ -3988,22 +3988,33 @@ def test_a_vm_blocked_on_a_question_is_collected_and_flagged():
     assert "runtime.question" in inspect.getsource(detail.DetailScreen._vm_flags)
 
 
-def test_the_alarm_pane_offers_exactly_two_operations():
-    """Acknowledging and resetting are the only two things vCenter lets you do to a
-    triggered alarm, and both are behind `x` like every other operation in the tool."""
+def test_the_alarm_pane_offers_what_vsphere_can_actually_do():
+    """There is no per-alarm reset. `AlarmManager` acknowledges one alarm and clears by
+    *filter* — status, entity type, trigger type, with no entity field — so "reset this
+    one to green" is not a thing the API can be asked for. The first version of this pane
+    called a method that does not exist, and the operator got `unexpected error`.
+    """
     import inspect
 
+    from pyVmomi import vim
+
     from zcli_vsphere.tui.panes import AlarmScreen
+
+    assert not hasattr(vim.alarm.AlarmManager, "SetAlarmStatus"), (
+        "the method this was written against"
+    )
+    assert hasattr(vim.alarm.AlarmManager, "ClearTriggeredAlarms")
+    assert "entity" not in {f.name for f in vim.alarm.AlarmFilterSpec._GetPropertyList()}
 
     keys = {b.key for b in AlarmScreen.BINDINGS}
     assert "x" in keys, "the same key operations live behind everywhere else"
 
     source = inspect.getsource(AlarmScreen.action_actions)
-    assert "acknowledge" in source and "reset to green" in source
-    assert "ops.acknowledge_alarm" in source and "ops.reset_alarm" in source
-    # Neither is destructive, so neither confirms — but both say what they really do:
-    # acknowledging does not fix anything, and a reset condition alarm comes back.
-    assert "stays red" in source and "returns if still true" in source
+    assert "ops.acknowledge_alarm" in source and "ops.clear_alarms" in source
+    # It says how many it will clear, and confirms — because it is not the operation the
+    # row under the cursor suggests.
+    assert "of this kind" in source and "confirm=" in source
+    assert "stays red" in source, "acknowledging does not fix anything"
 
 
 def test_an_alarm_carries_what_vcenter_needs_to_act_on_it():
@@ -4223,3 +4234,102 @@ def test_the_vsan_block_states_what_it_cannot_reach():
     # The capacity figure is raw, before replication — a distinction that matters, since
     # a VM's own storage figures already account for its policy.
     assert "before the policy's" in health
+
+
+def test_a_dropped_connection_never_reaches_the_screen():
+    """Textual reports an exception inside a worker by replacing the screen with a
+    traceback. That is right for a bug and wrong for plumbing: the operator was told about
+    `http.client` when the honest answer is that the connection dropped and was remade.
+    """
+    import http.client
+
+    from zcli_vsphere.tui.resilient import guarded
+
+    class FakeSession:
+        def __init__(self):
+            self.recovered = 0
+
+        def recover(self, exc):
+            self.recovered += 1
+            return True
+
+    class FakeApp:
+        def __init__(self):
+            self.session = FakeSession()
+
+        def call_from_thread(self, fn, *args, **kwargs):
+            return fn(*args, **kwargs)
+
+    class Screen:
+        def __init__(self, failures):
+            self.app = FakeApp()
+            self.failures = failures
+            self.calls = 0
+            self.told = []
+
+        def notify(self, message, severity="information"):
+            self.told.append((message, severity))
+
+        @guarded
+        def work(self):
+            self.calls += 1
+            if self.calls <= self.failures:
+                raise http.client.RemoteDisconnected("Remote end closed connection")
+            return "rendered"
+
+    once = Screen(failures=1)
+    assert once.work() == "rendered", "the work runs again on the connection it just remade"
+    assert once.calls == 2 and once.app.session.recovered == 1
+    assert once.told == [], "and the operator is told nothing, because nothing happened"
+
+    # A failure that survives the reconnect is a real failure: one line, no traceback, and
+    # no second reconnect — retrying a broken vCenter in a loop is how a TUI hangs.
+    twice = Screen(failures=5)
+    assert twice.work() is None
+    assert twice.calls == 2
+    assert twice.told and twice.told[0][1] == "error"
+    assert "Remote end closed" in twice.told[0][0]
+
+
+def test_every_worker_that_talks_to_vcenter_is_guarded():
+    """One unguarded worker is one traceback over somebody's inventory."""
+    import inspect
+    import re
+
+    from zcli_vsphere.tui import app, deploy, detail, panes, services, templates
+
+    for module in (app, deploy, detail, panes, services, templates):
+        source = inspect.getsource(module)
+        for match in re.finditer(r"@work\(thread=True[^\n]*\)\n(\s*)(@\w+\n\s*)?def (\w+)",
+                                 source):
+            decorator, name = match.group(2), match.group(3)
+            assert decorator and "guarded" in decorator, (
+                f"{module.__name__}.{name} is a threaded worker with no guard"
+            )
+
+
+def test_clearing_names_every_alarm_it_will_take_with_it():
+    """The filter has no entity field, so clearing one red host alarm clears every
+    event-triggered red host alarm on the vCenter. That has to be visible before it runs,
+    not discovered afterwards."""
+    from zcli_vsphere import ops
+    from zcli_vsphere.metrics import Alarm
+
+    def alarm(severity, entity_type, name):
+        return Alarm(name=name, severity=severity, entity="x", entity_type=entity_type)
+
+    everything = [
+        alarm("critical", "HostSystem", "memory"),
+        alarm("critical", "HostSystem", "storage"),
+        alarm("warning", "HostSystem", "pnic"),
+        alarm("critical", "VirtualMachine", "cpu"),
+    ]
+    also = ops.clears_with(everything[0], everything)
+
+    assert [a.name for a in also] == ["memory", "storage"], "same status, same entity kind"
+
+    spec = ops.clear_filter(everything[0])
+    assert list(spec.status) == ["red"] and spec.typeEntity == "entityTypeHost"
+    # Metric alarms are excluded: vCenter re-evaluates those within seconds, so clearing
+    # one is a flicker that hides a condition which is still true.
+    assert spec.typeTrigger == "triggerTypeEvent"

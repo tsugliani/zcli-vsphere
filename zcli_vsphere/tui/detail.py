@@ -31,6 +31,7 @@ from ..objects import (
     vm_mem_pct,
 )
 from . import actions as action_table
+from .resilient import guarded
 from .widgets import (
     HeaderBar,
     KeyHints,
@@ -685,6 +686,7 @@ class EventScreen(ModalScreen[None]):
         self._fetch()
 
     @work(thread=True, exclusive=True, group="events")
+    @guarded
     def _fetch(self) -> None:
         try:
             items = ops.recent_events(self.session, self.row.get("obj"), self.limit)
@@ -1041,6 +1043,7 @@ class DetailScreen(Screen):
         self._build()
 
     @work(thread=True, exclusive=True, group="detail")
+    @guarded
     def _build(self) -> None:
         try:
             sections = self._sections()
@@ -3095,6 +3098,7 @@ class DetailScreen(Screen):
         self._execute(action, value)
 
     @work(thread=True, exclusive=True)
+    @guarded
     def _execute(self, action, value) -> None:
         """vSphere calls block, so they run off the UI thread."""
         try:
