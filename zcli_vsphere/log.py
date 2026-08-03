@@ -54,11 +54,34 @@ def redact(text: str) -> str:
 
 
 def log_dir() -> Path:
+    """Where the always-on log lives — the platform's *state* directory.
+
+    Not the config directory: this is machine-local, disposable and regenerated, and it
+    must not end up in whatever the operator syncs or backs up their config with. The
+    override exists for the same reason the config and cache ones do — so a test run never
+    writes into the operator's own.
+    """
+    import os
+
+    override = os.environ.get("ZCLI_VSPHERE_STATE_DIR")
+    if override:
+        path = Path(override)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
     return Path(user_state_dir("zcli-vsphere", ensure_exists=True))
 
 
+def log_path() -> Path:
+    """The rotating log file. One place computes this, so anything that reports the path
+    to an operator and the sink that writes it cannot disagree."""
+    return log_dir() / "zcli-vsphere.log"
+
+
+FILE_FORMAT = "{time:YYYY-MM-DD HH:mm:ss.SSS} {level: <5} {extra[mod]: <14} {message}"
+
+
 def setup(verbose: int = 0, quiet: bool = False, log_file: Path | None = None) -> Path:
-    """Configure sinks. Returns the path of the rotating log file."""
+    """Configure sinks. Returns the path of the always-on rotating log file."""
     logger.remove()
 
     fmt = (
@@ -79,16 +102,26 @@ def setup(verbose: int = 0, quiet: bool = False, log_file: Path | None = None) -
             diagnose=False,
         )
 
-    target = log_file or (log_dir() / "zcli-vsphere.log")
+    target = log_path()
     logger.add(
         target,
         level="DEBUG",
-        format="{time:YYYY-MM-DD HH:mm:ss.SSS} {level: <5} {extra[mod]: <14} {message}",
+        format=FILE_FORMAT,
         rotation="10 MB",
         retention=5,
         filter=_scrub,
         enqueue=True,
     )
+
+    # `--log-file` adds a sink, it does not move the one that is always on. It used to
+    # replace it — so an operator told "run that again with --log-file /tmp/x.log" would
+    # silently stop writing to the place they had just been told to look, and the flag's
+    # own help text said "Extra log sink" the whole time it was doing the opposite.
+    # No rotation on this one: an explicit path means that file, not that file and four
+    # numbered friends.
+    if log_file:
+        logger.add(log_file, level="DEBUG", format=FILE_FORMAT, filter=_scrub, enqueue=True)
+
     return target
 
 

@@ -43,10 +43,14 @@ def isolated_config(request, tmp_path, monkeypatch):
         return
     monkeypatch.setenv("ZCLI_VSPHERE_CONFIG_DIR", str(tmp_path / "config"))
     monkeypatch.setenv("ZCLI_VSPHERE_CACHE_DIR", str(tmp_path / "cache"))
+    # The log sink too, or a test that configures logging appends to the
+    # operator's own rotating log.
+    monkeypatch.setenv("ZCLI_VSPHERE_STATE_DIR", str(tmp_path / "state"))
     for var in list(os.environ):
         if var.startswith("ZCLI_VSPHERE_") and var not in (
             "ZCLI_VSPHERE_CONFIG_DIR",
             "ZCLI_VSPHERE_CACHE_DIR",
+            "ZCLI_VSPHERE_STATE_DIR",
             "ZCLI_VSPHERE_TEST_ENV",
         ):
             monkeypatch.delenv(var, raising=False)

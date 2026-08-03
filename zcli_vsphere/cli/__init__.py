@@ -71,7 +71,9 @@ def main_callback(
     moref: bool = typer.Option(False, "-i", "--moref", help="Show managed object references."),
     insecure: bool = typer.Option(None, "--insecure", help="Skip TLS verification."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Resolve and print the plan only."),
-    log_file: Path = typer.Option(None, "--log-file", help="Extra log sink."),
+    log_file: Path = typer.Option(
+        None, "--log-file",
+        help="Also write this run to PATH. The always-on log keeps its own copy."),
     no_color: bool = typer.Option(False, "--no-color", help="Disable colour."),
     show_version: bool = typer.Option(False, "--version", help="Show version and exit."),
 ) -> None:

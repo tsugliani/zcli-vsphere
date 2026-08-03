@@ -236,19 +236,51 @@ Precedence is one rule with no exceptions: **flag → environment variable → s
 
 ## Files on disk
 
+Locations follow the platform's own conventions, so rather than guess, ask:
+
+```console
+$ zcli-vsphere config path
+
+  config    /Users/you/.config/zcli-vsphere/config.enc
+  key       /Users/you/.config/zcli-vsphere/key
+  cache     /Users/you/Library/Caches/zcli-vsphere/ova
+  index     /Users/you/.config/zcli-vsphere/index
+  log       /Users/you/Library/Application Support/zcli-vsphere/zcli-vsphere.log
+```
+
 | Path | Contents |
 | --- | --- |
 | `~/.config/zcli-vsphere/config.enc` | Environments + template catalog, Fernet-encrypted |
 | `~/.config/zcli-vsphere/key` | Encryption key, mode `0600`, generated on first run |
+| `~/.config/zcli-vsphere/index/` | Per-environment search index. Names and paths only, no secrets |
 | `~/.cache/zcli-vsphere/ova/` | Cached OVAs. Safe to delete |
-| `~/.local/state/zcli-vsphere/zcli-vsphere.log` | Rotating log, 10 MB × 5 |
+| the log — see below | Rotating log, 10 MB × 5 |
 
 **On the encryption:** the key sits next to the ciphertext. That protects you from a leaked backup, a synced
 dotfiles repo, or someone reading over your shoulder — not from an attacker who already has your UID. It is the
 deliberate trade for working unattended over SSH with no passphrase prompt.
 
-Passwords, session tokens and NFC lease tickets are redacted in **every** log sink, so `-vv` output and the log file
-are both safe to paste into an issue.
+### The log
+
+`zcli-vsphere.log` lives in the platform's **state** directory — machine-local, disposable, and deliberately not
+beside the config, which people sync:
+
+| Platform | Path |
+| --- | --- |
+| Linux | `~/.local/state/zcli-vsphere/zcli-vsphere.log` |
+| macOS | `~/Library/Application Support/zcli-vsphere/zcli-vsphere.log` |
+| Windows | `%LOCALAPPDATA%\zcli-vsphere\zcli-vsphere.log` |
+
+It records at **DEBUG whatever the console flags say** — `-v`/`-vv` raise the *console* level and `-q` silences the
+console entirely, but neither touches the file. Someone who has already hit a problem does not have to reproduce it
+under `-v` to have something to send. It rotates at 10 MB and keeps 5.
+
+`--log-file PATH` writes an *additional* copy of one run to a path you choose; the always-on log keeps its own.
+
+Passwords, session tokens and NFC lease tickets are redacted in **every** log sink — at the sink, not the call site,
+because call sites forget — so `-vv` output and the log file are both safe to paste into an issue.
+
+The TUI has no sink of its own: <kbd>Ctrl+L</kbd> opens a pane over the same redacted stream, last 500 lines.
 
 ---
 

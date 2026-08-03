@@ -827,6 +827,30 @@ $ zcli-vsphere -e cloud find --type ds --fields name,capacity,free --json | jq .
   { "name": "NFS-01", "capacity": "1006.9 GB", "free": "824.0 GB" }
 ]</pre>"""),
 
+            ("auto-logs", "The log, for when it went wrong on somebody else's machine",
+             """Always on, always at <code>DEBUG</code>, whatever the console flags say —
+             <code>-v</code> and <code>-q</code> change what <em>you</em> see, not what is
+             recorded. Someone who has already hit a problem does not have to reproduce it
+             under <code>-v</code> to have something to send. It rotates at 10 MB and keeps
+             five.<br><br>
+             Passwords, session tokens and NFC lease tickets are redacted <em>at the sink</em>
+             rather than at the call site — call sites forget, a sink cannot — which is what
+             makes both the file and <code>-vv</code> output safe to paste into an issue. The
+             TUI has no sink of its own: <kbd>Ctrl+L</kbd> opens a pane over the same
+             redacted stream.""",
+             [],
+             """<pre class="term">$ zcli-vsphere config path
+  <span class="m">config  </span> ~/.config/zcli-vsphere/config.enc
+  <span class="m">key     </span> ~/.config/zcli-vsphere/key
+  <span class="m">cache   </span> ~/Library/Caches/zcli-vsphere/ova
+  <span class="m">index   </span> ~/.config/zcli-vsphere/index
+  <span class="m">log     </span> ~/Library/Application Support/zcli-vsphere/zcli-vsphere.log</pre>
+             <p class="aside">The log sits in the platform's <strong>state</strong> directory —
+             <code>~/.local/state</code> on Linux, <code>Application Support</code> on macOS,
+             <code>%LOCALAPPDATA%</code> on Windows — deliberately not beside the config, which
+             people sync. Which is exactly why the answer to <em>where is it</em> is a command
+             rather than a path.</p>"""),
+
             ("auto-exit", "Exit codes that mean something",
              """Not-found, ambiguous and refused are three different things, and a script
              should be able to branch on which. Nothing prints a traceback unless

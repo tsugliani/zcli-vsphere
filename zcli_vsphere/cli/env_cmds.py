@@ -9,7 +9,7 @@ from rich.padding import Padding
 from rich.table import Table
 from rich.text import Text
 
-from .. import config, probe, render, theme
+from .. import config, index, probe, render, theme
 from ..errors import UsageError
 
 app = typer.Typer(no_args_is_help=True)
@@ -328,12 +328,19 @@ def env_info(ctx: typer.Context, name: str = typer.Argument(None)) -> None:
 @config_app.command("path")
 def config_path_cmd() -> None:
     """Print where configuration lives."""
+    from .. import log as log_mod
+
     out = render.console()
     out.print()
     for label, path in (
         ("config", config.config_path()),
         ("key", config.key_path()),
         ("cache", config.cache_dir()),
+        ("index", index.directory()),
+        # The one path a bug report actually needs, and the one this command used to omit.
+        # It is also the only one whose location differs per platform, which is exactly why
+        # nobody can be expected to know it.
+        ("log", log_mod.log_path()),
     ):
         out.print(Padding(Text(f"{label:<8}", style="muted") + Text(str(path)), (0, 0, 0, 2)))
     out.print()

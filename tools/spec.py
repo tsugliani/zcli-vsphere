@@ -109,7 +109,8 @@ REFERENCE: list[tuple] = [
         """<div class="cmds"><table><tbody>
         <tr><td>-e · --env <span class="df">NAME</span></td><td>Which environment. <code>ZCLI_VSPHERE_ENV</code> overrides the saved default.</td></tr>
         <tr><td>--json</td><td>Machine values, never display text: <code>poweredOn</code>, not a glyph.</td></tr>
-        <tr><td>-v · -q</td><td>Console log level. A rotating file sink is always on.</td></tr>
+        <tr><td>-v · -q</td><td>Console log level only — the file sink records DEBUG either way.</td></tr>
+        <tr><td>--log-file <span class="df">PATH</span></td><td>An <em>additional</em> copy of this run. The always-on log keeps its own.</td></tr>
         <tr><td>-y · --yes</td><td>Skip confirmations. Never skips the linked-clone refusal.</td></tr>
         <tr><td>--insecure</td><td>Accept a self-signed certificate for this invocation.</td></tr>
         <tr><td>--dry-run</td><td>On sync and deploy: print the fully resolved plan and stop.</td></tr>

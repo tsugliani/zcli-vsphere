@@ -2731,6 +2731,30 @@ ISSUES = [
        "every scrollable ancestor including the document, so keeping the active tab visible "
        "dragged the whole page 32&nbsp;px sideways.",
    tag="reported"),
+
+ dict(n=185, area="Logging", title="<code>--log-file</code> moved the log it claimed to add to",
+   symptom="Asked where the log an operator should send in actually lives — and three "
+           "separate answers turned out to be wrong.",
+   cause="<code>target = log_file or (log_dir() / \"zcli-vsphere.log\")</code>. The flag's own "
+         "help text read <em>Extra log sink</em> while the code made it an <em>only</em> log "
+         "sink, so an operator told <em>run that again with <code>--log-file /tmp/x.log</code></em> "
+         "would silently stop writing to the place they had just been told to look. Separately, "
+         "the README documented <code>~/.local/state/…</code> and nothing else — right on Linux, "
+         "wrong on macOS and Windows, including on the machine this is developed on — and "
+         "<code>config path</code> printed the config, key and cache but not the log, which is "
+         "the one path a bug report needs.",
+   fix="<code>--log-file</code> adds a sink and the always-on one keeps writing; no rotation on "
+       "the explicit path, because naming a file means that file rather than that file and four "
+       "numbered friends. <code>log_path()</code> is now computed in one place, so the sink and "
+       "anything that reports the location cannot disagree. <code>config path</code> prints it, "
+       "and the index directory it was also missing. The README lists all three platforms and "
+       "leads with the command, since that answer is right everywhere.",
+   why="A log nobody can find is a log that does not exist, and a flag that does the opposite "
+       "of its help text is worse than one that does nothing. The path also moved into a "
+       "<code>ZCLI_VSPHERE_STATE_DIR</code> override, matching the config and cache ones — "
+       "without it, any test that configured logging appended to the operator's own rotating "
+       "log, which is how these tests would have been written wrong.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2874,7 +2898,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 482, "no network, no config, no vCenter", "the default run"),
+ ("unit", 489, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

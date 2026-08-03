@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 183 problems the build actually hit — including one where my own safety guard
+      records the 184 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 482 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 489 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 40, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (183)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (184)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3196,6 +3196,22 @@
           <dt>Why this way</dt><dd class="why">The losing two were deleted rather than kept behind a flag. A layout nobody renders is a stylesheet that rots, and this repository already made that call once when the flat list views were removed for being a second way to do one thing. What is worth keeping is the comparison, which is this entry. Two real bugs fell out of building them: <code>margin:0 auto</code> on a grid item makes it shrink-to-fit its max-content instead of filling the track, so on a phone <code>main</code> sized itself to the 66-character measure inside a 334&nbsp;px column; and <code>scrollIntoView</code> walks every scrollable ancestor including the document, so keeping the active tab visible dragged the whole page 32&nbsp;px sideways.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-185">
+        <header>
+          <span class="num">185</span>
+          <div>
+            <h3><code>--log-file</code> moved the log it claimed to add to</h3>
+            <p class="area">Logging &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked where the log an operator should send in actually lives — and three separate answers turned out to be wrong.</dd>
+          <dt>Cause</dt><dd><code>target = log_file or (log_dir() / "zcli-vsphere.log")</code>. The flag's own help text read <em>Extra log sink</em> while the code made it an <em>only</em> log sink, so an operator told <em>run that again with <code>--log-file /tmp/x.log</code></em> would silently stop writing to the place they had just been told to look. Separately, the README documented <code>~/.local/state/…</code> and nothing else — right on Linux, wrong on macOS and Windows, including on the machine this is developed on — and <code>config path</code> printed the config, key and cache but not the log, which is the one path a bug report needs.</dd>
+          <dt>Fix</dt><dd><code>--log-file</code> adds a sink and the always-on one keeps writing; no rotation on the explicit path, because naming a file means that file rather than that file and four numbered friends. <code>log_path()</code> is now computed in one place, so the sink and anything that reports the location cannot disagree. <code>config path</code> prints it, and the index directory it was also missing. The README lists all three platforms and leads with the command, since that answer is right everywhere.</dd>
+          <dt>Why this way</dt><dd class="why">A log nobody can find is a log that does not exist, and a flag that does the opposite of its help text is worse than one that does nothing. The path also moved into a <code>ZCLI_VSPHERE_STATE_DIR</code> override, matching the config and cache ones — without it, any test that configured logging appended to the operator's own rotating log, which is how these tests would have been written wrong.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -3207,7 +3223,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">482</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">489</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

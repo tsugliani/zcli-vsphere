@@ -287,6 +287,7 @@ section[id], .sub[id] { scroll-margin-top:104px; }
 <a href="#look-bars">Bars, and how wide they should be</a>
 <a href="#look-help">The keys, from inside</a></nav>
 <nav class="subs" data-subs="automate" hidden><a href="#auto-json">--json, everywhere</a>
+<a href="#auto-logs">The log, for when it went wrong on somebody else's machine</a>
 <a href="#auto-exit">Exit codes that mean something</a>
 <a href="#auto-playbooks">Two things worth stealing</a></nav>
 <nav class="subs" data-subs="install" hidden><a href="#install">Running it</a>
@@ -8529,7 +8530,26 @@ vm-9902
 $ zcli-vsphere -e cloud find --type ds --fields name,capacity,free --json | jq .
 [
   { "name": "NFS-01", "capacity": "1006.9 GB", "free": "824.0 GB" }
-]</pre></div></div><div class="sub" id="auto-exit"><div class="col"><h3>Exit codes that mean something</h3><p>Not-found, ambiguous and refused are three different things, and a script
+]</pre></div></div><div class="sub" id="auto-logs"><div class="col"><h3>The log, for when it went wrong on somebody else's machine</h3><p>Always on, always at <code>DEBUG</code>, whatever the console flags say —
+             <code>-v</code> and <code>-q</code> change what <em>you</em> see, not what is
+             recorded. Someone who has already hit a problem does not have to reproduce it
+             under <code>-v</code> to have something to send. It rotates at 10 MB and keeps
+             five.<br><br>
+             Passwords, session tokens and NFC lease tickets are redacted <em>at the sink</em>
+             rather than at the call site — call sites forget, a sink cannot — which is what
+             makes both the file and <code>-vv</code> output safe to paste into an issue. The
+             TUI has no sink of its own: <kbd>Ctrl+L</kbd> opens a pane over the same
+             redacted stream.</p><pre class="term">$ zcli-vsphere config path
+  <span class="m">config  </span> ~/.config/zcli-vsphere/config.enc
+  <span class="m">key     </span> ~/.config/zcli-vsphere/key
+  <span class="m">cache   </span> ~/Library/Caches/zcli-vsphere/ova
+  <span class="m">index   </span> ~/.config/zcli-vsphere/index
+  <span class="m">log     </span> ~/Library/Application Support/zcli-vsphere/zcli-vsphere.log</pre>
+             <p class="aside">The log sits in the platform's <strong>state</strong> directory —
+             <code>~/.local/state</code> on Linux, <code>Application Support</code> on macOS,
+             <code>%LOCALAPPDATA%</code> on Windows — deliberately not beside the config, which
+             people sync. Which is exactly why the answer to <em>where is it</em> is a command
+             rather than a path.</p></div></div><div class="sub" id="auto-exit"><div class="col"><h3>Exit codes that mean something</h3><p>Not-found, ambiguous and refused are three different things, and a script
              should be able to branch on which. Nothing prints a traceback unless
              <code>-v</code>; passwords, session tokens and NFC tickets are redacted at every
              log sink.</p><div class="cmds"><table><tbody>
@@ -8563,7 +8583,8 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
         unique in vSphere and a script should store the moref.</p><div class="cmds"><table><tbody>
         <tr><td>-e · --env <span class="df">NAME</span></td><td>Which environment. <code>ZCLI_VSPHERE_ENV</code> overrides the saved default.</td></tr>
         <tr><td>--json</td><td>Machine values, never display text: <code>poweredOn</code>, not a glyph.</td></tr>
-        <tr><td>-v · -q</td><td>Console log level. A rotating file sink is always on.</td></tr>
+        <tr><td>-v · -q</td><td>Console log level only — the file sink records DEBUG either way.</td></tr>
+        <tr><td>--log-file <span class="df">PATH</span></td><td>An <em>additional</em> copy of this run. The always-on log keeps its own.</td></tr>
         <tr><td>-y · --yes</td><td>Skip confirmations. Never skips the linked-clone refusal.</td></tr>
         <tr><td>--insecure</td><td>Accept a self-signed certificate for this invocation.</td></tr>
         <tr><td>--dry-run</td><td>On sync and deploy: print the fully resolved plan and stop.</td></tr>
@@ -8653,7 +8674,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
         an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.</p><div class="cmds"><table><tbody>
-        <tr><td>unit</td><td>482 tests, including 42 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
+        <tr><td>unit</td><td>489 tests, including 42 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
         <tr><td>live read-only</td><td>Inventory, batching bounds, descriptor parsing against real hardware.</td></tr>
         <tr><td>live mutating</td><td>Behind a second flag. Creates and destroys only its own prefixed objects.</td></tr>
         </tbody></table></div></div></section></main>
@@ -8663,7 +8684,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
   Every screenshot on this page is an SVG export of the real TUI, rendered against a
   fixture inventory shaped after a service-provider vCenter — nested folders, a datastore
   cluster, distributed switches, vApps holding their VMs. Every terminal example is copied
-  from a real run against a lab vCenter. 482 unit tests including 42 screen
+  from a real run against a lab vCenter. 489 unit tests including 42 screen
   snapshots, plus a live tier run against real hardware.
 </footer>
 </div>
