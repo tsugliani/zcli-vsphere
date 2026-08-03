@@ -2621,6 +2621,90 @@ ISSUES = [
        "only says that something is dangerous. Long ones still collapse to the word, because half a "
        "warning is worse than one that means <em>read this first</em>.",
    tag="layout"),
+
+ dict(n=179, area="Lifecycle", title="Ordering by build number offers a 9.0 vCenter a downgrade",
+   symptom="The first cut of the update check picked the highest build in the feed that was higher than "
+           "the running one. Against a 9.0 vCenter it confidently offered <em>vCenter Server 8.0 U3j</em>.",
+   cause="VMware build numbers rise monotonically per <em>product</em>, not per version line, and the two "
+         "lines are worked on at the same time. 8.0 U3j is build <code>25413364</code>; 9.0.2 is "
+         "<code>25148086</code>. The 8.0 patch is genuinely newer in time and genuinely lower in version, "
+         "so a build comparison ranks it first and calls a downgrade an update.",
+   fix="Candidates are filtered to the same <code>minorRelease</code> as the running version before "
+       "anything is compared, and the line is derived from the version rather than the build. Both feeds "
+       "already carry the field; nothing had to be inferred.",
+   why="This is the feature's entire value, not a detail of it: the request was <em>don't suggest 9 if "
+       "the vCenter is 8, and don't suggest 9.1 if 9.0 is used</em>. It also solved a problem I had not "
+       "thought about — the ARM builds carry lines of their own (<code>7.0ARM</code>, <code>8.0ARM</code>), "
+       "so an x86 host stopped being offered an ARM fling without the code needing to know ARM exists. "
+       "A test asserts the 9.0 case specifically, including that 8.0's newest build outranks 9.0's, so "
+       "the trap cannot be re-entered by someone simplifying the comparison.",
+   tag="correctness"),
+
+ dict(n=180, area="Lifecycle", title="Two feeds, one key, two different shapes underneath it",
+   symptom="The ESXi update check worked and the vCenter one silently found nothing — no error, no empty "
+           "feed warning, just an arrow that never appeared.",
+   cause="Both V2 feeds are <code>{\"data\": {\"&lt;product&gt;Releases\": …}}</code>, which reads as one "
+         "format. What sits under that key is not: ESXi is a flat build → release map, vCenter is split "
+         "by installer OS (<code>linux</code>, <code>windows</code>) and <em>then</em> by build. One "
+         "parser walked the vCenter branch names as if they were builds and produced nothing.",
+   fix="The shapes are unwrapped explicitly, per product, rather than guessed at. Windows vCenter ended "
+       "at 6.7 and everything from 7.0 on is the appliance, so <code>linux</code> is the branch that "
+       "matters — but both are read when the running OS is unknown, since a 6.5 estate on Windows is a "
+       "real thing and build numbers are unique across both.",
+   why="A parser that guesses between two shapes fails silently on the one it guessed wrong, which is "
+       "exactly what happened. The tests parse trimmed copies of the <em>real</em> feeds rather than "
+       "hand-written records, because the shape is the part that breaks and a fixture invented here "
+       "would have agreed with whatever the parser expected.",
+   tag="latent"),
+
+ dict(n=181, area="Lifecycle", title="A cache keyed by product answered for the previous config directory",
+   symptom="The host detail page showed an update row in one test and none in the next, with the same "
+           "host and the same feed.",
+   cause="The host list asks for the feed once per row per repaint, so it is memoised. Keying that memo "
+         "by product alone means the first read wins for the life of the process — and the unit suite "
+         "gives every test its own temporary config directory, so one test's feed answered for the next "
+         "test's empty one.",
+   fix="The memo is keyed by the file's mtime and size, so a rewritten feed is picked up and an unchanged "
+       "one is still not reparsed.",
+   why="The test suite found it, but the bug is not a test artefact: the same memo would have ignored a "
+       "<code>zcli-vsphere updates --refresh</code> run in another terminal for as long as the TUI stayed "
+       "open, which is the normal way to use the two together. Size as well as mtime, because a "
+       "filesystem with one-second timestamp granularity would otherwise serve a stale feed for a second.",
+   tag="caught-by-test"),
+
+ dict(n=182, area="Docs", title="Two screens could not be photographed without a vCenter",
+   symptom="The website needed a picture of the connection probe and of the sync confirmation. Neither "
+           "could be rendered: both were built inside a thread worker, from data that only exists once a "
+           "real transfer or a real login is under way.",
+   cause="The formatting lived in the worker beside the work. Nothing could produce those pixels without "
+         "a vCenter on the other end, which also meant nothing could test them.",
+   fix="<code>probe_step</code> and <code>confirm_spec</code> lifted to module level, taking their inputs "
+       "and returning what is drawn. The screens call them; a snapshot test calls them with a written-down "
+       "probe transcript and a plan built in the test.",
+   why="Exactly the reasoning that put <code>progress_line</code> at module level after the first sync "
+       "died on a field I had invented — the formatting was buried in a closure inside a thread and "
+       "nothing caught it. Wanting a screenshot is a weaker motive than wanting a test, but it points at "
+       "the same code for the same reason: anything that cannot be rendered without a vCenter cannot be "
+       "checked without one either.",
+   tag="design"),
+
+ dict(n=183, area="Docs", title="A page about vSphere scrolled sideways on a phone",
+   symptom="The website overflowed horizontally at 390&nbsp;px — every heading and paragraph 300&nbsp;px "
+           "wider than the viewport, with a scrollbar under the whole page.",
+   cause="Every wide block — the command tables, the terminal captures, the SVG frames — already had its "
+         "own <code>overflow-x: auto</code>. But a grid item's automatic minimum size is its content, so "
+         "the column itself grew to fit the widest thing inside it and the scrollers never had anything "
+         "to scroll. The rule was right; the track it lived in was not allowed to be narrower than its "
+         "contents.",
+   fix="<code>min-width: 0</code> on the grid children. This book had the same fault for the same reason "
+       "— its tests table and its wider captures — plus long inline <code>&lt;code&gt;</code> spans, "
+       "which are single unbreakable tokens by nature and needed <code>overflow-wrap: anywhere</code> "
+       "before they would fold.",
+   why="It had been in both pages since they were written and nothing caught it, because they are only "
+       "ever built and eyeballed on a desktop. Found by driving the built files in a headless browser at "
+       "three widths — which also checked the new search box for console errors, ranking and keyboard "
+       "behaviour, and is a far better test of a page than reading its source.",
+   tag="layout"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2737,8 +2821,29 @@ FEATURES = [
    "offered."),
   ("Discoverability", "Every footer names <kbd>^E</kbd> for environments and <kbd>^T</kbd> for templates, and "
    "<kbd>?</kbd> opens a help overlay grouped by task. A search result opens the object itself."),
+  ("Update check", "<kbd>6</kbd> lists this vCenter and every host with the newest build available "
+   "<em>on the release line each is already on</em> — 7.0 U3w for a 7.0 host, never 8.0, and never 9.1 "
+   "for a 9.0 vCenter. The same arrow appears in the host list's <code>VER</code> column and on the "
+   "host's own page. Information only: there is no <code>--apply</code>, because this tool does not "
+   "upgrade a vCenter and a screen that offered to would be lying. Data is the Virten community feeds, "
+   "read from a file beside the config — nothing is fetched until you press <kbd>r</kbd>, and no data "
+   "reads as <em>no release data</em> rather than as up to date."),
   ("Density", "Mostly a matter of switching Textual's defaults <em>off</em>: zeroed padding, one-cell "
    "scrollbars, restyled table cursor, disabled tree guides, custom one-line chrome."),
+ ]),
+ ("The two published pages", [
+  ("Built, never written", "Both the website and this book are generated from the repository: every "
+   "screenshot is an SVG export pulled out of the snapshot suite by test name, so a screen cannot be "
+   "shown here unless a test renders it, and the keymap on the website is generated from the "
+   "application's own bindings after a hand-written copy drifted three times."),
+  ("Search", "The website is one long page, so it carries a client-side search: <kbd>/</kbd> or "
+   "<kbd>Ctrl+K</kbd>, every part and subsection indexed <em>from the rendered DOM</em> rather than from "
+   "the source data — which is what lets it find the generated keymap, and what stops it from ever "
+   "listing something that is not on the page. Arrow keys and <kbd>Enter</kbd>, matches highlighted in "
+   "their sentence."),
+  ("Checked in a browser", "The built page is driven headless at three widths — console errors, the "
+   "search box's keyboard behaviour, result ranking and horizontal overflow. That is what found "
+   "issue&nbsp;183, which had been in the page since it was written."),
  ]),
 ]
 

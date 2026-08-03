@@ -73,6 +73,19 @@ def keymap_html() -> str:
     return "\n        ".join(out)
 
 
+def _counts() -> tuple[int, int]:
+    """(unit tests, screen snapshots).
+
+    From the same table the build book quotes and a test checks, rather than from a number
+    typed into a template — this row said "233 tests, including 25 snapshots" for long
+    enough that both halves were wrong, on a page arguing that everything here is tested.
+    """
+    from book_data import TESTS
+
+    unit = next((count for name, count, *_ in TESTS if name == "unit"), 0)
+    return unit, len(list(SNAPS.glob("*.svg")))
+
+
 REFERENCE: list[tuple] = [
     (
         "install", "Running it", "Five ways in, one codebase",
@@ -160,13 +173,271 @@ REFERENCE: list[tuple] = [
         an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.""",
-        """<div class="cmds"><table><tbody>
-        <tr><td>unit</td><td>233 tests, including 25 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
+        f"""<div class="cmds"><table><tbody>
+        <tr><td>unit</td><td>{_counts()[0]} tests, including {_counts()[1]} SVG screen snapshots. No network, no config, no vCenter.</td></tr>
         <tr><td>live read-only</td><td>Inventory, batching bounds, descriptor parsing against real hardware.</td></tr>
         <tr><td>live mutating</td><td>Behind a second flag. Creates and destroys only its own prefixed objects.</td></tr>
         </tbody></table></div>""",
     ),
 ]
+
+# Kept out of PAGE because PAGE goes through `str.format`, where every brace in a
+# stylesheet or a script has to be doubled — which is how the last hand-doubled block
+# ended up with a `}}` that silently swallowed the rule after it.
+SEARCH_CSS = """
+.searchbar {
+  position:sticky; top:0; z-index:40; background:var(--paper);
+  border-bottom:1px solid transparent; transition:border-color .15s;
+}
+.searchbar.stuck { border-bottom-color:var(--line); }
+.searchbar .inner { max-width:1180px; margin:0 auto; padding:10px 28px;
+                    display:flex; justify-content:flex-end; }
+.searchwrap { position:relative; width:100%; max-width:340px; }
+#q {
+  width:100%; font:inherit; font-size:.88rem; color:var(--ink);
+  background:var(--surface); border:1px solid var(--line); border-radius:8px;
+  padding:7px 11px; outline:none; -webkit-appearance:none; appearance:none;
+}
+#q::placeholder { color:var(--muted); }
+#q:focus { border-color:var(--accent); }
+.results {
+  position:absolute; top:calc(100% + 6px); right:0; width:min(560px,calc(100vw - 56px));
+  background:var(--surface); border:1px solid var(--line); border-radius:10px;
+  box-shadow:0 12px 32px rgba(0,0,0,.18); overflow:hidden auto; max-height:min(62vh,520px);
+}
+.results a {
+  display:block; padding:9px 14px; text-decoration:none; color:var(--ink);
+  border-top:1px solid var(--line);
+}
+.results a:first-child { border-top:0; }
+.results a.on, .results a:hover { background:var(--code); }
+.results .crumb { font-size:.66rem; letter-spacing:.11em; text-transform:uppercase;
+                  color:var(--accent); font-weight:660; }
+.results .rt { font-size:.94rem; font-weight:600; margin:1px 0 2px; }
+.results .snip { font-size:.82rem; color:var(--muted); line-height:1.45; }
+.results mark { background:transparent; color:var(--amber); font-weight:640; }
+.results .none { padding:12px 14px; font-size:.86rem; color:var(--muted); }
+/* The sticky bar would otherwise sit on top of whatever a result jumps to. */
+section[id], .sub[id] { scroll-margin-top:64px; }
+.up { color:#61BC8D; font-weight:700; }
+"""
+
+SEARCH_HTML = """
+<div class="searchbar" id="searchbar">
+  <div class="inner">
+    <div class="searchwrap">
+      <input id="q" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Search this page — press /" aria-label="Search this page"
+             aria-controls="results" aria-expanded="false">
+      <div class="results" id="results" role="listbox" hidden></div>
+    </div>
+  </div>
+</div>
+"""
+
+# Indexed from the rendered page rather than from SECTIONS, so the search cannot fall out
+# of step with what is actually on screen — including the keymap, which is generated from
+# the application's own bindings and exists nowhere in this file.
+SEARCH_JS = """
+(function () {
+  var input = document.getElementById('q');
+  var panel = document.getElementById('results');
+  var bar = document.getElementById('searchbar');
+  var entries = [];
+  var hits = [];
+  var cursor = -1;
+
+  function clean(node) {
+    return (node ? node.textContent : '').replace(/\\s+/g, ' ').trim();
+  }
+
+  // The heading is scored as the title and must not also be the first words of the body:
+  // `textContent` runs them together, so every snippet began "Tasks, pushedThe task pane
+  // does not poll…". Taken off a clone, because the page itself is not ours to edit.
+  function body(node) {
+    var copy = node.cloneNode(true);
+    copy.querySelectorAll('h2, h3').forEach(function (heading) { heading.remove(); });
+    return clean(copy);
+  }
+
+  // A part and its subsections are separate entries: landing on the chapter heading when
+  // the match was four screens down inside it is the failure mode of a page this long.
+  document.querySelectorAll('section[id]').forEach(function (section) {
+    var subs = section.querySelectorAll('.sub[id]');
+    var own = '';
+    section.querySelectorAll(':scope > .col').forEach(function (col) { own += ' ' + body(col); });
+    var crumb = clean(section.querySelector('.eyebrow'));
+    entries.push({
+      id: section.id,
+      crumb: crumb || 'Reference',
+      title: clean(section.querySelector('h2')) || section.id,
+      text: own
+    });
+    subs.forEach(function (sub) {
+      entries.push({
+        id: sub.id,
+        crumb: crumb,
+        title: clean(sub.querySelector('h3')) || sub.id,
+        text: body(sub)
+      });
+    });
+  });
+
+  function occurrences(haystack, needle) {
+    var count = 0;
+    var at = haystack.indexOf(needle);
+    while (at >= 0 && count < 20) {
+      count++;
+      at = haystack.indexOf(needle, at + needle.length);
+    }
+    return count;
+  }
+
+  // How often a word appears matters, and so does whether it appears as a word. Counting
+  // a hit once meant every body match tied at one point and the order fell back to
+  // document order, so searching "template" led with the explorer rather than with the
+  // template catalogue — and "ambiguous" led with a section that says "unambiguous" once.
+  function score(entry, words, query) {
+    var title = entry.title.toLowerCase();
+    var text = entry.text.toLowerCase();
+    var total = 0;
+    for (var i = 0; i < words.length; i++) {
+      var word = words[i];
+      var inTitle = title.indexOf(word) >= 0;
+      var found = occurrences(text, word);
+      if (!inTitle && !found) return 0;       // every word has to appear somewhere
+      if (inTitle) total += 12;
+      total += Math.min(found, 6);
+      if (new RegExp('\\\\b' + word.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '\\\\b').test(text)) {
+        total += 3;                            // a whole word, not the tail of another
+      }
+    }
+    if (title.indexOf(query) >= 0) total += 20;
+    if (title.indexOf(query) === 0) total += 10;
+    return total;
+  }
+
+  function snippet(entry, word) {
+    var text = entry.text;
+    var at = text.toLowerCase().indexOf(word);
+    if (at < 0) return text.slice(0, 130) + (text.length > 130 ? '…' : '');
+    var from = Math.max(0, at - 55);
+    var to = Math.min(text.length, at + word.length + 85);
+    return (from ? '…' : '') + text.slice(from, to) + (to < text.length ? '…' : '');
+  }
+
+  // Built with textContent rather than innerHTML: the snippet is page text, and the one
+  // place it is marked up is a <mark> this code creates itself.
+  function highlighted(text, word) {
+    var wrap = document.createElement('div');
+    wrap.className = 'snip';
+    var rest = text;
+    var guard = 0;
+    while (word && guard++ < 12) {
+      var at = rest.toLowerCase().indexOf(word);
+      if (at < 0) break;
+      wrap.appendChild(document.createTextNode(rest.slice(0, at)));
+      var mark = document.createElement('mark');
+      mark.textContent = rest.slice(at, at + word.length);
+      wrap.appendChild(mark);
+      rest = rest.slice(at + word.length);
+    }
+    wrap.appendChild(document.createTextNode(rest));
+    return wrap;
+  }
+
+  function draw() {
+    panel.textContent = '';
+    if (!hits.length) {
+      var none = document.createElement('div');
+      none.className = 'none';
+      none.textContent = 'nothing on this page matches';
+      panel.appendChild(none);
+      return;
+    }
+    hits.forEach(function (hit, index) {
+      var link = document.createElement('a');
+      link.href = '#' + hit.entry.id;
+      link.setAttribute('role', 'option');
+      if (index === cursor) link.className = 'on';
+      var crumb = document.createElement('div');
+      crumb.className = 'crumb';
+      crumb.textContent = hit.entry.crumb;
+      var title = document.createElement('div');
+      title.className = 'rt';
+      title.textContent = hit.entry.title;
+      link.appendChild(crumb);
+      link.appendChild(title);
+      link.appendChild(highlighted(snippet(hit.entry, hit.word), hit.word));
+      link.addEventListener('click', function () { close(); });
+      panel.appendChild(link);
+    });
+  }
+
+  function open() { panel.hidden = false; input.setAttribute('aria-expanded', 'true'); }
+  function close() { panel.hidden = true; input.setAttribute('aria-expanded', 'false'); }
+
+  function run() {
+    var query = input.value.trim().toLowerCase();
+    if (query.length < 2) { close(); hits = []; return; }
+    var words = query.split(/\\s+/);
+    hits = [];
+    entries.forEach(function (entry) {
+      var points = score(entry, words, query);
+      if (points) hits.push({ entry: entry, points: points, word: words[0] });
+    });
+    hits.sort(function (a, b) { return b.points - a.points; });
+    hits = hits.slice(0, 8);
+    cursor = hits.length ? 0 : -1;
+    draw();
+    open();
+  }
+
+  function move(by) {
+    if (panel.hidden || !hits.length) return;
+    cursor = (cursor + by + hits.length) % hits.length;
+    draw();
+    var on = panel.querySelector('a.on');
+    if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+
+  input.addEventListener('input', run);
+  input.addEventListener('focus', function () { if (hits.length) open(); });
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'ArrowDown') { event.preventDefault(); move(1); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); move(-1); }
+    else if (event.key === 'Enter') {
+      if (cursor >= 0 && hits[cursor]) {
+        event.preventDefault();
+        location.hash = hits[cursor].entry.id;
+        close();
+        input.blur();
+      }
+    } else if (event.key === 'Escape') {
+      if (panel.hidden) { input.value = ''; input.blur(); } else { close(); }
+    }
+  });
+
+  document.addEventListener('click', function (event) {
+    if (!event.target.closest('.searchwrap')) close();
+  });
+
+  // `/` is what every reader of a long technical page already tries, and Ctrl+K is what
+  // the application itself binds — so the page answers to both.
+  document.addEventListener('keydown', function (event) {
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (event.key === '/' && !typing) { event.preventDefault(); input.focus(); input.select(); }
+    if ((event.ctrlKey || event.metaKey) && event.key === 'k') {
+      event.preventDefault(); input.focus(); input.select();
+    }
+  });
+
+  addEventListener('scroll', function () {
+    bar.classList.toggle('stuck', scrollY > 8);
+  }, { passive: true });
+})();
+"""
+
 
 PAGE = """<style>
 {font}
@@ -196,6 +467,11 @@ body {{
 }}
 .wrap {{ max-width:1180px; margin:0 auto; padding:0 28px 96px; }}
 .layout {{ display:grid; grid-template-columns:1fr; gap:0; }}
+/* A grid item's automatic minimum size is its *content*, so one wide table or terminal
+   capture pushed the whole column past the viewport and the page scrolled sideways on a
+   phone — despite every one of those blocks already having its own overflow-x. The
+   scroller only works once the track is allowed to be narrower than what is inside it. */
+.layout > main, .layout > nav, .sub, .col, .shots, .frame {{ min-width:0; }}
 @media (min-width:1080px) {{
   .layout {{ grid-template-columns:190px 1fr; gap:56px; align-items:start; }}
   nav.rail {{ position:sticky; top:32px; }}
@@ -295,7 +571,10 @@ section p strong, section p em {{ color:var(--ink); }}
 .df {{ color:var(--muted); }}
 footer {{ margin-top:96px; padding-top:28px; border-top:1px solid var(--line);
           color:var(--muted); font-size:.9rem; }}
+{search_css}
 </style>
+
+{search_html}
 
 <div class="wrap">
 <header>
@@ -321,6 +600,8 @@ footer {{ margin-top:96px; padding-top:28px; border-top:1px solid var(--line);
   snapshots, plus a live tier run against real hardware.
 </footer>
 </div>
+
+<script>{search_js}</script>
 """
 
 
@@ -369,14 +650,11 @@ def build() -> None:
     rail_parts.append(links([(r[0], r[1]) for r in REFERENCE]))
     rail = "\n".join(rail_parts)
 
-    # The counts come from the same table the build book quotes and a test checks, rather
-    # than from a number typed into a template two hundred tests ago.
-    from book_data import TESTS
-
-    unit = next((count for name, count, *_ in TESTS if name == "unit"), 0)
-    snaps = len(list(SNAPS.glob("*.svg")))
+    unit, snaps = _counts()
     OUT.write_text(PAGE.format(font=font_face(), capabilities=caps, rail=rail,
-                               sections="\n".join(blocks), tests=unit, snaps=snaps))
+                               sections="\n".join(blocks), tests=unit, snaps=snaps,
+                               search_css=SEARCH_CSS, search_html=SEARCH_HTML,
+                               search_js=SEARCH_JS))
     print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB)")
 
 

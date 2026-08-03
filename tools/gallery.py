@@ -32,6 +32,21 @@ SCREENS = [
      "displaying an unchecked box as checked — issue 24. <kbd>Enter</kbd> "
      "tests <em>then</em> saves — there is no way to store an environment that has never "
      "connected. A successful first-run save connects you straight through."),
+    ("test_env_add_form_filled", "Environment form · answered",
+     "The same form with a value in every field. Worth its own frame because the empty one only shows "
+     "what is asked for: this shows what an answer looks like, including that the password is masked "
+     "<em>as you type it</em> — the question anyone typing a vCenter administrator password into a "
+     "terminal actually has. The name is what you will type after <code>-e</code> for the rest of the "
+     "environment's life, which is the argument for <code>cloud</code> over <code>vcsa-prd-fra1</code>."),
+    ("test_env_probe", "Connection probe · Enter or t",
+     "What <em>test</em> actually tests, streamed a stage at a time rather than reported at the end. "
+     "<em>Could not connect</em> is useless; knowing that TCP and TLS were fine and the login was refused "
+     "is the difference between a fix and a guess. The last two stages are not connectivity at all: "
+     "<code>scope</code> counts what this account can see, so a restricted service account announces "
+     "itself before you wonder why the inventory looks short, and <code>privs</code> checks the four "
+     "privileges the import path needs — because discovering you cannot import an OVA <em>after</em> "
+     "uploading a gigabyte of it is the failure this whole tool exists to avoid. A failed stage stops "
+     "the probe and nothing is saved."),
     ("test_env_manager", "Environment manager · Ctrl+E",
      "Full CRUD: <kbd>a</kbd> add, <kbd>e</kbd> edit, <kbd>t</kbd> test, <kbd>d</kbd> delete, "
      "<kbd>s</kbd> set default, <kbd>Enter</kbd> connect. Columns are sized to their content, and two "
@@ -154,6 +169,54 @@ SCREENS = [
      "ships with. Real <code>zbox-13.6</code> keys, read from the live URL."),
     ("test_template_manager_empty", "Template manager · empty",
      "First-run state. Says what to press rather than showing an empty box."),
+    ("test_template_add_form", "Cataloguing an OVA · a",
+     "A name and a URL. The name is fixed once set — it is both the key the catalog stores the entry "
+     "under and the name the template takes on every vCenter, so renaming here would silently orphan a "
+     "synced copy. Saving reads the descriptor immediately: a ranged GET of about 2 MB off the front of "
+     "the archive, not the gigabyte behind it, which is where the property list, the networks and the "
+     "disk sizes come from."),
+    ("test_template_property_sheet", "OVF properties · p",
+     "Every configurable property on one screen. One property per keystroke-and-dialog was the first "
+     "design and it was miserable — eight properties meant eight round trips through a picker — and they "
+     "are answered together in practice anyway: hostname, address, gateway and DNS are one decision. "
+     "An empty field visibly means <em>ask at deploy</em>, because the OVA's own default is the "
+     "placeholder. Secrets are masked here as well as on the sheet: the one page you open to type a root "
+     "password is the one page that must not print it back."),
+    ("test_template_catalog_pair", "Template catalog · two versions",
+     "Two versions of the same appliance is the ordinary case and the one the <code>DEFAULTS</code> "
+     "column exists for: <code>6/8</code> against <code>0/8</code> says which of the two can be deployed "
+     "without answering eight questions first. <code>ON ENV</code> is asked live against the connected "
+     "vCenter, so switching environment changes that column and nothing else — the catalog is a local "
+     "file and knows nothing about where its templates have been pushed."),
+    ("test_sync_confirm", "Sync · the last screen before a gigabyte moves",
+     "Planning resolves everything first — folder, datastore, network, transfer method — and then states "
+     "it, because the next thing that happens is a long transfer. <code>sync</code> only ever creates; "
+     "replacing an existing template needs <kbd>F</kbd>, so a mistyped key costs nothing rather than a "
+     "destroyed template and a gigabyte."),
+    ("test_sync_in_progress", "Sync · in flight",
+     "The bar draws on the row it belongs to rather than in a status line, because several transfers can "
+     "run at once and one line can only ever describe one of them. The worker belongs to the app, not to "
+     "this screen: a worker owned by a screen is cancelled when the screen unmounts, and cancelling "
+     "mid-lease leaves a half-imported VM and a stranded <code>HttpNfcLease</code> — so leaving the "
+     "Template Manager, which is entirely reasonable during a two-minute upload, does not stop it."),
+    ("test_update_pane", "Updates · 6",
+     "The third whole-vCenter report, beside alarms and tasks: alarms say what is wrong now, tasks what "
+     "is happening now, this says what has been published since the estate was last patched. A build is "
+     "only ever compared with builds carrying the same <code>minorRelease</code>, so the host still on "
+     "7.0 is offered 7.0 U3w and never 8.0 — though 8.0 and 9.0 are both in the same feed. There is no "
+     "actions pane here on purpose: this tool does not upgrade a vCenter, and a screen that offered to "
+     "would be lying about what it can do."),
+    ("test_update_pane_with_no_release_data", "Updates · nothing fetched yet",
+     "The state worth being careful about. <em>No newer build</em> and <em>we have never looked</em> are "
+     "not the same claim, and a column that drew nothing for both would report an unpatched estate as "
+     "current. Nothing is fetched behind your back — the feed is read from a file beside the config, "
+     "<kbd>r</kbd> is what goes to the network, and the age of what is on disk is printed beside what it "
+     "claims. The same rule the cross-environment index follows."),
+    ("test_host_list_marks_what_is_behind", "Host list · the arrow, where you already look",
+     "The <code>VER</code> column answers the question without going anywhere. Display text only: "
+     "<code>--json</code> still carries the bare version, because a script branching on an ESXi version "
+     "must not have to know what an arrow means. The column descriptor already has a <code>raw</code> "
+     "hook for exactly this, which is why it cost one line rather than a second code path."),
 ]
 
 
@@ -425,6 +488,15 @@ TEMPLATE = """<title>zcli-vsphere — build book</title>
           padding:0.85rem 1rem; }
   .feat h4 { font-family:var(--mono); font-size:0.86rem; font-weight:600; margin:0 0 0.35rem; }
   .feat p { margin:0; font-size:0.93rem; color:var(--ink-2); }
+
+  /* A grid or flex item's automatic minimum size is its content, so the tests table and
+     the wider terminal captures pushed their whole column past the viewport and the page
+     scrolled sideways on a phone — even though each of those blocks already had its own
+     overflow-x. The scroller only works once the track may be narrower than its contents. */
+  main, section, .issue, .issue dd, .feats, .feat, .guards, .shot, .tbl { min-width:0; }
+  /* Inline code is one long token by nature — a property path, a full command — and a
+     token cannot wrap unless it is told it may. */
+  code { overflow-wrap:anywhere; }
 
   /* ── tests ───────────────────────────────────────────────────────── */
   .tbl { overflow-x:auto; margin-bottom:2rem; }

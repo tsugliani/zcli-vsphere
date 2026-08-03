@@ -27,9 +27,15 @@ CAPABILITIES = [
               "and a members table with CPU and memory per VM."),
     ("Console", "Send keystrokes over <code>PutUsbScanCodes</code>, take a screenshot, or "
                 "hand the terminal to <code>ssh</code> and take it back."),
+    ("Lifecycle check", "Newer builds for the vCenter and every host, matched to the "
+                        "release line each is already on — never a major version it would "
+                        "be a migration to reach. Information only, nothing is changed."),
     ("Scripting", "<code>--json</code> on everything, exit codes that distinguish "
                   "not-found from ambiguous from refused, and a field picker that turns "
                   "<code>find</code> into a query tool."),
+    ("Finding", "One palette over every object type, matching on names, IP and MAC "
+                "addresses and guest hostnames — and, from a cached index, across every "
+                "vCenter you have registered rather than only the one you are on."),
 ]
 
 
@@ -49,13 +55,62 @@ SECTIONS: list[tuple] = [
              connect, without leaving the app. The probe streams its steps — resolve,
              TCP, TLS, login, API version — so a failure names the stage it failed at
              rather than reporting <em>could not connect</em>.""",
-             ["env_manager", "env_add_form"],
+             ["env_manager"],
              """<div class="cmds"><table><tbody>
              <tr><td>env add <span class="df">NAME --host H --user U</span></td><td>Prompts for anything omitted, tests, then saves.</td></tr>
              <tr><td>env list · info · test <span class="df">[--all]</span></td><td>Round-trip the credentials; report API version and latency.</td></tr>
              <tr><td>env use <span class="df">NAME</span></td><td>Set the default. <code>-e</code> overrides per command.</td></tr>
              <tr><td>env rm <span class="df">NAME</span></td><td>Forget it. The index for it goes too.</td></tr>
              </tbody></table></div>"""),
+
+            ("connect-add", "Adding one, start to finish",
+             """Six fields and a toggle. <strong>Name</strong> is what you will type after
+             <code>-e</code> for the rest of the environment's life, so it wants to be short:
+             <code>cloud</code>, not <code>vcsa-prod-fra1</code>. <strong>Host</strong> is the
+             FQDN or the address — no scheme, no path. <strong>User</strong> is whatever your
+             vCenter calls it, SSO or domain. The password is masked as you type it and never
+             reaches shell history, a dotfile or the log; it goes straight into the encrypted
+             store. <strong>Port</strong> is 443 unless somebody moved it, and
+             <strong>sync method</strong> can stay on <code>auto</code> until a transfer
+             gives you a reason to pin it.<br><br>
+             <kbd>Tab</kbd> moves, <kbd>Enter</kbd> tests and saves — in that order, and there
+             is no way round it. An environment that has never connected is never written.""",
+             ["env_add_form", "env_add_form_filled"],
+             """<div class="cmds"><table><tbody>
+             <tr><td>Tab · Shift+Tab</td><td>Next / previous field.</td></tr>
+             <tr><td>Space</td><td>Flip a toggle — TLS verification, and whether this becomes the default.</td></tr>
+             <tr><td>Enter</td><td>Test, then save if the test passed.</td></tr>
+             <tr><td>Esc</td><td>Cancel. Nothing is written.</td></tr>
+             </tbody></table></div>
+             <p class="aside">The same thing on the CLI, which prompts for whatever you leave
+             out: <code>zcli-vsphere env add cloud --host vcsa.cloud.zpod.io --user
+             administrator@cloud.zpod.io</code>.</p>"""),
+
+            ("connect-probe", "What the test actually tests",
+             """<kbd>Enter</kbd> on the form — or <kbd>t</kbd> on a row you already have —
+             runs the probe, and every stage reports as it completes rather than at the end.
+             That is the whole point: <em>could not connect</em> is useless, and knowing that
+             TCP and TLS were fine and the login was refused is the difference between a fix
+             and a guess.<br><br>
+             The last two steps are not connectivity. <strong>scope</strong> counts what this
+             account can actually see, which is how a read-only service account with a
+             restricted role announces itself before you wonder why the inventory looks
+             short. <strong>privs</strong> checks the four privileges the import and clone
+             paths need — because discovering you cannot import an OVA <em>after</em>
+             uploading a gigabyte of it is precisely the failure this tool exists to
+             prevent.""",
+             ["env_probe"],
+             """<div class="cmds"><table><tbody>
+             <tr><td>tcp</td><td>The socket opened, and how long it took.</td></tr>
+             <tr><td>tls</td><td>Certificate verified, with the CN — or a warning that verification is off for this environment.</td></tr>
+             <tr><td>login</td><td>Credentials accepted and a session acquired.</td></tr>
+             <tr><td>api</td><td>What answered, and its build.</td></tr>
+             <tr><td>scope</td><td>Datacenters, clusters, hosts and VMs this account can see.</td></tr>
+             <tr><td>privs</td><td>Provisioning privileges — a warning naming each missing one, not a failure.</td></tr>
+             </tbody></table></div>
+             <p class="aside">A failed stage stops the probe and the environment is
+             <em>not</em> saved. The line says which stage, and the note under it carries
+             what the server said.</p>"""),
 
             ("connect-first", "First run",
              """With nothing configured the app opens on the manager rather than an error
@@ -570,14 +625,63 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
             ("deploy-catalog", "The catalogue",
              """Your defaults against the OVA's own, side by side. The properties are read
              from the descriptor with the standard library — no SDK — and a property with no
-             default is <em>ask at deploy</em> until the catalogue answers it.""",
-             ["template_manager", "template_manager_empty"],
+             default is <em>ask at deploy</em> until the catalogue answers it.<br><br>
+             Two versions of the same appliance is the ordinary case, and the
+             <strong>DEFAULTS</strong> column is why this screen exists:
+             <code>6/8</code> against <code>0/8</code> says which of the two you can deploy
+             without being asked eight questions. <strong>ON ENV</strong> is the other half —
+             whether that template exists on the vCenter you are currently pointed at, asked
+             live, so switching environment changes the column and nothing else.""",
+             ["template_catalog_pair", "template_manager_empty"],
              """<div class="cmds"><table><tbody>
              <tr><td>template add <span class="df">NAME --url URL</span></td><td>Catalogue it and read the descriptor.</td></tr>
              <tr><td>template set <span class="df">NAME k=v</span></td><td>Your default for an OVF property. Short keys accepted when unambiguous.</td></tr>
              <tr><td>template inspect <span class="df">URL</span></td><td>Properties, networks, disks and deployment options, without cataloguing it.</td></tr>
              <tr><td>template status</td><td>Which templates exist on this vCenter, and which have drifted.</td></tr>
              </tbody></table></div>"""),
+
+            ("deploy-add", "Cataloguing an OVA, start to finish",
+             """<kbd>a</kbd>. A <strong>name</strong> — which is both the key the catalogue
+             stores it under and the name it will take on every vCenter, so it is fixed once
+             set — and a <strong>URL</strong>, which can be <code>https://</code> or
+             <code>file://</code>.<br><br>
+             Saving reads the descriptor immediately: a ranged GET of roughly 2 MB off the
+             front of the archive, not the gigabyte behind it. That is where the property
+             list, the networks, the disk sizes and the deployment options come from, and it
+             is why the next screen can show you the OVA's own defaults rather than an empty
+             form. Then it goes straight to the property sheet, because cataloguing an
+             appliance and answering its questions are one job.""",
+             ["template_add_form", "template_property_sheet"],
+             """<div class="cmds"><table><tbody>
+             <tr><td>a</td><td>Add — name, URL, description.</td></tr>
+             <tr><td>p</td><td>The property sheet. Empty means <em>ask at deploy</em>; the OVA's own default is the placeholder.</td></tr>
+             <tr><td>e · d</td><td>Edit the URL · forget the entry.</td></tr>
+             <tr><td>u</td><td>Re-read the descriptor, after the OVA behind the URL was rebuilt.</td></tr>
+             </tbody></table></div>
+             <p class="aside">Secrets are masked on both screens, not just on the sheet: the
+             one page you open to type a root password is the one page that must not print
+             it back at you.</p>"""),
+
+            ("deploy-sync", "Pushing it to a vCenter",
+             """<kbd>Space</kbd> selects, <kbd>s</kbd> syncs. Planning happens first and
+             resolves everything — folder, datastore, network, transfer method — then the
+             confirmation states what is about to happen, because the next thing that occurs
+             is a gigabyte crossing a network. <code>sync</code> only ever creates;
+             replacing a template that already exists needs <kbd>F</kbd>, so a mistyped key
+             costs nothing rather than a destroyed template.<br><br>
+             The transfer then draws on the row it belongs to, not in a status line —
+             several can run at once, and a single line can only ever describe one of them.
+             It runs on an app-level worker, so leaving the screen, or the manager
+             altogether, does not cancel it: a cancelled import mid-lease is a half-created
+             VM and a stranded <code>HttpNfcLease</code>.""",
+             ["sync_confirm", "sync_in_progress"],
+             """<div class="cmds"><table><tbody>
+             <tr><td>space · ^A</td><td>Select one · select all.</td></tr>
+             <tr><td>s · F</td><td>Sync to the connected environment · force-sync, replacing what is there.</td></tr>
+             <tr><td>template sync <span class="df">NAME... -e ENV</span></td><td>The same thing, scriptable. <code>--dry-run</code> prints the resolved plan and stops.</td></tr>
+             </tbody></table></div>
+             <p class="aside">A stalled source falls back from streaming to a cached download
+             rather than failing, and the method it ended up using is on the row.</p>"""),
 
             ("deploy-placement", "Placement, as a question rather than a refusal",
              """Where a plan needs a decision the tool asks for it. Compute is chosen from a
@@ -605,6 +709,66 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              <p class="aside">Transfers run in the background with a bar on their own row —
              several at once, and leaving the screen does not cancel them. A stalled source
              falls back from streaming to a cached download rather than failing.</p>"""),
+        ],
+    ),
+
+    (
+        "lifecycle", "Staying current", "Newer builds — on each thing's own release line",
+        """<p>Purely informational. There is no <code>--apply</code> and there will not be
+        one: this tool does not upgrade a vCenter or remediate a host, and a screen that
+        offered to would be lying about what it can do.</p>""",
+        [
+            ("lifecycle-rule", "What it refuses to say",
+             """A 7.0 host does not want to hear that ESXi 9.0 exists — that is a migration
+             project, not an update — and a 9.0 vCenter does not want to hear about 9.1. So a
+             build is only ever compared with builds carrying the same
+             <code>minorRelease</code>: the release line the running version is already
+             on.<br><br>
+             Build numbers alone cannot decide this, and the trap is easy to fall into.
+             vCenter 8.0 U3j is build <code>25413364</code>; 9.0.2 is <code>25148086</code>.
+             Order by build and a 9.0 vCenter gets offered an 8.0 <em>downgrade</em>, labelled
+             as an update. Matching the line exactly also keeps the ARM builds — which carry
+             lines of their own, <code>8.0ARM</code> — out of an x86 answer, without the code
+             needing to know that ARM exists.""",
+             ["update_pane"],
+             """<p class="aside">The fixture estate below is deliberately uneven: two hosts
+             behind on 8.0, one already on the newest 8.0 build there is, and one still on
+             7.0 — offered 7.0 U3w, never 8.0, though 8.0 and 9.0 are both in the same
+             feed.</p>"""),
+
+            ("lifecycle-arrow", "The arrow, where you already look",
+             """The <span class="up">↑</span> sits in the <code>VER</code> column of the host
+             list and on the host's own page, so it is answered without going anywhere.
+             It is display text only — <code>--json</code> still carries the bare version,
+             because a script branching on an ESXi version must not have to know what an
+             arrow means.""",
+             ["host_list_marks_what_is_behind"],
+             """<div class="cmds"><table><tbody>
+             <tr><td>6</td><td>The Updates pane — this vCenter and every host, with what is available on each line.</td></tr>
+             <tr><td>r</td><td>Fetch the release data. The only thing here that goes to the network.</td></tr>
+             <tr><td>updates <span class="df">--behind</span></td><td>Same answer on the CLI. <code>--refresh</code> fetches first, <code>--json</code> for a script.</td></tr>
+             </tbody></table></div>"""),
+
+            ("lifecycle-data", "Where the numbers come from",
+             """The two Virten community release feeds, which are the only machine-readable
+             list of VMware build numbers there is. They are read from a file beside the
+             config — <strong>nothing is fetched behind your back</strong>, the same rule the
+             cross-environment index follows — and the age of what is on disk is printed
+             beside what it claims.<br><br>
+             The state worth being careful about is the third one. <em>No newer build</em>
+             and <em>we have never fetched the feed</em> are not the same claim, and a column
+             that drew nothing for both would silently report an unpatched estate as current.
+             So it says <em>no release data</em>, on every row, until you fetch some.""",
+             ["update_pane_with_no_release_data"],
+             """<pre class="term">$ zcli-vsphere -e cloud updates --refresh
+  vcsa.cloud.zpod.io    vCenter  8.0.3  24022515   <span class="g">↑ vCenter Server 8.0 U3j</span>  <span class="m">build 25413364   (10 behind)</span>
+  esxi11.cloud.zpod.io  ESXi     8.0.3  24022515   <span class="g">↑ ESXi 8.0 Update 3j</span>  <span class="m">build 25429389   (21 behind)</span>
+  esxi12.cloud.zpod.io  ESXi     8.0.3  25429389   <span class="m">✓ newest on its line</span>
+  esxi13.cloud.zpod.io  ESXi     7.0.3  23794027   <span class="g">↑ ESXi 7.0 Update 3w</span>  <span class="m">build 24784741   (5 behind)</span>
+
+  <span class="y">4 behind</span>   <span class="m">·   release data 2m ago   ·   virten.net</span></pre>
+             <p class="aside">Both feeds are cached per file rather than per process, so a
+             refresh from another terminal is picked up without restarting the TUI.</p>"""),
         ],
     ),
 
