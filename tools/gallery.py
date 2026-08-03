@@ -361,7 +361,7 @@ def build() -> str:
         if (SNAPS / f"{name}.svg").exists()
     )
 
-    from book_data import ISSUES
+    from book_data import ISSUES, TESTS
 
     return (
         TEMPLATE.replace("{{NAV}}", nav)
@@ -372,6 +372,11 @@ def build() -> str:
         .replace("{{FEATURES}}", features_html())
         .replace("{{TESTS}}", tests_html())
         .replace("{{NISSUES}}", str(len(ISSUES)))
+        # The masthead used to carry "149 unit · 23 live", typed in once and true for about
+        # a week — on a page whose argument is that everything here is tested. It now comes
+        # from the same table the tests section renders and a parity test checks.
+        .replace("{{NTESTS}}", " &middot; ".join(
+            f"{count} {name}" for name, count, *_ in TESTS))
     )
 
 
@@ -537,7 +542,7 @@ TEMPLATE = """<title>zcli-vsphere — build book</title>
       records the {{NISSUES}} problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 149 unit &middot; 23 live</span>
+      <span><b>tests</b> {{NTESTS}}</span>
       <span><b>screens</b> {{COUNT}}, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
