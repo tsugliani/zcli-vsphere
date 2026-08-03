@@ -103,7 +103,7 @@ Everything each screen adds on top of §2.
 | Tasks | `r` refresh — the pane is live, and pausing it was removed |
 | Console links | `o` open in browser · `Ctrl+Y` identifiers |
 | Settings | `Space` toggle · `+` `-` adjust · `↑↓` move |
-| Ctrl+K palette | `↑↓` move · `Ctrl+O` expand a group · `Enter` open |
+| Ctrl+K palette | `↑↓` move · `Ctrl+O` expand a group · `Enter` open · `@` search the other environments |
 | Advanced Search | type to filter · `Ctrl+F` type · fields · sort · `Enter` open · click a heading to sort |
 | Pickers | `↑↓` move · `Enter` choose · type to filter |
 | Forms | `Ctrl+S` submit · `Esc` cancel · `Tab` next field · `Enter` open a list |

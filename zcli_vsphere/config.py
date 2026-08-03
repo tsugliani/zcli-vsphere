@@ -107,6 +107,12 @@ class Settings(BaseModel):
     auto_bars: bool = True
     bar_width: int = 10
 
+    # How long a cross-environment index is trusted before the tool says it is stale. It
+    # never expires — a stale answer to "where is this VM" is still an answer, and the age
+    # is shown beside it — this is only where "stale" starts. Fifteen minutes suits an
+    # estate where things are renamed and moved by hand; raise it if yours is quieter.
+    index_ttl_minutes: int = 15
+
     @field_validator("bar_width")
     @classmethod
     def _clamp_bar_width(cls, value: int) -> int:

@@ -66,6 +66,13 @@ OPTIONS: list[Option] = [
         hi=theme.BAR_MAX,
         inert_when="auto_bars",
     ),
+    Option(
+        "index_ttl_minutes",
+        "Cross-environment index: minutes before stale",
+        "an older answer is still shown, with its age — this is where stale starts",
+        lo=1,
+        hi=1440,
+    ),
 ]
 
 

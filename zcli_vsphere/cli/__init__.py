@@ -143,6 +143,7 @@ app.command("ls")(inv_cmds.ls_cmd)
 app.command("find")(inv_cmds.find_cmd)
 app.command("related")(inv_cmds.related_cmd)
 app.command("events")(inv_cmds.events_cmd)
+app.command("index")(inv_cmds.index_cmd)
 app.command("tui")(tui_cmds.tui_cmd)
 
 

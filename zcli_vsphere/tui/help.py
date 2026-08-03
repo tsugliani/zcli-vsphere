@@ -21,6 +21,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         "Getting somewhere",
         [
             ("Ctrl+K", "search everything, grouped by object type"),
+            ("", "  @ widens it to every other environment, from their cached indexes"),
             ("Ctrl+E", "Connection manager — add / edit / test / switch envs"),
             ("", "  inside it: enter connect · a add · e edit · t test · d delete · s default"),
             ("Ctrl+T", "Template manager — OVA catalog and its defaults"),

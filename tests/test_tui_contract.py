@@ -4144,3 +4144,38 @@ def test_the_pre_flight_says_whether_the_memory_fits():
     # A host alone in its cluster has nowhere to send anything, which the page says
     # instead of showing an encouraging green tick.
     assert Evacuation(peers=0).peers == 0
+
+
+def test_the_palette_widens_to_other_environments_on_a_prefix():
+    """`@` rather than a modifier key: every letter in that pane belongs to the query, and
+    a chord for something you do occasionally is one more thing to remember."""
+    import inspect
+
+    from zcli_vsphere.tui.app import PaletteScreen
+
+    source = inspect.getsource(PaletteScreen._search)
+    assert 'text.startswith("@")' in source
+
+    elsewhere = inspect.getsource(PaletteScreen._elsewhere)
+    assert "index_mod.everywhere" in elsewhere
+    assert "exclude=here" in elsewhere, "the connected environment stays live"
+    assert '"_remote": True' in elsewhere
+
+
+def test_opening_a_hit_from_another_environment_connects_to_it():
+    """Answering "where is this VM" and leaving you to reconnect by hand answers half the
+    question. The index's copy is a photograph, so the page is drawn from the live object
+    after the connection, not from the row that was clicked."""
+    import inspect
+
+    from zcli_vsphere.tui.app import ZcliApp
+
+    jump = inspect.getsource(ZcliApp._jump)
+    assert 'row.get("_remote")' in jump
+
+    follow = inspect.getsource(ZcliApp._follow)
+    assert "connect(env)" in follow
+    assert "resolve_one(session, row[\"moref\"]" in follow, "by moref, not by name"
+
+    arrive = inspect.getsource(ZcliApp._arrive)
+    assert "switch_screen" in arrive, "the screens underneath belong to the old vCenter"

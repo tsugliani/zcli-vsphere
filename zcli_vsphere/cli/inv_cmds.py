@@ -627,6 +627,10 @@ def find_cmd(
              "Use --fields ? to list what this type offers.",
     ),
     sort: str = typer.Option(None, "--sort", help="Field to sort by. Prefix with - to reverse."),
+    everywhere: bool = typer.Option(
+        False, "--all-envs",
+        help="Also search every other registered environment, from its cached index.",
+    ),
 ) -> None:
     """Search every object type, grouped by type.
 
@@ -655,6 +659,8 @@ def find_cmd(
     # Without --fields this is the flat grouped listing it has always been.
     if not fields_ and not sort:
         _find_grouped(state, grouped)
+        if everywhere:
+            _find_elsewhere(state, pattern, type_)
         return
 
     keys = field_table.parse_keys(fields_, type_ or "", rows) if fields_ \
@@ -1260,3 +1266,76 @@ def _ssh_cmd(tag: str):
 
 vm_app.command("ssh")(_ssh_cmd("vm"))
 host_app.command("ssh")(_ssh_cmd("h"))
+
+
+def _find_elsewhere(state, pattern: str, type_: str | None) -> None:
+    """The same search, against every other environment's cached index.
+
+    Read from disk, never from the network: answering live would mean logging into four
+    vCenters before the first letter had finished being typed. The age of each answer is
+    shown because an index is a photograph, and one taken two days ago is worth having and
+    worth knowing about.
+    """
+    from .. import index as index_mod
+
+    hits, unindexed = index_mod.everywhere(
+        pattern, exclude=state.env_name or "", tags=(type_,) if type_ else None
+    )
+    out = render.console()
+    if hits:
+        out.print(Padding(Text("elsewhere", style="sect"), (1, 0, 0, 2)))
+        for row in hits:
+            line = Text("  ")
+            line.append(f"{row['_env']:<12}", style="accent")
+            line.append(f"{row.get('tag', ''):<5}", style="head")
+            line.append(f"{row.get('name', ''):<28.27}")
+            line.append(f"{row.get('path', '')}", style="muted")
+            line.append(f"   {row['_age']}", style="muted")
+            out.print(line)
+    if unindexed:
+        out.print(Padding(
+            Text(f"{theme.WARN} not indexed: {', '.join(unindexed)} — "
+                 f"zcli-vsphere -e NAME index", style="warn"), (1, 0, 0, 2)))
+    elif not hits:
+        out.print(Padding(Text("nothing elsewhere", style="muted"), (1, 0, 0, 2)))
+
+
+def index_cmd(
+    ctx: typer.Context,
+    show: bool = typer.Option(False, "--show", help="List every index and its age."),
+) -> None:
+    """Write this environment's search index, so other environments can find its objects.
+
+    One inventory read, stored beside the config: names, paths, morefs and the addresses a
+    search matches on. No credentials, nothing you cannot already see on screen.
+    """
+    from .. import index as index_mod
+    from ..config import load as load_config
+    from . import state_of
+
+    state = state_of(ctx)
+    out = render.console()
+
+    if show:
+        out.print()
+        for name in load_config().environments:
+            entry = index_mod.load(name)
+            line = Text("  ")
+            line.append(f"{name:<14}", style="ink")
+            if entry.written:
+                line.append(f"{len(entry.rows):>6} objects   ", style="muted")
+                line.append(entry.age_text(), style="muted")
+            else:
+                line.append("never indexed", style="warn")
+            out.print(line)
+        out.print()
+        return
+
+    session = state.session()
+    entry = index_mod.refresh(session, session.env.name)
+    if state.as_json:
+        render.print_json({"env": session.env.name, "objects": len(entry.rows)})
+        return
+    out.print()
+    out.print(Padding(Text(f"{theme.OK} indexed {len(entry.rows)} objects in "
+                           f"{session.env.name}", style="ok"), (0, 0, 1, 2)))

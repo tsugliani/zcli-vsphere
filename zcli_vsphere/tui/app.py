@@ -10,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from rich.text import Text
+from textual import work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -693,7 +694,7 @@ class PaletteScreen(ModalScreen[dict]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="palette", classes="pane-modal"):
-            yield Input(placeholder="search everything…", id="palette-input")
+            yield Input(placeholder="search everything…   @ for the other environments", id="palette-input")
             results = VerticalScroll(Static(id="results"), id="palette-results", classes="pane-body")
             # A scrollable container takes focus when clicked, and then owns the keyboard:
             # typing stopped reaching the Input and the arrows scrolled the pane instead of
@@ -729,6 +730,13 @@ class PaletteScreen(ModalScreen[dict]):
     def _search(self, query: str) -> list[tuple[str, list[dict]]]:
         tag_filter = None
         text = query
+        # `@` widens the search to every other registered environment, from their cached
+        # indexes. A prefix rather than a key: the palette's letters all belong to the
+        # query, and a modifier for something you do occasionally is one more thing to
+        # remember. The results say which environment and how old the index is.
+        elsewhere = text.startswith("@")
+        if elsewhere:
+            text = text[1:]
         # A prefix collapses the palette to one group: "net:mgmt".
         for tag in TYPES:
             if query.startswith(f"{tag}:"):
@@ -739,7 +747,35 @@ class PaletteScreen(ModalScreen[dict]):
         order = [t for t in PALETTE_ORDER if t in grouped] + [
             t for t in grouped if t not in PALETTE_ORDER
         ]
-        return [(tag, grouped[tag]) for tag in order]
+        out = [(tag, grouped[tag]) for tag in order]
+        if elsewhere:
+            out += self._elsewhere(text, tag_filter)
+        return out
+
+    def _elsewhere(self, text: str, tag_filter: str | None):
+        """Hits from the other environments, as one group per environment.
+
+        Read from disk. Searching four vCenters live would be four handshakes before the
+        first letter had finished being typed, and the answer to "where is this VM" does
+        not change minute to minute.
+        """
+        from .. import index as index_mod
+
+        here = getattr(getattr(self.app.session, "env", None), "name", "")
+        hits, unindexed = index_mod.everywhere(
+            text, exclude=here, tags=(tag_filter,) if tag_filter else None
+        )
+        by_env: dict[str, list[dict]] = {}
+        for row in hits:
+            # Marked so the palette can draw them differently and opening one knows it
+            # cannot: the object lives in a vCenter this session is not connected to.
+            row = {**row, "_remote": True, "path": row.get("path", "")}
+            by_env.setdefault(row["_env"], []).append(row)
+
+        groups = [(f"@{env}", rows) for env, rows in sorted(by_env.items())]
+        if unindexed:
+            groups.append((f"@{', '.join(unindexed)}", []))
+        return groups
 
     def _repaint(self, query: str, *, keep_cursor: bool = False) -> None:
         self._query = query
@@ -763,11 +799,23 @@ class PaletteScreen(ModalScreen[dict]):
         total = 0
         for tag, rows, shown in plan:
             total += len(rows)
-            spec = TYPES[tag]
-            if self.app.settings.icons and spec.icon:
-                body.append(f" {spec.icon} ", style=spec.colour or theme.CYAN)
-            body.append(f" {spec.plural}", style=theme.CYAN)
-            body.append(f"   {len(rows)}", style=theme.MUTED)
+            # A group named for another environment rather than for a type: its rows come
+            # from that environment's index, and they are drawn from what an index holds.
+            remote = tag.startswith("@")
+            spec = None if remote else TYPES[tag]
+            if remote:
+                body.append(f" {tag}", style=theme.AMBER)
+                if not rows:
+                    body.append("   not indexed — run `index` there\n", style=theme.ORANGE)
+                    line += 1
+                    continue
+                body.append(f"   {len(rows)}", style=theme.MUTED)
+                body.append(f"   {rows[0].get('_age', '')}", style=theme.MUTED)
+            else:
+                if self.app.settings.icons and spec.icon:
+                    body.append(f" {spec.icon} ", style=spec.colour or theme.CYAN)
+                body.append(f" {spec.plural}", style=theme.CYAN)
+                body.append(f"   {len(rows)}", style=theme.MUTED)
             # The state marker goes at the *end* of the header. The left gutter belongs to
             # the row cursor, which is the same triangle: one glyph in one column meaning
             # two different things is worse than no glyph at all.
@@ -796,9 +844,17 @@ class PaletteScreen(ModalScreen[dict]):
                 body.append(f" {marker} ", style=theme.AMBER)
                 # The palette is the one place several types share a list, so the marker
                 # earns its keep most here.
-                body.append_text(type_marker(tag, self.app.settings.icons))
+                body.append_text(type_marker(row.get("tag", ""), self.app.settings.icons))
                 body.append(f"{row.get('name', ''):<26.25}",
                             style=theme.INK if index == self.cursor else theme.MUTED)
+                if remote:
+                    # An index holds a path and nothing else worth a column; the path is
+                    # what answers the question that sent you here.
+                    body.append(f"{row.get('path', ''):<52.51}", style=theme.MUTED)
+                    body.append("\n")
+                    line += 1
+                    index += 1
+                    continue
                 for column in spec.columns[1:4]:
                     # A bar reads its width from a module global that whichever table drew
                     # last owns, so a datastore hit came out sized for the Storage view and
@@ -1072,8 +1128,46 @@ class ZcliApp(App):
         """A search result opens the object itself — that is what you were looking for."""
         if not row:
             return
+        if row.get("_remote"):
+            self._jump_elsewhere(row)
+            return
         from .detail import DetailScreen
 
+        self.push_screen(DetailScreen(row))
+
+    def _jump_elsewhere(self, row: dict) -> None:
+        """Follow a hit into the environment that holds it.
+
+        Answering "where is this VM" and then leaving you to reconnect by hand answers
+        half the question. Connecting is a round trip, so it happens on a worker with the
+        moref in hand — the index's copy of the object is a photograph, and the page has
+        to be drawn from the live one.
+        """
+        self.notify(f"connecting to {row['_env']} for {row.get('name', '?')}…")
+        self._follow(row)
+
+    @work(thread=True, exclusive=True, group="jump")
+    def _follow(self, row: dict) -> None:
+        from .. import config as config_mod
+        from .. import inventory as inventory_mod
+        from ..vsphere import connect
+
+        try:
+            env = config_mod.load().environments[row["_env"]]
+            session = connect(env)
+            live = inventory_mod.resolve_one(session, row["moref"], row.get("tag"))
+        except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
+            self.call_from_thread(self.notify, str(exc)[:120], severity="error")
+            return
+        self.call_from_thread(self._arrive, session, live)
+
+    def _arrive(self, session, row: dict) -> None:
+        from .detail import DetailScreen
+
+        self.session = session
+        # Switch rather than push: the screens underneath belong to the vCenter we just
+        # left, and refreshing one of them would ask the wrong server.
+        self.switch_screen(ExplorerScreen())
         self.push_screen(DetailScreen(row))
 
     def action_toggle_log(self) -> None:

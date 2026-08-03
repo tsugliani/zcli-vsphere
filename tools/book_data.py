@@ -2476,6 +2476,27 @@ ISSUES = [
        "host has. This is deliberately not a compatibility check — vCenter does that properly and this "
        "cannot. It is the list of things you would rather know before you start.",
    tag="ux"),
+
+ dict(n=171, area="Navigation", title="Where is this VM, across four vCenters",
+   symptom="<kbd>Ctrl+K</kbd> searches the environment you are connected to. With four registered, the "
+           "question an operator asks most — <em>which one is it in?</em> — meant connecting to each in "
+           "turn and searching again.",
+   cause="Searching live across every environment would be four handshakes and several seconds before "
+         "the first letter had finished being typed.",
+   fix="Each environment writes a small index — name, path, type, moref and the addresses a search "
+       "matches on — and <code>@</code> in the palette widens the search to all of them, grouped by "
+       "environment with the age of each index shown. <kbd>Enter</kbd> on a hit connects to that "
+       "vCenter and opens the object, resolved live by moref rather than drawn from the index. "
+       "<code>find --all-envs</code> does the same from the CLI, and <code>index</code> writes one.",
+   why="Three promises keep it honest. The connected environment is never served from the index — it "
+       "is live and on screen. Nothing is fetched behind your back: an environment with no index is "
+       "reported as unindexed rather than quietly logged into. And the index holds nothing that is not "
+       "already on the screen — no credentials, no properties nobody asked for — written 0600 beside "
+       "the config. Staleness is shown rather than hidden: the age sits in the group header, and the "
+       "threshold at which it counts as stale is a setting on F10, because how often an estate is "
+       "renamed is not something this tool can know. Indexing all four here takes about a second and "
+       "produces 252 objects.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2598,7 +2619,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 417, "no network, no config, no vCenter", "the default run"),
+ ("unit", 426, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
