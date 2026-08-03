@@ -3723,11 +3723,12 @@ def test_search_offers_fields_only_once_a_type_is_chosen():
 
     before, after = asyncio.run(check())
 
-    assert before[1][2], "with no type chosen, the fields row says why"
-    assert "type" in before[1][2]
-    assert not after[1][2], "with a type chosen it is available"
+    # Row 0 is the scope, row 1 the type, row 2 the fields, row 3 the sort.
+    assert before[2][2], "with no type chosen, the fields row says why"
+    assert "type" in before[2][2]
+    assert not after[2][2], "with a type chosen it is available"
     # And the columns became that type's own, rather than staying generic.
-    assert "PWR" in after[1][1]
+    assert "PWR" in after[2][1]
 
 
 def test_search_sorting_reverses_when_you_choose_the_same_field_twice():
@@ -4179,3 +4180,46 @@ def test_opening_a_hit_from_another_environment_connects_to_it():
 
     arrive = inspect.getsource(ZcliApp._arrive)
     assert "switch_screen" in arrive, "the screens underneath belong to the old vCenter"
+
+
+def test_advanced_search_spans_every_environment_by_default():
+    """Ctrl+K stays local unless you type `@`, because that pane is about getting
+    somewhere fast. This view is where you go when the question is shaped rather than
+    "where is that thing", and a shaped question is rarely about one vCenter — so the
+    wider scope is the default and narrowing it is a choice on Ctrl+F."""
+    import inspect
+
+    from zcli_vsphere.tui.search import OptionsScreen, SearchScreen
+
+    source = inspect.getsource(SearchScreen.__init__)
+    assert 'self.scope = "all"' in source
+
+    rows = inspect.getsource(OptionsScreen._rows)
+    assert "every environment" in rows and "this environment only" in rows
+
+    # A moref is unique within one vCenter and this table holds several.
+    reload_source = inspect.getsource(SearchScreen.reload)
+    assert "f\"{row.get('_env', '')}:{row['moref']}\"" in reload_source
+
+    # And a row from elsewhere opens by connecting, not by drawing the index's copy.
+    open_source = inspect.getsource(SearchScreen.action_open)
+    assert 'row.get("_remote")' in open_source and "self.app._jump(row)" in open_source
+
+
+def test_the_vsan_block_states_what_it_cannot_reach():
+    """Health checks, dedup savings and per-object compliance live in the vSAN Management
+    SDK, which this tool does not speak. Naming the gap is better than an operator
+    assuming the page is complete."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen._vsan_rows)
+    assert "vSAN Management API" in source
+
+    health = inspect.getsource(DetailScreen._vsan_health_rows)
+    for expected in ("nodes", "partition", "resyncing", "raw capacity"):
+        assert expected in health
+    # The capacity figure is raw, before replication — a distinction that matters, since
+    # a VM's own storage figures already account for its policy.
+    assert "before the policy's" in health

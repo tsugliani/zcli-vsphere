@@ -728,3 +728,128 @@ def _device_name(raw: str) -> str:
     if not cleaned:
         return "?"
     return cleaned[-1][-10:] if len(cleaned) > 1 else cleaned[0][-10:]
+
+
+# ── vSAN health, resync and capacity ─────────────────────────────────────────
+
+
+@dataclass
+class VsanNode:
+    """One host's view of the vSAN cluster it belongs to."""
+
+    host: str
+    health: str = ""  # vSAN's own word: healthy, unhealthy, …
+    state: str = ""  # master / backup / agent
+    members: int = 0  # how many nodes *this* host can see
+
+
+@dataclass
+class VsanStatus:
+    nodes: list = field(default_factory=list)
+    resync_objects: int = 0
+    resync_bytes: int = 0
+    capacity: int = 0
+    used: int = 0
+    disks: int = 0
+    esa: bool = False
+
+    @property
+    def healthy(self) -> bool:
+        return bool(self.nodes) and all(n.health == "healthy" for n in self.nodes)
+
+    @property
+    def partitioned(self) -> bool:
+        """Hosts that disagree about who is in the cluster.
+
+        Every node should see every other. A host that sees fewer is on the wrong side of
+        a partition — the condition that silently halves your availability while every
+        VM keeps running, and the one an operator most wants to be told about.
+        """
+        seen = {node.members for node in self.nodes if node.members}
+        return len(seen) > 1 or (bool(seen) and next(iter(seen)) != len(self.nodes))
+
+    @property
+    def free(self) -> int:
+        return max(0, self.capacity - self.used)
+
+    @property
+    def used_pct(self) -> float:
+        return (self.used / self.capacity * 100) if self.capacity else 0.0
+
+
+def vsan_status(session, hosts: list[dict], *, esa: bool = False) -> VsanStatus:
+    """Health, resync and capacity for the vSAN cluster these hosts belong to.
+
+    Three calls, none of them from the vSAN Management SDK: node status per host, one
+    resync query, and one physical-disk query that answers for the whole cluster. What
+    this cannot reach — the health check catalogue, dedup savings ratios, per-object
+    compliance — stays out rather than being approximated.
+    """
+    import json
+
+    out = VsanStatus(esa=esa)
+    live = [h for h in hosts if h.get("obj") is not None]
+    if not live:
+        return out
+
+    for host in live:
+        try:
+            status = host["obj"].configManager.vsanSystem.QueryHostStatus()
+        except Exception as exc:  # noqa: BLE001 - a host that will not answer is a finding
+            log.debug(f"vsan status for {host.get('name')}: {exc}")
+            out.nodes.append(VsanNode(host=host.get("name", "?"), health="unreachable"))
+            continue
+        out.nodes.append(VsanNode(
+            host=host.get("name", "?"),
+            health=str(getattr(status, "health", "") or ""),
+            state=str(getattr(getattr(status, "nodeState", None), "state", "") or ""),
+            members=len(getattr(status, "memberUuid", None) or []),
+        ))
+
+    internal = live[0]["obj"].configManager.vsanInternalSystem
+    try:
+        syncing = json.loads(internal.QuerySyncingVsanObjects([]))
+        objects = syncing.get("dom_objects", syncing) or {}
+        out.resync_objects = len(objects)
+        out.resync_bytes = _resync_bytes(objects)
+    except Exception as exc:  # noqa: BLE001
+        log.debug(f"vsan resync query failed: {exc}")
+
+    try:
+        disks = json.loads(internal.QueryPhysicalVsanDisks(
+            props=["uuid", "isSsd", "capacity", "capacityUsed"]))
+        # Cache devices hold no data in OSA, so counting them would inflate the capacity
+        # by the size of every SSD in the cluster. ESA has no cache tier and every disk
+        # counts, which `isSsd` reports as true for all of them.
+        capacity = [d for d in disks.values() if esa or not d.get("isSsd")]
+        out.disks = len(capacity)
+        out.capacity = sum(d.get("capacity", 0) for d in capacity)
+        out.used = sum(d.get("capacityUsed", 0) for d in capacity)
+    except Exception as exc:  # noqa: BLE001
+        log.debug(f"vsan disk query failed: {exc}")
+    return out
+
+
+def _resync_bytes(objects: dict) -> int:
+    """Bytes still to copy, from whichever field this vSAN version reports it in.
+
+    The shape of a syncing object has changed across releases and the field names differ
+    between them, so this looks for what it recognises rather than assuming one layout —
+    and reports nothing rather than a wrong number when it recognises none of it.
+    """
+    total = 0
+    for entry in objects.values():
+        if not isinstance(entry, dict):
+            continue
+        for key in ("bytesToSync", "bytesToSyncTotal", "recoveryBytesToSync"):
+            value = entry.get(key)
+            if isinstance(value, (int, float)):
+                total += int(value)
+                break
+        else:
+            for component in (entry.get("components") or {}).values():
+                if isinstance(component, dict):
+                    value = component.get("bytesToSync")
+                    if isinstance(value, (int, float)):
+                        total += int(value)
+    return total

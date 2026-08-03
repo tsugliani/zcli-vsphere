@@ -25,6 +25,7 @@ from . import theme
 from .objects import TYPES
 
 GENERIC: tuple[tuple[str, str], ...] = (
+    ("env", "ENV"),
     ("type", "TYPE"),
     ("name", "NAME"),
     ("path", "PATH"),
@@ -81,7 +82,7 @@ def available(tag: str, rows: list[dict]) -> list[tuple[str, str]]:
 def default_keys(tag: str) -> list[str]:
     """What to show before anybody chooses: the type's own columns, or the generic set."""
     if not tag:
-        return ["type", "name", "path"]
+        return ["env", "type", "name", "path"]
     return ["name", *[key for key, _h in _columns(tag)], "path"]
 
 
@@ -104,6 +105,8 @@ def _column(tag: str, key: str):
 
 def value(row: dict, key: str, tag: str = "") -> str:
     """The field as text, formatted the way the rest of the tool formats it."""
+    if key == "env":
+        return str(row.get("_env", "") or "")
     if key == "name":
         return str(row.get("name", "") or "")
     if key == "type":

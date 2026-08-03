@@ -336,6 +336,61 @@ def _host_blocks(row: dict, session):
     ]
 
 
+def _vsan_rows(session, row: dict) -> list:
+    """Health, membership, resync and raw capacity — the same four the pane shows."""
+    from .. import inventory
+    from .. import storage as storage_info
+
+    if row.get("summary.type") != "vsan":
+        return []
+    esa = False
+    hosts: list = []
+    for cluster in inventory.rows_for(session, "cl"):
+        config = getattr(cluster.get("obj"), "configurationEx", None)
+        vsan = getattr(config, "vsanConfigInfo", None)
+        if vsan is None or not vsan.enabled:
+            continue
+        esa = bool(getattr(vsan, "vsanEsaEnabled", False))
+        prefix = cluster.get("path", "").rstrip("/") + "/"
+        hosts = [h for h in inventory.rows_for(session, "h")
+                 if h.get("path", "").startswith(prefix)]
+        break
+    if not hosts:
+        return []
+
+    try:
+        status = storage_info.vsan_status(session, hosts, esa=esa)
+    except Exception:  # noqa: BLE001
+        return []
+    if not status.nodes:
+        return []
+
+    unhealthy = [n for n in status.nodes if n.health != "healthy"]
+    rows = [
+        render.kv("architecture", "ESA (express storage)" if esa else "OSA (original)"),
+        render.kv("nodes", f"{len(status.nodes)}" + ("   all healthy" if not unhealthy else
+                  "   " + ", ".join(f"{n.host} ({n.health})" for n in unhealthy[:3])),
+                  "ok" if not unhealthy else "crit"),
+        render.kv("partition",
+                  f"{theme.WARN} nodes disagree about membership" if status.partitioned
+                  else f"{theme.OK} every node sees all {len(status.nodes)}",
+                  "crit" if status.partitioned else "ok"),
+        render.kv("resyncing",
+                  (f"{status.resync_objects} objects · "
+                   f"{human_bytes(status.resync_bytes)} left") if status.resync_objects
+                  else f"{theme.OK} nothing — safe to take a host out",
+                  "warn" if status.resync_objects else "ok"),
+    ]
+    if status.capacity:
+        rows.append(("raw capacity",
+                     Text(theme.bar(status.used_pct, objects.bar_cells()),
+                          style=theme.gradient(status.used_pct))
+                     + Text(f" {human_bytes(status.used)} of "
+                            f"{human_bytes(status.capacity)}  {status.used_pct:.0f}%",
+                            style="muted")))
+    return rows
+
+
 def _ds_blocks(row: dict, session):
     capacity = row.get("summary.capacity", 0)
     free = row.get("summary.freeSpace", 0)
@@ -367,6 +422,7 @@ def _ds_blocks(row: dict, session):
                 ),
             ],
         ),
+        ("VSAN", _vsan_rows(session, row)),
     ]
 
 

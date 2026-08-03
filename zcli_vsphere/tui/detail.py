@@ -2080,13 +2080,103 @@ class DetailScreen(Screen):
             break
 
         if rows:
+            rows += self._vsan_health_rows(cluster, esa=bool(esa))
             rows.append((
                 CONTINUED,
-                Text("dedup and compression are reported only by the vSAN Management API, "
-                     "which this tool does not speak", style=theme.MUTED),
+                Text("the health check catalogue, dedup savings and per-object compliance "
+                     "are reported only by the vSAN Management API, which this tool does "
+                     "not speak", style=theme.MUTED),
                 None,
             ))
         return rows + balance
+
+    def _vsan_health_rows(self, cluster, *, esa: bool):
+        """What you watch during maintenance: are all the nodes there, and is it rebuilding.
+
+        A vSAN partition is the condition that halves your availability while every VM
+        keeps running, so the membership check is stated even when it passes — a silent
+        check is one nobody knows is being made.
+        """
+        from .. import inventory
+        from .. import storage as storage_info
+
+        prefix = cluster.get("path", "").rstrip("/") + "/"
+        try:
+            hosts = [r for r in inventory.rows_for(self.app.session, "h")
+                     if r.get("path", "").startswith(prefix)]
+            status = storage_info.vsan_status(self.app.session, hosts, esa=esa)
+        except Exception:  # noqa: BLE001 - the rest of the page is still worth showing
+            return []
+        if not status.nodes:
+            return []
+
+        rows = []
+        line = Text(f"{len(status.nodes)} node{'s' if len(status.nodes) != 1 else ''}",
+                    style=theme.INK)
+        unhealthy = [n for n in status.nodes if n.health != "healthy"]
+        if unhealthy:
+            line.append(f" · {len(unhealthy)} not healthy: "
+                        + ", ".join(f"{n.host} ({n.health})" for n in unhealthy[:3]),
+                        style=theme.RED)
+        else:
+            line.append("   all healthy", style=theme.GREEN)
+        master = next((n.host for n in status.nodes if n.state == "master"), "")
+        if master:
+            line.append(f" · master {short_host(master)}", style=theme.MUTED)
+        rows.append(("nodes", line, None))
+
+        if status.partitioned:
+            seen = ", ".join(f"{short_host(n.host)} sees {n.members}" for n in status.nodes)
+            rows.append(("partition",
+                         Text(f"{theme.WARN} nodes disagree about membership — {seen}",
+                              style=theme.RED), None))
+        else:
+            rows.append(("partition",
+                         Text(f"{theme.OK} every node sees all {len(status.nodes)}",
+                              style=theme.GREEN), None))
+
+        if status.resync_objects:
+            resync = Text(f"{status.resync_objects} object"
+                          f"{'s' if status.resync_objects != 1 else ''}", style=theme.ORANGE)
+            if status.resync_bytes:
+                resync.append(f" · {human_bytes(status.resync_bytes)} left",
+                              style=theme.ORANGE)
+            resync.append("   a host taken out now would rebuild twice", style=theme.MUTED)
+            rows.append(("resyncing", resync, None))
+        else:
+            rows.append(("resyncing",
+                         Text(f"{theme.OK} nothing — safe to take a host out",
+                              style=theme.GREEN), None))
+
+        if status.capacity:
+            cells = self.bar_cells_for(LABEL, [f"{human_bytes(status.used)} of "
+                                               f"{human_bytes(status.capacity)}"])
+            bar = Text(theme.bar(status.used_pct, cells),
+                       style=theme.gradient(status.used_pct))
+            bar.append(f" {human_bytes(status.used)} of {human_bytes(status.capacity)}",
+                       style=theme.INK)
+            bar.append(f"  {status.used_pct:.0f}%", style=theme.MUTED)
+            rows.append(("raw capacity", bar, None))
+            rows.append((CONTINUED,
+                         Text(f"across {status.disks} capacity device"
+                              f"{'s' if status.disks != 1 else ''} · "
+                              f"{human_bytes(status.free)} free — before the policy's "
+                              f"replicas, which is what a VM's own figures already "
+                              f"account for", style=theme.MUTED), None))
+        return rows
+
+    def _vsan_esa(self) -> bool:
+        from .. import inventory
+
+        try:
+            for cluster in inventory.rows_for(self.app.session, "cl"):
+                config = getattr(cluster.get("obj"), "configurationEx", None)
+                vsan = getattr(config, "vsanConfigInfo", None)
+                if vsan is not None and vsan.enabled:
+                    return bool(getattr(vsan, "vsanEsaEnabled", False))
+        except Exception:  # noqa: BLE001
+            pass
+        return False
 
     def _vsan_balance_rows(self, cluster):
         """Per-host capacity usage, and how evenly it sits across that host's disks.
@@ -2132,7 +2222,11 @@ class DetailScreen(Screen):
         spent = (SPREAD if show_spread else 0) + (UUID if show_uuid else 0)
         bar_width = theme.bar_cells(available - spent, self.app.settings)
 
-        header = f"{'HOST / DISK GROUP':<{LABEL}}{'USED':<{bar_width + PCT}}{'DISKS':<{DISKS}}"
+        # ESA claims every device into one pool per host; only OSA has disk groups, and a
+        # column headed for the wrong architecture is a column that teaches the wrong thing.
+        grouping = "STORAGE POOL" if self._vsan_esa() else "DISK GROUP"
+        header = (f"{f'HOST / {grouping}':<{LABEL}}{'USED':<{bar_width + PCT}}"
+                  f"{'DISKS':<{DISKS}}")
         if show_spread:
             header += "SPREAD ACROSS DISKS"
         else:

@@ -183,6 +183,8 @@ class OptionsScreen(ModalScreen[dict | None]):
         spec = TYPES.get(tag)
         arrow = "↓" if search.sort_desc else "↑"
         return [
+            ("scope", "every environment" if search.scope != "here"
+                      else "this environment only", ""),
             ("type", spec.title if spec else "all objects", ""),
             ("fields",
              ", ".join(field_table.heading(tag, k) for k in search.field_keys),
@@ -207,7 +209,7 @@ class OptionsScreen(ModalScreen[dict | None]):
         )
 
     def action_next(self) -> None:
-        self.cursor = min(self.cursor + 1, 2)
+        self.cursor = min(self.cursor + 1, 3)
         self._paint()
 
     def action_prev(self) -> None:
@@ -218,7 +220,19 @@ class OptionsScreen(ModalScreen[dict | None]):
         self.dismiss(None)
 
     def action_edit(self) -> None:
-        {0: self._edit_type, 1: self._edit_fields, 2: self._edit_sort}[self.cursor]()
+        {0: self._edit_scope, 1: self._edit_type, 2: self._edit_fields,
+         3: self._edit_sort}[self.cursor]()
+
+    def _edit_scope(self) -> None:
+        items = [("all", "every environment   the others from their cached indexes"),
+                 ("here", "this environment only   live, and every field available")]
+
+        def chosen(result: list[str] | None) -> None:
+            if result:
+                self.search.set_scope(result[0])
+                self._paint()
+
+        self.app.push_screen(OptionPicker("Scope", items, [self.search.scope]), chosen)
 
     def _edit_type(self) -> None:
         counts = self.search.counts()
@@ -293,6 +307,10 @@ class SearchScreen(Screen):
     def __init__(self, **kw):
         super().__init__(**kw)
         self.tag_filter = ""
+        # "all" or "here". All, because a shaped question is rarely about one vCenter and
+        # the other environments cost a file read rather than a login.
+        self.scope = "all"
+        self._unindexed: list[str] = []
         self.field_keys = field_table.default_keys("")
         self.sort_key = "name"
         self.sort_desc = False
@@ -343,6 +361,12 @@ class SearchScreen(Screen):
                 out[tag] = 0
         return out
 
+    def set_scope(self, scope: str) -> None:
+        if scope == self.scope:
+            return
+        self.scope = scope
+        self.reload(columns=True)
+
     def set_type(self, tag: str) -> None:
         if tag == self.tag_filter:
             return
@@ -371,11 +395,55 @@ class SearchScreen(Screen):
     # ── the table ────────────────────────────────────────────────────────────
 
     def _source(self) -> list[dict]:
+        """Every object in this vCenter, and — by default — in the others.
+
+        This view is where you go when the question is shaped rather than "where is that
+        thing", and a shaped question is rarely about one environment. Ctrl+K stays local
+        unless you ask for `@`, because that pane is about getting somewhere fast; this
+        one is about looking across the estate, so the wider scope is the default and
+        narrowing it is a choice on Ctrl+F.
+
+        The other environments come from their indexes, so the wider default costs a file
+        read rather than three logins.
+        """
         tags = (self.tag_filter,) if self.tag_filter else None
+        here = getattr(getattr(self.app.session, "env", None), "name", "")
         try:
-            return inventory.all_rows(self.app.session, tags)
+            rows = [{**row, "_env": here} for row in inventory.all_rows(self.app.session, tags)]
         except Exception:  # noqa: BLE001
-            return []
+            rows = []
+        if self.scope == "here":
+            self._unindexed = []
+            return rows
+        return rows + self._elsewhere_rows(tags, here)
+
+    def _elsewhere_rows(self, tags, here: str) -> list[dict]:
+        """Every indexed object from the other environments, shaped like a local row.
+
+        An index holds names, paths, morefs and addresses — the generic fields and nothing
+        else, which is exactly what the field picker offers while the type filter is "all
+        objects". Choosing a type narrows to the rows that have one; choosing a field only
+        this vCenter can answer is what the scope switch is for.
+        """
+        from .. import config as config_mod
+        from .. import index as index_mod
+
+        out: list[dict] = []
+        unindexed: list[str] = []
+        for name in config_mod.load().environments:
+            if name == here:
+                continue
+            index = index_mod.load(name)
+            if not index.written:
+                unindexed.append(name)
+                continue
+            age = index.age_text()
+            for row in index.rows:
+                if tags and row.get("tag") not in tags:
+                    continue
+                out.append({**row, "_env": name, "_age": age, "_remote": True})
+        self._unindexed = unindexed
+        return out
 
     def reload(self, *, columns: bool = False) -> None:
         table = self.query_one("#rows", DataTable)
@@ -417,8 +485,10 @@ class SearchScreen(Screen):
             table.clear()
 
         for row in self.rows:
+            # A moref is unique within one vCenter and this table holds four, so the row
+            # key carries the environment too — `vm-1` exists in every one of them.
             table.add_row(*[self._cell(row, key) for key in self.field_keys],
-                          key=row["moref"])
+                          key=f"{row.get('_env', '')}:{row['moref']}")
         self._paint_summary()
         self._sync_id()
 
@@ -436,6 +506,11 @@ class SearchScreen(Screen):
         spec = TYPES.get(self.tag_filter)
         arrow = "↓" if self.sort_desc else "↑"
         text = f"  {len(self.rows)} of {self._total} objects"
+        if self.scope != "here":
+            envs = len({row.get("_env") for row in self.rows if row.get("_env")})
+            text += f" · {envs} environment{'s' if envs != 1 else ''}"
+            if self._unindexed:
+                text += f" · not indexed: {', '.join(self._unindexed)}"
         if spec:
             text += f" · {spec.title.lower()}"
         text += f" · by {field_table.heading(self.tag_filter, self.sort_key)} {arrow}"
@@ -501,6 +576,11 @@ class SearchScreen(Screen):
     def action_open(self) -> None:
         row = self._current()
         if not row:
+            return
+        if row.get("_remote"):
+            # The same path Ctrl+K takes: connect, resolve live by moref, then draw. The
+            # index's copy is a photograph and a page must not be drawn from one.
+            self.app._jump(row)
             return
         from .detail import DetailScreen
 

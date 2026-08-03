@@ -30,8 +30,10 @@ def test_without_a_type_only_the_generic_fields_are_offered(session):
     properties, so a CPU column over datastores and VMs is blank for half its rows."""
     everything = inventory.all_rows(session)
 
-    assert labels("", everything) == ["TYPE", "NAME", "PATH", "MOREF"]
-    assert fields.default_keys("") == ["type", "name", "path"]
+    # ENV joined them when the search view learned to span environments: it is the one
+    # fact a row from another vCenter carries that a local row does not.
+    assert labels("", everything) == ["ENV", "TYPE", "NAME", "PATH", "MOREF"]
+    assert fields.default_keys("") == ["env", "type", "name", "path"]
 
 
 def test_a_type_offers_its_columns_and_its_scalar_properties(session):

@@ -2497,6 +2497,40 @@ ISSUES = [
        "renamed is not something this tool can know. Indexing all four here takes about a second and "
        "produces 252 objects.",
    tag="ux"),
+
+ dict(n=172, area="vSAN", title="The three questions you ask before touching a vSAN cluster",
+   symptom="The vSAN section listed configuration — architecture, auto-claim, checksum — and answered "
+           "none of the questions an operator opens it with: is every node there, is it rebuilding, and "
+           "how much of the raw capacity is gone.",
+   cause="Health and resync were assumed to need the vSAN Management SDK, which this tool does not "
+         "speak. Two of the three do not.",
+   fix="<code>QueryHostStatus</code> per host gives health, the master/backup/agent role, and — the "
+       "useful part — how many members <em>that host</em> can see. <code>QuerySyncingVsanObjects</code> "
+       "gives the resync queue, and <code>QueryPhysicalVsanDisks</code> the raw capacity. Three calls, "
+       "no SDK, and the page now says whether it is safe to take a host out.",
+   why="Membership is checked even when it passes, because a partition is the condition that halves "
+       "your availability while every VM keeps running — a silent check is one nobody knows is being "
+       "made. The capacity figure is labelled raw, before replication, since a VM's own storage figures "
+       "already account for its policy and adding the two together is how people talk themselves into "
+       "believing a cluster has twice the room it has. Cache devices are excluded on OSA and included "
+       "on ESA, which has no cache tier — and the disk-balance table stops calling an ESA storage pool "
+       "a disk group. What is still out of reach is named on the page rather than left to be assumed: "
+       "the health check catalogue, dedup savings ratios, per-object compliance.",
+   tag="ux"),
+
+ dict(n=173, area="Navigation", title="A shaped question is rarely about one vCenter",
+   symptom="Advanced Search searched the environment you were connected to, and the indexes of the "
+           "other three sat unused unless you thought to type <code>@</code>.",
+   cause="The scope was inherited from Ctrl+K, where local-first is right: that pane is about getting "
+         "somewhere fast.",
+   fix="Advanced Search spans every environment by default, with an ENV column and the scope as the "
+       "first row on Ctrl+F. Narrowing to one is a choice, and it is the choice that unlocks the "
+       "per-type fields, because an index holds names and paths rather than a VM's memory.",
+   why="It also found a real bug the moment it ran: the table keyed its rows by moref, which is unique "
+       "within one vCenter and not across four — every environment has a <code>vm-1</code>. Keys carry "
+       "the environment now. Opening a row from elsewhere connects and resolves it live rather than "
+       "drawing the page from the index, which is a photograph.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2619,7 +2653,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 426, "no network, no config, no vCenter", "the default run"),
+ ("unit", 431, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -303,3 +303,50 @@ def test_a_snapshot_is_a_part_of_the_maximum_like_swap_is():
     # The bar is the disks alone: without the split it would read 55 + 131 GB of writes
     # against a 580 GB allocation, which is a snapshot being reported as disk growth.
     assert round(info.written / GB) == 28, "55 GB of base disk, halved by the mirror"
+
+
+def test_a_partition_is_hosts_disagreeing_about_who_is_in_the_cluster():
+    """The condition that halves your availability while every VM keeps running. Every
+    node should see every other; one that sees fewer is on the wrong side of it."""
+    from zcli_vsphere.storage import VsanNode, VsanStatus
+
+    whole = VsanStatus(nodes=[VsanNode(host=f"esxi1{n}", health="healthy", members=3)
+                              for n in range(3)])
+    assert whole.healthy and not whole.partitioned
+
+    split = VsanStatus(nodes=[
+        VsanNode(host="esxi11", health="healthy", members=2),
+        VsanNode(host="esxi12", health="healthy", members=2),
+        VsanNode(host="esxi13", health="healthy", members=1),
+    ])
+    assert split.partitioned, "two nodes see each other, the third sees only itself"
+
+    # And the subtler one: every node agrees, and agrees on the wrong number.
+    short = VsanStatus(nodes=[VsanNode(host=f"esxi1{n}", health="healthy", members=2)
+                              for n in range(3)])
+    assert short.partitioned
+
+    assert not VsanStatus(nodes=[VsanNode(host="a", health="unreachable")]).healthy
+
+
+def test_resync_bytes_are_read_from_whichever_field_this_release_uses():
+    """The shape of a syncing object has changed across vSAN releases. Recognising none of
+    them and reporting nothing is honest; guessing at a total is not."""
+    from zcli_vsphere.storage import _resync_bytes
+
+    assert _resync_bytes({"a": {"bytesToSync": 100}, "b": {"bytesToSyncTotal": 50}}) == 150
+    assert _resync_bytes({"a": {"components": {"c1": {"bytesToSync": 7}}}}) == 7
+    assert _resync_bytes({"a": {"somethingElse": 1}}) == 0
+    assert _resync_bytes({}) == 0
+
+
+def test_cache_devices_are_not_counted_as_capacity():
+    """In OSA the cache tier holds no data, so counting it would inflate the cluster's
+    capacity by the size of every SSD in it. ESA has no cache tier and every device
+    counts, which is why the architecture has to be passed in."""
+    import inspect
+
+    from zcli_vsphere import storage
+
+    source = inspect.getsource(storage.vsan_status)
+    assert "esa or not d.get(\"isSsd\")" in source
