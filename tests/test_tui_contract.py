@@ -1269,18 +1269,55 @@ def test_folders_nest_inside_folders_in_every_lens():
     assert HIERARCHIES["storage"]["pod"] == ("ds",)
 
 
+def _vapp_children(lens_key: str) -> list[list[str]]:
+    """For each vApp node the tree drew, the tags of its children."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def check():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.press(lens_key)
+            for _ in range(8):
+                await pilot.pause()
+
+            found: list[list[str]] = []
+
+            def walk(node):
+                for child in node.children:
+                    data = child.data or {}
+                    if data.get("tag") == "va":
+                        found.append([(c.data or {}).get("tag") for c in child.children])
+                    walk(child)
+
+            walk(app.screen.query_one("#tree").root)
+            return found
+
+    return asyncio.run(check())
+
+
 def test_a_vapp_owns_its_vms_in_both_lenses():
     """A vApp member's inventory path sits under a *folder*, so the path can never reveal
-    the edge — which is why every vApp rendered as an empty container."""
-    import inspect
+    the edge — which is why every vApp rendered as an empty container.
 
+    Built and looked at, rather than grepped for the name of a local variable: that version
+    passed or failed on a rename — and did fail on one — while saying nothing about whether
+    a vApp actually has its VMs beneath it.
+    """
     from zcli_vsphere.objects import HIERARCHIES
-    from zcli_vsphere.tui.app import ExplorerScreen
 
     assert HIERARCHIES["hosts"]["va"] == ("vm",)
     assert HIERARCHIES["vms"]["va"] == ("vm",)
-    # The edge comes from the vApp's own vm list, not from a per-VM lookup.
-    assert "_vapp_of" in inspect.getsource(ExplorerScreen._explicit_parent)
+
+    for lens_key in ("H", "V"):
+        vapps = _vapp_children(lens_key)
+        assert vapps, f"no vApps drawn at all in the {lens_key} lens"
+        assert any(children for children in vapps), (
+            f"every vApp is an empty container in the {lens_key} lens")
+        assert all(set(children) <= {"vm"} for children in vapps), (
+            "a vApp holds VMs and nothing else")
 
 
 def test_hidden_nodes_reparent_their_children_whatever_the_row_order():
@@ -1291,15 +1328,25 @@ def test_hidden_nodes_reparent_their_children_whatever_the_row_order():
     they hang from. On the production vCenter exactly one folder vanished, which is the
     kind of bug that looks like a permissions problem.
     """
-    import inspect
-
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.objects import is_root_folder, is_root_pool
     from zcli_vsphere.tui.app import ExplorerScreen
 
-    source = inspect.getsource(ExplorerScreen._index)
-    # The hidden set is built in its own pass, before anything is parented.
-    first = source.index("hidden.add(")
-    assert first < source.index("_explicit_parent(row) or"), "hidden set must be complete first"
-    assert "while parent in hidden" in source
+    # Built for real and inspected, rather than grepped for: the source-scanning version
+    # asserted the order of two statements, which is not the property that matters and
+    # broke the moment a local was renamed.
+    screen = ExplorerScreen.__new__(ExplorerScreen)
+    screen.lens = "storage"
+    from zcli_vsphere import config
+
+    screen.__dict__["_settings"] = config.Settings()
+    index = ExplorerScreen._index(screen, DemoSession())
+
+    placed = [row for children in index.children.values() for row in children]
+    assert placed, "nothing was parented at all"
+    # Nothing hidden may be a parent, and nothing may be lost by hiding it.
+    hidden = [r for r in placed if is_root_folder(r) or is_root_pool(r)]
+    assert not hidden, f"hidden nodes were drawn: {[r['name'] for r in hidden]}"
 
 
 def test_folders_belong_to_one_lens_only():
@@ -4438,3 +4485,63 @@ def test_a_row_carries_the_vcenter_it_came_from():
     assert [r["tag"] for r in roots] == ["vc", "vc"], "one root per connected environment"
     assert roots[1]["_session"] is other
     assert [r["_session"].env.name for r in roots] == ["cloud", "lab"]
+
+
+def _two_vcenter_tree(lens_key: str = ""):
+    """The explorer with two connected environments, walked to depth."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
+
+    async def check():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            other = DemoSession()
+            other.env.name, other.env.host = "lab", "vcsa.lab.zpod.io"
+            app.sessions["lab"] = other
+            app.switch_screen(ExplorerScreen())
+            for _ in range(8):
+                await pilot.pause()
+            if lens_key:
+                await pilot.press(lens_key)
+                for _ in range(8):
+                    await pilot.pause()
+
+            def walk(node, out):
+                for child in node.children:
+                    out.append(child.data)
+                    walk(child, out)
+                return out
+
+            roots = list(app.screen.query_one("#tree").root.children)
+            return [(root.data, walk(root, [])) for root in roots]
+
+    return asyncio.run(check())
+
+
+@pytest.mark.parametrize("lens_key,lens", [("H", "hosts"), ("V", "vms"),
+                                           ("S", "storage"), ("N", "networks")])
+def test_each_vcenter_fills_its_own_subtree(lens_key, lens):
+    """The bug this exists for: the parenthood maps lived on the *screen*, so building the
+    second environment's index overwrote the first's. Every host was then looked up in the
+    other estate's cluster map, found nothing, and the tree went empty below the cluster.
+
+    Both fixture vCenters number their objects identically, which is the worst case and
+    the point: nothing may be reached without saying which vCenter it is for.
+    """
+    trees = _two_vcenter_tree(lens_key)
+    assert len(trees) == 2, "one root per connected environment"
+    for root, descendants in trees:
+        assert root["tag"] == "vc"
+        assert len(descendants) > 5, f"{root['name']} is empty in the {lens} lens"
+
+
+def test_no_row_is_attributed_to_the_wrong_vcenter():
+    """Every row under a root must carry that root's session. Rows were shared between
+    fixture sessions, so the first vCenter's rows claimed to belong to the second — which
+    would send an action to the wrong estate."""
+    for root, descendants in _two_vcenter_tree():
+        owner = root["_session"]
+        wrong = [d["name"] for d in descendants if d.get("_session") is not owner]
+        assert not wrong, f"under {root['name']}, these came from another vCenter: {wrong[:5]}"

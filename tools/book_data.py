@@ -2893,6 +2893,33 @@ ISSUES = [
        "expanded at once is a thousand-line tree in which the second vCenter is off the "
        "bottom of the screen, which is the one thing a multi-vCenter tree exists to show.",
    tag="reported"),
+
+ dict(n=191, area="Explorer", title="The second vCenter's tree was empty below the cluster",
+   symptom="Reported within minutes of the multi-environment tree shipping: connect another "
+           "environment and there is nothing under its clusters.",
+   cause="<code>add_branch</code> decided whether a node had children by looking in "
+         "<code>self._tree_index</code> — the <em>first</em> environment's parenthood map — "
+         "while drawing the children from the right one. Morefs are unique within a vCenter "
+         "and not across several, so a second-vCenter cluster was looked up in the first "
+         "vCenter's index, found nothing, was drawn as a leaf, and everything under it "
+         "ceased to exist. The two per-lens maps behind it had the same shape of fault, "
+         "living on the screen where the next environment's index overwrote them.",
+   fix="A <code>LensIndex</code> per environment, carrying its own children map and its own "
+       "vApp and cluster maps, and passed down every branch. Nothing about parenthood can "
+       "now be reached without saying which vCenter it is for.",
+   why="The interesting part is why no test caught it, and why the first three tests written "
+       "for it still did not. Both fixture sessions served the same rows out of a "
+       "module-level table, so the first vCenter's rows were restamped as belonging to the "
+       "second — and, worse for testing, both estates numbered their objects identically, so "
+       "every lookup in the wrong index happened to succeed. Two fixture vCenters that "
+       "cannot be told apart cannot test being two. A session for any environment other than "
+       "<code>cloud</code> now gets its own row objects, its own morefs and its own "
+       "datacenter name, and the regression test walks all four lenses. Reverting the fix "
+       "with that in place fails three of them; before it, none. Two neighbouring tests also "
+       "turned out to be asserting on the <em>source text</em> of the functions involved — "
+       "one broke on a renamed local — and were rewritten to build the tree and look at it, "
+       "which is what they were always meant to be checking.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -3036,7 +3063,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 503, "no network, no config, no vCenter", "the default run"),
+ ("unit", 508, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

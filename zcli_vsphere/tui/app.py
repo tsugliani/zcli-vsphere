@@ -8,6 +8,7 @@ widget rather than seven and why the palette searches every type without being t
 from __future__ import annotations
 
 import contextlib
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from rich.text import Text
@@ -43,6 +44,26 @@ log = mod("tui")
 # datastore usage, and a portgroup's VLAN and uplinks. Everything else on the bar is a
 # screen of its own; the order the bar is walked in lives in VIEW_BAR.
 VIEWS = ("pg", "ds")
+
+
+@dataclass
+class LensIndex:
+    """One vCenter's parenthood, for one lens.
+
+    An object rather than three attributes on the screen, because there is one of these
+    per connected environment and screen state is shared between them. The two maps used
+    to live on the screen: building the second vCenter's index overwrote the first's, so
+    every host was looked up in the *other* estate's cluster map, found nothing, and the
+    tree went empty below the cluster level. Morefs are unique within a vCenter and not
+    across several, so nothing here may be reached without saying which vCenter it is for.
+    """
+
+    children: dict[str, list[dict]] = field(default_factory=dict)
+    vapp_of: dict[str, str] = field(default_factory=dict)
+    cluster_of: dict[str, str] = field(default_factory=dict)
+
+    def under(self, moref: str) -> list[dict]:
+        return self.children.get(moref, [])
 
 
 class ObjectTree(Tree):
@@ -408,8 +429,8 @@ class ExplorerScreen(Screen):
         # One root per connected environment. The index is per session — parenthood is
         # per vCenter and morefs are only unique within one — so it is keyed by env name
         # and every branch is built from its own.
-        self._indexes = {}
-        self._tree_index = {}
+        self._indexes: dict[str, LensIndex] = {}
+        self._tree_index = LensIndex()
         sessions = self.app.sessions or (
             {"": self.app.session} if self.app.session is not None else {})
         # With one vCenter the tree opens as it always has, down to the clusters. With
@@ -419,7 +440,7 @@ class ExplorerScreen(Screen):
         many = len(sessions) > 1
         for name, session in sessions.items():
             self._indexes[name] = self._index(session)
-            if not self._tree_index:
+            if not self._tree_index.children:
                 self._tree_index = self._indexes[name]
 
             vc = inventory.vcenter_row(session)
@@ -434,7 +455,7 @@ class ExplorerScreen(Screen):
             tree.cursor_line = 0
         self._show(tree.cursor_node.data if tree.cursor_node else None)
 
-    def _index(self, session=None) -> dict[str, list[dict]]:
+    def _index(self, session=None) -> LensIndex:
         """Group every showable row under its parent *for this lens*.
 
         Parenthood is lens-specific and cannot come from the path alone. In Hosts &
@@ -460,7 +481,7 @@ class ExplorerScreen(Screen):
         by_path = {r["path"]: r for r in rows if r.get("path")}
         # A VM inside a vApp belongs to the vApp, in every lens. The membership is already
         # on the vApp rows, so this costs nothing.
-        self._vapp_of = {
+        vapp_of = {
             getattr(ref, "_moId", ""): row["moref"]
             for row in rows
             if row["tag"] == "va"
@@ -469,7 +490,7 @@ class ExplorerScreen(Screen):
         }
         # host moref -> cluster moref, from the paths already cached. No extra call.
         clusters = [r for r in rows if r["tag"] == "cl" and r.get("path")]
-        self._cluster_of = {
+        cluster_of = {
             host["moref"]: cluster["moref"]
             for host in rows
             if host["tag"] == "h"
@@ -502,7 +523,8 @@ class ExplorerScreen(Screen):
             # contain folders.
             if row["tag"] == "f" and folder_root(row.get("path", "")) != LENS_ROOT[self.lens]:
                 continue
-            parent = self._explicit_parent(row) or self._nearest(row, by_path)
+            parent = (self._explicit_parent(row, vapp_of, cluster_of)
+                      or self._nearest(row, by_path))
             # Hiding a node must re-parent its children, not orphan them: everything under
             # a cluster's root pool — vApps especially — vanished entirely once the pool
             # itself stopped being drawn.
@@ -523,14 +545,14 @@ class ExplorerScreen(Screen):
                     r.get("name", "").lower(),
                 )
             )
-        return index
+        return LensIndex(children=index, vapp_of=vapp_of, cluster_of=cluster_of)
 
-    def _explicit_parent(self, row: dict) -> str | None:
+    def _explicit_parent(self, row: dict, vapp_of: dict, cluster_of: dict) -> str | None:
         if row["tag"] == "vm":
             # A vApp owns its VMs in both lenses. Its members' inventory paths sit under a
             # *folder*, so the path can never reveal this edge — which is why the vApps
             # rendered as empty containers.
-            owner = self._vapp_of.get(row["moref"])
+            owner = vapp_of.get(row["moref"])
             if owner:
                 return owner
 
@@ -541,7 +563,7 @@ class ExplorerScreen(Screen):
             # Up one level: a VM sits under its *cluster*, beside the hosts, not under the
             # host that happens to be running it right now. DRS moves it; the cluster does
             # not, and "which host is it on" is a column, not a place in a tree.
-            return self._cluster_of.get(host._moId, host._moId)
+            return cluster_of.get(host._moId, host._moId)
 
         if self.lens == "networks" and row["tag"] == "pg":
             # A distributed portgroup lives in the same folder as its switch, so the path
@@ -583,14 +605,17 @@ class ExplorerScreen(Screen):
         # when VMs moved up to the cluster, so the label carries that step instead.
         grouped = self.lens == "hosts" and parent_tag == "cl"
 
-        for row in index.get(parent_row["moref"], []):
+        for row in index.under(parent_row["moref"]):
             tag = row["tag"]
             if tag not in wanted:
                 continue
 
+            # This vCenter's index, not the screen's. Reading the first environment's
+            # index here made every node of the second one look childless, so nothing
+            # below a cluster was drawn and nothing could be expanded to find it.
             has_children = TYPES[tag].container and any(
                 child["tag"] in HIERARCHIES[self.lens].get(tag, ())
-                for child in self._tree_index.get(row["moref"], [])
+                for child in index.under(row["moref"])
             )
             extra = grouped and tag != "h"
             label = Text(pad) + indented(self._label(tag, row), leaf=not has_children,

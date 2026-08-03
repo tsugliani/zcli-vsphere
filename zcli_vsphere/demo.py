@@ -618,6 +618,31 @@ class _Content:
     about: _About = field(default_factory=_About)
 
 
+def _renumber(value, offset: int):
+    """Rewrite every moref inside a fixture value by a fixed offset.
+
+    Walks the value rather than naming the fields: morefs hide in ``runtime.host``, in the
+    ``vm`` and ``host`` lists, in ``parent`` and in ``_switch_ref``, and a rewrite that
+    misses one produces exactly the bug this exists to catch — a child pointing at a parent
+    in the other estate.
+    """
+    if isinstance(value, _Ref):
+        return _Ref(_shift(value._moId, offset))
+    if isinstance(value, list):
+        return [_renumber(item, offset) for item in value]
+    return value
+
+
+def _shift(moref: str, offset: int) -> str:
+    """``host-20`` → ``host-1020``, keeping the type prefix a moref is recognised by."""
+    head, _, tail = moref.rpartition("-")
+    if not head or not tail:
+        return moref
+    letters = "".join(c for c in tail if c.isalpha())
+    digits = "".join(c for c in tail if c.isdigit())
+    return f"{head}-{letters}{int(digits) + offset}" if digits else moref
+
+
 @dataclass
 class DemoSession:
     env: Environment = field(
@@ -642,12 +667,58 @@ class DemoSession:
         The second half matters: the MAC index is not an object type, and a cache that
         silently returned nothing for it made a search that works against every real vCenter
         find nothing here — with no error to explain why.
+
+        Rows are copied per session. A real ``Session`` builds its own dicts, so two of them
+        never share a row; this fixture handed both the same objects out of a module-level
+        table, and anything written onto a row by one session was read back by the other.
+        Two fixture sessions have to be two vCenters or they cannot test being two. Their
+        morefs stay identical on purpose — two estates that number their objects the same
+        way is the worst case for one leaking into the other, and the thing worth testing.
         """
         if tag in ROWS:
-            return ROWS[tag]
+            return self.built.setdefault(f"rows:{tag}", self._rows_for(tag))
         if builder is None:
             return []
         return self.built.setdefault(tag, builder())
+
+    def _rows_for(self, tag: str) -> list[dict]:
+        """This session's own copy of the fixture rows.
+
+        A real ``Session`` builds its own dicts, so two of them never share a row; this
+        fixture handed both the same objects out of a module-level table, and anything one
+        session wrote onto a row the other read back.
+
+        A session for any environment other than ``cloud`` also gets its *own* morefs and
+        its own datacenter name. Two fixture vCenters that number their objects identically
+        cannot detect one estate's index being used for the other — every lookup happens to
+        succeed against the wrong data — which is precisely the fault that shipped: a
+        cluster in the second vCenter was checked for children against the first vCenter's
+        index, found none, was drawn as a leaf, and everything under it disappeared.
+        """
+        offset = self._offset
+        if not offset:
+            return [dict(row) for row in ROWS[tag]]
+
+        name = self.env.name
+        out = []
+        for row in ROWS[tag]:
+            copy = {key: _renumber(value, offset) for key, value in row.items()}
+            copy["moref"] = _shift(row["moref"], offset)
+            if isinstance(row.get("path"), str):
+                copy["path"] = row["path"].replace(DC, f"{name}-dc01")
+            if isinstance(row.get("_switch_ref"), str):
+                copy["_switch_ref"] = _shift(row["_switch_ref"], offset)
+            if tag == "dc":
+                copy["name"] = f"{name}-dc01"
+            out.append(copy)
+        return out
+
+    @property
+    def _offset(self) -> int:
+        """Zero for `cloud`, so every existing snapshot is untouched; stable per name."""
+        if self.env.name == "cloud":
+            return 0
+        return 1000 * (1 + sum(ord(c) for c in self.env.name) % 9)
 
     def collect(self, _vim_type, props, *_args, **_kw) -> list[dict]:
         """The unscoped collector, for the one caller that needs every VM's hardware.
