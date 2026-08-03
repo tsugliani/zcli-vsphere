@@ -176,6 +176,9 @@ def _ds(name, moref, kind, cap_gb, free_gb, vms, folder=""):
         "summary.freeSpace": int(free_gb * 1024**3),
         "summary.uncommitted": 0,
         "summary.accessible": True,
+        # False for a local disk, which is what tells a datastore that is meant to be on
+        # one host apart from a shared one that is missing from a host.
+        "summary.multipleHostAccess": not name.startswith("storageLocal-"),
         "vm": [None] * vms,
         "host": [None, None, None],
     }
@@ -550,6 +553,10 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
         local = store["name"].startswith("storageLocal-")
         owner = [h for h in hosts if h["name"].startswith(store["name"].removeprefix("storageLocal-"))]
         mounted = [owner[0]] if local and owner else hosts
+        # One shared datastore missing from one host: the placement trap the ATTACHED
+        # block exists to show, and a fixture without one proves nothing about it.
+        if store["name"] == "ssd-04":
+            mounted = hosts[:-1]
         store["host"] = [_Mount(h["moref"]) for h in mounted]
     for net in rows["pg"]:
         # Every host sees a distributed portgroup; a standard one exists only on the hosts

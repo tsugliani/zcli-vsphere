@@ -148,7 +148,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 164 problems the build actually hit — including one where my own safety guard
+      records the 165 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 149 unit &middot; 23 live</span>
@@ -164,7 +164,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (164)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (165)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -2870,6 +2870,22 @@
           <dt>Why this way</dt><dd class="why">A client device is the worse case and gets the same treatment: the drive belongs to whichever workstation had the console open, so the VM is pinned to a host by something that is not even in the datacentre. The chip sits beside the snapshot one and a third for a VM blocked on a question — three facts that are invisible in every list and each of which turns a routine operation into an incident.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-166">
+        <header>
+          <span class="num">166</span>
+          <div>
+            <h3>Three checks that cost nothing and catch a failed change</h3>
+            <p class="area">Safety &middot; <span class="tag t-ux">ux</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>A VM blocked on a question is powered on, frozen, and indistinguishable from a healthy one in every list. A datastore mounted on three hosts of four works until HA puts a VM on the fourth. A DRS fault explains a VM that will not move, and nothing showed any of them.</dd>
+          <dt>Cause</dt><dd>All three are properties vCenter already returns, or one scalar away. None had been asked for.</dd>
+          <dt>Fix</dt><dd><code>runtime.question</code> joins the VM property set and becomes a red chip. The datastore page subtracts the hosts that mount it from the hosts in its clusters. The cluster's DRS block lists faults with the VM and the reason, and standing recommendations — which under fully automated DRS mean somebody has to press something.</dd>
+          <dt>Why this way</dt><dd class="why">The mount check needed a second look before it was worth having: on the provider it fired on four local disks, each mounted on exactly one host of four, which is what a local disk is. <code>summary.multipleHostAccess</code> is vSphere's own answer to <em>is this shared</em>, and gating on it turned four false alarms into silence. A check that cries wolf is one nobody reads — so the fixture now carries a genuinely partial mount, to prove the check still fires.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -2881,7 +2897,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">406</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">409</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

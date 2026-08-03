@@ -3930,3 +3930,58 @@ def test_a_connected_cd_device_is_flagged_loudly():
     assert ops.cdrom_attachment(iso) == ("[ds] x/y.iso", True)
     assert ops.cdrom_attachment(client) == ("client device", True)
     assert ops.cdrom_attachment(empty)[0] == "", "an empty drive is not an attachment"
+
+
+def test_a_datastore_missing_from_one_host_is_flagged_and_a_local_one_is_not():
+    """Three hosts of four is a placement trap: everything works until HA or DRS puts a VM
+    on the fourth. A local disk on one host of four is not — it is a local disk, and a
+    check that cries wolf about those is one nobody reads."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    session = DemoSession()
+    shared = next(r for r in session.cached("ds") if r["name"] == "ssd-04")
+    whole = next(r for r in session.cached("ds") if r["name"] == "ssd-01")
+    local = next(r for r in session.cached("ds") if r["name"].startswith("storageLocal-"))
+
+    async def gaps(row) -> list[str]:
+        app = ZcliApp(session)
+        async with app.run_test(size=(120, 30)) as pilot:
+            await pilot.pause()
+            screen = DetailScreen(row)
+            app.push_screen(screen)
+            await pilot.pause()
+            return [value.plain for _label, value, _style in screen._ds_gaps()]
+
+    flagged = asyncio.run(gaps(shared))
+    assert flagged and "3 of 4 hosts" in flagged[0]
+    assert "esxi14" in flagged[0], "and says which host cannot see it"
+
+    assert asyncio.run(gaps(whole)) == [], "a datastore every host mounts is silent"
+    assert asyncio.run(gaps(local)) == [], "and so is a local disk"
+
+
+def test_a_drs_fault_is_readable_without_being_reworded():
+    """`VmToHostAntiAffinityRuleViolation` is unreadable and precise. Spacing it keeps the
+    precision; translating it into something friendlier would lose it."""
+    from zcli_vsphere.tui.detail import _spaced
+
+    assert _spaced("VmToHostAntiAffinityRuleViolation") == (
+        "Vm To Host Anti Affinity Rule Violation"
+    )
+    assert _spaced("NoCompatibleHost") == "No Compatible Host"
+
+
+def test_a_vm_blocked_on_a_question_is_collected_and_flagged():
+    """It is powered on, frozen, and looks perfectly healthy in every list — so the
+    property has to be collected, or the flag can never fire."""
+    import inspect
+
+    from zcli_vsphere.objects import TYPES
+    from zcli_vsphere.tui import detail
+
+    assert "runtime.question" in TYPES["vm"].props
+    assert "runtime.question" in inspect.getsource(detail.DetailScreen._vm_flags)

@@ -302,6 +302,9 @@ VM_PROPS = (
     # supported way to recognise a system VM — far better than matching on a name prefix.
     "config.managedBy",
     "runtime.powerState",
+    # A VM waiting on an answer is powered on, frozen, and looks perfectly healthy in
+    # every list. One scalar to make it visible.
+    "runtime.question",
     "runtime.host",
     "runtime.bootTime",
     "config.template",
@@ -516,6 +519,9 @@ CLUSTER = ObjectType(
 # ── Datastore ────────────────────────────────────────────────────────────────
 
 DS_PROPS = (
+    # vSphere's own answer to "is this shared storage": false for a local disk, which is
+    # what tells a partial mount apart from a datastore that is meant to be on one host.
+    "summary.multipleHostAccess",
     "name",
     "summary.type",
     "summary.capacity",

@@ -154,6 +154,13 @@ def _gauge(label: str, pct: float, suffix: str = "", width: int = 6) -> Text:
     return out
 
 
+def _spaced(name: str) -> str:
+    """`VmToHostAntiAffinityRuleViolation` -> `Vm To Host Anti Affinity Rule Violation`."""
+    import re
+
+    return re.sub(r"(?<!^)(?=[A-Z])", " ", name)
+
+
 def _pnic_line(nic) -> Text:
     out = Text()
     out.append(f"{nic.mac:<19}", style=theme.MAC)
@@ -1630,7 +1637,7 @@ class DetailScreen(Screen):
             ),
             (
                 "ATTACHED",
-                self._ds_hosts() + [
+                self._ds_hosts() + self._ds_gaps() + [
                     (
                         "accessible",
                         "yes" if row.get("summary.accessible") else "no",
@@ -2175,6 +2182,46 @@ class DetailScreen(Screen):
                 out.append(("", self._disk_line(device, this_store), None))
         return out
 
+    def _ds_gaps(self):
+        """Hosts in the same cluster that cannot see this datastore.
+
+        A datastore mounted on three hosts of four is a placement trap: everything works
+        until HA or DRS puts a VM on the fourth. vCenter shows the mounts and leaves the
+        subtraction to you.
+        """
+        from .. import inventory
+
+        if not self.row.get("summary.multipleHostAccess"):
+            # A local disk is on one host by design. Reporting "1 of 4 hosts" about it is
+            # a false alarm, and a check that cries wolf is one nobody reads.
+            return []
+
+        mounted = {getattr(getattr(mount, "key", None), "_moId", None)
+                   for mount in (self.row.get("host") or [])}
+        try:
+            hosts = inventory.rows_for(self.app.session, "h")
+            clusters = inventory.rows_for(self.app.session, "cl")
+        except Exception:  # noqa: BLE001
+            return []
+
+        out = []
+        for cluster in clusters:
+            prefix = cluster.get("path", "").rstrip("/") + "/"
+            members = [h for h in hosts if h.get("path", "").startswith(prefix)]
+            if not members:
+                continue
+            missing = [h for h in members if h["moref"] not in mounted]
+            # Only where it is a gap rather than a decision: a datastore no host in the
+            # cluster mounts is another cluster's storage, not a misconfiguration here.
+            if missing and len(missing) < len(members):
+                line = Text(f"{len(members) - len(missing)} of {len(members)} hosts",
+                            style=theme.ORANGE)
+                line.append(f" in {cluster.get('name', '?')} — not on ", style=theme.MUTED)
+                line.append(", ".join(short_host(h.get("name", "")) for h in missing[:4]),
+                            style=theme.ORANGE)
+                out.append(("mounted on", line, None))
+        return out
+
     def _cluster_blocks(self):
         row = self.row
         summary = row.get("summary")
@@ -2429,6 +2476,34 @@ class DetailScreen(Screen):
             if proactive is not None:
                 rows.append(("predictive drs", "yes" if proactive.enabled else "no",
                              theme.state_colour(proactive.enabled)))
+            rows += self._drs_faults(obj)
+        return rows
+
+    def _drs_faults(self, obj):
+        """VMs DRS wanted to move and could not, and moves it is waiting to be told to make.
+
+        The reason is a fault class name — `VmToHostAntiAffinityRuleViolation` — which is
+        unreadable and precise, so it is spaced into words rather than translated into
+        something friendlier and wronger.
+        """
+        rows = []
+        for fault in (getattr(obj, "drsFault", None) or []):
+            for entry in (fault.faultsByVm or []):
+                name = getattr(entry.vm, "name", None) or "?"
+                reasons = ", ".join(_spaced(type(f).__name__) for f in (entry.fault or []))
+                line = Text(f"{name}  ", style=theme.INK)
+                line.append(reasons or "no reason given", style=theme.ORANGE)
+                rows.append(("cannot move", line, None))
+
+        pending = getattr(obj, "recommendation", None) or []
+        if pending:
+            # Fully automated DRS applies these itself, so a standing recommendation means
+            # somebody has to press something.
+            first = pending[0]
+            line = Text(f"{len(pending)} waiting", style=theme.AMBER)
+            line.append(f"   {getattr(first, 'reasonText', '') or first.type}",
+                        style=theme.MUTED)
+            rows.append(("recommendations", line, None))
         return rows
 
     def _ha_rows(self):

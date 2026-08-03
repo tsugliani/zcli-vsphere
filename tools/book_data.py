@@ -2390,6 +2390,22 @@ ISSUES = [
        "question — three facts that are invisible in every list and each of which turns a routine "
        "operation into an incident.",
    tag="ux"),
+
+ dict(n=166, area="Safety", title="Three checks that cost nothing and catch a failed change",
+   symptom="A VM blocked on a question is powered on, frozen, and indistinguishable from a healthy one "
+           "in every list. A datastore mounted on three hosts of four works until HA puts a VM on the "
+           "fourth. A DRS fault explains a VM that will not move, and nothing showed any of them.",
+   cause="All three are properties vCenter already returns, or one scalar away. None had been asked for.",
+   fix="<code>runtime.question</code> joins the VM property set and becomes a red chip. The datastore "
+       "page subtracts the hosts that mount it from the hosts in its clusters. The cluster's DRS block "
+       "lists faults with the VM and the reason, and standing recommendations — which under fully "
+       "automated DRS mean somebody has to press something.",
+   why="The mount check needed a second look before it was worth having: on the provider it fired on "
+       "four local disks, each mounted on exactly one host of four, which is what a local disk is. "
+       "<code>summary.multipleHostAccess</code> is vSphere's own answer to <em>is this shared</em>, and "
+       "gating on it turned four false alarms into silence. A check that cries wolf is one nobody reads "
+       "— so the fixture now carries a genuinely partial mount, to prove the check still fires.",
+   tag="ux"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2512,7 +2528,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 406, "no network, no config, no vCenter", "the default run"),
+ ("unit", 409, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
