@@ -1166,3 +1166,27 @@ def alarm_reset(ctx: typer.Context, ref: str = typer.Argument(..., help="Alarm k
     message = ops.reset_alarm(state.session(), alarm)
     _report(f"{theme.OK} {message}",
             "a condition alarm goes red again if its condition still holds")
+
+
+def events_cmd(
+    ctx: typer.Context,
+    ref: str = typer.Argument(None, help="Any object: VM, host, cluster, datastore…"),
+    type_: str = typer.Option(None, "--type", help="Restrict the lookup to one type tag."),
+    limit: int = typer.Option(20, "-n", "--limit"),
+) -> None:
+    """What vCenter has recorded lately, for one object or the whole environment.
+
+    The same list the TUI shows on `e`. Scoped to the object itself rather than its
+    children: a cluster's own events are about the cluster, and four hundred VM power-ons
+    underneath would bury them.
+    """
+    from .. import ops
+    from . import state_of
+    from .ops_cmds import _print_activity
+
+    state = state_of(ctx)
+    session = state.session()
+    entity = None
+    if ref:
+        entity = inventory.resolve_one(session, ref, type_)["obj"]
+    _print_activity(state, ops.recent_events(session, entity, limit), kind="event")

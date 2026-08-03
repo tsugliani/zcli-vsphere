@@ -646,6 +646,73 @@ class ActionScreen(ModalScreen[object]):
         self.dismiss(None)
 
 
+class EventScreen(ModalScreen[None]):
+    """What vCenter has recorded about this object lately.
+
+    The question after "why is it like that" is "what happened to it", and until now the
+    answer was on the CLI only. Read-only, newest first, and scoped to the object itself
+    rather than its children: a cluster's own events are about the cluster, and mixing in
+    four hundred VM power-ons buries them.
+    """
+
+    BINDINGS = [
+        Binding("escape,q,left", "close", "close", show=False),
+        Binding("r", "reload", "refresh", show=False),
+    ]
+
+    def __init__(self, session, row: dict, limit: int = 40):
+        super().__init__()
+        self.session = session
+        self.row = row
+        self.limit = limit
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="events", classes="pane-modal"):
+            yield Static(pane_title(f"{self.row.get('name', '?')} · events"),
+                         classes="pane-title")
+            body = VerticalScroll(Static(id="events-list"), classes="pane-body")
+            body.can_focus = False
+            yield body
+            yield Static(pane_hints(("r", "refresh"), ("esc", "close")),
+                         classes="pane-hints")
+
+    def on_mount(self) -> None:
+        self.query_one("#events-list", Static).update(
+            Text(" reading…", style=theme.MUTED))
+        self._fetch()
+
+    def action_reload(self) -> None:
+        self._fetch()
+
+    @work(thread=True, exclusive=True, group="events")
+    def _fetch(self) -> None:
+        try:
+            items = ops.recent_events(self.session, self.row.get("obj"), self.limit)
+        except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
+            items = [{"time": None, "user": "", "type": "",
+                      "message": f"events unavailable: {str(exc)[:80]}"}]
+        self.app.call_from_thread(self._paint, items)
+
+    def _paint(self, items: list[dict]) -> None:
+        out = Text()
+        if not items:
+            out.append(" nothing recorded for this object\n", style=theme.MUTED)
+        for item in items:
+            when = item.get("time")
+            out.append(f" {when:%m-%d %H:%M:%S}  " if when else " " * 16, style=theme.MUTED)
+            user = (item.get("user") or "").split("\\")[-1]
+            out.append(f"{user[:18]:<19}", style=theme.MAC)
+            message = (item.get("message") or "").replace("\n", " ")
+            # An error event is the one you opened this pane for.
+            error = "error" in (item.get("type") or "").lower() or "fail" in message.lower()
+            out.append(message[:90], style=theme.RED if error else theme.INK)
+            out.append("\n")
+        self.query_one("#events-list", Static).update(out)
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+
 class CopyScreen(ModalScreen[None]):
     """Pick one of this object's values and put it on the clipboard.
 
@@ -808,6 +875,10 @@ class DetailScreen(Screen):
         Binding("escape,q,left", "leave", "back", show=False),
         Binding("r", "reload", "refresh", show=False),
         Binding("x", "actions", "actions", show=False),
+        # Not `e`: that is catalog edit, and the keymap test is right that a key cannot
+        # mean edit on one screen and events on another. `v` sits beside `g` — both are
+        # views of what surrounds an object rather than operations on it.
+        Binding("v", "events", "events", show=False),
         Binding("g", "open_child", "related objects", show=False),
         Binding("ctrl+y", "copy_menu", "identifiers", show=False),
     ]
@@ -848,7 +919,8 @@ class DetailScreen(Screen):
                 yield Static(id="actionlist")
         yield Static(id="result")
         yield KeyHints(
-            [("x", "actions"), ("g", "related"), ("r", "refresh"), ("^Y", "identifiers"),
+            [("x", "actions"), ("v", "events"), ("g", "related"), ("r", "refresh"),
+             ("^Y", "identifiers"),
              ("^K", "search"), ("esc/q/←", "back")],
             id="hints",
         )
@@ -1649,7 +1721,8 @@ class DetailScreen(Screen):
             (
                 self._heading_with_hint(
                     f"VIRTUAL MACHINES ({len(row.get('vm') or [])})",
-                    "e", ("collapse" if self._disks_expanded else "expand") + " disk lists",
+                    "space",
+                    ("collapse" if self._disks_expanded else "expand") + " disk lists",
                 ),
                 self._datastore_vms(),
             ),
@@ -2741,6 +2814,13 @@ class DetailScreen(Screen):
         return out
 
     # ── running an action ────────────────────────────────────────────────────
+    def action_events(self) -> None:
+        """What vCenter has recorded about this object lately."""
+        if self.row.get("obj") is None:
+            self._say("this object has no live reference to read events from", warn=True)
+            return
+        self.app.push_screen(EventScreen(self.app.session, self.row))
+
     def action_actions(self) -> None:
         """Open the operations for this object. The one way to run any of them."""
         entries = action_table.for_row(self.row)
@@ -2758,7 +2838,7 @@ class DetailScreen(Screen):
             return
         # Expansion toggles, not operations: they change what this page shows and nothing
         # on the vCenter, so they stay on their own keys.
-        if self.row["tag"] == "ds" and event.key == "e":
+        if self.row["tag"] == "ds" and event.key == "space":
             event.stop()
             self._disks_expanded = not self._disks_expanded
             self.render_all()

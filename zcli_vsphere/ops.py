@@ -648,7 +648,9 @@ def recent_tasks(session, entity=None, limit: int = 20) -> list[dict]:
     spec = vim.TaskFilterSpec()
     if entity is not None:
         spec.entity = vim.TaskFilterSpec.ByEntity(
-            entity=entity, recursion=vim.TaskFilterSpec.RecursionOption.self_
+            # `self`, not `self_` — the same enum spelling that broke every per-object
+            # event query broke every per-object task query beside it.
+            entity=entity, recursion=vim.TaskFilterSpec.RecursionOption.self
         )
     collector = manager.CreateCollectorForTasks(spec)
     try:
@@ -680,8 +682,11 @@ def recent_events(session, entity=None, limit: int = 20) -> list[dict]:
     manager = session.content.eventManager
     spec = vim.event.EventFilterSpec()
     if entity is not None:
+        # `self`, not `self_`: pyVmomi keeps vSphere's own spelling for this enum even
+        # though it shadows the keyword, and the trailing underscore raised an
+        # AttributeError for every per-object query — which is every one the TUI makes.
         spec.entity = vim.event.EventFilterSpec.ByEntity(
-            entity=entity, recursion=vim.event.EventFilterSpec.RecursionOption.self_
+            entity=entity, recursion=vim.event.EventFilterSpec.RecursionOption.self
         )
     collector = manager.CreateCollectorForEvents(spec)
     try:

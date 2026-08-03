@@ -36,6 +36,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         [
             ("Enter", "open the full view: details AND actions"),
             ("x", "actions — everything you can do to this object"),
+            ("v", "events — what vCenter has recorded about it lately"),
             ("g", "go to a related object"),
             ("→ ←", "expand / collapse — right also descends, left also ascends"),
             ("Space", "toggle expansion (tree) · select a template (Ctrl+T)"),

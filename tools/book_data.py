@@ -2422,6 +2422,27 @@ ISSUES = [
        "not the reset failing. Neither was exercised against a live vCenter: no lab environment has a "
        "triggered alarm, and the one that does is production and read-only by standing rule.",
    tag="ux"),
+
+ dict(n=168, area="Troubleshooting", title="What happened to this object",
+   symptom="The detail pages showed alarms and tasks and no events. <em>What happened to this VM in the "
+           "last hour</em> meant leaving the TUI, and on the CLI it did not work at all.",
+   cause="Two things. The pane had never been built — and <code>recent_events</code> asked for "
+         "<code>RecursionOption.self_</code>, which does not exist. pyVmomi keeps vSphere's own "
+         "spelling for that enum even though it shadows a Python keyword, so every per-object query "
+         "raised an AttributeError. Every query without an entity worked, which is why it had gone "
+         "unnoticed.",
+   fix="An events pane on <kbd>v</kbd> from any detail page, newest first, errors in red, and a "
+       "top-level <code>events</code> command that takes an object of any type. The enum is spelled "
+       "vSphere's way, with a test that pins both the spelling and its absence in the other form — and "
+       "the same test caught the identical bug one function above, where <code>vm tasks &lt;ref&gt;</code> "
+       "had been raising the same AttributeError against <code>TaskFilterSpec</code>.",
+   why="<kbd>v</kbd> rather than the obvious <kbd>e</kbd>: <kbd>e</kbd> is catalog edit, and the keymap "
+       "test refused the collision — correctly. <kbd>v</kbd> sits beside <kbd>g</kbd>, and both are "
+       "views of what surrounds an object rather than operations on it. The datastore page's own "
+       "expansion moved to <kbd>Space</kbd> at the same time, which is what expands things everywhere "
+       "else. Scoped to the object itself, not its children: a cluster's own events are about the "
+       "cluster, and four hundred VM power-ons underneath would bury them.",
+   tag="bug"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -2544,7 +2565,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 411, "no network, no config, no vCenter", "the default run"),
+ ("unit", 413, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

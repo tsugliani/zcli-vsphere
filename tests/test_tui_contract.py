@@ -4021,3 +4021,46 @@ def test_an_alarm_carries_what_vcenter_needs_to_act_on_it():
     with _pytest.raises(UsageError):
         ops.acknowledge_alarm(None, Alarm(name="x", severity="critical", entity="y",
                                           entity_type="HostSystem"))
+
+
+def test_events_are_scoped_to_the_object_and_the_enum_is_spelled_vspheres_way():
+    """`self`, not `self_`. pyVmomi keeps vSphere's own spelling for this enum even though
+    it shadows the keyword, and the trailing underscore raised an AttributeError for every
+    per-object query — which is every query the events pane makes, and the reason
+    `vm events <ref>` had never worked on the CLI either.
+    """
+    import inspect
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import ops
+
+    assert not hasattr(vim.event.EventFilterSpec.RecursionOption, "self_")
+    assert hasattr(vim.event.EventFilterSpec.RecursionOption, "self")
+
+    for reader in (ops.recent_events, ops.recent_tasks):
+        source = inspect.getsource(reader)
+        assert "RecursionOption.self\n" in source or "RecursionOption.self " in source
+        assert "RecursionOption.self_" not in source, reader.__name__
+
+    assert not hasattr(vim.TaskFilterSpec.RecursionOption, "self_")
+
+
+def test_events_are_one_key_from_any_detail_page():
+    """"What happened to this object" is the question after "why is it like that", and it
+    was on the CLI only."""
+    from zcli_vsphere.tui.detail import DetailScreen, EventScreen
+
+    keys = {b.key: b.action for b in DetailScreen.BINDINGS}
+    # `v`, not `e`: `e` is catalog edit, and no key may carry two meanings.
+    assert keys.get("v") == "events"
+    assert keys.get("e") is None
+    assert EventScreen.BINDINGS, "and the pane can be left again"
+
+    # The datastore page's own expansion moved to space, which is what expands everywhere
+    # else in the app — a key cannot mean events here and expand-this-list there.
+    import inspect
+
+    source = inspect.getsource(DetailScreen.on_key)
+    assert 'event.key == "space"' in source
+    assert 'event.key == "e"' not in source
