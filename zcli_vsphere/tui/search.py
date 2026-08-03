@@ -444,6 +444,9 @@ class SearchScreen(Screen):
         self._unindexed = unindexed
         return out
 
+    def apply_settings(self) -> None:
+        self.reload(columns=True)
+
     def reload(self, *, columns: bool = False) -> None:
         table = self.query_one("#rows", DataTable)
         # A usage bar reads its cell count from a module global, so any table that can show

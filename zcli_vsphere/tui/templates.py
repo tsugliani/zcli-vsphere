@@ -874,6 +874,9 @@ class TemplateScreen(DeployRunner, Screen):
             Text(f" {message}", style=theme.RED if warn else theme.GREEN)
         )
 
+    def apply_settings(self) -> None:
+        self.reload()
+
     def action_refresh_view(self) -> None:
         self.app.session.invalidate("tpl")
         self.reload()

@@ -753,6 +753,9 @@ class EventScreen(ModalScreen[None]):
         self.notify(note)
         self.action_reload()
 
+    def apply_settings(self) -> None:
+        self.action_reload()
+
     def action_reload(self) -> None:
         self._fetch()
 

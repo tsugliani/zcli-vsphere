@@ -131,6 +131,9 @@ class AlarmScreen(Screen):
         self.query_one("#alarms", DataTable).loading = True
         self._fetch()
 
+    def apply_settings(self) -> None:
+        self.reload()
+
     def action_reload(self) -> None:
         self.reload()
 
@@ -371,6 +374,9 @@ class TaskScreen(Screen):
         self.pushed = False
         self.set_interval(2.0, self._fetch)
         self._paint_summary(None)
+
+    def apply_settings(self) -> None:
+        self.reload()
 
     def reload(self) -> None:
         self._fetch()

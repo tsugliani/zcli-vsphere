@@ -394,6 +394,9 @@ class EnvScreen(Screen):
         return lifecycle.for_session(lifecycle.cached("vcenter"), session)
 
     # ── actions ──────────────────────────────────────────────────────────────
+    def apply_settings(self) -> None:
+        self.reload()
+
     def action_add(self) -> None:
         self.app.push_screen(EnvFormScreen(), self._save)
 

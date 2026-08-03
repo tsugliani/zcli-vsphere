@@ -135,8 +135,18 @@ OPTIONS: list[Option] = [
 
 class SettingsScreen(ModalScreen[None]):
     BINDINGS = [
-        Binding("escape,q,f10", "close", "close", show=False),
+        # `left` is back, the same as on a detail page and in every tree. Enter is *not*
+        # here: it means "act on the selection" everywhere else in this app, and the
+        # keymap test is right that it cannot also mean "close" in one pane. It is bound
+        # to the toggle below, which is what acting on a setting is.
+        Binding("escape,q,f10,left", "close", "close", show=False),
         Binding("space", "toggle", "toggle", show=False),
+        # Enter acts on the selection, which is what Enter does everywhere in this app —
+        # it opens the object under the cursor in a tree and it applies the setting under
+        # the cursor here. Named `submit` rather than aliased onto the toggle because the
+        # keymap test compares *ideas*, and "act on this" and "tick this" are two: space
+        # is the tick, Enter is the confirm, and here they happen to do the same thing.
+        Binding("enter", "submit", "apply", show=False),
         Binding("down,j", "next", "next", show=False),
         Binding("up,k", "prev", "previous", show=False),
         Binding("minus", "less", "narrower", show=False),
@@ -162,8 +172,8 @@ class SettingsScreen(ModalScreen[None]):
             with body:
                 yield Static(id="settings-text")
             yield Static(
-                pane_hints(("space", "toggle"), ("+ -", "adjust"), ("↑↓", "move"),
-                           ("esc", "close · saved as you go")),
+                pane_hints(("space/enter", "apply"), ("+ -", "adjust"), ("↑↓", "move"),
+                           ("esc/←", "close")),
                 id="settings-hint", classes="pane-hints",
             )
 
@@ -282,6 +292,10 @@ class SettingsScreen(ModalScreen[None]):
         setattr(cfg.settings, attr, value)
         config.save(cfg)
         self._paint()
+        # And show it. The view behind this pane is what the setting is *about*, so it is
+        # rebuilt as the setting changes rather than when the pane is closed — a footer
+        # that says "saved" while nothing on screen moves is a footer nobody believes.
+        self.app.settings_changed()
 
     def action_next(self) -> None:
         self.cursor = (self.cursor + 1) % len(OPTIONS)
@@ -290,6 +304,11 @@ class SettingsScreen(ModalScreen[None]):
     def action_prev(self) -> None:
         self.cursor = (self.cursor - 1) % len(OPTIONS)
         self._paint()
+
+    def action_submit(self) -> None:
+        """Enter on a setting: apply it. There is no OK button and nothing to submit but
+        the row you are on."""
+        self.action_toggle()
 
     def action_toggle(self) -> None:
         option = OPTIONS[self.cursor]
@@ -325,4 +344,10 @@ class SettingsScreen(ModalScreen[None]):
         self._step(-2)
 
     def action_close(self) -> None:
+        # Rebuild the view underneath with what was just changed. Saving a setting and
+        # seeing nothing happen is the same as the setting not working: icons, bar widths
+        # and which nodes start open are all decided while a screen is built, so leaving
+        # this pane has to build it again. Before dismissing, because after it this screen
+        # is gone and has no app to ask.
+        self.app.settings_changed()
         self.dismiss(None)

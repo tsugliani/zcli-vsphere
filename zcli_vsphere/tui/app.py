@@ -309,6 +309,10 @@ class ListScreen(Screen):
             self.filter_text = ""
             self.reload()
 
+    def apply_settings(self) -> None:
+        """Icons and bar widths are decided per cell as the table is built."""
+        self.reload()
+
     def action_refresh_view(self) -> None:
         self.app.session.invalidate(self.tag)
         self.reload()
@@ -449,6 +453,10 @@ class ExplorerScreen(Screen):
         if tree.cursor_line < 0:
             tree.cursor_line = 0
         self._show(tree.cursor_node.data if tree.cursor_node else None)
+
+    def apply_settings(self) -> None:
+        """Which types start open is decided while the tree is built, so it is rebuilt."""
+        self.build()
 
     def _index(self, session=None) -> LensIndex:
         """Group every showable row under its parent *for this lens*.
@@ -1169,6 +1177,23 @@ class ZcliApp(App):
         here = getattr(self.screen, "view_name", "")
         index = targets.index(here) if here in targets else 0
         self.action_goto(targets[(index + by) % len(targets)])
+
+    def settings_changed(self) -> None:
+        """Rebuild whatever is behind the settings pane, with the settings just changed.
+
+        Saving a setting and seeing nothing happen is the same as the setting not working:
+        icons, bar widths and which nodes start open are all decided while a screen is
+        being built, so the screen has to be built again. Walks past the modals — the
+        settings pane itself is one — to the view underneath.
+        """
+        for screen in reversed(self.screen_stack):
+            if isinstance(screen, ModalScreen):
+                continue
+            apply = getattr(screen, "apply_settings", None)
+            if apply is not None:
+                log.debug(f"settings applied to {type(screen).__name__}")
+                apply()
+            return
 
     def session_for(self, row: dict | None):
         """The session a row came from, or the active one.

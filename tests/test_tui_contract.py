@@ -4650,3 +4650,79 @@ def test_toggling_expansion_changes_the_tree():
 
     assert "cl" not in asyncio.run(closed_tags(["cl", "dc", "f", "pod", "dvs"]))
     assert "cl" in asyncio.run(closed_tags(["dc"])), "unticking a type must close it"
+
+
+def test_changing_a_setting_rebuilds_the_view_behind_it():
+    """Reported: applying a setting did nothing visible, and closing the pane did not help
+    either. Icons, bar widths and which nodes start open are all decided while a screen is
+    *built*, so the screen has to be built again — saving a setting and seeing nothing
+    happen is the same as the setting not working."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.settings import OPTIONS
+
+    async def check():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            for _ in range(4):
+                await pilot.pause()
+
+            def closed_clusters() -> int:
+                """Counted on the explorer, not on `app.screen` — with the settings pane
+                open that is the modal, which has no tree."""
+                found = 0
+
+                def walk(node):
+                    nonlocal found
+                    for child in node.children:
+                        if (child.data or {}).get("tag") == "cl" and not child.is_expanded:
+                            found += 1
+                        walk(child)
+
+                walk(app.screen_stack[1].query_one("#tree").root)
+                return found
+
+            before = closed_clusters()
+            await pilot.press("f10")
+            for _ in range(4):
+                await pilot.pause()
+            # Walk to the Clusters toggle and press Enter on it.
+            target = next(i for i, o in enumerate(OPTIONS) if o.member == "cl")
+            for _ in range(target):
+                await pilot.press("down")
+            await pilot.press("enter")
+            for _ in range(6):
+                await pilot.pause()
+            live = closed_clusters()
+
+            await pilot.press("escape")
+            for _ in range(6):
+                await pilot.pause()
+            return before, live, closed_clusters()
+
+    before, live, after = asyncio.run(check())
+    assert before == 0, "clusters start open by default"
+    assert live > 0, "the view behind the pane did not follow the setting"
+    assert after > 0, "closing the pane lost the change"
+
+
+def test_every_view_can_reapply_its_settings():
+    """One convention, held here rather than remembered: a screen that draws anything a
+    setting decides has to be able to draw it again."""
+    from textual.screen import Screen
+
+    from zcli_vsphere.tui import app as app_module
+    from zcli_vsphere.tui import envs, panes, search, templates
+
+    missing = []
+    for module in (app_module, envs, panes, search, templates):
+        for name in dir(module):
+            obj = getattr(module, name)
+            if (isinstance(obj, type) and issubclass(obj, Screen)
+                    and obj.__module__.startswith("zcli_vsphere")
+                    and getattr(obj, "view_name", None) is not None
+                    and not hasattr(obj, "apply_settings")):
+                missing.append(f"{module.__name__}.{name}")
+    assert not missing, f"views that cannot reapply settings: {missing}"

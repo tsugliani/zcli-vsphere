@@ -2969,6 +2969,32 @@ ISSUES = [
        "the text is built, because there is no need to guess about a thing being written "
        "right there.",
    tag="reported"),
+
+ dict(n=194, area="Settings", title="Applying a setting changed nothing on screen",
+   symptom="Reported: <em>Enter should also validate, and refresh the current view with the "
+           "correct settings; esc/q/left doesn't refresh with the proper settings either.</em>",
+   cause="Icons, bar widths and which nodes start open are all decided while a screen is "
+         "<em>built</em>, and nothing rebuilt it. The setting was saved to the encrypted "
+         "store and applied to the app, and the view behind the pane went on drawing what "
+         "it had drawn before — so the footer said <em>saved as you go</em> while nothing "
+         "moved, which is indistinguishable from the setting not working. <kbd>Enter</kbd> "
+         "did nothing at all, and <kbd>←</kbd> was not bound.",
+   fix="One convention, <code>apply_settings()</code>, on every screen that draws something "
+       "a setting decides, each pointing at its own rebuild — and a test that fails if a "
+       "view appears without one, which immediately caught the task pane. Changing a "
+       "setting now rebuilds the view <em>as it changes</em> rather than on close, so the "
+       "effect is visible behind the pane while you are still choosing. <kbd>←</kbd> joins "
+       "<kbd>Esc</kbd> and <kbd>q</kbd> as back, the same as on a detail page.",
+   why="<kbd>Enter</kbd> is the interesting part. The obvious reading of the request was "
+       "&ldquo;Enter closes the pane&rdquo;, and the keymap test refused it: Enter means "
+       "<em>act on the selection</em> in every other screen, and a key that also means "
+       "<em>close</em> in one pane is the exact drift that test exists to stop. So Enter "
+       "applies the setting under the cursor — which <em>is</em> acting on the selection — "
+       "and the closing keys stayed the closing keys. Bound as <code>submit</code> rather "
+       "than aliased onto the toggle, because the test compares ideas rather than "
+       "functions: <kbd>space</kbd> ticks a row and <kbd>Enter</kbd> confirms it, and here "
+       "the two happen to do the same thing.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -3112,7 +3138,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 511, "no network, no config, no vCenter", "the default run"),
+ ("unit", 513, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
