@@ -29,6 +29,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   versions, every path, and what is configured. Never prints a credential, and needs no
   network unless given `--connect`.
 - **`--non-interactive`** — never prompt, fail instead. Implies `--yes`.
+- **The vCenter has an icon** — a globe, the one thing that contains all the others. The
+  font the published pages embed is rebuilt by `tools/subset_font.py`, which derives its
+  glyph list from the object registry rather than from memory; a test fails the build if a
+  type's icon is missing from it.
 - **Settings sections on `F10`**, and a new setting: which container types the explorer
   expands by default. Changes apply to the view behind the pane as you make them.
 
@@ -57,6 +61,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **The vCenter's own alarms reached no page.** Certificate expiry, database health and
+  the like hang off the root of the inventory rather than off anything in it, so they
+  appeared in the Alarms view and nowhere else.
 - The second vCenter's tree was empty below the cluster level: parenthood was looked up in the
   first environment's index, and morefs are unique within a vCenter and not across several.
 - `v` on the vCenter refused to show events. An unscoped event filter is every event on the

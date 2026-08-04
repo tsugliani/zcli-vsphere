@@ -3118,6 +3118,54 @@ ISSUES = [
        "a boolean, a crash that did not exist until the moment booleans stopped being "
        "text fields.",
    tag="reported"),
+
+ dict(n=199, area="Typography", title="A thirteenth icon would have been a box for every reader",
+   symptom="Asked what glyph the vCenter should have. It had none — it fell back to the "
+           "coloured <code>vc</code> tag — and the reason was not taste.",
+   cause="The published pages embed their own font, because Textual writes "
+         "<code>font-family: Fira Code</code> into every SVG export and Fira Code has no "
+         "icons, so the type glyphs would be boxes for anyone without a patched font — "
+         "which is most people. The full Nerd Font is 2.2 MB, roughly 3 MB once base64'd "
+         "into each page; subsetted to the glyphs actually used it is 9 KB. That subset "
+         "was cut by hand, so it contained exactly the twelve icons that existed when it "
+         "was cut. A thirteenth would have rendered correctly in the terminal of whoever "
+         "added it and as a box for every reader of the website.",
+   fix="A globe — the one thing that contains all the others, and distinct from the three "
+       "it must not be confused with, since server is a host, building is a datacenter and "
+       "sitemap is a cluster. The glyph list is no longer a list: "
+       "<code>tools/subset_font.py</code> derives it from the object registry and from "
+       "<code>theme</code>, unions it with whatever the current subset already carries, and "
+       "rebuilds the file. A test fails the build if any type's icon is missing from it.",
+   why="The test is the part that matters; the tool is executable instructions for when it "
+       "fails, so the next person does not have to work out how to subset a font. Running "
+       "the check immediately found more than the globe: fifteen ASCII punctuation marks no "
+       "screenshot had yet used, and <code>⚠</code>. Those degrade gracefully — a browser "
+       "falls back to another font for standard Unicode — while a private-use codepoint "
+       "like the icons has no fallback anywhere and is always a box, which is the "
+       "distinction worth knowing. It also turned up that <code>◐</code>, the "
+       "maintenance-mode marker, is not in MapleMono at all and has always relied on that "
+       "fallback. And the first build was 23 KB rather than 9: the subsetter keeps hinting "
+       "and layout tables by default, which an SVG that draws one glyph at a fixed size "
+       "cannot use.",
+   tag="reported"),
+
+ dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
+   symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
+           "appeared in the Alarms view and nowhere else.",
+   cause="Every detail page asks its managed object for its triggered alarms, and the "
+         "vCenter row has no managed object to ask — its row is built rather than "
+         "collected. So <code>_alarm_block</code> returned nothing, for the one object "
+         "whose alarms are about the vCenter itself.",
+   fix="<code>vcenter_alarms</code> finds them by entity instead, matching the root folder "
+       "two ways because it goes by two names: pyVmomi calls it <code>Folder-group-d1</code> "
+       "and the client shows it as the vCenter's hostname. Only its own — a page listing "
+       "every VM's alarm would bury the handful that are actually about the vCenter.",
+   why="These are the alarms least likely to be noticed and most likely to matter: "
+       "certificate expiry, database health, a full log partition. The fixture had no "
+       "vCenter-level alarm, which is why nothing caught it — every alarm in it hung off a "
+       "host, a datastore or a VM. It has one now, and the same omission is the third time "
+       "this session that a fixture with nothing of a kind meant no test of that kind.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -3261,7 +3309,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 525, "no network, no config, no vCenter", "the default run"),
+ ("unit", 527, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

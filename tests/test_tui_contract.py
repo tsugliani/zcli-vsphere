@@ -4920,3 +4920,27 @@ def test_the_property_sheet_puts_the_field_beside_its_label():
         [config.OvfProperty(key=f"guestinfo.p{n}") for n in range(4)], shape)
 
     assert rows == [2, 2, 2, 2], "one row per property, label beside field"
+
+
+def test_the_vcenters_own_alarms_reach_its_page():
+    """Reported: a Certificate Status alarm showed in the Alarms view and nowhere else.
+
+    Certificate expiry, database health, a full log partition — these hang off the root of
+    the inventory rather than off anything in it. Every other page asks its managed object
+    for its alarms, and the vCenter row has no managed object to ask, so its own alarms
+    belonged to no page at all. They are the ones least likely to be noticed and most
+    likely to matter.
+    """
+    from zcli_vsphere import metrics
+    from zcli_vsphere.demo import DemoSession
+
+    session = DemoSession()
+    everywhere = {alarm.name for alarm in metrics.all_alarms(session)}
+    assert "Certificate Status" in everywhere, "the fixture must carry one to test with"
+
+    mine = {alarm.name for alarm in metrics.vcenter_alarms(session)}
+    assert "Certificate Status" in mine, "the vCenter's own alarm did not reach its page"
+    # And only its own: a page that listed every VM's alarm would bury the four that are
+    # actually about the vCenter.
+    assert "Host connection and power state" not in mine
+    assert "Datastore usage on disk" not in mine

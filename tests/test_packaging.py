@@ -108,3 +108,32 @@ def test_the_built_wheel_installs_and_runs(tmp_path):
                       "ZCLI_VSPHERE_STATE_DIR": str(tmp_path / "state")})
     assert doctor.returncode == 0, doctor.stderr
     assert json.loads(doctor.stdout)["version"]["zcli-vsphere"]
+
+
+def test_every_glyph_the_app_draws_is_in_the_embedded_font():
+    """The published pages carry their own font, subsetted to 9 KB.
+
+    That subset was cut by hand once, and the cost was invisible: a thirteenth object type
+    meant its icon rendered as a box for every reader of the website while looking correct
+    in the terminal of whoever added it. The vCenter type shipped with *no* icon because of
+    it. Private-use codepoints are the ones that matter — no system font has a fallback for
+    them, so a missing one is a box and not a slightly different shape.
+
+    Regenerate with:  uv run --with fonttools --with brotli python tools/subset_font.py
+    """
+    from fontTools.ttLib import TTFont
+
+    from zcli_vsphere.objects import TYPES
+
+    root = Path(__file__).resolve().parent.parent
+    embedded = set(TTFont(root / "tools/assets/mono-nf.woff2").getBestCmap())
+
+    missing = {
+        spec.tag: f"U+{ord(spec.icon):04X}"
+        for spec in TYPES.values()
+        if spec.icon and ord(spec.icon) not in embedded
+    }
+    assert not missing, (
+        f"type icons missing from the embedded font: {missing} — "
+        "run tools/subset_font.py, then rebuild the pages"
+    )

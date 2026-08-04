@@ -273,6 +273,28 @@ def alarms_for(session, entity) -> list[Alarm]:
     return _sorted(out)
 
 
+def vcenter_alarms(session) -> list[Alarm]:
+    """Triggered alarms on the vCenter itself, rather than on anything inside it.
+
+    Certificate expiry, database health, a full log partition — these hang off the root
+    of the inventory, which the vSphere client labels with the vCenter's own hostname.
+    They are the alarms least likely to be noticed and most likely to matter, and they
+    belonged to no page at all: every other page asks its managed object for its alarms,
+    and the vCenter row has no managed object to ask.
+
+    Matched two ways because the root goes by two names: pyVmomi calls it
+    ``Folder-group-d1``, and the client shows it as the vCenter's hostname.
+    """
+    root = getattr(getattr(session, "content", None), "rootFolder", None)
+    host = getattr(getattr(session, "env", None), "host", None)
+    out = []
+    for alarm in all_alarms(session):
+        on_root = root is not None and alarm.entity_ref == root
+        if on_root or (host and alarm.entity == host):
+            out.append(alarm)
+    return _sorted(out)
+
+
 def all_alarms(session) -> list[Alarm]:
     """Every triggered alarm on the vCenter, from the root folder down.
 

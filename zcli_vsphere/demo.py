@@ -824,6 +824,10 @@ ALARMS = [
     _alarm("Virtual machine memory usage", "warning", "vcd", "VirtualMachine", 96,
            acked_by="CLOUD\\Administrator"),
     _alarm("Host hardware sensor state", "unknown", "esxi12.cloud.zpod.io", "HostSystem", 210),
+    # On the vCenter itself, not on anything inside it. The fixture had none, which is why
+    # nothing noticed that a vCenter-level alarm appeared in the Alarms view and on no page
+    # — certificate expiry is the real one, and it is the kind nobody sees coming.
+    _alarm("Certificate Status", "critical", "vcsa.cloud.zpod.io", "Folder", 18),
 ]
 
 

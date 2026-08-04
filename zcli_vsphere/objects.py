@@ -821,13 +821,10 @@ FOLDER = ObjectType(
 VCENTER = ObjectType(
     tag="vc",
     colour=theme.AMBER,
-    # No glyph, deliberately, and it falls back to the coloured `vc  ` tag every type has
-    # as its no-Nerd-Font form. Two reasons: this appears exactly once, at the root, next
-    # to its own hostname — the glyphs exist to tell types apart in a mixed list, which
-    # the root is never in — and the font the published pages embed is subsetted to the
-    # glyphs the screenshots actually use, so a thirteenth would render as a box for every
-    # reader of the website.
-    icon="",
+    # A globe: the one thing that contains all the others. The three it must not be
+    # confused with are taken — server is a host, building is a datacenter, sitemap is a
+    # cluster — and this reads as "the whole estate" at one cell against all three.
+    icon="\uf0ac",
     label="vCenter",
     plural="VCENTERS",
     vim_type=vim.Folder,  # never collected; the row is built, see `inventory.vcenter_row`

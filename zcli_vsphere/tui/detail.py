@@ -1167,10 +1167,14 @@ class DetailScreen(Screen):
     def _alarm_block(self):
         """Triggered alarms on this object, worst first."""
         obj = self.row.get("obj")
-        if obj is None:
+        if obj is None and self.row.get("tag") != "vc":
             return []
         try:
-            alarms = metrics.alarms_for(self.app.session, obj)
+            # The vCenter has no managed object to ask, so its own alarms — certificate
+            # expiry, database health — are found by their entity instead. Without this
+            # they appeared in the Alarms view and on no page at all.
+            alarms = (metrics.vcenter_alarms(self.app.session) if obj is None
+                      else metrics.alarms_for(self.app.session, obj))
         except Exception:  # noqa: BLE001 - never let an alarm read break the page
             return []
 

@@ -48,6 +48,9 @@ zcli-vsphere = "zcli_vsphere.cli:main"
 [dependency-groups]
 dev = [
   "pytest>=8.3",
+  # Only for tools/subset_font.py and the test that checks its output.
+  "fonttools>=4.55",
+  "brotli>=1.1",
   "pytest-cov>=6.0",
   "pytest-textual-snapshot>=1.1",
   "respx>=0.21",
