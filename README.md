@@ -495,6 +495,33 @@ Full rationale: **[docs/index.html#open](docs/index.html#open)**.
 
 ---
 
+## Credits
+
+**[virten.net](https://www.virten.net)** — the update check would not exist without it.
+
+VMware publishes build numbers across release notes, KB articles and a dozen product pages, and nowhere in a form a
+program can read. Florian ([@virten](https://x.com/virten), [about](https://www.virten.net/about/)) has maintained a
+machine-readable index of them for years, as a community effort, for free:
+
+| Feed | Used for |
+| --- | --- |
+| [`vcenterReleasesV2.json`](https://www.virten.net/repo/vcenterReleasesV2.json) | vCenter builds, keyed by build number and split by installer OS |
+| [`esxiReleasesV2.json`](https://www.virten.net/repo/esxiReleasesV2.json) | ESXi builds, keyed by build number |
+
+Both carry `minorRelease`, which is the field the whole feature turns on: it is what lets a 7.0 host be offered
+7.0 U3w and never 8.0. Without it, comparing build numbers alone would offer a 9.0 vCenter an 8.0 "upgrade", because
+8.0 U3j (`25413364`) is a higher build than 9.0.2 (`25148086`).
+
+zcli-vsphere reads these files and nothing else from virten.net — [only when you ask](#what-it-looks-like), caching
+the result and showing its age beside anything it claims. If you find the update check useful, the thanks belong
+there. Consider [supporting the site](https://www.virten.net).
+
+Also standing on: [pyVmomi](https://github.com/vmware/pyvmomi), [Textual](https://textual.textualize.io) and
+[Rich](https://rich.readthedocs.io), [Typer](https://typer.tiangolo.com), and `govc`'s noun-then-verb naming, which
+this borrows deliberately so anyone who knows [govmomi](https://github.com/vmware/govmomi) can guess the command.
+
+---
+
 ## License
 
-MIT.
+MIT. See [LICENSE](LICENSE).

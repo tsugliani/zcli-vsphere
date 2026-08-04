@@ -60,6 +60,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Documentation
 
+- **[virten.net](https://www.virten.net) is credited.** The update check reads two release
+  feeds maintained there as a community effort — the only machine-readable index of VMware
+  build numbers there is, and the reason the feature can exist at all.
 - **Windows is untested.** Development and testing are on Linux and macOS. Nothing is known to
   be broken on Windows and nothing has been run there — the ssh hand-off and the console flows
   are the parts most likely to differ.

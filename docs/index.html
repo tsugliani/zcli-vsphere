@@ -110,6 +110,10 @@ section p strong, section p em { color:var(--ink); }
   border-left:2px solid var(--accent); padding:2px 0 2px 16px; margin:26px 0 0;
   font-size:.94rem;
 }
+/* The prose carried no links at all until the release feeds needed crediting. */
+section a { color:var(--accent); text-decoration:none;
+             border-bottom:1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+section a:hover { border-bottom-color:var(--accent); }
 .cmds { margin:28px 0 0; overflow-x:auto; }
 .cmds table { border-collapse:collapse; width:100%; font-size:.9rem; }
 .cmds td { border-top:1px solid var(--line); padding:9px 12px; vertical-align:top; }
@@ -8159,8 +8163,11 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
 </text><text class="s710-terminal-r3" x="12.2" y="727.6" textLength="61" clip-path="url(#s710-terminal-line-29)">enter</text><text class="s710-terminal-r2" x="73.2" y="727.6" textLength="85.4" clip-path="url(#s710-terminal-line-29)">&#160;open&#160;&#160;</text><text class="s710-terminal-r3" x="158.6" y="727.6" textLength="12.2" clip-path="url(#s710-terminal-line-29)">x</text><text class="s710-terminal-r2" x="170.8" y="727.6" textLength="122" clip-path="url(#s710-terminal-line-29)">&#160;actions&#160;&#160;</text><text class="s710-terminal-r3" x="292.8" y="727.6" textLength="12.2" clip-path="url(#s710-terminal-line-29)">/</text><text class="s710-terminal-r2" x="305" y="727.6" textLength="109.8" clip-path="url(#s710-terminal-line-29)">&#160;filter&#160;&#160;</text><text class="s710-terminal-r3" x="414.8" y="727.6" textLength="24.4" clip-path="url(#s710-terminal-line-29)">^Y</text><text class="s710-terminal-r2" x="439.2" y="727.6" textLength="170.8" clip-path="url(#s710-terminal-line-29)">&#160;identifiers&#160;&#160;</text><text class="s710-terminal-r3" x="610" y="727.6" textLength="36.6" clip-path="url(#s710-terminal-line-29)">tab</text><text class="s710-terminal-r2" x="646.6" y="727.6" textLength="146.4" clip-path="url(#s710-terminal-line-29)">&#160;next&#160;view&#160;&#160;</text><text class="s710-terminal-r3" x="793" y="727.6" textLength="12.2" clip-path="url(#s710-terminal-line-29)">?</text><text class="s710-terminal-r2" x="805.2" y="727.6" textLength="85.4" clip-path="url(#s710-terminal-line-29)">&#160;help&#160;&#160;</text>
     </g>
     </g>
-</svg></div></div></div><div class="sub" id="lifecycle-data"><div class="col"><h3>Where the numbers come from</h3><p>The two Virten community release feeds, which are the only machine-readable
-             list of VMware build numbers there is. They are read from a file beside the
+</svg></div></div></div><div class="sub" id="lifecycle-data"><div class="col"><h3>Where the numbers come from</h3><p>The two release feeds from <a href="https://www.virten.net">virten.net</a>,
+             which are the only machine-readable list of VMware build numbers there is —
+             maintained as a community effort, for free, by Florian
+             (<a href="https://x.com/virten">@virten</a>), and the reason this feature can
+             exist at all. They are read from a file beside the
              config — <strong>nothing is fetched behind your back</strong>, the same rule the
              cross-environment index follows — and the age of what is on disk is printed
              beside what it claims.<br><br>

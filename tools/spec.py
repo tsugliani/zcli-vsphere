@@ -702,6 +702,10 @@ section p strong, section p em {{ color:var(--ink); }}
   border-left:2px solid var(--accent); padding:2px 0 2px 16px; margin:26px 0 0;
   font-size:.94rem;
 }}
+/* The prose carried no links at all until the release feeds needed crediting. */
+section a {{ color:var(--accent); text-decoration:none;
+             border-bottom:1px solid color-mix(in srgb, var(--accent) 40%, transparent); }}
+section a:hover {{ border-bottom-color:var(--accent); }}
 .cmds {{ margin:28px 0 0; overflow-x:auto; }}
 .cmds table {{ border-collapse:collapse; width:100%; font-size:.9rem; }}
 .cmds td {{ border-top:1px solid var(--line); padding:9px 12px; vertical-align:top; }}

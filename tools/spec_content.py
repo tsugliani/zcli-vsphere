@@ -754,8 +754,11 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              </tbody></table></div>"""),
 
             ("lifecycle-data", "Where the numbers come from",
-             """The two Virten community release feeds, which are the only machine-readable
-             list of VMware build numbers there is. They are read from a file beside the
+             """The two release feeds from <a href="https://www.virten.net">virten.net</a>,
+             which are the only machine-readable list of VMware build numbers there is —
+             maintained as a community effort, for free, by Florian
+             (<a href="https://x.com/virten">@virten</a>), and the reason this feature can
+             exist at all. They are read from a file beside the
              config — <strong>nothing is fetched behind your back</strong>, the same rule the
              cross-environment index follows — and the age of what is on disk is printed
              beside what it claims.<br><br>
