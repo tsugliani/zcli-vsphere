@@ -163,7 +163,7 @@
       records the 199 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 527 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 528 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -3448,8 +3448,8 @@
         <dl>
           <dt>Symptom</dt><dd>Reported from a production vCenter: a critical <em>Certificate Status</em> alarm appeared in the Alarms view and nowhere else.</dd>
           <dt>Cause</dt><dd>Every detail page asks its managed object for its triggered alarms, and the vCenter row has no managed object to ask — its row is built rather than collected. So <code>_alarm_block</code> returned nothing, for the one object whose alarms are about the vCenter itself.</dd>
-          <dt>Fix</dt><dd><code>vcenter_alarms</code> finds them by entity instead, matching the root folder two ways because it goes by two names: pyVmomi calls it <code>Folder-group-d1</code> and the client shows it as the vCenter's hostname. Only its own — a page listing every VM's alarm would bury the handful that are actually about the vCenter.</dd>
-          <dt>Why this way</dt><dd class="why">These are the alarms least likely to be noticed and most likely to matter: certificate expiry, database health, a full log partition. The fixture had no vCenter-level alarm, which is why nothing caught it — every alarm in it hung off a host, a datastore or a VM. It has one now, and the same omission is the third time this session that a fixture with nothing of a kind meant no test of that kind.</dd>
+          <dt>Fix</dt><dd><code>vcenter_alarms</code> finds them by entity instead, matching the root folder two ways because it goes by two names: pyVmomi calls it <code>Folder-group-d1</code> and the client shows it as the vCenter's hostname. Only its own — a page listing every VM's alarm would bury the handful that are actually about the vCenter.<br><br><strong>That was only half of it, and the operator said so:</strong> the alarm was still missing from the Alarms view. <code>CreateContainerView(rootFolder, …)</code> returns what is <em>inside</em> the container — a container is never a member of its own view — so every entity in the inventory was read except the one these alarms hang from, and they appeared in this tool nowhere at all while sitting in red in the vSphere client. The root folder is now read explicitly, and labelled with the vCenter's hostname rather than with the "Datacenters" the API answers, because that is where the operator remembers seeing it.</dd>
+          <dt>Why this way</dt><dd class="why">These are the alarms least likely to be noticed and most likely to matter: certificate expiry, database health, a full log partition. The fixture had no vCenter-level alarm, which is why nothing caught it. Worse, the first fix's test passed for the wrong reason — the fixture supplies its alarms directly rather than through the collector, so it could not exercise the collection bug at all, and the alarm it gained was labelled with the hostname rather than the "Datacenters" a real vCenter answers, which made a name match succeed that never fires in production. Both are fixed: the fixture now says what the API says, and the regression test stands up a session that behaves like a real one — a view that excludes its own root, and a root with an alarm on it. Reverting the fix fails it.</dd>
         </dl>
       </article>
     </section>
@@ -3463,7 +3463,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">527</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">528</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

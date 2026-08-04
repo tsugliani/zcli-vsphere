@@ -611,11 +611,18 @@ class _About:
     osType: str = "linux-x64"  # noqa: N815
 
 
+# The root of the inventory. pyVmomi calls it `group-d1` and names it "Datacenters"; the
+# vSphere client labels it with the vCenter's hostname, which is why an alarm on it looks
+# like an alarm on the vCenter.
+ROOT_FOLDER = _Ref("group-d1")
+
+
 @dataclass(frozen=True)
 class _Content:
-    """``session.content`` — only ``about``, which is all a fixture is ever asked for."""
+    """``session.content`` — what a fixture is actually asked for."""
 
     about: _About = field(default_factory=_About)
+    rootFolder: _Ref = ROOT_FOLDER  # noqa: N815 - pyVmomi's own spelling
 
 
 def _renumber(value, offset: int):
@@ -809,9 +816,10 @@ class DemoSession:
 _NOW = datetime(2026, 7, 28, 11, 6, 25)
 
 
-def _alarm(name, severity, entity, entity_type, minutes, acked_by=""):
+def _alarm(name, severity, entity, entity_type, minutes, acked_by="", entity_ref=None):
     return Alarm(
         name=name, severity=severity, entity=entity, entity_type=entity_type,
+        entity_ref=entity_ref,
         time=_NOW - timedelta(minutes=minutes),
         acknowledged=bool(acked_by), acknowledged_by=acked_by,
         key=f"alarm-{name}-{entity}",
@@ -827,7 +835,11 @@ ALARMS = [
     # On the vCenter itself, not on anything inside it. The fixture had none, which is why
     # nothing noticed that a vCenter-level alarm appeared in the Alarms view and on no page
     # — certificate expiry is the real one, and it is the kind nobody sees coming.
-    _alarm("Certificate Status", "critical", "vcsa.cloud.zpod.io", "Folder", 18),
+    # Named as the API names it, not as the client displays it: a real vCenter answers
+    # "Datacenters" here, and a fixture that said the hostname made a test pass on a match
+    # that never fires against a real one.
+    _alarm("Certificate Status", "critical", "vcsa.cloud.zpod.io", "Folder", 18,
+           entity_ref=ROOT_FOLDER),
 ]
 
 

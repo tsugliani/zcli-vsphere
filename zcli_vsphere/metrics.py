@@ -307,6 +307,30 @@ def all_alarms(session) -> list[Alarm]:
         return _sorted(supplied())
 
     rows = session.collect(vim.ManagedEntity, ("name", "triggeredAlarmState"))
+
+    # The root folder's own alarms, which the view above cannot contain.
+    #
+    # `CreateContainerView(rootFolder, ...)` returns what is *inside* the container; the
+    # container is never a member of its own view. So every entity in the inventory was
+    # read except the one the vCenter's own alarms hang from — certificate expiry,
+    # database health, a full log partition — and those appeared in this tool nowhere at
+    # all while sitting in red in the vSphere client.
+    #
+    # One extra attribute read on one object. This module's rule is that nothing reads a
+    # managed object attribute per row; one read of one object is the exception that rule
+    # exists to make affordable.
+    root_states = []
+    with contextlib.suppress(Exception):
+        root = session.content.rootFolder
+        root_states = list(getattr(root, "triggeredAlarmState", None) or [])
+        # Labelled with the vCenter's hostname rather than with what the API calls the
+        # root folder. pyVmomi answers "Datacenters"; the vSphere client shows the vCenter
+        # there, and so does every operator's memory of where the alarm was.
+        rows = [*rows, {"name": getattr(getattr(session, "env", None), "host", None)
+                                or getattr(root, "name", "?"),
+                        "triggeredAlarmState": root_states,
+                        "_is_root": True}]
+
     out: list[Alarm] = []
     seen: set[str] = set()
     for row in rows:
@@ -320,7 +344,8 @@ def all_alarms(session) -> list[Alarm]:
                     name=name,
                     description=description,
                     severity=SEVERITY.get(str(state.overallStatus), "unknown"),
-                    entity=getattr(state.entity, "name", row.get("name", "?")),
+                    entity=(row["name"] if row.get("_is_root")
+                            else getattr(state.entity, "name", row.get("name", "?"))),
                     entity_type=type(state.entity).__name__.replace("vim.", ""),
                     time=state.time,
                     acknowledged=bool(state.acknowledged),

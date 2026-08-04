@@ -61,9 +61,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
-- **The vCenter's own alarms reached no page.** Certificate expiry, database health and
-  the like hang off the root of the inventory rather than off anything in it, so they
-  appeared in the Alarms view and nowhere else.
+- **The vCenter's own alarms were never collected.** Certificate expiry, database health
+  and the like hang off the root of the inventory, and a container view does not contain
+  its own container — so they appeared in this tool nowhere at all while sitting in red in
+  the vSphere client. Now read explicitly, shown on the vCenter's page, and labelled with
+  the vCenter's hostname rather than the `Datacenters` the API answers.
 - The second vCenter's tree was empty below the cluster level: parenthood was looked up in the
   first environment's index, and morefs are unique within a vCenter and not across several.
 - `v` on the vCenter refused to show events. An unscoped event filter is every event on the

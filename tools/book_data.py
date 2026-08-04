@@ -3159,12 +3159,25 @@ ISSUES = [
    fix="<code>vcenter_alarms</code> finds them by entity instead, matching the root folder "
        "two ways because it goes by two names: pyVmomi calls it <code>Folder-group-d1</code> "
        "and the client shows it as the vCenter's hostname. Only its own — a page listing "
-       "every VM's alarm would bury the handful that are actually about the vCenter.",
+       "every VM's alarm would bury the handful that are actually about the vCenter.<br><br>"
+       "<strong>That was only half of it, and the operator said so:</strong> the alarm was "
+       "still missing from the Alarms view. <code>CreateContainerView(rootFolder, …)</code> "
+       "returns what is <em>inside</em> the container — a container is never a member of "
+       "its own view — so every entity in the inventory was read except the one these "
+       "alarms hang from, and they appeared in this tool nowhere at all while sitting in "
+       "red in the vSphere client. The root folder is now read explicitly, and labelled "
+       "with the vCenter's hostname rather than with the \"Datacenters\" the API answers, "
+       "because that is where the operator remembers seeing it.",
    why="These are the alarms least likely to be noticed and most likely to matter: "
        "certificate expiry, database health, a full log partition. The fixture had no "
-       "vCenter-level alarm, which is why nothing caught it — every alarm in it hung off a "
-       "host, a datastore or a VM. It has one now, and the same omission is the third time "
-       "this session that a fixture with nothing of a kind meant no test of that kind.",
+       "vCenter-level alarm, which is why nothing caught it. Worse, the first fix's test "
+       "passed for the wrong reason — the fixture supplies its alarms directly rather than "
+       "through the collector, so it could not exercise the collection bug at all, and the "
+       "alarm it gained was labelled with the hostname rather than the \"Datacenters\" a "
+       "real vCenter answers, which made a name match succeed that never fires in "
+       "production. Both are fixed: the fixture now says what the API says, and the "
+       "regression test stands up a session that behaves like a real one — a view that "
+       "excludes its own root, and a root with an alarm on it. Reverting the fix fails it.",
    tag="reported"),
 ]
 
@@ -3309,7 +3322,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 527, "no network, no config, no vCenter", "the default run"),
+ ("unit", 528, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

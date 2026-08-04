@@ -4944,3 +4944,42 @@ def test_the_vcenters_own_alarms_reach_its_page():
     # actually about the vCenter.
     assert "Host connection and power state" not in mine
     assert "Datastore usage on disk" not in mine
+
+
+def test_alarms_on_the_root_folder_are_collected():
+    """`CreateContainerView(rootFolder, ...)` returns what is *inside* the container — the
+    container is never a member of its own view.
+
+    So every entity in the inventory was read except the one the vCenter's own alarms hang
+    from, and a critical Certificate Status alarm sat in red in the vSphere client and
+    appeared in this tool nowhere at all. Reported from a production vCenter.
+
+    The fixture cannot catch this — it supplies its alarms directly rather than going
+    through the collector — so this stands in a session that behaves like the real one:
+    a container view that excludes its own root, and a root that has an alarm on it.
+    """
+    from types import SimpleNamespace
+
+    from zcli_vsphere import metrics
+
+    root = SimpleNamespace(
+        name="Datacenters",
+        triggeredAlarmState=[SimpleNamespace(
+            key="alarm-root-1", overallStatus="red", time=None, acknowledged=False,
+            acknowledgedByUser=None, alarm=SimpleNamespace(info=SimpleNamespace(
+                name="Certificate Status", description="")),
+            entity=SimpleNamespace(name="Datacenters"))],
+    )
+
+    class Session:
+        content = SimpleNamespace(rootFolder=root)
+
+        def collect(self, _vim_type, _props):
+            # What the view actually returns: the contents, never the container.
+            return [{"name": "esxi11", "triggeredAlarmState": []}]
+
+    names = [alarm.name for alarm in metrics.all_alarms(Session())]
+    assert "Certificate Status" in names, (
+        "the root folder's own alarms were not collected — a container view does not "
+        "contain its container"
+    )
