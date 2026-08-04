@@ -13,7 +13,7 @@ from rich.text import Text
 from textual import work
 from textual.app import ComposeResult
 from textual.binding import Binding
-from textual.containers import Vertical, VerticalScroll
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Input, Static
 
@@ -22,7 +22,7 @@ from ..objects import human_bytes
 from .deploy import DeployRunner
 from .panes import progress_bar
 from .resilient import guarded
-from .widgets import HeaderBar, KeyHints
+from .widgets import Choice, HeaderBar, KeyHints, Toggle, pane_hints, pane_title
 
 ASK = "ask at deploy"
 
@@ -133,31 +133,47 @@ class TemplateForm(ModalScreen[dict | None]):
         super().__init__()
         self.existing = existing
 
+    # (id, label, placeholder) — the name only when there is not one already, because it
+    # is the key the catalog stores this under and renaming would orphan a synced copy.
+    FIELDS = (
+        ("tpl-name", "Name", "zbox-13.6"),
+        ("tpl-url", "OVA url", "https://host/path.ova   or   file:///path/to.ova"),
+        ("tpl-desc", "Description", "optional"),
+    )
+
     def compose(self) -> ComposeResult:
         title = f"Edit {self.existing.name}" if self.existing else "Add a template"
         with Vertical(id="tplform", classes="pane-modal"):
-            yield Static(Text(f" {title}", style=f"bold {theme.INK}"), id="tplform-title", classes="pane-title")
-            if self.existing is None:
-                yield Static(Text("  name", style=theme.MUTED))
-                yield Input(placeholder="zbox-13.6", id="tpl-name", classes="finput")
-            yield Static(Text("  OVA url", style=theme.MUTED))
-            yield Input(
-                value=self.existing.url if self.existing else "",
-                placeholder="https://host/path.ova   or   file:///path/to.ova",
-                id="tpl-url", classes="finput",
-            )
-            yield Static(Text("  description", style=theme.MUTED))
-            yield Input(
-                value=self.existing.description if self.existing else "",
-                placeholder="optional", id="tpl-desc", classes="finput",
-            )
+            yield Static(pane_title(title), classes="pane-title")
+            with Vertical(id="tplform-body", classes="pane-body"):
+                for field_id, label, placeholder in self.FIELDS:
+                    if field_id == "tpl-name" and self.existing is not None:
+                        continue
+                    # Label left, field right — the same row shape as the environment
+                    # form and the property sheet. Stacking them spent a line on a word.
+                    with Horizontal(classes="field"):
+                        yield Static(Text(f" {label}", style=theme.MUTED), classes="flabel")
+                        yield Input(
+                            value=self._existing_value(field_id),
+                            placeholder=placeholder,
+                            id=field_id,
+                            classes="finput",
+                        )
+                yield Static(
+                    Text("\n  saving reads the OVF descriptor — about 2 MB, not the whole "
+                         "OVA — and goes straight to its properties", style=theme.MUTED),
+                    id="tplform-note",
+                )
             yield Static(
-                Text("  saving reads the OVF descriptor — about 2 MB, not the whole OVA — "
-                     "and goes straight to its properties", style=theme.MUTED),
-                id="tplform-note",
+                pane_hints(("enter", "save"), ("tab", "next field"), ("esc", "cancel")),
+                classes="pane-hints",
             )
-            yield Static(Text(" enter save   tab next field   esc cancel", style=theme.MUTED),
-                         id="tplform-hint", classes="pane-hints")
+
+    def _existing_value(self, field_id: str) -> str:
+        if self.existing is None:
+            return ""
+        return {"tpl-url": self.existing.url,
+                "tpl-desc": self.existing.description}.get(field_id, "")
 
     def on_mount(self) -> None:
         first = "#tpl-url" if self.existing else "#tpl-name"
@@ -204,44 +220,72 @@ class PropertyForm(ModalScreen[dict | None]):
         self.editable = [p for p in template.properties if p.user_configurable]
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="propform"):
+        with Vertical(id="propform", classes="pane-modal"):
             yield Static(
-                Text(f" {self.template.name} · OVF properties", style=f"bold {theme.INK}"),
-                id="propform-title",
-            )
-            with VerticalScroll(id="propform-body"):
+                pane_title(f"{self.template.name} · OVF properties"), classes="pane-title")
+            with VerticalScroll(id="propform-body", classes="pane-body"):
                 if not self.editable:
                     yield Static(Text("\n  this OVA has no configurable properties\n",
                                       style=theme.MUTED))
                 for index, prop in enumerate(self.editable):
-                    yield Static(self._label(prop))
-                    yield Input(
-                        value=prop.value or "",
-                        # The OVA's own default is the placeholder, so an empty field
-                        # visibly means "whatever the OVA ships with".
-                        placeholder=prop.ova_default or ASK,
-                        # The catalog sheet masks secrets; the editor has to agree, or the
-                        # one screen you open to fill in a password is the one that shows it.
-                        password=_is_secret(prop.key),
-                        id=f"prop-{index}",
-                        classes="finput",
-                    )
+                    # Label left, field right, on one line — the shape every other form in
+                    # this app uses, and the reason it can show twice as many properties
+                    # in the same pane. Stacking the label above the field spent a line on
+                    # something eight characters wide.
+                    with Horizontal(classes="field"):
+                        yield Static(self._label(prop), classes="flabel")
+                        yield self._field(prop, index)
             yield Static(
-                Text(" enter save   tab next field   esc cancel   ·   empty = ask at deploy",
-                     style=theme.MUTED),
-                id="propform-hint",
+                pane_hints(("tab", "next field"), ("enter", "save"), ("esc", "cancel"),
+                           ("", "empty = ask at deploy")),
+                classes="pane-hints",
             )
 
+    def _field(self, prop, index: int):
+        """The widget the property's own type asks for.
+
+        The descriptor says what a property is, so the form should not make the operator
+        read it and translate. A boolean is a toggle, an enumeration is the same picker
+        the rest of the app uses, and everything else is a text field — which is why the
+        `type` column that used to sit beside every row is gone: it was telling you what
+        the widget now shows you.
+        """
+        if prop.is_boolean:
+            return Toggle(
+                "", value=str(prop.value or prop.ova_default or "").lower() == "true",
+                id=f"prop-{index}",
+            )
+        if prop.choices:
+            return Choice(
+                "", list(prop.choices),
+                value=prop.value or prop.ova_default or prop.choices[0],
+                id=f"prop-{index}",
+            )
+        return Input(
+            value=prop.value or "",
+            # The OVA's own default is the placeholder, so an empty field visibly means
+            # "whatever the OVA ships with".
+            placeholder=prop.ova_default or ASK,
+            # The catalog sheet masks secrets; the editor has to agree, or the one screen
+            # you open to fill in a password is the one that shows it.
+            password=_is_secret(prop.key),
+            id=f"prop-{index}",
+            classes="finput",
+        )
+
     def _label(self, prop) -> Text:
-        out = Text(f"  {prop.key}", style=theme.INK)
-        out.append(f"   {prop.type}", style=theme.MUTED)
-        if prop.description:
-            out.append(f"   {prop.description}", style=theme.MUTED)
+        """The key, and the description under it only when there is one worth the room."""
+        out = Text(f" {prop.short_key}", style=theme.INK)
+        if _is_secret(prop.key):
+            out.append("  ●", style=theme.MUTED)
         return out
 
     def on_mount(self) -> None:
         if self.editable:
-            self.query_one("#prop-0", Input).focus()
+            # Untyped: the first property is not necessarily a text field any more, and
+            # asking for an `Input` raised `WrongType` on any OVA whose first configurable
+            # property happens to be a boolean.
+            self.query_one("#prop-0").focus()
 
     def on_input_submitted(self, _event) -> None:
         # Enter anywhere in the form saves it: the fields are one decision, not eight.
@@ -250,7 +294,12 @@ class PropertyForm(ModalScreen[dict | None]):
     def action_submit(self) -> None:
         values = {}
         for index, prop in enumerate(self.editable):
-            text = self.query_one(f"#prop-{index}", Input).value.strip()
+            widget = self.query_one(f"#prop-{index}")
+            if prop.is_boolean:
+                # vSphere wants the OVF spelling, which is the lowercase word.
+                values[prop.key] = "true" if widget.value else "false"
+                continue
+            text = str(widget.value or "").strip()
             values[prop.key] = text or None
         self.dismiss(values)
 
@@ -456,13 +505,18 @@ class TemplateScreen(DeployRunner, Screen):
         out = Text()
         for prop in tpl.properties:
             secret = _is_secret(prop.key)
-            out.append(f" {prop.key:<22}", style=theme.INK if prop.user_configurable else theme.MUTED)
-            out.append(f"{prop.type:<9}", style=theme.MUTED)
+            out.append(f" {prop.key:<24}", style=theme.INK if prop.user_configurable else theme.MUTED)
+            # The type column is gone. `string` against nine keys out of ten told nobody
+            # anything, and where it is *not* a string the value says so better than the
+            # word does: a toggle reads true/false and an enumeration lists its options.
             if prop.value is None:
-                out.append(f"{ASK:<18}", style=theme.ORANGE)
+                out.append(f"{ASK:<20}", style=theme.ORANGE)
             else:
-                out.append(f"{'••••••••' if secret else prop.value:<18.18}", style=theme.AMBER)
-            out.append(f"ova: {prop.ova_default or theme.DASH}\n", style=theme.MUTED)
+                out.append(f"{'••••••••' if secret else prop.value:<20.20}", style=theme.AMBER)
+            if prop.choices:
+                out.append(f"one of: {', '.join(prop.choices)}\n", style=theme.MUTED)
+            else:
+                out.append(f"ova: {prop.ova_default or theme.DASH}\n", style=theme.MUTED)
         if not tpl.properties:
             out.append("  no properties recorded\n", style=theme.MUTED)
         body.update(out)

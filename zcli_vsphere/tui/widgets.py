@@ -222,9 +222,15 @@ class Choice(Static, can_focus=True):
     def render(self) -> Text:
         focused = self.has_focus
         out = Text(" ")
-        out.append(f"{self.label:<16}", style=theme.INK if focused else theme.MUTED)
+        # A form that supplies its own label column passes an empty one here, and sixteen
+        # cells of padding for a label that is not there pushed the value out of line with
+        # every text field beside it.
+        if self.label:
+            out.append(f"{self.label:<16}", style=theme.INK if focused else theme.MUTED)
         shown = (self.labels[self.index] if self.labels else self.value) or "—"
-        out.append(f"{theme.elide(shown, 36):<36}", style=theme.AMBER if focused else theme.INK)
+        width = 36 if self.label else 24
+        out.append(f"{theme.elide(shown, width):<{width}}",
+                   style=theme.AMBER if focused else theme.INK)
         # How many there are to choose from, and — when this field has focus — how.
         if len(self.options) > 1:
             out.append(f"  {len(self.options)} to choose from", style=theme.MUTED)

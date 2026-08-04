@@ -34,6 +34,12 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Changed
 
+- **OVF properties are drawn as what they are.** A boolean is a toggle, an enumerated
+  property is a picker, everything else is a text field — and the `type` column is gone,
+  because the widget now says what it was saying. Label beside field rather than above it,
+  in the property sheet and in *Add a template*, which doubles how many rows fit in a pane.
+  Enumerations are read from the descriptor's `ValueMap` qualifier, which was previously
+  parsed and discarded.
 - **Nothing is truncated that does not have to be.** Error messages, exception text and table
   cells are no longer cut — a `DataTable` clips to its own column width, and every hand-written
   cut was tighter than the column. Event messages wrap to the pane instead of being cut at

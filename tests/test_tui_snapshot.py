@@ -185,6 +185,13 @@ def _template(version: str, *, answered: bool):
             prop("guestinfo.domain", "Domain", "cloud.zpod.io"),
             prop("guestinfo.password", "Root Password", "secret"),
             config.OvfProperty(key="guestinfo.sshkey", label="SSH Public Key"),
+            # A boolean and an enumeration, so the sheet has one of each kind of control
+            # to draw — the whole point of reading the descriptor's type.
+            config.OvfProperty(key="guestinfo.ssh_enabled", label="Enable SSH",
+                               type="boolean", ova_default="false"),
+            config.OvfProperty(key="guestinfo.disk_mode", label="Disk mode",
+                               choices=["thin", "thick", "eagerZeroedThick"],
+                               ova_default="thin"),
         ],
     )
 

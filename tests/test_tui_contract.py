@@ -4835,3 +4835,88 @@ def test_the_update_check_lives_only_on_the_page_that_shows_it():
         assert name in DetailScreen.__dict__, f"{name} belongs on the detail page"
         assert name not in EventScreen.__dict__, f"{name} was pasted into the events pane"
 
+
+
+def _property_form(props, inspect=None):
+    """Open the OVF property sheet on these properties and run `inspect` inside the app.
+
+    The callback runs *while the app is alive*: a query after the context exits finds an
+    empty DOM, which is a test that cannot fail rather than a screen that is empty.
+    """
+    import asyncio
+
+    from zcli_vsphere import config
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.templates import PropertyForm
+
+    template = config.Template(name="t", url="file:///t.ova", properties=props)
+
+    async def run():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            form = PropertyForm(template)
+            app.push_screen(form)
+            for _ in range(6):
+                await pilot.pause()
+            kinds = [type(app.screen.query_one(f"#prop-{i}")).__name__
+                     for i in range(len(props))]
+            extra = inspect(form, app) if inspect else None
+            return kinds, extra
+
+    return asyncio.run(run())
+
+
+def test_a_property_is_drawn_as_whatever_it_is():
+    """The descriptor says what a property is, so the form should not make the operator
+    read the word `boolean` and translate it into a text field they type `true` into.
+
+    This is why the `type` column went: it was telling you what the widget now shows you.
+    """
+    from zcli_vsphere import config
+
+    kinds, _ = _property_form([
+        config.OvfProperty(key="guestinfo.hostname"),
+        config.OvfProperty(key="guestinfo.ssh", type="boolean", ova_default="false"),
+        config.OvfProperty(key="disk.mode", choices=["thin", "thick"], ova_default="thin"),
+        config.OvfProperty(key="guestinfo.password"),
+    ])
+    assert kinds == ["Input", "Toggle", "Choice", "Input"]
+
+
+def test_a_boolean_property_is_saved_in_the_ovf_spelling():
+    """vSphere wants the lowercase word, not Python's `True` — and a form that hands back
+    a bool would have been stringified into exactly that on the way to the descriptor."""
+    from zcli_vsphere import config
+
+    props = [config.OvfProperty(key="guestinfo.ssh", type="boolean", ova_default="false"),
+             config.OvfProperty(key="disk.mode", choices=["thin", "thick"],
+                                ova_default="thick")]
+
+    def submit(form, app):
+        saved: dict = {}
+        form.dismiss = saved.update
+        app.screen.query_one("#prop-0").value = True
+        form.action_submit()
+        return saved
+
+    _kinds, values = _property_form(props, submit)
+    assert values["guestinfo.ssh"] == "true", "a boolean must round-trip as OVF spells it"
+    assert values["disk.mode"] == "thick", "an enumeration keeps the value that was chosen"
+
+
+def test_the_property_sheet_puts_the_field_beside_its_label():
+    """One line per property, not two. Stacking the label above the field spent a whole
+    row on something eight characters wide, which halved how many properties fit."""
+    from zcli_vsphere import config
+
+    def shape(form, _app):
+        rows = form.query(".field")
+        # Label and field are siblings in one horizontal row, as they are in the
+        # environment form — so the two screens read as the same kind of thing.
+        return [len(row.children) for row in rows]
+
+    _kinds, rows = _property_form(
+        [config.OvfProperty(key=f"guestinfo.p{n}") for n in range(4)], shape)
+
+    assert rows == [2, 2, 2, 2], "one row per property, label beside field"

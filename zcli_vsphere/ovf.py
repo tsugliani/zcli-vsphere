@@ -13,6 +13,7 @@ that puts the descriptor later, must still work rather than fail.
 from __future__ import annotations
 
 import io
+import re
 import tarfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -156,6 +157,21 @@ def _child_text(parent, local: str) -> str | None:
     return None
 
 
+# `ValueMap{"thin","thick","eagerZeroedThick"}` — the OVF spec's way of saying "one of
+# these". Everything else a qualifier can carry (MinLen, MaxValue) constrains a value the
+# operator types; this one replaces typing with choosing, which is the difference between
+# a text box and a list.
+VALUE_MAP = re.compile(r'ValueMap\s*\{(.+?)\}', re.S)
+
+
+def _choices(element) -> list[str]:
+    """The values an enumerated property allows, or nothing if it is not one."""
+    match = VALUE_MAP.search(_attr(element, "qualifiers", "") or "")
+    if not match:
+        return []
+    return [part.strip().strip('"\'') for part in match.group(1).split(",") if part.strip()]
+
+
 def _property(element) -> OvfProperty:
     key = _attr(element, "key", "") or ""
     default = _attr(element, "value")
@@ -165,6 +181,7 @@ def _property(element) -> OvfProperty:
     return OvfProperty(
         key=key,
         type=_attr(element, "type", "string") or "string",
+        choices=_choices(element),
         label=label,
         description=description,
         user_configurable=configurable,

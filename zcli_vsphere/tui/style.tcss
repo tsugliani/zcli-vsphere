@@ -498,18 +498,20 @@ ConsoleScreen {
 
 
 
+/* Width only; everything else comes from the shared modal skeleton. Rows are
+   label-left / field-right, as in the environment form and the property sheet. */
 #tplform {
     width: 84;
     height: auto;
-    border: solid #2B333F;
-    background: #171C24;
-    padding: 0 1;
 }
 
-#tplform-title, #tplform-hint, #picker-title, #picker-hint {
-    height: 1;
-    background: #1E242E;
-    margin: 0 -1;
+#tplform .flabel {
+    width: 16;
+}
+
+#tplform-note {
+    color: #737E8C;
+    padding: 0 1;
 }
 
 #tplform-note {
@@ -611,24 +613,35 @@ ConsoleScreen {
     height: 1fr;
 }
 
+/* Width and height only; the header, padding and footer come from the shared modal
+   skeleton, as they do for every other pane. Rows are label-left / field-right, which is
+   the `.field` shape the environment form already uses — so a property sheet and a
+   connection form read as the same kind of thing. */
 #propform {
     width: 92;
-    height: auto;
-    max-height: 86%;
-    border: solid #2B333F;
-    background: #171C24;
-    padding: 0 1;
-}
-
-#propform-title, #propform-hint {
-    height: 1;
-    background: #1E242E;
-    margin: 0 -1;
+    height: 80%;
 }
 
 #propform-body {
-    height: auto;
-    max-height: 30;
+    height: 1fr;
+    max-height: 100%;
+    scrollbar-size: 1 1;
+}
+
+/* The key column. Wider than the environment form's because an OVF key is a sentence
+   pretending to be an identifier — `guestinfo.netprefix`, not `port`. */
+#propform .flabel {
+    width: 26;
+}
+
+#propform Toggle, #propform Choice {
+    height: 1;
+    background: #1E242D;
+    padding: 0 1;
+}
+
+#propform Toggle:focus, #propform Choice:focus {
+    background: #253040;
 }
 
 #settings {

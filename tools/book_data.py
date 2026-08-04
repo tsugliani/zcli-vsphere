@@ -3089,6 +3089,35 @@ ISSUES = [
        "same promise as <em>do not ask me anything</em>, and a cron job that hangs on a "
        "prompt fails in the worst way there is — silently, until someone notices.",
    tag="reported"),
+
+ dict(n=198, area="Forms", title="The property sheet described a value instead of offering it",
+   symptom="Reported: the OVF property pane is not great — the field belongs beside its "
+           "label rather than on the next line, and the <code>type</code> column does not "
+           "earn its place, since a property is obviously a string or a boolean or a list "
+           "and those should be drawn as such.",
+   cause="Both true. Every row spent two lines — a label of eight characters, then the "
+         "field under it — which halved how many properties fitted in a pane. And the "
+         "column that said <code>string</code> nine times out of ten was the form asking "
+         "the operator to read a type and translate it: typing <code>true</code> into a "
+         "text box for a boolean, and guessing the spelling of an enumerated value.",
+   fix="Label left, field right, on one line — the same <code>.field</code> row the "
+       "environment form has always used, so a property sheet and a connection form read "
+       "as the same kind of thing. The widget is chosen from the descriptor: a boolean is "
+       "a toggle, an enumeration is the picker the rest of the app uses, everything else "
+       "is a text field. The <code>type</code> column is gone, because the widget now says "
+       "what it was saying. The same shape for <em>Add a template</em>.",
+   why="Enumerations needed the parser to grow first: the descriptor carries them in "
+       "<code>ovf:qualifiers</code> as <code>ValueMap{&quot;thin&quot;,&quot;thick&quot;}</code>, "
+       "which was being read and thrown away — so a property that had a list of legal "
+       "values was being offered as a free-text box the operator could get wrong. Two "
+       "faults fell out of building it. <code>Choice</code> padded a sixteen-cell label "
+       "column even when the form supplied its own label, which pushed enumerated values "
+       "out of line with every text field beside them. And the form focused its first "
+       "field as <code>query_one(\"#prop-0\", Input)</code> — which raises "
+       "<code>WrongType</code> on any OVA whose first configurable property happens to be "
+       "a boolean, a crash that did not exist until the moment booleans stopped being "
+       "text fields.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -3232,7 +3261,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 522, "no network, no config, no vCenter", "the default run"),
+ ("unit", 525, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

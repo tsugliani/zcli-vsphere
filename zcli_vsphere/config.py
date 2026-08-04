@@ -35,8 +35,15 @@ class OvfProperty(BaseModel):
     label: str = ""
     description: str = ""
     user_configurable: bool = True
+    # From the descriptor's `ValueMap` qualifier. A property with these is chosen from,
+    # never typed into — which is the whole reason the form asks what type a property is.
+    choices: list[str] = Field(default_factory=list)
     ova_default: str | None = None
     value: str | None = None  # None means "ask at deploy"
+
+    @property
+    def is_boolean(self) -> bool:
+        return self.type.strip().lower() == "boolean"
 
     @property
     def short_key(self) -> str:
