@@ -11,6 +11,7 @@ a host specifically supports.
 from __future__ import annotations
 
 import contextlib
+import textwrap
 
 from pyVmomi import vim
 from rich.text import Text
@@ -693,6 +694,46 @@ class ActionScreen(ModalScreen[object]):
         self.dismiss(None)
 
 
+# Where the message column starts: a timestamp and a user, both fixed width.
+EVENT_INDENT = 16 + 19
+
+
+def event_lines(items: list[dict], width: int) -> Text:
+    """The events, wrapped rather than cut.
+
+    At module level so it can be checked without a running app, like every other renderer
+    here. The message used to be truncated at ninety characters — a number with no
+    relation to the pane it was drawn in — which cut exactly the vCenter events that are
+    worth reading, since those are the long ones: a login records the account, the source
+    address and the API it came in on, and all three were past the cut.
+    """
+    out = Text()
+    if not items:
+        out.append(" nothing recorded for this object\n", style=theme.MUTED)
+        return out
+
+    room = max(24, width - EVENT_INDENT - 2)
+    for item in items:
+        when = item.get("time")
+        out.append(f" {when:%m-%d %H:%M:%S}  " if when else " " * 16, style=theme.MUTED)
+        user = (item.get("user") or "").split("\\")[-1]
+        out.append(f"{theme.elide(user, 18):<19}", style=theme.MAC)
+
+        message = " ".join((item.get("message") or "").split())
+        # An error event is the one you opened this pane for.
+        error = "error" in (item.get("type") or "").lower() or "fail" in message.lower()
+        style = theme.RED if error else theme.INK
+        wrapped = textwrap.wrap(message, room) or [""]
+        out.append(f"{wrapped[0]}\n", style=style)
+        for line in wrapped[1:]:
+            # Continuations line up under the message, not under the timestamp: the left
+            # two columns are the index and a wrapped line that starts in them reads as a
+            # new event with no time and no user.
+            out.append(" " * EVENT_INDENT, style=theme.MUTED)
+            out.append(f"{line}\n", style=style)
+    return out
+
+
 class EventScreen(ModalScreen[None]):
     """What vCenter has recorded about this object lately.
 
@@ -728,34 +769,6 @@ class EventScreen(ModalScreen[None]):
             Text(" reading…", style=theme.MUTED))
         self._fetch()
 
-    def action_check_updates(self) -> None:
-        """`U`. The one thing on this page that goes to the network for something other
-        than vCenter, so it is a keystroke rather than something that happens on open."""
-        if self.row["tag"] not in self.UPDATABLE:
-            return
-        self.notify("fetching release data from virten.net …")
-        self._fetch_releases()
-
-    @work(thread=True, exclusive=True, group="releases")
-    @guarded
-    def _fetch_releases(self) -> None:
-        from .. import lifecycle
-
-        product = "vcenter" if self.row["tag"] == "vc" else "esxi"
-        try:
-            feed = lifecycle.refresh(product)
-            note = f"{len(feed.releases)} {product} releases"
-        except Exception as exc:  # noqa: BLE001 - a feed we could not reach is reported
-            note = str(getattr(exc, "message", exc))
-        self.app.call_from_thread(self._releases_fetched, note)
-
-    def _releases_fetched(self, note: str) -> None:
-        self.notify(note)
-        self.action_reload()
-
-    def apply_settings(self) -> None:
-        self.action_reload()
-
     def action_reload(self) -> None:
         self._fetch()
 
@@ -766,24 +779,15 @@ class EventScreen(ModalScreen[None]):
             items = ops.recent_events(self.session, self.row.get("obj"), self.limit)
         except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
             items = [{"time": None, "user": "", "type": "",
-                      "message": f"events unavailable: {str(exc)[:80]}"}]
+                      "message": f"events unavailable: {str(exc)}"}]
         self.app.call_from_thread(self._paint, items)
 
     def _paint(self, items: list[dict]) -> None:
-        out = Text()
-        if not items:
-            out.append(" nothing recorded for this object\n", style=theme.MUTED)
-        for item in items:
-            when = item.get("time")
-            out.append(f" {when:%m-%d %H:%M:%S}  " if when else " " * 16, style=theme.MUTED)
-            user = (item.get("user") or "").split("\\")[-1]
-            out.append(f"{user[:18]:<19}", style=theme.MAC)
-            message = (item.get("message") or "").replace("\n", " ")
-            # An error event is the one you opened this pane for.
-            error = "error" in (item.get("type") or "").lower() or "fail" in message.lower()
-            out.append(message[:90], style=theme.RED if error else theme.INK)
-            out.append("\n")
-        self.query_one("#events-list", Static).update(out)
+        # Measured, not assumed. The widget knows how wide it is by the time anything is
+        # painted into it; the app size is the fallback for the first paint.
+        body = self.query_one("#events-list", Static)
+        width = body.size.width or int(self.app.size.width * 0.9)
+        body.update(event_lines(items, width))
 
     def action_close(self) -> None:
         self.dismiss(None)
@@ -1413,7 +1417,7 @@ class DetailScreen(Screen):
                             style=theme.MUTED)
                 storage.append((ops.disk_label(device), line, None))
         except Exception as exc:  # noqa: BLE001 - a partial view beats an empty screen
-            network.append(("error", str(exc)[:60], theme.RED))
+            network.append(("error", str(exc), theme.RED))
 
         properties = [
             (key, "(withheld)" if "password" in key.lower() else (value or theme.DASH), None)
@@ -1519,7 +1523,7 @@ class DetailScreen(Screen):
             line = Text("  " * snapshot.depth)
             line.append(f"{theme.CURSOR if snapshot.current else ' '} ",
                         style=theme.AMBER)
-            line.append(f"{snapshot.name[:33]:<35}",
+            line.append(f"{theme.elide(snapshot.name, 33):<35}",
                         style=theme.INK if snapshot.current else theme.MUTED)
             when = snapshot.created
             line.append(f"{when:%Y-%m-%d %H:%M}  " if when else " " * 18,
@@ -1563,7 +1567,7 @@ class DetailScreen(Screen):
         try:
             info = self._storage_info(vm)
         except Exception as exc:  # noqa: BLE001
-            return [("", Text(f"storage unreadable: {str(exc)[:50]}", style=theme.MUTED), None)]
+            return [("", Text(f"storage unreadable: {str(exc)}", style=theme.MUTED), None)]
 
         ceiling = info.ceiling
         pct = info.written_pct
@@ -1687,7 +1691,7 @@ class DetailScreen(Screen):
         try:
             live = metrics.vm_metrics(self.app.session, vm)
         except Exception as exc:  # noqa: BLE001 - counters must never break the page
-            return [("", Text(f"counters unavailable: {str(exc)[:50]}", style=theme.MUTED), None)]
+            return [("", Text(f"counters unavailable: {str(exc)}", style=theme.MUTED), None)]
 
         consumed = f"{live.consumed_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB"
         head = [
@@ -1793,7 +1797,7 @@ class DetailScreen(Screen):
         try:
             detail = hostinfo.gather(self.app.session, row["obj"])
         except Exception as exc:  # noqa: BLE001 - a partial view beats an empty screen
-            return [*blocks, ("CONFIGURATION", [("error", str(exc)[:60], theme.RED)])]
+            return [*blocks, ("CONFIGURATION", [("error", str(exc), theme.RED)])]
 
         blocks.append(
             (
@@ -1865,7 +1869,7 @@ class DetailScreen(Screen):
 
         rows.append(("blocked", Text(f"{len(plan.blocked)} cannot move", style=theme.RED), None))
         for name, why in plan.blocked[:8]:
-            line = Text(f"{name[:30]:<32}", style=theme.INK)
+            line = Text(f"{theme.elide(name, 30):<32}", style=theme.INK)
             line.append(why, style=theme.ORANGE)
             rows.append((" ", line, None))
         return rows
@@ -2504,7 +2508,7 @@ class DetailScreen(Screen):
 
                 line = Text("     ")
                 label = (device.deviceInfo.label if device.deviceInfo else "nic")
-                line.append(f"{label[:8]:<9}", style=ink)
+                line.append(f"{theme.elide(label, 8):<9}", style=ink)
                 line.append(f"{device.macAddress or theme.DASH:<19}",
                             style=theme.MAC if here else theme.LINE)
                 line.append(f"{network[:net_width - 2]:<{net_width}}", style=ink)
@@ -2647,7 +2651,7 @@ class DetailScreen(Screen):
             live = metrics.cluster_metrics(self.app.session, row)
         except Exception as exc:  # noqa: BLE001
             return [("CAPACITY", capacity),
-                    ("UTILISATION", [("error", str(exc)[:60], theme.RED)])]
+                    ("UTILISATION", [("error", str(exc), theme.RED)])]
 
         cells = self.bar_cells_for(LABEL, [
             f"{live.used_cpu_mhz / 1000:.1f} / {live.total_cpu_mhz / 1000:.0f} GHz",
@@ -3174,8 +3178,14 @@ class DetailScreen(Screen):
         self._say(f"back from {command}")
 
     def action_events(self) -> None:
-        """What vCenter has recorded about this object lately."""
-        if self.row.get("obj") is None:
+        """What vCenter has recorded about this object lately.
+
+        On the vCenter itself there is no managed object to scope to — and none is wanted:
+        an unscoped filter is every event on the vCenter, which is exactly what the root of
+        the tree should show. Every other type needs its reference, since without one the
+        query would silently widen from "this VM" to "everything".
+        """
+        if self.row.get("obj") is None and self.row["tag"] != "vc":
             self._say("this object has no live reference to read events from", warn=True)
             return
         self.app.push_screen(EventScreen(self.app.session, self.row))
@@ -3266,6 +3276,10 @@ class DetailScreen(Screen):
         )
 
     # ── navigation ───────────────────────────────────────────────────────────
+    def apply_settings(self) -> None:
+        """Icons and bar widths are chosen as the page is drawn, so it is drawn again."""
+        self.action_reload()
+
     def action_check_updates(self) -> None:
         """`U`. The one thing on this page that goes to the network for something other
         than vCenter, so it is a keystroke rather than something that happens on open."""

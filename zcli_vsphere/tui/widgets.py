@@ -224,7 +224,7 @@ class Choice(Static, can_focus=True):
         out = Text(" ")
         out.append(f"{self.label:<16}", style=theme.INK if focused else theme.MUTED)
         shown = (self.labels[self.index] if self.labels else self.value) or "—"
-        out.append(f"{shown[:36]:<36}", style=theme.AMBER if focused else theme.INK)
+        out.append(f"{theme.elide(shown, 36):<36}", style=theme.AMBER if focused else theme.INK)
         # How many there are to choose from, and — when this field has focus — how.
         if len(self.options) > 1:
             out.append(f"  {len(self.options)} to choose from", style=theme.MUTED)

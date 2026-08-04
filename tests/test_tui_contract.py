@@ -4731,3 +4731,66 @@ def test_every_view_can_reapply_its_settings():
                     and not hasattr(obj, "apply_settings")):
                 missing.append(f"{module.__name__}.{name}")
     assert not missing, f"views that cannot reapply settings: {missing}"
+
+
+def test_event_messages_wrap_rather_than_being_cut():
+    """Reported: events on the vCenter are truncated.
+
+    They were cut at ninety characters — a number with no relation to the pane they were
+    drawn in — which lost exactly the events worth reading, since the long ones are the
+    informative ones: a login records the account, the source address and the API it came
+    in in that order, and everything past the account was gone.
+    """
+    from zcli_vsphere.tui.detail import EVENT_INDENT, event_lines
+
+    message = (
+        "User administrator@vsphere.local@10.60.10.44 logged in as VMware vim-java "
+        "1.0; session 52a1c0de-9f3b-4a7c-8e21-6d5f0b2c9a11 established over vSphere API"
+    )
+    lines = event_lines([{"time": None, "user": "administrator", "type": "UserLoginSession",
+                          "message": message}], width=100).plain.rstrip("\n").split("\n")
+
+    assert len(lines) > 1, "a message this long has to wrap"
+    joined = " ".join(line.strip() for line in lines)
+    for word in ("logged", "52a1c0de-9f3b-4a7c-8e21-6d5f0b2c9a11", "vSphere", "API"):
+        assert word in joined, f"{word!r} was lost"
+    # Continuations line up under the message rather than under the timestamp.
+    assert all(line.startswith(" " * EVENT_INDENT) for line in lines[1:])
+    assert all(len(line) <= 100 for line in lines), "wrapped past the width it was given"
+
+
+def test_event_wrapping_follows_the_pane_width():
+    """The old cut was a constant. A wider terminal has to mean fewer lines, or the number
+    is still arbitrary — just arbitrary somewhere else."""
+    from zcli_vsphere.tui.detail import event_lines
+
+    item = [{"time": None, "user": "u", "type": "", "message": "word " * 60}]
+    narrow = event_lines(item, width=80).plain.count("\n")
+    wide = event_lines(item, width=200).plain.count("\n")
+    assert wide < narrow
+
+
+def test_the_vcenter_can_show_its_events():
+    """`v` on the tree's root. There is no managed object to scope to and none is wanted:
+    an unscoped filter is every event on the vCenter, which is what the root should show.
+    Every other type still needs its reference, or the query silently widens from "this
+    VM" to "everything"."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen.action_events)
+    assert 'self.row["tag"] != "vc"' in source
+
+
+def test_the_update_check_lives_only_on_the_page_that_shows_it():
+    """It was pasted into the events pane as well, because a scripted edit landed on the
+    first matching anchor in a 3,300-line file. The copy referenced `UPDATABLE`, which
+    only the detail page defines, so it was dead code that would have raised if anything
+    had ever reached it."""
+    from zcli_vsphere.tui.detail import DetailScreen, EventScreen
+
+    for name in ("action_check_updates", "_fetch_releases", "_releases_fetched", "UPDATABLE"):
+        assert name in DetailScreen.__dict__, f"{name} belongs on the detail page"
+        assert name not in EventScreen.__dict__, f"{name} was pasted into the events pane"
+

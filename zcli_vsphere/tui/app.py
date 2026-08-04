@@ -1305,7 +1305,7 @@ class ZcliApp(App):
             session = connect(env)
             live = inventory_mod.resolve_one(session, row["moref"], row.get("tag"))
         except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
-            self.call_from_thread(self.notify, str(exc)[:120], severity="error")
+            self.call_from_thread(self.notify, str(exc), severity="error")
             return
         self.call_from_thread(self._arrive, session, live)
 

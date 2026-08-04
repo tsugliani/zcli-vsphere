@@ -62,7 +62,7 @@ def _transfer(app, plan, job) -> None:
             job.message = "created"
     except Exception as exc:  # noqa: BLE001 - a failed transfer is reported, not raised
         job.state = "failed"
-        job.message = str(exc)[:70]
+        job.message = str(exc)
         return
 
     job.state = "done"
@@ -236,7 +236,7 @@ class PropertyForm(ModalScreen[dict | None]):
         out = Text(f"  {prop.key}", style=theme.INK)
         out.append(f"   {prop.type}", style=theme.MUTED)
         if prop.description:
-            out.append(f"   {prop.description[:52]}", style=theme.MUTED)
+            out.append(f"   {prop.description}", style=theme.MUTED)
         return out
 
     def on_mount(self) -> None:
@@ -429,7 +429,7 @@ class TemplateScreen(DeployRunner, Screen):
         if job is not None and job.state == "planning":
             return Text("planning …", style=theme.CYAN)
         if job is not None and job.state == "failed":
-            return Text(f"{theme.FAIL} {job.message[:26]}", style=theme.RED)
+            return Text(f"{theme.FAIL} {job.message}", style=theme.RED)
 
         if synced:
             return Text(f"{theme.OK} synced", style=theme.GREEN)
@@ -643,7 +643,7 @@ class TemplateScreen(DeployRunner, Screen):
             descriptor = ovf.fetch(tpl.url)
         except Exception as exc:  # noqa: BLE001 - a bad URL is a normal outcome here
             self.app.call_from_thread(
-                self._say, f"cannot read {name}: {str(exc)[:70]}", True)
+                self._say, f"cannot read {name}: {str(exc)}", True)
             return
 
         appeared, vanished = ovf.merge_into(tpl, descriptor)
@@ -781,8 +781,8 @@ class TemplateScreen(DeployRunner, Screen):
                 # does, and on a vCenter with thirty-six portgroups it needs it more.
                 unresolved = "choose one" in message or "no network chosen" in message
                 if unresolved and not placement:
-                    ambiguous = message.split("\n")[0][:60]
-                problems.append(f"{name}: {message[:50]}")
+                    ambiguous = message.split("\n")[0]
+                problems.append(f"{name}: {message}")
         if ambiguous:
             self.app.call_from_thread(self._ask_placement, names, force, ambiguous)
             return

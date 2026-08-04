@@ -329,7 +329,7 @@ class PlacementForm(ModalScreen[dict | None]):
                 if self.networks:
                     yield Static(Text("\n NETWORKS", style=theme.CYAN))
                 for declared in self.networks:
-                    field = Choice(declared[:15], [], tag="pg")
+                    field = Choice(theme.elide(declared, 15), [], tag="pg")
                     self.nets[declared] = field
                     yield field
             yield Static(
@@ -448,7 +448,7 @@ class DeployForm(ModalScreen[dict | None]):
                 if nics:
                     yield Static(Text("\n NETWORKS", style=theme.CYAN))
                 for index, current in enumerate(nics):
-                    choice = Choice(current[:15] or f"nic {index}", networks, value=current,
+                    choice = Choice(theme.elide(current, 15) or f"nic {index}", networks, value=current,
                                     rows=option_rows(self.session, "pg"), tag="pg")
                     # Rebuilt from the compute target once one is chosen.
                     choice.blank = True
@@ -566,7 +566,7 @@ class DeployRunner:
                 values, answers["networks"], power_on=answers["power_on"],
             )
         except Exception as exc:  # noqa: BLE001 - a failed deploy must say why, not vanish
-            self.app.call_from_thread(self._deploy_done, answers["name"], str(exc)[:70], True)
+            self.app.call_from_thread(self._deploy_done, answers["name"], str(exc), True)
             return
         session.invalidate("vm")
         self.app.call_from_thread(self._deploy_done, answers["name"], "", False)

@@ -198,7 +198,7 @@ class OptionsScreen(ModalScreen[dict | None]):
             here = index == self.cursor
             out.append(f" {theme.CURSOR if here else ' '} ", style=theme.AMBER)
             out.append(f"{label:<8}", style=theme.INK if here else theme.MUTED)
-            out.append(f"{value[:58]}\n", style=theme.AMBER if here else theme.INK)
+            out.append(f"{value}\n", style=theme.AMBER if here else theme.INK)
             # Why a row cannot be changed goes under it, not beside it: the same shape as
             # the actions pane, where an unavailable action says what it needs.
             if blocked:

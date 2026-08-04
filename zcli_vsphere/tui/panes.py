@@ -186,7 +186,7 @@ class AlarmScreen(Screen):
         try:
             message = action.run(self.app.session, {"obj": alarm})
         except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
-            self.app.call_from_thread(self.notify, str(exc)[:120], severity="error")
+            self.app.call_from_thread(self.notify, str(exc), severity="error")
             return
         self.app.call_from_thread(self.notify, message)
         self.app.call_from_thread(self.reload)
@@ -194,7 +194,7 @@ class AlarmScreen(Screen):
     def _type_cell(self, entity_type: str) -> Text:
         tag = tag_for_vim(entity_type)
         if not tag:
-            return Text(entity_type[:7], style=theme.MUTED)
+            return Text(entity_type, style=theme.MUTED)
         out = type_marker(tag, self.app.settings.icons)
         out.append(tag, style=theme.MUTED)
         return out
@@ -210,8 +210,8 @@ class AlarmScreen(Screen):
             ink = theme.MUTED if alarm.acknowledged else theme.INK
             table.add_row(
                 severity_text(alarm.severity, alarm.acknowledged),
-                Text(alarm.name[:28], style=ink),
-                Text(alarm.entity[:20], style=ink),
+                Text(alarm.name, style=ink),
+                Text(alarm.entity, style=ink),
                 # The same marker the explorer and the palette use, rather than vSphere's
                 # class name: `VirtualMachine` truncated to eleven cells said less than an
                 # icon does, and said it differently from every other view.
@@ -366,7 +366,7 @@ class TaskScreen(Screen):
 
     def _degrade(self, why: str) -> None:
         """A watcher that failed at runtime is worth saying out loud; then fall back."""
-        self.notify(f"pushed updates unavailable ({why[:60]}) — polling every 2s",
+        self.notify(f"pushed updates unavailable ({why}) — polling every 2s",
                     severity="warning")
         self._poll()
 
@@ -402,12 +402,12 @@ class TaskScreen(Screen):
             when = task.started or task.queued
             table.add_row(
                 Text(f" {glyph}", style=colour),
-                Text(task.name[:17], style=theme.INK),
-                Text(task.target[:14], style=theme.INK),
+                Text(task.name, style=theme.INK),
+                Text(task.target, style=theme.INK),
                 progress_bar(task.progress) if task.state in ("running", "queued")
-                else Text(task.error[:17] if task.error else "", style=theme.RED),
+                else Text(task.error if task.error else "", style=theme.RED),
                 Text(task.state, style=TASK_COLOUR.get(task.state, theme.MUTED)),
-                Text(short_user(task.user)[:13], style=theme.MUTED),
+                Text(short_user(task.user), style=theme.MUTED),
                 Text(f"{when:%H:%M:%S}" if when else "", style=theme.MUTED),
             )
 

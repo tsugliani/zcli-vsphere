@@ -83,6 +83,20 @@ BAR_FULL = "█"
 BAR_EMPTY = "░"
 SPINNER = "⠿"
 
+
+def elide(text: str, width: int) -> str:
+    """Cut to ``width`` with a marker, for the hand-drawn columns only.
+
+    Nothing in a widget should call this: a DataTable clips its own cells to the column
+    width, and a scrolling pane can simply be wider. It exists for the blocks that are one
+    ``Static`` drawing several columns itself, where a long value in the first column would
+    push every value after it out of alignment — there is no component to manage that, so
+    the block manages it, and says so with a marker rather than pretending the value ended
+    where it was cut.
+    """
+    text = str(text)
+    return text if len(text) <= width else text[: max(1, width - 1)] + "…"
+
 # ── Boxes ────────────────────────────────────────────────────────────────────
 # Rich's SQUARE box draws a full grid; the documented look is a plain outline with a
 # left-aligned title, so heavy internal dividers are stripped out.

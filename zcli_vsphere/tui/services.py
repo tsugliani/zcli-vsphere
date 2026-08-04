@@ -107,8 +107,8 @@ class ServiceScreen(Screen):
             table.add_row(
                 Text(f" {theme.OK if svc.running else '·'}",
                      style=theme.GREEN if svc.running else theme.MUTED),
-                Text(svc.key[:17], style=theme.INK if notable else theme.MUTED),
-                Text(svc.label[:29], style=theme.MUTED),
+                Text(svc.key, style=theme.INK if notable else theme.MUTED),
+                Text(svc.label, style=theme.MUTED),
                 Text("running" if svc.running else "stopped",
                      style=theme.state_colour("connected" if svc.running else "disconnected")),
                 Text(svc.policy, style=theme.GREEN if svc.enabled else theme.MUTED),

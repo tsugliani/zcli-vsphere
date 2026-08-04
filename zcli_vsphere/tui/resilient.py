@@ -63,4 +63,4 @@ def _report(self, exc: BaseException) -> None:
     # A screen that has gone away cannot be told, and failing to report a failure must
     # not itself become one.
     with contextlib.suppress(Exception):
-        self.app.call_from_thread(self.notify, str(message)[:160], severity="error")
+        self.app.call_from_thread(self.notify, str(message), severity="error")

@@ -671,3 +671,16 @@ ConsoleScreen {
     max-height: 100%;
     scrollbar-size: 1 1;
 }
+
+/* ── events (v) ───────────────────────────────────────────────────────────── */
+/* An event message is a sentence, not a cell: this pane is for reading, so it takes the
+   width it can get and wraps rather than cutting. Without a width of its own it sized
+   itself to whatever its longest line happened to be. */
+#events {
+    width: 92%;
+    height: 80%;
+}
+
+#events-list {
+    width: 100%;
+}

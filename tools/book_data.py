@@ -3000,6 +3000,42 @@ ISSUES = [
        "longer focused cannot dismiss itself — so the other order applied every setting "
        "perfectly and then left the pane sitting open on top of them.",
    tag="reported"),
+
+ dict(n=195, area="Layout", title="Everything that cut a string, and why most of it should not have",
+   symptom="Reported: events on the vCenter are truncated — followed by <em>check anything "
+           "in this app that truncates strings; I don't think it's right to truncate "
+           "anything until specified otherwise, textual tui/components should manage "
+           "this.</em>",
+   cause="A hundred and four cuts, added one at a time, each a number chosen for the "
+         "terminal in front of me at the time. The events pane cut messages at ninety "
+         "characters, which lost exactly the events worth reading: a vCenter login records "
+         "the account, the source address and the API it arrived on, and everything past "
+         "the account was gone.",
+   fix="Four categories, three of them wrong. <strong>Error text</strong> — "
+       "<code>str(exc)[:120]</code> and eight more — no longer cut at all: the end of a "
+       "fault message is routinely the part naming the object. <strong>DataTable cells</strong> "
+       "— nine of them — no longer cut either: Textual clips a cell to its column width "
+       "already, and every hand-written cut was <em>tighter</em> than the column, so it "
+       "cost characters there was room for. <strong>Reading panes</strong> wrap instead: "
+       "the events pane has a width of its own now and wraps to it, with continuations "
+       "aligned under the message rather than under the timestamp. What remains is "
+       "<strong>hand-drawn columns</strong> — one Static drawing several columns itself, "
+       "where a long value in the first pushes everything after it out of line. There is "
+       "no component to manage that, so those go through one <code>theme.elide</code> that "
+       "marks the cut with an ellipsis rather than pretending the value ended there.",
+   why="The operator is right that a component should manage this, and the useful part of "
+       "checking was finding how often no component was being asked to. A cut inside a "
+       "DataTable cell is a second opinion about a decision the table was already making "
+       "correctly. A cut on an error message is a decision about how much of a failure is "
+       "worth reading, made by whoever wrote the line. Only the hand-drawn blocks are a "
+       "real constraint, and naming the helper after what it does — elide, with a visible "
+       "marker — keeps it obvious that they are the exception. Two unrelated defects "
+       "surfaced in the same sweep: <kbd>v</kbd> on the vCenter refused outright because "
+       "its row carries no managed object, when an unscoped event filter is precisely what "
+       "the root should show; and three methods had been pasted into the events pane as "
+       "well as the detail page by a scripted edit that matched the first anchor in a "
+       "3,300-line file.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -3143,7 +3179,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 513, "no network, no config, no vCenter", "the default run"),
+ ("unit", 517, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
