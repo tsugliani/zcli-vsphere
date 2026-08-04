@@ -1,0 +1,171 @@
+"""``zcli-vsphere doctor`` — one block to paste into a bug report.
+
+Everything it prints was already available: the version from ``--version``, the paths from
+``config path``, the log from the state directory, the connection from ``env test``. What
+was missing was one command that gathers them, so a report is a description and a paste
+rather than a conversation about where things live.
+
+Nothing here connects unless asked. ``--connect`` runs the probe; without it this is a
+local self-check that works on a plane, which is exactly when someone is writing the
+report. And nothing here prints a secret: the password is never read, only whether one is
+stored, because the whole point is that the output can be pasted without thinking about it.
+"""
+
+from __future__ import annotations
+
+import platform
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as pkg_version
+
+import typer
+from rich.padding import Padding
+from rich.text import Text
+
+from .. import config, log, render, theme
+
+# What the tool cannot work without. Reported with the version actually loaded, because
+# "it does not work on my machine" and "pyvmomi 7.0 is installed" are the same report.
+DEPENDENCIES = ("pyvmomi", "textual", "rich", "typer", "pydantic", "httpx", "cryptography")
+
+
+def _dep_versions() -> list[tuple[str, str]]:
+    out = []
+    for name in DEPENDENCIES:
+        try:
+            out.append((name, pkg_version(name)))
+        except PackageNotFoundError:
+            out.append((name, "MISSING"))
+    return out
+
+
+def doctor_cmd(
+    ctx: typer.Context,
+    connect: bool = typer.Option(
+        False, "--connect", help="Also probe the environment, as `env test` does."),
+) -> None:
+    """Print everything a bug report needs: versions, paths, and what is configured.
+
+    Safe to paste. No password, no session token and no NFC ticket is read, let alone
+    printed — only whether a credential is stored at all.
+    """
+    from . import state_of
+
+    state = state_of(ctx)
+    out = render.console()
+    cfg = state.cfg
+
+    try:
+        installed = pkg_version("zcli-vsphere")
+    except PackageNotFoundError:
+        from .. import __version__
+
+        installed = f"{__version__} (not installed as a package — PEP 723 or a checkout)"
+
+    feeds = _release_feeds()
+    blocks: list[tuple[str, list[tuple[str, str]]]] = [
+        ("VERSION", [
+            ("zcli-vsphere", installed),
+            ("python", f"{platform.python_version()} ({platform.python_implementation()})"),
+            ("platform", f"{platform.system()} {platform.release()} · {platform.machine()}"),
+            # Named because the one platform nobody has run this on is the one most likely
+            # to be reporting something strange.
+            ("tested on", "Linux and macOS · Windows is untested"),
+            *(_dep_versions()),
+        ]),
+        ("PATHS", [
+            ("config", str(config.config_path())),
+            ("key", str(config.key_path())),
+            ("cache", str(config.cache_dir())),
+            ("log", str(log.log_path())),
+        ]),
+        ("CONFIG", _config_rows(cfg)),
+        ("RELEASE DATA", feeds),
+    ]
+
+    if state.as_json:
+        render.print_json({
+            heading.lower(): {label: value for label, value in rows}
+            for heading, rows in blocks
+        })
+        if connect:
+            _probe_json(state)
+        return
+
+    out.print()
+    for heading, rows in blocks:
+        out.print(Padding(Text(heading, style="head"), (0, 0, 0, 2)))
+        width = max((len(label) for label, _v in rows), default=10)
+        for label, value in rows:
+            line = Text(f"{label:<{width}}  ", style="muted")
+            line.append(str(value), style="crit" if value == "MISSING" else "ink")
+            out.print(Padding(line, (0, 0, 0, 4)))
+        out.print()
+
+    if connect:
+        _probe(state, out)
+    else:
+        out.print(Padding(
+            Text("--connect also probes the environment", style="muted"), (0, 0, 1, 2)))
+
+
+def _config_rows(cfg) -> list[tuple[str, str]]:
+    """What is configured, never what it is configured *with*."""
+    rows = [
+        ("environments", str(len(cfg.environments))),
+        ("default", cfg.default_env or theme.DASH),
+        ("templates", str(len(cfg.templates))),
+        ("macros", str(len(cfg.macros))),
+    ]
+    for env in cfg.environments.values():
+        # Host and user, never the password — and "stored" rather than any part of it,
+        # because a report should not need to be read before it is pasted.
+        rows.append((
+            f"env {env.name}",
+            # Not `user@host`: an SSO username already contains an @, and
+            # `administrator@vsphere.local@vcsa...` reads as a typo in a bug report.
+            f"{env.host}:{env.port} · {env.user} · tls "
+            f"{'skipped' if env.insecure else 'verified'} · api {env.api_version or '?'}"
+            f" · credential {'stored' if env.password else 'MISSING'}",
+        ))
+    return rows
+
+
+def _release_feeds() -> list[tuple[str, str]]:
+    from .. import lifecycle
+
+    rows = []
+    for product in lifecycle.FEEDS:
+        feed = lifecycle.load(product)
+        rows.append((product, f"{len(feed.releases)} releases · {feed.age_text()}"))
+    return rows
+
+
+def _probe(state, out) -> None:
+    from .. import probe
+
+    env = config.resolve_env(state.cfg, state.env_name, insecure=state.insecure)
+    out.print(Padding(Text(f"PROBE {env.name}", style="head"), (0, 0, 0, 2)))
+    for step in probe.probe(env):
+        mark, style = ((theme.OK, "ok") if step.ok is True
+                       else ("!", "warn") if step.ok is None else (theme.FAIL, "crit"))
+        line = Text(f"{mark} ", style=style)
+        line.append(f"{step.name:<8}", style="head")
+        line.append(step.text, style="crit" if step.ok is False else "ink")
+        if step.note:
+            line.append(f"   {step.note}", style="muted")
+        out.print(Padding(line, (0, 0, 0, 4)))
+    out.print()
+
+
+def _probe_json(state) -> None:
+    from .. import probe
+
+    env = config.resolve_env(state.cfg, state.env_name, insecure=state.insecure)
+    render.print_json([
+        {"step": step.name, "ok": step.ok, "text": step.text, "note": step.note}
+        for step in probe.probe(env)
+    ])
+
+
+def register(parent: typer.Typer) -> None:
+    parent.command("doctor")(doctor_cmd)

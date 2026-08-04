@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 195 problems the build actually hit — including one where my own safety guard
+      records the 196 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 517 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 522 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (195)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (196)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3388,6 +3388,22 @@
           <dt>Why this way</dt><dd class="why">The measurement is the useful part, and the first attempt at it was wrong. Reversing the sort inside <code>cluster_metrics</code> left its source-scanning test passing, which looked like proof the test was worthless — until the function turned out to sort <em>twice</em>, so the behaviour had not changed and the test was right to pass. Reversing the second sort, the one that decides, is what shows it: the old assertions both still hold and the rewritten test fails. A claim about a test being weak is itself a claim that needs testing. The remaining fifty-two are listed rather than quietly rewritten, because each needs the behaviour made reachable and that is a change to the code, not to the test.</dd>
         </dl>
       </article>
+
+      <article class="issue" id="issue-197">
+        <header>
+          <span class="num">197</span>
+          <div>
+            <h3>Everything that was missing was scaffolding, not features</h3>
+            <p class="area">Release &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked what is missing before a release. The engineering was in better shape than the packaging: the README's first line still said <em>the code is not written yet</em>, there was no <code>LICENSE</code> file behind the MIT claim in the metadata, no CI, and nothing that verified the built wheel installs and runs.</dd>
+          <dt>Cause</dt><dd>Five hundred tests that only ever ran on one laptop, on one Python, on one operating system — and a packaging test that checked the console script was <em>importable</em>, which is not the same as installed and runnable.</dd>
+          <dt>Fix</dt><dd>A licence, a changelog, and CI across 3.11, 3.12 and 3.13 on Linux and macOS — all three verified locally first, so the matrix is a claim that was checked before it was made. A wheel job builds the artefact, installs it into an empty environment and runs the console script <em>from outside the checkout</em>, which is the only way to catch a package missing from the build config or an entry point that moved. It is also a test, marked slow, so it can be run without pushing. And <code>zcli-vsphere doctor</code>: versions, dependency versions, every path and what is configured, in one block that never reads a password and needs no network.</dd>
+          <dt>Why this way</dt><dd class="why">Windows is now stated as untested rather than implied as supported. The classifiers listed three Python versions and nothing ran on two of them; the same silence about the operating system was a bigger claim, since the parts most likely to differ — the ssh hand-off that suspends the TUI, the console flows — are exactly the ones nobody has exercised. Saying so costs nothing and is the difference between an untested platform and a broken promise. <code>--non-interactive</code> arrived for the same reason: <code>-y</code> says <em>do not ask me to confirm</em>, which is not the same promise as <em>do not ask me anything</em>, and a cron job that hangs on a prompt fails in the worst way there is — silently, until someone notices.</dd>
+        </dl>
+      </article>
     </section>
 
     <section class="part" id="tests">
@@ -3399,7 +3415,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">517</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">522</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

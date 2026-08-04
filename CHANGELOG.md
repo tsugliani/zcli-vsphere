@@ -1,0 +1,67 @@
+# Changelog
+
+Notable changes, newest first. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Entries say what changed for the person using the tool. The *reasoning* behind each — the
+symptom, the wrong diagnosis, the fix that was rejected — lives in the build book, which is
+generated from the same repository: [docs/screens.html](docs/screens.html).
+
+## [Unreleased]
+
+### Added
+
+- **Update check.** Newer builds for the vCenter and every ESXi host, matched to the release
+  line each is already on — a 7.0 host is offered 7.0 U3w and never 8.0, and a 9.0 vCenter is
+  never offered 9.1. On the vCenter's page, on each host's page, and in the `VER` column of
+  the host list. `U` fetches the data; `zcli-vsphere updates` is the scriptable form. Purely
+  informational: there is no `--apply` and there will not be one.
+- **The vCenter is an object.** The explorer tree roots on it rather than on the datacenters,
+  and it has a detail page: product, version and build, available updates, the connection, and
+  inventory counts.
+- **Several vCenters in one tree.** `c` in the environment manager connects a vCenter without
+  switching to it, an `IN TREE` column shows which are connected, and the explorer draws one
+  root per connected environment.
+- **Log viewer on `F12`**, with the level coloured as loguru colours it. `+`/`-` move the
+  display threshold, `y` copies the log's path. The threshold is display only — the file
+  always records `DEBUG`.
+- **`zcli-vsphere doctor`** — one paste-able block for a bug report: versions, dependency
+  versions, every path, and what is configured. Never prints a credential, and needs no
+  network unless given `--connect`.
+- **`--non-interactive`** — never prompt, fail instead. Implies `--yes`.
+- **Settings sections on `F10`**, and a new setting: which container types the explorer
+  expands by default. Changes apply to the view behind the pane as you make them.
+
+### Changed
+
+- **Nothing is truncated that does not have to be.** Error messages, exception text and table
+  cells are no longer cut — a `DataTable` clips to its own column width, and every hand-written
+  cut was tighter than the column. Event messages wrap to the pane instead of being cut at
+  ninety characters. What remains goes through one helper that marks the cut with an ellipsis.
+- **`--log-file` adds a sink rather than moving the one that is always on.** Its help text said
+  "extra" while the code made it "only", so anyone told to re-run with it silently stopped
+  writing to the place they had just been told to look.
+- **`config path` prints the log and index directories**, which a bug report actually needs.
+- The explorer expands everything except resource pools and vApps, in every lens and however
+  many vCenters are connected.
+- Logging where a report needs it: the collector records type, count and elapsed;
+  `resolve_env` names which of `--env`, the environment variable and the saved default won;
+  the CLI records its invocation and its exit code; every vSphere task logs through the one
+  function they all wait in.
+
+### Fixed
+
+- The second vCenter's tree was empty below the cluster level: parenthood was looked up in the
+  first environment's index, and morefs are unique within a vCenter and not across several.
+- `v` on the vCenter refused to show events. An unscoped event filter is every event on the
+  vCenter, which is exactly what the root should show.
+- Applying a setting changed nothing on screen until the view was rebuilt by something else.
+- Warnings and errors were recorded twice in the log viewer's buffer and `DEBUG` lines once.
+
+### Documentation
+
+- **Windows is untested.** Development and testing are on Linux and macOS. Nothing is known to
+  be broken on Windows and nothing has been run there — the ssh hand-off and the console flows
+  are the parts most likely to differ.
+- The website and the build book are regenerated from the repository on every change; both are
+  rebuilt as part of the same commit as the code they describe.

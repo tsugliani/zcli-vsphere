@@ -1,18 +1,68 @@
-# zcli-vsphere
+<h1 align="center">zcli-vsphere</h1>
 
-A CLI **and** a TUI for everyday vSphere operations, over one codebase. Built for an operator who already knows
-vSphere and would rather not click through four screens and a spinner to change a portgroup.
+<p align="center">
+  <b>vSphere from the terminal, without the client.</b><br>
+  A CLI <i>and</i> a TUI over one codebase, for people who already know vSphere
+  and would rather it took two keystrokes.
+</p>
 
-Nothing in the TUI that you cannot script. Every action the TUI offers has a command behind it, and a test fails the
-build if one appears without — so anything you learn to do interactively can go into a runbook unchanged.
+<p align="center">
+  <a href="https://github.com/tsugliani/zcli-vsphere/actions"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/tsugliani/zcli-vsphere/ci.yml?branch=main&label=ci&style=flat-square"></a>
+  <img alt="python" src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue?style=flat-square">
+  <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
+  <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-517%20unit%20%C2%B7%2047%20screens-brightgreen?style=flat-square">
+</p>
 
-The reverse is not a rule. The CLI goes deeper in places, and deliberately: some operations want a form, a confirm and
-a page to report on, and some are a flag on a command you already run in a loop. Where a verb is worth having on both,
-it is on both.
+```sh
+uvx zcli-vsphere          # the TUI, on your default vCenter
+uvx zcli-vsphere vm list  # or any command, headless
+```
 
-> **Status: pre-implementation.** The full UX is specified and signed off; the code is not written yet.
-> Read the spec first — it is the contract this implementation is being built against:
-> **[docs/index.html](docs/index.html)** (open locally, or serve `docs/` with GitHub Pages).
+<img src="docs/img/explorer.svg" alt="The explorer: one tree, four hierarchies, live detail beside it" width="100%">
+
+**Nothing in the TUI that you cannot script.** Every action the TUI offers has a command behind it, and a test fails
+the build if one appears without — so anything you learn to do interactively goes into a runbook unchanged.
+
+**Nothing is fetched behind your back.** This tool holds vCenter administrator credentials, so it is worth being
+precise about what it reaches for. It talks to the vCenter you point it at, and to nothing else, unless you ask:
+
+| | |
+| --- | --- |
+| Other registered vCenters | Never contacted. `Ctrl+K` searches them from a **local index** you refresh with `zcli-vsphere index`. An unindexed environment is listed as unindexed, not connected to. |
+| Release data for the update check | A file on disk, from [virten.net](https://www.virten.net). `U` in the TUI or `updates --refresh` is the only thing that fetches it, and its age is always shown next to what it claims. |
+| Telemetry, analytics, crash reporting | None. There is no code that sends anything anywhere. |
+| The log | Local file. Passwords, session tokens and NFC tickets are redacted **at the sink**, so it is safe to paste. |
+
+---
+
+## What it looks like
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/palette.svg" alt="Ctrl+K searching every object type at once" width="100%"></td>
+<td width="50%"><img src="docs/img/host-detail.svg" alt="A host page: state, hardware, load, evacuation" width="100%"></td>
+</tr>
+<tr>
+<td><b>Ctrl+K — everything, grouped.</b> VMs, hosts, clusters, vApps, networks, datastores and templates, regrouped
+on every keystroke. Matches names, IP and MAC addresses and guest hostnames. <code>@</code> widens it to every other
+vCenter you have indexed.</td>
+<td><b>Enter — everything known about an object, beside everything you can do to it.</b> Actions declare their own
+preconditions, so one you cannot use says <i>needs on</i> rather than failing when pressed.</td>
+</tr>
+<tr>
+<td><img src="docs/img/templates.svg" alt="The OVA catalogue with two versions of an appliance" width="100%"></td>
+<td><img src="docs/img/vcenter.svg" alt="The vCenter page, with available updates on its own release line" width="100%"></td>
+</tr>
+<tr>
+<td><b>An OVA catalogue that outlives your vCenters.</b> Properties are read from the descriptor over a ranged GET —
+about 2 MB, not the gigabyte behind it — and pre-answered once, then reused on every vCenter you sync to.</td>
+<td><b>Newer builds, on each thing's own release line.</b> A 7.0 host is offered 7.0 U3w and never 8.0; a 9.0 vCenter
+is never offered 9.1. Information only — there is no <code>--apply</code>.</td>
+</tr>
+</table>
+
+---
 
 ---
 
@@ -39,6 +89,24 @@ uvx --from . zcli-vsphere
 ```
 
 Requires Python ≥ 3.11 — and `uv` will fetch a suitable interpreter itself if you do not have one.
+
+**Python 3.11, 3.12 and 3.13** are each run in CI on Linux and macOS, on every push. The whole suite needs no
+vCenter and no network, so there is nothing gated behind a lab.
+
+**Platforms.** Developed and tested on **Linux and macOS**. **Windows is untested** — not unsupported by design,
+simply never run there. The parts most likely to differ are the `ssh` hand-off, which suspends the TUI and hands the
+terminal over, and the console flows. If you try it, a report either way is welcome.
+
+### Shell completion
+
+Typer builds it in, so it is one command per shell and it completes commands, sub-commands and options:
+
+```sh
+zcli-vsphere --install-completion     # detects your shell and writes the hook
+zcli-vsphere --show-completion        # print it instead, to review or place yourself
+```
+
+Restart the shell afterwards. `bash`, `zsh`, `fish` and PowerShell are supported by the generator.
 
 ### Which one should you use?
 
@@ -195,6 +263,8 @@ This closes a useful loop: build a nested lab by hand once → `vapp export` →
 | `tag` | `list` · `vms` |
 | `find` | fuzzy search across everything — the CLI counterpart of `Ctrl+K` |
 | `config` | `path` · `show` · `export` · `import` · `rekey` · `macro add|list|rm` |
+| `doctor` | Everything a bug report needs, in one paste-able block |
+| `updates` | Newer builds for the vCenter and its hosts, on their own release lines |
 | `tui` | launch the TUI explicitly |
 
 Full flags, output samples and TUI screens: **[docs/index.html](docs/index.html)**.
@@ -208,6 +278,7 @@ Full flags, output samples and TUI screens: **[docs/index.html](docs/index.html)
 | `-v` / `-vv` | DEBUG / full protocol payloads |
 | `-q, --quiet` | Errors only |
 | `-y, --yes` | Skip confirmations (required for destructive ops in scripts) |
+| `--non-interactive` | Never prompt — fail instead of asking. Implies `-y`. For cron and CI, where a prompt is a hang |
 | `--dry-run` | Print the fully resolved plan and exit 0 |
 | `--insecure` | Skip TLS verification for this invocation |
 | `--no-color` | Also implied by a non-TTY stdout or `NO_COLOR` |
@@ -279,6 +350,29 @@ under `-v` to have something to send. It rotates at 10 MB and keeps 5.
 
 Passwords, session tokens and NFC lease tickets are redacted in **every** log sink — at the sink, not the call site,
 because call sites forget — so `-vv` output and the log file are both safe to paste into an issue.
+
+### Reporting something
+
+```console
+$ zcli-vsphere doctor
+
+  VERSION
+    zcli-vsphere  0.1.0
+    python        3.13.14 (CPython)
+    platform      Darwin 25.5.0 · arm64
+    tested on     Linux and macOS · Windows is untested
+    pyvmomi       9.1.0.0
+    …
+  PATHS
+    log       ~/Library/Application Support/zcli-vsphere/zcli-vsphere.log
+  CONFIG
+    env cloud vcsa.demo.local:443 · administrator@vsphere.local · tls skipped · credential stored
+```
+
+Safe to paste: no password, session token or NFC ticket is read, let alone printed — only whether a credential is
+stored at all. It needs no network, which matters because it is most wanted exactly when something cannot be
+reached; `--connect` adds the connection probe. Send that block and the log below, and a report needs no further
+questions.
 
 The TUI has no sink of its own: <kbd>F12</kbd> opens a viewer over the same redacted stream — the last 500 records,
 with the level coloured, <kbd>+</kbd>/<kbd>-</kbd> moving the display threshold and <kbd>y</kbd> copying the file's

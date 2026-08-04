@@ -262,3 +262,85 @@ def test_the_readme_documents_the_log_for_every_platform():
     assert "Library/Application Support/zcli-vsphere" in readme  # macOS
     assert "LOCALAPPDATA" in readme                        # Windows
     assert "config path" in readme  # and the command that prints it, whatever the platform
+
+
+# ── doctor ───────────────────────────────────────────────────────────────────
+
+
+def _doctor(monkeypatch, tmp_path, capsys, **kw) -> str:
+    from zcli_vsphere import config, render
+    from zcli_vsphere.cli import Ctx
+    from zcli_vsphere.cli.doctor_cmds import doctor_cmd
+
+    monkeypatch.setenv("ZCLI_VSPHERE_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setattr(render, "_console", None)
+    monkeypatch.setenv("COLUMNS", "400")
+
+    cfg = config.Config(
+        default_env="cloud",
+        environments={"cloud": config.Environment(
+            name="cloud", host="vcsa.demo.local", user="administrator@vsphere.local",
+            password="hunter2-the-password", insecure=True, api_version="8.0.3.0")},
+    )
+
+    class Context:
+        obj = Ctx(cfg=cfg, **kw)
+
+    doctor_cmd(Context(), connect=False)
+    return capsys.readouterr().out
+
+
+def test_doctor_never_prints_a_credential(monkeypatch, tmp_path, capsys):
+    """The whole value of one paste-able block is that it can be pasted without reading
+    it first. Anything that has to be checked before sharing is not that."""
+    printed = _doctor(monkeypatch, tmp_path, capsys)
+
+    assert "hunter2-the-password" not in printed
+    assert "credential stored" in printed, "whether one exists is still worth reporting"
+
+
+def test_doctor_reports_what_a_bug_report_needs(monkeypatch, tmp_path, capsys):
+    """Version, platform, dependency versions, every path, and what is configured — the
+    questions asked of every report, answered before they are asked."""
+    from zcli_vsphere import log as log_mod
+
+    printed = _doctor(monkeypatch, tmp_path, capsys)
+
+    for expected in ("zcli-vsphere", "python", "platform", "pyvmomi", "textual",
+                     "Windows is untested", str(log_mod.log_path()),
+                     "vcsa.demo.local", "environments"):
+        assert expected in printed, f"{expected!r} missing from doctor"
+
+
+def test_doctor_needs_no_network(monkeypatch, tmp_path, capsys):
+    """It is most needed exactly when something cannot be reached, so it must not itself
+    need to reach anything. `--connect` is the opt-in."""
+    import socket
+
+    def refuse(*a, **k):
+        raise AssertionError("doctor opened a socket without --connect")
+
+    monkeypatch.setattr(socket, "create_connection", refuse)
+    monkeypatch.setattr(socket, "socket", refuse)
+    assert _doctor(monkeypatch, tmp_path, capsys)
+
+
+def test_non_interactive_implies_yes():
+    """`--non-interactive` is the stronger promise: `-y` says do not ask me to confirm,
+    this says do not ask me anything. A tool that hangs on a prompt in a cron job has
+    failed in the worst possible way — silently, and until someone notices."""
+    from zcli_vsphere.cli import main_callback
+
+    # Called, not grepped. The callback builds the state every command reads, so invoking
+    # it is the only way to know what that state ends up holding.
+    class Context:
+        obj = None
+        invoked_subcommand = "vm"
+
+    ctx = Context()
+    main_callback(ctx, env=None, as_json=False, verbose=0, quiet=True, yes=False,
+                  non_interactive=True, long=False, moref=False, insecure=None,
+                  dry_run=False, log_file=None, no_color=True, show_version=False)
+
+    assert ctx.obj.non_interactive is True
+    assert ctx.obj.yes is True, "--non-interactive has to imply --yes, or it still prompts"

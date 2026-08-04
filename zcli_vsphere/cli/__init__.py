@@ -28,6 +28,11 @@ class Ctx:
     verbose: int = 0
     quiet: bool = False
     yes: bool = False
+    # The stronger form of `--yes`. `-y` says "do not ask me to confirm"; this says "do
+    # not ask me anything" — a missing value is an error rather than a prompt, which is
+    # what a cron job or a CI step needs to fail loudly instead of hanging on a tty that
+    # is not there.
+    non_interactive: bool = False
     long: bool = False
     moref: bool = False
     insecure: bool | None = None
@@ -67,6 +72,9 @@ def main_callback(
     verbose: int = typer.Option(0, "-v", "--verbose", count=True, help="-v debug, -vv protocol."),
     quiet: bool = typer.Option(False, "-q", "--quiet", help="Errors only."),
     yes: bool = typer.Option(False, "-y", "--yes", help="Skip confirmations."),
+    non_interactive: bool = typer.Option(
+        False, "--non-interactive",
+        help="Never prompt: fail instead of asking. Implies -y."),
     long: bool = typer.Option(False, "-l", "--long", help="Add the inventory path column."),
     moref: bool = typer.Option(False, "-i", "--moref", help="Show managed object references."),
     insecure: bool = typer.Option(None, "--insecure", help="Skip TLS verification."),
@@ -96,7 +104,8 @@ def main_callback(
         as_json=as_json,
         verbose=verbose,
         quiet=quiet,
-        yes=yes,
+        yes=yes or non_interactive,
+        non_interactive=non_interactive,
         long=long,
         moref=moref,
         insecure=insecure,
@@ -124,6 +133,7 @@ def state_of(ctx: typer.Context) -> Ctx:
 
 # Command groups are registered here to keep import order obvious.
 from . import (  # noqa: E402
+    doctor_cmds,
     env_cmds,
     inv_cmds,
     keys_cmds,
@@ -160,6 +170,7 @@ app.command("related")(inv_cmds.related_cmd)
 app.command("events")(inv_cmds.events_cmd)
 app.command("index")(inv_cmds.index_cmd)
 lifecycle_cmds.register(app)
+doctor_cmds.register(app)
 app.command("tui")(tui_cmds.tui_cmd)
 
 

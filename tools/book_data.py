@@ -3062,6 +3062,33 @@ ISSUES = [
        "are listed rather than quietly rewritten, because each needs the behaviour made "
        "reachable and that is a change to the code, not to the test.",
    tag="reported"),
+
+ dict(n=197, area="Release", title="Everything that was missing was scaffolding, not features",
+   symptom="Asked what is missing before a release. The engineering was in better shape than "
+           "the packaging: the README's first line still said <em>the code is not written "
+           "yet</em>, there was no <code>LICENSE</code> file behind the MIT claim in the "
+           "metadata, no CI, and nothing that verified the built wheel installs and runs.",
+   cause="Five hundred tests that only ever ran on one laptop, on one Python, on one "
+         "operating system — and a packaging test that checked the console script was "
+         "<em>importable</em>, which is not the same as installed and runnable.",
+   fix="A licence, a changelog, and CI across 3.11, 3.12 and 3.13 on Linux and macOS — all "
+       "three verified locally first, so the matrix is a claim that was checked before it "
+       "was made. A wheel job builds the artefact, installs it into an empty environment "
+       "and runs the console script <em>from outside the checkout</em>, which is the only "
+       "way to catch a package missing from the build config or an entry point that moved. "
+       "It is also a test, marked slow, so it can be run without pushing. And "
+       "<code>zcli-vsphere doctor</code>: versions, dependency versions, every path and "
+       "what is configured, in one block that never reads a password and needs no network.",
+   why="Windows is now stated as untested rather than implied as supported. The classifiers "
+       "listed three Python versions and nothing ran on two of them; the same silence about "
+       "the operating system was a bigger claim, since the parts most likely to differ — the "
+       "ssh hand-off that suspends the TUI, the console flows — are exactly the ones nobody "
+       "has exercised. Saying so costs nothing and is the difference between an untested "
+       "platform and a broken promise. <code>--non-interactive</code> arrived for the same "
+       "reason: <code>-y</code> says <em>do not ask me to confirm</em>, which is not the "
+       "same promise as <em>do not ask me anything</em>, and a cron job that hangs on a "
+       "prompt fails in the worst way there is — silently, until someone notices.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.
@@ -3205,7 +3232,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 517, "no network, no config, no vCenter", "the default run"),
+ ("unit", 522, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

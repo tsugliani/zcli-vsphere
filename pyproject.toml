@@ -70,6 +70,7 @@ markers = [
   "live: needs a real vCenter, double opt-in via ZCLI_VSPHERE_TEST_ENV + live-allow.toml",
   "mutating: creates, changes or deletes objects (also needs --live-mutating)",
   "snapshot: Textual SVG snapshot comparison",
+  "slow: builds or installs something — run in CI, not in the edit loop",
 ]
 
 [tool.ruff]
