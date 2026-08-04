@@ -160,7 +160,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 194 problems the build actually hit — including one where my own safety guard
+      records the 195 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 517 unit &middot; 9 live read-only &middot; 16 live mutating</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (194)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (195)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3370,6 +3370,22 @@
           <dt>Cause</dt><dd>A hundred and four cuts, added one at a time, each a number chosen for the terminal in front of me at the time. The events pane cut messages at ninety characters, which lost exactly the events worth reading: a vCenter login records the account, the source address and the API it arrived on, and everything past the account was gone.</dd>
           <dt>Fix</dt><dd>Four categories, three of them wrong. <strong>Error text</strong> — <code>str(exc)[:120]</code> and eight more — no longer cut at all: the end of a fault message is routinely the part naming the object. <strong>DataTable cells</strong> — nine of them — no longer cut either: Textual clips a cell to its column width already, and every hand-written cut was <em>tighter</em> than the column, so it cost characters there was room for. <strong>Reading panes</strong> wrap instead: the events pane has a width of its own now and wraps to it, with continuations aligned under the message rather than under the timestamp. What remains is <strong>hand-drawn columns</strong> — one Static drawing several columns itself, where a long value in the first pushes everything after it out of line. There is no component to manage that, so those go through one <code>theme.elide</code> that marks the cut with an ellipsis rather than pretending the value ended there.</dd>
           <dt>Why this way</dt><dd class="why">The operator is right that a component should manage this, and the useful part of checking was finding how often no component was being asked to. A cut inside a DataTable cell is a second opinion about a decision the table was already making correctly. A cut on an error message is a decision about how much of a failure is worth reading, made by whoever wrote the line. Only the hand-drawn blocks are a real constraint, and naming the helper after what it does — elide, with a visible marker — keeps it obvious that they are the exception. Two unrelated defects surfaced in the same sweep: <kbd>v</kbd> on the vCenter refused outright because its row carries no managed object, when an unscoped event filter is precisely what the root should show; and three methods had been pasted into the events pane as well as the detail page by a scripted edit that matched the first anchor in a 3,300-line file.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-196">
+        <header>
+          <span class="num">196</span>
+          <div>
+            <h3>Fifty-five tests read the source instead of running it</h3>
+            <p class="area">Testing &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked whether the suite is still relevant to the application. Four tests had already been caught this session asserting on the <em>text</em> of a function rather than on what it does — one broke on a renamed local, having never checked the property it was named for — which was reason enough to count them.</dd>
+          <dt>Cause</dt><dd>Fifty-five of five hundred and seventeen assert that a literal appears inside one named function. They exist because the behaviour was hard to reach: the shared fixture deliberately carries no managed objects, so anything reading one could not be called at all, and grepping the function was the available substitute.</dd>
+          <dt>Fix</dt><dd>Nothing wholesale. Three were rewritten to run the code — including one written earlier the same day, which is the point: the habit is easy to fall into and hard to see. A stub session built in the test reaches functions the shared fixture cannot, without giving that fixture managed objects it deliberately does not have. One assertion that could never fail — <code>f(x) == f(x)</code>, claiming a colour is stable between releases — now pins the value.</dd>
+          <dt>Why this way</dt><dd class="why">The measurement is the useful part, and the first attempt at it was wrong. Reversing the sort inside <code>cluster_metrics</code> left its source-scanning test passing, which looked like proof the test was worthless — until the function turned out to sort <em>twice</em>, so the behaviour had not changed and the test was right to pass. Reversing the second sort, the one that decides, is what shows it: the old assertions both still hold and the rewritten test fails. A claim about a test being weak is itself a claim that needs testing. The remaining fifty-two are listed rather than quietly rewritten, because each needs the behaviour made reachable and that is a change to the code, not to the test.</dd>
         </dl>
       </article>
     </section>

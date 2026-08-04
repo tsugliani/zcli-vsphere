@@ -841,14 +841,33 @@ def test_cluster_hosts_come_back_sorted_by_name():
 
     The collector's order is not defined, so it was only sorted by luck — and a list that
     reorders itself between refreshes is unreadable.
+
+    Called rather than read. The source-scanning version asserted that the word `sorted(`
+    appeared somewhere in the function, and went on passing with `reverse=True` added to
+    the very call it was pointing at. The shared fixture deliberately carries no managed
+    objects — a `_Ref` that is not a real `vim.HostSystem` makes pages fail in new ways —
+    so this builds the two things `cluster_metrics` reads and leaves that alone.
     """
-    import inspect
+    import pytest as _pytest
 
     from zcli_vsphere import metrics
 
-    source = inspect.getsource(metrics.cluster_metrics)
-    assert "sorted(" in source
-    assert 'r.get("name", "").lower()' in source
+    class Session:
+        def cached(self, _tag, builder=None):
+            return [
+                {"moref": f"host-{n}", "name": name, "obj": object(),
+                 "path": f"/dc/host/cl01/{name}"}
+                # Deliberately out of order, and mixed case: the key lowercases.
+                for n, name in enumerate(("esxi13", "Esxi11", "esxi12"))
+            ]
+
+    with _pytest.MonkeyPatch.context() as patch:
+        patch.setattr(metrics, "sample_entities", lambda *a, **k: {})
+        result = metrics.cluster_metrics(Session(), {"path": "/dc/host/cl01"})
+
+    # Each entry is (name, sample, capacity, memory) — the name is what the column shows.
+    names = [entry[0] for entry in result.hosts]
+    assert names == ["Esxi11", "esxi12", "esxi13"], f"not sorted by name: {names}"
 
 
 def test_explorer_sorts_children_by_name_with_containers_first():
@@ -4774,13 +4793,35 @@ def test_the_vcenter_can_show_its_events():
     """`v` on the tree's root. There is no managed object to scope to and none is wanted:
     an unscoped filter is every event on the vCenter, which is what the root should show.
     Every other type still needs its reference, or the query silently widens from "this
-    VM" to "everything"."""
-    import inspect
+    VM" to "everything".
 
-    from zcli_vsphere.tui.detail import DetailScreen
+    Pressed, not grepped — the first version of this asserted a condition string appeared
+    in the function, which is the habit this suite has just been audited for.
+    """
+    import asyncio
 
-    source = inspect.getsource(DetailScreen.action_events)
-    assert 'self.row["tag"] != "vc"' in source
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen, EventScreen
+
+    async def opens(row: dict) -> bool:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            app.push_screen(DetailScreen(row))
+            for _ in range(6):
+                await pilot.pause()
+            await pilot.press("v")
+            for _ in range(6):
+                await pilot.pause()
+            return isinstance(app.screen, EventScreen)
+
+    session = DemoSession()
+    assert asyncio.run(opens(vcenter_row(session))), "v on the vCenter must open its events"
+    # A row with no reference and no excuse still refuses, or the query would widen from
+    # "this object" to "the whole vCenter" without saying so.
+    orphan = {"tag": "vm", "name": "ghost", "moref": "vm-1", "path": "/x", "obj": None}
+    assert not asyncio.run(opens(orphan))
 
 
 def test_the_update_check_lives_only_on_the_page_that_shows_it():

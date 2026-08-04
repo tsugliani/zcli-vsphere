@@ -3036,6 +3036,32 @@ ISSUES = [
        "well as the detail page by a scripted edit that matched the first anchor in a "
        "3,300-line file.",
    tag="reported"),
+
+ dict(n=196, area="Testing", title="Fifty-five tests read the source instead of running it",
+   symptom="Asked whether the suite is still relevant to the application. Four tests had "
+           "already been caught this session asserting on the <em>text</em> of a function "
+           "rather than on what it does — one broke on a renamed local, having never "
+           "checked the property it was named for — which was reason enough to count them.",
+   cause="Fifty-five of five hundred and seventeen assert that a literal appears inside one "
+         "named function. They exist because the behaviour was hard to reach: the shared "
+         "fixture deliberately carries no managed objects, so anything reading one could "
+         "not be called at all, and grepping the function was the available substitute.",
+   fix="Nothing wholesale. Three were rewritten to run the code — including one written "
+       "earlier the same day, which is the point: the habit is easy to fall into and hard "
+       "to see. A stub session built in the test reaches functions the shared fixture "
+       "cannot, without giving that fixture managed objects it deliberately does not have. "
+       "One assertion that could never fail — <code>f(x) == f(x)</code>, claiming a colour "
+       "is stable between releases — now pins the value.",
+   why="The measurement is the useful part, and the first attempt at it was wrong. "
+       "Reversing the sort inside <code>cluster_metrics</code> left its source-scanning "
+       "test passing, which looked like proof the test was worthless — until the function "
+       "turned out to sort <em>twice</em>, so the behaviour had not changed and the test "
+       "was right to pass. Reversing the second sort, the one that decides, is what shows "
+       "it: the old assertions both still hold and the rewritten test fails. A claim about "
+       "a test being weak is itself a claim that needs testing. The remaining fifty-two "
+       "are listed rather than quietly rewritten, because each needs the behaviour made "
+       "reachable and that is a change to the code, not to the test.",
+   tag="reported"),
 ]
 
 # Features, grouped, with what proves each one works.

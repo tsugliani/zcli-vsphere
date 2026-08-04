@@ -165,8 +165,12 @@ def test_service_colours_are_distinct_and_stable():
     colours = [theme.service_colour(s) for s in known]
     assert len(set(colours)) == len(colours), "the common services must be distinguishable"
 
-    # An unknown service still gets a colour, and the same one every run.
-    assert theme.service_colour("someFutureService") == theme.service_colour("someFutureService")
+    # An unknown service still gets a colour, and the same one every run. Pinned to the
+    # value rather than compared with itself: `f(x) == f(x)` holds for any pure function
+    # and says nothing about whether the answer changes between releases, which is the
+    # claim — a host page whose service colours shuffle on upgrade is a page you cannot
+    # learn.
+    assert theme.service_colour("someFutureService") == "#D98CA6"
     assert theme.service_colour("someFutureService").startswith("#")
 
 
