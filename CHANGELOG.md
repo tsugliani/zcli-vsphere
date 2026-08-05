@@ -11,8 +11,8 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Added
 
-- **The version row names the release that is running** — `8.0.3   build 24674346   vCenter
-  Server 8.0 U3e` — on the vCenter's page and every host's. Nobody says "build 24674346"; they
+- **The version row names the release that is running** — `8.0.3   build 24674346
+  (vCenter Server 8.0 U3e)` — on the vCenter's page and every host's. Nobody says "build 24674346"; they
   say U3e. Shown whenever the release feed names that build, including on a fully patched
   machine that has no update to report.
 - **`space` expands the release history** on the vCenter's page and a host's: every release

@@ -3421,7 +3421,9 @@ ISSUES = [
        "it, on both pages through one function — the two version rows were assembled "
        "separately and would have gained the name separately, which is how two pages "
        "answering one question drift into two answers. On the reported vCenter: "
-       "<code>8.0.3   build 24674346   vCenter Server 8.0 U3e</code>.",
+       "<code>8.0.3   build 24674346   (vCenter Server 8.0 U3e)</code> — parenthesised "
+       "and in the muted grey, because it is a gloss on the build number rather than a "
+       "second fact, and the two rendered at equal weight read as two things.",
    why="<code>Update.current</code> already held this and could not serve it: it exists "
        "only when there <em>is</em> an update, and a fully patched vCenter is exactly the "
        "one whose release name is worth stating — it is the answer to \"which one are we "
@@ -3603,7 +3605,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 551, "no network, no config, no vCenter", "the default run"),
+ ("unit", 552, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

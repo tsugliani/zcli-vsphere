@@ -341,15 +341,16 @@ def running(feed: Feed, build) -> Release | None:
 
 
 def version_text(version: str, build, feed: Feed) -> str:
-    """`8.0.3   build 24674346   vCenter Server 8.0 U3f`, when the feed knows the last part.
+    """`8.0.3   build 24674346   (vCenter Server 8.0 U3f)`, when the feed knows the name.
 
-    One function for both products: the two version rows were assembled separately and
-    would have gained the name separately, which is how two pages answering one question
-    drift into two answers.
+    The plain form, for anywhere without colour to spend. The TUI renders the same thing
+    through `detail.version_line`, which puts the parenthesised name in the muted grey
+    every other secondary value on those pages uses — the parentheses are what carry it
+    here, and they are in both so the two never say different things.
     """
     text = f"{version}   build {build}".strip()
     named = running(feed, build)
-    return f"{text}   {named.name}" if named else text
+    return f"{text}   ({named.name})" if named else text
 
 
 def copyables(update: Update | None) -> list[tuple[str, str]]:

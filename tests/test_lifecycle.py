@@ -356,7 +356,7 @@ def test_the_version_row_names_the_release_that_is_running(esxi):
     named = next(iter(vcenter.releases.values()))
 
     assert lifecycle.version_text("8.0.3", named.build, vcenter) == \
-        f"8.0.3   build {named.build}   {named.name}"
+        f"8.0.3   build {named.build}   ({named.name})"
 
     # A build the feed has never heard of — a nightly, an OEM image, a feed not yet
     # fetched — falls back to what was shown before rather than to an empty column.
@@ -375,3 +375,31 @@ def test_a_fully_patched_host_still_says_which_release_it_is_on(esxi):
                                      "config.product.build": str(newest.build)}) is None
     assert lifecycle.running(esxi, newest.build) is newest
     assert newest.name in lifecycle.version_text("8.0.3", newest.build, esxi)
+
+
+def test_the_release_name_is_parenthesised_and_muted():
+    """Asked for: the name in parentheses, in the light grey other secondary values use.
+
+    It is a gloss on the build number rather than a second fact — `8.0.3 build 24674346`
+    and `vCenter Server 8.0 U3e` are one thing said twice — so rendering them at equal
+    weight reads as two.
+    """
+    from zcli_vsphere import theme
+    from zcli_vsphere.tui.detail import version_line
+
+    vcenter = _feed("vcenter")
+    named = next(iter(vcenter.releases.values()))
+    line = version_line("8.0.3", named.build, vcenter)
+
+    assert line.plain == f"8.0.3   build {named.build}   ({named.name})"
+    muted = [line.plain[s.start:s.end] for s in line.spans if theme.MUTED in str(s.style)]
+    assert muted == [f"   ({named.name})"], f"the name is not the muted part: {muted}"
+
+    # Nothing to gloss, nothing in parentheses — and no stray empty brackets.
+    plain = version_line("8.0.3", 1, vcenter)
+    assert plain.plain == "8.0.3   build 1" and "(" not in plain.plain
+
+    # The host row carries a prefix and must not lose the styling to it.
+    esxi_line = version_line("8.0.3", named.build, vcenter, prefix="ESXi ")
+    assert esxi_line.plain.startswith("ESXi 8.0.3   build")
+    assert any(theme.MUTED in str(s.style) for s in esxi_line.spans)

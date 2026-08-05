@@ -377,6 +377,26 @@ def update_rows(update, feed, expanded: bool = False) -> list:
     return out
 
 
+def version_line(version, build, feed, prefix: str = "") -> Text:
+    """The version row: what is running, and what that release is called.
+
+    The name goes in parentheses and in the muted grey, because it is a gloss on the build
+    number rather than a second fact — `8.0.3 build 24674346` and `vCenter Server 8.0 U3e`
+    are one thing said twice, and rendering them at equal weight reads as two.
+
+    One function for both pages. The two rows were assembled separately and would have
+    gained the name separately, which is how two pages answering one question drift into
+    two answers.
+    """
+    from .. import lifecycle
+
+    line = Text(f"{prefix}{version}   build {build}".strip(), style=theme.INK)
+    named = lifecycle.running(feed, build)
+    if named:
+        line.append(f"   ({named.name})", style=theme.MUTED)
+    return line
+
+
 def _update_row(row: dict, expanded: bool = False) -> list:
     """The update block under a host's version."""
     from .. import lifecycle
@@ -1518,7 +1538,7 @@ class DetailScreen(Screen):
         feed = lifecycle.cached("vcenter")
         identity = [
             ("product", row.get("about.name") or "vCenter Server", None),
-            ("version", lifecycle.version_text(version, build, feed), None),
+            ("version", version_line(version, build, feed), None),
             ("api", row.get("about.apiVersion", "") or theme.DASH, None),
             ("os", row.get("about.osType", "") or theme.DASH, None),
         ]
@@ -2010,10 +2030,10 @@ class DetailScreen(Screen):
                         "yes" if row.get("runtime.inMaintenanceMode") else "no",
                         theme.WARN_C if row.get("runtime.inMaintenanceMode") else theme.MUTED,
                     ),
-                    ("version", "ESXi " + lifecycle.version_text(
-                        row.get("config.product.version", "?"),
-                        row.get("config.product.build", "?"),
-                        lifecycle.cached("esxi")), None),
+                    ("version", version_line(row.get("config.product.version", "?"),
+                                              row.get("config.product.build", "?"),
+                                              lifecycle.cached("esxi"), prefix="ESXi "),
+                     None),
                     *_update_row(row, self._updates_expanded),
 
                 ],
