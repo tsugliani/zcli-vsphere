@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 206 problems the build actually hit — including one where my own safety guard
+      records the 207 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 541 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 542 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (206)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (207)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3549,6 +3549,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-208">
+        <header>
+          <span class="num">208</span>
+          <div>
+            <h3>A cache is safe to read through and must never be sent</h3>
+            <p class="area">Performance &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Reported one page after the cache shipped: a VM's UTILISATION block read <code>counters unavailable: For "entity" expected type ManagedObject, but got Cached</code>.</dd>
+          <dt>Cause</dt><dd>The read-once wrapper was handed to <code>QueryPerf</code> as the entity to query. pyVmomi type-checks the arguments of everything it serialises, so a wrapper that reaches a request fails at the boundary — at runtime, on whichever page happens to ask for a counter, which is why it survived a green suite and a live sweep of every page type. The sweep counted round trips; it did not read what was drawn.</dd>
+          <dt>Fix</dt><dd><code>unwrap</code>, applied where an object becomes part of a request rather than in each caller: the perf query builds every counter spec on every page in one place, and the batched collector is the other. A caller holding a page's object should not have to know which of the two it is holding.</dd>
+          <dt>Why this way</dt><dd class="why">The lesson is about the shape of the wrapper, not the two call sites. Anything that stands in for a managed object has a boundary where the real one is required, and a boundary that is only enforced at runtime by a library will be found by an operator rather than by a test. So the regression test checks the class rather than the instance: it puts a wrapper through both entry points and asserts nothing wrapped comes out. Writing it honestly took two attempts — the first watched a fixture subclass's front door, which by construction only ever sees what the caller passed, and the second needed a real <code>vim.VirtualMachine</code> because pyVmomi rejects a stand-in one layer before the code under test.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-200">
         <header>
           <span class="num">200</span>
@@ -3575,7 +3591,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">541</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">542</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

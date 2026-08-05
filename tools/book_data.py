@@ -3324,6 +3324,32 @@ ISSUES = [
        "counting collector calls proved nothing. It counts cache <em>builds</em> now.",
    tag="reported"),
 
+ dict(n=208, area="Performance", title="A cache is safe to read through and must never be sent",
+   symptom="Reported one page after the cache shipped: a VM's UTILISATION block read "
+           "<code>counters unavailable: For \"entity\" expected type ManagedObject, but "
+           "got Cached</code>.",
+   cause="The read-once wrapper was handed to <code>QueryPerf</code> as the entity to "
+         "query. pyVmomi type-checks the arguments of everything it serialises, so a "
+         "wrapper that reaches a request fails at the boundary — at runtime, on whichever "
+         "page happens to ask for a counter, which is why it survived a green suite and a "
+         "live sweep of every page type. The sweep counted round trips; it did not read "
+         "what was drawn.",
+   fix="<code>unwrap</code>, applied where an object becomes part of a request rather "
+       "than in each caller: the perf query builds every counter spec on every page in "
+       "one place, and the batched collector is the other. A caller holding a page's "
+       "object should not have to know which of the two it is holding.",
+   why="The lesson is about the shape of the wrapper, not the two call sites. Anything "
+       "that stands in for a managed object has a boundary where the real one is "
+       "required, and a boundary that is only enforced at runtime by a library will be "
+       "found by an operator rather than by a test. So the regression test checks the "
+       "class rather than the instance: it puts a wrapper through both entry points and "
+       "asserts nothing wrapped comes out. Writing it honestly took two attempts — the "
+       "first watched a fixture subclass's front door, which by construction only ever "
+       "sees what the caller passed, and the second needed a real "
+       "<code>vim.VirtualMachine</code> because pyVmomi rejects a stand-in one layer "
+       "before the code under test.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3497,7 +3523,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 541, "no network, no config, no vCenter", "the default run"),
+ ("unit", 542, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

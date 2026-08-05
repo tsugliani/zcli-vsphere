@@ -89,6 +89,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **Counters read through the property cache again.** The read-once wrapper was being sent as
+  the entity to query, which pyVmomi rejects — so a VM's utilisation block said
+  `counters unavailable` instead of drawing bars.
 - **A host page opens in a third of a second rather than five and a half.** Its network
   section asked the vCenter about each portgroup one at a time — three round trips each,
   serial — and the maintenance pre-flight asked about each running VM the same way. Both now

@@ -204,6 +204,8 @@ class Session:
         if not objs:
             return {}
 
+        # A caller holding a page's cached object must not have to know it is holding one.
+        objs = [unwrap(obj) for obj in objs]
         prop_specs: dict[type, vmodl.query.PropertyCollector.PropertySpec] = {}
         for obj in objs:
             prop_specs.setdefault(
@@ -480,6 +482,18 @@ def connect(env: Environment) -> Session:
     about = content.about
     log.info(f"session {about.fullName} api {about.apiVersion} build {about.build}")
     return Session(env=env, si=si, content=content)
+
+
+def unwrap(obj):
+    """The real managed object behind a `Cached`, or whatever was passed.
+
+    A cache is fine to *read* through and must never be *sent*: pyVmomi type-checks the
+    arguments of every call it serialises, so handing one to `QueryPerf` fails with
+    `expected type ManagedObject, but got Cached` — at runtime, on whichever page happens
+    to ask for a counter. Anything that puts an object into a request unwraps at the point
+    of the call, rather than trusting every caller to remember which of the two it holds.
+    """
+    return object.__getattribute__(obj, "_obj") if isinstance(obj, Cached) else obj
 
 
 class Cached:

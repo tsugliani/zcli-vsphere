@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pyVmomi import vim, vmodl
 
 from .log import mod
+from .vsphere import unwrap
 
 log = mod("metrics")
 
@@ -100,9 +101,11 @@ def sample_entities(session, entities: list) -> dict[str, Sample]:
         vim.PerformanceManager.MetricId(counterId=key, instance="")
         for key in ids.values()
     ]
+    # Unwrapped here rather than in each caller: this is the one place a page's managed
+    # object becomes part of a request, and every counter on every page comes through it.
     specs = [
         vim.PerformanceManager.QuerySpec(
-            entity=entity, metricId=metrics, maxSample=1, intervalId=20
+            entity=unwrap(entity), metricId=metrics, maxSample=1, intervalId=20
         )
         for entity in entities
     ]

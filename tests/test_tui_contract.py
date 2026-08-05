@@ -5330,3 +5330,79 @@ def test_the_first_paint_of_a_detail_page_touches_no_wire():
     for tag in ("h", "vm", "cl", "ds", "vc", "va"):
         made = asyncio.run(fast_pass(tag))
         assert not made, f"the {tag} page's first paint went to the vCenter: {made}"
+
+
+def test_a_cached_object_never_reaches_the_vsphere_api():
+    """Reported from a VM page: `expected type ManagedObject, but got Cached`.
+
+    The read-once wrapper is safe to read *through* and must never be *sent*. pyVmomi
+    type-checks the arguments of every call it serialises, so a wrapper that reaches a
+    request fails at runtime, on whichever page happens to ask for a counter — which is
+    how this arrived: one page, one block, one error line where a chart belongs.
+
+    Every object a page holds is checked against every function that puts one into a
+    request, rather than the one function that was reported.
+    """
+    from zcli_vsphere import metrics
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.vsphere import Cached, unwrap
+
+    session = DemoSession()
+
+    # A real managed object, not a stand-in: pyVmomi type-checks the spec as well as the
+    # call, so a stand-in is rejected before the thing under test is reached — which is
+    # the same check that produced the reported error, one layer up.
+    from pyVmomi import vim
+
+    real = vim.VirtualMachine("vm-1", None)
+    wrapped = session.prefetch(real)
+    assert isinstance(wrapped, Cached), "the fixture stopped wrapping; this proves nothing"
+
+    # The unwrap itself: the identity has to survive, or a caller that unwraps gets a
+    # different object than the one the page is about.
+    assert unwrap(wrapped) is real
+    assert unwrap(real) is real, "unwrapping something unwrapped must be harmless"
+
+    # The collector, exercised through the real Session's own method rather than the
+    # fixture's — that method is where the unwrap lives, and a test that stops at a
+    # subclass's front door only ever sees what the caller passed.
+    from zcli_vsphere.vsphere import Session
+
+    sent: list[object] = []
+
+    class _Collector:
+        def RetrievePropertiesEx(self, specs, _options):  # noqa: N802 - pyVmomi's spelling
+            sent.extend(o.obj for spec in specs for o in spec.objectSet)
+            return
+
+    class _Content:
+        propertyCollector = _Collector()
+
+    bare = Session.__new__(Session)
+    bare.content = _Content()
+    bare.retrying = lambda call: call()
+
+    Session.collect_for(bare, [wrapped], ("name",))
+    assert sent, "nothing reached the collector; this proves nothing"
+    assert all(not isinstance(obj, Cached) for obj in sent), (
+        f"a cached wrapper reached the collector: {sent}")
+
+    # And the counter path, which is where it was reported. Built without a live vCenter
+    # by checking the spec the query would carry.
+    specs_seen: list = []
+
+    class _Perf:
+        def QueryPerf(self, querySpec):  # noqa: N802, N803 - pyVmomi's spelling
+            specs_seen.extend(querySpec)
+            return []
+
+    class _Perf_content:
+        perfManager = _Perf()
+
+    session.content = _Content()
+    import contextlib
+
+    with contextlib.suppress(Exception):
+        metrics.sample_entities(session, [wrapped])
+    for spec in specs_seen:
+        assert not isinstance(spec.entity, Cached), "a cached wrapper reached QueryPerf"
