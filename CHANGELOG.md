@@ -75,6 +75,14 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   the CLI records its invocation and its exit code; every vSphere task logs through the one
   function they all wait in.
 
+- **The app appears at once instead of after the inventory.** The explorer read every type
+  in its mount handler, so the header, view bar, key hints and pane borders — none of which
+  need the vCenter — waited on nine serial queries. The frame paints immediately, the tree
+  pane shows it is loading, and the inventory arrives behind it: 1173 ms to first layout
+  became about 40.
+- **The explorer's queries overlap.** Nine independent collections were made one after
+  another; they now go through a pool of five, with the per-type finishing still serial
+  because it writes the shared path index.
 - **Detail pages paint before they ask the vCenter anything.** State, hardware, capacity and
   utilisation come from properties the list query already collected, so they appear at once
   and the rest of the page fills in behind them. The first paint touches nothing — no round

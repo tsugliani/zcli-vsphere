@@ -1266,14 +1266,30 @@ def test_storage_pod_is_not_also_a_folder():
 
     Against a real vCenter that drew `DatastoreCluster-SSD` twice — once per type, each
     with the same four datastores under it.
+
+    Was a grep of `rows_for`'s source, and broke the moment that function was split in two
+    with the rule intact — which is the whole case against testing code by reading it. It
+    filters now: two objects in, one out, and the one that is dropped is the pod.
     """
-    import inspect
+    from pyVmomi import vim
 
     from zcli_vsphere import inventory
 
-    source = inspect.getsource(inventory.rows_for)
-    assert "vim.StoragePod" in source
-    assert 'tag == "f"' in source
+    class _Session:
+        def path(self, _ref):
+            return ""
+
+        def collect(self, *_a, **_kw):
+            return []
+
+    folder = vim.Folder("group-v1", None)
+    pod = vim.StoragePod("group-p1", None)
+    rows = [{"moref": "group-v1", "name": "templates", "obj": folder},
+            {"moref": "group-p1", "name": "DatastoreCluster-SSD", "obj": pod}]
+
+    kept = inventory._finish(_Session(), "f", rows)
+    assert [r["moref"] for r in kept] == ["group-v1"], (
+        "a datastore cluster is being listed as a folder as well")
 
 
 def test_folders_nest_inside_folders_in_every_lens():
@@ -5406,3 +5422,72 @@ def test_a_cached_object_never_reaches_the_vsphere_api():
         metrics.sample_entities(session, [wrapped])
     for spec in specs_seen:
         assert not isinstance(spec.entity, Cached), "a cached wrapper reached QueryPerf"
+
+
+def test_the_explorer_shows_its_layout_before_the_inventory_arrives():
+    """Reported: a dark terminal for about a second at launch.
+
+    Reading the inventory is nine batched calls, and it ran in `on_mount` — so the header,
+    the view bar, the key hints and the pane borders, none of which owe the vCenter
+    anything, waited for all of it. The tree is filled from a worker now and the pane says
+    it is loading.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
+
+    async def run():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 30)) as pilot:
+            screen = app.screen
+            assert isinstance(screen, ExplorerScreen)
+            # The frame, before waiting for anything.
+            chrome = [screen.query("#header"), screen.query("#viewbar"),
+                      screen.query("#hints"), screen.query("#treepane")]
+            for _ in range(30):
+                await pilot.pause()
+            tree = screen.query_one("#tree")
+            return [bool(c) for c in chrome], bool(tree.root.children), \
+                screen.query_one("#treepane").loading
+
+    chrome, filled, still_loading = asyncio.run(run())
+
+    assert all(chrome), "the layout is not composed before the inventory is read"
+    assert filled, "the tree never filled"
+    assert not still_loading, "the pane is still marked loading after the tree was built"
+
+
+def test_the_explorer_collects_its_types_together():
+    """Nine independent queries were made one after another, so the window waited for
+    their sum. They are primed in one pass now — the calls overlap, the finishing does
+    not, because finishing writes the session's shared path index."""
+    import asyncio
+
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    primed: list[list[str]] = []
+    real = inventory.prime
+
+    def watched(session, tags):
+        primed.append(list(tags))
+        return real(session, tags)
+
+    async def run():
+        inventory.prime = watched
+        try:
+            app = ZcliApp(DemoSession())
+            async with app.run_test(size=(110, 30)) as pilot:
+                for _ in range(30):
+                    await pilot.pause()
+        finally:
+            inventory.prime = real
+
+    asyncio.run(run())
+
+    assert primed, "the explorer no longer primes anything — every type is serial again"
+    # Every type the lens draws, in one call rather than one per type as it is reached.
+    for tag in ("h", "vm", "cl", "dc"):
+        assert tag in primed[0], f"{tag} was left out of the prime and will be fetched alone"

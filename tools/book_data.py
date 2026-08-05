@@ -3350,6 +3350,38 @@ ISSUES = [
        "before the code under test.",
    tag="reported"),
 
+ dict(n=209, area="Performance", title="A dark terminal for a second before the app appeared",
+   symptom="Reported: the initial launch is slow — a dark screen for about a second "
+           "before anything populates.",
+   cause="The explorer read the whole inventory in <code>on_mount</code>. Nine batched "
+         "calls, each a <code>CreateContainerView</code> / "
+         "<code>RetrievePropertiesEx</code> / <code>Destroy</code> triple at roughly "
+         "110 ms against a provider vCenter, one after another — and the header, the view "
+         "bar, the key hints and the pane borders, none of which owe the vCenter "
+         "anything, waited for all of it.",
+   fix="The same split the detail pages got: the frame is composed and painted at once, "
+       "the tree pane says it is loading, and a worker reads the inventory and hands back "
+       "data for the interface thread to draw. Not one widget is touched off-thread — "
+       "Textual owns its node tree from the thread that runs the app. Layout on screen "
+       "went from 1173 ms to about 40.<br><br>The reading itself was then overlapped. The "
+       "nine queries are independent and were serial; <code>inventory.prime</code> issues "
+       "them through a pool of five and finishes them one at a time, because finishing "
+       "writes the session's shared path index. Measured in isolation: 1437 ms serial, "
+       "~510 ms overlapped, with the object set and every property identical across "
+       "repeated runs.",
+   why="In the app the overlap is worth about 20%, not the 2.8× the isolated benchmark "
+       "showed, and the telemetry says why: the wire total goes <em>up</em> under "
+       "concurrency (five requests contending on one vCenter) while the wall clock comes "
+       "down, and several types issue further calls while being finished — a portgroup "
+       "needs its switch names, a pool needs the vApp list — which are still serial. A "
+       "single traversal spec would answer every type in one call and was prototyped: "
+       "176 ms and 130 objects against 27 calls and a second. It was not shipped. It "
+       "returned 39 VMs where the container views return 79, because vApp children are "
+       "not reached by the obvious traversal — and an inventory tool that silently omits "
+       "half the VMs is a worse fault than a slow one. The prototype and its count are "
+       "kept as the note for whoever finishes it.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3523,7 +3555,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 542, "no network, no config, no vCenter", "the default run"),
+ ("unit", 544, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

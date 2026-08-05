@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 207 problems the build actually hit — including one where my own safety guard
+      records the 208 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 542 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 544 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (207)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (208)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3565,6 +3565,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-209">
+        <header>
+          <span class="num">209</span>
+          <div>
+            <h3>A dark terminal for a second before the app appeared</h3>
+            <p class="area">Performance &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Reported: the initial launch is slow — a dark screen for about a second before anything populates.</dd>
+          <dt>Cause</dt><dd>The explorer read the whole inventory in <code>on_mount</code>. Nine batched calls, each a <code>CreateContainerView</code> / <code>RetrievePropertiesEx</code> / <code>Destroy</code> triple at roughly 110 ms against a provider vCenter, one after another — and the header, the view bar, the key hints and the pane borders, none of which owe the vCenter anything, waited for all of it.</dd>
+          <dt>Fix</dt><dd>The same split the detail pages got: the frame is composed and painted at once, the tree pane says it is loading, and a worker reads the inventory and hands back data for the interface thread to draw. Not one widget is touched off-thread — Textual owns its node tree from the thread that runs the app. Layout on screen went from 1173 ms to about 40.<br><br>The reading itself was then overlapped. The nine queries are independent and were serial; <code>inventory.prime</code> issues them through a pool of five and finishes them one at a time, because finishing writes the session's shared path index. Measured in isolation: 1437 ms serial, ~510 ms overlapped, with the object set and every property identical across repeated runs.</dd>
+          <dt>Why this way</dt><dd class="why">In the app the overlap is worth about 20%, not the 2.8× the isolated benchmark showed, and the telemetry says why: the wire total goes <em>up</em> under concurrency (five requests contending on one vCenter) while the wall clock comes down, and several types issue further calls while being finished — a portgroup needs its switch names, a pool needs the vApp list — which are still serial. A single traversal spec would answer every type in one call and was prototyped: 176 ms and 130 objects against 27 calls and a second. It was not shipped. It returned 39 VMs where the container views return 79, because vApp children are not reached by the obvious traversal — and an inventory tool that silently omits half the VMs is a worse fault than a slow one. The prototype and its count are kept as the note for whoever finishes it.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-200">
         <header>
           <span class="num">200</span>
@@ -3591,7 +3607,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">542</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">544</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

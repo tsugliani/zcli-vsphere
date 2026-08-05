@@ -20,7 +20,7 @@ from textual.message import Message
 from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Input, Static, Tree
 
-from .. import inventory, objects, theme
+from .. import inventory, objects, telemetry, theme
 from ..log import mod
 from ..objects import (
     HIERARCHIES,
@@ -396,6 +396,8 @@ class ExplorerScreen(Screen):
     def __init__(self, lens: str = "hosts", **kw):
         super().__init__(**kw)
         self.lens = lens
+        self._indexes: dict[str, LensIndex] = {}
+        self._tree_index = LensIndex()
 
     def compose(self) -> ComposeResult:
         yield HeaderBar(self.app.session, id="header")
@@ -427,6 +429,14 @@ class ExplorerScreen(Screen):
         self.build()
 
     def build(self) -> None:
+        """Dress the tree now, fill it from a worker.
+
+        Reading the inventory is nine batched calls against a vCenter — a second on a
+        provider, more on a large estate — and doing it here meant the whole window
+        waited on it: a dark terminal until the first branch was ready, with nothing on
+        screen to say the app had even started. The layout, the header, the view bar and
+        the key hints owe the vCenter nothing and now appear at once.
+        """
         tree = self.query_one("#tree", ObjectTree)
         tree.clear()
         tree.show_root = False
@@ -436,26 +446,67 @@ class ExplorerScreen(Screen):
         tree.ICON_NODE_EXPANDED = f"{theme.OPEN} "
         pane = self.query_one("#treepane")
         pane.border_title = f"Explorer · {HIERARCHY_LABELS[self.lens]}"
+        pane.loading = True
+        self._gather()
+
+    @work(thread=True, exclusive=True, group="explorer")
+    @guarded
+    def _gather(self) -> None:
+        """The reading half, off the UI thread.
+
+        Everything here is data — rows and the parent index. Not one widget is touched:
+        Textual owns its node tree from the thread that runs the app, and building nodes
+        here would be a race that shows up as a redraw fault rather than as an error.
+        """
+        telemetry.reset()  # this build, not the session's history
+        sessions = self.app.sessions or (
+            {"": self.app.session} if self.app.session is not None else {})
+        # Every type this lens needs, collected concurrently before anything asks for one.
+        # They are independent queries and were being made one after another, so the
+        # window waited for their sum.
+        tags = set(HIERARCHIES[self.lens])
+        for children in HIERARCHIES[self.lens].values():
+            tags.update(children)
+        tags.add("dc")
+
+        gathered = []
+        with telemetry.span("explorer.gather") as here:
+            for name, session in sessions.items():
+                inventory.prime(session, sorted(tags))
+                index = self._index(session)
+                vc = inventory.vcenter_row(session)
+                vc["_session"] = session
+                datacenters = inventory.rows_for(session, "dc")
+                for row in datacenters:
+                    row["_session"] = session
+                gathered.append((name, index, vc, datacenters))
+            here.items = sum(len(dcs) for _n, _i, _vc, dcs in gathered)
+        log.info(f"explorer · {telemetry.summary()}")
+        self.app.call_from_thread(self._populate, gathered)
+
+    def _populate(self, gathered) -> None:
+        """The drawing half, back on the UI thread."""
+        if not self.is_mounted:
+            return  # the lens changed, or the screen was left, while the worker ran
+        tree = self.query_one("#tree", ObjectTree)
+        tree.clear()
 
         # One root per connected environment. The index is per session — parenthood is
         # per vCenter and morefs are only unique within one — so it is keyed by env name
         # and every branch is built from its own.
-        self._indexes: dict[str, LensIndex] = {}
+        self._indexes = {}
         self._tree_index = LensIndex()
-        sessions = self.app.sessions or (
-            {"": self.app.session} if self.app.session is not None else {})
-        for name, session in sessions.items():
-            self._indexes[name] = self._index(session)
+        for name, index, vc, datacenters in gathered:
+            self._indexes[name] = index
             if not self._tree_index.children:
-                self._tree_index = self._indexes[name]
+                self._tree_index = index
 
-            vc = inventory.vcenter_row(session)
-            vc["_session"] = session
             root = tree.root.add(self._label("vc", vc), data=vc, expand=True)
-            for row in inventory.rows_for(session, "dc"):
-                row["_session"] = session
+            for row in datacenters:
                 node = root.add(self._label("dc", row), data=row, expand=True)
-                self.add_branch(node, "dc", row, index=self._indexes[name])
+                self.add_branch(node, "dc", row, index=index)
+
+        self.query_one("#treepane").loading = False
         tree.focus()
         if tree.cursor_line < 0:
             tree.cursor_line = 0
