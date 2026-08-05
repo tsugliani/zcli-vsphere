@@ -214,12 +214,20 @@ def _widths(items, *getters, gap: int = 2) -> list[int]:
 
 
 def _pnic_line(nic, widths: list[int]) -> Text:
-    mac_w, speed_w, driver_w = widths
+    """Address, link, driver and the two versions a firmware advisory is written against.
+
+    `nmlx5_core 4.23.6.5 · fw 16.34.1002` is the line an operator otherwise opens an ssh
+    session to get, and it is on the object the page has already fetched.
+    """
+    mac_w, speed_w, driver_w, version_w = widths
     out = Text()
     out.append(f"{nic.mac:<{mac_w}}", style=theme.MAC)
     out.append(f"{nic.speed:<{speed_w}}",
                style=theme.state_colour("up" if nic.speed_mb else "down"))
     out.append(f"{nic.driver:<{driver_w}}", style=theme.MUTED)
+    out.append(f"{nic.driver_version or theme.DASH:<{version_w}}", style=theme.MUTED)
+    if nic.firmware:
+        out.append(f"fw {nic.firmware:<12}", style=theme.MUTED)
     if nic.uplink_for:
         out.append(f"uplink for {nic.uplink_for}", style=theme.INK)
     else:
@@ -244,20 +252,56 @@ def _vmk_line(vmk, widths: list[int]) -> Text:
 
 
 def _hba_line(hba, widths: list[int]) -> Text:
+    """Driver, model, and how many devices are behind it.
+
+    Not the status. Every adapter on every host of two independent production estates
+    reports `unknown` — SATA, PCIe and parallel SCSI alike — because vSphere only fills
+    that field in for adapter classes with a link to have a state: Fibre Channel and
+    iSCSI. A column reading "unknown" twenty-six times on a healthy host is not a status,
+    it is a rumour, and it is shown now only when the adapter actually reports one.
+    """
+    model_w, driver_w, protocol_w = widths
     out = Text()
-    out.append(f"{hba.model:<{widths[0]}}", style=theme.INK)
-    out.append(hba.status, style=theme.state_colour(hba.status))
+    out.append(f"{hba.driver or theme.DASH:<{driver_w}}", style=theme.MUTED)
+    out.append(f"{hba.protocol or theme.DASH:<{protocol_w}}", style=theme.CYAN)
+    out.append(f"{hba.model:<{model_w}}", style=theme.INK)
+    if hba.devices:
+        out.append(f"{hba.devices} device{'s' if hba.devices != 1 else ''}", style=theme.CYAN)
+    else:
+        out.append("no devices", style=theme.MUTED)
+    if hba.status and hba.status not in ("unknown", "—"):
+        out.append(f"   {hba.status}", style=theme.state_colour(hba.status))
     return out
 
 
 def _lun_line(lun, widths: list[int]) -> Text:
+    """Size, media, what the drive is, and which adapter it hangs off.
+
+    The display name used to be the whole line: `Local NVMe Disk (eui.3634…004)`, whose
+    bracketed half repeats the identifier the row is already labelled with and whose other
+    half is three words for what the media, the locality and the adapter say precisely. It
+    made a section where twenty-six rows differed only in a hex string nobody reads left
+    to right — and where the one question a storage section exists to answer, which
+    controller a disk is on, was not answered at all.
+    """
+    size_w, model_w, firmware_w = widths
     out = Text()
-    out.append(f"{lun.gb:>{widths[0]}.0f} GB  ", style=theme.INK)
-    kind = "SSD" if lun.ssd else "HDD" if lun.ssd is False else "—"
+    out.append(f"{lun.gb:>{size_w}.0f} GB  ", style=theme.INK)
+    kind = "SSD" if lun.ssd else "HDD" if lun.ssd is False else theme.DASH
     out.append(f"{kind:<5}", style=theme.CYAN if lun.ssd else theme.MUTED)
-    # No truncation: these names are the thing you paste into a support ticket, and the
-    # pane scrolls horizontally if it must.
-    out.append(lun.display, style=theme.INK)
+
+    what = " ".join(part for part in (lun.vendor, lun.model) if part) or lun.display
+    out.append(f"{what:<{model_w}}", style=theme.INK)
+    out.append(f"{('fw ' + lun.firmware) if lun.firmware else '':<{firmware_w}}",
+               style=theme.MUTED)
+    out.append(f"{lun.adapter or theme.DASH:<9}", style=theme.MAC)
+    out.append(f"{'local' if lun.local else 'shared' if lun.local is False else '':<8}",
+               style=theme.MUTED)
+    # The identifier last and in full. It is the longest thing on the line by three times
+    # and the least read — a section that leads with seventy-four characters of hex is a
+    # section nobody reads to the end of — but it is also the string that goes into
+    # `esxcli storage core device list -d`, so it is never shortened.
+    out.append(lun.name, style=theme.MUTED)
     return out
 
 
@@ -2068,11 +2112,16 @@ class DetailScreen(Screen):
 
         # Measured once per block rather than per row: every row in a column has to agree
         # about its width or they do not line up at all.
-        pnic_w = _widths(detail.pnics, lambda n: n.mac, lambda n: n.speed, lambda n: n.driver)
+        pnic_w = _widths(detail.pnics, lambda n: n.mac, lambda n: n.speed,
+                         lambda n: n.driver, lambda n: n.driver_version or theme.DASH)
         vmk_w = _widths(detail.vmknics, lambda v: v.address, lambda v: v.portgroup,
                         lambda v: v.mtu)
-        hba_w = _widths(detail.hbas, lambda h: h.model)
-        lun_w = _widths(detail.luns, lambda lun: f"{lun.gb:.0f}", gap=0)
+        hba_w = _widths(detail.hbas, lambda h: h.model, lambda h: h.driver or theme.DASH,
+                        lambda h: h.protocol or theme.DASH)
+        lun_w = _widths(detail.luns, lambda lun: f"{lun.gb:.0f}", gap=0) + _widths(
+            detail.luns,
+            lambda lun: " ".join(p for p in (lun.vendor, lun.model) if p) or lun.display,
+            lambda lun: ("fw " + lun.firmware) if lun.firmware else "")
 
         blocks.append(
             (
@@ -2103,7 +2152,10 @@ class DetailScreen(Screen):
         blocks.append(
             (
                 "STORAGE DEVICES",
-                [(lun.name, _lun_line(lun, lun_w), None) for lun in detail.luns],
+                # No label: the identifier is on the line itself, at the end. As a label
+                # it set the section's whole column width to its own length and pushed
+                # every readable column off the right of the pane.
+                [("", _lun_line(lun, lun_w), None) for lun in detail.luns],
             )
         )
         return blocks

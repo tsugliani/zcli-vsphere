@@ -3432,6 +3432,40 @@ ISSUES = [
        "rather than to an empty column.",
    tag="reported"),
 
+ dict(n=212, area="Host detail", title="Twenty-six rows that differed only in a hex string",
+   symptom="Reported from a production host: the storage devices section does not show "
+           "much interesting at first glance. And: what is the \"unknown\" on the storage "
+           "adapters?",
+   cause="Every device row was <code>&lt;74 characters of hex&gt;   1788 GB  SSD  Local "
+         "NVMe Disk (&lt;the same 74 characters&gt;)</code>. The bracketed half repeated "
+         "the row's own label; the other half was three words for what the media flag, "
+         "the locality flag and the adapter say precisely. And the identifier, being the "
+         "longest label in the section, set the label column's width — so the only "
+         "readable columns were pushed to the right of everything.<br><br>"
+         "The <code>unknown</code> is the API's own default. <code>status</code> is only "
+         "populated for adapter classes that have a link to have a state — Fibre Channel "
+         "and iSCSI. Checked across two independent production estates: every adapter on "
+         "every host reports it, SATA, PCIe and parallel SCSI alike. Twenty-six rows "
+         "reading \"unknown\" on a healthy host is not a status, it is a rumour.",
+   fix="The device rows lead with what is read and end with what is copied: size, media, "
+       "vendor and model, firmware, the adapter it hangs off, local or shared, then the "
+       "identifier in full and never shortened, because that is what goes into "
+       "<code>esxcli storage core device list -d</code>. The adapter rows carry the "
+       "driver, the protocol and how many devices are behind them, which is the join "
+       "between the two sections and the question a storage section exists to answer. "
+       "Status is shown only when the adapter reports one.",
+   why="The relation was in the payload the whole time. <code>scsiTopology</code> comes "
+       "back with the rest of the storage config — adapter to target to LUN — and it is "
+       "the only place the edge exists, since a device does not name its adapter. No "
+       "extra call.<br><br>Driver and firmware versions came out of the same review: a "
+       "physical NIC carries <code>driverVersion</code> and <code>firmwareVersion</code>, "
+       "and a device carries its firmware as <code>revision</code>. Those are the lines "
+       "an operator otherwise opens an ssh session to read, and on the reported host they "
+       "immediately showed two of four NICs a firmware revision behind the other two. An "
+       "adapter has no driver version anywhere in the API — only the driver's name — so "
+       "that column says the protocol instead of inventing one.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3605,7 +3639,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 552, "no network, no config, no vCenter", "the default run"),
+ ("unit", 555, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

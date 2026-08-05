@@ -21,11 +21,15 @@ GB = 1024**3
 
 @dataclass
 class Pnic:
+    """One physical NIC, with the two versions a firmware bug report starts from."""
+
     device: str
     mac: str
     speed_mb: int | None
     driver: str
     uplink_for: str = ""  # which switch uses it, filled in below
+    driver_version: str = ""
+    firmware: str = ""
 
     @property
     def speed(self) -> str:
@@ -69,6 +73,17 @@ class Lun:
     display: str
     gb: float
     ssd: bool | None
+    # What the drive actually is, and what it hangs off. The display name is
+    # "Local NVMe Disk (eui.3634…)" — the half in brackets repeats the identifier this row
+    # is already labelled with, and the half outside it is three words for what `ssd`,
+    # `local` and the adapter say precisely.
+    vendor: str = ""
+    model: str = ""
+    local: bool | None = None
+    adapter: str = ""
+    # The drive's own firmware, which the API calls `revision`. It is what a vendor asks
+    # for first when a disk starts logging errors.
+    firmware: str = ""
 
 
 @dataclass
@@ -76,6 +91,15 @@ class Hba:
     device: str
     model: str
     status: str
+    driver: str = ""
+    # `nvme`, `sata`, `iscsi`, `fc`. An adapter carries no driver *version* — that is not
+    # in the API at all, only the driver's name — so the protocol is what this column can
+    # honestly add.
+    protocol: str = ""
+    # How many devices are behind it. The two sections were a list of adapters and a list
+    # of disks with nothing joining them, and "which controller is that disk on" is the
+    # question a storage section exists to answer.
+    devices: int = 0
 
 
 @dataclass
@@ -127,6 +151,10 @@ def gather(session, host) -> HostDetail:
             mac=pnic.mac or "—",
             speed_mb=pnic.linkSpeed.speedMb if pnic.linkSpeed else None,
             driver=pnic.driver or "—",
+            # The pair every NIC firmware advisory is written against, and the pair nobody
+            # can produce without an ssh session — they are on the object already.
+            driver_version=(getattr(pnic, "driverVersion", "") or "").strip(),
+            firmware=(getattr(pnic, "firmwareVersion", "") or "").strip(),
         )
         detail.pnics.append(entry)
         by_device[pnic.device] = entry
@@ -233,10 +261,27 @@ def gather(session, host) -> HostDetail:
 
     storage = config.storageDevice
     if storage is not None:
+        # Which adapter each device hangs off, from the topology vCenter already returned
+        # with the rest of the storage config. No extra call, and it is the only place the
+        # relation exists — a LUN does not name its adapter, the adapter lists its LUNs.
+        adapter_of: dict[str, str] = {}
+        behind: dict[str, int] = {}
+        topology = getattr(storage, "scsiTopology", None)
+        for entry in (getattr(topology, "adapter", None) or []):
+            # `key-vim.host.PcieHba-vmhba11` -> `vmhba11`
+            name = (entry.adapter or "").rsplit("-", 1)[-1]
+            for target in (entry.target or []):
+                for lun in (target.lun or []):
+                    adapter_of[lun.scsiLun] = name
+                    behind[name] = behind.get(name, 0) + 1
+
         for hba in storage.hostBusAdapter or []:
             detail.hbas.append(
                 Hba(device=hba.device, model=(hba.model or "").strip(),
-                    status=getattr(hba, "status", "") or "—")
+                    status=getattr(hba, "status", "") or "—",
+                    driver=(getattr(hba, "driver", "") or "").strip(),
+                    protocol=(getattr(hba, "storageProtocol", "") or "").strip(),
+                    devices=behind.get(hba.device, 0))
             )
         for lun in storage.scsiLun or []:
             capacity = getattr(lun, "capacity", None)
@@ -247,6 +292,13 @@ def gather(session, host) -> HostDetail:
                     display=(lun.displayName or "").strip(),
                     gb=gb,
                     ssd=getattr(lun, "ssd", None),
+                    # The model arrives space-padded to a fixed width, because it comes
+                    # off the drive's own inquiry response.
+                    vendor=(getattr(lun, "vendor", "") or "").strip(),
+                    model=(getattr(lun, "model", "") or "").strip(),
+                    local=getattr(lun, "localDisk", None),
+                    adapter=adapter_of.get(lun.key, ""),
+                    firmware=(getattr(lun, "revision", "") or "").strip(),
                 )
             )
 

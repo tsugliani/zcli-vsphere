@@ -273,3 +273,96 @@ def test_the_host_page_reads_no_portgroup_one_at_a_time():
     assert not per_portgroup, (
         f"{len(per_portgroup)} per-portgroup property fetches, each a round trip: "
         f"{sorted(set(per_portgroup))[:4]}")
+
+
+def _lun(**kw):
+    from zcli_vsphere.hostinfo import Lun
+
+    base = dict(name="eui.3634", display="Local NVMe Disk (eui.3634)", gb=1788.0, ssd=True,
+                vendor="NVMe", model="SAMSUNG MZQL21T9HCJR-00A07", local=True,
+                adapter="vmhba11", firmware="GDC5902Q")
+    return Lun(**{**base, **kw})
+
+
+def test_a_storage_device_says_what_it_is_and_what_it_is_on():
+    """Reported: the section doesn't show much interesting at first glance.
+
+    Every row was `<74 characters of hex>   1788 GB  SSD  Local NVMe Disk (<the same 74
+    characters>)`. The bracketed half repeated the row's own label; the other half was
+    three words for what the media flag, the locality flag and the adapter say precisely —
+    and the one question a storage section exists to answer, which controller a disk is
+    on, was not answered at all.
+    """
+    from zcli_vsphere.tui.detail import _lun_line, _widths
+
+    luns = [_lun(), _lun(name="t10.ATA_x", vendor="ATA", model="Micron_5400_MTFD",
+                         gb=894.0, adapter="vmhba1", firmware="D1MU020")]
+    widths = _widths(luns, lambda x: f"{x.gb:.0f}", gap=0) + _widths(
+        luns, lambda x: f"{x.vendor} {x.model}", lambda x: f"fw {x.firmware}")
+
+    line = _lun_line(luns[0], widths).plain
+    for wanted in ("1788 GB", "SSD", "SAMSUNG MZQL21T9HCJR-00A07", "fw GDC5902Q",
+                   "vmhba11", "local", "eui.3634"):
+        assert wanted in line, f"{wanted!r} missing from {line!r}"
+    # The display name is gone — it said nothing the rest of the line does not.
+    assert "Local NVMe Disk" not in line
+    # And the identifier is last, in full, because it is what goes into esxcli.
+    assert line.rstrip().endswith("eui.3634")
+
+
+def test_an_adapter_status_of_unknown_is_not_reported_as_a_status():
+    """Asked: what is the "unknown" on the storage adapters?
+
+    It is the API's default for adapter classes that have no link to have a state. Across
+    two independent production estates every adapter on every host reports it — SATA,
+    PCIe and parallel SCSI alike — because vSphere only fills the field in for Fibre
+    Channel and iSCSI. Twenty-six rows reading "unknown" on a healthy host is not a
+    status, it is a rumour.
+    """
+    from zcli_vsphere.hostinfo import Hba
+    from zcli_vsphere.tui.detail import _hba_line, _widths
+
+    def render(hba):
+        widths = _widths([hba], lambda h: h.model, lambda h: h.driver, lambda h: h.protocol)
+        return _hba_line(hba, widths).plain
+
+    local = Hba(device="vmhba2", model="SSD 970 EVO/PRO", status="unknown",
+                driver="nvme_pcie", protocol="nvme", devices=1)
+    assert "unknown" not in render(local)
+    # What replaces it is what the adapter actually knows.
+    for wanted in ("nvme_pcie", "nvme", "SSD 970 EVO/PRO", "1 device"):
+        assert wanted in render(local)
+
+    # A status that means something is still shown — this is not "hide the column".
+    fibre = Hba(device="vmhba64", model="QLE2692", status="online", driver="qlnativefc",
+                protocol="fc", devices=12)
+    assert "online" in render(fibre)
+    offline = Hba(device="vmhba65", model="QLE2692", status="offline", driver="qlnativefc",
+                  protocol="fc", devices=0)
+    assert "offline" in render(offline) and "no devices" in render(offline)
+
+
+def test_a_nic_reports_its_driver_and_firmware_versions():
+    """Asked for: driver and firmware versions where available.
+
+    `nmlx5_core 4.23.6.5 · fw 16.34.1002` is the line an operator otherwise opens an ssh
+    session for, and it is on the object the page has already fetched. On the reported
+    host two of the four NICs are a firmware revision behind the other two, which was
+    invisible before.
+    """
+    from zcli_vsphere.hostinfo import Pnic
+    from zcli_vsphere.tui.detail import _pnic_line, _widths
+
+    nics = [Pnic(device="vmnic0", mac="b8:ce:f6:9a:07:56", speed_mb=50000,
+                 driver="nmlx5_core", uplink_for="dvs01",
+                 driver_version="4.23.6.5", firmware="16.34.1002"),
+            Pnic(device="vmnic9", mac="00:11:22:33:44:55", speed_mb=1000, driver="igbn")]
+    widths = _widths(nics, lambda n: n.mac, lambda n: n.speed, lambda n: n.driver,
+                     lambda n: n.driver_version or "—")
+
+    line = _pnic_line(nics[0], widths).plain
+    assert "4.23.6.5" in line and "fw 16.34.1002" in line and "uplink for dvs01" in line
+    # A NIC whose driver reports no versions says so rather than showing an empty column
+    # or, worse, the previous row's.
+    bare = _pnic_line(nics[1], widths).plain
+    assert "4.23.6.5" not in bare and "16.34" not in bare and "fw " not in bare

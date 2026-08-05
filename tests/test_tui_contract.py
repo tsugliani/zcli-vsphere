@@ -5219,14 +5219,22 @@ def test_host_table_columns_keep_their_gap_whatever_the_names_are():
     from zcli_vsphere.tui.detail import _pnic_line, _vmk_line, _widths
 
     pnics = [N(mac="00:50:56:91:af:a8", speed="10 Gb", speed_mb=10000,
-               driver="nvmxnet3_ens", uplink_for="mgmt-domain-cl01-vds01"),
+               driver="nvmxnet3_ens", uplink_for="mgmt-domain-cl01-vds01",
+               driver_version="4.23.6.5", firmware="16.34.1002"),
              N(mac="00:50:56:91:fa:7c", speed="10 Gb", speed_mb=10000,
-               driver="nvmxnet3", uplink_for="")]
-    widths = _widths(pnics, lambda n: n.mac, lambda n: n.speed, lambda n: n.driver)
+               driver="nvmxnet3", uplink_for="", driver_version="", firmware="")]
+    widths = _widths(pnics, lambda n: n.mac, lambda n: n.speed, lambda n: n.driver,
+                     lambda n: n.driver_version or "—")
     for nic in pnics:
         line = _pnic_line(nic, widths).plain
         assert f"{nic.driver}uplink" not in line and f"{nic.driver}unused" not in line, line
         assert f"{nic.speed}{nic.driver}" not in line, line
+        # The columns that arrived later have to keep their gap too. Guarded on the value
+        # being present: an empty version makes the check `driver not in line`, which is
+        # false for every row and would have failed the test for the wrong reason.
+        if nic.driver_version:
+            assert f"{nic.driver}{nic.driver_version}" not in line, line
+            assert f"{nic.driver_version}fw" not in line, line
 
     vmks = [N(address="172.16.20.11", portgroup="mgmt-domain-cl01-vds01-pg-vsan",
               mtu=8000, services=["vsan"], dhcp=False),

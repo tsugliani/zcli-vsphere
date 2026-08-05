@@ -52,6 +52,16 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Changed
 
+- **The host's storage sections say something.** Each device now leads with size, media,
+  vendor and model, its firmware, the adapter it hangs off and whether it is local — with the
+  identifier last and in full, since that is the part you paste. Each adapter carries its
+  driver, protocol and how many devices are behind it, which is the join between the two
+  sections. The display name is gone: it repeated the row's own identifier in brackets.
+- **Adapter status is shown only when the adapter has one.** Every adapter on every host of
+  two production estates reports `unknown`, because vSphere fills that field in for Fibre
+  Channel and iSCSI and nothing else.
+- **Physical NICs report their driver and firmware versions**, which is what a firmware
+  advisory is written against and otherwise needs an ssh session to read.
 - **`Ctrl+F` is the filter key**, on the list views and in the events pane. `/` was neither —
   on layouts where it needs a modifier the terminal reports the physical key, so the binding
   never matched and the filter was quietly unavailable. `/` still works where it arrives.

@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 210 problems the build actually hit — including one where my own safety guard
+      records the 211 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 552 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 555 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (210)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (211)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3613,6 +3613,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-212">
+        <header>
+          <span class="num">212</span>
+          <div>
+            <h3>Twenty-six rows that differed only in a hex string</h3>
+            <p class="area">Host detail &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Reported from a production host: the storage devices section does not show much interesting at first glance. And: what is the "unknown" on the storage adapters?</dd>
+          <dt>Cause</dt><dd>Every device row was <code>&lt;74 characters of hex&gt;   1788 GB  SSD  Local NVMe Disk (&lt;the same 74 characters&gt;)</code>. The bracketed half repeated the row's own label; the other half was three words for what the media flag, the locality flag and the adapter say precisely. And the identifier, being the longest label in the section, set the label column's width — so the only readable columns were pushed to the right of everything.<br><br>The <code>unknown</code> is the API's own default. <code>status</code> is only populated for adapter classes that have a link to have a state — Fibre Channel and iSCSI. Checked across two independent production estates: every adapter on every host reports it, SATA, PCIe and parallel SCSI alike. Twenty-six rows reading "unknown" on a healthy host is not a status, it is a rumour.</dd>
+          <dt>Fix</dt><dd>The device rows lead with what is read and end with what is copied: size, media, vendor and model, firmware, the adapter it hangs off, local or shared, then the identifier in full and never shortened, because that is what goes into <code>esxcli storage core device list -d</code>. The adapter rows carry the driver, the protocol and how many devices are behind them, which is the join between the two sections and the question a storage section exists to answer. Status is shown only when the adapter reports one.</dd>
+          <dt>Why this way</dt><dd class="why">The relation was in the payload the whole time. <code>scsiTopology</code> comes back with the rest of the storage config — adapter to target to LUN — and it is the only place the edge exists, since a device does not name its adapter. No extra call.<br><br>Driver and firmware versions came out of the same review: a physical NIC carries <code>driverVersion</code> and <code>firmwareVersion</code>, and a device carries its firmware as <code>revision</code>. Those are the lines an operator otherwise opens an ssh session to read, and on the reported host they immediately showed two of four NICs a firmware revision behind the other two. An adapter has no driver version anywhere in the API — only the driver's name — so that column says the protocol instead of inventing one.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-200">
         <header>
           <span class="num">200</span>
@@ -3639,7 +3655,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">552</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">555</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>
