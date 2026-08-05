@@ -23,6 +23,7 @@ from typing import Any
 from pyVim.connect import Disconnect, SmartConnect
 from pyVmomi import vim, vmodl
 
+from . import telemetry
 from .config import Environment
 from .errors import AuthFailed, ConnectionFailed, TaskFailed, TlsFailed
 from .log import mod, register_secret
@@ -154,12 +155,13 @@ class Session:
         Once, not in a loop: a failure that survives a reconnect is a real failure, and a
         retry loop over a broken vCenter is how a TUI hangs instead of reporting.
         """
-        try:
-            return call()
-        except Exception as exc:  # noqa: BLE001 - narrowed by is_transient
-            if not is_transient(exc) or not self.recover(exc):
-                raise
-            return call()
+        with telemetry.span("soap.call"):
+            try:
+                return call()
+            except Exception as exc:  # noqa: BLE001 - narrowed by is_transient
+                if not is_transient(exc) or not self.recover(exc):
+                    raise
+                return call()
 
     def keep_alive(self, every: float = 600.0) -> None:
         """Ping vCenter often enough that an idle session never times out.
@@ -305,7 +307,7 @@ class Session:
         finally:
             view.Destroy()
 
-    def cached(self, tag: str, builder) -> list[dict]:
+    def cached(self, tag: str, builder) -> list[dict]:  # noqa: D205
         """Per-session cache. Nothing is refreshed behind the user's back: a table that
         silently reorders while being read is worse than a stale one."""
         if tag not in self._rows:
@@ -432,6 +434,9 @@ def connect(env: Environment) -> Session:
         raise ConnectionFailed(f"{env.host}:{env.port}", detail=text) from exc
 
     atexit.register(_disconnect, si)
+    # Before the first call, so the report accounts for the whole session rather than for
+    # whatever happened after somebody remembered to ask.
+    telemetry.instrument_stub(si._stub)
     content = si.RetrieveContent()
     about = content.about
     log.info(f"session {about.fullName} api {about.apiVersion} build {about.build}")

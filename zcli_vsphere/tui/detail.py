@@ -22,8 +22,9 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, Static
 
-from .. import hostinfo, inventory, metrics, ops, theme
+from .. import hostinfo, inventory, metrics, ops, telemetry, theme
 from .. import storage as storage_mod
+from ..log import mod
 from ..objects import FIT_MAX as NAME_MAX
 from ..objects import (
     TYPES,
@@ -45,6 +46,8 @@ from .widgets import (
     pane_title,
     type_marker,
 )
+
+log = mod("detail")
 
 GB = 1024**3
 
@@ -1206,8 +1209,10 @@ class DetailScreen(Screen):
     @work(thread=True, exclusive=True, group="detail")
     @guarded
     def _build(self) -> None:
+        telemetry.reset()  # this open, not the session's history
         try:
-            sections = self._sections()
+            with telemetry.span(f"page.{self.row['tag']}"):
+                sections = self._sections()
         except Exception as exc:  # noqa: BLE001 - a broken page must still say why
             # A page reads managed objects directly, so an expired session surfaces here
             # rather than through the collector's own retry. One re-login and one rebuild:
@@ -1219,6 +1224,11 @@ class DetailScreen(Screen):
                     sections = Text(f"\n  cannot read this object: {after}", style=theme.RED)
             else:
                 sections = Text(f"\n  cannot read this object: {exc}", style=theme.RED)
+        # INFO carries the shape of the problem; DEBUG carries the evidence. A page that
+        # took two seconds in twelve calls and one that took two seconds in one call need
+        # different fixes, and the count is the only thing that distinguishes them.
+        log.info(f"page {self.row['tag']} · {telemetry.summary()}")
+        log.debug(f"page {self.row['tag']} spans:\n{telemetry.report()}")
         self.app.call_from_thread(self._paint, sections)
 
     def _paint(self, sections: Text) -> None:
@@ -1263,7 +1273,8 @@ class DetailScreen(Screen):
 
     def _sections(self) -> Text:
         out = Text()
-        alarms = self._alarm_block()
+        with telemetry.span("block.alarms"):
+            alarms = self._alarm_block()
         blocks = self._blocks()
         if alarms:
             blocks = [(f"ALARMS ({len(alarms)})", alarms), *blocks]
@@ -1861,7 +1872,8 @@ class DetailScreen(Screen):
             return blocks
 
         try:
-            detail = hostinfo.gather(self.app.session, row["obj"])
+            with telemetry.span("block.host.configuration"):
+                detail = hostinfo.gather(self.app.session, row["obj"])
         except Exception as exc:  # noqa: BLE001 - a partial view beats an empty screen
             return [*blocks, ("CONFIGURATION", [("error", str(exc), theme.RED)])]
 
@@ -1907,7 +1919,8 @@ class DetailScreen(Screen):
         all of it are knowable in advance.
         """
         try:
-            plan = hostinfo.evacuation(self.app.session, row)
+            with telemetry.span("block.host.evacuation"):
+                plan = hostinfo.evacuation(self.app.session, row)
         except Exception:  # noqa: BLE001 - a pre-flight that fails is not an error page
             return []
         if not plan.peers:

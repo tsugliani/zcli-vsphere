@@ -47,6 +47,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   never matched and the filter was quietly unavailable. `/` still works where it arrives.
   Advanced Search's *type · fields · sort* pane moves to `F9`, alongside `F10` settings and
   `F12` logs.
+- **Every page logs what it cost** — round trips and wire time at `INFO`, a per-span table at
+  `DEBUG` — so "this screen is slow" arrives with the evidence attached. Timing is taken at
+  the SOAP stub, which is the only place that sees pyVmomi's lazy property fetches.
 - **A key that reaches the app unbound is recorded at `DEBUG`**, with the name the app
   actually received — so a keyboard-layout mismatch is answerable from an `F12` paste instead
   of being silence. Single-character keys are never logged, because that is what a password
@@ -74,6 +77,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **A host page opens in a third of a second rather than five and a half.** Its network
+  section asked the vCenter about each portgroup one at a time — three round trips each,
+  serial — and the maintenance pre-flight asked about each running VM the same way. Both now
+  read the batch that was already being fetched: 116 round trips became 3 on a warm cache.
 - **PageUp and PageDown work in the events pane.** Its scroll container could not take focus,
   so the pane most likely to run past a screenful was the one pane that scrolled only by
   mouse. Home and End work there too, and the account column is sized to the accounts present

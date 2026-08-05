@@ -196,3 +196,80 @@ def test_a_full_bar_keeps_a_space_before_its_figure():
     # Every reading is the same width, so a column of them lines up.
     widths = {len(theme.bar_pct(pct, 8)) for pct in (0, 7, 42, 99, 100, 101)}
     assert len(widths) == 1, f"readings are not all the same width: {widths}"
+
+
+def test_the_host_page_reads_no_portgroup_one_at_a_time():
+    """Reported: selecting a host takes seconds.
+
+    It took 5.7 of them against a four-host vCenter, and 3.4 was this: `gather` walked the
+    portgroup rows and touched `obj.key`, `obj.config.distributedVirtualSwitch` and that
+    switch's `.config` — three attribute reads per portgroup, each of which pyVmomi
+    services with a round trip. Thirty-three portgroups, ~40 ms each, serial, on every
+    host page, while the pane sat blank.
+
+    The counter is on the managed object, so this fails whether the fetch comes back to
+    `gather` or arrives from anywhere else on the page.
+    """
+    from zcli_vsphere import hostinfo
+
+    fetched: list[str] = []
+
+    class _Watched:
+        """A managed object that records every property read, as pyVmomi bills them."""
+
+        def __init__(self, name: str, key: str, moid: str):
+            self._name = name
+            self._key = key
+            self._moId = moid
+
+        def __getattr__(self, item):
+            if item.startswith("_"):
+                raise AttributeError(item)
+            fetched.append(f"{self._name}.{item}")
+            return
+
+    rows = [{"moref": f"dvportgroup-{n}", "name": f"pg-{n}", "_kind": "dvpg",
+             "_key": f"dvportgroup-{n}", "_uplink": n == 0, "_vlan": "0", "_switch": "dvs",
+             "obj": _Watched(f"pg-{n}", f"dvportgroup-{n}", f"dvportgroup-{n}")}
+            for n in range(33)]
+
+    class _Session:
+        def cached(self, _tag, builder):
+            return builder()
+
+        def collect(self, *_a, **_kw):
+            return []
+
+    session = _Session()
+
+    # A host whose config is present but empty. Without this `gather` returns on its first
+    # line and the walk under test never runs — which is how the first version of this
+    # test passed with the bug put back.
+    class _Network:
+        pnic = vnic = portgroup = vswitch = ()
+        proxySwitch = ()
+
+    class _Config:
+        network = _Network()
+        virtualNicManagerInfo = None
+
+    class _Host:
+        config = _Config()
+
+    host = _Host()
+
+    import zcli_vsphere.inventory as inventory
+
+    real = inventory.rows_for
+    inventory.rows_for = lambda _s, tag: rows if tag == "pg" else []
+    try:
+        hostinfo.gather(session, host)
+    except Exception:  # noqa: BLE001 - the fixture host has no config; the count still counts
+        pass
+    finally:
+        inventory.rows_for = real
+
+    per_portgroup = [name for name in fetched if name.startswith("pg-")]
+    assert not per_portgroup, (
+        f"{len(per_portgroup)} per-portgroup property fetches, each a round trip: "
+        f"{sorted(set(per_portgroup))[:4]}")

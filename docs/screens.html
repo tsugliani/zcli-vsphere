@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 203 problems the build actually hit — including one where my own safety guard
+      records the 204 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 537 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 538 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (203)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (204)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3501,6 +3501,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-205">
+        <header>
+          <span class="num">205</span>
+          <div>
+            <h3>A host page spent five seconds asking one question at a time</h3>
+            <p class="area">Performance &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Reported: selecting a host takes so long to load. Measured against a four-host provider vCenter: 5.7 seconds, and 5.6 of them on a second open with every cache already warm.</dd>
+          <dt>Cause</dt><dd>pyVmomi fetches properties lazily. <code>obj.key</code> reads as an attribute and is a SOAP round trip; so is <code>obj.config</code>, and so is the <code>.config</code> of the switch that one returns. <code>hostinfo.gather</code> walked the portgroup rows doing all three per portgroup — 99 round trips at ~40 ms, serial, on a vCenter with thirty-three portgroups — and the evacuation pre-flight read <code>config.hardware.device</code> once per running VM for thirteen more. 116 round trips, 112 of them avoidable. Caching did not help and could not: the row cache held the rows, and the cost was in touching the managed objects inside them.</dd>
+          <dt>Fix</dt><dd>The collector already crossed the wire for every portgroup in one call. <code>key</code> joins the properties it asks for, the uplink test reads the <code>config.uplink</code> the same batch already returns rather than interrogating the switch, and the device lists for every running VM come back in one <code>collect_for</code>. 116 round trips became 15 cold and 3 warm; 5.7 s became 0.78 s cold and 0.32 s warm.</dd>
+          <dt>Why this way</dt><dd class="why">It was found by instrumenting the wire rather than the code. Spans in our own call sites measure only the calls our own code knows it is making, and every one of these was an attribute access — invisible to any amount of instrumenting <code>Session</code>. Patching pyVmomi's stub named each fetch by managed-object type and property, which turned "the host page is slow" into "33 × DistributedVirtualPortgroup.key" in one run. The telemetry stayed: every page logs its round-trip count at <code>INFO</code> and its full span table at <code>DEBUG</code>, because a page that spends two seconds in one call and a page that spends two seconds in fifty need opposite fixes and a stopwatch cannot tell them apart. The same sweep measured every other page and found the same shape elsewhere — a VM page fetches <code>VirtualMachine.config</code> eight separate times for one render, and a vApp reads <code>runtime</code> once per child VM.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-200">
         <header>
           <span class="num">200</span>
@@ -3527,7 +3543,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">537</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">538</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

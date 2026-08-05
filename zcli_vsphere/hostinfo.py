@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from . import telemetry
+
 GB = 1024**3
 
 
@@ -108,7 +110,11 @@ def _vlan_text(spec) -> str:
 def gather(session, host) -> HostDetail:
     """Read one host's full configuration. One object, one round trip."""
     detail = HostDetail()
-    config = host.config
+    # Named for what it costs. `host.config` reads as an attribute and is a full round
+    # trip returning the entire HostConfigInfo — every property of it, whether this page
+    # draws it or not.
+    with telemetry.span("hostinfo.host.config"):
+        config = host.config
     if config is None:
         return detail
 
@@ -140,20 +146,24 @@ def gather(session, host) -> HostDetail:
     try:
         from . import inventory
 
+        # Every value here comes from the row. It used to come from the managed object —
+        # `obj.key`, then `obj.config.distributedVirtualSwitch`, then that switch's
+        # `.config.uplinkPortgroup` — and pyVmomi fetches a property lazily, so each of
+        # those reads as an attribute and costs a round trip. Three per portgroup, on a
+        # vCenter with thirty-three of them, was 3.4 of the 5.7 seconds a host page took.
+        # The collector already crosses the wire for all of it in one call.
         for row in inventory.rows_for(session, "pg"):
-            obj = row["obj"]
-            key = getattr(obj, "key", None)
+            key = row.get("_key")
             if not key:
                 continue
             dvpg_names[key] = row.get("name", "")
             dvpg_vlans[key] = _trunk(row.get("_vlan", "—"))
             dvpg_switch[key] = row.get("_switch", "")
             # The uplink portgroup carries the uplinks and is hidden in vCenter's own
-            # topology view; showing it among tenant networks is misleading.
-            switch = getattr(getattr(obj, "config", None), "distributedVirtualSwitch", None)
-            for uplink in (getattr(getattr(switch, "config", None), "uplinkPortgroup", None) or []):
-                uplink_keys.add(uplink._moId)
-            if getattr(obj, "_moId", "") in uplink_keys:
+            # topology view; showing it among tenant networks is misleading. The switch
+            # was being asked which of its portgroups are uplinks; the portgroup already
+            # knows, in `config.uplink`, which the same batch collects.
+            if row.get("_uplink"):
                 uplink_keys.add(key)
     except Exception:  # noqa: BLE001 - names are a nicety; keys still render
         pass
@@ -379,6 +389,24 @@ def evacuation(session, host: dict) -> Evacuation:
 
     on_this_host = [vm for vm in inventory.rows_for(session, "vm")
                     if getattr(vm.get("runtime.host"), "_moId", None) == host["moref"]]
+
+    # Device lists for every running VM on the host, in one call. `ops.cdroms(vm)` reads
+    # `vm.config.hardware.device`, which pyVmomi fetches lazily — a round trip per VM,
+    # 40 ms each, serial, while the page is blank. A host running thirty VMs paid a second
+    # and a half for a question the collector answers for all of them at once.
+    running = [vm["obj"] for vm in on_this_host
+               if vm.get("runtime.powerState") == "poweredOn" and vm.get("obj") is not None]
+    devices: dict[str, list] = {}
+    if running:
+        try:
+            with telemetry.span("evacuation.devices") as here:
+                here.items = len(running)
+                fetched = session.collect_for(running, ("config.hardware.device",))
+            devices = {ref: (row.get("config.hardware.device") or [])
+                       for ref, row in fetched.items()}
+        except Exception:  # noqa: BLE001 - fall back to per-VM reads rather than no answer
+            devices = {}
+
     for vm in on_this_host:
         if vm.get("runtime.powerState") != "poweredOn":
             out.stopped += 1
@@ -386,7 +414,8 @@ def evacuation(session, host: dict) -> Evacuation:
         out.running += 1
         out.memory_needed += vm.get("config.hardware.memoryMB") or 0
 
-        why = _stranded(session, vm, peer_networks, peer_stores, ops)
+        why = _stranded(session, vm, peer_networks, peer_stores, ops,
+                        devices.get(vm["moref"]))
         if why:
             out.blocked.append((vm.get("name", "?"), why))
     return out
@@ -398,10 +427,24 @@ def _refs(value) -> set:
     return {getattr(item, "_moId", None) for item in value} - {None}
 
 
-def _stranded(session, vm, peer_networks: set, peer_stores: set, ops) -> str:
-    """Why this VM could not move, in the fewest words that name the fix."""
+def _stranded(session, vm, peer_networks: set, peer_stores: set, ops,
+              hardware: list | None = None) -> str:
+    """Why this VM could not move, in the fewest words that name the fix.
+
+    `hardware` is the device list if it was collected in the batch above. None means it
+    was not — a collector that failed, or a caller that has none — and the device is read
+    from the managed object, which is what this always did and costs a round trip.
+    """
     obj = vm.get("obj")
-    if obj is not None:
+    if hardware is not None:
+        from pyVmomi import vim as _vim
+
+        cdroms = [d for d in hardware if isinstance(d, _vim.vm.device.VirtualCdrom)]
+        for device in cdroms:
+            what, connected = ops.cdrom_attachment(device)
+            if connected:
+                return f"connected {what.rsplit('/', 1)[-1][:28]}"
+    elif obj is not None:
         try:
             for device in ops.cdroms(obj):
                 what, connected = ops.cdrom_attachment(device)

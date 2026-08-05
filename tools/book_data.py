@@ -3240,6 +3240,39 @@ ISSUES = [
        "than an unbalanced pattern.",
    tag="reported"),
 
+ dict(n=205, area="Performance", title="A host page spent five seconds asking one question at a time",
+   symptom="Reported: selecting a host takes so long to load. Measured against a "
+           "four-host provider vCenter: 5.7 seconds, and 5.6 of them on a second open "
+           "with every cache already warm.",
+   cause="pyVmomi fetches properties lazily. <code>obj.key</code> reads as an attribute "
+         "and is a SOAP round trip; so is <code>obj.config</code>, and so is the "
+         "<code>.config</code> of the switch that one returns. <code>hostinfo.gather</code> "
+         "walked the portgroup rows doing all three per portgroup — 99 round trips at "
+         "~40 ms, serial, on a vCenter with thirty-three portgroups — and the evacuation "
+         "pre-flight read <code>config.hardware.device</code> once per running VM for "
+         "thirteen more. 116 round trips, 112 of them avoidable. Caching did not help and "
+         "could not: the row cache held the rows, and the cost was in touching the "
+         "managed objects inside them.",
+   fix="The collector already crossed the wire for every portgroup in one call. "
+       "<code>key</code> joins the properties it asks for, the uplink test reads the "
+       "<code>config.uplink</code> the same batch already returns rather than "
+       "interrogating the switch, and the device lists for every running VM come back in "
+       "one <code>collect_for</code>. 116 round trips became 15 cold and 3 warm; 5.7 s "
+       "became 0.78 s cold and 0.32 s warm.",
+   why="It was found by instrumenting the wire rather than the code. Spans in our own "
+       "call sites measure only the calls our own code knows it is making, and every one "
+       "of these was an attribute access — invisible to any amount of instrumenting "
+       "<code>Session</code>. Patching pyVmomi's stub named each fetch by managed-object "
+       "type and property, which turned \"the host page is slow\" into \"33 × "
+       "DistributedVirtualPortgroup.key\" in one run. The telemetry stayed: every page "
+       "logs its round-trip count at <code>INFO</code> and its full span table at "
+       "<code>DEBUG</code>, because a page that spends two seconds in one call and a page "
+       "that spends two seconds in fifty need opposite fixes and a stopwatch cannot tell "
+       "them apart. The same sweep measured every other page and found the same shape "
+       "elsewhere — a VM page fetches <code>VirtualMachine.config</code> eight separate "
+       "times for one render, and a vApp reads <code>runtime</code> once per child VM.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3413,7 +3446,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 537, "no network, no config, no vCenter", "the default run"),
+ ("unit", 538, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
