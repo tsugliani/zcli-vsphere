@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 from pyVmomi import vim, vmodl
 
-from .errors import Aborted, TaskFailed, UsageError
+from .errors import Aborted, TaskFailed, UsageError, fault_text
 from .log import mod
 
 log = mod("ops")
@@ -67,7 +67,7 @@ def task(handle, *, timeout: int = 1800, poll: float = 0.4) -> object:
             return handle.info.result
         if state == vim.TaskInfo.State.error:
             fault = handle.info.error
-            detail = getattr(fault, "msg", None) or str(fault)
+            detail = fault_text(fault)
             log.error(f"task {subject} failed after {time.monotonic() - started:.1f}s: {detail}")
             raise TaskFailed(
                 handle.info.descriptionId or "task failed",
@@ -92,7 +92,7 @@ def progress(handle, *, timeout: int = 1800) -> Iterator[int]:
             fault = info.error
             raise TaskFailed(
                 info.descriptionId or "task failed",
-                detail=getattr(fault, "msg", None) or str(fault),
+                detail=fault_text(fault),
             )
         if time.monotonic() > deadline:
             raise TaskFailed(f"timed out after {timeout}s")

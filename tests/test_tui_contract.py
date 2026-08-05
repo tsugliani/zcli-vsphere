@@ -5566,3 +5566,57 @@ def test_space_expands_the_release_history_on_both_pages_that_show_one():
         # And what it adds is releases with dates, not a repeat of the summary.
         added = after[len(after) - (len(after) - len(before)):]
         assert "build" in added and "-" in added, f"no dated releases added on {tag}"
+
+
+def test_the_services_pane_reports_a_refusal_as_one_line():
+    """The surface the fault was reported on, end to end.
+
+    A limited account stopping TSM-SSH is denied, correctly — and what reached the pane
+    was `stop TSM-SSH failed: (vim.fault.NoPermission) {` followed by ten lines of wire
+    structure, in a one-line result bar.
+    """
+    import asyncio
+
+    from pyVmomi import vim
+    from textual.widgets import Static
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.services import ServiceScreen
+
+    denied = vim.fault.NoPermission()
+    denied.msg = "Permission to perform this operation was denied."
+    denied.privilegeId = "Host.Config.Settings"
+
+    def refuse(_host, _key):
+        raise denied
+
+    async def run() -> str:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 30)) as pilot:
+            # The fixture's host rows carry no managed object, and `_execute` reaches for
+            # one before it calls the operation — without this the test measures a
+            # KeyError rather than the refusal it is about.
+            row = {**rows_for(app.session, "h")[0], "obj": object()}
+            screen = ServiceScreen(row)
+            # The reload that follows every operation is stubbed out: the fixture's host
+            # rows carry no managed object, so it fails and overwrites the message under
+            # test. What is being checked is what the operation said, not what the reload
+            # said afterwards.
+            screen._fetch = lambda: None
+            app.push_screen(screen)
+            for _ in range(8):
+                await pilot.pause()
+            screen._execute("stop", "TSM-SSH", refuse)
+            for _ in range(30):
+                await pilot.pause()
+            painted = app.screen.query_one("#result", Static).render()
+            return painted.plain if hasattr(painted, "plain") else str(painted)
+
+    shown = asyncio.run(run())
+
+    assert "TSM-SSH" in shown, f"the pane did not report the failure at all: {shown!r}"
+    assert "vim.fault" not in shown and "dynamicType" not in shown
+    assert "\n" not in shown.strip(), "a one-line result bar got more than one line"
+    assert "Host.Config.Settings" in shown, "the missing privilege is the actionable part"

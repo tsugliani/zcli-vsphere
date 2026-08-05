@@ -18,6 +18,7 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Input, Static
 
 from .. import config, importer, inventory, ovf, theme
+from ..errors import fault_text
 from ..objects import human_bytes
 from .deploy import DeployRunner
 from .panes import progress_bar
@@ -721,7 +722,7 @@ class TemplateScreen(DeployRunner, Screen):
             descriptor = ovf.fetch(tpl.url)
         except Exception as exc:  # noqa: BLE001 - a bad URL is a normal outcome here
             self.app.call_from_thread(
-                self._say, f"cannot read {name}: {str(exc)}", True)
+                self._say, f"cannot read {name}: {fault_text(exc)}", True)
             return
 
         appeared, vanished = ovf.merge_into(tpl, descriptor)

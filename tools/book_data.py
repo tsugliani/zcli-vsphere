@@ -3523,6 +3523,35 @@ ISSUES = [
        "longer.",
    tag="reported"),
 
+ dict(n=215, area="Errors", title="A refusal printed as eleven lines of wire structure",
+   symptom="Reported from a limited account on a production vCenter: stopping "
+           "<code>TSM-SSH</code> is denied, exactly as it should be, and the refusal came "
+           "out as <code>stop TSM-SSH failed: (vim.fault.NoPermission) {</code> followed "
+           "by ten more lines — in a one-line result bar.",
+   cause="<code>str()</code> on a pyVmomi fault prints the VMOMI structure: "
+         "<code>dynamicType = &lt;unset&gt;</code>, an empty "
+         "<code>faultMessage</code> array and the rest of the scaffolding around the one "
+         "sentence that matters. Seven places formatted an exception that way, because "
+         "<code>{exc}</code> is the obvious thing to write and is right for every "
+         "exception that is not a vSphere fault.",
+   fix="One translator, used at all seven. Every <code>MethodFault</code> carries "
+       "<code>msg</code> — vCenter's own localised sentence, better than anything this "
+       "tool would compose — and that is what goes on screen. <code>NoPermission</code> "
+       "gets more: it names the privilege the account is missing, from "
+       "<code>privilegeId</code> or from the per-entity <code>missingPrivileges</code> "
+       "breakdown, so the refusal reads <em>permission denied — this account is missing "
+       "Host.Config.Settings</em>. That is a thing an operator can ask for by name; "
+       "\"denied\" is not.",
+   why="A translator, not a filter. Anything that is not a vSphere fault comes back "
+       "exactly as it was, because swallowing the text of an unexpected error would be "
+       "worse than an ugly one — that text is the only clue there is. A fault with no "
+       "message at all falls back to its own class name, spaced and lowered "
+       "(<code>not found</code>, <code>invalid power state</code>), which is still a "
+       "phrase rather than a struct. The regression test drives the pane it was reported "
+       "on and asserts the result bar holds one line, no <code>vim.fault</code>, and the "
+       "privilege by name.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3696,7 +3725,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 562, "no network, no config, no vCenter", "the default run"),
+ ("unit", 566, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

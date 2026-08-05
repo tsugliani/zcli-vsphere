@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 213 problems the build actually hit — including one where my own safety guard
+      records the 214 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 562 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 566 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (213)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (214)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3661,6 +3661,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-215">
+        <header>
+          <span class="num">215</span>
+          <div>
+            <h3>A refusal printed as eleven lines of wire structure</h3>
+            <p class="area">Errors &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Reported from a limited account on a production vCenter: stopping <code>TSM-SSH</code> is denied, exactly as it should be, and the refusal came out as <code>stop TSM-SSH failed: (vim.fault.NoPermission) {</code> followed by ten more lines — in a one-line result bar.</dd>
+          <dt>Cause</dt><dd><code>str()</code> on a pyVmomi fault prints the VMOMI structure: <code>dynamicType = &lt;unset&gt;</code>, an empty <code>faultMessage</code> array and the rest of the scaffolding around the one sentence that matters. Seven places formatted an exception that way, because <code>{exc}</code> is the obvious thing to write and is right for every exception that is not a vSphere fault.</dd>
+          <dt>Fix</dt><dd>One translator, used at all seven. Every <code>MethodFault</code> carries <code>msg</code> — vCenter's own localised sentence, better than anything this tool would compose — and that is what goes on screen. <code>NoPermission</code> gets more: it names the privilege the account is missing, from <code>privilegeId</code> or from the per-entity <code>missingPrivileges</code> breakdown, so the refusal reads <em>permission denied — this account is missing Host.Config.Settings</em>. That is a thing an operator can ask for by name; "denied" is not.</dd>
+          <dt>Why this way</dt><dd class="why">A translator, not a filter. Anything that is not a vSphere fault comes back exactly as it was, because swallowing the text of an unexpected error would be worse than an ugly one — that text is the only clue there is. A fault with no message at all falls back to its own class name, spaced and lowered (<code>not found</code>, <code>invalid power state</code>), which is still a phrase rather than a struct. The regression test drives the pane it was reported on and asserts the result bar holds one line, no <code>vim.fault</code>, and the privilege by name.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-200">
         <header>
           <span class="num">200</span>
@@ -3687,7 +3703,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">562</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">566</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

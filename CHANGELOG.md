@@ -52,6 +52,12 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Changed
 
+- **A refused operation reads as a sentence.** vSphere faults were printed with `str()`,
+  which dumps the wire structure — `stop TSM-SSH failed: (vim.fault.NoPermission) {` and ten
+  more lines in a one-line bar. They now use the message vCenter wrote, and a permission
+  refusal names the privilege the account is missing: *permission denied — this account is
+  missing Host.Config.Settings*. Anything that is not a vSphere fault is left exactly as it
+  was.
 - **The host's storage sections say something.** Each device now leads with size, media,
   vendor and model, its firmware, the adapter it hangs off and whether it is local — with the
   identifier last and in full, since that is the part you paste. Each adapter carries its

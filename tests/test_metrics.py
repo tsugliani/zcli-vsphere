@@ -70,3 +70,65 @@ def test_the_first_paint_and_the_live_watcher_read_the_same_fields():
     from zcli_vsphere import metrics
 
     assert list(metrics.TaskWatcher.PATHS) == list(metrics.TASK_PATHS)
+
+
+def test_a_refused_operation_reads_as_a_sentence():
+    """Reported from a limited account on a production vCenter: stopping TSM-SSH is denied,
+    as it should be, and the refusal came out as
+
+        stop TSM-SSH failed: (vim.fault.NoPermission) {
+           dynamicType = <unset>, …
+
+    `str()` on a pyVmomi fault prints the wire structure — eleven lines of scaffolding
+    around the one sentence that matters.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere.errors import fault_text
+
+    denied = vim.fault.NoPermission()
+    denied.msg = "Permission to perform this operation was denied."
+    denied.privilegeId = "Host.Config.Settings"
+    denied.object = vim.HostSystem("host-42", None)
+
+    text = fault_text(denied)
+    assert "\n" not in text and "dynamicType" not in text
+    # The privilege by name: that is the thing to ask for, and "denied" alone is not.
+    assert text == "permission denied — this account is missing Host.Config.Settings"
+
+    # Some versions send the per-entity breakdown instead of the single id.
+    breakdown = vim.fault.NoPermission()
+    breakdown.missingPrivileges = [
+        vim.fault.NoPermission.EntityPrivileges(privilegeIds=["Host.Config.Settings",
+                                                              "Host.Config.Connection"])]
+    assert fault_text(breakdown) == (
+        "permission denied — this account is missing "
+        "Host.Config.Settings, Host.Config.Connection")
+
+    # Neither: still a sentence, never a struct.
+    assert fault_text(vim.fault.NoPermission()) == "permission denied"
+
+
+def test_other_faults_keep_the_message_vcenter_wrote():
+    """vCenter's own localised sentence is better than anything this tool would compose,
+    so the translator uses it and only invents wording where there is none."""
+    from pyVmomi import vim
+
+    from zcli_vsphere.errors import fault_text
+
+    state = vim.fault.InvalidPowerState()
+    state.msg = "The attempted operation cannot be performed in the current state (Powered off)."
+    assert fault_text(state) == state.msg
+
+    # A fault with no message: its own name, spaced and lowered, beats the struct dump.
+    assert fault_text(vim.fault.NotFound()) == "not found"
+    assert fault_text(vim.fault.InvalidPowerState()) == "invalid power state"
+
+
+def test_anything_that_is_not_a_vsphere_fault_is_left_alone():
+    """A translator, not a filter. Swallowing the text of an unexpected error would be
+    worse than an ugly one — that text is the only clue there is."""
+    from zcli_vsphere.errors import fault_text
+
+    assert fault_text(ValueError("something else entirely")) == "something else entirely"
+    assert fault_text(TimeoutError()) == ""

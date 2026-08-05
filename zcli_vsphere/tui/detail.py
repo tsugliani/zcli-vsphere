@@ -24,6 +24,7 @@ from textual.widgets import Input, Static
 
 from .. import hostinfo, inventory, metrics, ops, telemetry, theme
 from .. import storage as storage_mod
+from ..errors import fault_text
 from ..log import mod
 from ..objects import FIT_MAX as NAME_MAX
 from ..objects import (
@@ -932,7 +933,7 @@ class EventScreen(ModalScreen[None]):
             items = ops.recent_events(self.session, self.row.get("obj"), self.limit)
         except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
             items = [{"time": None, "user": "", "type": "",
-                      "message": f"events unavailable: {str(exc)}"}]
+                      "message": f"events unavailable: {fault_text(exc)}"}]
         self.app.call_from_thread(self._paint, items)
 
     def _paint(self, items: list[dict]) -> None:
@@ -1373,9 +1374,9 @@ class DetailScreen(Screen):
                 try:
                     sections = self._sections()
                 except Exception as after:  # noqa: BLE001
-                    sections = Text(f"\n  cannot read this object: {after}", style=theme.RED)
+                    sections = Text(f"\n  cannot read this object: {fault_text(after)}", style=theme.RED)
             else:
-                sections = Text(f"\n  cannot read this object: {exc}", style=theme.RED)
+                sections = Text(f"\n  cannot read this object: {fault_text(exc)}", style=theme.RED)
         # INFO carries the shape of the problem; DEBUG carries the evidence. A page that
         # took two seconds in twelve calls and one that took two seconds in one call need
         # different fixes, and the count is the only thing that distinguishes them.
@@ -1872,7 +1873,7 @@ class DetailScreen(Screen):
         try:
             info = self._storage_info(vm)
         except Exception as exc:  # noqa: BLE001
-            return [("", Text(f"storage unreadable: {str(exc)}", style=theme.MUTED), None)]
+            return [("", Text(f"storage unreadable: {fault_text(exc)}", style=theme.MUTED), None)]
 
         ceiling = info.ceiling
         pct = info.written_pct
@@ -1996,7 +1997,7 @@ class DetailScreen(Screen):
         try:
             live = metrics.vm_metrics(self.app.session, vm)
         except Exception as exc:  # noqa: BLE001 - counters must never break the page
-            return [("", Text(f"counters unavailable: {str(exc)}", style=theme.MUTED), None)]
+            return [("", Text(f"counters unavailable: {fault_text(exc)}", style=theme.MUTED), None)]
 
         consumed = f"{live.consumed_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB"
         head = [
