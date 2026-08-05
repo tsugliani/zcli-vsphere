@@ -3495,6 +3495,34 @@ ISSUES = [
        "offer to re-upload a gigabyte over something already there.",
    tag="reported"),
 
+ dict(n=214, area="Tasks", title="One field this app never reads lost the whole task",
+   symptom="Reported from a production vCenter: four Content Library sync tasks had just "
+           "run and none of them appeared in the Tasks view.",
+   cause="They were in <code>recentTask</code> — the read of them failed. A library sync "
+         "puts a <code>ContentLibrary</code> reference in <code>TaskInfo.entity</code>; "
+         "that is a vAPI type and pyVmomi's vim25 map has no class for it, so "
+         "<code>task.info</code> raised <code>KeyError: 'ContentLibrary'</code> while "
+         "deserialising a field this app never reads. The <code>except: continue</code> "
+         "around the read then dropped the entire task, silently. The live watcher was "
+         "never affected because it had always asked the property collector for "
+         "individual paths — so the first paint lost them and nothing afterwards put them "
+         "back.",
+   fix="The initial read goes through the property collector too, asking for the same "
+       "eleven paths the watcher asks for, from one shared list. A path that is a string "
+       "is a string; nothing has to know what a ContentLibrary is. It is also one round "
+       "trip for every task rather than one each.",
+   why="Two lists of the same fields, in two functions, is how a view comes to show one "
+       "thing on opening and another the moment anything changes; they are one list "
+       "now, with a test that fails if they diverge.<br><br>"
+       "A second finding, which is not a fault: those four tasks are gone from the "
+       "vCenter twenty minutes later. <code>recentTask</code> is a short rolling window, "
+       "and the task <em>history</em> collector does not have them either — six hours of "
+       "history on that vCenter returns two VM operations and no library syncs at all, "
+       "because vAPI tasks are not recorded there. So the fix restores them for as long "
+       "as vCenter itself keeps them, which is what the vSphere client shows, and no "
+       "longer.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3668,7 +3696,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 560, "no network, no config, no vCenter", "the default run"),
+ ("unit", 562, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

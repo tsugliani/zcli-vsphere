@@ -117,6 +117,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **Tasks whose entity is a Content Library are listed.** Reading one raised
+  `KeyError: 'ContentLibrary'` — a vAPI type pyVmomi cannot map — while deserialising a field
+  this app never reads, and the task was dropped whole and silently. The first read now asks
+  the property collector for the same fields the live watcher asks for, from one shared list,
+  in one round trip for all of them rather than one each.
 - **A template is only "synced" if it is in this environment's template folder.** The check
   compared names across the whole inventory, so an unrelated template built by something else
   was reported as the catalog's own — and `d` in the manager would have deleted it. The

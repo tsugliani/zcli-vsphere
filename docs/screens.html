@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 212 problems the build actually hit — including one where my own safety guard
+      records the 213 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 560 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 562 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (212)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (213)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3645,6 +3645,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-214">
+        <header>
+          <span class="num">214</span>
+          <div>
+            <h3>One field this app never reads lost the whole task</h3>
+            <p class="area">Tasks &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Reported from a production vCenter: four Content Library sync tasks had just run and none of them appeared in the Tasks view.</dd>
+          <dt>Cause</dt><dd>They were in <code>recentTask</code> — the read of them failed. A library sync puts a <code>ContentLibrary</code> reference in <code>TaskInfo.entity</code>; that is a vAPI type and pyVmomi's vim25 map has no class for it, so <code>task.info</code> raised <code>KeyError: 'ContentLibrary'</code> while deserialising a field this app never reads. The <code>except: continue</code> around the read then dropped the entire task, silently. The live watcher was never affected because it had always asked the property collector for individual paths — so the first paint lost them and nothing afterwards put them back.</dd>
+          <dt>Fix</dt><dd>The initial read goes through the property collector too, asking for the same eleven paths the watcher asks for, from one shared list. A path that is a string is a string; nothing has to know what a ContentLibrary is. It is also one round trip for every task rather than one each.</dd>
+          <dt>Why this way</dt><dd class="why">Two lists of the same fields, in two functions, is how a view comes to show one thing on opening and another the moment anything changes; they are one list now, with a test that fails if they diverge.<br><br>A second finding, which is not a fault: those four tasks are gone from the vCenter twenty minutes later. <code>recentTask</code> is a short rolling window, and the task <em>history</em> collector does not have them either — six hours of history on that vCenter returns two VM operations and no library syncs at all, because vAPI tasks are not recorded there. So the fix restores them for as long as vCenter itself keeps them, which is what the vSphere client shows, and no longer.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-200">
         <header>
           <span class="num">200</span>
@@ -3671,7 +3687,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">560</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">562</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

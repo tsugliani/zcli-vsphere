@@ -440,41 +440,76 @@ class RunningTask:
     detail: str = ""
 
 
+# The fields a task row is built from. One list, shared by the initial read and the live
+# watcher, because two lists of the same fields is how the first paint and every paint
+# after it come to disagree.
+TASK_PATHS = (
+    "info.state", "info.progress", "info.entityName", "info.descriptionId",
+    "info.name", "info.error", "info.queueTime", "info.startTime",
+    "info.completeTime", "info.reason", "info.description",
+)
+
+
+def task_row(state: dict) -> RunningTask:
+    """One collected task, as a row. Keys are the property paths in `TASK_PATHS`."""
+    status = str(state.get("info.state", "")) or "queued"
+    reason = state.get("info.reason")
+    return RunningTask(
+        name=(state.get("info.descriptionId") or "").split(".")[-1]
+        or state.get("info.name")
+        or "?",
+        target=(state.get("info.entityName") or "").strip(),
+        state=status,
+        # A finished task reports no progress; showing 100 is truer than 0.
+        progress=100 if status == "success" else (state.get("info.progress") or 0),
+        user=reason.userName if isinstance(reason, vim.TaskReasonUser) else "system",
+        queued=state.get("info.queueTime"),
+        started=state.get("info.startTime"),
+        completed=state.get("info.completeTime"),
+        error=getattr(state.get("info.error"), "msg", "") or "",
+        detail=getattr(state.get("info.description"), "message", "") or "",
+    )
+
+
 def recent_tasks(session, limit: int = 40) -> list[RunningTask]:
     """The vCenter's own recent-task list, newest first.
 
     ``taskManager.recentTask`` is what the vSphere client's Recent Tasks pane shows, and it
     already carries live progress — no polling of individual tasks needed.
+
+    Read through the property collector, asking for the fields a row is built from. Not a
+    refinement: reading ``task.info`` whole raised ``KeyError: 'ContentLibrary'`` and lost
+    the task entirely. A Content Library sync puts a ``ContentLibrary`` reference in
+    ``TaskInfo.entity``; that is a vAPI type and pyVmomi's vim25 map has no class for it,
+    so deserialising the *whole* structure fails over one field this app never reads. Four
+    library syncs were missing from a production Tasks view for exactly that reason, and
+    the watcher that keeps the view live had always asked for paths — so the first paint
+    dropped them and nothing afterwards put them back.
+
+    One round trip for every task, too, rather than one each.
     """
     supplied = getattr(session, "tasks", None)
     if supplied is not None:
         return supplied()[:limit]
 
     manager = session.content.taskManager
+    tasks = list(manager.recentTask or [])[-limit:]
+    if not tasks:
+        return []
+
+    try:
+        collected = session.collect_for(tasks, TASK_PATHS)
+    except Exception as exc:  # noqa: BLE001 - a pane with no tasks must still draw
+        log.warning(f"could not read the recent tasks: {exc}")
+        return []
+
     out: list[RunningTask] = []
-    for task in (manager.recentTask or [])[-limit:]:
-        try:
-            info = task.info
-        except Exception:  # noqa: BLE001 - a task can vanish between listing and reading
-            continue
-        state = str(info.state)
-        out.append(
-            RunningTask(
-                name=(info.descriptionId or "").split(".")[-1] or info.name or "?",
-                target=(info.entityName or "").strip(),
-                state=state,
-                # A finished task reports no progress; showing 100 is truer than 0.
-                progress=100 if state == "success" else (info.progress or 0),
-                user=info.reason.userName
-                if isinstance(info.reason, vim.TaskReasonUser)
-                else "system",
-                queued=info.queueTime,
-                started=info.startTime,
-                completed=info.completeTime,
-                error=getattr(info.error, "msg", "") if info.error else "",
-                detail=(info.description.message if info.description else "") or "",
-            )
-        )
+    for task in tasks:
+        # Ordered by `recentTask`, which is oldest first; the collector's dict is not
+        # ordered by anything meaningful.
+        state = collected.get(getattr(task, "_moId", ""))
+        if state:
+            out.append(task_row(state))
     out.reverse()
     return out
 
@@ -588,11 +623,7 @@ class TaskWatcher:
       than leaving it parked on the socket until its timeout expires.
     """
 
-    PATHS = [
-        "info.state", "info.progress", "info.entityName", "info.descriptionId",
-        "info.name", "info.error", "info.queueTime", "info.startTime",
-        "info.completeTime", "info.reason", "info.description",
-    ]
+    PATHS = list(TASK_PATHS)
 
     def __init__(self, session, *, wait_seconds: int = 30):
         self.session = session
@@ -698,24 +729,6 @@ class TaskWatcher:
             state = self._tasks.get(moref)
             if not state:
                 continue
-            status = str(state.get("info.state", "")) or "queued"
-            reason = state.get("info.reason")
-            description = state.get("info.description")
-            out.append(
-                RunningTask(
-                    name=(state.get("info.descriptionId") or "").split(".")[-1]
-                    or state.get("info.name")
-                    or "?",
-                    target=(state.get("info.entityName") or "").strip(),
-                    state=status,
-                    progress=100 if status == "success" else (state.get("info.progress") or 0),
-                    user=reason.userName if isinstance(reason, vim.TaskReasonUser) else "system",
-                    queued=state.get("info.queueTime"),
-                    started=state.get("info.startTime"),
-                    completed=state.get("info.completeTime"),
-                    error=getattr(state.get("info.error"), "msg", "") or "",
-                    detail=getattr(description, "message", "") or "",
-                )
-            )
+            out.append(task_row(state))
         out.reverse()
         return out
