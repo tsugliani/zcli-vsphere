@@ -3192,6 +3192,37 @@ ISSUES = [
        "capped at a third of the pane.",
    tag="reported"),
 
+ dict(n=203, area="Shortcuts", title="The filter key was not a keystroke everyone has",
+   symptom="Reported the day the events filter shipped: <code>/</code> does nothing. It "
+           "works in the test harness, and it works on the author's keyboard.",
+   cause="<code>/</code> is not a key on every layout. On AZERTY it is Shift over the "
+         "colon key, and a terminal speaking the kitty keyboard protocol reports the "
+         "physical key and the modifier rather than the resulting character — so a binding "
+         "on <code>slash</code> is never matched. It had been the filter key on the list "
+         "views since long before the events pane borrowed it, which means it had been "
+         "quietly unavailable to the operator all along.",
+   fix="<code>Ctrl+F</code> — the same physical keystroke on every layout — on both "
+       "screens that have a filter box, with <code>/</code> kept as an alias where it does "
+       "arrive. Advanced Search's <em>type · fields · sort</em> pane moves off "
+       "<code>Ctrl+F</code> to <code>F9</code>, joining <code>F10</code> settings and "
+       "<code>F12</code> logs: the function keys are the panes that configure what you are "
+       "looking at, and that pane is one.",
+   why="<code>Ctrl+S</code> was asked for and is the one control key that could not have "
+       "it — it is submit in the deploy forms and save in the template forms, and a key "
+       "meaning two things is the fault the keymap exists to prevent. The flow-control "
+       "worry about <code>Ctrl+S</code> is not the reason: Textual clears "
+       "<code>IXON</code> and <code>IXOFF</code> when it takes the terminal, precisely so "
+       "<code>Ctrl+S</code> can be bound.<br><br>The lasting fix is not the key. An "
+       "unmatched key produced no error, no beep and no log line, which is why this "
+       "arrived as \"doesn't seem working\" rather than as a diagnosis — so a key that "
+       "reaches the app unbound is now recorded at <code>DEBUG</code> with the name the "
+       "app actually received, and the next layout mismatch is answerable from an "
+       "<code>F12</code> paste. Only names longer than one character are logged: every "
+       "printable key is its own name, so a password being typed into a field is a stream "
+       "of single-character key events, and a diagnostic that recorded those would be "
+       "worse than the bug it solves.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3365,7 +3396,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 533, "no network, no config, no vCenter", "the default run"),
+ ("unit", 535, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

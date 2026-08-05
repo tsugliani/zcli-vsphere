@@ -626,10 +626,10 @@ def test_the_help_overlay_only_names_keys_that_exist():
     bound.update(action.key for group in action_table.ACTIONS.values() for action in group)
 
     spelled = {"Ctrl+K": "ctrl+k", "Ctrl+E": "ctrl+e", "Ctrl+T": "ctrl+t",
-               "Ctrl+Y": "ctrl+y", "Ctrl+F": "ctrl+f",
+               "Ctrl+Y": "ctrl+y", "Ctrl+F": "ctrl+f", "^F": "ctrl+f",
                # Textual lowercases the function keys; the overlay shows them as printed
                # on the keyboard.
-               "F10": "f10", "F12": "f12",
+               "F9": "f9", "F10": "f10", "F12": "f12",
                "Esc": "escape", "Enter": "enter", "Space": "space", "Tab": "tab",
                "?": "question_mark", "→ ←": "right", "y  Y": "y",
                # Textual spells it `slash`; the overlay shows the key an operator presses.
@@ -5048,8 +5048,96 @@ def test_events_can_be_filtered():
     assert " of " in filtered["title"], f"no count in the title: {filtered['title']!r}"
 
 
+def test_ctrl_f_focuses_the_filter_on_every_screen_that_has_one():
+    """Reported: `/` does nothing.
+
+    It works here and it works on a QWERTY terminal, which is the trap. `/` needs a
+    modifier on other layouts — AZERTY produces it as Shift over the colon key — and a
+    terminal speaking the kitty keyboard protocol reports the physical key and the
+    modifier rather than the character, so a binding on `slash` is never matched. Ctrl+F
+    is the same keystroke on every layout.
+
+    Both screens with a filter box are checked together, because the fault worth catching
+    is not "the key is unbound" but "the key is bound on one of them".
+    """
+    import asyncio
+
+    from textual.widgets import Input
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import EventScreen
+    from zcli_vsphere.tui.widgets import VIEW_BAR
+
+    # The digit is read from the bar the app reads it from rather than written out, which
+    # went stale the first time a view was inserted.
+    storage = str([tag for tag, _label in VIEW_BAR].index("ds") + 1)
+
+    async def focused_after(key: str, events: bool) -> str:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 30)) as pilot:
+            if events:
+                app.push_screen(EventScreen(app.session, vcenter_row(app.session)))
+            else:
+                await pilot.press(storage)  # the explorer is a tree, with no filter box
+            for _ in range(6):
+                await pilot.pause()
+            await pilot.press(key)
+            for _ in range(3):
+                await pilot.pause()
+            return type(app.focused).__name__
+
+    for screen, events in (("list view", False), ("events pane", True)):
+        assert asyncio.run(focused_after("ctrl+f", events)) == Input.__name__, (
+            f"Ctrl+F did not reach the filter box on the {screen}")
+        # `/` is kept as an alias for the layouts that produce it cleanly.
+        assert asyncio.run(focused_after("slash", events)) == Input.__name__, (
+            f"the / alias was dropped from the {screen}")
+
+
 def test_the_events_filter_matches_the_user_too():
     """Who did it is as good a question as what happened."""
     assert "logged in" in _events_pane(["slash", *"administrator"])["text"]
     system_only = _events_pane(["slash", *"system"])["text"]
     assert "DRS migrated" in system_only and "logged in" not in system_only
+
+
+def test_an_unbound_key_is_logged_and_a_typed_character_is_not():
+    """A key nothing binds should leave a trace; a password should not.
+
+    The whole reason `/` was reported as "doesn't seem working" rather than diagnosed is
+    that an unmatched key produces nothing — no error, no beep, no log line. The trace is
+    worth having and is only safe under one rule: never single-character keys. Every
+    printable key is its own name, so a password typed into a field arrives as a stream of
+    them, and a diagnostic that logged those would be worse than the bug it solves.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    seen: list[str] = []
+
+    async def run():
+        from loguru import logger
+
+        app = ZcliApp(DemoSession())
+        sink = logger.add(lambda m: seen.append(m.record["message"]), level="DEBUG")
+        try:
+            async with app.run_test(size=(110, 30)) as pilot:
+                for _ in range(4):
+                    await pilot.pause()
+                await pilot.press("f7")  # bound by nothing, anywhere
+                await pilot.press(*"hunter2")
+                for _ in range(3):
+                    await pilot.pause()
+        finally:
+            logger.remove(sink)
+
+    asyncio.run(run())
+
+    assert any("f7" in line for line in seen), "an unbound key left no trace at all"
+    for char in "hunter2":
+        assert not any(f"key {char} " in line for line in seen), (
+            f"a typed character ({char!r}) reached the log")

@@ -520,7 +520,7 @@ def test_search_pane(snap_compare):
 def test_search_view_options(snap_compare):
     """Ctrl+F: the three controls, with the rule that ties them stated on the row it
     applies to rather than left to be discovered by pressing enter."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=[_view_key("search"), "ctrl+f"])
+    assert snap_compare(_app(), terminal_size=SIZE, press=[_view_key("search"), "f9"])
 
 
 def _seed_release_feeds() -> None:
@@ -677,7 +677,7 @@ def test_events_pane_filtered(snap_compare):
         await pilot.press("enter", "v")
         for _ in range(6):
             await pilot.pause()
-        await pilot.press("slash", *"zbox")
+        await pilot.press("ctrl+f", *"zbox")
         for _ in range(4):
             await pilot.pause()
 

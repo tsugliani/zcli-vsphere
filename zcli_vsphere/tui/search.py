@@ -293,9 +293,13 @@ class SearchScreen(Screen):
         Binding("tab", "app.next_view", "next view", show=False),
         Binding("shift+tab", "app.previous_view", "previous view", show=False),
         # Every plain letter goes into the filter, and Input claims most of the control
-        # keys as well — see docs/shortcuts.md §5. Ctrl+F is free on every surface, which
-        # is why all three controls are behind it rather than one key each.
-        Binding("ctrl+f", "options", "view options", show=False),
+        # keys as well — see docs/shortcuts.md §5 — which is why all three controls sit
+        # behind one key rather than one key each. That key is a function key: Ctrl+F now
+        # means find on every screen that has a filter box to focus, and this screen's
+        # filter is always focused, so it is the one screen where the key would have to
+        # mean something else. F9 joins F10 settings and F12 logs — the panes that
+        # configure what you are looking at rather than acting on it.
+        Binding("f9", "options", "view options", show=False),
         Binding("ctrl+y", "identifiers", "identifiers", show=False),
         Binding("escape", "leave", "back", show=False),
         Binding("down", "next", "next", show=False),
@@ -337,7 +341,7 @@ class SearchScreen(Screen):
     def _hints(self) -> list[tuple[str, str]]:
         return [
             ("type", "filter"),
-            ("^F", "type · fields · sort"),
+            ("F9", "type · fields · sort"),
             ("enter", "open"),
             ("^Y", "identifiers"),
             ("tab", "next view"),

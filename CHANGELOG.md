@@ -33,7 +33,7 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   font the published pages embed is rebuilt by `tools/subset_font.py`, which derives its
   glyph list from the object registry rather than from memory; a test fails the build if a
   type's icon is missing from it.
-- **The events pane filters.** `/` opens a box that matches the message, the account and the
+- **The events pane filters.** `Ctrl+F` opens a box that matches the message, the account and the
   event type, with `n of m` in the title so a filtered pane is never mistaken for an object
   with very little history.
 - **Settings sections on `F10`**, and a new setting: which container types the explorer
@@ -41,6 +41,15 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Changed
 
+- **`Ctrl+F` is the filter key**, on the list views and in the events pane. `/` was neither —
+  on layouts where it needs a modifier the terminal reports the physical key, so the binding
+  never matched and the filter was quietly unavailable. `/` still works where it arrives.
+  Advanced Search's *type · fields · sort* pane moves to `F9`, alongside `F10` settings and
+  `F12` logs.
+- **A key that reaches the app unbound is recorded at `DEBUG`**, with the name the app
+  actually received — so a keyboard-layout mismatch is answerable from an `F12` paste instead
+  of being silence. Single-character keys are never logged, because that is what a password
+  being typed looks like.
 - **OVF properties are drawn as what they are.** A boolean is a toggle, an enumerated
   property is a picker, everything else is a text field — and the `type` column is gone,
   because the widget now says what it was saying. Label beside field rather than above it,

@@ -166,7 +166,14 @@ class ListScreen(Screen):
     BINDINGS = [
         Binding("tab", "app.next_view", "next view", show=False),
         Binding("shift+tab", "app.previous_view", "previous view", show=False),
-        Binding("slash", "focus_filter", "filter", show=False),
+        # Ctrl+F first, `/` second. `/` is the vim habit and it is kept, but it is not a
+        # keystroke everyone has: on layouts where the character needs a modifier — AZERTY
+        # produces it as Shift over the colon key — a terminal speaking the kitty keyboard
+        # protocol reports the physical key and the modifier rather than the character,
+        # and a binding on "slash" is never matched. Ctrl+F is the same keystroke on every
+        # layout. Not Ctrl+S: that is submit in every form, and one key meaning two things
+        # is the fault this keymap exists to avoid.
+        Binding("ctrl+f,slash", "focus_filter", "filter", show=False),
         Binding("ctrl+y", "identifiers", "identifiers", show=False),
         Binding("x", "actions", "actions", show=False),
         Binding("r", "refresh_view", "refresh", show=False),
@@ -206,7 +213,7 @@ class ListScreen(Screen):
         return [
             ("enter", "open"),
             ("x", "actions"),
-            ("/", "filter"),
+            ("^F", "filter"),
             ("^Y", "identifiers"),
             ("tab", "next view"),
             ("?", "help"),
@@ -1105,6 +1112,24 @@ class ZcliApp(App):
         from .. import config as _config
 
         self.settings = _config.load().settings
+
+    def on_key(self, event) -> None:
+        """Record keys that reached the app without matching anything.
+
+        A key that no screen binds is silence — which is how `/` came to be reported as
+        "doesn't seem working" rather than as a layout mismatch: it produced no error, no
+        beep and no log line, on the one keyboard where the character needs a modifier and
+        the terminal reports the physical key instead. Now the name the app actually
+        received is in the log, so the next one is answerable from an F12 paste.
+
+        Only names longer than one character. Every printable key is its own name, so a
+        password being typed into a field is a stream of single-character key events, and
+        this must never be the thing that puts one in a log file. Modified and named keys
+        — `ctrl+f`, `pagedown`, `slash`, `shift+colon` — are the ones worth having.
+        """
+        if len(event.key) > 1:
+            log.debug(f"key {event.key} reached the app unbound "
+                      f"(screen {type(self.screen).__name__})")
 
     def on_mount(self) -> None:
         self.theme = "textual-dark"

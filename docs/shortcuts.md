@@ -17,8 +17,8 @@ key acquires a second meaning.
 
 | Kind | Examples | Rule |
 |---|---|---|
-| Navigation | `↑↓` `→` `←` `Enter` `Space` `Tab` `/` | identical on every screen |
-| Global | `Ctrl+K` `Ctrl+E` `Ctrl+T` `Ctrl+L` `?` `F10` | work from anywhere |
+| Navigation | `↑↓` `→` `←` `Enter` `Space` `Tab` `Ctrl+F` | identical on every screen |
+| Global | `Ctrl+K` `Ctrl+E` `Ctrl+T` `Ctrl+L` `?` `F10` `F12` | work from anywhere |
 | Catalog CRUD | `a` `e` `d` | only where a screen manages a catalog |
 | Operations | `x` | one key, opens a pane listing everything |
 
@@ -38,7 +38,7 @@ keystrokes instead of one, and none of them reachable by reflex.
 | `Enter` | open, run, confirm — commit the highlighted thing |
 | `Space` | expand a tree node · select a template in the catalog |
 | `Tab` `Shift+Tab` | next / previous view |
-| `/` | filter this view |
+| `Ctrl+F` | filter this view — `/` is kept as an alias |
 | `x` | actions for the focused object |
 | `g` | go to a related object |
 | `v` | events — what vCenter recorded about this object |
@@ -94,7 +94,7 @@ Everything each screen adds on top of §2.
 | Screen | Keys |
 |---|---|
 | Explorer | `H` `V` `S` `N` lens · `x` actions · `Ctrl+Y` identifiers |
-| List views | `/` filter · `Enter` open · `x` actions · `Ctrl+Y` identifiers |
+| List views | `Ctrl+F` filter · `Enter` open · `x` actions · `Ctrl+Y` identifiers |
 | Detail | `x` actions · `v` events · `h` ssh · `g` related · `r` refresh · `Ctrl+Y` identifiers · `Esc`/`q`/`←` back |
 | Environments | `a` add · `e` edit · `d` delete · `t` test · `s` set default · `Enter` connect |
 | Templates | `a` add · `e` edit · `d` delete · `x` actions · `Space` select · `Ctrl+A` all |
@@ -104,7 +104,7 @@ Everything each screen adds on top of §2.
 | Console links | `o` open in browser · `Ctrl+Y` identifiers |
 | Settings | `Space` toggle · `+` `-` adjust · `↑↓` move |
 | Ctrl+K palette | `↑↓` move · `Ctrl+O` expand a group · `Enter` open · `@` search the other environments |
-| Advanced Search | type to filter · `Ctrl+F` type · fields · sort · `Enter` open · click a heading to sort |
+| Advanced Search | type to filter · `F9` type · fields · sort · `Enter` open · click a heading to sort |
 | Pickers | `↑↓` move · `Enter` choose · type to filter |
 | Forms | `Ctrl+S` submit · `Esc` cancel · `Tab` next field · `Enter` open a list |
 | Confirms | `y` yes · `n` / `Esc` no |
@@ -121,9 +121,18 @@ arrows. That is why the palette expands groups with `Ctrl+O` rather than the obv
 It is also why Advanced Search has *one* control key rather than three. Its filter is
 always on, so every letter is a search term; `Ctrl+T` (types), `Ctrl+S` (sort) and
 `Ctrl+C` (columns) are all taken — by the template manager, by form submit, and by
-Textual's own copy. `Ctrl+F` opens a pane holding all three instead, which also gives the
+Textual's own copy. `F9` opens a pane holding all three instead, which also gives the
 rule between them somewhere to live: fields belong to a type, so that row states what it
 needs until a type filter is applied.
+
+**A character key is not a keystroke.** `/` was the filter key, and it does not exist as a
+keystroke on every keyboard: on AZERTY it is Shift over the colon key, and a terminal
+speaking the kitty keyboard protocol reports the physical key and the modifier rather than
+the resulting character — so a binding on `slash` is never matched, silently, for the
+operator whose layout is not the author's. `Ctrl+F` is the same physical keystroke
+everywhere. `/` is kept as an alias where it does arrive. Not `Ctrl+S`, which is submit in
+every form; and the flow-control worry about `Ctrl+S` does not apply, because Textual
+clears `IXON` and `IXOFF` when it takes the terminal.
 
 **`Tab` had to be claimed by every view screen individually.** Textual's `Screen` binds it to
 focus-next and a screen binding beats an app one, so without that the view bar moved once

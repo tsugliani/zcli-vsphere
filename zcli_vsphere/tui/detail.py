@@ -763,9 +763,10 @@ class EventScreen(ModalScreen[None]):
     BINDINGS = [
         Binding("escape,q,left", "close", "close", show=False),
         Binding("r", "reload", "refresh", show=False),
-        # `/` is filter everywhere in this app. A pane holding forty events is exactly
-        # where "the one about that VM" is worth finding without reading past the others.
-        Binding("slash", "focus_filter", "filter", show=False),
+        # The same key the list screens filter with — a pane holding forty events is
+        # exactly where "the one about that VM" is worth finding without reading past the
+        # others, and it should not be a different keystroke here.
+        Binding("ctrl+f,slash", "focus_filter", "filter", show=False),
     ]
 
     def __init__(self, session, row: dict, limit: int = 40):
@@ -787,7 +788,7 @@ class EventScreen(ModalScreen[None]):
             # nothing at all on the one screen most likely to run past a screenful.
             yield VerticalScroll(Static(id="events-list"), id="events-body",
                                  classes="pane-body")
-            yield Static(pane_hints(("/", "filter"), ("PgUp/PgDn", "scroll"),
+            yield Static(pane_hints(("^F", "filter"), ("PgUp/PgDn", "scroll"),
                                     ("r", "refresh"), ("esc", "close")),
                          classes="pane-hints")
 
