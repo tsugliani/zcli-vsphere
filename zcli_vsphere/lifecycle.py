@@ -327,6 +327,31 @@ def for_session(feed: Feed, session) -> Update | None:
     return newer(feed, getattr(about, "version", ""), getattr(about, "build", None)) if about else None
 
 
+def running(feed: Feed, build) -> Release | None:
+    """What the running build *is*, as the feed names it.
+
+    `Update.current` answers this too, but only when there is an update — and a vCenter
+    that is fully patched is exactly the one whose release name is worth stating, because
+    "8.0.3 build 24674346" is not a thing anybody says out loud. Everyone says U3f.
+    """
+    try:
+        return feed.releases.get(int(build))
+    except (TypeError, ValueError):
+        return None
+
+
+def version_text(version: str, build, feed: Feed) -> str:
+    """`8.0.3   build 24674346   vCenter Server 8.0 U3f`, when the feed knows the last part.
+
+    One function for both products: the two version rows were assembled separately and
+    would have gained the name separately, which is how two pages answering one question
+    drift into two answers.
+    """
+    text = f"{version}   build {build}".strip()
+    named = running(feed, build)
+    return f"{text}   {named.name}" if named else text
+
+
 def copyables(update: Update | None) -> list[tuple[str, str]]:
     """What is worth putting on the clipboard about an available update.
 

@@ -1515,14 +1515,14 @@ class DetailScreen(Screen):
         version = row.get("about.version", "")
         build = row.get("about.build", "")
 
+        feed = lifecycle.cached("vcenter")
         identity = [
             ("product", row.get("about.name") or "vCenter Server", None),
-            ("version", f"{version}   build {build}".strip(), None),
+            ("version", lifecycle.version_text(version, build, feed), None),
             ("api", row.get("about.apiVersion", "") or theme.DASH, None),
             ("os", row.get("about.osType", "") or theme.DASH, None),
         ]
 
-        feed = lifecycle.cached("vcenter")
         identity += update_rows(lifecycle.newer(feed, version, build), feed,
                                 self._updates_expanded)
 
@@ -1993,6 +1993,8 @@ class DetailScreen(Screen):
         return out
 
     def _host_blocks(self):
+        from .. import lifecycle
+
         row = self.row
         blocks = [
             (
@@ -2008,8 +2010,10 @@ class DetailScreen(Screen):
                         "yes" if row.get("runtime.inMaintenanceMode") else "no",
                         theme.WARN_C if row.get("runtime.inMaintenanceMode") else theme.MUTED,
                     ),
-                    ("version", f"ESXi {row.get('config.product.version', '?')} "
-                                f"build {row.get('config.product.build', '?')}", None),
+                    ("version", "ESXi " + lifecycle.version_text(
+                        row.get("config.product.version", "?"),
+                        row.get("config.product.build", "?"),
+                        lifecycle.cached("esxi")), None),
                     *_update_row(row, self._updates_expanded),
 
                 ],

@@ -3410,6 +3410,26 @@ ISSUES = [
        "one that says less, and the row's own hint was already saying it.",
    tag="reported"),
 
+ dict(n=211, area="Lifecycle", title="The page named the release it was offering, not the one running",
+   symptom="Reported: the release name is missing for the current vCenter and ESXi. The "
+           "update row said <code>vCenter Server 8.0 U3j</code>; the version row above it "
+           "said <code>8.0.3   build 24674346</code>.",
+   cause="The feed was only ever consulted about what is <em>newer</em>. The running build "
+         "was printed from the properties vCenter reports about itself, and vCenter does "
+         "not know it is U3e — it knows 8.0.3 and a build number.",
+   fix="<code>lifecycle.version_text</code> names the running build when the feed knows "
+       "it, on both pages through one function — the two version rows were assembled "
+       "separately and would have gained the name separately, which is how two pages "
+       "answering one question drift into two answers. On the reported vCenter: "
+       "<code>8.0.3   build 24674346   vCenter Server 8.0 U3e</code>.",
+   why="<code>Update.current</code> already held this and could not serve it: it exists "
+       "only when there <em>is</em> an update, and a fully patched vCenter is exactly the "
+       "one whose release name is worth stating — it is the answer to \"which one are we "
+       "on\", asked of the machine that has nothing to report. A build the feed has never "
+       "heard of, an OEM image or a feed not yet fetched, falls back to the bare number "
+       "rather than to an empty column.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3583,7 +3603,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 549, "no network, no config, no vCenter", "the default run"),
+ ("unit", 551, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -343,3 +343,35 @@ def test_each_product_offers_what_it_actually_publishes(esxi):
     vc = dict(lifecycle.copyables(lifecycle.newer(vcenter, "8.0.3", 24022515)))
     assert vc.get("release notes url", "").startswith("http")
     assert "image profile" not in vc
+
+
+def test_the_version_row_names_the_release_that_is_running(esxi):
+    """Asked for: show the current `vCenter Server 8.0 U3x`, not only the newest one.
+
+    `8.0.3 build 24674346` is not a thing anybody says out loud — everyone says U3e — and
+    the page named the release it was *offering* while leaving the one actually installed
+    as a bare number.
+    """
+    vcenter = _feed("vcenter")
+    named = next(iter(vcenter.releases.values()))
+
+    assert lifecycle.version_text("8.0.3", named.build, vcenter) == \
+        f"8.0.3   build {named.build}   {named.name}"
+
+    # A build the feed has never heard of — a nightly, an OEM image, a feed not yet
+    # fetched — falls back to what was shown before rather than to an empty column.
+    assert lifecycle.version_text("8.0.3", 1, vcenter) == "8.0.3   build 1"
+    assert lifecycle.version_text("8.0.3", 1, lifecycle.Feed("vcenter")) == "8.0.3   build 1"
+    assert lifecycle.version_text("8.0.3", None, vcenter) == "8.0.3   build None"
+
+
+def test_a_fully_patched_host_still_says_which_release_it_is_on(esxi):
+    """The case `Update.current` cannot serve: it exists only when there is an update, and
+    a host on the newest build is exactly the one whose release name is worth stating."""
+    newest = max((r for r in esxi.releases.values() if r.line == "8.0"),
+                 key=lambda r: r.build)
+
+    assert lifecycle.for_host(esxi, {"config.product.version": "8.0.3",
+                                     "config.product.build": str(newest.build)}) is None
+    assert lifecycle.running(esxi, newest.build) is newest
+    assert newest.name in lifecycle.version_text("8.0.3", newest.build, esxi)
