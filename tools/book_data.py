@@ -3466,6 +3466,35 @@ ISSUES = [
        "that column says the protocol instead of inventing one.",
    tag="reported"),
 
+ dict(n=213, area="Templates", title="The catalog claimed a template it had never synced",
+   symptom="Reported: the template manager shows <code>zbox-13.5</code> as synced on "
+           "<code>lab-a</code>, but it is in the wrong folder — it should not detect it.",
+   cause="Four places asked \"is this template here?\" by comparing names across the whole "
+         "inventory. On the reported vCenter an unrelated <code>zbox-13.5</code> lived "
+         "under <code>zPodFactory/zpods-lab/components-staging</code>, built by something "
+         "else entirely, while this environment's template folder — "
+         "<code>vm/zcli-templates</code> — did not exist at all.",
+   fix="One resolution, used everywhere: the folder <em>sync would put it in</em>, per "
+       "environment, with <code>$dc</code> expanded — the same function sync itself uses. "
+       "A path match, not a prefix: neither <code>zcli-templates-old/zbox-13.5</code> nor "
+       "<code>zcli-templates/archive/zbox-13.5</code> is the file in question. Where a "
+       "same-named template does exist outside the folder the manager says <em>elsewhere</em> "
+       "rather than showing a bare dash, because a dash beside something the operator can "
+       "see in the vSphere client reads as a bug in this tool.",
+   why="Reading it wrong was the small half. <code>unsync</code> destroys whatever that "
+       "lookup returns, and the manager offers it on <code>d</code> — so the tool was one "
+       "keystroke from deleting another team's template, with a confirmation that named "
+       "only a template name it had no right to. The deploy picker had the same fault "
+       "from the other end: it would have deployed a build nobody asked for because the "
+       "names matched.<br><br>Two things fell out of fixing it. The demo fixture kept its "
+       "templates in <code>vm/Templates</code>, a folder this tool never chooses, so the "
+       "demo could not show a synced template once the check was honest — they live where "
+       "a default install syncs them now. And when the folder cannot be resolved at all — "
+       "no config, or a session that cannot name its datacenter — the match falls back to "
+       "the name, because a tool that finds nothing after failing to read a setting would "
+       "offer to re-upload a gigabyte over something already there.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3639,7 +3668,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 555, "no network, no config, no vCenter", "the default run"),
+ ("unit", 558, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

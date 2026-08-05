@@ -3460,9 +3460,7 @@ def test_the_template_folder_is_offered_rather_than_assumed():
     from zcli_vsphere.tui.deploy import PlacementForm
     from zcli_vsphere.tui.widgets import Choice
 
-    wanted = "/zpod-dc01/vm/zcli-templates"
-
-    async def check():
+    async def check(wanted):
         from zcli_vsphere.tui.app import ZcliApp
 
         session = DemoSession()
@@ -3475,11 +3473,22 @@ def test_the_template_folder_is_offered_rather_than_assumed():
             folder = next(c for c in app.screen.query(Choice) if c.label == "folder")
             return folder.value, folder.options, folder.labels
 
-    value, options, labels = asyncio.run(check())
-    assert value == wanted, "preselected"
-    assert options[0] == wanted, "and offered first"
+    # A folder that does not exist yet — the usual case on a fresh environment.
+    missing = "/zpod-dc01/vm/not-created-yet"
+    value, options, labels = asyncio.run(check(missing))
+    assert value == missing, "preselected"
+    assert options[0] == missing, "and offered first"
     assert "(created)" in labels[0], "and says it does not exist yet"
     assert len(options) > 1, "without losing the folders that do"
+
+    # And one that does. The fixture syncs into the folder a default install resolves to,
+    # so this is the ordinary case, and marking an existing folder "(created)" would be a
+    # small lie about what pressing enter is going to do.
+    wanted = "/zpod-dc01/vm/zcli-templates"
+    value, options, labels = asyncio.run(check(wanted))
+    assert value == wanted, "preselected"
+    assert wanted in options
+    assert "(created)" not in labels[options.index(wanted)]
 
 
 def test_a_folder_field_shows_the_name_not_the_path():

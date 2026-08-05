@@ -17,7 +17,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Input, Static
 
-from .. import config, inventory, ovf, theme
+from .. import config, importer, inventory, ovf, theme
 from ..objects import human_bytes
 from .deploy import DeployRunner
 from .panes import progress_bar
@@ -409,9 +409,20 @@ class TemplateScreen(DeployRunner, Screen):
 
         # Only ask the vCenter which templates exist if one is reachable: the catalog is
         # meant to be usable with no environment connected.
+        #
+        # In *our* folder, not anywhere. A same-named template built by something else is
+        # not this catalog's copy, and calling it synced is both a lie and a loaded gun:
+        # `d` on that row deletes what this set says is there.
         on_env: set[str] = set()
+        self._on_other: dict[str, list[str]] = {}
         with contextlib.suppress(Exception):
-            on_env = {r.get("name", "") for r in inventory.rows_for(self.app.session, "tpl")}
+            folder = importer.synced_folder(self.app.session, cfg)
+            for row in inventory.rows_for(self.app.session, "tpl"):
+                name, path = row.get("name", ""), row.get("path", "")
+                if not folder or path == f"{folder}/{name}":
+                    on_env.add(name)
+                else:
+                    self._on_other.setdefault(name, []).append(path)
         self._on_env = on_env
 
         table = self.query_one("#catalog", DataTable)
@@ -482,6 +493,11 @@ class TemplateScreen(DeployRunner, Screen):
 
         if synced:
             return Text(f"{theme.OK} synced", style=theme.GREEN)
+        # Not ours, but worth saying so: a bare dash beside a template the operator can
+        # see in the vSphere client reads as a bug in this tool rather than as the
+        # deliberate answer it is.
+        if getattr(self, "_on_other", {}).get(name):
+            return Text(f"{theme.WARN} elsewhere", style=theme.ORANGE)
         return Text(theme.DASH, style=theme.MUTED)
 
     def _current(self) -> config.Template | None:

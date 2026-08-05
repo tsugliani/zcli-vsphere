@@ -125,3 +125,73 @@ def test_progress_maths():
 def test_template_is_local_detection():
     assert config.Template(name="t", url="file:///srv/x.ova").is_local
     assert not config.Template(name="t", url="https://example.com/x.ova").is_local
+
+class _Catalogued:
+    """A session whose templates sit wherever the test puts them."""
+
+    def __init__(self, paths, dc="dc1", env_name="lab"):
+        from zcli_vsphere.config import Environment
+
+        self.env = Environment(name=env_name, host="vc.invalid", user="u", insecure=True)
+        self._rows = [{"moref": f"vm-{n}", "name": name, "path": path, "tag": "tpl",
+                       "obj": object()}
+                      for n, (name, path) in enumerate(paths.items())]
+        self._dc = dc
+
+    def datacenter_name(self):
+        return self._dc
+
+    def cached(self, tag, builder=None):
+        return self._rows if tag == "tpl" else []
+
+    def path(self, ref):
+        return ""
+
+
+def test_a_template_of_the_same_name_in_another_folder_is_not_ours():
+    """Reported from a production vCenter: the manager showed zbox-13.5 as synced to an
+    environment the catalog had never synced it to.
+
+    An unrelated template of that name lived under
+    `zPodFactory/zpods-lab/components-staging`, built by something else. Matching on the
+    name alone, this tool claimed it. Reading that is confusing; acting on it is worse,
+    because `unsync` destroys whatever the lookup returns — it would have deleted another
+    team's template, with no confirmation naming the path.
+    """
+    from zcli_vsphere import importer
+
+    ours = "/dc1/vm/zcli-templates"
+    session = _Catalogued({"zbox-13.5": "/dc1/vm/zPodFactory/staging/zbox-13.5",
+                           "zbox-13.6": f"{ours}/zbox-13.6"})
+
+    assert importer.find_synced(session, "zbox-13.5", folder=ours) is None
+    assert importer.find_synced(session, "zbox-13.6", folder=ours) is not None
+    # And it says where the one you can see actually is, rather than leaving a bare dash
+    # beside a template the operator is looking at in the vSphere client.
+    assert importer.elsewhere(session, "zbox-13.5", folder=ours) == [
+        "/dc1/vm/zPodFactory/staging/zbox-13.5"]
+    assert importer.elsewhere(session, "zbox-13.6", folder=ours) == []
+
+
+def test_a_prefix_of_the_folder_is_not_the_folder():
+    """`/dc1/vm/zcli-templates-old/zbox-13.5` must not pass for the real one, and neither
+    must a copy one level deeper — a path check that used `startswith` would take both."""
+    from zcli_vsphere import importer
+
+    ours = "/dc1/vm/zcli-templates"
+    session = _Catalogued({"zbox-13.5": f"{ours}-old/zbox-13.5"})
+    assert importer.find_synced(session, "zbox-13.5", folder=ours) is None
+
+    nested = _Catalogued({"zbox-13.5": f"{ours}/archive/zbox-13.5"})
+    assert importer.find_synced(nested, "zbox-13.5", folder=ours) is None
+
+
+def test_an_unresolvable_folder_falls_back_to_the_name():
+    """No config, or a session that cannot name its datacenter. Being unable to read a
+    setting must not turn every template into "not synced" — that would offer to re-upload
+    a gigabyte over something already there."""
+    from zcli_vsphere import importer
+
+    session = _Catalogued({"zbox-13.5": "/dc1/vm/anywhere/zbox-13.5"})
+    assert importer.find_synced(session, "zbox-13.5", folder="") is not None
+    assert importer.elsewhere(session, "zbox-13.5", folder="") == []

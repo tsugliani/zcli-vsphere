@@ -84,7 +84,7 @@ def test_unknown_name_suggests_near_matches(demo_session):
 def test_ls_lists_one_level_only(demo_session):
     entries = inventory.ls(demo_session, "/zpod-dc01/vm")
     names = {e["name"] for e in entries}
-    assert names == {"Infrastructure", "Workloads", "Templates"}, "ls must not recurse"
+    assert names == {"Infrastructure", "Workloads", "zcli-templates"}, "ls must not recurse"
 
 
 def test_ls_puts_containers_first(demo_session):

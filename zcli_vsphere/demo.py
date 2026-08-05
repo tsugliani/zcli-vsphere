@@ -327,9 +327,9 @@ ROWS: dict[str, list[dict]] = {
             1, 1024, "10.60.10.2", DEBIAN),
     ],
     "tpl": [
-        {**_vm("zbox-13.6", "vm-9001", f"/{DC}/vm/Templates/zbox-13.6", "poweredOff",
+        {**_vm("zbox-13.6", "vm-9001", f"/{DC}/vm/zcli-templates/zbox-13.6", "poweredOff",
                2, 4096, None, DEBIAN), "config.template": True},
-        {**_vm("esxi-9.0.2.0", "vm-9002", f"/{DC}/vm/Templates/esxi-9.0.2.0", "poweredOff",
+        {**_vm("esxi-9.0.2.0", "vm-9002", f"/{DC}/vm/zcli-templates/esxi-9.0.2.0", "poweredOff",
                8, 32768, None, ESXI), "config.template": True},
     ],
     "h": [
@@ -456,7 +456,7 @@ ROWS: dict[str, list[dict]] = {
     "f": [
         _folder("Infrastructure", "group-v11", f"/{DC}/vm/Infrastructure"),
         _folder("Workloads", "group-v12", f"/{DC}/vm/Workloads"),
-        _folder("Templates", "group-v13", f"/{DC}/vm/Templates"),
+        _folder("zcli-templates", "group-v13", f"/{DC}/vm/zcli-templates"),
         _folder("Shared Storages", "group-s21", f"/{DC}/datastore/Shared Storages"),
         _folder("Local Storages", "group-s22", f"/{DC}/datastore/Local Storages"),
         _folder("vSAN Storages", "group-s23", f"/{DC}/datastore/vSAN Storages"),

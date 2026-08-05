@@ -634,14 +634,60 @@ def replace_template(session, plan: Plan, run_import: Callable[[], object]) -> s
     return "replaced"
 
 
-def find_synced(session, name: str) -> dict | None:
-    """The template of this name on the connected environment, if it is there."""
+def synced_folder(session, cfg=None) -> str:
+    """Where this environment's synced templates live, as an inventory path.
+
+    The same resolution `sync` uses to decide where to put one — per-environment override,
+    then the global default, with `$dc` expanded — so "is it synced" is asked of the place
+    it would have been put.
+    """
+    from . import config as config_mod
+
+    try:
+        cfg = cfg or config_mod.load()
+        return config_mod.template_folder_for(cfg, session.env,
+                                              session.datacenter_name()).rstrip("/")
+    except Exception:  # noqa: BLE001 - no config, no session, or a fixture with neither
+        return ""
+
+
+def find_synced(session, name: str, *, folder: str | None = None) -> dict | None:
+    """This catalog template's copy on the connected environment — in *our* folder.
+
+    Matching on the name alone was wrong, and quietly so. A production vCenter reported
+    `zbox-13.5` as synced when the catalog had never put one there: an unrelated template
+    of the same name lived under `zPodFactory/zpods-lab/components-staging`, built by
+    something else, and this tool claimed it. Reading that is confusing; acting on it is
+    worse, because `unsync` destroys what this returns — it would have deleted another
+    team's template with no confirmation that named the path.
+
+    A same-named template outside the folder is not this one. `elsewhere` says where it
+    is, so the answer is "not yours, and here is the one you are seeing" rather than a
+    bare dash.
+    """
     from . import inventory
 
+    folder = synced_folder(session) if folder is None else folder.rstrip("/")
     for row in inventory.rows_for(session, "tpl"):
-        if row.get("name") == name:
+        if row.get("name") != name:
+            continue
+        # No folder resolved — no config, or a session that cannot name its datacenter.
+        # Fall back to the name, which is what this always did: a tool that stops finding
+        # anything because it cannot read a setting is worse than one that is imprecise.
+        if not folder or row.get("path", "") == f"{folder}/{name}":
             return row
     return None
+
+
+def elsewhere(session, name: str, *, folder: str | None = None) -> list[str]:
+    """Paths of same-named templates that are *not* in this environment's folder."""
+    from . import inventory
+
+    folder = synced_folder(session) if folder is None else folder.rstrip("/")
+    if not folder:
+        return []
+    return [row.get("path", "") for row in inventory.rows_for(session, "tpl")
+            if row.get("name") == name and row.get("path", "") != f"{folder}/{name}"]
 
 
 def unsync_template(session, name: str) -> str:

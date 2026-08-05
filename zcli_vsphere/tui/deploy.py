@@ -41,8 +41,16 @@ def synced_rows(session, catalog_names) -> list[dict]:
     about what this environment has. Deploying from a template that was never synced here
     is the one thing this screen must not offer.
     """
+    from .. import importer
+
     wanted = {name.lower() for name in catalog_names}
-    rows = [r for r in inventory.rows_for(session, "tpl") if r.get("name", "").lower() in wanted]
+    # In this environment's template folder. A same-named template elsewhere on the
+    # vCenter belongs to something else, and deploying from it because the names matched
+    # is how you hand somebody a build they did not ask for.
+    folder = importer.synced_folder(session)
+    rows = [r for r in inventory.rows_for(session, "tpl")
+            if r.get("name", "").lower() in wanted
+            and (not folder or r.get("path", "") == f"{folder}/{r.get('name', '')}")]
     return sorted(rows, key=lambda r: r.get("name", "").lower())
 
 

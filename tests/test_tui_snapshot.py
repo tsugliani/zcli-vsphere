@@ -263,7 +263,7 @@ def test_sync_confirm(snap_compare):
         template=SimpleNamespace(name="zbox-13.5", size=998632448),
         entity_name="zbox-13.5",
         replaces=None,
-        folder_path="/zpod-dc01/vm/Templates",
+        folder_path="/zpod-dc01/vm/zcli-templates",
         folder_exists=True,
         datastore=SimpleNamespace(name="vsanDatastore"),
         method="stream",
