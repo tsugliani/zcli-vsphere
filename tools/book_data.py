@@ -3382,6 +3382,34 @@ ISSUES = [
        "kept as the note for whoever finishes it.",
    tag="reported"),
 
+ dict(n=210, area="Lifecycle", title="Four behind says how many, not how long",
+   symptom="Asked for: expand the update row to see every release and its date. And: what "
+          "else is in the virten feed — is there a release-notes link — with a way to copy it.",
+   cause="Not a fault. The row answered the question it was asked and stopped one short "
+         "of the one anyone asks next.",
+   fix="<code>space</code> on either page that shows an update lists every release "
+       "published on that line since the one running, newest first, each with its date. "
+       "The key is not new: <code>space</code> is already <em>expand this section</em> on "
+       "the datastore page, and the hint sits on the row it applies to, which is where "
+       "that page puts its own. <code>Ctrl+Y</code> gains the update's entries.",
+   why="The count alone cannot answer the question anyone asks next. Four releases across "
+       "four months is a patch window; four across four years is a conversation with "
+       "somebody, and the summary line reads identically in both cases.<br><br>"
+       "The two feeds turned out not to be the same shape, and neither is a subset of the "
+       "other. Every one of the 363 vCenter releases carries a "
+       "<code>releaseNotes</code> URL; not one of the 393 ESXi releases does. What ESXi "
+       "carries instead is better for this tool anyway — <code>imageProfile</code> and "
+       "<code>patchRelease</code>, which are strings you type into <code>esxcli software "
+       "profile update</code> and into a baseline, rather than a page you read. So the "
+       "yank menu offers each product what it actually publishes rather than the "
+       "intersection, and never offers an empty row: copying nothing while saying it "
+       "copied is worse than not offering it.<br><br>"
+       "The footer was the one thing that had to be given up. Adding <code>space release "
+       "history</code> to it pushed <code>^K search</code> and <code>esc/q/← back</code> "
+       "off the end of a 110-column terminal — a footer that promises less is worse than "
+       "one that says less, and the row's own hint was already saying it.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3555,7 +3583,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 544, "no network, no config, no vCenter", "the default run"),
+ ("unit", 549, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

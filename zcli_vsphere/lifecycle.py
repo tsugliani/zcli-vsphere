@@ -62,6 +62,12 @@ class Release:
     version: str
     date: str
     notes: str = ""
+    # ESXi only, and the reason the two products need different fields rather than a
+    # common subset: the ESXi feed carries no release-notes link at all, and what it
+    # carries instead is what an operator actually types — the image profile goes into
+    # `esxcli software profile update`, the patch identifier into a baseline.
+    profile: str = ""
+    patch: str = ""
 
     def __str__(self) -> str:
         return f"{self.name} (build {self.build})"
@@ -81,6 +87,11 @@ class Update:
     latest: Release
     behind: int
     current: Release | None = None  # what the running build is, when the feed names it
+    # Every release on this line published since the one running, newest first — the
+    # latest included. "Four behind" is a number; this is what the four are, and whether
+    # they are four weeks or four years is the difference between a patch window and a
+    # conversation with somebody.
+    between: tuple[Release, ...] = ()
 
 
 @dataclass
@@ -152,6 +163,8 @@ def parse(product: str, payload: dict, *, os_type: str = DEFAULT_OS) -> dict[int
                 version=record.get("version") or record.get("imageProfile", ""),
                 date=record.get("releaseDate", ""),
                 notes=record.get("releaseNotes", ""),
+                profile=record.get("imageProfile", ""),
+                patch=record.get("patchRelease", ""),
             )
         except (KeyError, TypeError, ValueError) as exc:
             log.debug(f"{product}: skipping unreadable release: {exc}")
@@ -290,12 +303,16 @@ def newer(feed: Feed, version: str, build: int | str | None) -> Update | None:
     if not ahead:
         return None
 
+    # Newest first: the one being offered is the one to read first, and the list below it
+    # is how far back the gap goes.
+    ahead.sort(key=lambda r: r.build, reverse=True)
     return Update(
         running=running,
         line=line,
-        latest=max(ahead, key=lambda r: r.build),
+        latest=ahead[0],
         behind=len(ahead),
         current=feed.releases.get(running),
+        between=tuple(ahead),
     )
 
 
@@ -308,6 +325,45 @@ def for_session(feed: Feed, session) -> Update | None:
     """The update for the vCenter a session is connected to."""
     about = about_of(session)
     return newer(feed, getattr(about, "version", ""), getattr(about, "build", None)) if about else None
+
+
+def copyables(update: Update | None) -> list[tuple[str, str]]:
+    """What is worth putting on the clipboard about an available update.
+
+    The two products offer different things and neither is a subset of the other. vCenter
+    publishes a release-notes URL; ESXi publishes none, and publishes instead the image
+    profile and the patch identifier — which are better, because they are strings you type
+    into `esxcli software profile update` and a baseline rather than a page you read.
+    """
+    if update is None:
+        return []
+    latest = update.latest
+    out = [("latest build", str(latest.build)), ("latest release", latest.name)]
+    if latest.notes:
+        out.append(("release notes url", latest.notes))
+    if latest.profile:
+        out.append(("image profile", latest.profile))
+    if latest.patch:
+        out.append(("patch release", latest.patch))
+    return out
+
+
+def history(update: Update | None) -> list[tuple[str, str]]:
+    """Every release published on this line since the one running, as label/value rows.
+
+    Newest first, one per line, each with its date — because "four behind" says how many
+    and not how long, and four releases across four months and across four years are not
+    the same estate.
+    """
+    if update is None or not update.between:
+        return []
+    rows = []
+    for release in update.between:
+        detail = f"build {release.build}"
+        if release.date:
+            detail = f"{release.date}   {detail}"
+        rows.append((release.name, detail))
+    return rows
 
 
 def lines(update: Update | None, feed: Feed) -> list[tuple[str, str]]:

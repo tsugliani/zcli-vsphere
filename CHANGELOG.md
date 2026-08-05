@@ -11,6 +11,12 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Added
 
+- **`space` expands the release history** on the vCenter's page and a host's: every release
+  published on that line since the one running, newest first, with its date. "Four behind"
+  says how many and not how long.
+- **`Ctrl+Y` copies what the release feed publishes** — the build and release name for both
+  products, the release-notes URL for vCenter, and the image profile and patch identifier for
+  ESXi, which is what its feed carries instead of a notes link and what you actually type.
 - **Update check.** Newer builds for the vCenter and every ESXi host, matched to the release
   line each is already on — a 7.0 host is offered 7.0 U3w and never 8.0, and a 9.0 vCenter is
   never offered 9.1. On the vCenter's page, on each host's page, and in the `VER` column of

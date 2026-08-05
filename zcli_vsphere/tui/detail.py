@@ -339,21 +339,50 @@ class ConfirmActionScreen(ModalScreen[bool]):
         self.dismiss(False)
 
 
-def _update_row(row: dict) -> list[tuple[str, str, str | None]]:
-    """The update block under a host's version.
+def update_rows(update, feed, expanded: bool = False) -> list:
+    """The update block, for either page that shows one.
 
-    Through the same renderer the vCenter page uses, so the two read identically — the
-    question is the same question and an operator should not have to notice which kind of
-    thing they are looking at to read the answer.
+    One renderer for both because it is one question — an operator should not have to
+    notice which kind of thing they are looking at to read the answer. Expanded, it lists
+    every release published on this line since the one running: "four behind" says how
+    many and not how long, and four releases across four months and across four years are
+    not the same estate.
     """
     from .. import lifecycle
 
-    feed = lifecycle.cached("esxi")
-    update = lifecycle.for_host(feed, row)
     colour = theme.GREEN if update else theme.MUTED
-    return [(label, f"{theme.UP} {value}" if label == "update" and update else value,
-             colour if label in ("update", "released") else None)
-            for label, value in lifecycle.lines(update, feed)]
+    out: list = []
+    for label, value in lifecycle.lines(update, feed):
+        if label == "update" and update:
+            line = Text(f"{theme.UP} {value}", style=colour)
+            # The hint sits on the row it applies to. A footer key that works on one page
+            # and not another is the drift the keymap test exists to catch, and this one
+            # only does something where there is a history to show.
+            line.append(f"      space to {'collapse' if expanded else 'expand'}",
+                        style=theme.MUTED)
+            out.append((label, line, None))
+            continue
+        out.append((label, value, colour if label in ("update", "released") else None))
+
+    past = lifecycle.history(update)
+    if expanded and past:
+        # Measured, not guessed: a release name is `vCenter Server 8.0 Update 3j` on one
+        # line and `ESXi 8.0 Update 3` on the next.
+        width = max(len(name) for name, _detail in past) + 3
+        out.append(("", Text(""), None))
+        for name, detail in past:
+            line = Text(f"{name:<{width}}", style=theme.INK)
+            line.append(detail, style=theme.MUTED)
+            out.append(("", line, None))
+    return out
+
+
+def _update_row(row: dict, expanded: bool = False) -> list:
+    """The update block under a host's version."""
+    from .. import lifecycle
+
+    feed = lifecycle.cached("esxi")
+    return update_rows(lifecycle.for_host(feed, row), feed, expanded)
 
 
 def short_host(name: str) -> str:
@@ -1084,6 +1113,8 @@ class DetailScreen(Screen):
         self._disks_expanded = False
         # ...and their per-host disk groups, on `b`.
         self._groups_expanded = False
+        # ...and the pages that show an update collapse its history, on the same key.
+        self._updates_expanded = False
         self._disk_cache: dict[str, list] = {}
         self._live = None
         self._fast = False
@@ -1109,6 +1140,11 @@ class DetailScreen(Screen):
              ("r", "refresh"),
              # Only where it does something. A footer that names a key this page ignores
              # is the drift the keymap test exists to catch.
+             # `U` only, though `space` also does something here. Expansion hints live on
+             # the thing they expand — the datastore page has done it that way since it
+             # gained one — and adding this to the footer pushed `^K search` and
+             # `esc/q/← back` off the end of a 110-column terminal, which is a worse
+             # footer than one that says less.
              *([("U", "check updates")] if self.row["tag"] in self.UPDATABLE else []),
              ("^Y", "identifiers"),
              ("^K", "search"), ("esc/q/←", "back")],
@@ -1487,12 +1523,8 @@ class DetailScreen(Screen):
         ]
 
         feed = lifecycle.cached("vcenter")
-        update = lifecycle.newer(feed, version, build)
-        colour = theme.GREEN if update else theme.MUTED
-        marker = f"{theme.UP} " if update else ""
-        identity += [(label, f"{marker}{value}" if label == "update" else value,
-                      colour if label in ("update", "released") else None)
-                     for label, value in lifecycle.lines(update, feed)]
+        identity += update_rows(lifecycle.newer(feed, version, build), feed,
+                                self._updates_expanded)
 
         connection = [
             ("environment", row.get("env", "") or theme.DASH, None),
@@ -1978,7 +2010,7 @@ class DetailScreen(Screen):
                     ),
                     ("version", f"ESXi {row.get('config.product.version', '?')} "
                                 f"build {row.get('config.product.build', '?')}", None),
-                    *_update_row(row),
+                    *_update_row(row, self._updates_expanded),
 
                 ],
             ),
@@ -3447,6 +3479,11 @@ class DetailScreen(Screen):
             self._groups_expanded = not self._groups_expanded
             self.render_all()
             return
+        if self.row["tag"] in self.UPDATABLE and event.key == "space":
+            event.stop()
+            self._updates_expanded = not self._updates_expanded
+            self.render_all()
+            return
 
     def _begin(self, action) -> None:
         if action.prompt:
@@ -3605,6 +3642,13 @@ class DetailScreen(Screen):
         elif tag == "ds":
             items.append(("url", getattr(row.get("summary"), "url", "") or ""))
 
+        # What is worth copying about an available update, and the two products differ.
+        # vCenter publishes a release-notes URL; ESXi publishes none and publishes instead
+        # the image profile and the patch identifier — which are the better answer anyway,
+        # because they are strings you type into `esxcli software profile update` and a
+        # baseline rather than a page you read.
+        items += self._update_copyables()
+
         items += [
             ("name", row.get("name", "")),
             ("path", row.get("path", "")),
@@ -3620,6 +3664,22 @@ class DetailScreen(Screen):
             seen.add(value)
             out.append((label, value))
         return out
+
+    def _update_copyables(self):
+        """The clipboard entries for this page's available update, if it has one."""
+        from .. import lifecycle
+
+        tag = self.row["tag"]
+        if tag == "h":
+            feed = lifecycle.cached("esxi")
+            update = lifecycle.for_host(feed, self.row)
+        elif tag == "vc":
+            feed = lifecycle.cached("vcenter")
+            update = lifecycle.newer(feed, self.row.get("about.version", ""),
+                                     self.row.get("about.build"))
+        else:
+            return []
+        return lifecycle.copyables(update)
 
     def _vm_copyables(self):
         row = self.row

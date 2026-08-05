@@ -256,7 +256,9 @@ def test_the_host_detail_says_it_has_no_data_rather_than_nothing(esxi, demo_sess
     assert label == "update" and "no release data" in value and "U" in value
 
     lifecycle.save("esxi", esxi.releases)
-    rows = dict((label, value) for label, value, _ in _update_row(row))
+    # `str()` because the update row is a Text now — it carries the arrow in the accent
+    # colour and the expand hint in muted, which a plain string cannot do.
+    rows = {label: str(value) for label, value, _ in _update_row(row)}
     assert rows["update"].startswith("↑ ESXi 8.0")
     assert "released" in rows and "release data" in rows
 
@@ -285,3 +287,59 @@ def test_the_host_column_keeps_json_clean(esxi):
     column = next(c for c in HOST.columns if c.header == "VER")
     assert column.get(row) == "8.0.3 ↑"
     assert column.raw(row) == "8.0.3"
+
+
+def test_the_history_lists_every_release_since_the_running_one(esxi):
+    """Asked for: expand the update row to see all the releases and their dates.
+
+    "Twenty-one behind" is a count. Whether those twenty-one span four months or four
+    years is the difference between a patch window and a conversation with somebody, and
+    only the dates carry that.
+    """
+    update = lifecycle.for_host(esxi, {"config.product.version": "8.0.3",
+                                       "config.product.build": "24022515"})
+    assert update is not None
+
+    rows = lifecycle.history(update)
+    assert len(rows) == update.behind, "the history and the count disagree"
+    assert rows[0][0] == update.latest.name, "the newest release is not listed first"
+    for _name, detail in rows:
+        assert "build" in detail
+    # Newest first, all the way down — a list that wandered would be read as chronological.
+    builds = [r.build for r in update.between]
+    assert builds == sorted(builds, reverse=True)
+    # And every one of them is genuinely newer than what is running, on its own line.
+    assert all(r.build > update.running and r.line == update.line for r in update.between)
+
+
+def test_nothing_to_expand_when_there_is_no_update(esxi):
+    """A host on the newest build has no history, and an empty expansion would read as
+    a fetch that failed."""
+    newest = max(r.build for r in esxi.releases.values() if r.line == "8.0")
+    update = lifecycle.for_host(esxi, {"config.product.version": "8.0.3",
+                                       "config.product.build": str(newest)})
+    assert update is None
+    assert lifecycle.history(update) == []
+    assert lifecycle.copyables(update) == []
+
+
+def test_each_product_offers_what_it_actually_publishes(esxi):
+    """The two feeds are not the same shape and neither is a subset of the other.
+
+    vCenter publishes a release-notes URL for every release. ESXi publishes none at all —
+    it publishes the image profile and the patch identifier instead, which are the better
+    answer anyway: they are strings you type into `esxcli software profile update` and a
+    baseline, rather than a page you read.
+    """
+    host = dict(lifecycle.copyables(
+        lifecycle.for_host(esxi, {"config.product.version": "8.0.3",
+                                  "config.product.build": "24022515"})))
+    assert "image profile" in host and "patch release" in host
+    assert "release notes url" not in host, (
+        "the ESXi feed carries no release notes; offering an empty one copies nothing "
+        "and says it copied")
+
+    vcenter = _feed("vcenter")
+    vc = dict(lifecycle.copyables(lifecycle.newer(vcenter, "8.0.3", 24022515)))
+    assert vc.get("release notes url", "").startswith("http")
+    assert "image profile" not in vc

@@ -5491,3 +5491,61 @@ def test_the_explorer_collects_its_types_together():
     # Every type the lens draws, in one call rather than one per type as it is reached.
     for tag in ("h", "vm", "cl", "dc"):
         assert tag in primed[0], f"{tag} was left out of the prime and will be fetched alone"
+
+
+def test_space_expands_the_release_history_on_both_pages_that_show_one():
+    """Asked for: expand the update row to see every release and its date.
+
+    On both pages, on the same key, because it is the same question — and `space` is
+    already "expand this section" on the datastore page, so it is not a new idea needing
+    a new key.
+    """
+    import asyncio
+    import sys
+
+    sys.path.insert(0, "tests")
+    from test_lifecycle import _feed
+
+    from zcli_vsphere import lifecycle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for, vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    lifecycle.forget()
+    for product in ("esxi", "vcenter"):
+        lifecycle.save(product, _feed(product).releases)
+
+    async def toggle(row):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 40)) as pilot:
+            screen = DetailScreen(row)
+            app.push_screen(screen)
+            for _ in range(12):
+                await pilot.pause()
+            before = screen._sections().plain
+            await pilot.press("space")
+            for _ in range(12):
+                await pilot.pause()
+            after = screen._sections().plain
+            await pilot.press("space")
+            for _ in range(12):
+                await pilot.pause()
+            return before, after, screen._sections().plain
+
+    app_rows = []
+    for tag in ("h", "vc"):
+        session = DemoSession()
+        row = (next(r for r in rows_for(session, "h") if "esxi11" in r["name"])
+               if tag == "h" else vcenter_row(session))
+        app_rows.append((tag, row))
+
+    for tag, row in app_rows:
+        before, after, again = asyncio.run(toggle(row))
+        assert len(after) > len(before), f"space showed nothing more on the {tag} page"
+        assert again == before, f"space does not collapse again on the {tag} page"
+        # The hint is on the row it applies to, and it says which way it goes.
+        assert "space to expand" in before and "space to collapse" in after
+        # And what it adds is releases with dates, not a repeat of the summary.
+        added = after[len(after) - (len(after) - len(before)):]
+        assert "build" in added and "-" in added, f"no dated releases added on {tag}"
