@@ -328,6 +328,27 @@ def pane_title(text: str) -> Text:
     return Text(f" {text}", style=f"bold {theme.INK}")
 
 
+def size_columns(table, headers: tuple[str, ...], rows: list[list[Text]]) -> None:
+    """Rebuild a table's columns, each sized to its widest cell.
+
+    Fixed widths are a guess about somebody else's estate, and the guess is always a
+    little too small: `administrator@cloud.zpod.io` is 27 characters against a guessed 26,
+    and a vCenter called `vcsa.lab-a.example` is 26 against a guessed 21. Measuring
+    the content cannot be wrong, and where the total does not fit, the table scrolls —
+    which is Textual's job and not something to pre-empt by cutting the value.
+
+    Written once here after the environment manager solved it and three other panes did
+    not, each truncating something real.
+    """
+    table.clear(columns=True)
+    widths = [
+        max([len(headers[i])] + [len(row[i].plain) for row in rows] or [1])
+        for i in range(len(headers))
+    ]
+    for header, width in zip(headers, widths, strict=True):
+        table.add_column(Text(header, style=theme.MUTED), width=width)
+
+
 def pane_hints(*pairs: tuple[str, str]) -> Text:
     """The footer line every popup carries: what each key does, in one style.
 

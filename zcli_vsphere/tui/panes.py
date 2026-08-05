@@ -19,7 +19,7 @@ from .. import metrics, ops, theme
 from ..log import mod
 from ..objects import tag_for_vim
 from .resilient import guarded
-from .widgets import VIEW_BAR, HeaderBar, KeyHints, ViewBar, type_marker
+from .widgets import VIEW_BAR, HeaderBar, KeyHints, ViewBar, size_columns, type_marker
 
 log = mod("tui")
 
@@ -112,13 +112,9 @@ class AlarmScreen(Screen):
             id="hints",
         )
 
+    HEADERS = ("SEVERITY", "ALARM", "OBJECT", "TYPE", "SINCE")
+
     def on_mount(self) -> None:
-        table = self.query_one("#alarms", DataTable)
-        # Sized to fit a 100-column terminal, the width every screenshot and the docs use.
-        for header, width in (
-            ("SEVERITY", 10), ("ALARM", 29), ("OBJECT", 21), ("TYPE", 8), ("SINCE", 12),
-        ):
-            table.add_column(Text(header, style=theme.MUTED), width=width)
         self.reload()
 
     @work(thread=True, exclusive=True, group="alarms")
@@ -206,19 +202,23 @@ class AlarmScreen(Screen):
         table.clear()
 
         shown = [a for a in alarms if self.show_acked or not a.acknowledged]
-        for alarm in shown:
-            ink = theme.MUTED if alarm.acknowledged else theme.INK
-            table.add_row(
+        rows = [
+            [
                 severity_text(alarm.severity, alarm.acknowledged),
-                Text(alarm.name, style=ink),
-                Text(alarm.entity, style=ink),
+                Text(alarm.name, style=theme.MUTED if alarm.acknowledged else theme.INK),
+                Text(alarm.entity, style=theme.MUTED if alarm.acknowledged else theme.INK),
                 # The same marker the explorer and the palette use, rather than vSphere's
                 # class name: `VirtualMachine` truncated to eleven cells said less than an
                 # icon does, and said it differently from every other view.
                 self._type_cell(alarm.entity_type),
                 Text(f"{alarm.time:%m-%d %H:%M}" if alarm.time else theme.DASH,
                      style=theme.MUTED),
-            )
+            ]
+            for alarm in shown
+        ]
+        size_columns(table, self.HEADERS, rows)
+        for row in rows:
+            table.add_row(*row)
 
         counts = {level: sum(1 for a in alarms if a.severity == level)
                   for level in ("critical", "warning", "unknown")}
@@ -285,13 +285,10 @@ class TaskScreen(Screen):
             id="hints",
         )
 
+    HEADERS = ("", "TASK", "OBJECT", "PROGRESS", "STATE", "USER", "STARTED")
+
     def on_mount(self) -> None:
         table = self.query_one("#tasks", DataTable)
-        for header, width in (
-            ("", 3), ("TASK", 18), ("OBJECT", 15), ("PROGRESS", 17), ("STATE", 9),
-            ("USER", 14), ("STARTED", 10),
-        ):
-            table.add_column(Text(header, style=theme.MUTED), width=width)
         # One immediate read so the pane is populated before the first push arrives,
         # then the watcher takes over.
         table.loading = True
@@ -392,6 +389,7 @@ class TaskScreen(Screen):
         cursor = table.cursor_row
         table.clear()
 
+        rows = []
         for task in tasks:
             glyph, colour = {
                 "success": (theme.OK, theme.GREEN),
@@ -400,7 +398,7 @@ class TaskScreen(Screen):
             }.get(task.state, ("·", theme.MUTED))
 
             when = task.started or task.queued
-            table.add_row(
+            rows.append([
                 Text(f" {glyph}", style=colour),
                 Text(task.name, style=theme.INK),
                 Text(task.target, style=theme.INK),
@@ -409,7 +407,10 @@ class TaskScreen(Screen):
                 Text(task.state, style=TASK_COLOUR.get(task.state, theme.MUTED)),
                 Text(short_user(task.user), style=theme.MUTED),
                 Text(f"{when:%H:%M:%S}" if when else "", style=theme.MUTED),
-            )
+            ])
+        size_columns(table, self.HEADERS, rows)
+        for row in rows:
+            table.add_row(*row)
 
         if 0 <= cursor < len(tasks):
             table.move_cursor(row=cursor)

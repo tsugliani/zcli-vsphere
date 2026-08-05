@@ -838,7 +838,10 @@ ALARMS = [
     # Named as the API names it, not as the client displays it: a real vCenter answers
     # "Datacenters" here, and a fixture that said the hostname made a test pass on a match
     # that never fires against a real one.
-    _alarm("Certificate Status", "critical", "vcsa.cloud.zpod.io", "Folder", 18,
+    # A provider vCenter's hostname, which is what fixed column widths keep losing:
+    # 26 characters against a guessed 21. The fixture's own name is short enough to hide
+    # the problem, which is why it did.
+    _alarm("Certificate Status", "critical", "vcsa.lab-a.example", "Folder", 18,
            entity_ref=ROOT_FOLDER),
 ]
 

@@ -18,7 +18,11 @@ from textual.widgets import DataTable, Static
 
 from .. import ops, theme
 from .resilient import guarded
-from .widgets import HeaderBar, KeyHints
+from .widgets import (
+    HeaderBar,
+    KeyHints,
+    size_columns,  # noqa: F401
+)
 
 # The ones an operator actually reaches for, floated to the top of the list.
 INTERESTING = ("TSM-SSH", "TSM", "ntpd", "ptpd", "vpxa", "hostd")
@@ -64,13 +68,9 @@ class ServiceScreen(Screen):
             id="hints",
         )
 
+    HEADERS = ("", "KEY", "LABEL", "STATE", "POLICY", "AT BOOT")
+
     def on_mount(self) -> None:
-        table = self.query_one("#services", DataTable)
-        for header, width in (
-            ("", 3), ("KEY", 18), ("LABEL", 30), ("STATE", 10), ("POLICY", 12),
-            ("AT BOOT", 14),
-        ):
-            table.add_column(Text(header, style=theme.MUTED), width=width)
         self.reload()
 
     def reload(self) -> None:
@@ -102,19 +102,23 @@ class ServiceScreen(Screen):
         cursor = table.cursor_row
         table.clear()
 
-        for svc in self.services:
-            notable = svc.key in INTERESTING
-            table.add_row(
+        rows = [
+            [
                 Text(f" {theme.OK if svc.running else '·'}",
                      style=theme.GREEN if svc.running else theme.MUTED),
-                Text(svc.key, style=theme.INK if notable else theme.MUTED),
+                Text(svc.key, style=theme.INK if svc.key in INTERESTING else theme.MUTED),
                 Text(svc.label, style=theme.MUTED),
                 Text("running" if svc.running else "stopped",
                      style=theme.state_colour("connected" if svc.running else "disconnected")),
                 Text(svc.policy, style=theme.GREEN if svc.enabled else theme.MUTED),
                 Text("starts" if svc.enabled else "stays off",
                      style=theme.GREEN if svc.enabled else theme.MUTED),
-            )
+            ]
+            for svc in self.services
+        ]
+        size_columns(table, self.HEADERS, rows)
+        for row in rows:
+            table.add_row(*row)
 
         if self.services and 0 <= cursor < len(self.services):
             table.move_cursor(row=cursor)

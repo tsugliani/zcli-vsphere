@@ -22,7 +22,7 @@ from textual.widgets import DataTable, Input, Static
 
 from .. import config, probe, theme
 from ..vsphere import connect
-from .widgets import HeaderBar, KeyHints, Toggle
+from .widgets import HeaderBar, KeyHints, Toggle, size_columns
 
 FIELDS = [
     ("name", "Environment name", ""),
@@ -233,17 +233,10 @@ class EnvScreen(Screen):
     def _rebuild_columns(self, rows: list[list[Text]]) -> None:
         """Size each column to its widest cell.
 
-        Fixed widths truncated real usernames — <code>administrator@cloud.zpod.io</code> is
-        27 characters and the guessed width was 26. Measuring the content cannot be wrong.
+        This screen solved it first; the helper now lives in `widgets` because three other
+        panes had the same fixed widths and each was truncating something real.
         """
-        table = self.query_one("#envs", DataTable)
-        table.clear(columns=True)
-        widths = [
-            max([len(self.HEADERS[i])] + [len(r[i].plain) for r in rows] or [1])
-            for i in range(len(self.HEADERS))
-        ]
-        for header, width in zip(self.HEADERS, widths, strict=True):
-            table.add_column(Text(header, style=theme.MUTED), width=width)
+        size_columns(self.query_one("#envs", DataTable), self.HEADERS, rows)
 
     def reload(self) -> None:
         # Rebuilding the columns clears the table, which resets the cursor to row 0. Without
