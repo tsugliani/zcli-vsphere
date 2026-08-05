@@ -59,6 +59,11 @@ class Plan:
     disk_mode: str = "thin"
     method: str = "auto"
     replaces: object | None = None
+    # Same-named templates elsewhere on this vCenter. Not in the way — nothing here will
+    # touch them — but worth saying before a gigabyte moves, because an operator who knows
+    # there is a `zbox-13.5` on this vCenter deserves to be told this is a second one
+    # rather than left to discover it afterwards.
+    elsewhere: tuple[str, ...] = ()
 
 
 @dataclass
@@ -221,11 +226,26 @@ def build_plan(
         else:
             values[prop.key] = ("", "empty")
 
+    # What this sync would replace: a template of this name *in the folder being written
+    # to*, which is the only thing an import can collide with. Matching the name across
+    # the whole inventory refused to sync onto an empty folder because something unrelated
+    # somewhere else on the vCenter happened to share a name — and offered force-sync,
+    # which would then have destroyed it.
+    #
+    # `folder_path` rather than the configured default: the operator may have chosen a
+    # different folder in the placement form, and the question is about where this import
+    # is actually going.
+    wanted_name = entity_name or template.name
+    here = f"{folder_path.rstrip('/')}/{wanted_name}"
     existing = None
+    other: list[str] = []
     for row in inventory.rows_for(session, "tpl"):
-        if row.get("name") == (entity_name or template.name):
+        if row.get("name") != wanted_name:
+            continue
+        if row.get("path", "") == here:
             existing = row
-            break
+        else:
+            other.append(row.get("path", ""))
 
     return Plan(
         template=template,
@@ -242,6 +262,7 @@ def build_plan(
         disk_mode=disk_mode,
         method=method,
         replaces=existing,
+        elsewhere=tuple(other),
     )
 
 

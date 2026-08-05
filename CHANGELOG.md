@@ -121,7 +121,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   compared names across the whole inventory, so an unrelated template built by something else
   was reported as the catalog's own — and `d` in the manager would have deleted it. The
   manager now says *elsewhere*, with the path, when a same-named template exists outside the
-  folder. The deploy picker had the same fault and would have deployed it.
+  folder. The deploy picker had the same fault and would have deployed it, and sync itself
+  refused as "already on this environment" over a folder that was empty — accepting that
+  offer would have force-synced onto the other team's copy. A same-named template elsewhere
+  is a note on the sync confirmation now, not a refusal.
 - **Counters read through the property cache again.** The read-once wrapper was being sent as
   the entity to query, which pyVmomi rejects — so a VM's utilisation block said
   `counters unavailable` instead of drawing bars.

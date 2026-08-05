@@ -6,6 +6,9 @@ property provenance, size parsing, and the folder-path guard.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+from unittest import mock
+
 import pytest
 
 from zcli_vsphere import config
@@ -195,3 +198,94 @@ def test_an_unresolvable_folder_falls_back_to_the_name():
     session = _Catalogued({"zbox-13.5": "/dc1/vm/anywhere/zbox-13.5"})
     assert importer.find_synced(session, "zbox-13.5", folder="") is not None
     assert importer.elsewhere(session, "zbox-13.5", folder="") == []
+
+
+def test_sync_only_refuses_when_the_folder_it_writes_to_already_has_one():  # noqa: D205
+    """Reported after the manager was fixed: sync still said "already on lab-a:
+    zbox-13.5 [F to force-sync]" when the folder it writes to was empty.
+
+    The plan builder was the fifth place asking the question, and it asked it by name
+    across the whole inventory. Refusing was the visible half; the invisible half is that
+    accepting the offer would have force-synced — which destroys what `replaces` points
+    at, and it pointed at a template in somebody else's folder.
+
+    The plan checks the folder it is *actually* writing to, not the configured default:
+    the operator may have chosen another one in the placement form, and the only thing an
+    import can collide with is a name already in its destination.
+    """
+    from zcli_vsphere import importer
+    from zcli_vsphere.config import Template
+
+    # The real `build_plan`, not a reimplementation of its rule — the first version of
+    # this test copied the comparison into itself and passed with the fix reverted.
+    class _Session:
+        def __init__(self, existing_path):
+            self._tpl = [{"name": "zbox-13.5", "path": existing_path, "moref": "vm-1",
+                          "tag": "tpl", "obj": object()}]
+
+        def cached(self, tag, builder=None):
+            if tag == "tpl":
+                return self._tpl
+            if tag == "dc":
+                return [{"name": "dc1", "moref": "datacenter-1",
+                         "obj": SimpleNamespace(name="dc1")}]
+            if tag == "cl":
+                return [{"name": "cl1", "moref": "domain-c1",
+                         "obj": SimpleNamespace(resourcePool=object())}]
+            if tag == "ds":
+                return [{"name": "ds1", "moref": "datastore-1",
+                         "obj": SimpleNamespace(name="ds1")}]
+            if tag == "pg":
+                return [{"name": "pg1", "moref": "network-1", "obj": object()}]
+            return []
+
+        def path(self, _ref):
+            return ""
+
+        def datacenter_name(self):
+            return "dc1"
+
+    def collide(existing_path: str, writing_to: str):
+        session = _Session(existing_path)
+        # Only the folder lookup is stubbed: it is the one step that would create a
+        # folder on a vCenter, and there is no vCenter here.
+        with mock.patch.object(importer, "folder_for", return_value=(object(), True)):
+            return importer.build_plan(
+                session, Template(name="zbox-13.5", url="file:///x.ova", networks=[]),
+                folder_path=writing_to, entity_name="zbox-13.5")
+
+    ours = "/dc1/vm/zcli-templates"
+
+    # The reported case: it is on the vCenter, in another folder, and our folder is empty.
+    plan = collide("/dc1/vm/zPodFactory/staging/zbox-13.5", ours)
+    assert plan.replaces is None, "sync refused over a template it is not going to touch"
+    assert plan.elsewhere == ("/dc1/vm/zPodFactory/staging/zbox-13.5",)
+
+    # A genuine collision still refuses, or sync would silently create a second one.
+    plan = collide(f"{ours}/zbox-13.5", ours)
+    assert plan.replaces is not None and plan.elsewhere == ()
+
+    # And the destination is what counts, not the default: syncing into the folder the
+    # other copy happens to live in is a real collision with it.
+    plan = collide("/dc1/vm/zPodFactory/staging/zbox-13.5", "/dc1/vm/zPodFactory/staging")
+    assert plan.replaces is not None
+
+
+def test_the_confirmation_mentions_a_same_named_template_elsewhere():
+    """Not a collision and not a refusal — but the operator who knows there is a
+    `zbox-13.5` on this vCenter should be told this is a second one before a gigabyte
+    moves, rather than discovering it afterwards."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere.tui.templates import confirm_spec
+
+    plan = N(template=N(name="zbox-13.5", size=2 * 1024**3), entity_name="zbox-13.5",
+             folder_path="/dc1/vm/zcli-templates", folder_exists=True,
+             datastore=N(name="ds1"), method="direct", replaces=None,
+             elsewhere=("/dc1/vm/zPodFactory/staging/zbox-13.5",))
+
+    _title, consequence, details = confirm_spec([plan], "lab-a", force=False, problems=[])
+    rows = dict(details)
+    assert "zPodFactory/staging/zbox-13.5" in rows.get("note", ""), rows
+    # It is a note, not a consequence: nothing is going to happen to that template.
+    assert "replaces" not in consequence

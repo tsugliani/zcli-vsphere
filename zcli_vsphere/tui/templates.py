@@ -106,6 +106,14 @@ def confirm_spec(plans, env: str, *, force: bool, problems: list[str]) -> tuple:
         ("transfer", first.method),
     ]
 
+    # A same-named template somewhere else is not a collision and is not a reason to
+    # refuse — but it is the thing the operator will otherwise find out about later.
+    others = [path for p in plans for path in getattr(p, "elsewhere", ())]
+    if others:
+        details.append(("note", f"a different {first.entity_name} exists at "
+                                f"{others[0]}" + (f" (+{len(others) - 1} more)"
+                                                  if len(others) > 1 else "")))
+
     consequence = ""
     if existing:
         consequence = "replaces " + ", ".join(p.entity_name for p in existing)
