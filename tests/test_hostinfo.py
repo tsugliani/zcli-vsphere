@@ -181,3 +181,18 @@ def test_hex_styles_pass_through_unchanged():
     assert theme.hexed("#123456") == "#123456"
     assert theme.hexed("ok") == theme.GREEN
     assert theme.hexed("nonsense") == theme.INK
+
+
+def test_a_full_bar_keeps_a_space_before_its_figure():
+    """Reported from a vApp whose members sat at 100 and 101 per cent: the figure ran
+    straight into the bar. Three cells hold the digits and nothing else, so the gap that
+    exists at every other reading disappears at the only reading anyone stares at."""
+    from zcli_vsphere import theme
+
+    full = theme.bar_pct(100, 8)
+    assert full.endswith(" 100%"), f"no gap at 100%: {full!r}"
+    assert theme.bar_pct(101, 8).endswith(" 101%"), "and none at over-100 either"
+
+    # Every reading is the same width, so a column of them lines up.
+    widths = {len(theme.bar_pct(pct, 8)) for pct in (0, 7, 42, 99, 100, 101)}
+    assert len(widths) == 1, f"readings are not all the same width: {widths}"

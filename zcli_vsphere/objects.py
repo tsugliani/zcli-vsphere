@@ -290,7 +290,7 @@ def usage_cell(used: float, total: float) -> str:
     if not total:
         return theme.DASH
     pct = used / total * 100
-    return f"{theme.bar(pct, _bar_cells)} {pct:>3.0f}%"
+    return theme.bar_pct(pct, _bar_cells)
 
 
 # ── Virtual machine ──────────────────────────────────────────────────────────

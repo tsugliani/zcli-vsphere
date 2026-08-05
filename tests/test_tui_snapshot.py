@@ -663,3 +663,22 @@ def test_log_viewer_at_warning(snap_compare):
 def test_help_overlay(snap_compare):
     """The overlay exists because Ctrl+E and 8 were undiscoverable without it."""
     assert snap_compare(_app(), terminal_size=SIZE, press=["question_mark"])
+
+
+def test_events_pane_filtered(snap_compare):
+    """The events pane, with the filter box carrying a query.
+
+    Two things worth a picture: long messages wrap to the pane rather than being cut, and
+    the title carries `n of m` so a filtered pane is never mistaken for an object with
+    very little history.
+    """
+
+    async def run(pilot):
+        await pilot.press("enter", "v")
+        for _ in range(6):
+            await pilot.pause()
+        await pilot.press("slash", *"zbox")
+        for _ in range(4):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(110, 30), run_before=run)

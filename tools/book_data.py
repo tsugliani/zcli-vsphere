@@ -3149,6 +3149,49 @@ ISSUES = [
        "cannot use.",
    tag="reported"),
 
+ dict(n=201, area="Layout", title="The bar touched the number at the top of the range",
+   symptom="Reported from the vApp view: <code>████████100%</code>, with the visualisation "
+           "bar stuck against the figure and no gap between them. Also asked whether 101% "
+           "is a value this tool should ever print.",
+   cause="The percentage was formatted three different ways at sixteen call sites, and "
+         "exactly one of the three reserved three cells for the number rather than four. "
+         "Three fits the digits and nothing else, so the space disappears at the one "
+         "reading a fixed width always gets wrong — the one at the top of the range, which "
+         "is also the reading someone is most likely to be looking at.",
+   fix="<code>theme.bar_pct</code>, one function, four cells, every call site through it.",
+   why="101% is correct and worth keeping. Consumed memory is host memory backing the "
+       "guest, and that includes the virtualisation overhead the guest never sees — so it "
+       "genuinely exceeds the configured size, and a VM sitting a little over 100% is "
+       "reporting something true about the host rather than a rounding fault. The bar is "
+       "clamped so it cannot overflow its track; the figure is not clamped, because "
+       "flattening it to 100% would hide the overhead that is the only reason to look.",
+   tag="reported"),
+
+ dict(n=202, area="Events", title="The one pane most likely to run past a screenful could not be paged",
+   symptom="Reported: PageUp and PageDown do nothing in the events pane, and there is no "
+           "way to search it.",
+   cause="Self-inflicted, one fix earlier. The settings pane needed "
+         "<code>can_focus = False</code> on its scroll container so the arrow keys would "
+         "reach the cursor inside rather than being eaten by the scroller — and the same "
+         "property was set on the events pane, which has no cursor and nothing else for "
+         "the page keys to reach. A container that cannot take focus receives no keys at "
+         "all, so a pane holding forty events scrolled only by mouse.",
+   fix="The property is gone from this pane and the body takes focus on mount, which "
+       "restores paging, Home and End. <code>/</code> opens a filter box — the same key "
+       "the explorer uses — matching message, user and event type, with the title showing "
+       "<code>n of m</code> so a filtered pane is never mistaken for an object with very "
+       "little history. Enter moves from the box to the list.",
+   why="A general lesson about a widget property applied by memory: right in the pane it "
+       "was written for, wrong in the pane it was copied to, and the symptom is silence "
+       "rather than an error. Testing it needed the fixture to grow an event manager — a "
+       "collector that answers <code>RewindCollector</code> and <code>ReadNextEvents</code> "
+       "like the real one — which then showed a second cut hiding in the same pane: the "
+       "user column was elided at a fixed eighteen characters, rendering "
+       "<code>administrator@cloud.zpod.io</code>, the account most events are recorded "
+       "against, as <code>administrator@clo…</code>. It is now sized to the users present, "
+       "capped at a third of the pane.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3322,7 +3365,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 528, "no network, no config, no vCenter", "the default run"),
+ ("unit", 533, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

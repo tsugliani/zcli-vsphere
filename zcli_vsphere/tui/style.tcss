@@ -697,3 +697,22 @@ ConsoleScreen {
 #events-list {
     width: 100%;
 }
+
+#events-body {
+    height: 1fr;
+    scrollbar-size: 1 1;
+}
+
+/* The same one-line box the search view uses. */
+#events-filter {
+    height: 1;
+    border: none;
+    background: #171C24;
+    color: #CED6E0;
+    padding: 0 1;
+}
+
+#events-filter:focus {
+    border: none;
+    background: #1E242D;
+}

@@ -282,6 +282,19 @@ def bar_text(pct: float, width: int, colour: str, track: str = LINE):
     return out
 
 
+def bar_pct(pct: float, width: int) -> str:
+    """A bar and its figure, with the gap between them guaranteed.
+
+    Four cells for the number, not three. Three is enough for the digits and nothing else,
+    so at 100% the figure ran straight into the bar — `████████100%` — and the one reading
+    that fixed widths always get wrong is the one at the top of the range. Written here
+    because this was being formatted three different ways at sixteen call sites, and only
+    one of the three was wrong: the difference is a single space nobody would notice
+    reviewing it.
+    """
+    return f"{bar(pct, width)}{pct:>4.0f}%"
+
+
 # A bar is only worth drawing between these bounds. Under six cells an eighth-block is
 # most of the fill and the picture stops being readable; past forty it is a ruler, and the
 # figure beside it was the answer anyway.

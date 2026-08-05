@@ -614,7 +614,75 @@ class _About:
 # The root of the inventory. pyVmomi calls it `group-d1` and names it "Datacenters"; the
 # vSphere client labels it with the vCenter's hostname, which is why an alarm on it looks
 # like an alarm on the vCenter.
+# One fixed clock for every timestamp in the fixture: a screenshot taken twice has to be
+# the same screenshot.
+_NOW = datetime(2026, 7, 28, 11, 6, 25)
+
 ROOT_FOLDER = _Ref("group-d1")
+
+
+class _Event:
+    """One recorded event, shaped as pyVmomi hands it back.
+
+    The class *name* is the event type — `recent_events` reads `type(event).__name__` —
+    so the fixture builds a class per type rather than carrying a type field, which is
+    what a real vCenter does and what the pane colours on.
+    """
+
+    def __init__(self, message: str, user: str, minutes: int):
+        self.fullFormattedMessage = message  # noqa: N815 - pyVmomi's own spelling
+        self.userName = user  # noqa: N815
+        self.createdTime = _NOW - timedelta(minutes=minutes)  # noqa: N815
+
+
+def _event_type(name: str):
+    return type(name, (_Event,), {})
+
+
+# A plausible hour on a vCenter, including the long ones. A login records the account, the
+# address it came from and the API it arrived on — the events worth reading are the ones
+# that do not fit on a line, which is why they were the ones being cut.
+EVENTS = [
+    _event_type("UserLoginSessionEvent")(
+        "User administrator@cloud.zpod.io@10.60.10.44 logged in as VMware vim-java 1.0; "
+        "session 52a1c0de-9f3b-4a7c-8e21-6d5f0b2c9a11 established over the vSphere API",
+        "administrator@cloud.zpod.io", 3),
+    _event_type("VmPoweredOnEvent")(
+        "zbox-01 on esxi11.cloud.zpod.io in zpod-dc01 is powered on",
+        "administrator@cloud.zpod.io", 9),
+    _event_type("AlarmStatusChangedEvent")(
+        "Alarm 'Certificate Status' on vcsa.cloud.zpod.io changed from Green to Red",
+        "system", 18),
+    _event_type("DrsVmMigratedEvent")(
+        "DRS migrated zbox-01 from esxi12.cloud.zpod.io to esxi11.cloud.zpod.io in "
+        "cluster zpod-cl01 in zpod-dc01", "system", 34),
+    _event_type("TaskEvent")(
+        "Task: Deploy OVF template", "administrator@cloud.zpod.io", 51),
+    _event_type("VmReconfiguredEvent")(
+        "Reconfigured zbox-02 on esxi13.cloud.zpod.io in zpod-dc01. "
+        "Modified: config.hardware.memoryMB: 4096 -> 8192", "administrator@cloud.zpod.io", 67),
+]
+
+
+class _Collector:
+    """``CreateCollectorForEvents`` hands one of these back."""
+
+    def __init__(self, events):
+        self._events = events
+
+    def RewindCollector(self) -> None:  # noqa: N802 - pyVmomi's own spelling
+        pass
+
+    def ReadNextEvents(self, limit: int):  # noqa: N802
+        return list(self._events[:limit])
+
+    def DestroyCollector(self) -> None:  # noqa: N802
+        pass
+
+
+class _EventManager:
+    def CreateCollectorForEvents(self, _spec):  # noqa: N802
+        return _Collector(EVENTS)
 
 
 @dataclass(frozen=True)
@@ -623,6 +691,7 @@ class _Content:
 
     about: _About = field(default_factory=_About)
     rootFolder: _Ref = ROOT_FOLDER  # noqa: N815 - pyVmomi's own spelling
+    eventManager: _EventManager = field(default_factory=_EventManager)  # noqa: N815
 
 
 def _renumber(value, offset: int):
@@ -813,7 +882,6 @@ class DemoSession:
 
 # Alarms and tasks for the fixture session: enough shape to catch a layout regression in
 # both panes — every severity, and a task in each state including one that failed.
-_NOW = datetime(2026, 7, 28, 11, 6, 25)
 
 
 def _alarm(name, severity, entity, entity_type, minutes, acked_by="", entity_ref=None):

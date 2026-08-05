@@ -33,6 +33,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   font the published pages embed is rebuilt by `tools/subset_font.py`, which derives its
   glyph list from the object registry rather than from memory; a test fails the build if a
   type's icon is missing from it.
+- **The events pane filters.** `/` opens a box that matches the message, the account and the
+  event type, with `n of m` in the title so a filtered pane is never mistaken for an object
+  with very little history.
 - **Settings sections on `F10`**, and a new setting: which container types the explorer
   expands by default. Changes apply to the view behind the pane as you make them.
 
@@ -61,6 +64,14 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **PageUp and PageDown work in the events pane.** Its scroll container could not take focus,
+  so the pane most likely to run past a screenful was the one pane that scrolled only by
+  mouse. Home and End work there too, and the account column is sized to the accounts present
+  rather than cut at eighteen characters.
+- **A bar no longer touches its figure at 100%.** Three cells fit the digits and nothing else,
+  so the gap disappeared at exactly the reading someone is most likely to be looking at.
+  Percentages over 100 are kept as they are: consumed memory includes virtualisation overhead
+  and genuinely exceeds the configured size.
 - **The vCenter's own alarms were never collected.** Certificate expiry, database health
   and the like hang off the root of the inventory, and a container view does not contain
   its own container — so they appeared in this tool nowhere at all while sitting in red in

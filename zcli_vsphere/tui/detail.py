@@ -136,7 +136,7 @@ def _bar_cell(pct: float, suffix: str = "", bar_width: int = 6, pad: int = 0,
     out = Text()
     # Three digits is all a percentage needs, and the cell it saves becomes the gutter
     # between this column and the next.
-    out.append(f"{theme.bar(pct, bar_width)}{pct:>3.0f}%", style=colour or theme.gradient(pct))
+    out.append(theme.bar_pct(pct, bar_width), style=colour or theme.gradient(pct))
     if suffix:
         out.append(f" {suffix:>4}", style=theme.MUTED)
     if pad:
@@ -151,7 +151,7 @@ def _gauge(label: str, pct: float, suffix: str = "", width: int = 6) -> Text:
     comparison being made is between hosts down the column, not between metrics across it.
     """
     out = Text(f"{label} ", style=theme.MUTED)
-    out.append(f"{theme.bar(pct, width)}{pct:>4.0f}%", style=theme.gradient(pct))
+    out.append(theme.bar_pct(pct, width), style=theme.gradient(pct))
     if suffix:
         out.append(f" {suffix:>4}", style=theme.MUTED)
     out.append("  ")
@@ -695,7 +695,16 @@ class ActionScreen(ModalScreen[object]):
 
 
 # Where the message column starts: a timestamp and a user, both fixed width.
-EVENT_INDENT = 16 + 19
+# " MM-DD HH:MM:SS  " — one leading space, the stamp, two trailing.
+EVENT_INDENT_TIME = 16
+
+
+def _event_matches(item: dict, query: str) -> bool:
+    """Filter on what is on screen: the message, who did it, and what kind it was."""
+    if not query:
+        return True
+    haystack = " ".join(str(item.get(key) or "") for key in ("message", "user", "type"))
+    return query in haystack.lower()
 
 
 def event_lines(items: list[dict], width: int) -> Text:
@@ -712,12 +721,20 @@ def event_lines(items: list[dict], width: int) -> Text:
         out.append(" nothing recorded for this object\n", style=theme.MUTED)
         return out
 
-    room = max(24, width - EVENT_INDENT - 2)
-    for item in items:
+    # The user column is sized to the users actually present rather than to a constant.
+    # A fixed 18 cut `administrator@cloud.zpod.io` — the account most events are recorded
+    # against — down to `administrator@clo…`, which distinguishes it from nothing. The
+    # cap is a third of the pane, so one service account with a very long name cannot
+    # squeeze the messages off the screen.
+    users = [(item.get("user") or "").split("\\")[-1] for item in items]
+    stall = max(8, min(max((len(u) for u in users), default=8), width // 3))
+    indent = EVENT_INDENT_TIME + stall + 1
+    room = max(24, width - indent - 2)
+    for item, user in zip(items, users, strict=True):
         when = item.get("time")
-        out.append(f" {when:%m-%d %H:%M:%S}  " if when else " " * 16, style=theme.MUTED)
-        user = (item.get("user") or "").split("\\")[-1]
-        out.append(f"{theme.elide(user, 18):<19}", style=theme.MAC)
+        out.append(f" {when:%m-%d %H:%M:%S}  " if when else " " * EVENT_INDENT_TIME,
+                   style=theme.MUTED)
+        out.append(f"{theme.elide(user, stall):<{stall + 1}}", style=theme.MAC)
 
         message = " ".join((item.get("message") or "").split())
         # An error event is the one you opened this pane for.
@@ -729,7 +746,7 @@ def event_lines(items: list[dict], width: int) -> Text:
             # Continuations line up under the message, not under the timestamp: the left
             # two columns are the index and a wrapped line that starts in them reads as a
             # new event with no time and no user.
-            out.append(" " * EVENT_INDENT, style=theme.MUTED)
+            out.append(" " * indent, style=theme.MUTED)
             out.append(f"{line}\n", style=style)
     return out
 
@@ -746,6 +763,9 @@ class EventScreen(ModalScreen[None]):
     BINDINGS = [
         Binding("escape,q,left", "close", "close", show=False),
         Binding("r", "reload", "refresh", show=False),
+        # `/` is filter everywhere in this app. A pane holding forty events is exactly
+        # where "the one about that VM" is worth finding without reading past the others.
+        Binding("slash", "focus_filter", "filter", show=False),
     ]
 
     def __init__(self, session, row: dict, limit: int = 40):
@@ -753,20 +773,28 @@ class EventScreen(ModalScreen[None]):
         self.session = session
         self.row = row
         self.limit = limit
+        self._items: list[dict] = []
 
     def compose(self) -> ComposeResult:
         with Vertical(id="events", classes="pane-modal"):
             yield Static(pane_title(f"{self.row.get('name', '?')} · events"),
-                         classes="pane-title")
-            body = VerticalScroll(Static(id="events-list"), classes="pane-body")
-            body.can_focus = False
-            yield body
-            yield Static(pane_hints(("r", "refresh"), ("esc", "close")),
+                         id="events-title", classes="pane-title")
+            # The same one-line box the search view uses, so a filter looks the same
+            # wherever the app offers one.
+            yield Input(placeholder="filter — message, user or type", id="events-filter")
+            # Focusable, deliberately. It was not, and a pane you scroll with no cursor in
+            # it has nothing else to give the page keys to — so PageUp and PageDown did
+            # nothing at all on the one screen most likely to run past a screenful.
+            yield VerticalScroll(Static(id="events-list"), id="events-body",
+                                 classes="pane-body")
+            yield Static(pane_hints(("/", "filter"), ("PgUp/PgDn", "scroll"),
+                                    ("r", "refresh"), ("esc", "close")),
                          classes="pane-hints")
 
     def on_mount(self) -> None:
         self.query_one("#events-list", Static).update(
             Text(" reading…", style=theme.MUTED))
+        self.query_one("#events-body", VerticalScroll).focus()
         self._fetch()
 
     def action_reload(self) -> None:
@@ -783,11 +811,35 @@ class EventScreen(ModalScreen[None]):
         self.app.call_from_thread(self._paint, items)
 
     def _paint(self, items: list[dict]) -> None:
+        self._items = items
+        self._repaint()
+
+    def _repaint(self) -> None:
+        query = self.query_one("#events-filter", Input).value.strip().lower()
+        shown = [item for item in self._items if _event_matches(item, query)]
+
         # Measured, not assumed. The widget knows how wide it is by the time anything is
         # painted into it; the app size is the fallback for the first paint.
         body = self.query_one("#events-list", Static)
         width = body.size.width or int(self.app.size.width * 0.9)
-        body.update(event_lines(items, width))
+        body.update(event_lines(shown, width))
+
+        title = Text(f" {self.row.get('name', '?')} · events", style=f"bold {theme.INK}")
+        if query:
+            # What was hidden, not just what is left: a filtered pane that says only its
+            # own count reads as an object with very little history.
+            title.append(f"   {len(shown)} of {len(self._items)}", style=theme.MUTED)
+        self.query_one("#events-title", Static).update(title)
+
+    def on_input_changed(self, _event) -> None:
+        self._repaint()
+
+    def action_focus_filter(self) -> None:
+        self.query_one("#events-filter", Input).focus()
+
+    def on_input_submitted(self, _event) -> None:
+        """Enter leaves the box for the list, so the page keys work on what was found."""
+        self.query_one("#events-body", VerticalScroll).focus()
 
     def action_close(self) -> None:
         self.dismiss(None)
@@ -1674,7 +1726,7 @@ class DetailScreen(Screen):
         rows = []
         for mount in sorted(info.mounts, key=lambda m: m.path):
             line = Text(f"{mount.path[:width - 1]:<{width}}", style=theme.INK)
-            line.append(f"{theme.bar(mount.pct, cells)}{mount.pct:>4.0f}%  ",
+            line.append(f"{theme.bar_pct(mount.pct, cells)}  ",
                         style=theme.gradient(mount.pct))
             line.append(figures[mount.path], style=theme.MUTED)
             rows.append(("", line, None))
@@ -1716,7 +1768,7 @@ class DetailScreen(Screen):
             # task progress bar. Red that is always on stops meaning anything. The real
             # memory-pressure signals here are active%, ballooning and swapping.
             colour = theme.CYAN if flat else theme.gradient(pct)
-            line = Text(f"{theme.bar(pct, cells)}{pct:>4.0f}%  ", style=colour)
+            line = Text(f"{theme.bar_pct(pct, cells)}  ", style=colour)
             line.append(detail, style=theme.MUTED)
             return (label, line, None)
 
@@ -1885,7 +1937,7 @@ class DetailScreen(Screen):
         cells = self.bar_cells(BARE_RESERVE)
         out = []
         for label, pct in (("cpu", _host_cpu_pct(row)), ("memory", _host_mem_pct(row))):
-            out.append((label, f"{theme.bar(pct, cells)} {pct:>3.0f}%", theme.gradient(pct)))
+            out.append((label, theme.bar_pct(pct, cells), theme.gradient(pct)))
         out.append(("vms", str(len(row.get("vm") or [])), None))
         return out
 
@@ -2093,7 +2145,7 @@ class DetailScreen(Screen):
             store_free = store.get("summary.freeSpace", 0) or 0
             used = ((store_capacity - store_free) / store_capacity * 100) if store_capacity else 0
             line = Text(f"{store.get('name', '?')[:width - 1]:<{width}}", style=theme.INK)
-            line.append(f"{theme.bar(used, cells)}{used:>4.0f}%  ", style=theme.gradient(used))
+            line.append(f"{theme.bar_pct(used, cells)}  ", style=theme.gradient(used))
             line.append(figures[store.get("name", "?")], style=theme.MUTED)
             members.append(("", line, None))
 
@@ -2665,7 +2717,7 @@ class DetailScreen(Screen):
         usage = [
             (
                 "cpu",
-                Text(f"{theme.bar(live.cpu_pct, cells)} {live.cpu_pct:>3.0f}%  ",
+                Text(f"{theme.bar_pct(live.cpu_pct, cells)}  ",
                      style=theme.gradient(live.cpu_pct))
                 + Text(f"{live.used_cpu_mhz / 1000:.1f} / {live.total_cpu_mhz / 1000:.0f} GHz",
                        style=theme.MUTED),
@@ -2673,7 +2725,7 @@ class DetailScreen(Screen):
             ),
             (
                 "mem consumed",
-                Text(f"{theme.bar(live.consumed_pct, cells)} {live.consumed_pct:>3.0f}%  ",
+                Text(f"{theme.bar_pct(live.consumed_pct, cells)}  ",
                      style=theme.gradient(live.consumed_pct))
                 + Text(f"{live.consumed_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
                        style=theme.MUTED),
@@ -2681,7 +2733,7 @@ class DetailScreen(Screen):
             ),
             (
                 "mem active",
-                Text(f"{theme.bar(live.active_pct, cells)} {live.active_pct:>3.0f}%  ",
+                Text(f"{theme.bar_pct(live.active_pct, cells)}  ",
                      style=theme.gradient(live.active_pct))
                 + Text(f"{live.active_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
                        style=theme.MUTED),
@@ -3022,7 +3074,7 @@ class DetailScreen(Screen):
                          f"{overall / 1024**3:.0f} / {ceiling / 1024**3:.0f} GB")
                 pct = overall / ceiling * 100
                 cells = self.bar_cells(BARE_RESERVE + len(shown) + 2)
-                line = Text(f"{theme.bar(pct, cells)}{pct:>4.0f}%  ",
+                line = Text(f"{theme.bar_pct(pct, cells)}  ",
                             style=theme.gradient(pct))
                 line.append(shown, style=theme.MUTED)
                 rows.append(("in use", line, None))

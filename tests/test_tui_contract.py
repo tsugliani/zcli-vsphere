@@ -4760,7 +4760,7 @@ def test_event_messages_wrap_rather_than_being_cut():
     informative ones: a login records the account, the source address and the API it came
     in in that order, and everything past the account was gone.
     """
-    from zcli_vsphere.tui.detail import EVENT_INDENT, event_lines
+    from zcli_vsphere.tui.detail import event_lines
 
     message = (
         "User administrator@vsphere.local@10.60.10.44 logged in as VMware vim-java "
@@ -4773,8 +4773,11 @@ def test_event_messages_wrap_rather_than_being_cut():
     joined = " ".join(line.strip() for line in lines)
     for word in ("logged", "52a1c0de-9f3b-4a7c-8e21-6d5f0b2c9a11", "vSphere", "API"):
         assert word in joined, f"{word!r} was lost"
-    # Continuations line up under the message rather than under the timestamp.
-    assert all(line.startswith(" " * EVENT_INDENT) for line in lines[1:])
+    # Continuations line up under the message rather than under the timestamp — measured
+    # off the first line rather than against a constant, because the user column is sized
+    # to the users present and no fixed number is right for every set of events.
+    indent = lines[0].index("User administrator")
+    assert all(line.startswith(" " * indent) and line[indent] != " " for line in lines[1:])
     assert all(len(line) <= 100 for line in lines), "wrapped past the width it was given"
 
 
@@ -4983,3 +4986,70 @@ def test_alarms_on_the_root_folder_are_collected():
         "the root folder's own alarms were not collected — a container view does not "
         "contain its container"
     )
+
+
+def _events_pane(keys=()):
+    """The events pane, open on the vCenter, after these keys."""
+    import asyncio
+
+    from textual.widgets import Static
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import EventScreen
+
+    async def run():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 20)) as pilot:
+            app.push_screen(EventScreen(app.session, vcenter_row(app.session)))
+            for _ in range(8):
+                await pilot.pause()
+            body = app.screen.query_one("#events-body")
+            before = body.scroll_offset.y
+            for key in keys:
+                await pilot.press(key)
+                for _ in range(3):
+                    await pilot.pause()
+            return {
+                "before": before,
+                "after": body.scroll_offset.y,
+                "max": body.max_scroll_y,
+                "text": app.screen.query_one("#events-list", Static).render().plain,
+                "title": app.screen.query_one("#events-title", Static).render().plain,
+                "focused": type(app.focused).__name__,
+            }
+
+    return asyncio.run(run())
+
+
+def test_page_keys_scroll_the_events_pane():
+    """Reported: PageUp and PageDown do nothing there.
+
+    The scroll container had `can_focus = False` — right for the settings pane, where the
+    arrows move a cursor, and wrong here, where there is no cursor and nothing else for
+    the page keys to reach. A pane most likely to run past a screenful was the one pane
+    that could not be paged.
+    """
+    state = _events_pane(["pagedown"])
+    assert state["max"] > 0, "the fixture has more events than fit, or this proves nothing"
+    assert state["after"] > state["before"], "PageDown did not scroll the events"
+
+
+def test_events_can_be_filtered():
+    """Forty events is where "the one about that VM" is worth finding without reading past
+    the others. `/` is filter everywhere else in this app."""
+    filtered = _events_pane(["slash", *"migrated"])
+
+    assert "DRS migrated" in filtered["text"]
+    assert "powered on" not in filtered["text"], "the filter kept something it should not"
+    # What was hidden, not only what is left: a filtered pane showing its own count reads
+    # as an object with very little history.
+    assert " of " in filtered["title"], f"no count in the title: {filtered['title']!r}"
+
+
+def test_the_events_filter_matches_the_user_too():
+    """Who did it is as good a question as what happened."""
+    assert "logged in" in _events_pane(["slash", *"administrator"])["text"]
+    system_only = _events_pane(["slash", *"system"])["text"]
+    assert "DRS migrated" in system_only and "logged in" not in system_only
