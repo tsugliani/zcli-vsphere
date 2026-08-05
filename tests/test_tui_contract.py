@@ -5141,3 +5141,47 @@ def test_an_unbound_key_is_logged_and_a_typed_character_is_not():
     for char in "hunter2":
         assert not any(f"key {char} " in line for line in seen), (
             f"a typed character ({char!r}) reached the log")
+
+
+def test_the_filter_marks_what_it_matched():
+    """Asked for: highlight the string in the events pane.
+
+    A filter that only removes rows leaves the operator to find the term again by eye in
+    what is left — which on a wrapped three-line message is most of the work the filter
+    was supposed to save.
+    """
+    from zcli_vsphere import theme
+    from zcli_vsphere.tui.detail import event_lines
+
+    items = [{"time": None, "user": "administrator@cloud.zpod.io", "type": "VmPoweredOnEvent",
+              "message": "zbox-01 on esxi11.cloud.zpod.io in zpod-dc01 is powered on"}]
+
+    def marked(query: str) -> list[str]:
+        text = event_lines(items, 100, query)
+        return [text.plain[span.start:span.end]
+                for span in text.spans if span.style == theme.MATCH]
+
+    assert marked("zbox") == ["zbox"]
+    # Every hit, not the first — including the one in the account column, because the
+    # filter matches on the account and a mark that appeared in only one of the two
+    # places it matched would be read as "it is not in the other one".
+    assert marked("cloud") == ["cloud", "cloud"]
+    assert marked("ZBOX") == ["zbox"], "the filter is case-insensitive; the mark must be too"
+    assert marked("") == [], "an empty filter marks nothing"
+    # A query is a string typed by a person, not a pattern.
+    assert marked("zbox-01 (") == []
+
+
+def test_the_mark_does_not_repaint_the_message():
+    """An error event is red, and that is the colour the operator is scanning for. The
+    mark reverses onto the accent rather than recolouring the text, so a matched error is
+    still visibly an error."""
+    from zcli_vsphere import theme
+    from zcli_vsphere.tui.detail import event_lines
+
+    items = [{"time": None, "user": "system", "type": "VmFailedToPowerOnEvent",
+              "message": "zbox-01 failed to power on: insufficient memory"}]
+    text = event_lines(items, 100, "memory")
+
+    assert any(theme.RED in str(span.style) for span in text.spans), (
+        "the error event stopped being red")

@@ -3223,6 +3223,23 @@ ISSUES = [
        "worse than the bug it solves.",
    tag="reported"),
 
+ dict(n=204, area="Events", title="A filter that hides rows still leaves you looking",
+   symptom="Asked for, once the filter worked: mark what it matched.",
+   cause="Not a fault — a filter half done. Removing the rows that do not match is the "
+         "cheap half; on a wrapped three-line message the term is still somewhere in what "
+         "is left, and finding it by eye is most of the work the filter was there to save.",
+   fix="The query is marked wherever it lands, in the message and in the account both, "
+       "since the filter matches on either and a mark in only one of two places reads as "
+       "\"it is not in the other one\". Marked after the block is built rather than at "
+       "every append site, so no renderer has to know about the filter.",
+   why="Reversed onto the accent rather than recoloured. The message column already "
+       "carries meaning in its colour — an error event is red — and a mark that repainted "
+       "the text would take that away at exactly the moment the operator is looking "
+       "hardest, which is a filter for the word that appears in the failure. Rich escapes "
+       "the query before matching, so a bracket typed into the box is a bracket rather "
+       "than an unbalanced pattern.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3396,7 +3413,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 535, "no network, no config, no vCenter", "the default run"),
+ ("unit", 537, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

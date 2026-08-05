@@ -29,6 +29,12 @@ TEAL = "#4FB39A"
 ROSE = "#D98CA6"
 
 # Data types that recur everywhere and benefit from being recognisable at a glance.
+# What a filter matched. Reversed rather than recoloured: the message column already
+# carries meaning in its colour — red is an error event — and a hit that repainted the
+# text would take that away exactly where the operator is looking hardest. Amber is the
+# accent for values you set, and a filter query is one.
+MATCH = f"{BAR} on {AMBER}"
+
 MAC = "#8FA3C4"  # hardware addresses: cool, quiet, clearly not a hostname
 
 # What a VM's space is made of. One colour per part, used wherever a part is named — the

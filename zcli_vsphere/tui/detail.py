@@ -707,7 +707,7 @@ def _event_matches(item: dict, query: str) -> bool:
     return query in haystack.lower()
 
 
-def event_lines(items: list[dict], width: int) -> Text:
+def event_lines(items: list[dict], width: int, query: str = "") -> Text:
     """The events, wrapped rather than cut.
 
     At module level so it can be checked without a running app, like every other renderer
@@ -715,6 +715,12 @@ def event_lines(items: list[dict], width: int) -> Text:
     relation to the pane it was drawn in — which cut exactly the vCenter events that are
     worth reading, since those are the long ones: a login records the account, the source
     address and the API it came in on, and all three were past the cut.
+
+    `query` marks what the filter matched. Marked after the block is built rather than
+    while it is: a match is found wherever it lands — in the message, in the account, in
+    both — without every append site having to know about it. A match broken across a wrap
+    is marked on the fragments that survive the break; textwrap breaks on whitespace, so
+    that only happens to a query containing a space.
     """
     out = Text()
     if not items:
@@ -748,6 +754,9 @@ def event_lines(items: list[dict], width: int) -> Text:
             # new event with no time and no user.
             out.append(" " * indent, style=theme.MUTED)
             out.append(f"{line}\n", style=style)
+
+    if query:
+        out.highlight_words([query], theme.MATCH, case_sensitive=False)
     return out
 
 
@@ -823,7 +832,7 @@ class EventScreen(ModalScreen[None]):
         # painted into it; the app size is the fallback for the first paint.
         body = self.query_one("#events-list", Static)
         width = body.size.width or int(self.app.size.width * 0.9)
-        body.update(event_lines(shown, width))
+        body.update(event_lines(shown, width, query))
 
         title = Text(f" {self.row.get('name', '?')} · events", style=f"bold {theme.INK}")
         if query:

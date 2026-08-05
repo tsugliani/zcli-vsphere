@@ -35,7 +35,8 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   type's icon is missing from it.
 - **The events pane filters.** `Ctrl+F` opens a box that matches the message, the account and the
   event type, with `n of m` in the title so a filtered pane is never mistaken for an object
-  with very little history.
+  with very little history. What matched is marked, wherever it lands — reversed onto the
+  accent rather than recoloured, so an error event that matched is still visibly red.
 - **Settings sections on `F10`**, and a new setting: which container types the explorer
   expands by default. Changes apply to the view behind the pane as you make them.
 

@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 202 problems the build actually hit — including one where my own safety guard
+      records the 203 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 535 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 537 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (202)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (203)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3485,6 +3485,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-204">
+        <header>
+          <span class="num">204</span>
+          <div>
+            <h3>A filter that hides rows still leaves you looking</h3>
+            <p class="area">Events &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked for, once the filter worked: mark what it matched.</dd>
+          <dt>Cause</dt><dd>Not a fault — a filter half done. Removing the rows that do not match is the cheap half; on a wrapped three-line message the term is still somewhere in what is left, and finding it by eye is most of the work the filter was there to save.</dd>
+          <dt>Fix</dt><dd>The query is marked wherever it lands, in the message and in the account both, since the filter matches on either and a mark in only one of two places reads as "it is not in the other one". Marked after the block is built rather than at every append site, so no renderer has to know about the filter.</dd>
+          <dt>Why this way</dt><dd class="why">Reversed onto the accent rather than recoloured. The message column already carries meaning in its colour — an error event is red — and a mark that repainted the text would take that away at exactly the moment the operator is looking hardest, which is a filter for the word that appears in the failure. Rich escapes the query before matching, so a bracket typed into the box is a bracket rather than an unbalanced pattern.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-200">
         <header>
           <span class="num">200</span>
@@ -3511,7 +3527,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">535</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">537</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>
