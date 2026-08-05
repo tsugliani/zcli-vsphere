@@ -236,12 +236,19 @@ class Alarm:
 
 
 
-def _alarm_name(state) -> tuple[str, str]:
-    """Alarm definitions are separate objects, so the name needs one lookup each.
+def _alarm_name(state, known: dict | None = None) -> tuple[str, str]:
+    """The definition's name and description.
 
-    Cheap in practice: a vCenter has tens of alarm definitions, not thousands, and only
-    triggered ones are ever resolved.
+    `known` is the batch resolved by `_resolve` — the normal path. Falling through to
+    `state.alarm.info` costs a round trip, which is what this did for every triggered
+    alarm on every page, every refresh, for a set of definitions that does not change
+    between them.
     """
+    if known is not None:
+        entry = known.get(getattr(state.alarm, "_moId", ""))
+        if entry is not None:
+            return entry
+
     try:
         info = state.alarm.info
         return info.name or "?", (info.description or "").strip()
@@ -249,18 +256,57 @@ def _alarm_name(state) -> tuple[str, str]:
         return "?", ""
 
 
+def _resolve(session, states) -> tuple[dict, dict]:
+    """Definition names and entity names for a batch of triggered alarms, in two calls.
+
+    Both were read one at a time off the managed objects — `state.alarm.info` and
+    `state.entity.name`, a round trip each — so a page with three alarms on it made five
+    calls to render three lines.
+
+    Definitions are cached for the session on top of that. An alarm definition is a
+    vCenter-wide object that a page does not change by looking at it, and the same handful
+    are resolved again by every page, every refresh and every rebuild of the Alarms view.
+    """
+    if session is None or not states:
+        return {}, {}
+
+    names: dict = getattr(session, "_alarm_defs", None) if hasattr(session, "_alarm_defs") else None
+    if names is None:
+        names = {}
+        with contextlib.suppress(Exception):
+            session._alarm_defs = names
+
+    wanted = [s.alarm for s in states
+              if s.alarm is not None and getattr(s.alarm, "_moId", "") not in names]
+    if wanted:
+        with contextlib.suppress(Exception):
+            for ref, row in session.collect_for(wanted, ("info.name", "info.description")).items():
+                names[ref] = (row.get("info.name") or "?",
+                              (row.get("info.description") or "").strip())
+
+    entities: dict = {}
+    targets = [s.entity for s in states if s.entity is not None]
+    if targets:
+        with contextlib.suppress(Exception):
+            entities = {ref: row.get("name", "?")
+                        for ref, row in session.collect_for(targets, ("name",)).items()}
+    return names, entities
+
+
 def alarms_for(session, entity) -> list[Alarm]:
     """Triggered alarms on one object."""
     states = getattr(entity, "triggeredAlarmState", None) or []
+    known, entity_names = _resolve(session, states)
     out = []
     for state in states:
-        name, description = _alarm_name(state)
+        name, description = _alarm_name(state, known)
         out.append(
             Alarm(
                 name=name,
                 description=description,
                 severity=SEVERITY.get(str(state.overallStatus), "unknown"),
-                entity=getattr(state.entity, "name", "?"),
+                entity=entity_names.get(getattr(state.entity, "_moId", ""))
+                or getattr(state.entity, "name", "?"),
                 entity_type=type(state.entity).__name__.replace("vim.", ""),
                 time=state.time,
                 acknowledged=bool(state.acknowledged),
@@ -331,6 +377,12 @@ def all_alarms(session) -> list[Alarm]:
                         "triggeredAlarmState": root_states,
                         "_is_root": True}]
 
+    # The whole Alarms view resolves its definitions in one call rather than one per
+    # alarm. This is the surface where it mattered most: a busy estate has dozens of
+    # triggered alarms, and it was a round trip each, every time the view rebuilt.
+    every_state = [state for row in rows for state in (row.get("triggeredAlarmState") or [])]
+    known, entity_names = _resolve(session, every_state)
+
     out: list[Alarm] = []
     seen: set[str] = set()
     for row in rows:
@@ -338,14 +390,15 @@ def all_alarms(session) -> list[Alarm]:
             if state.key in seen:
                 continue
             seen.add(state.key)
-            name, description = _alarm_name(state)
+            name, description = _alarm_name(state, known)
             out.append(
                 Alarm(
                     name=name,
                     description=description,
                     severity=SEVERITY.get(str(state.overallStatus), "unknown"),
                     entity=(row["name"] if row.get("_is_root")
-                            else getattr(state.entity, "name", row.get("name", "?"))),
+                            else entity_names.get(getattr(state.entity, "_moId", ""))
+                            or getattr(state.entity, "name", row.get("name", "?"))),
                     entity_type=type(state.entity).__name__.replace("vim.", ""),
                     time=state.time,
                     acknowledged=bool(state.acknowledged),

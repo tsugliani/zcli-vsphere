@@ -56,14 +56,32 @@ def members(session, vapp) -> list[Entity]:
     config = vapp.vAppConfig
     entries = list(config.entityConfig or []) if config else []
 
+    # Name and power state for every member, in one call. Read off the entities instead —
+    # `target.name`, then `target.runtime` — they cost a round trip each, so a vApp of ten
+    # VMs made fifteen and took most of a second to draw a list it already had the
+    # references for.
+    facts: dict[str, dict] = {}
+    targets = [entry.key for entry in entries if entry.key is not None]
+    if targets:
+        try:
+            facts = session.collect_for(targets, ("name", "runtime.powerState"))
+        except Exception:  # noqa: BLE001 - fall back to per-entity reads rather than nothing
+            facts = {}
+
     out: list[Entity] = []
     for entry in entries:
         target = entry.key
-        try:
-            name = target.name
-            state = getattr(target.runtime, "powerState", "") if hasattr(target, "runtime") else ""
-        except Exception:  # noqa: BLE001 - a stale entity must not break the listing
-            name, state = "?", ""
+        known = facts.get(getattr(target, "_moId", ""))
+        if known:
+            name = known.get("name", "?")
+            state = known.get("runtime.powerState", "") or ""
+        else:
+            try:
+                name = target.name
+                state = (getattr(target.runtime, "powerState", "")
+                         if hasattr(target, "runtime") else "")
+            except Exception:  # noqa: BLE001 - a stale entity must not break the listing
+                name, state = "?", ""
         out.append(
             Entity(
                 name=name,

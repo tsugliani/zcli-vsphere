@@ -307,10 +307,49 @@ class Session:
         finally:
             view.Destroy()
 
-    def cached(self, tag: str, builder) -> list[dict]:  # noqa: D205
+    def prefetch(self, obj, props: tuple[str, ...] = ()):
+        """A managed object that reads each property once, seeded in a single call.
+
+        pyVmomi has no property cache. `vm.config` is a round trip, and the *next*
+        `vm.config` is another one — which is how one VM page came to fetch
+        `VirtualMachine.config` eight separate times for a single render, at ~40 ms each,
+        serially, while the pane was blank.
+
+        Two effects, and the first is the one that matters. Every repeated read of the
+        same property collapses to one, with no call site changing: the renderers still
+        write `vm.config.hardware.device` and mean it. Then `props` seeds the cache from
+        one batched `collect_for`, so even the first reads cost a single round trip
+        between them.
+
+        Deliberately per-build and discarded after: this app does not refresh behind the
+        reader's back, and a page built from one consistent read of the object is more
+        honest than one assembled from thirty reads taken seconds apart.
+        """
+        seed: dict = {}
+        if obj is not None and props:
+            try:
+                fetched = self.collect_for([obj], props)
+                row = fetched.get(moid(obj), {})
+                for prop in props:
+                    # Only whole top-level properties can seed the cache: `config` seeds
+                    # it, `config.hardware.device` does not, because the attribute the
+                    # renderer reads is `config`. Paths are still worth requesting — they
+                    # tell the collector to send less than the whole object.
+                    if prop in row:
+                        seed[prop] = row[prop]
+            except Exception as exc:  # noqa: BLE001 - a page must not fail on an optimisation
+                log.debug(f"prefetch on {type(obj).__name__} fell back to lazy reads: {exc}")
+        return Cached(obj, seed) if obj is not None else None
+
+    def cached(self, tag: str, builder=None) -> list[dict]:  # noqa: D205
         """Per-session cache. Nothing is refreshed behind the user's back: a table that
         silently reorders while being read is worse than a stale one."""
         if tag not in self._rows:
+            if builder is None:
+                # A caller that will not wait: the detail page's first paint asks for what
+                # is already in hand and takes nothing as an answer rather than going to
+                # the vCenter on the UI thread.
+                return []
             self._rows[tag] = builder()
         return self._rows[tag]
 
@@ -441,6 +480,34 @@ def connect(env: Environment) -> Session:
     about = content.about
     log.info(f"session {about.fullName} api {about.apiVersion} build {about.build}")
     return Session(env=env, si=si, content=content)
+
+
+class Cached:
+    """A managed object wrapper that fetches each property at most once.
+
+    Only the read path. Methods pass straight through and are never cached — an operation
+    is not a property, and a cached `PowerOn` would be a genuinely alarming object.
+    """
+
+    __slots__ = ("_obj", "_seen")
+
+    def __init__(self, obj, seed: dict | None = None):
+        object.__setattr__(self, "_obj", obj)
+        object.__setattr__(self, "_seen", dict(seed or {}))
+
+    def __getattr__(self, name: str):
+        if name.startswith("_"):
+            return getattr(object.__getattribute__(self, "_obj"), name)
+        seen = object.__getattribute__(self, "_seen")
+        if name in seen:
+            return seen[name]
+        value = getattr(object.__getattribute__(self, "_obj"), name)
+        if not callable(value):
+            seen[name] = value
+        return value
+
+    def __repr__(self) -> str:
+        return f"Cached({object.__getattribute__(self, '_obj')!r})"
 
 
 def _disconnect(si) -> None:

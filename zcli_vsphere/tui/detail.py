@@ -197,11 +197,29 @@ def _spaced(name: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", " ", name)
 
 
-def _pnic_line(nic) -> Text:
+def _widths(items, *getters, gap: int = 2) -> list[int]:
+    """Column widths measured across the rows, each with a guaranteed gap after it.
+
+    A hardcoded width is a guess about somebody else's naming, and it is wrong the moment
+    a real estate is pointed at it: a driver called `nvmxnet3_ens` in a twelve-cell column
+    and a portgroup called `mgmt-domain-cl01-vds01-pg-vsan` in an eighteen-cell one both
+    ran straight into the next column with no space at all — `nvmxnet3_ensuplink for …`,
+    which reads as one word that exists nowhere.
+
+    Measured, the column fits whatever is in it, and the gap is what guarantees the space
+    rather than the estimate having slack in it.
+    """
+    return [max((len(str(get(item))) for item in items), default=0) + gap
+            for get in getters]
+
+
+def _pnic_line(nic, widths: list[int]) -> Text:
+    mac_w, speed_w, driver_w = widths
     out = Text()
-    out.append(f"{nic.mac:<19}", style=theme.MAC)
-    out.append(f"{nic.speed:<7}", style=theme.state_colour("up" if nic.speed_mb else "down"))
-    out.append(f"{nic.driver:<12}", style=theme.MUTED)
+    out.append(f"{nic.mac:<{mac_w}}", style=theme.MAC)
+    out.append(f"{nic.speed:<{speed_w}}",
+               style=theme.state_colour("up" if nic.speed_mb else "down"))
+    out.append(f"{nic.driver:<{driver_w}}", style=theme.MUTED)
     if nic.uplink_for:
         out.append(f"uplink for {nic.uplink_for}", style=theme.INK)
     else:
@@ -209,11 +227,12 @@ def _pnic_line(nic) -> Text:
     return out
 
 
-def _vmk_line(vmk) -> Text:
+def _vmk_line(vmk, widths: list[int]) -> Text:
+    address_w, portgroup_w, mtu_w = widths
     out = Text()
-    out.append(f"{vmk.address:<16}", style=theme.IP)
-    out.append(f"{vmk.portgroup:<18}", style=theme.INK)
-    out.append(f"mtu {vmk.mtu:<6}", style=theme.MUTED)
+    out.append(f"{vmk.address:<{address_w}}", style=theme.IP)
+    out.append(f"{vmk.portgroup:<{portgroup_w}}", style=theme.INK)
+    out.append(f"mtu {vmk.mtu:<{mtu_w}}", style=theme.MUTED)
     for index, service in enumerate(vmk.services):
         if index:
             out.append(" ", style=theme.MUTED)
@@ -224,16 +243,16 @@ def _vmk_line(vmk) -> Text:
     return out
 
 
-def _hba_line(hba) -> Text:
+def _hba_line(hba, widths: list[int]) -> Text:
     out = Text()
-    out.append(f"{hba.model:<42}", style=theme.INK)
+    out.append(f"{hba.model:<{widths[0]}}", style=theme.INK)
     out.append(hba.status, style=theme.state_colour(hba.status))
     return out
 
 
-def _lun_line(lun) -> Text:
+def _lun_line(lun, widths: list[int]) -> Text:
     out = Text()
-    out.append(f"{lun.gb:>7.0f} GB  ", style=theme.INK)
+    out.append(f"{lun.gb:>{widths[0]}.0f} GB  ", style=theme.INK)
     kind = "SSD" if lun.ssd else "HDD" if lun.ssd is False else "—"
     out.append(f"{kind:<5}", style=theme.CYAN if lun.ssd else theme.MUTED)
     # No truncation: these names are the thing you paste into a support ticket, and the
@@ -1066,6 +1085,9 @@ class DetailScreen(Screen):
         # ...and their per-host disk groups, on `b`.
         self._groups_expanded = False
         self._disk_cache: dict[str, list] = {}
+        self._live = None
+        self._fast = False
+        self._width_for_build: int | None = None
         self._storage_cache = None
 
     def compose(self) -> ComposeResult:
@@ -1140,9 +1162,18 @@ class DetailScreen(Screen):
         worked out. Deriving it by subtracting a hardcoded pane width duplicates the
         stylesheet in Python and was one cell wrong at every size.
 
+        Measured once per render and held for both passes. The first paint puts content
+        into a scroll container that had none, which makes a scrollbar appear and takes a
+        column away from what the second paint would otherwise measure — so every bar on
+        the page changed width the moment the rest of it arrived. Sizing both passes from
+        one measurement is what makes the second paint an append rather than a reflow.
+
         The arithmetic remains as a fallback for the window before the first layout, when
         the widget genuinely has no size.
         """
+        pinned = getattr(self, "_width_for_build", None)
+        if pinned:
+            return pinned
         try:
             measured = self.query_one("#info", Static).size.width
         except Exception:  # noqa: BLE001 - before mount there is nothing to ask
@@ -1202,14 +1233,35 @@ class DetailScreen(Screen):
         """
         self._built_for_width = self.app.size.width
         self.query_one("#actionlist", Static).update(self._actions())
-        # Textual's own animated indicator, rather than a static glyph pretending to spin.
-        self.query_one("#info", Static).loading = True
+        # Before anything is painted into the pane, so both passes size against the same
+        # number rather than against whether the first one caused a scrollbar.
+        self._width_for_build = None
+        self._width_for_build = self.content_width()
+
+        # Paint what needs no round trip, now, on this thread. It is the difference
+        # between a page that is readable while the rest arrives and a spinner over an
+        # empty pane — and on a page whose remaining blocks are slow for reasons outside
+        # this app (a vCenter under load, a host that will not answer), it is the
+        # difference between a degraded page and no page.
+        info = self.query_one("#info", Static)
+        fast = self._fast_sections()
+        if fast.plain.strip():
+            fast.append("\n   reading the rest from the vCenter…\n", style=theme.MUTED)
+            info.loading = False
+            info.update(fast)
+        else:
+            # Nothing to show yet — a type whose whole page needs the wire. The spinner is
+            # still better than a blank pane.
+            info.loading = True
         self._build()
 
     @work(thread=True, exclusive=True, group="detail")
     @guarded
     def _build(self) -> None:
         telemetry.reset()  # this open, not the session's history
+        # A new cache per build, so `r` genuinely re-reads rather than redrawing what was
+        # already on screen.
+        self._live = None
         try:
             with telemetry.span(f"page.{self.row['tag']}"):
                 sections = self._sections()
@@ -1238,7 +1290,11 @@ class DetailScreen(Screen):
 
     def _alarm_block(self):
         """Triggered alarms on this object, worst first."""
-        obj = self.row.get("obj")
+        if getattr(self, "_fast", False):
+            # The vCenter's alarms are found by scanning the estate rather than by asking
+            # an object, so withholding the object does not keep this off the wire.
+            return []
+        obj = self.live()
         if obj is None and self.row.get("tag") != "vc":
             return []
         try:
@@ -1305,6 +1361,82 @@ class DetailScreen(Screen):
                 else:
                     out.append(f"{value}\n", style=style or theme.INK)
         return out
+
+    # What each page reads off its managed object, as whole top-level properties. Asked
+    # for in one batched call before the page is built, rather than one at a time as each
+    # renderer reaches for one. A property missing here is not a fault — it is fetched
+    # lazily as it always was, once — so the list is an optimisation and never a contract.
+    PREFETCH = {
+        "vm": ("config", "guest", "summary", "runtime", "layoutEx", "snapshot"),
+        "tpl": ("config", "guest", "summary", "runtime", "layoutEx", "snapshot"),
+        "h": ("config", "summary", "runtime", "hardware"),
+        "va": ("vAppConfig", "summary"),
+        "cl": ("configurationEx", "summary"),
+        "ds": ("summary", "info"),
+    }
+
+    def _slow_blocked(self) -> bool:
+        """True during the first paint, for any block that has to read something.
+
+        The rule is stricter than "does not need this page's managed object", because a
+        block can read the whole inventory without touching it — the maintenance
+        pre-flight walks the cluster and every VM on the host, a datastore page lists the
+        hosts that mount it, the vCenter page counts everything. All free against a warm
+        cache and all a round trip against a cold one, which is precisely the case the
+        first paint exists for: the first page of a session, or the first after a refresh.
+        """
+        return getattr(self, "_fast", False)
+
+    def _fast_sections(self) -> Text:
+        """Everything the page can draw without asking the vCenter anything.
+
+        Not a second renderer — the same one, run with the managed object withheld. Every
+        builder already has that path, because a row can legitimately arrive without a
+        live object (fixture data, a stale cache entry, an account that cannot see it),
+        and it renders the properties the list query already collected. So the fast pass
+        is free to write and cannot drift from the real page: it *is* the real page, minus
+        the parts that need a round trip.
+
+        The blocks it produces are a prefix of the full ones in the same order, so the
+        second pass appends rather than reflows. Nothing the reader has already started
+        reading moves under them.
+        """
+        self._fast = True
+        try:
+            with inventory.cache_only():
+                return self._sections()
+        except Exception as exc:  # noqa: BLE001 - the worker is still coming; never block on this
+            log.debug(f"fast pass for {self.row['tag']} produced nothing: {exc}")
+            return Text()
+        finally:
+            self._fast = False
+
+    def live(self):
+        """The page's managed object, reading each property at most once.
+
+        Built for the duration of one page build and thrown away with it. Renderers still
+        write `vm.config.hardware.device` and mean it; what changes is that the second
+        renderer to write it does not pay for it again. A VM page fetched
+        `VirtualMachine.config` eight separate times before this existed.
+        """
+        # getattr, not attribute access: a renderer is sometimes exercised against a
+        # stand-in that never ran __init__, and a cache is the last thing that should
+        # decide whether a block can be rendered at all.
+        # The fast pass withholds the object on purpose: every builder's no-object path
+        # is the content that needs no round trip, which is exactly what the first paint
+        # should contain.
+        if getattr(self, "_fast", False):
+            return None
+        if getattr(self, "_live", None) is None:
+            obj = self.row.get("obj")
+            if obj is None:
+                return None
+            session = getattr(self.app, "session", None)
+            if session is None:
+                return obj  # no session to prefetch through; the object still reads
+            with telemetry.span("page.prefetch"):
+                self._live = session.prefetch(obj, self.PREFETCH.get(self.row["tag"], ()))
+        return self._live
 
     def _blocks(self) -> list[tuple[str, list[tuple[str, str, str | None]]]]:
         """Per-type detail. Falls back to the descriptor's own columns for simple types."""
@@ -1384,7 +1516,7 @@ class DetailScreen(Screen):
         row = self.row
         # A row without a live managed object (fixture data, or a stale cache entry) still
         # has every collected property, so show those rather than failing outright.
-        vm = row.get("obj")
+        vm = self.live()
         glyph, style = theme.power_glyph(row.get("runtime.powerState", ""))
         tools = row.get("guest.toolsRunningStatus", "")
 
@@ -1868,14 +2000,23 @@ class DetailScreen(Screen):
 
         # The deep configuration is one extra call for one host — cheap here, and far too
         # expensive to put in the host *list*, which must stay a single batched call.
-        if row.get("obj") is None:
+        host = self.live()
+        if host is None:
             return blocks
 
         try:
             with telemetry.span("block.host.configuration"):
-                detail = hostinfo.gather(self.app.session, row["obj"])
+                detail = hostinfo.gather(self.app.session, host)
         except Exception as exc:  # noqa: BLE001 - a partial view beats an empty screen
             return [*blocks, ("CONFIGURATION", [("error", str(exc), theme.RED)])]
+
+        # Measured once per block rather than per row: every row in a column has to agree
+        # about its width or they do not line up at all.
+        pnic_w = _widths(detail.pnics, lambda n: n.mac, lambda n: n.speed, lambda n: n.driver)
+        vmk_w = _widths(detail.vmknics, lambda v: v.address, lambda v: v.portgroup,
+                        lambda v: v.mtu)
+        hba_w = _widths(detail.hbas, lambda h: h.model)
+        lun_w = _widths(detail.luns, lambda lun: f"{lun.gb:.0f}", gap=0)
 
         blocks.append(
             (
@@ -1888,25 +2029,25 @@ class DetailScreen(Screen):
         blocks.append(
             (
                 "PHYSICAL NICS",
-                [(nic.device, _pnic_line(nic), None) for nic in detail.pnics],
+                [(nic.device, _pnic_line(nic, pnic_w), None) for nic in detail.pnics],
             )
         )
         blocks.append(
             (
                 "VMKERNEL PORTS",
-                [(vmk.device, _vmk_line(vmk), None) for vmk in detail.vmknics],
+                [(vmk.device, _vmk_line(vmk, vmk_w), None) for vmk in detail.vmknics],
             )
         )
         blocks.append(
             (
                 "STORAGE ADAPTERS",
-                [(hba.device, _hba_line(hba), None) for hba in detail.hbas],
+                [(hba.device, _hba_line(hba, hba_w), None) for hba in detail.hbas],
             )
         )
         blocks.append(
             (
                 "STORAGE DEVICES",
-                [(lun.name, _lun_line(lun), None) for lun in detail.luns],
+                [(lun.name, _lun_line(lun, lun_w), None) for lun in detail.luns],
             )
         )
         return blocks
@@ -1914,10 +2055,16 @@ class DetailScreen(Screen):
     def _evacuation_rows(self, row):
         """What entering maintenance mode would involve, before you ask for it.
 
+        Slow-pass only. It reads the cluster, its peers and every VM on this host — it
+        does not happen to need *this* host's managed object, which is why withholding
+        that was not enough to keep it off the first paint.
+
         vCenter tells you a VM cannot be migrated at the moment it fails to migrate it,
         with the host half evacuated and DRS retrying. The reasons that account for almost
         all of it are knowable in advance.
         """
+        if self._slow_blocked():
+            return []
         try:
             with telemetry.span("block.host.evacuation"):
                 plan = hostinfo.evacuation(self.app.session, row)
@@ -2723,7 +2870,7 @@ class DetailScreen(Screen):
             ("evc", getattr(summary, "currentEVCModeKey", None) or theme.DASH, None),
         ]
 
-        if row.get("obj") is None:
+        if self.live() is None:
             return [("CAPACITY", capacity)]
 
         try:
@@ -2940,7 +3087,7 @@ class DetailScreen(Screen):
 
     def _drs_rows(self):
         """DRS configuration as vCenter stores it, decoded."""
-        obj = self.row.get("obj")
+        obj = self.live()
         config = getattr(obj, "configurationEx", None)
         drs = getattr(config, "drsConfig", None)
         if drs is None:
@@ -2997,8 +3144,12 @@ class DetailScreen(Screen):
         return rows
 
     def _ha_rows(self):
-        """HA configuration, including the admission-control policy in words."""
-        obj = self.row.get("obj")
+        """HA configuration, including the admission-control policy in words.
+
+        Reads the same `configurationEx` the DRS block does, and through the same cache:
+        two blocks asking one cluster for one property cost one round trip, not two.
+        """
+        obj = self.live()
         config = getattr(obj, "configurationEx", None)
         das = getattr(config, "dasConfig", None)
         if das is None:

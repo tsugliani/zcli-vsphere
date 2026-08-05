@@ -75,6 +75,18 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   the CLI records its invocation and its exit code; every vSphere task logs through the one
   function they all wait in.
 
+- **Detail pages paint before they ask the vCenter anything.** State, hardware, capacity and
+  utilisation come from properties the list query already collected, so they appear at once
+  and the rest of the page fills in behind them. The first paint touches nothing — no round
+  trip, and no cold cache built on the interface thread.
+- **Every detail page reads each property once.** pyVmomi has none of its own cache, so a page
+  whose blocks each reached for `config` paid for each one: a VM page fetched
+  `VirtualMachine.config` eight separate times for a single render. VM 24 round trips to 10,
+  template 27 to 15, vApp 17 to 3, cluster 10 to 6, datacenter 5 to 2.
+- **Fixed-width columns on the host page are measured.** A driver named `nvmxnet3_ens` and a
+  portgroup named `mgmt-domain-cl01-vds01-pg-vsan` both overran their guessed widths and ran
+  into the next column with no space at all.
+
 ### Fixed
 
 - **A host page opens in a third of a second rather than five and a half.** Its network

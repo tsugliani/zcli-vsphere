@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 204 problems the build actually hit — including one where my own safety guard
+      records the 206 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 538 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 541 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (204)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (206)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3517,6 +3517,38 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-206">
+        <header>
+          <span class="num">206</span>
+          <div>
+            <h3>pyVmomi has no property cache, so the pages built one</h3>
+            <p class="area">Performance &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>With the host page fixed, the same instrumentation was pointed at every other page. A VM page fetched <code>VirtualMachine.config</code> <em>eight separate times</em> for one render; a vApp read <code>runtime</code> once per child VM and <code>name</code> once per child again; every page with alarms on it resolved each alarm definition and each entity name one at a time.</dd>
+          <dt>Cause</dt><dd>The same root as the host page, in four more places. A property read is a round trip and the next read of the same property is another one, so any page whose blocks each reach for <code>config</code> pays per block.</dd>
+          <dt>Fix</dt><dd><code>Session.prefetch</code> returns the managed object wrapped in a cache that reads each property once, seeded from a single batched call with the properties that page is about to want. No renderer changed: they still write <code>vm.config.hardware.device</code> and mean it — what changed is that the second one to write it does not pay again. vApp members and alarm definitions are batched outright, and definitions are cached for the session, since they are vCenter-wide objects that a page does not change by looking at one.</dd>
+          <dt>Why this way</dt><dd class="why">Per build and discarded with it, so <code>r</code> genuinely re-reads. The wrapper caches properties and never methods — a cached <code>PowerOn</code> would be a genuinely alarming object. Across the pages: VM 24 calls to 10, template 27 to 15, vApp 17 to 3, vCenter 10 to 7, cluster 10 to 6, datacenter 5 to 2.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-207">
+        <header>
+          <span class="num">207</span>
+          <div>
+            <h3>The page paints before it asks anything</h3>
+            <p class="area">Performance &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Even at a third of a second, a page that is blank until it is complete is hostage to its slowest block — and the blocks that are slow are the ones outside this tool's control: a vCenter under load, a host that will not answer.</dd>
+          <dt>Cause</dt><dd>One pass. Everything was built on a worker and painted at the end, so the properties the list query had <em>already collected</em> — state, hardware, utilisation, capacity — waited behind a round trip that had nothing to do with them.</dd>
+          <dt>Fix</dt><dd>Two passes. The first runs on the UI thread and draws what needs no round trip; the worker then replaces it with the complete page. No second renderer was written: the first pass is the same one, run with the managed object withheld — every builder already has that path, because a row can legitimately arrive without a live object, so the fast pass cannot drift from the real page. It <em>is</em> the real page, minus what needs the wire.</dd>
+          <dt>Why this way</dt><dd class="why">Two things had to be true and neither was, at first. The blocks it draws must be a prefix of the full page in the same order, or the second paint reflows what the reader has started reading — and the bars did exactly that, because painting into an empty scroll container makes a scrollbar appear and takes a column away from what the second pass measures; both passes now size from one measurement taken before either. And the first pass must touch nothing, which withholding the object does not achieve: the maintenance pre-flight reads the cluster and every VM on the host without needing the host object at all. <code>rows_for</code> now has a thread-local cache-only mode the first paint runs inside — it answers from a warm cache and returns nothing rather than building a cold one. The test that guards this passed with the guard removed twice before it was written honestly: the fixture answers most types from a table without reaching its collector, so counting collector calls proved nothing. It counts cache <em>builds</em> now.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-200">
         <header>
           <span class="num">200</span>
@@ -3543,7 +3575,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">538</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">541</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

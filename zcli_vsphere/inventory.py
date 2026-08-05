@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import fnmatch
 import re
+import threading
 import time
+from contextlib import contextmanager
 
 from pyVmomi import vim
 
@@ -41,6 +43,29 @@ def is_path(ref: str) -> bool:
 
 def is_glob(ref: str) -> bool:
     return any(ch in ref for ch in "*?[")
+
+
+_cache_only = threading.local()
+
+
+@contextmanager
+def cache_only():
+    """Inside this block, `rows_for` answers from cache and never builds one.
+
+    For the detail page's first paint, which runs on the UI thread. Reading a warm cache
+    there is free and worth doing; building a cold one is a round trip taken where a round
+    trip freezes the interface, and the first page of a session is exactly when the cache
+    is cold.
+
+    Thread-local on purpose. The worker filling the same page is inside no such block, so
+    it builds whatever it needs — the restriction belongs to the thread that must not
+    wait, not to the operation.
+    """
+    _cache_only.on = True
+    try:
+        yield
+    finally:
+        _cache_only.on = False
 
 
 def rows_for(session, tag: str) -> list[dict]:
@@ -104,6 +129,9 @@ def rows_for(session, tag: str) -> list[dict]:
             log.debug(f"{tag}: {len(rows)} rows ready in {time.monotonic() - started:.2f}s")
         return rows
 
+    if getattr(_cache_only, "on", False):
+        # Whatever is already built, and no more.
+        return session.cached(tag)
     return session.cached(tag, build)
 
 

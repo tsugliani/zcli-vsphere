@@ -3273,6 +3273,57 @@ ISSUES = [
        "times for one render, and a vApp reads <code>runtime</code> once per child VM.",
    tag="reported"),
 
+ dict(n=206, area="Performance", title="pyVmomi has no property cache, so the pages built one",
+   symptom="With the host page fixed, the same instrumentation was pointed at every other "
+           "page. A VM page fetched <code>VirtualMachine.config</code> <em>eight separate "
+           "times</em> for one render; a vApp read <code>runtime</code> once per child VM "
+           "and <code>name</code> once per child again; every page with alarms on it "
+           "resolved each alarm definition and each entity name one at a time.",
+   cause="The same root as the host page, in four more places. A property read is a round "
+         "trip and the next read of the same property is another one, so any page whose "
+         "blocks each reach for <code>config</code> pays per block.",
+   fix="<code>Session.prefetch</code> returns the managed object wrapped in a cache that "
+       "reads each property once, seeded from a single batched call with the properties "
+       "that page is about to want. No renderer changed: they still write "
+       "<code>vm.config.hardware.device</code> and mean it — what changed is that the "
+       "second one to write it does not pay again. vApp members and alarm definitions are "
+       "batched outright, and definitions are cached for the session, since they are "
+       "vCenter-wide objects that a page does not change by looking at one.",
+   why="Per build and discarded with it, so <code>r</code> genuinely re-reads. The wrapper "
+       "caches properties and never methods — a cached <code>PowerOn</code> would be a "
+       "genuinely alarming object. Across the pages: VM 24 calls to 10, template 27 to "
+       "15, vApp 17 to 3, vCenter 10 to 7, cluster 10 to 6, datacenter 5 to 2.",
+   tag="reported"),
+
+ dict(n=207, area="Performance", title="The page paints before it asks anything",
+   symptom="Even at a third of a second, a page that is blank until it is complete is "
+           "hostage to its slowest block — and the blocks that are slow are the ones "
+           "outside this tool's control: a vCenter under load, a host that will not answer.",
+   cause="One pass. Everything was built on a worker and painted at the end, so the "
+         "properties the list query had <em>already collected</em> — state, hardware, "
+         "utilisation, capacity — waited behind a round trip that had nothing to do with "
+         "them.",
+   fix="Two passes. The first runs on the UI thread and draws what needs no round trip; "
+       "the worker then replaces it with the complete page. No second renderer was "
+       "written: the first pass is the same one, run with the managed object withheld — "
+       "every builder already has that path, because a row can legitimately arrive "
+       "without a live object, so the fast pass cannot drift from the real page. It "
+       "<em>is</em> the real page, minus what needs the wire.",
+   why="Two things had to be true and neither was, at first. The blocks it draws must be "
+       "a prefix of the full page in the same order, or the second paint reflows what the "
+       "reader has started reading — and the bars did exactly that, because painting into "
+       "an empty scroll container makes a scrollbar appear and takes a column away from "
+       "what the second pass measures; both passes now size from one measurement taken "
+       "before either. And the first pass must touch nothing, which withholding the "
+       "object does not achieve: the maintenance pre-flight reads the cluster and every "
+       "VM on the host without needing the host object at all. <code>rows_for</code> now "
+       "has a thread-local cache-only mode the first paint runs inside — it answers from "
+       "a warm cache and returns nothing rather than building a cold one. The test that "
+       "guards this passed with the guard removed twice before it was written honestly: "
+       "the fixture answers most types from a table without reaching its collector, so "
+       "counting collector calls proved nothing. It counts cache <em>builds</em> now.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3446,7 +3497,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 538, "no network, no config, no vCenter", "the default run"),
+ ("unit", 541, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -5185,3 +5185,148 @@ def test_the_mark_does_not_repaint_the_message():
 
     assert any(theme.RED in str(span.style) for span in text.spans), (
         "the error event stopped being red")
+
+
+def test_host_table_columns_keep_their_gap_whatever_the_names_are():
+    """Reported from a real host: `nvmxnet3_ensuplink for mgmt-domain-cl01-vds01`.
+
+    Every column on these tables was a hardcoded width — a guess about somebody else's
+    naming, and wrong the moment a real estate is pointed at it. A driver of twelve
+    characters in a twelve-cell column and a portgroup of thirty in an eighteen-cell one
+    both ran straight into the next column, producing one word that exists nowhere.
+
+    The check is mechanical and applies to every row: no rendered line may contain a
+    value's last character immediately followed by the next column's first.
+    """
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere.tui.detail import _pnic_line, _vmk_line, _widths
+
+    pnics = [N(mac="00:50:56:91:af:a8", speed="10 Gb", speed_mb=10000,
+               driver="nvmxnet3_ens", uplink_for="mgmt-domain-cl01-vds01"),
+             N(mac="00:50:56:91:fa:7c", speed="10 Gb", speed_mb=10000,
+               driver="nvmxnet3", uplink_for="")]
+    widths = _widths(pnics, lambda n: n.mac, lambda n: n.speed, lambda n: n.driver)
+    for nic in pnics:
+        line = _pnic_line(nic, widths).plain
+        assert f"{nic.driver}uplink" not in line and f"{nic.driver}unused" not in line, line
+        assert f"{nic.speed}{nic.driver}" not in line, line
+
+    vmks = [N(address="172.16.20.11", portgroup="mgmt-domain-cl01-vds01-pg-vsan",
+              mtu=8000, services=["vsan"], dhcp=False),
+            N(address="10.60.14.11", portgroup="mgmt-domain-cl01-vds01-pg-esx-mgmt",
+              mtu=1500, services=["management"], dhcp=False)]
+    widths = _widths(vmks, lambda v: v.address, lambda v: v.portgroup, lambda v: v.mtu)
+    for vmk in vmks:
+        line = _vmk_line(vmk, widths).plain
+        assert f"{vmk.portgroup}mtu" not in line, line
+        assert f"{vmk.address}{vmk.portgroup[:4]}" not in line, line
+        # And the gap is a gap, not a single cell that the next long name will eat.
+        assert f"  mtu {vmk.mtu}" in line, line
+
+
+def test_a_detail_page_paints_before_it_has_asked_the_vcenter_anything():
+    """The page should be readable while the slow half arrives, not after.
+
+    Two properties, and the second is the one that makes this safe: the fast pass must
+    contain something, and its blocks must be a *prefix* of the full page in the same
+    order — otherwise the second paint reflows what the reader has already started
+    reading, which is worse than the spinner it replaced.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def passes(tag: str):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 40)) as pilot:
+            row = rows_for(app.session, tag)[0]
+            screen = DetailScreen(row)
+            app.push_screen(screen)
+            for _ in range(4):
+                await pilot.pause()
+            fast = screen._fast_sections()
+            for _ in range(40):
+                await pilot.pause()
+            full = screen._sections()
+            return fast.plain, full.plain
+
+    def headings(text: str) -> list[str]:
+        return [line.strip() for line in text.split("\n")
+                if line.startswith(" ") and line.strip() and line.strip().isupper()]
+
+    for tag in ("h", "vm", "cl"):
+        fast, full = asyncio.run(passes(tag))
+        assert fast.strip(), f"the {tag} page has nothing to show before it asks"
+        early, late = headings(fast), headings(full)
+        assert early, f"no sections in the fast pass for {tag}"
+        assert late[:len(early)] == early, (
+            f"the {tag} page reorders when the rest arrives: {early} then {late}")
+        # That the second pass *adds* sections is not asserted here: the demo fixture's
+        # managed objects are shallow, so both passes produce the same degraded page and
+        # the assertion would pass by accident. It is measured against a real vCenter
+        # instead, where a host page gains five sections. What this test protects is the
+        # property that cannot be measured there and would be silent if it broke: the
+        # order the reader sees.
+
+
+def test_the_first_paint_of_a_detail_page_touches_no_wire():
+    """The fast pass runs on the UI thread. If it can reach the vCenter, it can hang there.
+
+    This is the property the split depends on and the one most easily lost: a block that
+    needs no *managed object* can still read the whole inventory — the maintenance
+    pre-flight walks the cluster, its peers and every VM on the host — so withholding the
+    object is necessary and not sufficient. Counted rather than reviewed, because the next
+    block added to a page will not come with a reviewer who remembers this.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    calls: list[str] = []
+
+    class _Counted(DemoSession):
+        # Counted at `cached`, not at `collect`. The fixture answers most types from a
+        # table without ever reaching its collector, so counting collector calls made this
+        # test pass with the guards removed — twice. What costs a round trip on a real
+        # session is *building* a cache that is not built, and that is a builder being
+        # passed, whatever the session does with it afterwards.
+        def cached(self, tag, builder=None):
+            if builder is not None:
+                calls.append(f"build:{tag}")
+            return super().cached(tag, builder)
+
+        def collect_for(self, *a, **kw):
+            calls.append("collect_for")
+            return super().collect_for(*a, **kw)
+
+        def prefetch(self, *a, **kw):
+            calls.append("prefetch")
+            return super().prefetch(*a, **kw)
+
+    async def fast_pass(tag: str) -> list[str]:
+        app = ZcliApp(_Counted())
+        async with app.run_test(size=(110, 40)) as pilot:
+            row = rows_for(app.session, tag)[0]
+            screen = DetailScreen(row)
+            app.push_screen(screen)
+            for _ in range(6):
+                await pilot.pause()
+            # Cold caches. Warm ones make this test pass for the wrong reason: a block
+            # that reads the whole inventory costs nothing once the explorer has already
+            # filled it, and the fault being guarded against is exactly the case where it
+            # has not — the first page opened, or one opened straight after a refresh.
+            app.session.invalidate()
+            calls.clear()
+            screen._fast_sections()
+            return list(calls)
+
+    for tag in ("h", "vm", "cl", "ds", "vc", "va"):
+        made = asyncio.run(fast_pass(tag))
+        assert not made, f"the {tag} page's first paint went to the vCenter: {made}"

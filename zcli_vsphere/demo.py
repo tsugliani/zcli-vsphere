@@ -737,6 +737,17 @@ class DemoSession:
     # reads this rather than discovering it by having CreatePropertyCollector explode.
     supports_updates: bool = False
 
+    def prefetch(self, obj, props: tuple[str, ...] = ()):
+        """The same read-once wrapper the real session hands back.
+
+        A fixture with no wire has nothing to save, and it returns the wrapper anyway: the
+        snapshots then exercise the object every page actually renders from, rather than a
+        second shape that only the tests ever see.
+        """
+        from .vsphere import Cached
+
+        return Cached(obj) if obj is not None else None
+
     def cached(self, tag: str, builder=None) -> list[dict]:
         """Rows for a type, or whatever a caller builds under a key this fixture has none for.
 

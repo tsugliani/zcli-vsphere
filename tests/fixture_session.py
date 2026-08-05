@@ -78,6 +78,12 @@ class FixtureSession:
             return []
         return self._built.setdefault(tag, builder())
 
+    def prefetch(self, obj, _props=()):
+        """The read-once wrapper, as the real session returns. No wire here to save."""
+        from zcli_vsphere.vsphere import Cached
+
+        return Cached(obj) if obj is not None else None
+
     def collect(self, _vim_type=None, props=(), *_args, **_kw) -> list[dict]:
         raise NotImplementedError(f"the fixture has no collector for {props}")
 
