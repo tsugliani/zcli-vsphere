@@ -3552,6 +3552,38 @@ ISSUES = [
        "privilege by name.",
    tag="reported"),
 
+ dict(n=216, area="Shortcuts", title="Two keys advertised on every screen that nothing had bound",
+   symptom="Reported: Advanced Search shows <code>y</code> and <code>Y</code> to yank, "
+           "and they do not work — its filter box is always focused, so pressing either "
+           "just types a letter into it.",
+   cause="The identifier line hardcoded <code>y yank path  Y yank moref</code> into its "
+         "own render, so it appeared on the explorer, every list view and Advanced Search "
+         "alike. Nothing had bound either key since <code>Ctrl+Y</code> replaced them with "
+         "a pane listing everything copyable — the four <code>action_yank_*</code> methods "
+         "behind them were dead code reachable from nothing. Worse than stale: "
+         "<code>y</code> <em>does</em> mean something in this app. It is <em>yes</em> on "
+         "a confirmation.",
+   fix="The line shows the moref and the path and no keys at all; the footer of every "
+       "screen that shows it already names <code>^Y identifiers</code>, and a hint in two "
+       "places is a hint that goes stale in one of them. The dead actions are gone, the "
+       "help overlay's row for them is gone, and the log viewer's lone <code>y</code> — "
+       "the last bare letter that copied anything — is <code>Ctrl+Y</code> like "
+       "everywhere else.",
+   why="The sweep found two more. The explorer's footer had promised <code>g related</code> "
+       "since it had a footer, with nothing bound: it is bound now, to the same rule the "
+       "detail page uses rather than a second implementation. And "
+       "<code>docs/shortcuts.md</code> still listed <code>Ctrl+L</code> as a global key "
+       "for a log pane that was replaced by <code>F12</code>.<br><br>"
+       "The test that exists to catch exactly this had been passing throughout, and the "
+       "reason is the interesting part. It visited two screens, read one widget class, "
+       "and — fatally — treated every letter in the object-action table as bound on every "
+       "screen. <code>g</code> is an object action, so the explorer's promise looked "
+       "kept. It walks eleven surfaces now, resolves keys against the app, the screen and "
+       "the widgets actually on it (<code>Enter</code> on the explorer is bound by the "
+       "tree, not the screen), and counts the action letters only inside the actions "
+       "pane. Reverting either fix now fails it.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3725,7 +3757,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 566, "no network, no config, no vCenter", "the default run"),
+ ("unit", 567, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -18,7 +18,7 @@ key acquires a second meaning.
 | Kind | Examples | Rule |
 |---|---|---|
 | Navigation | `↑↓` `→` `←` `Enter` `Space` `Tab` `Ctrl+F` | identical on every screen |
-| Global | `Ctrl+K` `Ctrl+E` `Ctrl+T` `Ctrl+L` `?` `F10` `F12` | work from anywhere |
+| Global | `Ctrl+K` `Ctrl+E` `Ctrl+T` `?` `F10` `F12` | work from anywhere |
 | Catalog CRUD | `a` `e` `d` | only where a screen manages a catalog |
 | Operations | `x` | one key, opens a pane listing everything |
 
@@ -44,10 +44,10 @@ keystrokes instead of one, and none of them reachable by reflex.
 | `v` | events — what vCenter recorded about this object |
 | `h` | ssh to this host, or to a running VM's address |
 | `r` | refresh |
-| `Ctrl+Y` | identifiers panel — paths, morefs, UUIDs, addresses, MACs |
+| `Ctrl+Y` | copy — paths, morefs, UUIDs, addresses, MACs, release notes. The only copy key |
 | `Ctrl+K` | search everything |
 | `Ctrl+E` / `Ctrl+T` | environments / templates |
-| `Ctrl+L` | log pane |
+| `F12` | log viewer |
 | `?` | help |
 | `F10` | settings |
 | `Esc` / `q` | back — clears the filter first if there is one |
@@ -152,6 +152,14 @@ key do two things; the list view's escape handler is `action_leave` for that rea
 - `test_no_operation_can_be_run_by_a_single_letter` — object actions stay behind `x`.
 - `test_footers_do_not_advertise_keys_that_do_nothing` — a footer cannot promise a key that
   nothing binds. It has now caught this four times.
+- `test_footers_do_not_advertise_keys_that_do_nothing` — every reachable screen, every key
+  in its footer, resolved against the app's bindings, the screen's, and the widgets actually
+  on it. It passed for a long time while wrong: it visited two screens and treated every
+  object-action letter as bound everywhere, which is how the explorer advertised `g` that
+  nothing bound.
+- `test_the_identifier_line_offers_no_keys_of_its_own` — a key hint hardcoded into a widget's
+  render is one no footer test will ever see. That line offered `y` and `Y` on every screen
+  in the app long after `Ctrl+Y` replaced them.
 - Every pane footer and the help overlay are written from the same key names as the
   bindings.
 

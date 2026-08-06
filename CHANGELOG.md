@@ -52,6 +52,13 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Changed
 
+- **`Ctrl+Y` is the only way to copy anything.** The identifier line advertised `y` and `Y`
+  on every screen and nothing had bound them since the copy pane replaced them — on Advanced
+  Search, whose filter is always focused, pressing either simply typed a letter. The line
+  shows the moref and path now; the footer already named `^Y identifiers`. The log viewer's
+  `y` moved to `Ctrl+Y` too, so no bare letter copies anything anywhere.
+- **`g` works on the explorer**, which had advertised it since it had a footer — through the
+  same related-objects rule the detail page uses.
 - **A refused operation reads as a sentence.** vSphere faults were printed with `str()`,
   which dumps the wire structure — `stop TSM-SSH failed: (vim.fault.NoPermission) {` and ten
   more lines in a one-line bar. They now use the message vCenter wrote, and a permission

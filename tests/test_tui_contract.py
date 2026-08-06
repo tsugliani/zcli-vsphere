@@ -565,42 +565,114 @@ def test_footers_do_not_advertise_keys_that_do_nothing():
 
     This is the third time a footer promised a key nothing bound — the tree's arrow keys,
     then both managers — so the rule is a test rather than a habit.
+
+    It used to visit two screens and check one widget class, which is how it went on
+    passing while the explorer advertised `g` that nothing bound and the identifier line
+    offered `y` and `Y` on every screen in the app, years after Ctrl+Y replaced them. It
+    walks every reachable screen now, and the app's own bindings are read from the app
+    rather than kept as a list here — a list of "keys that work anywhere" is one more
+    thing to go stale.
     """
     import asyncio
 
     from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui import actions as action_table
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.widgets import KeyHints
 
-    # Footer labels for keys the app owns, which every screen inherits.
-    app_level = {"^K", "^E", "^T", "^L", "?", "1", "2", "3", "4", "5", "6", "8", "9",
-                 "tab", "^A"}
-    spelled = {"esc/q": "escape", "esc": "escape", "^Y": "ctrl+y", "^A": "ctrl+a",
-               "esc/q/←": "escape"}
+    spelled = {"esc/q": "escape", "esc": "escape", "esc/q/←": "escape", "^Y": "ctrl+y",
+               "^A": "ctrl+a", "^K": "ctrl+k", "^E": "ctrl+e", "^T": "ctrl+t",
+               "^S": "ctrl+s", "^F": "ctrl+f", "^O": "ctrl+o", "F9": "f9", "F10": "f10",
+               "F12": "f12", "?": "question_mark", "⏎": "enter", "→←": "right",
+               "↑↓": "up", "PgUp/PgDn": "pagedown", "+ -": "plus", "/": "slash",
+               # Keys handled by the focused widget rather than by a binding: a table
+               # moves its own cursor, an input takes its own text.
+               "type": None, "click a heading to sort": None, "click": None}
+    # Multi-key hints: every key in them must work.
+    grouped = {"H V S N": ("H", "V", "S", "N"), "y  Y": ("y", "Y"),
+               "tab": ("tab",), "space": ("space",)}
+
+    def bound_keys(screen, app) -> set[str]:
+        """Every key this screen can actually receive.
+
+        Three sources, because a key reaches the operator through any of them: the app,
+        the screen, and the widgets currently on it — `Enter` on the explorer is bound by
+        the tree, not by the screen around it, and a footer that names it is telling the
+        truth.
+        """
+        sources = [type(app), *type(screen).__mro__]
+        sources += [t for widget in screen.query("*") for t in type(widget).__mro__]
+        keys = set()
+        for source in sources:
+            for binding in getattr(source, "BINDINGS", []) or []:
+                key = getattr(binding, "key", binding if isinstance(binding, str) else "")
+                keys.update(k.strip() for k in str(key).split(","))
+        # The actions pane binds its letters from the action table rather than as
+        # Bindings — but only *inside* that pane. Adding them everywhere made this test
+        # blind to the fault it exists for: `g` is an object action, so the explorer's
+        # footer promising `g related` looked bound while nothing on that screen bound it.
+        if type(screen).__name__ == "ActionScreen":
+            keys.update(action.key
+                        for group in action_table.ACTIONS.values() for action in group)
+        return keys
 
     async def check() -> list[str]:
         missing: list[str] = []
         app = ZcliApp(DemoSession())
-        async with app.run_test(size=(100, 30)) as pilot:
-            await pilot.pause()
-            for key in ("ctrl+t", "ctrl+e"):
-                await pilot.press(key)
+        async with app.run_test(size=(110, 34)) as pilot:
+            for _ in range(12):
                 await pilot.pause()
+
+            # Every surface with a footer, reached the way an operator reaches it.
+            journeys = [
+                [],                        # the explorer
+                ["2"], ["3"], ["4"], ["5"], ["6"],   # the view bar
+                ["ctrl+t"], ["ctrl+e"], ["f10"], ["f12"],
+                ["enter"],                 # a detail page
+            ]
+            for keys in journeys:
+                app.pop_screen() if len(app.screen_stack) > 2 else None
+                for key in keys:
+                    await pilot.press(key)
+                for _ in range(10):
+                    await pilot.pause()
                 screen = app.screen
-                bound = {k.strip()
-                         for binding in type(screen).BINDINGS
-                         for k in binding.key.split(",")}
+                bound = bound_keys(screen, app)
                 for hints in screen.query(KeyHints):
                     for advertised, _label in hints._hints:
-                        if advertised in app_level:
-                            continue
-                        name = spelled.get(advertised, advertised)
-                        if name not in bound and advertised not in bound:
-                            missing.append(f"{type(screen).__name__}: {advertised}")
+                        for part in grouped.get(advertised, (advertised,)):
+                            name = spelled.get(part, part)
+                            if name is None:
+                                continue
+                            if name not in bound and part not in bound:
+                                missing.append(
+                                    f"{type(screen).__name__} (via {keys or 'start'}): "
+                                    f"{advertised}")
         return missing
 
     missing = asyncio.run(check())
-    assert not missing, f"footers advertise keys nothing binds: {missing}"
+    assert not missing, f"footers advertise keys nothing binds: {sorted(set(missing))}"
+
+
+def test_the_identifier_line_offers_no_keys_of_its_own():
+    """It ended with `y yank path  Y yank moref` on every screen that shows it.
+
+    Nothing had bound either since Ctrl+Y replaced them with a pane listing everything
+    copyable — and on Advanced Search, whose filter box is always focused, pressing either
+    just typed a letter into it. The footer of every one of those screens already names
+    `^Y identifiers`; a hint that appears twice is a hint that goes stale in one of the
+    two places.
+    """
+    from zcli_vsphere.tui.widgets import IdLine
+
+    line = IdLine()
+    line.set_object("vm-101", "/dc/vm/zbox-01")
+    rendered = line.render().plain
+
+    assert "vm-101" in rendered and "/dc/vm/zbox-01" in rendered
+    for gone in ("yank", "y ", "Y "):
+        assert gone not in rendered.replace("/dc/vm/zbox-01", ""), (
+            f"{gone!r} is still advertised on the identifier line: {rendered!r}")
 
 
 def test_the_help_overlay_only_names_keys_that_exist():

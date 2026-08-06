@@ -64,16 +64,17 @@ class IdLine(Static):
     def render(self) -> Text:
         if not self._moref and not self._path:
             return Text("")
+        # The moref and the path, and no keys. This line used to end with
+        # `y yank path  Y yank moref` — two keys nothing had bound since Ctrl+Y replaced
+        # them with a pane listing everything copyable. On Advanced Search, whose filter
+        # is always focused, pressing either simply typed a letter into it.
+        #
+        # The footer of every screen that shows this line names `^Y identifiers`, which is
+        # where a key hint belongs; saying it twice on one screen is noise, and saying it
+        # twice is how one of the two goes stale.
         line = Text(" ")
         line.append(f"{self._moref:<15}", style=theme.CYAN)
         line.append(self._path, style=theme.MUTED)
-        hint = "y yank path  Y yank moref"
-        pad = max(1, self.size.width - line.cell_len - len(hint) - 1)
-        line.append(" " * pad)
-        for token in hint.split("  "):
-            key, _, rest = token.partition(" ")
-            line.append(key, style=theme.AMBER)
-            line.append(f" {rest}  ", style=theme.MUTED)
         return line
 
 

@@ -341,6 +341,32 @@ class ListScreen(Screen):
             return
         self.app.push_screen(CopyScreen(row.get("name", "?"), items))
 
+    def action_related(self) -> None:
+        """What surrounds the object under the cursor — the detail page's `g`, here.
+
+        Through the same `related` rule the detail page uses, not a second implementation:
+        two answers to "what is related to this" is exactly the drift the keymap exists to
+        prevent, and the relations are a property of the object rather than of the screen
+        that asked.
+        """
+        from .. import related as related_rule
+        from .detail import ChildPicker, DetailScreen
+
+        row = self._current()
+        if not row:
+            return
+        try:
+            groups = related_rule.related(self.app.session, row)
+        except Exception:  # noqa: BLE001 - navigation must never break the tree
+            groups = []
+        if not groups:
+            self.notify("nothing related to open from here", severity="warning")
+            return
+        self.app.push_screen(
+            ChildPicker(row.get("name", "?"), groups),
+            lambda chosen: self.app.push_screen(DetailScreen(chosen)) if chosen else None,
+        )
+
     def action_actions(self) -> None:
         """Open the object with its actions already showing.
 
@@ -389,6 +415,10 @@ class ExplorerScreen(Screen):
         Binding("N", "lens('networks')", "networks", show=False),
         Binding("ctrl+y", "identifiers", "identifiers", show=False),
         Binding("x", "actions", "actions", show=False),
+        # The footer has promised this since the explorer had one, and nothing bound it:
+        # `g` typed into the tree did nothing at all. It is the same action the detail
+        # page runs on the same key, on whatever the cursor is sitting on.
+        Binding("g", "related", "related objects", show=False),
     ]
 
     view_name = "explorer"
@@ -418,6 +448,7 @@ class ExplorerScreen(Screen):
                 ("x", "actions"),
                 ("g", "related"),
                 ("H V S N", "lens"),
+                ("^Y", "identifiers"),
                 ("tab", "next view"),
                 ("^K", "search"),
                 ("?", "help"),
@@ -765,6 +796,32 @@ class ExplorerScreen(Screen):
             self.notify("nothing to copy on this object", severity="warning")
             return
         self.app.push_screen(CopyScreen(row.get("name", "?"), items))
+
+    def action_related(self) -> None:
+        """What surrounds the object under the cursor — the detail page's `g`, here.
+
+        Through the same `related` rule the detail page uses, not a second implementation:
+        two answers to "what is related to this" is exactly the drift the keymap exists to
+        prevent, and the relations are a property of the object rather than of the screen
+        that asked.
+        """
+        from .. import related as related_rule
+        from .detail import ChildPicker, DetailScreen
+
+        row = self._current()
+        if not row:
+            return
+        try:
+            groups = related_rule.related(self.app.session, row)
+        except Exception:  # noqa: BLE001 - navigation must never break the tree
+            groups = []
+        if not groups:
+            self.notify("nothing related to open from here", severity="warning")
+            return
+        self.app.push_screen(
+            ChildPicker(row.get("name", "?"), groups),
+            lambda chosen: self.app.push_screen(DetailScreen(chosen)) if chosen else None,
+        )
 
     def action_actions(self) -> None:
         """Open the object with its actions already showing.

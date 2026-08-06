@@ -78,7 +78,9 @@ class LogScreen(ModalScreen[None]):
         Binding("plus,equals_sign", "more", "more detail", show=False),
         Binding("minus", "less", "less detail", show=False),
         Binding("r", "refresh", "refresh", show=False),
-        Binding("y", "yank_path", "copy path", show=False),
+        # Ctrl+Y is copy everywhere else, and a bare letter is a key this app does
+        # not spend on an operation.
+        Binding("ctrl+y", "yank_path", "copy path", show=False),
     ]
 
     def compose(self) -> ComposeResult:
@@ -87,7 +89,7 @@ class LogScreen(ModalScreen[None]):
             with VerticalScroll(id="logs-body", classes="pane-body"):
                 yield Static(id="logs-text")
             yield Static(
-                pane_hints(("+ -", "level"), ("r", "refresh"), ("y", "copy path"),
+                pane_hints(("+ -", "level"), ("r", "refresh"), ("^Y", "copy path"),
                            ("esc", "close")),
                 id="logs-hint", classes="pane-hints",
             )

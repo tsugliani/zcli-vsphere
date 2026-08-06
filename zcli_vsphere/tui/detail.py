@@ -1099,14 +1099,6 @@ class ConsoleScreen(ModalScreen[None]):
             [("web console url", self.urls["html5"]), ("vmrc url", self.urls["vmrc"])],
         ))
 
-    def action_yank_html(self) -> None:
-        self.app.copy_to_clipboard(self.urls["html5"])
-        self.notify("web console URL copied")
-
-    def action_yank_vmrc(self) -> None:
-        self.app.copy_to_clipboard(self.urls["vmrc"])
-        self.notify("vmrc URL copied")
-
     def action_open_browser(self) -> None:
         import os
         import webbrowser
@@ -1138,7 +1130,7 @@ class DetailScreen(Screen):
         # views of what surrounds an object rather than operations on it.
         Binding("v", "events", "events", show=False),
         Binding("h", "shell", "ssh", show=False),
-        Binding("g", "open_child", "related objects", show=False),
+        Binding("g", "related", "related objects", show=False),
         Binding("ctrl+y", "copy_menu", "identifiers", show=False),
         # Shift, like `F` for force-sync and `D` for deploy: a related-but-distinct action
         # on a key of its own. `u` is already vApp suspend, and one key cannot mean two
@@ -3664,8 +3656,13 @@ class DetailScreen(Screen):
     def action_leave(self) -> None:
         self.app.pop_screen()
 
-    def action_open_child(self) -> None:
-        """Open one of the objects listed on this page.
+    def action_related(self) -> None:
+        """Open one of the objects related to this one.
+
+        Named for the idea rather than for the picker: the explorer runs the same thing on
+        the same key, and two names for one meaning is what the keymap test reads as two
+        meanings — correctly, because a key that means "open a child" on one screen and
+        "go to something related" on another is two keys wearing one letter.
 
         A detail pane is a rendered block of text, not a widget tree, so its rows cannot be
         selected. Rather than rebuild every page as a table, the objects it lists are
@@ -3806,11 +3803,3 @@ class DetailScreen(Screen):
         for pnic in detail.pnics:
             items.append((f"{pnic.device} mac", pnic.mac))
         return items
-
-    def action_yank_path(self) -> None:
-        self.app.copy_to_clipboard(self.row["path"])
-        self.notify(f"copied {self.row['path']}")
-
-    def action_yank_moref(self) -> None:
-        self.app.copy_to_clipboard(self.row["moref"])
-        self.notify(f"copied {self.row['moref']}")
