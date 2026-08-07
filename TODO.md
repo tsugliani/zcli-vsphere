@@ -20,41 +20,148 @@ row carries the session it came from (`row["_session"]`). Picking a VM under one
 a host under another is the one gesture this app can make that the client makes awkwardly,
 and it is the natural payoff for the multi-environment work that is already done.
 
-### What it involves
+**What makes it hard is not the call.** It is one `RelocateVM_Task`. Everything below is
+about the twenty-odd things that have to be true between two estates before that call can
+succeed — and about saying which of them is false, in advance, instead of letting vCenter
+fail the migration halfway.
 
-- `RelocateVM_Task` with a `VirtualMachineRelocateSpec.service` — a
-  `ServiceLocator` carrying the destination's URL, instance UUID, and credentials or a
-  session token. The existing `ops.relocate` handles the same-vCenter case and is the
-  right place to grow from; the spec gains `service`, and everything else — host, pool,
-  datastore, folder — is resolved against the *destination* session rather than the VM's own.
-- Per-disk and per-NIC placement: a cross-vCenter move needs `RelocateSpec.disk` entries
-  and a `deviceChange` mapping every NIC onto a network that exists on the far side. Names
-  will not match between estates; this needs the same explicit mapping the OVA importer
-  already asks for, and should reuse its picker rather than grow a second one.
-- Compatibility is `QueryVMotionCompatibilityEx` / `CheckRelocate_Task`. Ask before
-  offering, not after failing — the same rule the maintenance-mode pre-flight follows.
+---
 
-### Open questions
+### 1. Parameters the call itself needs
 
-- **Credentials for the far side.** A `ServiceLocator` wants a username and password or a
-  token for the destination vCenter. Both environments are already registered here, so the
-  material is in hand — but it is currently only ever used to open a session, never handed
-  to another vCenter. That is a real change in what this tool does with a stored secret and
-  should be decided deliberately, not fallen into. A token from
-  `SessionManager.AcquireCloneTicket` on the destination may avoid sending the password at
-  all; worth checking what the API actually accepts.
-- **Where it lives.** An action on the VM (`x`) is the obvious home, but every other action
-  in that pane acts within one vCenter. This one needs a destination picker spanning
-  environments — closer to the deploy wizard than to a one-key action.
-- **Enhanced linked mode vs. detached.** Two vCenters in the same SSO domain behave
-  differently from two that are not; the second case is the one this tool is most likely to
-  meet (a lab and a provider), and is the harder one.
-- **Failure midway.** A cross-vCenter move that fails after the copy has started leaves
-  state on both sides. What this tool says about that matters more than the happy path.
+`vm.RelocateVM_Task(spec, priority)` where `spec` is a `vim.vm.RelocateSpec`. Every field
+below is optional in the schema; what makes the move *cross-vCenter* is `service` being set.
+Field names verified against the pyVmomi in this repo, not from memory.
 
-### Not in scope
+| Field | Holds | Notes |
+|---|---|---|
+| `service` | `vim.ServiceLocator` | The destination vCenter. Presence of this field is what turns a local relocate into a cross-vCenter one. |
+| `service.instanceUuid` | destination `about.instanceUuid` | Identifies the target vCenter. Readable today from the second session. |
+| `service.url` | `https://host:443/sdk` | From the registered environment. |
+| `service.credential` | `ServiceLocator.NamePassword(username, password)` | **The open question — see §4.** |
+| `service.sslThumbprint` | SHA-1 of the destination certificate | Or `sslCertificate` with the PEM. Obtainable without a session. |
+| `folder` | destination `vim.Folder` | Resolved in the *destination* session. Required when crossing vCenters — the VM needs somewhere to be registered. |
+| `pool` | destination `vim.ResourcePool` | |
+| `host` | destination `vim.HostSystem` | Optional if DRS places it, but naming one avoids surprises. |
+| `datastore` | destination `vim.Datastore` | Default for anything `disk[]` does not name. |
+| `disk[]` | `RelocateSpec.DiskLocator(diskId, datastore, diskBackingInfo, profile)` | Per-disk placement. Needed whenever the VM's disks should not all land on one datastore. |
+| `deviceChange[]` | `VirtualDeviceConfigSpec` per NIC | Re-backs every NIC onto a destination network. **Not optional in practice** — see §3. |
+| `profile[]` | storage policy | Destination policies, not source ones. |
+| `cryptoSpec` | encryption | Only for encrypted VMs; needs a key provider the destination trusts. |
+| `diskMoveType` | move vs. clone semantics | Leave unset for a plain move unless there is a reason. |
 
-- Bulk migration. One VM, chosen deliberately, is the whole point; a loop over forty of them
-  is a different tool with different confirmations.
+Every managed object in that table is a reference **in the destination vCenter**. The
+existing `ops.relocate` resolves them in the VM's own session, which is exactly the thing
+that has to change.
+
+---
+
+### 2. Prerequisites to validate — and how
+
+The point of writing these down is that each is checkable before offering the migration.
+The maintenance-mode pre-flight already sets the precedent: work out what will fail while
+there is still time to say so.
+
+#### Identity and trust
+
+| Check | How | Fails when |
+|---|---|---|
+| Both vCenters ≥ 7.0 U1c | `content.about.apiVersion` | Older pairs need a shared SSO domain and the classic path. |
+| Destination ≥ source version | `about.apiVersion` both sides | Newer → older is not supported. |
+| Same or different SSO domain | `content.setting` STS URL | Same domain (Enhanced Linked Mode) can skip credentials; different domains must supply them. |
+| Destination certificate | TLS handshake, SHA-1 digest | Needed for `sslThumbprint`. Cheap, no session required. |
+| Privileges on both sides | `AuthorizationManager.HasPrivilegeOnEntity` | Source needs `Resource.HotMigrate`; destination needs `Resource.AssignVMToPool`, `Datastore.AllocateSpace`, `Network.Assign`, `VirtualMachine.Inventory.Create`. Worth checking explicitly — this app has already been bitten by a limited account failing an operation only at the moment it ran it. |
+
+#### Network — the one that actually stops people
+
+| Check | How | Fails when |
+|---|---|---|
+| A vMotion-enabled vmknic on both sides | `host.config.virtualNicManagerInfo.netConfig` where `nicType == "vmotion"` | Already collected by `hostinfo.gather`. |
+| Those vmknics can reach each other | Their addresses and masks; ultimately `vmkping` | Two private ranges on different sites with no tunnel. |
+| MTU agreement end to end | `vnic.spec.mtu` on both sides | 9000 one side, 1500 the other: jumbo frames dropped mid-transfer. |
+| Ports open | documented, not checkable from here | vMotion TCP 8000 host↔host, NFC 902, 443 between vCenters. |
+| Latency ≤ 150 ms RTT | documented; measurable if it matters | Long-distance vMotion; Enterprise Plus. |
+
+#### Compute
+
+| Check | How | Fails when |
+|---|---|---|
+| CPU compatibility | `summary.hardware.cpuModel` both sides, cluster `configurationEx.evcMode`, per-VM EVC on `config.cpuFeatureMask` | Different CPU generations with no EVC baseline covering both. |
+| VM hardware version supported | `config.version` vs destination host `config.product` | A vmx-21 VM cannot land on a 7.0 host. |
+| Destination capacity | cluster/host `summary.quickStats` | Admission control refuses. |
+| No passthrough | device list: vGPU, DirectPath I/O, SR-IOV | These block vMotion entirely. |
+| Not FT-protected, not MSCS/shared-bus | `config.hardware.device` bus sharing, FT state | Not migratable. |
+
+#### Storage
+
+| Check | How | Fails when |
+|---|---|---|
+| Free space at the destination | `summary.freeSpace` vs `summary.storage.committed` + `uncommitted` | Obvious and still worth saying before the copy starts. |
+| No physical-mode RDM, no multi-writer disk | `VirtualDisk.backing` type, `sharing` | Cannot be relocated to another datastore. |
+| Nothing attached that only exists on the source | CD-ROM backing, content-library ISO | The same "connected CD-ROM pins this VM" the maintenance pre-flight already reports — reuse it. |
+| Snapshots | `vm.snapshot` | Supported, but worth stating what will happen to the tree rather than discovering it. |
+| Encryption / vTPM | `config.keyId`, vTPM device | The destination needs the same key provider. This is a hard stop, not a warning. |
+
+#### Networks the VM is on
+
+Every NIC needs a destination network chosen explicitly. Names will not match between
+estates — that is the normal case, not the exception — and the tool already has the picker
+for exactly this shape of problem in the OVA importer. Reuse it rather than growing a second.
+
+---
+
+### 3. What this means for the two registered environments
+
+Measured, read-only, on the environments configured here — as an example of what the
+pre-flight would report, and because it turned out to answer the question.
+
+| | `lab-a` | `cloud` | |
+|---|---|---|---|
+| vCenter | 8.0.3 build 24674346 | 8.0.3 build 25413364 | ok |
+| SSO domain | `vsphere.local` | `cloud.zpod.io` | different → credentials required |
+| instanceUuid | `af9de5b3-…` | `2c8f1b07-…` | both readable |
+| certificate | SHA-1 obtainable | SHA-1 obtainable | ok |
+| ESXi | 8.0.3 build 24859861 | 8.0.3 build 24414501 | ok |
+| CPU | Xeon Gold 6242R | Xeon Gold 6242R | identical — no EVC needed |
+| EVC baseline | none | none | fine here; nothing protects it if the hardware ever diverges |
+| vMotion vmknic | `vmk1` 172.20.244.x, **MTU 9000** | `vmk0` 10.60.60.x, **MTU 1500** | **blocked** |
+| portgroups | 38 across 4 switches | 2 on one switch | mapping required |
+| datastores | 12 (NFS, VMFS, vSAN) | 1 (NFS) | capacity check required |
+
+**Verdict for this pair: it would not work today**, and not for any reason a UI could
+paper over. The two vMotion networks are unroutable private ranges at different sites, and
+the MTUs disagree. Everything else — versions, CPUs, certificates, identity — passes.
+
+That is a good argument for building the pre-flight *first* and the migration second: the
+check is useful on its own, and on this pair it is the entire answer.
+
+---
+
+### 4. Open questions
+
+- **Credentials for the far side.** `ServiceLocator.NamePassword` wants the destination
+  vCenter's username and password. Both environments are registered here, so the material is
+  in hand — but this tool has never handed a stored secret to anything except the vCenter it
+  belongs to, and doing so would mean the source vCenter receives the destination's
+  password. Worth checking whether `SessionManager.AcquireCloneTicket` on the destination is
+  accepted in `ServiceLocator.credential` instead; a one-shot ticket would avoid it entirely.
+  **This is a decision about what the tool does with a secret, not an implementation detail.**
+- **Where it lives.** An action behind `x` is the obvious home, but every other action there
+  acts within one vCenter. This one needs a destination picker spanning environments, which
+  makes it closer to the deploy wizard than to a one-key action.
+- **Enhanced linked mode vs. detached.** The two registered environments are detached, which
+  is both the harder case and the likely one — a lab and a provider. Build for that.
+- **Failure midway.** A move that fails after the copy has started leaves state on both
+  sides. What the tool says then matters more than the happy path.
+- **Licensing.** Cross-vCenter vMotion is an Enterprise Plus feature. Whether that is
+  checkable through the API before attempting, or only discoverable by being refused, is
+  unknown.
+
+### 5. Not in scope
+
+- Bulk migration. One VM, chosen deliberately, is the point; a loop over forty is a
+  different tool with different confirmations.
 - Anything that changes the VM as it moves — resizing, renaming, re-platforming. A move
   moves.
+- Cold migration of powered-off VMs as a separate feature. It is the same call with fewer
+  prerequisites, and falls out for free.
