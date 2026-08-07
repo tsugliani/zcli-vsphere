@@ -714,21 +714,37 @@ def register(vm_app: typer.Typer) -> None:
                     hint=f'--network "{nic.network}=NAME"')
             plan.networks[nic.network] = available[want]
 
-        findings = xvmotion.check(session, plan)
-        for finding in findings:
-            mark = "error" if finding.severity == "error" else "warning"
-            state.echo(f"  {mark:<8}{finding.kind}: {finding.message}")
+        with render.working(f"asking {dst_env.name} whether this will work",
+                            quiet=state.as_json or state.quiet):
+                findings = xvmotion.check(session, plan)
+
+        out = render.console()
         errors = [f for f in findings if f.severity == "error"]
+        if state.as_json:
+            render.print_json({"vm": row["name"], "to": dst_env.name,
+                               "findings": [f.__dict__ for f in findings]})
+        else:
+            for finding in findings:
+                colour = theme.RED if finding.severity == "error" else theme.ORANGE
+                line = Text(f"  {finding.severity:<9}", style=colour)
+                line.append(f"{finding.kind}  ", style=theme.INK)
+                line.append(finding.message, style=theme.MUTED)
+                out.print(line)
+            if not findings:
+                out.print(Text(f"  {theme.OK} nothing raised against this plan",
+                               style=theme.GREEN))
         if check_only:
-            state.echo(f"  {len(errors)} error(s), {len(findings) - len(errors)} warning(s)")
             return
         if errors:
             raise UsageError(f"{row['name']} cannot be migrated as planned",
                              detail=f"{len(errors)} error(s) from the destination",
                              hint="fix what is named above, or re-run with --check")
 
-        ops.task(xvmotion.migrate(plan))
-        state.echo(f"  {row['name']} is now on {dst_env.name}")
+        with render.working(f"migrating {row['name']} → {dst_env.name}",
+                            quiet=state.as_json or state.quiet):
+            ops.task(xvmotion.migrate(plan))
+        render.console().print(
+            Text(f"  {theme.OK} {row['name']} is now on {dst_env.name}", style=theme.GREEN))
 
     @vm_app.command("rm")
     def vm_rm(

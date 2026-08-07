@@ -100,6 +100,11 @@ class Nic:
     network: str
     kind: str  # dvpg | std | other
     connected: bool
+    # What the guest currently answers on, when Tools is running. Not decoration: it is
+    # the only evidence available about which subnet the workload actually lives in, and
+    # comparing it to the destination's is what catches a same-named network that is not
+    # the same network.
+    address: str = ""
 
 
 @dataclass(frozen=True)
@@ -164,13 +169,31 @@ def describe(session, row: dict) -> Source:
         out.blockers.append("this row carries no managed object — reconnect and retry")
         return out
 
-    for device in ops.nics(vm):
+    # The guest's addresses, by MAC, so each NIC can be shown with the address it answers
+    # on rather than with the VM's single primary address.
+    by_mac: dict[str, str] = {}
+    guest = getattr(vm, "guest", None)
+    for entry in (getattr(guest, "net", None) or []):
+        for address in (getattr(getattr(entry, "ipConfig", None), "ipAddress", None) or []):
+            if entry.macAddress and ":" not in address.ipAddress:  # IPv4 only
+                by_mac.setdefault(entry.macAddress, address.ipAddress)
+
+    cards = ops.nics(vm)
+    for device in cards:
+        address = by_mac.get(device.macAddress or "", "")
+        # `guest.net` is the per-NIC truth and it is not always there: a guest whose
+        # networking has just broken — which is exactly the case this feature has to be
+        # careful about — often still reports a primary address while reporting no
+        # per-adapter detail at all. With one NIC there is no ambiguity to resolve.
+        if not address and len(cards) == 1:
+            address = row.get("guest.ipAddress") or ""
         out.nics.append(Nic(
             label=ops.nic_label(device),
             mac=device.macAddress or "—",
             network=ops.network_name(session, device),
             kind=ops.backing_kind(device),
             connected=bool(device.connectable and device.connectable.connected),
+            address=address if ":" not in address else "",
         ))
 
     for device in ops.disks(vm):
@@ -259,6 +282,41 @@ class Plan:
         return (not missing, missing)
 
 
+def occupants(session, network_row: dict, limit: int = 40) -> list[str]:
+    """The IPv4 addresses of VMs already on a destination network.
+
+    The only way to learn what subnet is actually behind a portgroup without leaving
+    vSphere: ask what its current residents answer on. Approximate by nature — a network
+    can carry more than one subnet, and a quiet one carries none — which is why it is
+    reported as evidence rather than asserted as fact.
+
+    Read from the *portgroup's* `vm` list rather than by scanning every VM for its
+    networks: the VM collector does not fetch `network` at all, so the scan matched
+    nothing and returned an empty list that looked like a quiet network.
+    """
+    from . import inventory
+
+    members = {getattr(ref, "_moId", None) for ref in (network_row.get("vm") or [])}
+    if not members:
+        return []
+    found: list[str] = []
+    for row in inventory.rows_for(session, "vm"):
+        if row.get("moref") not in members:
+            continue
+        address = row.get("guest.ipAddress") or ""
+        if address and ":" not in address:
+            found.append(address)
+        if len(found) >= limit:
+            break
+    return found
+
+
+def _prefix(address: str) -> str:
+    """`10.60.208.50` -> `10.60.208.` — a /24-shaped guess, which is what this can honestly do."""
+    parts = address.split(".")
+    return ".".join(parts[:3]) + "." if len(parts) == 4 else ""
+
+
 def network_warnings(plan: Plan) -> list[tuple[str, str]]:
     """What is worth knowing about each network pairing, as (nic, warning).
 
@@ -267,6 +325,12 @@ def network_warnings(plan: Plan) -> list[tuple[str, str]]:
     different subnets. The migration succeeds and the guest comes up unreachable, and
     nothing on either screen said anything was odd. A name match is a coincidence worth
     pointing at, not a reassurance.
+
+    Proven on the first real migration this tool performed: `xvtest-01` moved from a
+    `VM Network` carrying 10.60.208.0/26 to a `VM Network` carrying 10.60.60.0/26, both on
+    a `DSwitch`, both VLAN 0. vCenter raised nothing, the migration succeeded, and the
+    guest arrived still holding 10.60.208.50 — an address that means nothing on the network
+    it had just been attached to.
     """
     out: list[tuple[str, str]] = []
     for nic in plan.source.nics:
@@ -277,6 +341,18 @@ def network_warnings(plan: Plan) -> list[tuple[str, str]]:
             out.append((nic.label,
                         "same name on both sides — that is a coincidence, not a route. "
                         "Check the subnet and gateway behind it."))
+
+        # The evidence, where there is any: what the guest answers on now against what the
+        # destination network's current residents answer on.
+        if nic.address and plan.session is not None:
+            here = _prefix(nic.address)
+            there = {_prefix(a) for a in occupants(plan.session, chosen)} - {""}
+            if there and here not in there:
+                sample = ", ".join(sorted(there)[:3])
+                out.append((nic.label,
+                            f"the guest holds {nic.address}; VMs already on "
+                            f"{chosen.get('name')} are on {sample}x — expect it to arrive "
+                            "with an address that does not belong there until it renews"))
         vlan = str(chosen.get("_vlan", "") or "")
         if vlan and vlan not in ("0", "—"):
             out.append((nic.label, f"destination VLAN {vlan}"))

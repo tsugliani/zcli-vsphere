@@ -64,3 +64,70 @@ faults for a VM picked at random:
 
 Which is the whole argument for building `CheckRelocate_Task` into the wizard as its own
 phase: vCenter will tell us what is wrong, in its own words, before anything moves.
+
+
+### Day 1 — built
+
+- `zcli_vsphere/xvmotion.py` — describe the source, build the spec against the
+  *destination* session, ask `CheckRelocate_Task`, run the move.
+- `zcli_vsphere/tui/xvmotion.py` — the five-phase wizard.
+- `X` in the VM actions pane. `x` is the pane itself; a migration to another vCenter is not
+  something a neighbouring keystroke should start by accident.
+- `zcli-vsphere vm xvmotion REF --to ENV …`, with `--check` to stop after the pre-flight.
+  Not optional extra work: the parity test requires every TUI action to have a CLI
+  command, and it was right — this is also what drove the live test below.
+
+Two things generalised on the way, both because a third case would have been worse than
+the change: `Choice` gained a `Changed` message (a wizard whose later fields depend on an
+earlier answer cannot wait for submit), and the detail screen's action runner stopped
+special-casing letters for entries that open a screen — the table says `opens` now.
+
+### Day 1 — the live test
+
+Deployed from the catalog on `timetest`, `zbox-13.6`, hostname set, no address so the guest
+takes DHCP:
+
+    vm deploy --template zbox-13.6 --name xvtest-01 --cluster Cluster --datastore NFS-01 \
+              --network "VM Network=VM Network" --props guestinfo.hostname=xvtest-01 …
+
+Both VMs powered on. Then, both migrated `timetest → cloud`, live, onto `VM Network`:
+
+    vm xvmotion xvtest-01 --to cloud --pool Cluster --folder /Datacenter/vm \
+                          --datastore NFS-01 --network "VM Network=VM Network"
+
+    ✓ nothing raised against this plan
+    ✓ xvtest-01 is now on cloud          2m00s
+    ✓ xvtest-02 is now on cloud          2m04s
+
+Both arrived, powered on, running on `esxi13.cloud.zpod.io`. **It works.**
+
+### Day 1 — what the live test proved, which is the point
+
+`xvtest-01` arrived on `cloud` holding **10.60.208.50**. Every other VM on `cloud` is on
+`10.60.60.x`; 10.60.208.x is a `timetest` address. The migration succeeded, vCenter raised
+nothing at any point, and the guest came up on a network where its address meant nothing.
+
+Exactly the trap this feature was asked to warn about, reproduced on the first run without
+trying. Both sides call the network `VM Network`, both put it on a `DSwitch`, both on
+VLAN 0 — and they are different networks.
+
+So the warning stopped being prose and became evidence. `network_warnings` now reads the
+destination portgroup's own member list, takes what those VMs answer on, and compares:
+
+    network  nic0  the guest holds 10.60.208.50; VMs already on VM Network are on
+                   10.60.60.x — expect it to arrive with an address that does not belong
+                   there until it renews
+
+Writing that found two bugs in it, both of which would have made it silently useless:
+
+- The VM collector does not fetch `network`, so scanning VMs for their networks matched
+  nothing and returned an empty list — indistinguishable from a quiet network. It reads the
+  portgroup's `vm` list instead.
+- `guest.net` is empty on precisely the VMs this is about: a guest whose networking has
+  just broken often still reports a primary address while reporting no per-adapter detail.
+  With a single NIC there is no ambiguity, so it falls back to `guest.ipAddress`.
+
+**Footnote worth keeping:** checked again later, `xvtest-01` holds `10.60.60.50`. DHCP
+renewed and the guest recovered on its own. With a static address it would not have — which
+is the difference between a warning and a broken machine, and why the wording is "until it
+renews" rather than "it will be fine".
