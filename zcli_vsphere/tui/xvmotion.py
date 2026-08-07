@@ -1,0 +1,481 @@
+"""The cross-vCenter vMotion wizard.
+
+Five phases, because the operation has five separable decisions and a single form holding
+all of them is a form nobody reads. Each phase is the same modal skeleton the rest of the
+app uses — title bar, body, footer — so the wizard never looks like a different application:
+
+    1  SOURCE       what is being moved, and anything that stops it moving
+    2  DESTINATION  which environment, and what that costs in disclosure
+    3  PLACEMENT    pool, folder, host, datastore — all resolved on the far side
+    4  NETWORKS     one destination portgroup per NIC, with what is known about each
+    5  PRE-FLIGHT   vCenter's own verdict, before a byte moves
+
+`←` and `→` walk the phases; every phase is re-enterable, so a pre-flight failure is
+answered by stepping back and changing the thing it complained about rather than starting
+over. The migration itself is behind a confirmation on the last phase and nowhere else.
+"""
+
+from __future__ import annotations
+
+from rich.text import Text
+from textual import work
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Vertical, VerticalScroll
+from textual.screen import ModalScreen
+from textual.widgets import Static
+
+from .. import config, inventory, theme, xvmotion
+from .resilient import guarded
+from .widgets import Choice, pane_hints, pane_title
+
+PHASES = ("SOURCE", "DESTINATION", "PLACEMENT", "NETWORKS", "PRE-FLIGHT")
+
+
+def _slug(name: str) -> str:
+    """A widget id for a network name. Ids take no spaces and no dots."""
+    return "".join(ch if ch.isalnum() else "-" for ch in name)
+
+
+def phase_bar(current: int) -> Text:
+    """`1 SOURCE › 2 DESTINATION › …` with the current one lit.
+
+    A wizard that does not say where you are in it is a sequence of unrelated dialogs.
+    """
+    line = Text()
+    for index, name in enumerate(PHASES):
+        done = index < current
+        style = (f"bold {theme.AMBER}" if index == current
+                 else theme.GREEN if done else theme.MUTED)
+        line.append(f" {index + 1} {name} ", style=style)
+        if index < len(PHASES) - 1:
+            line.append("›", style=theme.MUTED)
+    return line
+
+
+def source_lines(source: xvmotion.Source) -> Text:
+    """Phase 1: everything about the VM, in the order it is asked about."""
+    out = Text()
+    glyph, style = theme.power_glyph(source.power_state)
+
+    out.append("\n IDENTITY\n", style=f"bold {theme.CYAN}")
+    for label, value, colour in (
+        ("name", source.name, theme.INK),
+        ("state", f"{glyph} {source.power_state}", theme.hexed(style)),
+        ("guest", source.guest or theme.DASH, None),
+        ("hardware", source.hardware_version or theme.DASH, None),
+        ("host", source.host or theme.DASH, None),
+        ("moref", source.moref, theme.MUTED),
+    ):
+        out.append(f"   {label:<12}", style=theme.MUTED)
+        out.append(f"{value}\n", style=colour or theme.INK)
+
+    out.append("\n RESOURCES\n", style=f"bold {theme.CYAN}")
+    out.append(f"   {'cpu':<12}", style=theme.MUTED)
+    out.append(f"{source.cpus} vCPU\n", style=theme.INK)
+    out.append(f"   {'memory':<12}", style=theme.MUTED)
+    out.append(f"{source.memory_mb / 1024:.0f} GB\n", style=theme.INK)
+    out.append(f"   {'storage':<12}", style=theme.MUTED)
+    out.append(f"{source.total_gb:.0f} GB across {len(source.disks)} disk(s)\n",
+               style=theme.INK)
+
+    if source.nics:
+        out.append("\n NETWORK ADAPTERS\n", style=f"bold {theme.CYAN}")
+        width = max(len(n.label) for n in source.nics) + 2
+        for nic in source.nics:
+            out.append(f"   {nic.label:<{width}}", style=theme.MUTED)
+            out.append(f"{nic.mac:<20}", style=theme.MAC)
+            out.append(f"{nic.network:<26}", style=theme.INK)
+            out.append(f"{nic.kind}  ", style=theme.MUTED)
+            out.append("connected\n" if nic.connected else "disconnected\n",
+                       style=theme.state_colour("connected" if nic.connected else "off"))
+
+    if source.disks:
+        out.append("\n DISKS\n", style=f"bold {theme.CYAN}")
+        width = max(len(d.label) for d in source.disks) + 2
+        for disk in source.disks:
+            out.append(f"   {disk.label:<{width}}", style=theme.MUTED)
+            out.append(f"{disk.gb:>7.0f} GB  ", style=theme.DISK)
+            out.append(f"{'thin' if disk.thin else 'thick':<7}", style=theme.MUTED)
+            out.append(f"{disk.datastore}\n", style=theme.CYAN)
+
+    if source.blockers:
+        out.append("\n WILL NOT MOVE\n", style=f"bold {theme.RED}")
+        for reason in source.blockers:
+            out.append(f"   {theme.FAIL} {reason}\n", style=theme.RED)
+    if source.notes:
+        out.append("\n WORTH KNOWING\n", style=f"bold {theme.AMBER}")
+        for note in source.notes:
+            out.append(f"   {theme.WARN} {note}\n", style=theme.ORANGE)
+    if not source.blockers:
+        out.append(f"\n   {theme.OK} nothing about this VM stops it crossing\n",
+                   style=theme.GREEN)
+    return out
+
+
+def disclosure(src_env: str, dst_env, connected: bool) -> Text:
+    """Phase 2: what choosing this destination actually entails.
+
+    Said in full and up front. The source vCenter authenticates to the destination on the
+    operator's behalf, which means it receives the destination's password — `ServiceLocator`
+    takes a username and password or a SAML assertion, and a clone ticket is refused. The
+    vSphere client prompts for the same credentials at the same point; the difference is
+    that this tool already has them, and quietly using a stored secret in a new way is not
+    something to do without saying it.
+    """
+    out = Text()
+    if dst_env is None:
+        out.append("\n   choose an environment to migrate into\n", style=theme.MUTED)
+        return out
+
+    out.append("\n ROUTE\n", style=f"bold {theme.CYAN}")
+    out.append(f"   {'from':<12}", style=theme.MUTED)
+    out.append(f"{src_env}\n", style=theme.INK)
+    out.append(f"   {'to':<12}", style=theme.MUTED)
+    out.append(f"{dst_env.name}   {dst_env.host}:{dst_env.port}\n", style=theme.INK)
+    out.append(f"   {'session':<12}", style=theme.MUTED)
+    out.append("connected\n" if connected else "not connected yet\n",
+               style=theme.GREEN if connected else theme.ORANGE)
+
+    out.append("\n WHAT THIS DOES WITH YOUR CREDENTIALS\n", style=f"bold {theme.AMBER}")
+    out.append(
+        f"   The source vCenter authenticates to {dst_env.host} on your behalf, so it is\n"
+        f"   given {dst_env.name}'s username and password over TLS. There is no way around\n"
+        "   it: a cross-vCenter relocate carries a ServiceLocator, that accepts a password\n"
+        "   or a SAML assertion, and a clone ticket is refused. The vSphere client asks you\n"
+        "   to type the same credentials at this same step.\n",
+        style=theme.MUTED)
+    return out
+
+
+def placement_summary(plan: xvmotion.Plan) -> Text:
+    out = Text()
+    out.append("\n   every object below is resolved on the destination, not the source\n",
+               style=theme.MUTED)
+    return out
+
+
+def network_lines(plan: xvmotion.Plan) -> Text:
+    """Phase 4's insight block: what is known about each chosen pairing."""
+    out = Text()
+    if not plan.source.nics:
+        out.append("\n   this VM has no network adapters\n", style=theme.MUTED)
+        return out
+
+    warnings = {}
+    for label, text in xvmotion.network_warnings(plan):
+        warnings.setdefault(label, []).append(text)
+
+    out.append("\n WHAT YOU ARE CHOOSING\n", style=f"bold {theme.CYAN}")
+    for nic in plan.source.nics:
+        chosen = plan.networks.get(nic.network)
+        out.append(f"   {nic.label}  ", style=theme.MUTED)
+        out.append(nic.network, style=theme.INK)
+        out.append("  →  ", style=theme.MUTED)
+        out.append(f"{chosen.get('name') if chosen else 'not chosen'}\n",
+                   style=theme.INK if chosen else theme.ORANGE)
+        for text in warnings.get(nic.label, []):
+            out.append(f"      {theme.WARN} {text}\n", style=theme.ORANGE)
+
+    out.append(
+        "\n   A portgroup with the same name on both sides is the normal case in a lab\n"
+        "   pair and means nothing about what is behind it. Two estates both called their\n"
+        "   network 'VM Network' on VLAN 0 and put different subnets, gateways and DHCP\n"
+        "   servers behind them. The migration will succeed; the guest will come up with\n"
+        "   no route. Nothing this tool can check will tell you — only you know which\n"
+        "   network the workload actually needs.\n", style=theme.MUTED)
+    return out
+
+
+def findings_lines(findings, ran: bool) -> Text:
+    """Phase 5: vCenter's verdict on the whole plan."""
+    out = Text()
+    if not ran:
+        out.append("\n   press r to ask the vCenter whether this will work\n",
+                   style=theme.MUTED)
+        out.append("   nothing is copied — it validates the plan and answers\n",
+                   style=theme.MUTED)
+        return out
+
+    errors = [f for f in findings if f.severity == "error"]
+    warnings = [f for f in findings if f.severity == "warning"]
+
+    if not findings:
+        out.append(f"\n   {theme.OK} the vCenter raised nothing against this plan\n",
+                   style=theme.GREEN)
+    for finding in errors:
+        out.append(f"\n   {theme.FAIL} {finding.kind}\n", style=f"bold {theme.RED}")
+        out.append(f"      {finding.message}\n", style=theme.INK)
+    for finding in warnings:
+        out.append(f"\n   {theme.WARN} {finding.kind}\n", style=f"bold {theme.ORANGE}")
+        out.append(f"      {finding.message}\n", style=theme.INK)
+
+    if errors:
+        out.append("\n   go back and change what it named. An error here is an error\n"
+                   "   twenty minutes into the copy, arriving sooner.\n", style=theme.MUTED)
+    return out
+
+
+class XvMotionWizard(ModalScreen[None]):
+    """Move one VM to another vCenter, in five phases."""
+
+    BINDINGS = [
+        Binding("escape,q", "close", "close", show=False),
+        Binding("right", "forward", "next phase", show=False),
+        Binding("left", "back", "previous phase", show=False),
+        Binding("r", "preflight", "run the pre-flight", show=False),
+        Binding("m", "migrate", "migrate", show=False),
+    ]
+
+    def __init__(self, session, row: dict):
+        super().__init__()
+        self.session = session
+        self.row = row
+        self.phase = 0
+        self.plan = xvmotion.Plan(source=xvmotion.Source(), vm=row.get("obj"))
+        self.findings: list = []
+        self.checked = False
+        self._busy = False
+        # slug -> the source network name it stands for. Ids cannot hold spaces.
+        self._net_fields: dict[str, str] = {}
+
+    # ── layout ───────────────────────────────────────────────────────────────
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="xvm", classes="pane-modal"):
+            yield Static(pane_title(f"cross-vCenter vMotion · {self.row.get('name', '?')}"),
+                         id="xvm-title", classes="pane-title")
+            yield Static(phase_bar(0), id="xvm-phases")
+            with VerticalScroll(id="xvm-body", classes="pane-body"):
+                yield Static(id="xvm-content")
+                # Phase 2–4 fields. Built once and shown per phase, so a value chosen on
+                # one phase is still there after stepping away and back.
+                yield Choice("destination", [""], id="xvm-env")
+                yield Choice("compute", [""], id="xvm-pool")
+                yield Choice("folder", [""], id="xvm-folder")
+                yield Choice("host", [""], id="xvm-host")
+                yield Choice("datastore", [""], id="xvm-datastore")
+                yield Static(id="xvm-nets")
+            yield Static(id="xvm-result")
+            yield Static(pane_hints(("→←", "phase"), ("enter", "choose"),
+                                    ("r", "pre-flight"), ("m", "migrate"), ("esc", "close")),
+                         id="xvm-hints", classes="pane-hints")
+
+    def on_mount(self) -> None:
+        self.plan.source = xvmotion.describe(self.session, self.row)
+        envs = [name for name in config.load().environments
+                if name != getattr(getattr(self.session, "env", None), "name", None)]
+        field = self.query_one("#xvm-env", Choice)
+        field.options = envs or [""]
+        self._render()
+
+    # ── phases ───────────────────────────────────────────────────────────────
+
+    def _fields_for(self, phase: int) -> list[str]:
+        return {1: ["#xvm-env"],
+                2: ["#xvm-pool", "#xvm-folder", "#xvm-host", "#xvm-datastore"],
+                }.get(phase, [])
+
+    def _render(self) -> None:
+        self.query_one("#xvm-phases", Static).update(phase_bar(self.phase))
+        for selector in ("#xvm-env", "#xvm-pool", "#xvm-folder", "#xvm-host",
+                         "#xvm-datastore", "#xvm-nets"):
+            self.query_one(selector).display = False
+
+        content = self.query_one("#xvm-content", Static)
+        if self.phase == 0:
+            content.update(source_lines(self.plan.source))
+        elif self.phase == 1:
+            content.update(disclosure(
+                getattr(getattr(self.session, "env", None), "name", "?"),
+                self.plan.env, self.plan.session is not None))
+        elif self.phase == 2:
+            content.update(placement_summary(self.plan))
+        elif self.phase == 3:
+            content.update(Text(""))
+            self.query_one("#xvm-nets", Static).update(network_lines(self.plan))
+            self.query_one("#xvm-nets").display = True
+        else:
+            content.update(findings_lines(self.findings, self.checked))
+
+        for selector in self._fields_for(self.phase):
+            self.query_one(selector).display = True
+        for field in self.query(".xvm-net"):
+            field.display = self.phase == 3
+
+    def action_forward(self) -> None:
+        if self.phase == 0 and self.plan.source.blockers:
+            self._say("this VM cannot cross — see WILL NOT MOVE above", warn=True)
+            return
+        if self.phase < len(PHASES) - 1:
+            self.phase += 1
+            self._render()
+
+    def action_back(self) -> None:
+        if self.phase > 0:
+            self.phase -= 1
+            self._render()
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+    # ── choosing ─────────────────────────────────────────────────────────────
+
+    def on_choice_changed(self, event) -> None:
+        """A field was answered. Which one decides what has to be re-asked."""
+        widget_id = event.choice.id if hasattr(event, "choice") else ""
+        if widget_id == "xvm-env":
+            self._connect(event.choice.value)
+        elif widget_id == "xvm-pool":
+            self.plan.pool = self._row_for("cl", event.choice.value, attr="resourcePool")
+        elif widget_id == "xvm-folder":
+            self.plan.folder = self._row_for("f", event.choice.value)
+        elif widget_id == "xvm-host":
+            self.plan.host = self._row_for("h", event.choice.value)
+        elif widget_id == "xvm-datastore":
+            self.plan.datastore = self._row_for("ds", event.choice.value)
+        elif widget_id.startswith("xvm-net-"):
+            source_network = self._net_fields.get(widget_id[len("xvm-net-"):])
+            chosen = next((r for r in inventory.rows_for(self.plan.session, "pg")
+                           if r.get("name") == event.choice.value), None)
+            if source_network and chosen:
+                self.plan.networks[source_network] = chosen
+        # Re-checking is required after anything changes: a verdict on an older plan is
+        # worse than no verdict.
+        self.checked = False
+        self.findings = []
+        self._render()
+
+    def _row_for(self, tag: str, name: str, attr: str | None = None):
+        if self.plan.session is None or not name:
+            return None
+        row = next((r for r in inventory.rows_for(self.plan.session, tag)
+                    if r.get("name") == name or r.get("path") == name), None)
+        if row is None:
+            return None
+        obj = row.get("obj")
+        return getattr(obj, attr) if attr else obj
+
+    @work(thread=True, exclusive=True, group="xvm-connect")
+    @guarded
+    def _connect(self, name: str) -> None:
+        """Open the destination and fill every field that depends on it."""
+        from ..vsphere import connect
+
+        cfg = config.load()
+        env = config.resolve_env(cfg, name)
+        session = connect(env)
+        self.app.call_from_thread(self._destination_ready, env, session)
+
+    def _destination_ready(self, env, session) -> None:
+        self.plan.env, self.plan.session, self.plan.env_name = env, session, env.name
+        self.plan.pool = self.plan.folder = self.plan.host = self.plan.datastore = None
+        self.plan.networks = {}
+
+        def fill(selector, tag, key="name", optional=False):
+            rows = inventory.rows_for(session, tag)
+            field = self.query_one(selector, Choice)
+            field.rows = list(rows)
+            field.tag = tag
+            field.key = key
+            values = [r.get(key, "") for r in rows]
+            field.options = ([""] + values) if optional else (values or [""])
+            field.index = 0
+            field.refresh()
+
+        fill("#xvm-pool", "cl")
+        fill("#xvm-folder", "f", key="path")
+        fill("#xvm-host", "h", optional=True)
+        fill("#xvm-datastore", "ds")
+
+        # One field per source network, not per NIC: two NICs on the same network are one
+        # decision, and asking twice invites answering differently by accident.
+        container = self.query_one("#xvm-body")
+        for old in list(self.query(".xvm-net")):
+            old.remove()
+        pgs = [r for r in inventory.rows_for(session, "pg") if not r.get("_uplink")]
+        for source_network in dict.fromkeys(n.network for n in self.plan.source.nics):
+            field = Choice(f"{source_network} →", [r.get("name", "") for r in pgs] or [""],
+                           rows=pgs, tag="pg",
+                           id=f"xvm-net-{_slug(source_network)}", classes="xvm-net")
+            container.mount(field, after=self.query_one("#xvm-datastore"))
+            self._net_fields[_slug(source_network)] = source_network
+
+        self._say(f"connected to {env.name}")
+        self._render()
+
+    # ── the two actions ──────────────────────────────────────────────────────
+
+    def action_preflight(self) -> None:
+        ok, missing = self.plan.ready
+        if not ok:
+            self._say("still needed: " + ", ".join(missing), warn=True)
+            return
+        self.phase = len(PHASES) - 1
+        self._say("asking the vCenter …")
+        self._run_check()
+
+    @work(thread=True, exclusive=True, group="xvm-check")
+    @guarded
+    def _run_check(self) -> None:
+        findings = xvmotion.check(self.session, self.plan)
+        self.app.call_from_thread(self._check_done, findings)
+
+    def _check_done(self, findings) -> None:
+        self.findings = findings
+        self.checked = True
+        errors = sum(1 for f in findings if f.severity == "error")
+        self._say(f"{errors} error(s), {len(findings) - errors} warning(s)", warn=bool(errors))
+        self._render()
+
+    def action_migrate(self) -> None:
+        """Start the move — behind a confirmation, and never before a clean pre-flight."""
+        from .detail import ConfirmActionScreen
+
+        ok, missing = self.plan.ready
+        if not ok:
+            self._say("still needed: " + ", ".join(missing), warn=True)
+            return
+        if not self.checked:
+            self._say("run the pre-flight first — press r", warn=True)
+            return
+        if any(f.severity == "error" for f in self.findings):
+            self._say("the vCenter raised errors against this plan", warn=True)
+            return
+
+        source = self.plan.source
+        self.app.push_screen(
+            ConfirmActionScreen(
+                f"migrate {source.name} → {self.plan.env_name}",
+                f"moves {source.total_gb:.0f} GB and re-registers the VM on "
+                f"{self.plan.env_name}",
+                [("from", getattr(getattr(self.session, "env", None), "name", "?")),
+                 ("to", self.plan.env_name),
+                 ("storage", f"{source.total_gb:.0f} GB across {len(source.disks)} disk(s)"),
+                 ("networks", ", ".join(
+                     f"{n.network}→{self.plan.networks[n.network].get('name')}"
+                     for n in source.nics) or "none")],
+            ),
+            lambda go: self._start() if go else None,
+        )
+
+    def _start(self) -> None:
+        self._say(f"migrating {self.plan.source.name} …")
+        self._run_migration()
+
+    @work(thread=True, exclusive=True, group="xvm-migrate")
+    @guarded
+    def _run_migration(self) -> None:
+        from .. import ops
+
+        handle = xvmotion.migrate(self.plan)
+        for percent in ops.progress(handle):
+            self.app.call_from_thread(self._say, f"migrating … {percent}%")
+        self.app.call_from_thread(
+            self._say, f"{self.plan.source.name} is now on {self.plan.env_name}")
+
+    def _say(self, message: str, warn: bool = False) -> None:
+        self.query_one("#xvm-result", Static).update(
+            Text(f" {message}", style=theme.RED if warn else theme.GREEN))
+
+

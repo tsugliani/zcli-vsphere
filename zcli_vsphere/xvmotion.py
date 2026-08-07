@@ -1,0 +1,390 @@
+"""Cross-vCenter vMotion: what the source VM is, where it is going, and whether it can.
+
+One `RelocateVM_Task` does the work. Everything here is about the two hard parts around it:
+describing the source VM completely enough that an operator can map it, and asking vCenter
+whether the move is possible *before* anything is copied.
+
+Three rules shaped this module.
+
+**Every managed object in the spec belongs to the destination.** The folder, the pool, the
+host, the datastores and the networks are all resolved in the destination session, never the
+VM's own. `ops.relocate` resolves them locally, which is correct for a move inside one
+vCenter and is exactly what cannot be reused here.
+
+**A matching name is not a matching network.** Both sides of a lab pair routinely have a
+`VM Network` on a `DSwitch`, with the same VLAN, backed by entirely different subnets — the
+migration succeeds and the guest comes up with no path to anything. Names are offered as a
+convenience and are never applied on the operator's behalf; `network_warnings` says what is
+known about each pairing so the person choosing can see what they are choosing.
+
+**Ask before moving.** `check` runs `CheckRelocate_Task`, which validates the whole spec
+without copying a byte, and returns vCenter's own faults. It is not a nicety: on the first
+VM tried at random it reported an inaccessible network and an unmet hardware requirement,
+both of which would have failed the migration midway.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import socket
+import ssl
+from dataclasses import dataclass, field
+
+from pyVmomi import vim
+
+from .errors import UsageError, fault_text
+from .log import mod
+from .ops import task
+
+log = mod("xvmotion")
+
+
+# ── the destination ──────────────────────────────────────────────────────────
+
+
+def thumbprint(host: str, port: int = 443) -> str:
+    """The SHA-1 of the destination's certificate, as `ServiceLocator` wants it.
+
+    Fetched from the socket rather than from the session, because it is needed before any
+    decision to connect and because pyVmomi does not keep it. Verification is deliberately
+    off for the fetch: this reads the certificate the destination is presenting in order to
+    pin it, which is the one operation that cannot require it to already be trusted.
+    """
+    context = ssl._create_unverified_context()  # noqa: S323 - see the docstring
+    with (socket.create_connection((host, port), timeout=10) as raw,
+          context.wrap_socket(raw, server_hostname=host) as tls):
+        der = tls.getpeercert(binary_form=True)
+    return ":".join(f"{byte:02X}" for byte in hashlib.sha1(der).digest())  # noqa: S324
+
+
+def service_locator(session, env) -> vim.ServiceLocator:
+    """The destination vCenter, as the source vCenter needs to be told about it.
+
+    The credential is the destination's username and password. That is not a shortcut —
+    `ServiceLocator` accepts `NamePassword` or a SAML assertion and nothing else, and a
+    clone ticket is neither: `AcquireCloneTicket` issues a ticket for cloning a session back
+    to the vCenter that issued it, and offering one here is refused with *incorrect user
+    name or password*. The SAML route wants a signed Hold-of-Key assertion from the
+    destination's STS and applies to vCenters sharing one SSO domain, which detached estates
+    do not.
+
+    So the source vCenter is given the destination's password over TLS — the same thing the
+    vSphere client does when it prompts for it in this flow. The wizard says so in the open
+    rather than doing it quietly.
+    """
+    if not env.password:
+        raise UsageError(
+            f"{env.name} has no stored password",
+            detail="the source vCenter must authenticate to the destination on your behalf",
+            hint=f"zcli-vsphere env edit {env.name}",
+        )
+    return vim.ServiceLocator(
+        instanceUuid=session.content.about.instanceUuid,
+        url=f"https://{env.host}:{env.port}/sdk",
+        sslThumbprint=thumbprint(env.host, env.port),
+        credential=vim.ServiceLocator.NamePassword(
+            username=env.user, password=env.password
+        ),
+    )
+
+
+# ── what is being moved ──────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Nic:
+    """One NIC and the network it is on now."""
+
+    label: str
+    mac: str
+    network: str
+    kind: str  # dvpg | std | other
+    connected: bool
+
+
+@dataclass(frozen=True)
+class Disk:
+    """One virtual disk and where it lives now."""
+
+    key: int
+    label: str
+    gb: float
+    datastore: str
+    thin: bool
+    filename: str
+
+
+@dataclass
+class Source:
+    """Everything about the VM that the operator has to map or check.
+
+    Collected in one place because the wizard's first phase is "here is what you are
+    moving" — and because half of these are blockers rather than decorations. A physical
+    RDM, a shared bus, a connected CD-ROM and a passthrough device each stop the migration
+    for a different reason, and finding out which after the copy started is the outcome this
+    exists to avoid.
+    """
+
+    name: str = ""
+    moref: str = ""
+    power_state: str = ""
+    guest: str = ""
+    hardware_version: str = ""
+    cpus: int = 0
+    memory_mb: int = 0
+    cpu_model: str = ""
+    host: str = ""
+    nics: list[Nic] = field(default_factory=list)
+    disks: list[Disk] = field(default_factory=list)
+    total_gb: float = 0.0
+    snapshots: int = 0
+    # Reasons this may not move at all, in the operator's words.
+    blockers: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+def describe(session, row: dict) -> Source:
+    """Read the source VM completely, once."""
+    from . import ops
+
+    vm = row.get("obj")
+    out = Source(
+        name=row.get("name", "?"),
+        moref=row.get("moref", ""),
+        power_state=row.get("runtime.powerState", ""),
+        guest=row.get("config.guestFullName", ""),
+        hardware_version=row.get("config.version", ""),
+        cpus=row.get("config.hardware.numCPU", 0) or 0,
+        memory_mb=row.get("config.hardware.memoryMB", 0) or 0,
+    )
+    host_ref = row.get("runtime.host")
+    if host_ref is not None:
+        out.host = session.path(getattr(host_ref, "_moId", "")).rsplit("/", 1)[-1]
+    if vm is None:
+        out.blockers.append("this row carries no managed object — reconnect and retry")
+        return out
+
+    for device in ops.nics(vm):
+        out.nics.append(Nic(
+            label=ops.nic_label(device),
+            mac=device.macAddress or "—",
+            network=ops.network_name(session, device),
+            kind=ops.backing_kind(device),
+            connected=bool(device.connectable and device.connectable.connected),
+        ))
+
+    for device in ops.disks(vm):
+        backing = device.backing
+        filename = getattr(backing, "fileName", "") or ""
+        store = filename.split("]")[0].lstrip("[") if "]" in filename else "?"
+        gb = (device.capacityInKB or 0) * 1024 / 1024**3
+        out.disks.append(Disk(
+            key=device.key,
+            label=ops.disk_label(device),
+            gb=gb,
+            datastore=store,
+            thin=bool(getattr(backing, "thinProvisioned", False)),
+            filename=filename,
+        ))
+        out.total_gb += gb
+        # A physical-mode RDM cannot be relocated to another datastore; a virtual one can,
+        # and becomes a normal disk. Worth different words.
+        mode = getattr(backing, "compatibilityMode", None)
+        if mode == "physicalMode":
+            out.blockers.append(f"{ops.disk_label(device)} is a physical-mode RDM")
+        elif mode == "virtualMode":
+            out.notes.append(f"{ops.disk_label(device)} is a virtual-mode RDM and will "
+                             "become a normal disk")
+        if getattr(backing, "sharing", None) not in (None, "sharingNone"):
+            out.blockers.append(f"{ops.disk_label(device)} is a multi-writer shared disk")
+
+    for device in ops.cdroms(vm):
+        what, connected = ops.cdrom_attachment(device)
+        if connected and what:
+            out.blockers.append(f"a CD-ROM is connected to {what.rsplit('/', 1)[-1]}")
+
+    try:
+        out.snapshots = len(ops.snapshot_tree(vm))
+    except Exception:  # noqa: BLE001 - a snapshot read must not stop the description
+        out.snapshots = 0
+    if out.snapshots:
+        out.notes.append(f"{out.snapshots} snapshot(s) travel with the VM")
+
+    # Devices that pin a VM to its hardware. vCenter would refuse anyway; saying which
+    # device beats reading `FeatureRequirementsNotMet`.
+    for device in getattr(getattr(vm, "config", None), "hardware", None).device or []:
+        kind = type(device).__name__
+        if "PciPassthrough" in kind or "PrecisionClock" in kind or "Vmxnet3Vrdma" in kind:
+            out.blockers.append(f"{kind} cannot cross a vCenter boundary")
+    if getattr(getattr(vm, "config", None), "keyId", None) is not None:
+        out.blockers.append("the VM is encrypted — the destination needs the same key provider")
+
+    return out
+
+
+# ── the plan ─────────────────────────────────────────────────────────────────
+
+
+@dataclass
+class Plan:
+    """A described source, a chosen destination, and the mapping between them."""
+
+    source: Source
+    vm: object                      # the source managed object
+    env_name: str = ""              # destination environment
+    session: object = None          # destination session
+    env: object = None              # destination Environment
+    folder: object = None
+    pool: object = None
+    host: object = None
+    datastore: object = None
+    # source network name -> destination portgroup row
+    networks: dict[str, dict] = field(default_factory=dict)
+
+    @property
+    def ready(self) -> tuple[bool, list[str]]:
+        """Whether the plan can be turned into a spec, and what is missing if not."""
+        missing = []
+        if self.session is None:
+            missing.append("a destination environment")
+        if self.pool is None:
+            missing.append("a resource pool or cluster")
+        if self.folder is None:
+            missing.append("a folder")
+        if self.datastore is None:
+            missing.append("a datastore")
+        for nic in self.source.nics:
+            if nic.network not in self.networks:
+                missing.append(f"a network for {nic.label} ({nic.network})")
+        return (not missing, missing)
+
+
+def network_warnings(plan: Plan) -> list[tuple[str, str]]:
+    """What is worth knowing about each network pairing, as (nic, warning).
+
+    The important one is the pairing that looks safest. Two estates commonly both have a
+    `VM Network` on a `DSwitch` — the same name, often the same VLAN id — carrying entirely
+    different subnets. The migration succeeds and the guest comes up unreachable, and
+    nothing on either screen said anything was odd. A name match is a coincidence worth
+    pointing at, not a reassurance.
+    """
+    out: list[tuple[str, str]] = []
+    for nic in plan.source.nics:
+        chosen = plan.networks.get(nic.network)
+        if chosen is None:
+            continue
+        if chosen.get("name") == nic.network:
+            out.append((nic.label,
+                        "same name on both sides — that is a coincidence, not a route. "
+                        "Check the subnet and gateway behind it."))
+        vlan = str(chosen.get("_vlan", "") or "")
+        if vlan and vlan not in ("0", "—"):
+            out.append((nic.label, f"destination VLAN {vlan}"))
+        if chosen.get("_uplink"):
+            out.append((nic.label, "this is an uplink portgroup and cannot hold a VM"))
+    return out
+
+
+def build_spec(plan: Plan) -> vim.vm.RelocateSpec:
+    """The `RelocateSpec` for this plan, with every reference in the destination."""
+    ok, missing = plan.ready
+    if not ok:
+        raise UsageError("the migration is not fully mapped",
+                         detail="still needed: " + ", ".join(missing))
+
+    spec = vim.vm.RelocateSpec(
+        service=service_locator(plan.session, plan.env),
+        folder=plan.folder,
+        pool=plan.pool,
+        datastore=plan.datastore,
+    )
+    if plan.host is not None:
+        spec.host = plan.host
+
+    # Every disk to the chosen datastore. Named per disk rather than relying on the
+    # spec-wide default, so a VM whose disks are spread over several datastores lands
+    # somewhere predictable instead of somewhere inherited.
+    spec.disk = [
+        vim.vm.RelocateSpec.DiskLocator(diskId=disk.key, datastore=plan.datastore)
+        for disk in plan.source.disks
+    ]
+
+    spec.deviceChange = [_nic_change(plan, nic) for nic in plan.source.nics]
+    return spec
+
+
+def _nic_change(plan: Plan, nic: Nic) -> vim.vm.device.VirtualDeviceSpec:
+    """Re-back one NIC onto its destination network.
+
+    The backing is chosen from the *target* portgroup's type, not the source NIC's — a DVPG
+    needs the switch UUID and the portgroup key, a standard portgroup needs a device name,
+    and building the wrong one is accepted by vCenter and then quietly does nothing. The
+    same rule `ops.set_network` follows, for the same reason.
+    """
+    from . import ops
+
+    device = ops.find_nic(plan.vm, nic.label)
+    target = plan.networks[nic.network]["obj"]
+
+    if isinstance(target, vim.dvs.DistributedVirtualPortgroup):
+        device.backing = vim.vm.device.VirtualEthernetCard.DistributedVirtualPortBackingInfo(
+            port=vim.dvs.PortConnection(
+                switchUuid=target.config.distributedVirtualSwitch.uuid,
+                portgroupKey=target.key,
+            )
+        )
+    else:
+        device.backing = vim.vm.device.VirtualEthernetCard.NetworkBackingInfo(
+            deviceName=getattr(target, "name", ""), network=target
+        )
+    return vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.edit, device=device
+    )
+
+
+# ── asking first ─────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One thing vCenter said about the proposed move."""
+
+    severity: str   # error | warning
+    kind: str       # the fault's class name, which is often the searchable part
+    message: str
+
+
+def check(src_session, plan: Plan) -> list[Finding]:
+    """Ask vCenter whether this move would work. Copies nothing.
+
+    `CheckRelocate_Task` runs the whole compatibility path — networks, datastores, host
+    capability, licensing — and answers with the faults it would have raised. This is the
+    phase that turns "it failed after twenty minutes" into "it will not work, here is why".
+    """
+    spec = build_spec(plan)
+    checker = src_session.content.vmProvisioningChecker
+    result = task(checker.CheckRelocate_Task(vm=plan.vm, spec=spec))
+
+    out: list[Finding] = []
+    for entry in (result or []):
+        for fault in (getattr(entry, "error", None) or []):
+            out.append(Finding("error", _fault_kind(fault), fault_text(fault)))
+        for fault in (getattr(entry, "warning", None) or []):
+            out.append(Finding("warning", _fault_kind(fault), fault_text(fault)))
+    log.info(f"pre-flight for {plan.source.name} → {plan.env_name}: "
+             f"{sum(1 for f in out if f.severity == 'error')} error(s), "
+             f"{sum(1 for f in out if f.severity == 'warning')} warning(s)")
+    return out
+
+
+def _fault_kind(fault) -> str:
+    inner = getattr(fault, "fault", None) or fault
+    return type(inner).__name__.rsplit(".", 1)[-1]
+
+
+def migrate(plan: Plan, *, priority: str = "defaultPriority"):
+    """Start the move. Returns the task handle so a caller can follow its progress."""
+    spec = build_spec(plan)
+    log.info(f"xvMotion {plan.source.name}: {plan.source.host} → {plan.env_name} "
+             f"({len(plan.source.disks)} disk(s), {plan.source.total_gb:.0f} GB)")
+    return plan.vm.RelocateVM_Task(spec=spec, priority=priority)

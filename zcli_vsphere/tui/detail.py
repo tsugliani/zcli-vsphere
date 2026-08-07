@@ -22,7 +22,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, Static
 
-from .. import hostinfo, inventory, metrics, ops, telemetry, theme
+from .. import config, hostinfo, inventory, metrics, ops, telemetry, theme
 from .. import storage as storage_mod
 from ..errors import fault_text
 from ..log import mod
@@ -3563,6 +3563,26 @@ class DetailScreen(Screen):
         else:
             self._maybe_confirm(action, None)
 
+    def _open_pane(self, action) -> None:
+        """Hand off to the screen this entry names."""
+        if action.opens == "services":
+            from .services import ServiceScreen
+
+            self.app.push_screen(ServiceScreen(self.row))
+        elif action.opens == "console":
+            # Not a fire-and-report action: its whole output is a URL to read and copy.
+            urls = ops.console_url(self.app.session, self.row["obj"])
+            self.app.push_screen(ConsoleScreen(self.row.get("name", ""), urls))
+        elif action.opens == "xvmotion":
+            from .xvmotion import XvMotionWizard
+
+            others = [name for name in config.load().environments
+                      if name != getattr(getattr(self.app.session, "env", None), "name", None)]
+            if not others:
+                self._say("no other environment is registered to migrate into", warn=True)
+                return
+            self.app.push_screen(XvMotionWizard(self.app.session, self.row))
+
     def _maybe_confirm(self, action, value) -> None:
         if action.prompt and not value:
             return
@@ -3575,15 +3595,11 @@ class DetailScreen(Screen):
         self._run(action, value)
 
     def _run(self, action, value) -> None:
-        if action.key == "s" and self.row["tag"] == "h":
-            from .services import ServiceScreen
-
-            self.app.push_screen(ServiceScreen(self.row))
-            return
-        if action.key == "l":
-            # Not a fire-and-report action: its whole output is a URL to read and copy.
-            urls = ops.console_url(self.app.session, self.row["obj"])
-            self.app.push_screen(ConsoleScreen(self.row.get("name", ""), urls))
+        # Entries that open a screen rather than run an operation. Three of them were three
+        # special cases keyed off the letter, which is how a fourth would have become a
+        # fourth; the table says which now.
+        if getattr(action, "opens", None):
+            self._open_pane(action)
             return
         self._busy = True
         self._say(f"{action.label} …")

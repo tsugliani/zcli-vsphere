@@ -11,7 +11,7 @@ import typer
 from rich.padding import Padding
 from rich.text import Text
 
-from .. import inventory, ops, render, theme
+from .. import config, inventory, ops, render, theme
 from ..errors import Aborted, Partial, UsageError
 from ..objects import human_bytes
 
@@ -652,6 +652,83 @@ def register(vm_app: typer.Typer) -> None:
             ),
             "move",
         )
+
+    @vm_app.command("xvmotion")
+    def vm_xvmotion(
+        ctx: typer.Context,
+        ref: str,
+        to: str = typer.Option(..., "--to", help="destination environment"),
+        pool: str = typer.Option(None, "--pool", help="destination cluster or resource pool"),
+        folder: str = typer.Option(None, "--folder", help="destination folder"),
+        host: str = typer.Option(None, "--host", help="destination host"),
+        datastore: str = typer.Option(None, "--datastore", help="destination datastore"),
+        network: list[str] = typer.Option(None, "--network",
+                                          help='map a source network: "VM Network=Prod"'),
+        check_only: bool = typer.Option(False, "--check",
+                                        help="run the pre-flight and stop"),
+    ) -> None:
+        """Move a VM to another vCenter — cross-vCenter vMotion.
+
+        The scriptable half of the wizard. Everything named by an option is resolved in the
+        *destination* environment, and nothing moves until `CheckRelocate` has been asked;
+        `--check` stops there and prints the answer.
+
+        A source network with no `--network` mapping is matched by name if the destination
+        happens to have one, and refused otherwise. That match is a convenience and not a
+        promise: two estates commonly both have a `VM Network` carrying entirely different
+        subnets, and only you know which the workload needs.
+        """
+        from .. import xvmotion
+        from ..vsphere import connect
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        row = inventory.resolve_one(session, ref, "vm")
+
+        cfg = config.load()
+        dst_env = config.resolve_env(cfg, to)
+        dst = connect(dst_env)
+
+        plan = xvmotion.Plan(source=xvmotion.describe(session, row), vm=row["obj"],
+                             env_name=dst_env.name, session=dst, env=dst_env)
+        if plan.source.blockers:
+            raise UsageError(f"{row['name']} cannot cross a vCenter boundary",
+                             detail="; ".join(plan.source.blockers))
+
+        cluster = inventory.resolve_one(dst, pool, "cl") if pool else None
+        plan.pool = cluster["obj"].resourcePool if cluster else None
+        plan.folder = inventory.resolve_one(dst, folder, "f")["obj"] if folder else None
+        plan.host = inventory.resolve_one(dst, host, "h")["obj"] if host else None
+        plan.datastore = inventory.resolve_one(dst, datastore, "ds")["obj"] if datastore else None
+
+        chosen = dict(pair.split("=", 1) for pair in (network or []) if "=" in pair)
+        available = {r.get("name"): r for r in inventory.rows_for(dst, "pg")
+                     if not r.get("_uplink")}
+        for nic in plan.source.nics:
+            want = chosen.get(nic.network, nic.network)
+            if want not in available:
+                raise UsageError(
+                    f"no destination network for {nic.label} (on {nic.network!r})",
+                    detail="available: " + ", ".join(sorted(available)),
+                    hint=f'--network "{nic.network}=NAME"')
+            plan.networks[nic.network] = available[want]
+
+        findings = xvmotion.check(session, plan)
+        for finding in findings:
+            mark = "error" if finding.severity == "error" else "warning"
+            state.echo(f"  {mark:<8}{finding.kind}: {finding.message}")
+        errors = [f for f in findings if f.severity == "error"]
+        if check_only:
+            state.echo(f"  {len(errors)} error(s), {len(findings) - len(errors)} warning(s)")
+            return
+        if errors:
+            raise UsageError(f"{row['name']} cannot be migrated as planned",
+                             detail=f"{len(errors)} error(s) from the destination",
+                             hint="fix what is named above, or re-run with --check")
+
+        ops.task(xvmotion.migrate(plan))
+        state.echo(f"  {row['name']} is now on {dst_env.name}")
 
     @vm_app.command("rm")
     def vm_rm(

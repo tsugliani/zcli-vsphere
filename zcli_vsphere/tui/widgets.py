@@ -10,6 +10,7 @@ from __future__ import annotations
 from rich.spinner import Spinner as RichSpinner
 from rich.text import Text
 from textual.binding import Binding
+from textual.message import Message
 from textual.widgets import Static
 
 from .. import theme
@@ -167,6 +168,18 @@ class Choice(Static, can_focus=True):
         Binding("enter,space", "pick", "choose", show=False),
     ]
 
+    class Changed(Message):
+        """Posted when a value is chosen.
+
+        Forms that read every field on submit need nothing from this. A form whose *later*
+        fields depend on an earlier answer — the migration wizard cannot offer destination
+        datastores before it knows the destination — needs to know the moment one changes.
+        """
+
+        def __init__(self, choice: Choice) -> None:
+            super().__init__()
+            self.choice = choice
+
     def __init__(self, label: str, options: list[str], *, value: str = "",
                  rows: list[dict] | None = None, tag: str = "", key: str = "name",
                  labels: list[str] | None = None, **kw):
@@ -207,6 +220,7 @@ class Choice(Static, can_focus=True):
             if value in self.options:
                 self.index = self.options.index(value)
                 self.refresh()
+                self.post_message(self.Changed(self))
 
         self.app.push_screen(
             ChildPicker(self.label, [(self.tag or "vm", rows)], subtitle="choose one"), chosen
