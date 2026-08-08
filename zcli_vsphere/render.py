@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import pathlib
 from typing import Any
 
 from rich.console import Console
@@ -25,11 +26,60 @@ from .objects import ObjectType
 
 _console: Console | None = None
 
+# Where to write an SVG of this run's output, if `--svg` was given. Set before the console
+# is built, because Rich decides whether to keep a copy of everything it prints at
+# construction time and a console already handed out cannot start recording.
+_svg_path: str | None = None
+
 
 # Rich falls back to 80 columns when stdout is not a terminal, which squeezes these
 # tables into unreadable stubs the moment you pipe to `less` or a file. A real TTY still
 # uses its own width; only the non-TTY default changes.
 PIPE_WIDTH = 120
+
+
+def record_svg(path: str | None) -> None:
+    """Ask this run to keep a copy of its output, for `--svg`.
+
+    Called from the main callback before any command runs. Rich decides at construction
+    whether a console records, so this cannot be turned on later — which is why it is a
+    module-level flag rather than an argument to `console()`.
+    """
+    global _svg_path, _console
+    _svg_path = path
+    # Drop any console built earlier in this process, so the next one is built with
+    # recording set the way it was just asked for. Both directions matter: off to on so
+    # `--svg` captures anything, and on to off so a recorder does not outlive its run.
+    _console = None
+
+
+def write_svg(title: str) -> str | None:
+    """Write the recorded output, and say where. `None` when `--svg` was not given.
+
+    Written whatever the outcome, including a failure: the reason to want an SVG of a
+    terminal is usually that something went wrong in it, and an exporter that only fires
+    on success would miss every case worth exporting.
+    """
+    if not _svg_path or _console is None:
+        return None
+    pathlib.Path(_svg_path).write_text(_console.export_svg(title=title))
+    return _svg_path
+
+
+_err_console: Console | None = None
+
+
+def err_console() -> Console:
+    """A console on stderr, for notices that must not land in stdout.
+
+    Anything printed to stdout is part of the command's answer — under `--json` it has to
+    parse, under a pipe it gets counted. A note about a side file written along the way is
+    neither, so it goes where diagnostics go.
+    """
+    global _err_console
+    if _err_console is None:
+        _err_console = Console(theme=theme.RICH_THEME, stderr=True, highlight=False)
+    return _err_console
 
 
 def console(*, no_color: bool = False) -> Console:
@@ -48,6 +98,7 @@ def console(*, no_color: bool = False) -> Console:
             highlight=False,
             soft_wrap=False,
             width=width,
+            record=bool(_svg_path),
         )
     return _console
 

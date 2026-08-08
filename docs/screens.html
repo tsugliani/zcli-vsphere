@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 217 problems the build actually hit — including one where my own safety guard
+      records the 218 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 632 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 635 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (217)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (218)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3709,6 +3709,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-219">
+        <header>
+          <span class="num">219</span>
+          <div>
+            <h3>The TUI could be shown to someone; the CLI could only be pasted</h3>
+            <p class="area">Output &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked for an SVG output option on the CLI, matching the screenshots the TUI produces. A terminal session that shows a fault is a screenshot away from a ticket; a CLI run was a wall of text with the colour stripped out of it.</dd>
+          <dt>Cause</dt><dd>Rich can export what a console printed, but only if the console was built recording — the decision is made in the constructor and a console already handed out cannot start. Ours is a module-level singleton created on first use, which in a CLI run is well before the option that asks for the export is parsed.</dd>
+          <dt>Fix</dt><dd><code>--svg PATH</code> on the root callback, which sets the flag and drops any console built earlier so the next one records. The file is written from a <code>finally</code> in the entry point, and the confirmation goes to stderr so stdout stays exactly what it was.</dd>
+          <dt>Why this way</dt><dd class="why">Three things were wrong first, and each is the same lesson from a different angle: where the code sits decides what it does.<br><br>The helper was inserted between <code>@app.callback</code> and the function it decorated, so the helper <em>became</em> the callback and every global option — <code>-e</code>, <code>--json</code>, all of them — silently vanished from <code>--help</code> while still working. Then the export written after <code>app()</code> never ran, because Click leaves by raising <code>SystemExit</code>; a <code>finally</code> is the only placement that catches the failing runs, which are the ones worth exporting. And <code>--json</code> prints straight to stdout on purpose, so nothing reaches the recorder — the two together are refused with a sentence rather than writing a blank picture and reporting success.<br><br>Writing the tests found a fault in the test harness itself: the stub standing in for <code>_bulk</code> returned bare rows where the reporter unpacks <code>(row, text)</code> pairs, so every <em>confirmed</em> destroy in the suite actually died with exit 5 in the reporter. Nothing noticed, because those tests only counted what the stub was handed. The first test to look at the output afterwards found it.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-218">
         <header>
           <span class="num">218</span>
@@ -3751,7 +3767,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">632</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">635</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

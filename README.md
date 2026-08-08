@@ -348,6 +348,10 @@ under `-v` to have something to send. It rotates at 10 MB and keeps 5.
 
 `--log-file PATH` writes an *additional* copy of one run to a path you choose; the always-on log keeps its own.
 
+`--svg PATH` writes what the run *showed* — colour, tables and all — as an SVG, on success and on failure alike, which
+is usually the fastest way to put a terminal into a ticket. It is refused alongside `--json`: machine output goes
+straight to stdout and never reaches the recorder, so the picture would be blank.
+
 Passwords, session tokens and NFC lease tickets are redacted in **every** log sink — at the sink, not the call site,
 because call sites forget — so `-vv` output and the log file are both safe to paste into an issue.
 

@@ -58,7 +58,10 @@ def run(monkeypatch, argv, *, rows=None, answers=None, session=None):
 
     def record(_state, rows, _action):
         done.append(len(rows))
-        return (list(rows), [])
+        # `(row, text)` pairs, the shape `_report` unpacks. Returning bare rows made every
+        # confirmed run die in the reporter with exit 5, and the tests still passed
+        # because they only counted what `_bulk` was handed.
+        return ([(row, "done") for row in rows], [])
 
     monkeypatch.setattr(ops_cmds, "_bulk", record)
 
@@ -367,3 +370,56 @@ def test_removing_the_default_environment_hands_the_default_on(monkeypatch):
     after = config.load()
     assert "lab" not in after.environments
     assert after.default_env == "prod", f"the default was left dangling: {after.default_env}"
+
+
+# ── --svg, the output as a picture ───────────────────────────────────────────
+
+
+@pytest.fixture(autouse=True)
+def _forget_the_console():
+    """Rich decides at construction whether a console records, and ours is a module
+    global. Left set, one `--svg` test makes every later test share its recorder."""
+    yield
+    from zcli_vsphere import render
+
+    render.record_svg(None)
+
+
+def test_svg_captures_what_the_command_printed(monkeypatch, tmp_path):
+    """The point of the option: what the terminal showed, as a file you can attach to a
+    ticket. An SVG that renders but holds none of the output is the failure mode — the
+    console has to be built recording, which cannot be switched on afterwards."""
+    out = tmp_path / "run.svg"
+
+    _result, done = run(monkeypatch, ["--svg", str(out), "vm", "rm", "zbox-01", "-y"])
+
+    assert done == [1], "the command itself did not run"
+    body = out.read_text()
+    assert body.startswith("<svg") or "<svg" in body[:400], body[:200]
+    assert "zbox-01" in body, "the SVG is a picture of nothing"
+
+
+def test_svg_is_written_when_the_command_fails(monkeypatch, tmp_path):
+    """The runs worth exporting are as often the ones that went wrong. Click leaves by
+    raising `SystemExit`, so an export written after the app returns never happens."""
+    out = tmp_path / "refused.svg"
+
+    result, done = run(monkeypatch, ["--svg", str(out), "vm", "rm", "zbox-01"],
+                       answers=[False])
+
+    assert result.exit_code != 0 and done == []
+    assert out.exists(), "the failing run wrote no SVG"
+    assert "cancel" in out.read_text().lower(), "the refusal is missing from the picture"
+
+
+def test_svg_and_json_are_refused_rather_than_writing_a_blank(monkeypatch, tmp_path):
+    """`--json` prints straight to stdout so a pipe gets the bytes unwrapped, which means
+    the recorder sees nothing. Writing an empty picture and calling it success is worse
+    than saying no."""
+    out = tmp_path / "both.svg"
+
+    result, _done = run(monkeypatch, ["--svg", str(out), "--json", "vm", "rm", "zbox-01"])
+
+    assert result.exit_code == 2, result.output
+    assert not out.exists(), "it wrote a blank SVG anyway"
+    assert "--json" in result.output

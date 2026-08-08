@@ -3615,6 +3615,38 @@ ISSUES = [
        "with the four panes that go greedy named.",
    tag="reported"),
 
+ dict(n=219, area="Output", title="The TUI could be shown to someone; the CLI could only be pasted",
+   symptom="Asked for an SVG output option on the CLI, matching the screenshots the TUI "
+           "produces. A terminal session that shows a fault is a screenshot away from a "
+           "ticket; a CLI run was a wall of text with the colour stripped out of it.",
+   cause="Rich can export what a console printed, but only if the console was built "
+         "recording — the decision is made in the constructor and a console already handed "
+         "out cannot start. Ours is a module-level singleton created on first use, which "
+         "in a CLI run is well before the option that asks for the export is parsed.",
+   fix="<code>--svg PATH</code> on the root callback, which sets the flag and drops any "
+       "console built earlier so the next one records. The file is written from a "
+       "<code>finally</code> in the entry point, and the confirmation goes to stderr so "
+       "stdout stays exactly what it was.",
+   why="Three things were wrong first, and each is the same lesson from a different "
+       "angle: where the code sits decides what it does.<br><br>"
+       "The helper was inserted between <code>@app.callback</code> and the function it "
+       "decorated, so the helper <em>became</em> the callback and every global option — "
+       "<code>-e</code>, <code>--json</code>, all of them — silently vanished from "
+       "<code>--help</code> while still working. Then the export written after "
+       "<code>app()</code> never ran, because Click leaves by raising "
+       "<code>SystemExit</code>; a <code>finally</code> is the only placement that "
+       "catches the failing runs, which are the ones worth exporting. And "
+       "<code>--json</code> prints straight to stdout on purpose, so nothing reaches the "
+       "recorder — the two together are refused with a sentence rather than writing a "
+       "blank picture and reporting success.<br><br>"
+       "Writing the tests found a fault in the test harness itself: the stub standing in "
+       "for <code>_bulk</code> returned bare rows where the reporter unpacks "
+       "<code>(row, text)</code> pairs, so every <em>confirmed</em> destroy in the suite "
+       "actually died with exit 5 in the reporter. Nothing noticed, because those tests "
+       "only counted what the stub was handed. The first test to look at the output "
+       "afterwards found it.",
+   tag="reported"),
+
  dict(n=218, area="Testing", title="One hundred and fourteen commands, one of them ever run",
    symptom="Asked whether every CLI and TUI use case has a test. Measured rather than "
            "guessed: 114 CLI commands and exactly one of them — <code>vm xvmotion</code> — "
@@ -3817,7 +3849,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 632, "no network, no config, no vCenter", "the default run"),
+ ("unit", 635, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

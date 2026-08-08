@@ -11,6 +11,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Added
 
+- **`--svg PATH` exports a run as a picture.** What the terminal showed — colour, tables,
+  bars — written on every exit path, including the failures, which are the runs most worth
+  attaching to a ticket. Refused together with `--json`, which bypasses the renderer and
+  would produce a blank one.
+
 - **Cross-vCenter vMotion.** Move a running VM to another vCenter — `X` in a VM's actions
   pane opens a five-phase wizard (source · destination · placement · networks · pre-flight),
   and `vm xvmotion REF --to ENV` is the scriptable form with `--check` to stop after the

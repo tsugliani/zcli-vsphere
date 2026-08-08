@@ -15,7 +15,7 @@ from pathlib import Path
 import typer
 
 from .. import __version__, config, log, render
-from ..errors import ZcliError
+from ..errors import UsageError, ZcliError
 from ..vsphere import Session, connect
 
 
@@ -64,6 +64,18 @@ def _version() -> str:
         return __version__
 
 
+def _write_svg() -> None:
+    """Write the `--svg` export, if one was asked for, and say where it went.
+
+    On every exit path including the failures: the reason to want a picture of a terminal
+    is usually that something went wrong in it, and an exporter that only fires on success
+    would miss every run worth exporting.
+    """
+    written = render.write_svg(title=f"zcli-vsphere {' '.join(sys.argv[1:])}"[:70])
+    if written:
+        render.err_console().print(f"  wrote {written}", style="muted")
+
+
 @app.callback(invoke_without_command=True)
 def main_callback(
     ctx: typer.Context,
@@ -82,6 +94,9 @@ def main_callback(
     log_file: Path = typer.Option(
         None, "--log-file",
         help="Also write this run to PATH. The always-on log keeps its own copy."),
+    svg: Path = typer.Option(
+        None, "--svg",
+        help="Also write this run's output to PATH as an SVG, as the TUI is screenshotted."),
     no_color: bool = typer.Option(False, "--no-color", help="Disable colour."),
     show_version: bool = typer.Option(False, "--version", help="Show version and exit."),
 ) -> None:
@@ -90,6 +105,15 @@ def main_callback(
         raise typer.Exit()
 
     log.setup(verbose=verbose, quiet=quiet, log_file=log_file)
+    # Before the console is built: Rich decides at construction whether to keep a copy of
+    # what it prints, and a console already handed out cannot start recording.
+    if svg and as_json:
+        # `--json` writes straight to stdout rather than through the console, on purpose:
+        # a pipe should get the bytes unwrapped. Nothing reaches the recorder, so the SVG
+        # would be a blank picture. Say so rather than write one.
+        raise UsageError("--svg captures rendered output, which --json bypasses",
+                         hint="drop one of --svg / --json")
+    render.record_svg(str(svg) if svg else None)
     render.console(no_color=no_color)
 
     # The first line of any report: what was run, and with what. Nothing else in the file
@@ -175,7 +199,20 @@ app.command("tui")(tui_cmds.tui_cmd)
 
 
 def main() -> None:
-    """Console-script entry point: turn our exceptions into clean messages + codes."""
+    """Console-script entry point.
+
+    The export runs in a `finally` because Click exits by raising `SystemExit`, so nothing
+    written after `app()` would ever run — and because the runs worth exporting are as
+    often the ones that failed as the ones that worked.
+    """
+    try:
+        _run()
+    finally:
+        _write_svg()
+
+
+def _run() -> None:
+    """Turn our exceptions into clean messages + codes."""
     try:
         app()
     except ZcliError as exc:
