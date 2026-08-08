@@ -791,7 +791,10 @@ def register(vm_app: typer.Typer) -> None:
     @vm_app.command("rm")
     def vm_rm(
         ctx: typer.Context,
-        refs: list[str] = typer.Argument(...),
+        # Optional, like every other command that takes `--filter`. Required, it made
+        # `vm rm --filter zbox` impossible — the option was advertised and unusable on its
+        # own, which is worse than not offering it.
+        refs: list[str] = typer.Argument(None, help="Name, path, moref or glob."),
         filter_: list[str] = typer.Option(None, "--filter"),
         yes: bool = typer.Option(False, "-y", "--yes"),
     ) -> None:

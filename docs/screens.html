@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 216 problems the build actually hit — including one where my own safety guard
+      records the 217 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 615 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 623 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (216)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (217)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3709,6 +3709,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-218">
+        <header>
+          <span class="num">218</span>
+          <div>
+            <h3>One hundred and fourteen commands, one of them ever run</h3>
+            <p class="area">Testing &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked whether every CLI and TUI use case has a test. Measured rather than guessed: 114 CLI commands and exactly one of them — <code>vm xvmotion</code> — is ever invoked by a test. 31 TUI screens, 14 of them driven with real keystrokes.</dd>
+          <dt>Cause</dt><dd>Not neglect: the layer beneath is covered well, and the structural checks are strong — every TUI action has a CLI command, every command exists and has help, every advertised key is bound. What none of that runs is a command. The faults that live in one are argument parsing, refusals that stop firing, and output that changed shape.</dd>
+          <dt>Fix</dt><dd>A harness that invokes through <code>main()</code> — where a <code>ZcliError</code> becomes the message and exit code an operator actually gets — and records at <code>_bulk</code>, the funnel every acting command passes through. Started with the commands that destroy: a listing that breaks is visible immediately, a confirmation that stops asking is not.</dd>
+          <dt>Why this way</dt><dd class="why">The first eight tests found a real fault in the first command they touched. <code>vm rm</code> declared <code>refs</code> as required, so <code>vm rm --filter zbox</code> was impossible — the option was advertised on the one command where matching a pattern matters most, and unusable on its own. Every other command taking <code>--filter</code> makes the argument optional; this one did not, and nothing had ever run it to find out.<br><br>Two of the tests were wrong before they were right, and both mistakes are worth keeping. Patching <code>ops.destroy</code> did nothing, because the power commands capture their function when they are registered at import time — recording at the funnel is the fix. And a guard written to refuse an empty destroy turned out to be unreachable: <code>_targets</code> already refuses, with better wording. The test proved the new code dead, which is the second-best thing a test can do.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-200">
         <header>
           <span class="num">200</span>
@@ -3735,7 +3751,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">615</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">623</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

@@ -164,6 +164,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **`vm rm --filter` works.** The argument was required, so the option was advertised on the
+  one destructive command where matching a pattern matters most and could not be used on its
+  own. Every other command taking `--filter` already allowed it.
+
 - **Tasks whose entity is a Content Library are listed.** Reading one raised
   `KeyError: 'ContentLibrary'` — a vAPI type pyVmomi cannot map — while deserialising a field
   this app never reads, and the task was dropped whole and silently. The first read now asks

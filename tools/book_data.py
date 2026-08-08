@@ -3615,6 +3615,35 @@ ISSUES = [
        "with the four panes that go greedy named.",
    tag="reported"),
 
+ dict(n=218, area="Testing", title="One hundred and fourteen commands, one of them ever run",
+   symptom="Asked whether every CLI and TUI use case has a test. Measured rather than "
+           "guessed: 114 CLI commands and exactly one of them — <code>vm xvmotion</code> — "
+           "is ever invoked by a test. 31 TUI screens, 14 of them driven with real "
+           "keystrokes.",
+   cause="Not neglect: the layer beneath is covered well, and the structural checks are "
+         "strong — every TUI action has a CLI command, every command exists and has help, "
+         "every advertised key is bound. What none of that runs is a command. The faults "
+         "that live in one are argument parsing, refusals that stop firing, and output "
+         "that changed shape.",
+   fix="A harness that invokes through <code>main()</code> — where a "
+       "<code>ZcliError</code> becomes the message and exit code an operator actually "
+       "gets — and records at <code>_bulk</code>, the funnel every acting command passes "
+       "through. Started with the commands that destroy: a listing that breaks is visible "
+       "immediately, a confirmation that stops asking is not.",
+   why="The first eight tests found a real fault in the first command they touched. "
+       "<code>vm rm</code> declared <code>refs</code> as required, so "
+       "<code>vm rm --filter zbox</code> was impossible — the option was advertised on "
+       "the one command where matching a pattern matters most, and unusable on its own. "
+       "Every other command taking <code>--filter</code> makes the argument optional; "
+       "this one did not, and nothing had ever run it to find out.<br><br>"
+       "Two of the tests were wrong before they were right, and both mistakes are worth "
+       "keeping. Patching <code>ops.destroy</code> did nothing, because the power commands "
+       "capture their function when they are registered at import time — recording at the "
+       "funnel is the fix. And a guard written to refuse an empty destroy turned out to be "
+       "unreachable: <code>_targets</code> already refuses, with better wording. The test "
+       "proved the new code dead, which is the second-best thing a test can do.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3788,7 +3817,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 615, "no network, no config, no vCenter", "the default run"),
+ ("unit", 623, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
