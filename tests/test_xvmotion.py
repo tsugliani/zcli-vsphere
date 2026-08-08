@@ -875,17 +875,24 @@ def test_the_last_phase_recaps_the_move_as_two_columns():
     plan.networks = {"VM Network": {"name": "Prod-10"}}
 
     text = recap_lines(plan, 92).plain
+    assert text
     lines = [line for line in text.splitlines() if line.strip()]
 
     # Both estates named, once, at the top.
     assert "timetest" in lines[0] and "cloud" in lines[0]
     assert lines[0].index("timetest") < lines[0].index("cloud"), "the columns are swapped"
 
-    # What moves is marked; what does not says so rather than repeating itself.
+    # What moves is marked.
     moved = [line for line in lines if "→" in line]
     assert any("NFS-01" in line and "NFS-02" in line for line in moved)
     assert any("Prod-10" in line for line in moved)
-    assert any("unchanged" in line for line in lines), "every row claims to change"
+
+    # And only what a migration can change is here. The name, the CPU, the memory and the
+    # disks cross exactly as they are; rows that can never differ are noise in a table
+    # whose job is showing the differences, and there were four of them against three that
+    # mattered. Phase 1 still lists all of it.
+    for never in ("xvtest-01", "vCPU", "16 GB", "disk"):
+        assert never not in text, f"{never!r} cannot change and is still in the recap"
 
     # The label column is measured: `cpu · memory` is twelve characters and an
     # eleven-cell column pushed its value out of line with every row above it.

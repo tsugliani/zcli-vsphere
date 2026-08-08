@@ -205,10 +205,11 @@ def recap_lines(plan, width: int = 92) -> Text:
     source = plan.source
     left = max(28, (width - 6) // 2)
 
-    # Measured, not guessed: `cpu · memory` is twelve characters and an eleven-cell column
-    # pushed its value out of line with every row above it.
-    labels = ("vm", "host", "folder", "datastore", "cpu · memory", "storage",
-              *(nic.label for nic in source.nics))
+    # Only what a migration can change. The name, the CPU, the memory and the disks cross
+    # exactly as they are — a row that can never differ is noise in a table whose whole job
+    # is showing the differences, and four such rows buried the three that matter.
+    # Phase 1 lists all of it for anyone who wants to check what is moving.
+    labels = ("host", "folder", "datastore", *(nic.label for nic in source.nics))
     stall = max(len(label) for label in labels) + 2
 
     def row(label: str, was: str, becomes: str) -> None:
@@ -226,7 +227,6 @@ def recap_lines(plan, width: int = 92) -> Text:
                style=f"bold {theme.CYAN}")
     out.append("\n")
 
-    row("vm", source.name, "")
     row("host", source.host, _name_of(plan.host) or "chosen by DRS")
     row("folder", source.folder, _name_of(plan.folder))
     row("datastore", ", ".join(sorted({d.datastore for d in source.disks})),
@@ -234,8 +234,6 @@ def recap_lines(plan, width: int = 92) -> Text:
     for nic in source.nics:
         chosen = plan.networks.get(nic.network)
         row(nic.label, nic.network, (chosen or {}).get("name", ""))
-    row("cpu · memory", f"{source.cpus} vCPU · {source.memory_mb / 1024:.0f} GB", "")
-    row("storage", f"{source.total_gb:.0f} GB across {len(source.disks)} disk(s)", "")
     return out
 
 

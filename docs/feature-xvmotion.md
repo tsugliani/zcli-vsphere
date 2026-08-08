@@ -423,16 +423,20 @@ they are found by looking rather than by remembering. A value that does not move
 `unchanged` rather than repeating itself, so a column of identical text does not bury the
 two or three lines that matter:
 
-                     timetest                     cloud
+                  timetest                        cloud
 
-       vm            xvtest-01                    unchanged
-       host          esxi11.timetest.zpod.io    → chosen by DRS
-       folder        /Datacenter/vm             → workloads
-       datastore     NFS-01                     → NFS-02
-       nic0          VM Network                 → Prod-10
-       cpu · memory  2 vCPU · 4 GB                unchanged
-       storage       16 GB across 1 disk(s)       unchanged
+       host       esxi11.timetest.zpod.io       → chosen by DRS
+       folder     /Datacenter/vm                → workloads
+       datastore  NFS-01                        → NFS-02
+       nic0       VM Network                    → Prod-10
 
-The label column is measured rather than fixed — `cpu · memory` is twelve characters and
-an eleven-cell column pushed its value out of line with every row above it, which is the
-third time in this app a guessed column width has done exactly that.
+Only what a migration can change. The first version listed the name, the CPU, the memory
+and the disks too, all of them reading `unchanged` — four rows that can never differ,
+against three that can, in a table whose whole job is showing the differences. A VM keeps
+its name and its hardware when it moves; phase 1 still lists all of it for anyone checking
+what is being sent.
+
+The label column is measured rather than fixed. `cpu · memory` was twelve characters
+against an eleven-cell column and pushed its value out of line with every row above it —
+the third time in this app a guessed column width has done exactly that, so the test
+asserts the rows start in one column rather than asserting a number.
