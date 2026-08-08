@@ -428,6 +428,8 @@ class ExplorerScreen(Screen):
         self.lens = lens
         self._indexes: dict[str, LensIndex] = {}
         self._tree_index = LensIndex()
+        self._watchers: list = []
+        self._rebuild_timer = None
 
     def compose(self) -> ComposeResult:
         yield HeaderBar(self.app.session, id="header")
@@ -458,6 +460,63 @@ class ExplorerScreen(Screen):
 
     def on_mount(self) -> None:
         self.build()
+        self._watch_inventory()
+
+    def on_unmount(self) -> None:
+        # Unblocks the waiting threads immediately; without it each sits on its socket
+        # until the wait times out, and a lens change makes a new one every time.
+        for watcher in self._watchers:
+            watcher.stop()
+        self._watchers = []
+
+    def _watch_inventory(self) -> None:
+        """One watcher per connected environment, pushing rather than polling.
+
+        The tree was a photograph: migrate a VM to another vCenter and it stayed under the
+        source until something else rebuilt the screen. A timer would have cost nine
+        batched queries per environment per tick and still missed everything between two
+        of them.
+        """
+        from .. import watch
+
+        for name, session in (self.app.sessions or
+                              ({"": self.app.session} if self.app.session else {})).items():
+            if not getattr(session, "supports_updates", False):
+                continue
+            watcher = watch.InventoryWatcher(session)
+            try:
+                watcher.start()
+            except Exception as exc:  # noqa: BLE001 - a tree that cannot watch still draws
+                log.warning(f"inventory watcher unavailable on {name or 'this vCenter'}: {exc}")
+                continue
+            self._watchers.append(watcher)
+            self._follow(watcher, session)
+
+    @work(thread=True, group="inventory-watch")
+    @guarded
+    def _follow(self, watcher, session) -> None:
+        while not watcher._stopped:
+            change = watcher.wait()
+            if change:
+                self.app.call_from_thread(self._inventory_changed, session, change)
+
+    def _inventory_changed(self, session, change) -> None:
+        """Drop what changed and redraw, once, however many updates arrived.
+
+        Coalesced on a timer: a migration emits a burst — the VM leaves one vCenter,
+        arrives at the other, changes host, changes power state — and rebuilding on each
+        would redraw the tree four times and move the cursor under the reader's hands.
+        """
+        for tag in change.tags:
+            session.invalidate(tag)
+        if self._rebuild_timer is not None:
+            self._rebuild_timer.stop()
+        self._rebuild_timer = self.set_timer(0.4, self._rebuild_from_watch)
+
+    def _rebuild_from_watch(self) -> None:
+        if self.is_mounted:
+            log.debug("inventory changed — rebuilding the tree")
+            self.build()
 
     def build(self) -> None:
         """Dress the tree now, fill it from a worker.

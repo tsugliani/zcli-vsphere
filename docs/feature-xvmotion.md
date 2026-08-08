@@ -371,3 +371,41 @@ not backwards compatible for an incoming VM. Checkable in advance — both sides
 versions are already collected — and worth doing, because this is the fault an operator
 meets when the two vCenters are on different releases, which is the normal case for a lab
 and a provider.
+
+
+### Day 2 — the tree stops being a photograph
+
+Reported: with `cloud` and `timetest` both in the tree, migrating `xvtest-01` between them
+left it drawn under the source. The explorer read the inventory once and drew it;
+everything after that was a lie of omission.
+
+`WaitForUpdatesEx`, not a timer — the same mechanism the Tasks view already uses, pointed
+at the inventory. A poll would have cost nine batched queries per environment per tick
+whether or not anything moved, and still missed everything between two ticks.
+
+One watcher per connected environment, on its own property collector (the mechanism is
+stateful per collector, and sharing the session's would corrupt the batched reads
+everything else depends on). It watches six types and only the properties the tree is
+drawn from: `summary.quickStats` moves constantly, the explorer shows none of it, and
+waking the app for it is a poll with extra steps.
+
+Two decisions that are not obvious from the mechanism:
+
+- **The watcher does not decide what a change means.** It reports which tags are now stale
+  and whether anything appeared or vanished; the screen decides whether that is worth a
+  rebuild. Working out that "parent changed" means "redraw this branch" belongs where the
+  branches are.
+- **Rebuilds are coalesced.** A migration emits a burst — the VM leaves one vCenter,
+  arrives at the other, changes host, changes power state — and rebuilding on each would
+  redraw the tree four times and move the cursor under the reader's hands. One timer,
+  0.4 s, restarted by each update.
+
+Armed on both vCenters and a real migration run underneath it:
+
+    armed; migrating xvtest-01 cloud → timetest …
+    migration done at 137.3s
+      136.9s  timetest  tags=['tpl', 'vm'] structural=False
+      137.0s  cloud     tags=['tpl', 'vm'] structural=True
+
+The source saw it leave, the destination saw it settle, both within a tenth of a second of
+the task completing.

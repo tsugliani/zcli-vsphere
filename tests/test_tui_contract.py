@@ -5843,3 +5843,86 @@ def test_the_settings_pane_has_a_tab_per_section():
     assert "Nerd Font icons" in shown[0]
     assert "Nerd Font icons" not in shown[-1], "the TASKS tab is showing APPEARANCE"
     assert "Ended" in shown[-1] and "Took" in shown[-1], shown[-1]
+
+
+def test_a_pushed_inventory_change_rebuilds_the_tree():
+    """Reported: a VM migrated to another vCenter stayed drawn under the source.
+
+    The explorer read the inventory once and drew it. Everything after that was a lie of
+    omission — and polling would have cost nine batched queries per environment per tick
+    while still missing everything between two of them.
+
+    Driven the way the watcher drives it: hand the screen a change and check it drops the
+    right caches and redraws, once.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.watch import Change
+
+    async def push():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            for _ in range(20):
+                await pilot.pause()
+            screen = app.screen
+
+            dropped = []
+            original = app.session.invalidate
+            app.session.invalidate = lambda tag=None: dropped.append(tag)
+            builds = []
+            screen.build = lambda: builds.append(1)
+
+            # A burst, as a migration emits: several updates in quick succession.
+            for _ in range(4):
+                screen._inventory_changed(app.session, Change({"vm", "tpl"}, True))
+                await pilot.pause()
+            # Nothing yet — the rebuild is coalesced.
+            during = len(builds)
+            for _ in range(20):
+                await pilot.pause()
+
+            app.session.invalidate = original
+            return dropped, during, len(builds)
+
+    dropped, during, after = asyncio.run(push())
+
+    assert set(dropped) == {"vm", "tpl"}, f"the wrong caches were dropped: {dropped}"
+    assert during == 0, "it rebuilt on the first update instead of waiting for the burst"
+    assert after == 1, (
+        f"a burst of four updates caused {after} rebuilds — the tree would redraw four "
+        "times and move the cursor under the reader's hands")
+
+
+def test_the_explorer_stops_watching_when_it_goes_away():
+    """A watcher left running holds a thread on a socket, and a lens change makes a new one
+    every time — so the leak is not one thread, it is one per lens change for the life of
+    the app."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    stopped = []
+
+    class _Watcher:
+        _stopped = False
+
+        def stop(self):
+            stopped.append(1)
+
+    async def leave():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            screen = app.screen
+            screen._watchers = [_Watcher(), _Watcher()]
+            screen.on_unmount()
+            return screen._watchers
+
+    remaining = asyncio.run(leave())
+
+    assert len(stopped) == 2, "the watchers were not stopped"
+    assert remaining == [], "the screen still holds watchers it has stopped"
