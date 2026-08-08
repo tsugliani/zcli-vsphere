@@ -423,3 +423,43 @@ def test_svg_and_json_are_refused_rather_than_writing_a_blank(monkeypatch, tmp_p
     assert result.exit_code == 2, result.output
     assert not out.exists(), "it wrote a blank SVG anyway"
     assert "--json" in result.output
+
+
+def _svg_columns(path) -> int:
+    """The exported picture's width, in terminal columns.
+
+    Rich's SVG is a fixed-pitch grid: 12.2px a column plus the frame. Reading it back is
+    the only way to assert on the width from outside, and the arithmetic is checked by the
+    tests either side of it — a wrong constant makes both fail, not neither.
+    """
+    import re
+
+    box = re.search(r'viewBox="0 0 ([0-9.]+)', path.read_text())
+    return round((float(box.group(1)) - 19) / 12.2)
+
+
+def test_the_svg_is_as_wide_as_the_output_not_as_wide_as_the_terminal(monkeypatch,
+                                                                     tmp_path):
+    """A 225-column terminal exported 225 columns of panel border around sixty columns of
+    output. The picture should follow the content, so the same command gives the same
+    picture whatever terminal it was run in."""
+    monkeypatch.setenv("COLUMNS", "240")
+    wide = tmp_path / "wide.svg"
+    run(monkeypatch, ["--svg", str(wide), "vm", "rm", "zbox-01"], answers=[False])
+
+    monkeypatch.setenv("COLUMNS", "120")
+    narrow = tmp_path / "narrow.svg"
+    run(monkeypatch, ["--svg", str(narrow), "vm", "rm", "zbox-01"], answers=[False])
+
+    assert _svg_columns(wide) == _svg_columns(narrow), "the terminal still decides the width"
+    assert _svg_columns(wide) < 120, f"nothing was reclaimed: {_svg_columns(wide)} columns"
+
+
+def test_the_svg_never_draws_wider_than_the_terminal_did(monkeypatch, tmp_path):
+    """The other bound. Output too wide for the terminal was already wrapped on the way
+    out; re-drawing it wider would put a layout in the picture that nobody saw."""
+    monkeypatch.setenv("COLUMNS", "60")
+    out = tmp_path / "squeezed.svg"
+    run(monkeypatch, ["--svg", str(out), "vm", "rm", "zbox-01"], answers=[False])
+
+    assert _svg_columns(out) <= 60, f"it drew {_svg_columns(out)} columns into 60"

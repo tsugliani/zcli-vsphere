@@ -3627,7 +3627,18 @@ ISSUES = [
        "console built earlier so the next one records. The file is written from a "
        "<code>finally</code> in the entry point, and the confirmation goes to stderr so "
        "stdout stays exactly what it was.",
-   why="Three things were wrong first, and each is the same lesson from a different "
+   why="Reported straight after it shipped: on a 225-column terminal the export was "
+       "225 columns of panel border around sixty columns of output — correct, and mostly "
+       "empty. Rich's recorder keeps text already laid out for the width it was printed "
+       "at, so nothing can be re-flowed and cropping the picture would not help: the "
+       "panel border genuinely reaches the far edge. The console now keeps the "
+       "<em>renderables</em> instead, measures what they need — Rich's maximum "
+       "measurement is the width at which nothing wraps, which for an expanding panel is "
+       "its content plus its borders — and draws them again into a console exactly that "
+       "wide, capped at the real terminal so the picture never shows a layout nobody saw. "
+       "The same command now exports the same picture from any terminal: 63 columns "
+       "rather than 225.<br><br>"
+       "Three things were wrong first, and each is the same lesson from a different "
        "angle: where the code sits decides what it does.<br><br>"
        "The helper was inserted between <code>@app.callback</code> and the function it "
        "decorated, so the helper <em>became</em> the callback and every global option — "
@@ -3849,7 +3860,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 635, "no network, no config, no vCenter", "the default run"),
+ ("unit", 637, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

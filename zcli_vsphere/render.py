@@ -26,10 +26,19 @@ from .objects import ObjectType
 
 _console: Console | None = None
 
-# Where to write an SVG of this run's output, if `--svg` was given. Set before the console
-# is built, because Rich decides whether to keep a copy of everything it prints at
-# construction time and a console already handed out cannot start recording.
+# Where to write an SVG of this run's output, if `--svg` was given.
 _svg_path: str | None = None
+
+# What was printed this run, as the renderables themselves rather than as laid-out text.
+# Rich's own recorder keeps the latter, which is why it cannot be re-flowed: `--svg` wants
+# the picture at the width the *content* needs, and a 220-column terminal records 220
+# columns of panel border around sixty columns of output.
+_printed: list[tuple[tuple, dict]] = []
+_no_color = False
+
+# A picture narrower than this is harder to read than one with slack in it, and a one-line
+# result would otherwise export as a sliver.
+MIN_SVG_WIDTH = 46
 
 
 # Rich falls back to 80 columns when stdout is not a terminal, which squeezes these
@@ -38,31 +47,85 @@ _svg_path: str | None = None
 PIPE_WIDTH = 120
 
 
-def record_svg(path: str | None) -> None:
-    """Ask this run to keep a copy of its output, for `--svg`.
+class _Console(Console):
+    """A console that also keeps what it was asked to print, so `--svg` can re-render it.
 
-    Called from the main callback before any command runs. Rich decides at construction
-    whether a console records, so this cannot be turned on later — which is why it is a
-    module-level flag rather than an argument to `console()`.
+    Only `print` is intercepted, which is everything this codebase draws with. Live
+    displays — the status spinner, the transfer bars — go through their own machinery and
+    so are absent from the export, which is the right outcome: a progress bar is a
+    sequence of frames and a picture of one frame says nothing.
+    """
+
+    def print(self, *args, **kwargs):
+        if _svg_path is not None:
+            _printed.append((args, kwargs))
+        return super().print(*args, **kwargs)
+
+
+def record_svg(path: str | None) -> None:
+    """Ask this run to keep what it prints, for `--svg`.
+
+    Called from the main callback before any command runs.
     """
     global _svg_path, _console
     _svg_path = path
-    # Drop any console built earlier in this process, so the next one is built with
-    # recording set the way it was just asked for. Both directions matter: off to on so
-    # `--svg` captures anything, and on to off so a recorder does not outlive its run.
+    _printed.clear()
+    # Also drops any console built earlier in this process, so a second run in the same
+    # process — which is what the tests are — measures its own terminal rather than the
+    # one before it.
     _console = None
 
 
+def _needed_width(probe: Console) -> int:
+    """The narrowest console that shows everything printed without wrapping it further.
+
+    Rich measures a renderable as (minimum, maximum): the maximum is the width at which
+    nothing wraps, which for a panel is its content plus its borders — so an expanding
+    panel stops dictating the width of the picture and starts following it. Capped at the
+    real console, because anything wider than that was already wrapped on the way out and
+    re-drawing it wider would show a layout nobody saw.
+    """
+    from rich.control import Control
+    from rich.measure import Measurement
+
+    widest = 0
+    for args, _kwargs in _printed:
+        for renderable in args:
+            if isinstance(renderable, Control):
+                continue
+            with contextlib.suppress(Exception):
+                widest = max(widest,
+                             Measurement.get(probe, probe.options, renderable).maximum)
+    return max(MIN_SVG_WIDTH, min(probe.width, widest))
+
+
+def _svg_console(width: int) -> Console:
+    """Somewhere to draw the export: same theme, chosen width, nothing on stdout."""
+    import io
+
+    return Console(theme=theme.RICH_THEME, no_color=_no_color, highlight=False,
+                   soft_wrap=False, width=width, record=True, file=io.StringIO())
+
+
 def write_svg(title: str) -> str | None:
-    """Write the recorded output, and say where. `None` when `--svg` was not given.
+    """Write the run as a picture, and say where. `None` when `--svg` was not given.
 
     Written whatever the outcome, including a failure: the reason to want an SVG of a
     terminal is usually that something went wrong in it, and an exporter that only fires
     on success would miss every case worth exporting.
+
+    Re-rendered rather than copied. What the terminal showed was laid out for the
+    terminal's width, and a wide one leaves the picture mostly empty around a panel border
+    stretched to meet it — so the same renderables are drawn again, into a console exactly
+    as wide as they need.
     """
-    if not _svg_path or _console is None:
+    if not _svg_path:
         return None
-    pathlib.Path(_svg_path).write_text(_console.export_svg(title=title))
+
+    out = _svg_console(_needed_width(console()))
+    for args, kwargs in _printed:
+        out.print(*args, **kwargs)
+    pathlib.Path(_svg_path).write_text(out.export_svg(title=title))
     return _svg_path
 
 
@@ -83,22 +146,22 @@ def err_console() -> Console:
 
 
 def console(*, no_color: bool = False) -> Console:
-    global _console
+    global _console, _no_color
     if _console is None:
         import os
         import sys
 
+        _no_color = no_color
         # COLUMNS wins over the pipe default, the same precedence ncurses uses: someone
         # who exported it is telling us how wide the output should be, and now that bars
         # size themselves from this number that instruction has to be honoured.
         width = None if sys.stdout.isatty() else int(os.environ.get("COLUMNS") or PIPE_WIDTH)
-        _console = Console(
+        _console = _Console(
             theme=theme.RICH_THEME,
             no_color=no_color,
             highlight=False,
             soft_wrap=False,
             width=width,
-            record=bool(_svg_path),
         )
     return _console
 

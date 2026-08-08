@@ -9228,7 +9228,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
         <tr><td>--json</td><td>Machine values, never display text: <code>poweredOn</code>, not a glyph.</td></tr>
         <tr><td>-v · -q</td><td>Console log level only — the file sink records DEBUG either way.</td></tr>
         <tr><td>--log-file <span class="df">PATH</span></td><td>An <em>additional</em> copy of this run. The always-on log keeps its own.</td></tr>
-        <tr><td>--svg <span class="df">PATH</span></td><td>This run's output as a picture, written whether it worked or failed. Not with <code>--json</code>.</td></tr>
+        <tr><td>--svg <span class="df">PATH</span></td><td>This run's output as a picture, drawn at the width the output needs rather than the terminal's. Written whether it worked or failed; not with <code>--json</code>.</td></tr>
         <tr><td>-y · --yes</td><td>Skip confirmations. Never skips the linked-clone refusal.</td></tr>
         <tr><td>--insecure</td><td>Accept a self-signed certificate for this invocation.</td></tr>
         <tr><td>--dry-run</td><td>On sync and deploy: print the fully resolved plan and stop.</td></tr>
@@ -9321,7 +9321,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
         an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.</p><div class="cmds"><table><tbody>
-        <tr><td>unit</td><td>632 tests, including 49 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
+        <tr><td>unit</td><td>637 tests, including 49 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
         <tr><td>live read-only</td><td>Inventory, batching bounds, descriptor parsing against real hardware.</td></tr>
         <tr><td>live mutating</td><td>Behind a second flag. Creates and destroys only its own prefixed objects.</td></tr>
         </tbody></table></div></div></section></main>
@@ -9331,7 +9331,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
   Every screenshot on this page is an SVG export of the real TUI, rendered against a
   fixture inventory shaped after a service-provider vCenter — nested folders, a datastore
   cluster, distributed switches, vApps holding their VMs. Every terminal example is copied
-  from a real run against a lab vCenter. 632 unit tests including 49 screen
+  from a real run against a lab vCenter. 637 unit tests including 49 screen
   snapshots, plus a live tier run against real hardware.
 </footer>
 </div>
