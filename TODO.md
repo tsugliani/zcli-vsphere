@@ -15,7 +15,7 @@ Measured, not estimated:
 
 | | count | actually exercised |
 |---|---|---|
-| CLI commands | 114 | **1** (`vm xvmotion`, 3 call sites) |
+| CLI commands | 114 | **9 and counting** — the destructive ones first |
 | TUI screens | 31 | 14 pushed and driven with real keystrokes |
 
 615 tests, and almost none of them runs a command. What *is* covered is the layer beneath —
@@ -27,11 +27,20 @@ changed — which is exactly the class of fault `vm xvmotion` had twice in one a
 folder rule the TUI applied and the CLI did not, and network advice the library computed and
 the command never printed. Both were found by the first test that ran the command.
 
-**What to do.** `tests/test_xvmotion.py` has the pattern: invoke through `main()` rather than
-the Typer app, because `main` is where a `ZcliError` becomes the message and exit code an
-operator actually gets. Work outward from the commands that refuse, act or destroy — `vm rm`,
-`template sync`, `vm xvmotion`, `env edit` — rather than the ones that only list, since a
-listing that breaks is visible and a refusal that stops firing is not.
+**In progress.** `tests/test_cli_commands.py` carries the harness: invoke through `main()`,
+because that is where a `ZcliError` becomes the message and exit code an operator actually
+gets, and record at `_bulk`, the funnel every acting command passes through. Use a real
+`config.Environment` rather than a stand-in — the fields a command reaches for are not
+guessable, and a missing one surfaces as an unhandled `AttributeError` instead of the
+behaviour under test.
+
+Covered so far: `vm rm`, `vm off`, `template sync`, `template unsync`, `env rm`. Each pass
+has found something — `vm rm --filter` was impossible, and the `--filter` shape is worth
+checking on every command that offers it.
+
+Still to do, roughly in order of what a missing test costs: `template force-sync`,
+`env add` / `env edit`, `vapp rm` and `vapp off`, `alarm ack` / `alarm clear`, the `tag`
+mutations, `vm disk grow`, `vm net add` / `disconnect`, `vm hw iso`. Then the listings.
 
 The seventeen screens never pushed are the smaller half of the gap: `ConsoleScreen`,
 `FilterScreen`, `OptionPicker`, `TemplateForm`, `ConfirmScreen` among them.

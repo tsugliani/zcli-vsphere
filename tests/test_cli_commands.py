@@ -42,7 +42,7 @@ def run(monkeypatch, argv, *, rows=None, answers=None, session=None):
          "obj": N(name="zbox-01"), "summary.storage.committed": 32 * 1024**3,
          "runtime.powerState": "poweredOn"},
     ]
-    session = session or N(env=N(name="lab"), content=N(about=N(instanceUuid="u")))
+    session = session or _session()
 
     monkeypatch.setattr(Ctx, "session", lambda self: session)
     monkeypatch.setattr(inventory, "resolve", lambda s, ref, tag, many=False: list(rows))
@@ -191,3 +191,179 @@ def test_filter_alone_selects_what_it_matches(monkeypatch):
     _result, done = run(monkeypatch, ["vm", "rm", "--filter", "zbox", "-y"], rows=rows)
 
     assert done == [1], "--filter on its own destroyed nothing"
+
+
+# ── templates ────────────────────────────────────────────────────────────────
+
+
+def _env(name="lab", **kw):
+    """A real `Environment`, not a stand-in.
+
+    A `SimpleNamespace` stood in for one at first and the commands failed on
+    `template_folder` — every field a command reaches for would have to be remembered
+    here, and the ones that are missed surface as an unhandled AttributeError rather than
+    as the behaviour under test.
+    """
+    from zcli_vsphere import config
+
+    return config.Environment(name=name, host=f"{name}.invalid", user="u", password="p",
+                              insecure=True, **kw)
+
+
+def _session(name="lab", **kw):
+    return N(env=_env(name), datacenter_name=lambda: "dc",
+             content=N(about=N(instanceUuid="u")), **kw)
+
+
+def _catalog(monkeypatch, **templates):
+    """A saved catalog, so `template` commands have something to work from."""
+    from zcli_vsphere import config
+
+    config.save(config.Config(
+        default_env="lab",
+        environments={"lab": config.Environment(name="lab", host="vcsa.invalid",
+                                                user="u", password="p", insecure=True)},
+        templates={name: config.Template(name=name, url="file:///x.ova", **kw)
+                   for name, kw in templates.items()},
+    ))
+
+
+def test_sync_refuses_a_template_that_is_already_there(monkeypatch):
+    """Sync creates; force-sync replaces. Refusing here means a mistake costs nothing
+    rather than a gigabyte and a destroyed template — and the refusal names the command
+    that would do it deliberately."""
+    from zcli_vsphere import importer
+
+    _catalog(monkeypatch, **{"zbox-13.6": {"networks": ["VM Network"]}})
+
+    plan = N(template=N(name="zbox-13.6", size=1024), entity_name="zbox-13.6",
+             replaces={"path": "/dc/vm/zcli-templates/zbox-13.6"}, folder_path="/dc/vm",
+             folder_exists=True, datastore=N(name="ds1"), method="direct", elsewhere=())
+    monkeypatch.setattr(importer, "build_plan", lambda *a, **kw: plan)
+
+    result, done = run(monkeypatch, ["template", "sync", "zbox-13.6"], session=_session())
+
+    assert result.exit_code != 0
+    assert "already exists" in result.output
+    assert "force-sync" in result.output, "the refusal does not name the way through"
+    assert done == []
+
+
+def test_sync_rejects_a_disk_mode_it_does_not_know(monkeypatch):
+    """Before anything is resolved or transferred: a typo here would otherwise surface as
+    a vCenter fault a gigabyte later."""
+    _catalog(monkeypatch, **{"zbox-13.6": {"networks": []}})
+    result, _done = run(monkeypatch, ["template", "sync", "zbox-13.6",
+                                      "--disk-mode", "sparse"], session=_session())
+
+    assert result.exit_code != 0
+    assert "unknown disk mode" in result.output
+    assert "eagerZeroedThick" in result.output, "it does not say what the legal modes are"
+
+
+def test_sync_refuses_a_template_the_catalog_has_never_read(monkeypatch):
+    """A catalog entry with no properties and no networks has never been opened, so there
+    is nothing to map and no way to answer its OVF questions."""
+    _catalog(monkeypatch, **{"empty": {}})
+    result, _done = run(monkeypatch, ["template", "sync", "empty"], session=_session())
+
+    assert result.exit_code != 0
+    assert "never been read" in result.output
+    assert "refresh" in result.output
+
+
+def test_unsync_does_nothing_when_declined(monkeypatch):
+    """It destroys a template on the vCenter. The catalog entry survives, the copy does
+    not, and the operator gets to say no."""
+    from zcli_vsphere import importer
+
+    _catalog(monkeypatch, **{"zbox-13.6": {}})
+    row = {"name": "zbox-13.6", "moref": "vm-9", "path": "/dc/vm/zcli-templates/zbox-13.6",
+           "obj": N(name="zbox-13.6")}
+    monkeypatch.setattr(importer, "find_synced", lambda s, name, **kw: row)
+    removed = []
+    monkeypatch.setattr(importer, "unsync_template",
+                        lambda s, name: removed.append(name) or "deleted")
+
+    result, _done = run(monkeypatch, ["template", "unsync", "zbox-13.6"],
+                        session=_session(), answers=[False])
+
+    assert removed == [], "it deleted the template after the operator said no"
+    # And it shows where the thing it is about to delete actually is.
+    assert "/dc/vm/zcli-templates/zbox-13.6" in result.output
+
+    _result, _done = run(monkeypatch, ["template", "unsync", "zbox-13.6"],
+                         session=_session(), answers=[True])
+    assert removed == ["zbox-13.6"]
+
+
+def test_unsync_says_so_when_the_template_is_not_there(monkeypatch):
+    """Since the folder rule landed, "not there" means "not in this environment's template
+    folder" — a same-named template elsewhere is somebody else's."""
+    from zcli_vsphere import importer
+
+    _catalog(monkeypatch, **{"zbox-13.6": {}})
+    monkeypatch.setattr(importer, "find_synced", lambda s, name, **kw: None)
+
+    result, _done = run(monkeypatch, ["template", "unsync", "zbox-13.6"], session=_session())
+
+    assert result.exit_code != 0
+    assert "is not on lab" in result.output
+    assert "template sync" in result.output
+
+
+# ── environments ─────────────────────────────────────────────────────────────
+
+
+def test_env_rm_does_nothing_when_declined(monkeypatch):
+    """Forgetting an environment loses its stored credentials. It is not recoverable from
+    the tool, and it is one keystroke from `env list`."""
+    from zcli_vsphere import config
+
+    _catalog(monkeypatch)
+    result, _done = run(monkeypatch, ["env", "rm", "lab"], answers=[False])
+
+    assert result.exit_code != 0
+    assert "lab" in config.load().environments, "it removed the environment anyway"
+
+
+def test_env_rm_forgets_it_when_confirmed(monkeypatch):
+    from zcli_vsphere import config
+
+    _catalog(monkeypatch)
+    _result, _done = run(monkeypatch, ["env", "rm", "lab"], answers=[True])
+
+    assert "lab" not in config.load().environments
+
+
+def test_env_rm_refuses_a_name_it_does_not_know(monkeypatch):
+    """A typo must not be silence: with no environments left, every later command fails
+    somewhere less obvious."""
+    from zcli_vsphere import config
+
+    _catalog(monkeypatch)
+    result, _done = run(monkeypatch, ["env", "rm", "nope"], answers=[True])
+
+    assert result.exit_code != 0
+    assert "unknown environment" in result.output
+    assert "env list" in result.output
+    assert "lab" in config.load().environments
+
+
+def test_removing_the_default_environment_hands_the_default_on(monkeypatch):
+    """Otherwise every command without `-e` fails against an environment that is gone."""
+    from zcli_vsphere import config
+
+    cfg = config.Config(
+        default_env="lab",
+        environments={name: config.Environment(name=name, host=f"{name}.invalid",
+                                               user="u", password="p", insecure=True)
+                      for name in ("lab", "prod")},
+    )
+    config.save(cfg)
+
+    _result, _done = run(monkeypatch, ["env", "rm", "lab"], answers=[True])
+
+    after = config.load()
+    assert "lab" not in after.environments
+    assert after.default_env == "prod", f"the default was left dangling: {after.default_env}"
