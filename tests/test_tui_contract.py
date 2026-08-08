@@ -4719,7 +4719,7 @@ def test_the_settings_arrows_move_the_selection_not_the_scrollbar():
             # tabs now, and a cursor that wandered out of the one on screen would be the
             # same fault this test was written for, one level up.
             for _ in range(tab_steps):
-                await pilot.press(">")
+                await pilot.press("right")
                 await pilot.pause()
             count = len(app.screen._options())
             for _ in range(count - 1):
@@ -4818,7 +4818,7 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
             # moves an operator makes.
             wanted = next(o for o in OPTIONS if o.member == "cl")
             while app.screen.tab != tab_of(wanted):
-                await pilot.press(">")
+                await pilot.press("right")
                 await pilot.pause()
             target = app.screen._options().index(wanted)
             for _ in range(target):
@@ -5829,7 +5829,7 @@ def test_the_settings_pane_has_a_tab_per_section():
             seen = [screen.tab]
             shown = [screen.query_one("#settings-text", Static).render().plain]
             for _ in range(len(tabs()) - 1):
-                await pilot.press(">")
+                await pilot.press("right")
                 for _ in range(4):
                     await pilot.pause()
                 seen.append(screen.tab)
@@ -5838,7 +5838,18 @@ def test_the_settings_pane_has_a_tab_per_section():
 
     seen, shown = asyncio.run(walk())
 
-    assert seen == tabs(), f"`>` did not walk the sections: {seen}"
+    assert seen == tabs(), f"the arrows did not walk the sections: {seen}"
+
+    # Same gesture as the wizard's phases, and it needs `priority` for the same reason:
+    # a scroll container binds the arrows for its own scrolling.
+    from zcli_vsphere.tui.settings import SettingsScreen
+
+    arrows = {b.key: b for b in SettingsScreen.BINDINGS if b.key in ("left", "right")}
+    assert set(arrows) == {"left", "right"}, "the section arrows are gone"
+    assert all(b.priority for b in arrows.values()), "the body will eat them"
+    # And `left` no longer closes the pane — it would step and close in one keystroke.
+    closing = next(b for b in SettingsScreen.BINDINGS if b.action == "close")
+    assert "left" not in closing.key, "left both steps and closes"
     # Each tab shows its own settings and nobody else's.
     assert "Nerd Font icons" in shown[0]
     assert "Nerd Font icons" not in shown[-1], "the TASKS tab is showing APPEARANCE"

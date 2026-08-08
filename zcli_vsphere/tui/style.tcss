@@ -661,6 +661,17 @@ ConsoleScreen {
 /* The phase bar is part of the header, so it gets the header's background and lines up
    with the title — and a blank line under it, because a title stacked straight onto a row
    of phase names reads as one crowded block rather than as two things. */
+/* A wizard keeps the size it opened at. Sizing to each phase's content made the pane grow
+   and shrink under the reader as they stepped — phase 1 is a full description, phase 2 is
+   four lines — and a box that changes shape between steps makes the whole content jump
+   even where it did not change. `max-*` so a small terminal still gets a pane that fits. */
+#xvm {
+    width: 96;
+    max-width: 100%;
+    height: 30;
+    max-height: 85%;
+}
+
 #xvm-phases {
     width: 100%;
     height: 1;

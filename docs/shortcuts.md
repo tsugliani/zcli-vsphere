@@ -33,8 +33,7 @@ keystrokes instead of one, and none of them reachable by reflex.
 | Key | Does |
 |---|---|
 | `↑` `↓` | move |
-| `→` | into / expand |
-| `←` | back / collapse |
+| `→` `←` | into / expand · back / collapse — and next / previous section in a pane that has them (Settings, the migration wizard) |
 | `Enter` | open, run, confirm — commit the highlighted thing |
 | `Space` | expand a tree node · select a template in the catalog |
 | `Tab` `Shift+Tab` | next / previous view |
@@ -51,6 +50,7 @@ keystrokes instead of one, and none of them reachable by reflex.
 | `?` | help |
 | `F10` | settings |
 | `Esc` / `q` | back — clears the filter first if there is one |
+| `>` `<` | the same step as `→` `←`, for a terminal that claims the arrows |
 
 The digits switch views and are numbered off the view bar itself, so the two cannot
 disagree — `1` Explorer, `2` Networks, `3` Storage, `4` Alarms, `5` Tasks,

@@ -174,17 +174,22 @@ class SettingsScreen(ModalScreen[None]):
         # here: it means "act on the selection" everywhere else in this app, and the
         # keymap test is right that it cannot also mean "close" in one pane. It is bound
         # to the toggle below, which is what acting on a setting is.
-        Binding("escape,q,f10,left", "close", "close", show=False),
+        # `left` is not close here any more: it steps to the previous section, the same
+        # as it steps to the previous phase in the migration wizard. One gesture for
+        # "the part before this one", wherever a pane has parts.
+        Binding("escape,q,f10", "close", "close", show=False),
         Binding("space", "toggle", "toggle", show=False),
         # Enter submits, as it submits every other form in this app — the environment
         # form, the template form and the property sheet all apply and close on it. This
         # pane is a form; `space` ticks a row and Enter is done with the whole thing.
         Binding("enter", "submit", "apply and close", show=False),
-        # `>` and `<` step through the sections — the same key and the same action name
-        # the migration wizard uses to step through its phases, because it is the same
-        # idea: move between the parts of this pane. Not `tab`, which is next-view
-        # everywhere else and cannot also mean this; not the arrows, because `left` closes
-        # and `↑↓` belong to the list of settings.
+        # The arrows step through the sections, as they step through the wizard's phases.
+        # `priority` for the same reason it is needed there: a scroll container binds them
+        # for its own scrolling, and a pane whose body swallows its navigation keys is a
+        # pane whose tabs quietly do nothing.
+        Binding("right", "forward", "next section", show=False, priority=True),
+        Binding("left", "back", "previous section", show=False, priority=True),
+        # Aliases, costless, for a terminal that does something of its own with the arrows.
         Binding("greater_than_sign", "forward", "next section", show=False),
         Binding("less_than_sign", "back", "previous section", show=False),
         Binding("down,j", "next", "next", show=False),
@@ -219,8 +224,8 @@ class SettingsScreen(ModalScreen[None]):
             with body:
                 yield Static(id="settings-text")
             yield Static(
-                pane_hints(("< >", "section"), ("space", "toggle"), ("+ -", "adjust"),
-                           ("↑↓", "move"), ("enter", "apply & close"), ("esc/←", "close")),
+                pane_hints(("→←", "section"), ("space", "toggle"), ("+ -", "adjust"),
+                           ("↑↓", "move"), ("enter", "apply & close"), ("esc", "close")),
                 id="settings-hint", classes="pane-hints",
             )
 

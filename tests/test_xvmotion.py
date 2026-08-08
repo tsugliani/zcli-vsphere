@@ -806,3 +806,45 @@ def test_the_wizard_shows_the_same_detail_as_the_command():
     # Nothing run yet says so rather than showing an empty verdict.
     assert "press r" not in findings_lines([], ran=True).plain
     assert "nothing" in findings_lines([], ran=True).plain
+
+
+def test_the_wizard_keeps_the_size_it_opened_at():
+    """Reported: stepping through the phases resized the pane, and the content jumped.
+
+    Phase 1 is a full description of the VM, phase 2 is four lines — sizing the pane to
+    each phase's content made the box grow and shrink under the reader, which moves
+    everything on screen including the parts that did not change.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.xvmotion import PHASES, XvMotionWizard
+
+    async def walk(width, height):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(width, height)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            row = {**rows_for(app.session, "vm")[0], "obj": None}
+            screen = XvMotionWizard(app.session, row)
+            app.push_screen(screen)
+            for _ in range(10):
+                await pilot.pause()
+            screen.plan.source.blockers.clear()
+            sizes = []
+            for _ in range(len(PHASES)):
+                sizes.append(tuple(screen.query_one("#xvm").size))
+                await pilot.press("right")
+                for _ in range(5):
+                    await pilot.pause()
+            return sizes
+
+    for width, height in ((120, 34), (200, 50), (80, 24)):
+        sizes = asyncio.run(walk(width, height))
+        assert len(set(sizes)) == 1, (
+            f"on {width}x{height} the wizard changed size between phases: {sizes}")
+        # And it still fits: a fixed size that overflows a small terminal is worse than
+        # one that moves.
+        assert sizes[0][0] <= width and sizes[0][1] <= height, sizes[0]
