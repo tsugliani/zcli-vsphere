@@ -378,12 +378,12 @@ class ConfirmActionScreen(ModalScreen[bool]):
             body.append("\n")
 
         if self.consequence:
-            body.append(f" {self.consequence}\n\n", style=theme.ORANGE)
+            body.append(f" {self.consequence}\n", style=theme.ORANGE)
 
-        body.append(" y", style=theme.AMBER)
-        body.append(" yes    ", style=theme.MUTED)
-        body.append("n", style=theme.AMBER)
-        body.append(" no", style=theme.MUTED)
+        # No `y yes  n no` here. It was written before this pane had a footer, and once it
+        # got one the same two keys were on screen twice, three lines apart — which reads
+        # as two different questions rather than one asked clearly. Keys live in the
+        # footer, in this pane as in every other.
         return body
 
     def action_yes(self) -> None:

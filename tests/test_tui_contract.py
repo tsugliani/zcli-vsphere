@@ -6133,3 +6133,43 @@ def test_the_wizard_breathes_between_its_header_and_its_footer():
     footer_gap = at["hints"].y - (at["result"].y + at["result"].height)
     assert footer_gap >= 1, (
         "the result line runs into the shortcut bar")
+
+
+def test_a_confirmation_asks_once():
+    """Reported from the migration's final popup: a yes/no in the content and another in
+    the footer.
+
+    The in-content pair was written before this pane had a footer. Once it got one — when
+    every popup was put on the shared skeleton — the same two keys were on screen twice,
+    three lines apart, which reads as two questions rather than one asked clearly.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import ConfirmActionScreen
+
+    async def read():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 30)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            screen = ConfirmActionScreen("destroy zbox-01", "this cannot be undone",
+                                         [("disks", "3 · 120 GB")])
+            app.push_screen(screen)
+            for _ in range(8):
+                await pilot.pause()
+            body = screen.query_one("#confirm-body").query_one("Static").render().plain
+            hints = next(w for w in screen.query("*")
+                         if "pane-hints" in w.classes).render().plain
+            return body, hints
+
+    body, hints = asyncio.run(read())
+
+    # The question and its consequences, and nothing about keys.
+    assert "this cannot be undone" in body and "disks" in body
+    for key in (" y ", " yes", " n ", " no"):
+        assert key not in body, f"{key!r} is still in the content: {body!r}"
+
+    # The keys are in the footer, where this app keeps them.
+    assert "yes" in hints and "no" in hints
