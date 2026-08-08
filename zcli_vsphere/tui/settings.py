@@ -285,8 +285,13 @@ class SettingsScreen(ModalScreen[None]):
         for index, option in enumerate(self._options()):
             previous = section
             if option.section != section:
+                # No leading blank on the first heading: the body already has a line of
+                # padding above it, and two blanks under a title reads as a rendering
+                # fault rather than as spacing.
+                first = not section
                 section = option.section
-                out.append(f"\n  {section}\n", style=f"bold {theme.CYAN}")
+                out.append(("" if first else "\n") + f"  {section}\n",
+                           style=f"bold {theme.CYAN}")
             inert = bool(option.inert_when) and getattr(settings, option.inert_when)
             selected = index == self.cursor
             # A cursor mark, not just a brighter label. The rows in a group of toggles are

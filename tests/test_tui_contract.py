@@ -5926,3 +5926,97 @@ def test_the_explorer_stops_watching_when_it_goes_away():
 
     assert len(stopped) == 2, "the watchers were not stopped"
     assert remaining == [], "the screen still holds watchers it has stopped"
+
+
+def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
+    """Reported: the panes need consistent padding, and a popup should not take the whole
+    terminal — the migration wizard filled a 200-column screen.
+
+    The skeleton existed and several panes fought it. The confirm drew a round amber
+    border with the action in the border title; the prompt drew a darker title bar and a
+    `border-top` on its footer that no other pane has; the settings pane re-declared the
+    border, background and padding and was the one popup in the app with a different
+    outline. Help, copy and the palette each set `padding: 0` over the skeleton's spacing.
+
+    Measured on the composed screens rather than read out of the stylesheet, because what
+    matters is what an operator sees.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for, vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def measure():
+        from zcli_vsphere.tui.detail import (
+            ChildPicker,
+            ConfirmActionScreen,
+            CopyScreen,
+            EventScreen,
+            PromptScreen,
+        )
+        from zcli_vsphere.tui.help import HelpScreen
+        from zcli_vsphere.tui.logs import LogScreen
+        from zcli_vsphere.tui.settings import SettingsScreen
+        from zcli_vsphere.tui.xvmotion import XvMotionWizard
+
+        app = ZcliApp(DemoSession())
+        # Deliberately wide: the fault being tested only shows on a terminal big enough
+        # for a pane to be greedy on.
+        async with app.run_test(size=(200, 44)) as pilot:
+            for _ in range(14):
+                await pilot.pause()
+            row = rows_for(app.session, "vm")[0]
+            panes = {
+                "help": HelpScreen(),
+                "settings": SettingsScreen(),
+                "logs": LogScreen(),
+                "confirm": ConfirmActionScreen("do the thing", "it cannot be undone"),
+                "prompt": PromptScreen("how many?"),
+                "copy": CopyScreen("x", [("a", "b")]),
+                "picker": ChildPicker("x", [("vm", [row])]),
+                "events": EventScreen(app.session, vcenter_row(app.session)),
+                "xvmotion": XvMotionWizard(app.session, {**row, "obj": None}),
+            }
+            out = {}
+            for name, screen in panes.items():
+                app.push_screen(screen)
+                for _ in range(10):
+                    await pilot.pause()
+                modal = next((w for w in screen.query("*") if "pane-modal" in w.classes), None)
+                if modal is None:
+                    out[name] = None
+                else:
+                    def padding(kind, pane=screen):
+                        found = next((w for w in pane.query("*") if kind in w.classes), None)
+                        return tuple(found.styles.padding) if found is not None else None
+
+                    out[name] = {
+                        "width": modal.size.width,
+                        "title": padding("pane-title"),
+                        "body": padding("pane-body"),
+                        "hints": padding("pane-hints"),
+                    }
+                app.pop_screen()
+                for _ in range(4):
+                    await pilot.pause()
+            return out
+
+    measured = asyncio.run(measure())
+
+    off_skeleton = [name for name, got in measured.items() if got is None]
+    assert not off_skeleton, f"these popups are not built from the skeleton: {off_skeleton}"
+
+    # None of them takes the terminal. 200 columns is the test; the ceiling is well under.
+    greedy = {name: got["width"] for name, got in measured.items() if got["width"] > 130}
+    assert not greedy, f"popups that filled a 200-column terminal: {greedy}"
+
+    # And every part is spaced the same way in every pane. One reference, so this says
+    # "they agree" rather than restating the stylesheet.
+    reference = measured["help"]
+    for name, got in measured.items():
+        for part in ("title", "body", "hints"):
+            assert got[part] == reference[part], (
+                f"{name}'s {part} padding {got[part]} differs from help's {reference[part]}")
+        assert got["body"][0] >= 1 and got["body"][3] >= 2, (
+            f"{name}'s body has no breathing room: {got['body']}")

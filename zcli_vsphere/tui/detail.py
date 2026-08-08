@@ -317,10 +317,12 @@ class PromptScreen(ModalScreen[str]):
         self.initial = initial
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="form"):
-            yield Static(Text(f" {self.question}", style=f"bold {theme.INK}"), id="form-title")
-            yield Input(value=self.initial, id="prompt-input", classes="finput")
-            yield Static(Text(" enter confirm   esc cancel", style=theme.MUTED), id="form-hint")
+        with Vertical(id="form", classes="pane-modal"):
+            yield Static(pane_title(self.question), id="form-title", classes="pane-title")
+            with Vertical(id="form-body", classes="pane-body"):
+                yield Input(value=self.initial, id="prompt-input", classes="finput")
+            yield Static(pane_hints(("enter", "confirm"), ("esc", "cancel")),
+                         id="form-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()
@@ -354,10 +356,16 @@ class ConfirmActionScreen(ModalScreen[bool]):
         self.details = details or []
 
     def compose(self) -> ComposeResult:
-        box = Vertical(id="confirm")
-        box.border_title = f" {self.what} "
-        with box:
-            yield Static(self._body())
+        # The same skeleton as every other popup. This one used to draw its own shape — a
+        # round amber border with the action in the border title — and it is the pane an
+        # operator sees most, so it was the most visible exception to the rule. The warning
+        # now lives in the title bar's colour rather than in a different outline.
+        with Vertical(id="confirm", classes="pane-modal"):
+            yield Static(pane_title(self.what), id="confirm-title", classes="pane-title")
+            with VerticalScroll(id="confirm-body", classes="pane-body"):
+                yield Static(self._body())
+            yield Static(pane_hints(("y", "yes"), ("n / esc", "no")),
+                         id="confirm-hints", classes="pane-hints")
 
     def _body(self) -> Text:
         body = Text()
