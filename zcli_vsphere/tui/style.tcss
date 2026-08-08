@@ -41,6 +41,13 @@
 }
 
 .pane-body {
+    /* `auto`, so a pane that has no fixed height shrinks to its content — a confirmation
+       should be four lines, not a third of the screen.
+
+       A pane that *does* fix its height must give its body `height: 1fr` instead, or the
+       footer floats under the last line of content with dead space beneath it. That
+       cannot live here: `1fr` in this rule made every auto pane fill the screen. Every
+       fixed-height pane below does it, and the test walks them all. */
     height: auto;
     max-height: 100%;
     /* A line of air above and below the content, two cells either side. This is the
@@ -401,6 +408,11 @@ HelpScreen {
     background: #171C24;
 }
 
+/* Fixed height, so the body takes the slack — see `.pane-body`. */
+#help-body {
+    height: 1fr;
+}
+
 #help-title {
     height: 1;
     background: #10141B;
@@ -670,6 +682,11 @@ ConsoleScreen {
     max-width: 100%;
     height: 30;
     max-height: 85%;
+}
+
+/* Fixed height, so the body takes the slack and the shortcut bar stays on the border. */
+#xvm-body {
+    height: 1fr;
 }
 
 #xvm-phases {

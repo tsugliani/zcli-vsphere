@@ -6002,8 +6002,14 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
                         found = next((w for w in pane.query("*") if kind in w.classes), None)
                         return tuple(found.styles.padding) if found is not None else None
 
+                    hints = next((w for w in screen.query("*")
+                                  if "pane-hints" in w.classes), None)
+                    bottom = modal.region.y + modal.region.height
                     out[name] = {
                         "width": modal.size.width,
+                        "height": modal.region.height,
+                        "footer_gap": (bottom - (hints.region.y + hints.region.height)
+                                       if hints is not None else 1),
                         "title": padding("pane-title"),
                         "body": padding("pane-body"),
                         "hints": padding("pane-hints"),
@@ -6021,6 +6027,22 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
     # None of them takes the terminal. 200 columns is the test; the ceiling is well under.
     greedy = {name: got["width"] for name, got in measured.items() if got["width"] > 130}
     assert not greedy, f"popups that filled a 200-column terminal: {greedy}"
+
+    # The footer sits on the bottom border, in every pane. A pane that fixes its height
+    # has to give its body the slack or the shortcut bar floats under the last line of
+    # content with dead space beneath it — which is what the wizard did the moment it
+    # stopped resizing itself per phase.
+    floating = {name: got["footer_gap"] for name, got in measured.items()
+                if got["footer_gap"] > 1}
+    assert not floating, (
+        f"these footers float above the bottom border: {floating}")
+
+    # And a pane with no fixed height still shrinks to its content: a confirmation is four
+    # lines, not a third of the screen. Putting `1fr` in the skeleton instead of on the
+    # fixed-height panes made every one of these fill the terminal.
+    for name in ("confirm", "prompt", "copy"):
+        assert measured[name]["height"] < 20, (
+            f"{name} grew to {measured[name]['height']} rows — it should fit its content")
 
     # And every part is spaced the same way in every pane. One reference, so this says
     # "they agree" rather than restating the stylesheet.
