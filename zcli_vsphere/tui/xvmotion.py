@@ -221,10 +221,17 @@ class XvMotionWizard(ModalScreen[None]):
 
     BINDINGS = [
         Binding("escape,q", "close", "close", show=False),
-        # Not the arrows. `←` is back on every other screen in this app, and a
-        # `VerticalScroll` binds both for scrolling — so the wizard's own body swallowed
-        # them and the phase never changed, silently. `>` and `<` are claimed by nothing:
-        # not by the scroller, not by an Input, and not by the keymap.
+        # The arrows walk the phases, and they need `priority` to do it: the body is a
+        # `VerticalScroll`, which binds left and right for horizontal scrolling, so without
+        # this the wizard's own body swallowed them and the phase never changed — silently,
+        # which is the worst way for a key to not work. A priority binding on the screen is
+        # checked before the focused widget's, which is exactly the relationship wanted
+        # here: the pane scrolls vertically with PgUp/PgDn and Home/End, and has nothing
+        # horizontal to scroll.
+        Binding("right", "forward", "next phase", show=False, priority=True),
+        Binding("left", "back", "previous phase", show=False, priority=True),
+        # Kept as aliases. Costless, and a terminal that does something of its own with the
+        # arrows still has a way through the wizard.
         Binding("greater_than_sign", "forward", "next phase", show=False),
         Binding("less_than_sign", "back", "previous phase", show=False),
         Binding("r", "preflight", "run the pre-flight", show=False),
@@ -261,7 +268,7 @@ class XvMotionWizard(ModalScreen[None]):
                 yield Choice("datastore", [""], id="xvm-datastore")
                 yield Static(id="xvm-nets")
             yield Static(id="xvm-result")
-            yield Static(pane_hints(("< >", "phase"), ("enter", "choose"),
+            yield Static(pane_hints(("→←", "phase"), ("enter", "choose"),
                                     ("r", "pre-flight"), ("m", "migrate"), ("esc", "close")),
                          id="xvm-hints", classes="pane-hints")
 

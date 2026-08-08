@@ -281,9 +281,10 @@ def test_an_unreadable_address_says_so_rather_than_nothing():
 def test_the_wizard_walks_its_phases_and_shows_each_one_its_fields():
     """It never did, and nothing said so.
 
-    Two faults, both invisible until a human opened it. The phase keys were `→` and `←`,
+    Two faults, both invisible until a human opened it. The phase keys are `→` and `←`,
     which a `VerticalScroll` binds for scrolling — so the wizard's own body swallowed them
-    and the phase never changed. And the screen's phase renderer was called `_render`,
+    and the phase never changed, until the bindings were given `priority`. And the screen's
+    phase renderer was called `_render`,
     which is Textual's internal for turning a widget into its visual; overriding it made
     the whole screen fail to draw with `'NoneType' object has no attribute render_strips`.
 
@@ -322,12 +323,12 @@ def test_the_wizard_walks_its_phases_and_shows_each_one_its_fields():
                 seen.append((screen.phase,
                              [f.id for f in screen.query(Choice) if f.display],
                              (content.plain if hasattr(content, "plain") else "").strip()))
-                await pilot.press(">")
+                await pilot.press("right")
                 for _ in range(4):
                     await pilot.pause()
             end = screen.phase
             for _ in range(len(PHASES)):
-                await pilot.press("<")
+                await pilot.press("left")
                 for _ in range(3):
                     await pilot.pause()
             return seen, end, screen.phase
@@ -335,9 +336,25 @@ def test_the_wizard_walks_its_phases_and_shows_each_one_its_fields():
     seen, end, back = asyncio.run(walk())
 
     assert [phase for phase, _fields, _text in seen] == list(range(len(PHASES))), (
-        f"`>` did not advance the wizard: {[p for p, _f, _t in seen]}")
+        f"the arrows did not advance the wizard: {[p for p, _f, _t in seen]}")
+
+    # The walk alone cannot prove this one, and it is worth saying why. The body is a
+    # `VerticalScroll` and it *is* focused here — but with narrow fixture content there is
+    # nothing to scroll horizontally, so Textual leaves its left/right bindings inactive
+    # and they bubble to the screen. Against a real vCenter the content is wider, the
+    # container can scroll, and it swallows them. `priority` is what makes the screen see
+    # them either way, so the binding is asserted directly rather than inferred from a
+    # walk that passes for the wrong reason.
+    arrows = {binding.key: binding
+              for binding in XvMotionWizard.BINDINGS
+              if getattr(binding, "key", "") in ("left", "right")}
+    assert set(arrows) == {"left", "right"}, "the phase arrows are gone"
+    for key, binding in arrows.items():
+        assert binding.priority, (
+            f"{key} is not a priority binding — the scroll container will eat it as soon "
+            "as the pane has anything wide enough to scroll")
     assert end == len(PHASES) - 1, "it walked past the last phase"
-    assert back == 0, "`<` did not walk back to the first phase"
+    assert back == 0, "left did not walk back to the first phase"
 
     # Each phase shows its own fields and nobody else's.
     fields = {phase: names for phase, names, _text in seen}
@@ -349,3 +366,138 @@ def test_the_wizard_walks_its_phases_and_shows_each_one_its_fields():
     assert "IDENTITY" in seen[0][2]
     assert "environment" in seen[1][2]
     assert "press r" in seen[4][2]
+
+
+# ── the CLI half ─────────────────────────────────────────────────────────────
+#
+# Structure alone is not coverage. The suite already checks that `vm xvmotion` exists and
+# that every TUI action has a CLI twin; what follows runs the command, because the parts
+# that break on this surface — argument parsing, refusals, what is printed — are not
+# reachable any other way.
+
+
+def _run(monkeypatch, args, *, source=None, networks=("VM Network",), findings=()):
+    """Invoke `vm xvmotion` against stubbed vCenters."""
+    from typer.testing import CliRunner
+
+    from zcli_vsphere import config, inventory, ops, xvmotion
+    from zcli_vsphere.cli import Ctx
+
+    source = source or xvmotion.Source(name="xvtest-01", nics=[_nic()])
+    row = {"name": "xvtest-01", "moref": "vm-1", "tag": "vm", "obj": object()}
+    pgs = [{"name": name, "moref": f"dvportgroup-{n}", "obj": object(), "vm": []}
+           for n, name in enumerate(networks)]
+
+    class _Session:
+        env = N(name="cloud", host="vcsa.invalid", port=443, user="admin", password="x")
+        content = N(about=N(instanceUuid="uuid"))
+
+    session = _Session()
+    monkeypatch.setattr("zcli_vsphere.vsphere.connect", lambda env: session)
+    monkeypatch.setattr(Ctx, "session", lambda self: session)
+    monkeypatch.setattr(config, "resolve_env", lambda cfg, name, **kw: _Session.env)
+    monkeypatch.setattr(inventory, "resolve_one",
+                        lambda sess, ref, tag: row if tag == "vm" else
+                        {"name": ref, "moref": "x", "obj": N(resourcePool=object())})
+    monkeypatch.setattr(inventory, "rows_for",
+                        lambda sess, tag: pgs if tag == "pg" else [])
+    monkeypatch.setattr(xvmotion, "describe", lambda sess, r: source)
+    monkeypatch.setattr(xvmotion, "check", lambda sess, plan: list(findings))
+    monkeypatch.setattr(xvmotion, "network_warnings", lambda plan: [])
+    moved = []
+    monkeypatch.setattr(xvmotion, "migrate", lambda plan, **kw: moved.append(plan) or "task")
+    monkeypatch.setattr(ops, "task", lambda handle, **kw: None)
+
+    # Through the console-script entry point, not `app()` directly: `main` is where a
+    # ZcliError becomes the message and exit code an operator actually gets, and a test
+    # that stops at `app()` measures a traceback nobody ever sees.
+    from zcli_vsphere.cli import main
+
+    monkeypatch.setattr("sys.argv", ["zcli-vsphere", "vm", "xvmotion", *args])
+    result = CliRunner().invoke(_as_command(main), [])
+    return result, moved
+
+
+def _as_command(entry):
+    """Wrap the console-script entry point so CliRunner can capture what it prints."""
+    import typer
+
+    wrapper = typer.Typer(add_completion=False)
+
+    @wrapper.command()
+    def run() -> None:
+        entry()
+
+    return wrapper
+
+
+def test_the_command_refuses_a_vm_that_cannot_cross(monkeypatch):
+    """The blockers are known before anything is asked of the destination, so the refusal
+    should come before it too."""
+    from zcli_vsphere import xvmotion as mod
+
+    source = mod.Source(name="xvtest-01", nics=[_nic()])
+    source.blockers.append("disk1 is a physical-mode RDM")
+
+    result, moved = _run(monkeypatch,
+                         ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
+                          "--folder", "/dc/vm", "--datastore", "NFS-01"],
+                         source=source)
+
+    assert result.exit_code != 0
+    assert "physical-mode RDM" in result.output
+    assert not moved, "it planned a migration for a VM it had already refused"
+
+
+def test_the_command_names_the_networks_it_could_have_used(monkeypatch):
+    """A refusal that does not say what the alternatives are makes the operator go and
+    look them up somewhere else."""
+    result, moved = _run(monkeypatch,
+                         ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
+                          "--folder", "/dc/vm", "--datastore", "NFS-01",
+                          "--network", "VM Network=Nope"],
+                         networks=("Prod-10", "Backup"))
+
+    assert result.exit_code != 0
+    assert "Prod-10" in result.output and "Backup" in result.output
+    assert not moved
+
+
+def test_a_source_network_with_no_mapping_falls_back_to_the_same_name(monkeypatch):
+    """A convenience, and only that — the wizard says out loud that a matching name is a
+    coincidence. It saves typing when the estates do agree."""
+    result, moved = _run(monkeypatch,
+                         ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
+                          "--folder", "/dc/vm", "--datastore", "NFS-01"])
+
+    assert result.exit_code == 0, result.output
+    assert moved, "it did not migrate"
+    assert moved[0].networks["VM Network"]["name"] == "VM Network"
+
+
+def test_check_stops_before_moving_anything(monkeypatch):
+    """The whole point of a dry run."""
+    from zcli_vsphere.xvmotion import Finding
+
+    result, moved = _run(monkeypatch,
+                         ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
+                          "--folder", "/dc/vm", "--datastore", "NFS-01", "--check"],
+                         findings=[Finding("warning", "NoGuestHeartbeat", "no heartbeats")])
+
+    assert result.exit_code == 0
+    assert "NoGuestHeartbeat" in result.output
+    assert not moved, "--check migrated the VM"
+
+
+def test_an_error_from_the_destination_stops_the_migration(monkeypatch):
+    """vCenter said no. Proceeding anyway would be a copy that fails partway."""
+    from zcli_vsphere.xvmotion import Finding
+
+    result, moved = _run(monkeypatch,
+                         ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
+                          "--folder", "/dc/vm", "--datastore", "NFS-01"],
+                         findings=[Finding("error", "CannotAccessNetwork", "not accessible")])
+
+    assert result.exit_code != 0
+    assert "CannotAccessNetwork" in result.output
+    assert not moved

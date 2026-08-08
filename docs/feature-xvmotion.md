@@ -232,3 +232,32 @@ built and tested. It was — its renderers were, its model was, its CLI twin was
 migrations it describes really happened. The screen itself had never been opened, and one
 line in the workbook said exactly that under "still open". That line was right and should
 have been read as a defect rather than as a plan.
+
+
+### Day 2 — arrows, and testing both surfaces
+
+**Arrows for the phases, as asked.** They were changed to `>` and `<` because a
+`VerticalScroll` binds left and right for scrolling and was swallowing them. That was
+solving the wrong half: `priority=True` on the screen's bindings makes it see them before
+the focused widget does, which is exactly the relationship wanted — the pane still scrolls
+vertically with PgUp/PgDn and Home/End, and has nothing horizontal to scroll. `>` and `<`
+stay as aliases; they cost nothing.
+
+The test for it needed a second look. It passed *without* the fix, because with narrow
+fixture content there is nothing to scroll horizontally, so Textual leaves the container's
+arrow bindings inactive and they bubble to the screen anyway. Against a real vCenter the
+content is wider, the container can scroll, and it eats them. So the walk is kept — it
+proves the phases advance — and the `priority` flag is asserted directly, with the reason
+written down, rather than inferred from a walk that would pass either way.
+
+**Tests on both surfaces, from now on.** The wizard had a driven walk; `vm xvmotion` had a
+renderer test and nothing that ran the command. The command now has its own: it refuses a VM
+with blockers before asking the destination anything, names the networks it could have used
+when a mapping is wrong, falls back to a same-named network only as a convenience, stops at
+`--check` without moving anything, and refuses when the destination reports an error.
+
+Those go through `main()` rather than the Typer app, because `main` is where a `ZcliError`
+becomes the message and exit code an operator actually gets — a test that stops at `app()`
+measures a traceback nobody ever sees. No test in this repo had invoked a command before;
+the suite checked that commands *exist* and that every TUI action has a CLI twin, which is
+parity of features and not of coverage.
