@@ -396,11 +396,18 @@ def _run(monkeypatch, args, *, source=None, networks=("VM Network",), findings=(
     monkeypatch.setattr("zcli_vsphere.vsphere.connect", lambda env: session)
     monkeypatch.setattr(Ctx, "session", lambda self: session)
     monkeypatch.setattr(config, "resolve_env", lambda cfg, name, **kw: _Session.env)
+    # `path` matters: the folder rule reads it, and a stub without one made every folder
+    # look invalid — which is a test measuring its own fixture.
     monkeypatch.setattr(inventory, "resolve_one",
                         lambda sess, ref, tag: row if tag == "vm" else
-                        {"name": ref, "moref": "x", "obj": N(resourcePool=object())})
+                        {"name": ref.rsplit("/", 1)[-1], "path": ref, "moref": "x",
+                         "obj": N(resourcePool=object())})
+    folders = [{"name": "vm", "path": "/Datacenter/vm", "moref": "group-v1"},
+               {"name": "prod", "path": "/Datacenter/vm/prod", "moref": "group-v2"},
+               {"name": "datastore", "path": "/Datacenter/datastore", "moref": "group-s1"}]
     monkeypatch.setattr(inventory, "rows_for",
-                        lambda sess, tag: pgs if tag == "pg" else [])
+                        lambda sess, tag: pgs if tag == "pg" else
+                        folders if tag == "f" else [])
     monkeypatch.setattr(xvmotion, "describe", lambda sess, r: source)
     monkeypatch.setattr(xvmotion, "check", lambda sess, plan: list(findings))
     monkeypatch.setattr(xvmotion, "network_warnings", lambda plan: [])
@@ -441,7 +448,7 @@ def test_the_command_refuses_a_vm_that_cannot_cross(monkeypatch):
 
     result, moved = _run(monkeypatch,
                          ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
-                          "--folder", "/dc/vm", "--datastore", "NFS-01"],
+                          "--folder", "/Datacenter/vm", "--datastore", "NFS-01"],
                          source=source)
 
     assert result.exit_code != 0
@@ -454,7 +461,7 @@ def test_the_command_names_the_networks_it_could_have_used(monkeypatch):
     look them up somewhere else."""
     result, moved = _run(monkeypatch,
                          ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
-                          "--folder", "/dc/vm", "--datastore", "NFS-01",
+                          "--folder", "/Datacenter/vm", "--datastore", "NFS-01",
                           "--network", "VM Network=Nope"],
                          networks=("Prod-10", "Backup"))
 
@@ -468,7 +475,7 @@ def test_a_source_network_with_no_mapping_falls_back_to_the_same_name(monkeypatc
     coincidence. It saves typing when the estates do agree."""
     result, moved = _run(monkeypatch,
                          ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
-                          "--folder", "/dc/vm", "--datastore", "NFS-01"])
+                          "--folder", "/Datacenter/vm", "--datastore", "NFS-01"])
 
     assert result.exit_code == 0, result.output
     assert moved, "it did not migrate"
@@ -481,7 +488,7 @@ def test_check_stops_before_moving_anything(monkeypatch):
 
     result, moved = _run(monkeypatch,
                          ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
-                          "--folder", "/dc/vm", "--datastore", "NFS-01", "--check"],
+                          "--folder", "/Datacenter/vm", "--datastore", "NFS-01", "--check"],
                          findings=[Finding("warning", "NoGuestHeartbeat", "no heartbeats")])
 
     assert result.exit_code == 0
@@ -495,9 +502,103 @@ def test_an_error_from_the_destination_stops_the_migration(monkeypatch):
 
     result, moved = _run(monkeypatch,
                          ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
-                          "--folder", "/dc/vm", "--datastore", "NFS-01"],
+                          "--folder", "/Datacenter/vm", "--datastore", "NFS-01"],
                          findings=[Finding("error", "CannotAccessNetwork", "not accessible")])
 
     assert result.exit_code != 0
     assert "CannotAccessNetwork" in result.output
     assert not moved
+
+
+def test_each_phase_focuses_a_field_you_can_actually_answer():
+    """Reported: nothing could be chosen with Enter in any phase.
+
+    Two faults. The scroll container kept focus for the life of the wizard, so Enter — the
+    only way a `Choice` opens its picker — never reached a field; every phase looked
+    answerable and answered nothing. And the destination field had `options` but no `rows`,
+    and `Choice.action_pick` returns immediately without rows, so even focused it would
+    have done nothing.
+    """
+    import asyncio
+
+    from zcli_vsphere import config
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.widgets import Choice
+    from zcli_vsphere.tui.xvmotion import XvMotionWizard
+
+    # Two registered environments, because the destination field offers the ones that are
+    # not the source — with an empty config there is nothing to offer and the test would
+    # pass its focus assertions while proving nothing about the picker.
+    config.save(config.Config(
+        default_env="cloud",
+        environments={
+            name: config.Environment(name=name, host=f"vcsa.{name}.invalid",
+                                     user="admin", password="x", insecure=True)
+            for name in ("cloud", "timetest")},
+    ))
+
+    async def walk():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 44)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            row = {**rows_for(app.session, "vm")[0], "obj": None}
+            screen = XvMotionWizard(app.session, row)
+            app.push_screen(screen)
+            for _ in range(10):
+                await pilot.pause()
+            screen.plan.source.blockers.clear()
+
+            focused = []
+            for _ in range(2):  # phases 2 and 3, the ones with fields
+                await pilot.press("right")
+                for _ in range(6):
+                    await pilot.pause()
+                focused.append(app.focused)
+            env_field = screen.query_one("#xvm-env", Choice)
+            return focused, env_field.rows, env_field.options
+
+    focused, env_rows, env_options = asyncio.run(walk())
+
+    assert all(isinstance(widget, Choice) for widget in focused), (
+        f"a phase left focus on something that cannot be answered: "
+        f"{[type(w).__name__ for w in focused]}")
+    assert focused[0].id == "xvm-env"
+    assert focused[1].id == "xvm-pool"
+
+    # And the field it focuses can open its picker: options without rows is a field that
+    # takes focus, looks ready, and ignores Enter.
+    assert env_rows, "the destination field has no rows, so Enter does nothing"
+    assert len(env_rows) == len(env_options)
+    assert all("moref" in row and "name" in row for row in env_rows), env_rows[:1]
+
+
+def test_the_folder_field_offers_only_folders_a_vm_can_live_in():
+    """It offered every folder on the destination — including the datastore, network and
+    host trees. Driving the wizard picked `/Datacenter/datastore`, which vCenter would
+    have accepted into a plan and refused at the end of the copy.
+
+    `deploy.vm_folders` already had this rule; the wizard was not asking it.
+    """
+    from zcli_vsphere.objects import folder_root
+
+    every = ["/dc/vm/Templates", "/dc/vm", "/dc/datastore", "/dc/network", "/dc/host"]
+    keep = [path for path in every if folder_root(path) == "vm"]
+
+    assert keep == ["/dc/vm/Templates", "/dc/vm"]
+    for wrong in ("/dc/datastore", "/dc/network", "/dc/host"):
+        assert wrong not in keep
+
+
+def test_the_command_refuses_a_folder_a_vm_cannot_live_in(monkeypatch):
+    """The CLI half of the same rule: `--folder /dc/datastore` is a migration that fails
+    after the copy, and the refusal belongs before it."""
+    result, moved = _run(monkeypatch,
+                         ["xvtest-01", "--to", "cloud", "--pool", "Cluster",
+                          "--folder", "/Datacenter/datastore", "--datastore", "NFS-01"])
+
+    assert result.exit_code != 0, result.output
+    assert "folder" in result.output.lower()
+    assert not moved, "it migrated into a datastore folder"

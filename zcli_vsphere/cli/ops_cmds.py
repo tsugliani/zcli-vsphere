@@ -13,7 +13,7 @@ from rich.text import Text
 
 from .. import config, inventory, ops, render, theme
 from ..errors import Aborted, Partial, UsageError
-from ..objects import human_bytes
+from ..objects import folder_root, human_bytes
 
 GB = 1024**3
 
@@ -726,7 +726,21 @@ def register(vm_app: typer.Typer) -> None:
 
         cluster = inventory.resolve_one(dst, pool, "cl") if pool else None
         plan.pool = cluster["obj"].resourcePool if cluster else None
-        plan.folder = inventory.resolve_one(dst, folder, "f")["obj"] if folder else None
+        # VM folders only, the same rule the wizard's folder field applies. The datastore,
+        # network and host trees are folders too and a VM cannot live in any of them —
+        # vCenter accepts one into a plan and refuses it at the end of the copy. The TUI
+        # filtered them out and this did not, which is what testing one surface leaves.
+        if folder:
+            chosen_folder = inventory.resolve_one(dst, folder, "f")
+            if folder_root(chosen_folder.get("path", "")) != "vm":
+                usable = sorted(r["path"] for r in inventory.rows_for(dst, "f")
+                                if folder_root(r.get("path", "")) == "vm")
+                raise UsageError(
+                    f"{chosen_folder.get('path', folder)} is not a folder a VM can live in",
+                    detail="it is in the "
+                           f"{folder_root(chosen_folder.get('path', '')) or 'unknown'} tree",
+                    hint="try: " + ", ".join(usable[:4]))
+            plan.folder = chosen_folder["obj"]
         plan.host = inventory.resolve_one(dst, host, "h")["obj"] if host else None
         plan.datastore = inventory.resolve_one(dst, datastore, "ds")["obj"] if datastore else None
 

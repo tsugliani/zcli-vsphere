@@ -261,3 +261,36 @@ becomes the message and exit code an operator actually gets — a test that stop
 measures a traceback nobody ever sees. No test in this repo had invoked a command before;
 the suite checked that commands *exist* and that every TUI action has a CLI twin, which is
 parity of features and not of coverage.
+
+
+### Day 2 — nothing could be chosen
+
+Reported: Enter does nothing, in any phase. Two faults, and a third found by fixing them.
+
+**1. The scroll container kept focus for the life of the wizard.** `Choice` opens its
+picker on Enter and needs focus to see it, and nothing ever moved focus off the body — so
+every phase looked answerable and answered nothing. Each phase now focuses its first
+visible field, and a phase with no fields focuses the body so PgUp/PgDn still scroll it.
+
+**2. The destination field had `options` but no `rows`.** `Choice.action_pick` returns
+immediately without rows. So even once focused, that field would have taken the keystroke
+and done nothing — a field that looks ready and is not.
+
+**3. Found while driving it: the folder field offered every folder on the destination.**
+Including the datastore, network and host trees. Driving the wizard picked
+`/Datacenter/datastore`, which vCenter accepts into a plan and refuses at the end of the
+copy. `deploy.vm_folders` already had the rule; the wizard was not asking it.
+
+And then the reason the standing rule exists. The TUI got that fix; the CLI did not, and
+`--folder /Datacenter/datastore` still migrated happily. The test written for the CLI half
+failed the moment it was written, which is the whole argument for writing it. Both surfaces
+refuse it now, and the refusal names the VM folders that would have worked.
+
+Driven live afterwards, all the way through:
+
+    focused on phase 2: Choice xvm-env      enter → ChildPicker → plan.env_name: cloud
+    #xvm-pool       -> 'Cluster'
+    #xvm-folder     -> '/Datacenter/vm/dfgdfgdfg'
+    #xvm-datastore  -> 'NFS-01'
+    focused on phase 4: xvm-net-VM-Network  networks mapped: {'VM Network': 'VM Network'}
+    plan ready: True | missing: []

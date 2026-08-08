@@ -17,6 +17,8 @@ over. The migration itself is behind a confirmation on the last phase and nowher
 
 from __future__ import annotations
 
+import contextlib
+
 from rich.text import Text
 from textual import work
 from textual.app import ComposeResult
@@ -26,6 +28,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from .. import config, inventory, theme, xvmotion
+from ..objects import folder_root
 from .resilient import guarded
 from .widgets import Choice, pane_hints, pane_title
 
@@ -276,8 +279,14 @@ class XvMotionWizard(ModalScreen[None]):
         self.plan.source = xvmotion.describe(self.session, self.row)
         envs = [name for name in config.load().environments
                 if name != getattr(getattr(self.session, "env", None), "name", None)]
+        # Rows, not only options. `Choice` opens the app's picker from `rows` and returns
+        # immediately when there are none — so a field with options and no rows looks
+        # answerable, takes focus, and does nothing at all when you press Enter on it.
         field = self.query_one("#xvm-env", Choice)
         field.options = envs or [""]
+        field.rows = [{"name": name, "moref": name, "path": "", "tag": "env"}
+                      for name in envs]
+        field.tag = "env"
         self._paint()
 
     # ── phases ───────────────────────────────────────────────────────────────
@@ -321,6 +330,20 @@ class XvMotionWizard(ModalScreen[None]):
             self.query_one(selector).display = True
         for field in self.query(".xvm-net"):
             field.display = self.phase == 3
+
+        # Focus the first field of the phase. Without this the scroll container keeps
+        # focus for the life of the wizard, and Enter — the only way a `Choice` opens its
+        # picker — never reaches a field: every phase looks answerable and answers nothing.
+        self.call_after_refresh(self._focus_first_field)
+
+    def _focus_first_field(self) -> None:
+        for field in self.query(Choice):
+            if field.display:
+                field.focus()
+                return
+        # A phase with no fields to answer: the body, so PgUp/PgDn still scroll it.
+        with contextlib.suppress(Exception):
+            self.query_one("#xvm-body").focus()
 
     def action_forward(self) -> None:
         if self.phase == 0 and self.plan.source.blockers:
@@ -391,8 +414,8 @@ class XvMotionWizard(ModalScreen[None]):
         self.plan.pool = self.plan.folder = self.plan.host = self.plan.datastore = None
         self.plan.networks = {}
 
-        def fill(selector, tag, key="name", optional=False):
-            rows = inventory.rows_for(session, tag)
+        def fill(selector, tag, key="name", optional=False, keep=None):
+            rows = [r for r in inventory.rows_for(session, tag) if keep is None or keep(r)]
             field = self.query_one(selector, Choice)
             field.rows = list(rows)
             field.tag = tag
@@ -403,7 +426,12 @@ class XvMotionWizard(ModalScreen[None]):
             field.refresh()
 
         fill("#xvm-pool", "cl")
-        fill("#xvm-folder", "f", key="path")
+        # VM folders only. The list of every folder includes the datastore, network and
+        # host trees, and a VM cannot live in any of them — offering one is offering a
+        # migration that fails at the end of the copy. `deploy.vm_folders` already had this
+        # rule; the wizard was simply not asking it.
+        fill("#xvm-folder", "f", key="path",
+             keep=lambda row: folder_root(row.get("path", "")) == "vm")
         fill("#xvm-host", "h", optional=True)
         fill("#xvm-datastore", "ds")
 
