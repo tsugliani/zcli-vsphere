@@ -207,12 +207,17 @@ def findings_lines(findings, ran: bool) -> Text:
     if not findings:
         out.append(f"\n   {theme.OK} the vCenter raised nothing against this plan\n",
                    style=theme.GREEN)
-    for finding in errors:
-        out.append(f"\n   {theme.FAIL} {finding.kind}\n", style=f"bold {theme.RED}")
+    for finding in errors + warnings:
+        error = finding.severity == "error"
+        out.append(f"\n   {theme.FAIL if error else theme.WARN} {finding.kind}\n",
+                   style=f"bold {theme.RED if error else theme.ORANGE}")
         out.append(f"      {finding.message}\n", style=theme.INK)
-    for finding in warnings:
-        out.append(f"\n   {theme.WARN} {finding.kind}\n", style=f"bold {theme.ORANGE}")
-        out.append(f"      {finding.message}\n", style=theme.INK)
+        # The part worth reading. The summary above says a requirement was not met; these
+        # say *which*, and usually name both sides of the mismatch.
+        for line in finding.detail:
+            out.append(f"      {line}\n", style=theme.CYAN)
+        if finding.hosts:
+            out.append(f"      on {', '.join(finding.hosts)}\n", style=theme.MUTED)
 
     if errors:
         out.append("\n   go back and change what it named. An error here is an error\n"

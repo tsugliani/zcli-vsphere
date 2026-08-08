@@ -447,11 +447,24 @@ def _nic_change(plan: Plan, nic: Nic) -> vim.vm.device.VirtualDeviceSpec:
 
 @dataclass(frozen=True)
 class Finding:
-    """One thing vCenter said about the proposed move."""
+    """One thing vCenter said about the proposed move.
+
+    `message` is the fault's own summary and is usually generic — *the target host does
+    not support the virtual machine's current hardware requirements* names nothing an
+    operator can act on. The specific sentence is in `faultMessage`, and it is the whole
+    reason to look: for that same fault it reads *the destination virtual switch version
+    (VDS 9.1.0) is different than the minimum required (VDS 8.0.3)*, which is an answer.
+    """
 
     severity: str   # error | warning
     kind: str       # the fault's class name, which is often the searchable part
     message: str
+    # vCenter's specific sentences, and the feature requirements behind them.
+    detail: tuple[str, ...] = ()
+    # Which candidate hosts it applies to. The check answers per host, so a fault about
+    # the VM arrives once per host and one about a particular host arrives once — the
+    # difference is worth showing rather than deduplicating away.
+    hosts: tuple[str, ...] = ()
 
 
 def check(src_session, plan: Plan) -> list[Finding]:
@@ -465,20 +478,24 @@ def check(src_session, plan: Plan) -> list[Finding]:
     checker = src_session.content.vmProvisioningChecker
     result = task(checker.CheckRelocate_Task(vm=plan.vm, spec=spec))
 
-    # Deduplicated. `CheckRelocate_Task` answers per candidate placement, so a fault about
-    # the VM rather than about a particular host comes back once per candidate — the same
-    # sentence twice reads as two problems, and on a large cluster it would read as ten.
-    out: list[Finding] = []
-    seen: set[tuple[str, str, str]] = set()
+    # Grouped rather than deduplicated. `CheckRelocate_Task` answers per candidate host,
+    # so one fault about the VM arrives once per host; collapsing them to one line loses
+    # which hosts it applies to, and keeping them all reads as ten problems.
+    names = _host_names(plan.session)
+    grouped: dict[tuple, list[str]] = {}
     for entry in (result or []):
-        for severity, key in (("error", "error"), ("warning", "warning")):
-            for fault in (getattr(entry, key, None) or []):
-                finding = Finding(severity, _fault_kind(fault), fault_text(fault))
-                mark = (finding.severity, finding.kind, finding.message)
-                if mark in seen:
-                    continue
-                seen.add(mark)
-                out.append(finding)
+        for severity in ("error", "warning"):
+            for fault in (getattr(entry, severity, None) or []):
+                inner = getattr(fault, "fault", None) or fault
+                mark = (severity, _fault_kind(fault), fault_text(fault), _detail(inner))
+                where = getattr(inner, "host", None)
+                grouped.setdefault(mark, [])
+                name = names.get(getattr(where, "_moId", ""), "") if where is not None else ""
+                if name and name not in grouped[mark]:
+                    grouped[mark].append(name)
+
+    out = [Finding(severity, kind, message, detail, tuple(hosts))
+           for (severity, kind, message, detail), hosts in grouped.items()]
     log.info(f"pre-flight for {plan.source.name} → {plan.env_name}: "
              f"{sum(1 for f in out if f.severity == 'error')} error(s), "
              f"{sum(1 for f in out if f.severity == 'warning')} warning(s)")
@@ -488,6 +505,37 @@ def check(src_session, plan: Plan) -> list[Finding]:
 def _fault_kind(fault) -> str:
     inner = getattr(fault, "fault", None) or fault
     return type(inner).__name__.rsplit(".", 1)[-1]
+
+
+def _detail(fault) -> tuple[str, ...]:
+    """The sentences worth reading, out of a fault whose summary says nothing.
+
+    `faultMessage` carries vCenter's localised, specific explanation — the one that names
+    the two switch versions rather than saying a requirement was not met. `featureRequirement`
+    names the capability itself, which is what a support ticket quotes.
+    """
+    lines: list[str] = []
+    for message in (getattr(fault, "faultMessage", None) or []):
+        text = (getattr(message, "message", "") or "").strip()
+        if text and text not in lines:
+            lines.append(text)
+    for requirement in (getattr(fault, "featureRequirement", None) or []):
+        name = getattr(requirement, "featureName", "") or getattr(requirement, "key", "")
+        value = getattr(requirement, "value", "")
+        entry = f"requires {name}" + (f" = {value}" if value else "")
+        if entry not in lines:
+            lines.append(entry)
+    return tuple(lines)
+
+
+def _host_names(session) -> dict[str, str]:
+    """moref -> name for the destination's hosts, so a fault can say where it applies."""
+    from . import inventory
+
+    try:
+        return {row["moref"]: row.get("name", "") for row in inventory.rows_for(session, "h")}
+    except Exception:  # noqa: BLE001 - a finding without a host name is still a finding
+        return {}
 
 
 def migrate(plan: Plan, *, priority: str = "defaultPriority"):

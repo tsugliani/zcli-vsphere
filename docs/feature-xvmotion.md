@@ -327,3 +327,47 @@ reason it was noticed at all rather than found later as a VM in the wrong place:
 
 `check_action` refuses `migrate` off the last phase now, so the binding is inert everywhere
 else rather than merely guarded inside the handler. The VM was migrated back.
+
+
+### Day 2 — the fault was carrying the answer all along
+
+Reported from a migration to `vcf910400`:
+
+    ✗ FeatureRequirementsNotMet
+      The target host does not support the virtual machine's current hardware requirements.
+    ⚠ MigrationFault
+      A warning or error occurred when migrating the virtual machine.
+
+Neither sentence names anything an operator can act on. Both were the fault's `msg`, which
+is the generic summary — and the specific explanation was inside the same object, unread:
+
+    faultMessage[0].message
+      "The destination virtual switch version or type (VDS 9.1.0) is different than the
+       minimum required version or type (VDS 8.0.3) necessary to migrate VM from source
+       virtual switch."
+    featureRequirement[0]
+      key='switchversion' featureName='switchversion' value='Num:Match:0xc'
+
+That is the answer: a VM on a VDS 8.0.3 cannot be moved onto a VDS 9.1.0 portgroup. And
+the warning that said nothing turns out to be the MTU mismatch this workbook had written
+down as a prerequisite worth checking — vCenter checks it, and was telling us.
+
+`Finding` carries `detail` and `hosts` now. The per-host answers are *grouped* rather than
+deduplicated: one fault about the VM arrives once per candidate host, and collapsing them
+loses which hosts it applies to while keeping them all reads as ten problems. Both surfaces
+render it:
+
+    error   FeatureRequirementsNotMet  The target host does not support …
+            The destination virtual switch version or type (VDS 9.1.0) is different than
+            the minimum required version or type (VDS 8.0.3) …
+            requires switchversion = Num:Match:0xc
+            on esxi11.vcf910400.zpod.io, esxi12.vcf910400.zpod.io, esxi13.vcf910400.zpod.io
+    warning MigrationFault  A warning or error occurred …
+            The source and destination hosts have different vMotion vNIC MTU configurations.
+
+**Which adds a prerequisite to [TODO.md](../TODO.md) §2 that was missed:** the distributed
+switch version has to be compatible between the two estates, and a newer destination VDS is
+not backwards compatible for an incoming VM. Checkable in advance — both sides' switch
+versions are already collected — and worth doing, because this is the fault an operator
+meets when the two vCenters are on different releases, which is the normal case for a lab
+and a provider.

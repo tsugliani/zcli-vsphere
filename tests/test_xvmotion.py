@@ -718,3 +718,91 @@ def test_choosing_a_destination_applies_the_values_it_displays():
     assert ok, f"the plan does not match what the fields show — still wants {missing}"
     # And it applied *those* values, not merely something.
     assert shown["pool"] == clusters[0]["name"]
+
+
+def _fault(kind, msg, messages=(), requirements=(), host=None):
+    """A LocalizedMethodFault shaped the way CheckRelocate returns one."""
+    return N(fault=N(
+        __class__=type(kind, (), {}),
+        msg=msg,
+        faultMessage=[N(message=text, key="k", arg=[]) for text in messages],
+        featureRequirement=[N(featureName=name, key=name, value=value)
+                            for name, value in requirements],
+        host=host,
+    ))
+
+
+def test_a_finding_carries_the_sentence_that_names_what_is_wrong():
+    """Reported: a migration to another vCenter refused with
+
+        FeatureRequirementsNotMet
+        The target host does not support the virtual machine's current hardware requirements.
+
+    which names nothing an operator can act on. The specific sentence was inside the fault
+    the whole time: *the destination virtual switch version (VDS 9.1.0) is different than
+    the minimum required (VDS 8.0.3)* — that is an answer, and it was being thrown away.
+    """
+    from zcli_vsphere.xvmotion import _detail
+
+    fault = N(
+        msg="The target host does not support the virtual machine's current hardware requirements.",
+        faultMessage=[N(message="The destination virtual switch version or type (VDS 9.1.0) "
+                                "is different than the minimum required version or type "
+                                "(VDS 8.0.3).", key="com.vmware.net.feature.req.switchversion",
+                        arg=[])],
+        featureRequirement=[N(featureName="switchversion", key="switchversion",
+                              value="Num:Match:0xc")],
+    )
+
+    detail = _detail(fault)
+    assert any("VDS 9.1.0" in line and "VDS 8.0.3" in line for line in detail), detail
+    # And the requirement itself, which is what a support ticket quotes.
+    assert "requires switchversion = Num:Match:0xc" in detail
+
+    # A fault with neither adds nothing rather than an empty line.
+    assert _detail(N(msg="x", faultMessage=[], featureRequirement=[])) == ()
+    # Repeated sentences — the check answers per host — are said once.
+    twice = N(faultMessage=[N(message="same", key="k", arg=[]),
+                            N(message="same", key="k", arg=[])], featureRequirement=[])
+    assert _detail(twice) == ("same",)
+
+
+def test_the_preflight_prints_the_detail_and_the_hosts_it_applies_to():
+    """The CLI half. A finding whose detail is dropped is a finding that says the same
+    unhelpful thing the summary did."""
+    from zcli_vsphere.cli.ops_cmds import preflight_lines
+    from zcli_vsphere.xvmotion import Finding
+
+    finding = Finding(
+        "error", "FeatureRequirementsNotMet",
+        "The target host does not support the virtual machine's current hardware requirements.",
+        detail=("The destination virtual switch version (VDS 9.1.0) is different than the "
+                "minimum required (VDS 8.0.3).", "requires switchversion = Num:Match:0xc"),
+        hosts=("esxi11.vcf910400.zpod.io", "esxi12.vcf910400.zpod.io"),
+    )
+
+    text = "\n".join(line.plain for line in preflight_lines([finding], []))
+    assert "VDS 9.1.0" in text and "VDS 8.0.3" in text
+    assert "requires switchversion" in text
+    assert "esxi11.vcf910400.zpod.io, esxi12.vcf910400.zpod.io" in text
+    # The summary is still there — it is the searchable name of the fault.
+    assert "FeatureRequirementsNotMet" in text
+
+
+def test_the_wizard_shows_the_same_detail_as_the_command():
+    """Both surfaces read the same finding, and a detail shown on one and not the other is
+    the drift the parity rules exist to stop."""
+    from zcli_vsphere.tui.xvmotion import findings_lines
+    from zcli_vsphere.xvmotion import Finding
+
+    finding = Finding("warning", "MigrationFault", "A warning occurred.",
+                      detail=("The source and destination hosts have different vMotion "
+                              "vNIC MTU configurations.",),
+                      hosts=("esxi11.example",))
+
+    text = findings_lines([finding], ran=True).plain
+    assert "MTU configurations" in text
+    assert "on esxi11.example" in text
+    # Nothing run yet says so rather than showing an empty verdict.
+    assert "press r" not in findings_lines([], ran=True).plain
+    assert "nothing" in findings_lines([], ran=True).plain

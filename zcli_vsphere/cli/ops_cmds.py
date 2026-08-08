@@ -101,6 +101,11 @@ def preflight_lines(findings, advice) -> list[Text]:
         line.append(f"{finding.kind}  ", style=theme.INK)
         line.append(finding.message, style=theme.MUTED)
         out.append(line)
+        # vCenter's specific sentence, which is the one that names what is actually wrong.
+        for text in getattr(finding, "detail", ()):
+            out.append(Text(f"           {text}", style=theme.CYAN))
+        if getattr(finding, "hosts", ()):
+            out.append(Text(f"           on {', '.join(finding.hosts)}", style=theme.MUTED))
     if not findings:
         out.append(Text(f"  {theme.OK} nothing raised against this plan", style=theme.GREEN))
     return out
