@@ -409,3 +409,30 @@ Armed on both vCenters and a real migration run underneath it:
 
 The source saw it leave, the destination saw it settle, both within a tenth of a second of
 the task completing.
+
+
+### Day 2 — the last phase says what changes
+
+Asked for: a recap above the progress bar — source on the left, destination on the right —
+with the bar full width beneath, so it reads as the VM crossing between them.
+
+Two columns, because the question on the last phase is not *what did I choose* but *what
+changes*. A single list of answers makes the reader hold the source in their head while
+reading the destination; side by side, the differences are the lines that do not match and
+they are found by looking rather than by remembering. A value that does not move says
+`unchanged` rather than repeating itself, so a column of identical text does not bury the
+two or three lines that matter:
+
+                     timetest                     cloud
+
+       vm            xvtest-01                    unchanged
+       host          esxi11.timetest.zpod.io    → chosen by DRS
+       folder        /Datacenter/vm             → workloads
+       datastore     NFS-01                     → NFS-02
+       nic0          VM Network                 → Prod-10
+       cpu · memory  2 vCPU · 4 GB                unchanged
+       storage       16 GB across 1 disk(s)       unchanged
+
+The label column is measured rather than fixed — `cpu · memory` is twelve characters and
+an eleven-cell column pushed its value out of line with every row above it, which is the
+third time in this app a guessed column width has done exactly that.

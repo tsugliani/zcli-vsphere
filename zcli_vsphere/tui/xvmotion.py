@@ -191,6 +191,58 @@ def network_lines(plan: xvmotion.Plan) -> Text:
     return out
 
 
+def recap_lines(plan, width: int = 92) -> Text:
+    """What is moving, and where to — the two estates side by side.
+
+    Two columns because the question on the last phase is not "what did I choose" but
+    "what changes". A single list of answers makes the reader hold the source in their
+    head while reading the destination; side by side, the differences are the lines that
+    do not match, and they are found by looking rather than by remembering.
+
+    `unchanged` where a value does not move, so a column of repeated text does not bury
+    the two or three lines that do.
+    """
+    source = plan.source
+    left = max(28, (width - 6) // 2)
+
+    # Measured, not guessed: `cpu · memory` is twelve characters and an eleven-cell column
+    # pushed its value out of line with every row above it.
+    labels = ("vm", "host", "folder", "datastore", "cpu · memory", "storage",
+              *(nic.label for nic in source.nics))
+    stall = max(len(label) for label in labels) + 2
+
+    def row(label: str, was: str, becomes: str) -> None:
+        out.append(f"   {label:<{stall}}", style=theme.MUTED)
+        out.append(f"{theme.elide(was or theme.DASH, left - stall - 2):<{left - stall - 2}}",
+                   style=theme.INK)
+        moved = becomes and becomes != was
+        out.append("→ " if moved else "  ", style=theme.MUTED)
+        out.append(f"{becomes or 'unchanged'}\n",
+                   style=theme.AMBER if moved else theme.MUTED)
+
+    out = Text()
+    source_env = plan.source_env or "this vCenter"
+    out.append(f"   {'':<{stall}}{source_env:<{left - stall - 2}}  {plan.env_name or '?'}\n",
+               style=f"bold {theme.CYAN}")
+    out.append("\n")
+
+    row("vm", source.name, "")
+    row("host", source.host, _name_of(plan.host) or "chosen by DRS")
+    row("folder", source.folder, _name_of(plan.folder))
+    row("datastore", ", ".join(sorted({d.datastore for d in source.disks})),
+        _name_of(plan.datastore))
+    for nic in source.nics:
+        chosen = plan.networks.get(nic.network)
+        row(nic.label, nic.network, (chosen or {}).get("name", ""))
+    row("cpu · memory", f"{source.cpus} vCPU · {source.memory_mb / 1024:.0f} GB", "")
+    row("storage", f"{source.total_gb:.0f} GB across {len(source.disks)} disk(s)", "")
+    return out
+
+
+def _name_of(obj) -> str:
+    return getattr(obj, "name", "") or ""
+
+
 def findings_lines(findings, ran: bool) -> Text:
     """Phase 5: vCenter's verdict on the whole plan."""
     out = Text()
@@ -265,6 +317,7 @@ class XvMotionWizard(ModalScreen[None]):
         self._moving = False
         # slug -> the source network name it stands for. Ids cannot hold spaces.
         self._net_fields: dict[str, str] = {}
+        self.plan.source_env = getattr(getattr(session, "env", None), "name", "")
 
     # ── layout ───────────────────────────────────────────────────────────────
 
@@ -345,7 +398,10 @@ class XvMotionWizard(ModalScreen[None]):
             self.query_one("#xvm-nets", Static).update(network_lines(self.plan))
             self.query_one("#xvm-nets").display = True
         else:
-            content.update(findings_lines(self.findings, self.checked))
+            verdict = Text()
+            verdict.append_text(recap_lines(self.plan, self.query_one("#xvm").size.width))
+            verdict.append_text(findings_lines(self.findings, self.checked))
+            content.update(verdict)
 
         for selector in self._fields_for(self.phase):
             self.query_one(selector).display = True
@@ -601,10 +657,13 @@ class XvMotionWizard(ModalScreen[None]):
         the operator read the same place for "it is working" and "it went wrong"; a bar is
         the one thing on the screen that says at a glance which of those is happening.
         """
+        # Full width: the bar is the VM crossing from one vCenter to the other, and a
+        # short one in the corner reads as a detail rather than as the thing happening.
+        label = f" {self.plan.source_env or 'source'} → {self.plan.env_name}  "
+        room = max(12, self.query_one("#xvm").size.width - len(label) - 8)
         line = Text(" ")
-        line.append(progress_bar(percent, width=28))
-        line.append(f"  {self.plan.source.name} → {self.plan.env_name}",
-                    style=theme.MUTED)
+        line.append(progress_bar(percent, width=room))
+        line.append(label, style=theme.MUTED)
         if done:
             line = Text(f" {theme.OK} ", style=theme.GREEN)
             line.append(f"{self.plan.source.name} is now on {self.plan.env_name}",

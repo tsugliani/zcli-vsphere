@@ -139,6 +139,8 @@ class Source:
     memory_mb: int = 0
     cpu_model: str = ""
     host: str = ""
+    # The folder it lives in now, so the recap can put it beside the one it is going to.
+    folder: str = ""
     nics: list[Nic] = field(default_factory=list)
     disks: list[Disk] = field(default_factory=list)
     total_gb: float = 0.0
@@ -162,6 +164,8 @@ def describe(session, row: dict) -> Source:
         cpus=row.get("config.hardware.numCPU", 0) or 0,
         memory_mb=row.get("config.hardware.memoryMB", 0) or 0,
     )
+    path = row.get("path", "")
+    out.folder = path.rsplit("/", 1)[0] if "/" in path else ""
     host_ref = row.get("runtime.host")
     if host_ref is not None:
         out.host = session.path(getattr(host_ref, "_moId", "")).rsplit("/", 1)[-1]
@@ -255,6 +259,7 @@ class Plan:
     source: Source
     vm: object                      # the source managed object
     env_name: str = ""              # destination environment
+    source_env: str = ""            # where it is now, for the recap's left-hand column
     session: object = None          # destination session
     env: object = None              # destination Environment
     folder: object = None

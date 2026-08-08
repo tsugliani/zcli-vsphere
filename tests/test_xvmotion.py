@@ -848,3 +848,86 @@ def test_the_wizard_keeps_the_size_it_opened_at():
         # And it still fits: a fixed size that overflows a small terminal is worse than
         # one that moves.
         assert sizes[0][0] <= width and sizes[0][1] <= height, sizes[0]
+
+
+def test_the_last_phase_recaps_the_move_as_two_columns():
+    """Asked for: a recap above the progress bar — source on the left, destination on the
+    right — so the bar reads as the VM crossing between them.
+
+    Two columns because the question on the last phase is not "what did I choose" but
+    "what changes". A single list makes the reader hold the source in their head while
+    reading the destination; side by side, the differences are the lines that do not
+    match, and they are found by looking.
+    """
+    from types import SimpleNamespace as S
+
+    from zcli_vsphere.tui.xvmotion import recap_lines
+
+    source = xvmotion.Source(name="xvtest-01", host="esxi11.timetest.zpod.io",
+                             folder="/Datacenter/vm", cpus=2, memory_mb=4096, total_gb=16.0)
+    source.nics = [_nic(network="VM Network")]
+    source.disks = [xvmotion.Disk(2000, "disk1", 16.0, "NFS-01", True, "x")]
+
+    plan = xvmotion.Plan(source=source, vm=None, env_name="cloud")
+    plan.source_env = "timetest"
+    plan.datastore = S(name="NFS-02")
+    plan.folder = S(name="workloads")
+    plan.networks = {"VM Network": {"name": "Prod-10"}}
+
+    text = recap_lines(plan, 92).plain
+    lines = [line for line in text.splitlines() if line.strip()]
+
+    # Both estates named, once, at the top.
+    assert "timetest" in lines[0] and "cloud" in lines[0]
+    assert lines[0].index("timetest") < lines[0].index("cloud"), "the columns are swapped"
+
+    # What moves is marked; what does not says so rather than repeating itself.
+    moved = [line for line in lines if "→" in line]
+    assert any("NFS-01" in line and "NFS-02" in line for line in moved)
+    assert any("Prod-10" in line for line in moved)
+    assert any("unchanged" in line for line in lines), "every row claims to change"
+
+    # The label column is measured: `cpu · memory` is twelve characters and an
+    # eleven-cell column pushed its value out of line with every row above it.
+    starts = {line.index(line.strip()[0]) for line in lines[1:]}
+    assert len(starts) == 1, f"the rows do not start in one column: {starts}"
+    values = [line.split("  ")[2] for line in lines[1:] if len(line.split("  ")) > 2]
+    assert len(set(len(line) - len(line.lstrip()) for line in values)) <= 1
+
+
+def test_the_progress_bar_spans_the_pane():
+    """Asked for: the bar full width, so it reads as the distance being covered rather
+    than as a detail in the corner."""
+    import asyncio
+
+    from textual.widgets import Static
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.xvmotion import XvMotionWizard
+
+    async def draw():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 34)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            row = {**rows_for(app.session, "vm")[0], "obj": None}
+            screen = XvMotionWizard(app.session, row)
+            app.push_screen(screen)
+            for _ in range(10):
+                await pilot.pause()
+            screen.plan.env_name = "cloud"
+            screen._progress(40)
+            for _ in range(6):
+                await pilot.pause()
+            drawn = screen.query_one("#xvm-result", Static).render().plain
+            return drawn, screen.query_one("#xvm").size.width
+
+    drawn, pane = asyncio.run(draw())
+
+    assert "█" in drawn and "░" in drawn, f"no bar drawn: {drawn!r}"
+    # Most of the pane, not a fixed stub in the corner.
+    assert len(drawn.strip()) > pane * 0.7, (
+        f"the bar and its label use {len(drawn.strip())} of {pane} cells")
+    assert "→" in drawn, "the bar does not say what it is moving between"
