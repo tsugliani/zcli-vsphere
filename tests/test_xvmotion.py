@@ -602,3 +602,44 @@ def test_the_command_refuses_a_folder_a_vm_cannot_live_in(monkeypatch):
     assert result.exit_code != 0, result.output
     assert "folder" in result.output.lower()
     assert not moved, "it migrated into a datastore folder"
+
+
+def test_enter_migrates_only_on_the_last_phase():
+    """It was bound screen-wide, and that is a loaded key.
+
+    On any phase where focus is not on a field — and phase 1 has none at all — Enter
+    reached `action_migrate`, and with a plan already answered that is a gigabyte moving
+    because somebody pressed Enter to dismiss something. It happened during testing, to a
+    VM that was not meant to move, and the app log named the moment.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.xvmotion import PHASES, XvMotionWizard
+
+    async def probe():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 44)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            row = {**rows_for(app.session, "vm")[0], "obj": None}
+            screen = XvMotionWizard(app.session, row)
+            app.push_screen(screen)
+            for _ in range(10):
+                await pilot.pause()
+            screen.plan.source.blockers.clear()
+
+            allowed = {}
+            for phase in range(len(PHASES)):
+                screen.phase = phase
+                allowed[phase] = screen.check_action("migrate", ())
+            return allowed
+
+    allowed = asyncio.run(probe())
+
+    assert allowed[len(PHASES) - 1] is True, "Enter cannot commit on the phase that commits"
+    for phase in range(len(PHASES) - 1):
+        assert allowed[phase] is False, (
+            f"Enter would start a migration from phase {phase + 1}")

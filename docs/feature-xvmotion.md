@@ -294,3 +294,36 @@ Driven live afterwards, all the way through:
     #xvm-datastore  -> 'NFS-01'
     focused on phase 4: xvm-net-VM-Network  networks mapped: {'VM Network': 'VM Network'}
     plan ready: True | missing: []
+
+
+### Day 2 — the wizard commits on Enter, and the pre-flight runs itself
+
+Asked for: a progress bar for the migration, Enter for the final commit rather than a
+private letter, and the pre-flight as a phase you walk into rather than a key you have to
+know about. All three, plus a fault the first of them exposed.
+
+- **Enter migrates**, on the last phase. It is what commits the major action on every other
+  screen here; a lone `m` made the biggest thing on this screen the only one with its own
+  key. The footer now changes with the phase, because `enter` chooses a value on the phases
+  with fields and commits on the one without, and a footer saying both would be wrong
+  everywhere.
+- **The pre-flight runs on entering its phase.** It copies nothing and it is the only thing
+  that phase is for, so requiring a keystroke first was a step that could only be forgotten.
+  `r` remains, for asking again after stepping back and changing something.
+- **The migration is a bar**, not a percentage in a status line. A cross-vCenter move copies
+  every disk over the network — two minutes for 16 GB on this pair — and a bar is the one
+  thing on screen that says at a glance whether it is working or has gone wrong.
+
+**And the fault.** `enter` was bound screen-wide, so on any phase where focus was not on a
+field — phase 1 has no fields at all — it reached `action_migrate`. With a plan already
+answered, that is a gigabyte moving because somebody pressed Enter to dismiss something.
+
+It did not stay hypothetical: a probe script pressing Enter to work a picker migrated
+`xvtest-01` to `cloud` at 03:23, unasked. The app log named the moment, which is the only
+reason it was noticed at all rather than found later as a VM in the wrong place:
+
+    03:22:52  pre-flight for xvtest-01 → cloud: 0 error(s), 0 warning(s)
+    03:23:00  xvMotion xvtest-01: esxi11.timetest.zpod.io → cloud (1 disk(s), 50 GB)
+
+`check_action` refuses `migrate` off the last phase now, so the binding is inert everywhere
+else rather than merely guarded inside the handler. The VM was migrated back.

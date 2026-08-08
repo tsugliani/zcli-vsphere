@@ -29,6 +29,7 @@ from textual.widgets import Static
 
 from .. import config, inventory, theme, xvmotion
 from ..objects import folder_root
+from .panes import progress_bar
 from .resilient import guarded
 from .widgets import Choice, pane_hints, pane_title
 
@@ -237,8 +238,14 @@ class XvMotionWizard(ModalScreen[None]):
         # arrows still has a way through the wizard.
         Binding("greater_than_sign", "forward", "next phase", show=False),
         Binding("less_than_sign", "back", "previous phase", show=False),
-        Binding("r", "preflight", "run the pre-flight", show=False),
-        Binding("m", "migrate", "migrate", show=False),
+        # Enter, on the last phase and nowhere else. A migration is the major action of
+        # this screen and Enter is what commits the major action on every other screen in
+        # this app — a lone letter for it made the biggest thing here the only thing with
+        # its own private key. There are no fields on that phase, so nothing else wants it.
+        Binding("enter", "migrate", "migrate", show=False),
+        # The pre-flight runs on entering its phase. This is only for asking again after
+        # stepping back and changing something.
+        Binding("r", "preflight", "re-run the pre-flight", show=False),
     ]
 
     def __init__(self, session, row: dict):
@@ -250,6 +257,7 @@ class XvMotionWizard(ModalScreen[None]):
         self.findings: list = []
         self.checked = False
         self._busy = False
+        self._moving = False
         # slug -> the source network name it stands for. Ids cannot hold spaces.
         self._net_fields: dict[str, str] = {}
 
@@ -271,9 +279,10 @@ class XvMotionWizard(ModalScreen[None]):
                 yield Choice("datastore", [""], id="xvm-datastore")
                 yield Static(id="xvm-nets")
             yield Static(id="xvm-result")
-            yield Static(pane_hints(("→←", "phase"), ("enter", "choose"),
-                                    ("r", "pre-flight"), ("m", "migrate"), ("esc", "close")),
-                         id="xvm-hints", classes="pane-hints")
+            # The footer changes with the phase: `enter` chooses a value on the phases
+            # that have fields and commits the migration on the one that does not, and a
+            # footer that said both at once would be wrong on every phase.
+            yield Static(id="xvm-hints", classes="pane-hints")
 
     def on_mount(self) -> None:
         self.plan.source = xvmotion.describe(self.session, self.row)
@@ -296,6 +305,12 @@ class XvMotionWizard(ModalScreen[None]):
                 2: ["#xvm-pool", "#xvm-folder", "#xvm-host", "#xvm-datastore"],
                 }.get(phase, [])
 
+    def _hints(self) -> list[tuple[str, str]]:
+        if self.phase == len(PHASES) - 1:
+            return [("→←", "phase"), ("enter", "migrate"), ("r", "check again"),
+                    ("esc", "close")]
+        return [("→←", "phase"), ("enter", "choose"), ("esc", "close")]
+
     def _paint(self) -> None:
         """Draw the current phase.
 
@@ -306,6 +321,7 @@ class XvMotionWizard(ModalScreen[None]):
         records the same lesson about `action_back`.
         """
         self.query_one("#xvm-phases", Static).update(phase_bar(self.phase))
+        self.query_one("#xvm-hints", Static).update(pane_hints(*self._hints()))
         for selector in ("#xvm-env", "#xvm-pool", "#xvm-folder", "#xvm-host",
                          "#xvm-datastore", "#xvm-nets"):
             self.query_one(selector).display = False
@@ -349,9 +365,15 @@ class XvMotionWizard(ModalScreen[None]):
         if self.phase == 0 and self.plan.source.blockers:
             self._say("this VM cannot cross — see WILL NOT MOVE above", warn=True)
             return
-        if self.phase < len(PHASES) - 1:
-            self.phase += 1
-            self._paint()
+        if self.phase >= len(PHASES) - 1:
+            return
+        self.phase += 1
+        self._paint()
+        # The pre-flight is a phase you walk into, not a key you have to know about. It
+        # copies nothing and it is the only thing that phase is for, so making the operator
+        # press something first was a step that could only be forgotten.
+        if self.phase == len(PHASES) - 1 and not self.checked:
+            self.action_preflight()
 
     def action_back(self) -> None:
         if self.phase > 0:
@@ -457,9 +479,11 @@ class XvMotionWizard(ModalScreen[None]):
         ok, missing = self.plan.ready
         if not ok:
             self._say("still needed: " + ", ".join(missing), warn=True)
+            self._paint()
             return
         self.phase = len(PHASES) - 1
         self._say("asking the vCenter …")
+        self._paint()
         self._run_check()
 
     @work(thread=True, exclusive=True, group="xvm-check")
@@ -475,16 +499,33 @@ class XvMotionWizard(ModalScreen[None]):
         self._say(f"{errors} error(s), {len(findings) - errors} warning(s)", warn=bool(errors))
         self._paint()
 
+    def check_action(self, action: str, _parameters) -> bool:
+        """`enter` migrates on the last phase and does nothing anywhere else.
+
+        Bound screen-wide it was a loaded key: on any phase where focus was not on a field
+        — and phase 1 has no fields at all — Enter reached `action_migrate`, and with a
+        plan already answered that is a gigabyte moving because somebody pressed Enter to
+        dismiss something. It happened during testing, to a VM that was not meant to move.
+        """
+        if action == "migrate":
+            return self.phase == len(PHASES) - 1
+        return True
+
     def action_migrate(self) -> None:
         """Start the move — behind a confirmation, and never before a clean pre-flight."""
         from .detail import ConfirmActionScreen
 
+        if self.phase != len(PHASES) - 1:
+            return  # belt and braces: `check_action` should already have refused
         ok, missing = self.plan.ready
         if not ok:
             self._say("still needed: " + ", ".join(missing), warn=True)
             return
+        if self._moving:
+            self._say("this migration is already running", warn=True)
+            return
         if not self.checked:
-            self._say("run the pre-flight first — press r", warn=True)
+            self._say("the pre-flight has not answered yet", warn=True)
             return
         if any(f.severity == "error" for f in self.findings):
             self._say("the vCenter raised errors against this plan", warn=True)
@@ -507,8 +548,27 @@ class XvMotionWizard(ModalScreen[None]):
         )
 
     def _start(self) -> None:
-        self._say(f"migrating {self.plan.source.name} …")
+        self._moving = True
+        self._progress(0)
         self._run_migration()
+
+    def _progress(self, percent: float, done: bool = False) -> None:
+        """The migration, as a bar rather than a number in a sentence.
+
+        A cross-vCenter move copies every disk over the network — minutes, not seconds, and
+        the two test VMs took two of them for 16 GB. A percentage in a status line makes
+        the operator read the same place for "it is working" and "it went wrong"; a bar is
+        the one thing on the screen that says at a glance which of those is happening.
+        """
+        line = Text(" ")
+        line.append(progress_bar(percent, width=28))
+        line.append(f"  {self.plan.source.name} → {self.plan.env_name}",
+                    style=theme.MUTED)
+        if done:
+            line = Text(f" {theme.OK} ", style=theme.GREEN)
+            line.append(f"{self.plan.source.name} is now on {self.plan.env_name}",
+                        style=theme.INK)
+        self.query_one("#xvm-result", Static).update(line)
 
     @work(thread=True, exclusive=True, group="xvm-migrate")
     @guarded
@@ -517,9 +577,8 @@ class XvMotionWizard(ModalScreen[None]):
 
         handle = xvmotion.migrate(self.plan)
         for percent in ops.progress(handle):
-            self.app.call_from_thread(self._say, f"migrating … {percent}%")
-        self.app.call_from_thread(
-            self._say, f"{self.plan.source.name} is now on {self.plan.env_name}")
+            self.app.call_from_thread(self._progress, percent)
+        self.app.call_from_thread(self._progress, 100, True)
 
     def _say(self, message: str, warn: bool = False) -> None:
         self.query_one("#xvm-result", Static).update(
