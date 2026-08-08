@@ -8974,7 +8974,9 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
         an operation that wants a form and a confirm is a different thing from a flag on a
         command you already run in a loop.</p></div><div class="sub" id="auto-json"><div class="col"><h3>--json, everywhere</h3><p>Machine values, never display text: <code>poweredOn</code>, not a glyph.
              Every payload carries both identifiers, because a name is not unique in vSphere
-             and a script should store the moref.</p><pre class="term">$ zcli-vsphere -e cloud vm list --json | jq -r '.[] | select(.power=="poweredOff") | .moref'
+             and a script should store the moref. The TUI emits the same shape rather than
+             one that resembles it: <kbd>Ctrl+Y</kbd> then <kbd>J</kbd> puts the object on
+             the clipboard exactly as this prints it.</p><pre class="term">$ zcli-vsphere -e cloud vm list --json | jq -r '.[] | select(.power=="poweredOff") | .moref'
 vm-4471
 vm-9902
 
@@ -9268,7 +9270,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
         <div><kbd>→ ←</kbd><span>expand / collapse — right also descends, left also ascends</span></div>
         <div><kbd>Space</kbd><span>toggle expansion (tree) · select a template (Ctrl+T)</span></div>
         <div><kbd>^F</kbd><span>filter the current list — / works too where the layout allows</span></div>
-        <div><kbd>Ctrl+Y</kbd><span>copy… — pick an IP, MAC, hostname, uuid, moref or path from a list</span></div>
+        <div><kbd>Ctrl+Y</kbd><span>copy… — pick an IP, MAC, hostname, uuid, moref or path from a list, or J for the whole object as JSON</span></div>
         <div><kbd>r</kbd><span>refresh</span></div>
         <div><kbd>U</kbd><span>newer builds on this thing&#x27;s own release line — vCenter and hosts</span></div>
         <div class="keys-head">Inside the actions pane</div>
@@ -9321,7 +9323,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
         an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.</p><div class="cmds"><table><tbody>
-        <tr><td>unit</td><td>637 tests, including 49 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
+        <tr><td>unit</td><td>641 tests, including 49 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
         <tr><td>live read-only</td><td>Inventory, batching bounds, descriptor parsing against real hardware.</td></tr>
         <tr><td>live mutating</td><td>Behind a second flag. Creates and destroys only its own prefixed objects.</td></tr>
         </tbody></table></div></div></section></main>
@@ -9331,7 +9333,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
   Every screenshot on this page is an SVG export of the real TUI, rendered against a
   fixture inventory shaped after a service-provider vCenter — nested folders, a datastore
   cluster, distributed switches, vApps holding their VMs. Every terminal example is copied
-  from a real run against a lab vCenter. 637 unit tests including 49 screen
+  from a real run against a lab vCenter. 641 unit tests including 49 screen
   snapshots, plus a live tier run against real hardware.
 </footer>
 </div>

@@ -838,7 +838,9 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
             ("auto-json", "--json, everywhere",
              """Machine values, never display text: <code>poweredOn</code>, not a glyph.
              Every payload carries both identifiers, because a name is not unique in vSphere
-             and a script should store the moref.""",
+             and a script should store the moref. The TUI emits the same shape rather than
+             one that resembles it: <kbd>Ctrl+Y</kbd> then <kbd>J</kbd> puts the object on
+             the clipboard exactly as this prints it.""",
              [],
              """<pre class="term">$ zcli-vsphere -e cloud vm list --json | jq -r '.[] | select(.power=="poweredOff") | .moref'
 vm-4471

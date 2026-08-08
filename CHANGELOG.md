@@ -11,6 +11,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Added
 
+- **`J` in the Ctrl+Y pane copies the whole object as JSON.** The same shape
+  `zcli-vsphere --json` prints — both identifiers, one field per column, raw machine
+  values — so what you paste is what a script already expects. Uppercase because
+  lowercase `j` means *down* in every list in the app.
+
 - **`--svg PATH` exports a run as a picture.** What the terminal showed — colour, tables,
   bars — written on every exit path, including the failures, which are the runs most worth
   attaching to a ticket. The picture is as wide as the *output*, not as wide as the

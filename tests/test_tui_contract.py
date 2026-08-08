@@ -6173,3 +6173,99 @@ def test_a_confirmation_asks_once():
 
     # The keys are in the footer, where this app keeps them.
     assert "yes" in hints and "no" in hints
+
+
+def test_ctrl_y_copies_the_object_as_json_in_the_shape_the_cli_prints():
+    """Asked for after `--json` on the CLI: the same thing out of the TUI.
+
+    Driven rather than called, and compared against `render.json_row` — the CLI's own
+    contract — rather than against a shape written out here. A pane that built its own
+    dictionary would look right today and drift the first time a column changed, and the
+    only reason to copy JSON out of a TUI is to paste it where that shape is expected.
+    """
+    import asyncio
+    import json
+
+    from zcli_vsphere import render
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.objects import TYPES
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def copied():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            await pilot.press("ctrl+y")
+            for _ in range(8):
+                await pilot.pause()
+            pane = type(app.screen).__name__
+            # The object the pane is actually about, taken from the pane rather than
+            # guessed at here: the explorer opens on its root, and a test that assumed a
+            # VM would compare the right JSON against the wrong object.
+            row = getattr(app.screen, "row", None)
+            await pilot.press("J")
+            for _ in range(8):
+                await pilot.pause()
+            return pane, app.clipboard, row
+
+    pane, clipboard, row = asyncio.run(copied())
+
+    assert pane == "CopyScreen", f"ctrl+y did not open the copy pane, got {pane}"
+    assert row, "the pane was not told which object it is copying"
+    got = json.loads(clipboard)
+    assert got == render.json_row(TYPES[row["tag"]], row), (
+        "the pane invented its own JSON instead of using the CLI's")
+    assert got["name"] == row["name"], "it copied a different object than the one selected"
+    for key in ("name", "type", "moref", "path"):
+        assert key in got, f"{key} missing from the copied object: {sorted(got)}"
+
+
+def test_the_json_key_leaves_the_per_value_keys_alone():
+    """`J` is the whole object; the digits stay one value each. They sit in one pane, so
+    the failure worth preventing is `J` swallowing a key that copies a single field —
+    which is what binding lowercase `j` would have done, since `j` means "down" in every
+    list in this app."""
+    import asyncio
+    import json
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import CopyScreen, DetailScreen
+
+    async def copy(key):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            row = rows_for(app.session, "vm")[0]
+            items = DetailScreen(row)._copyables()
+            app.push_screen(CopyScreen(row["name"], items, row=row))
+            for _ in range(8):
+                await pilot.pause()
+            await pilot.press(key)
+            for _ in range(8):
+                await pilot.pause()
+            return app.clipboard, items
+
+    first, items = asyncio.run(copy("1"))
+    assert first == items[0][1], f"the first key stopped copying its own value: {first!r}"
+
+    payload, _items = asyncio.run(copy("J"))
+    assert json.loads(payload)["name"], "J copied nothing usable"
+
+
+def test_the_copy_pane_offers_json_even_where_there_is_no_inventory_row():
+    """The console links are values without an object behind them. `J` has to mean the
+    same thing there — everything in this pane, as JSON — or it is a key that works on
+    some screens and not others, which is the drift the keymap rules exist to stop."""
+    import json
+
+    from zcli_vsphere.tui.detail import CopyScreen
+
+    pane = CopyScreen("console · zbox-01", [("web console url", "https://x/a"),
+                                            ("vmrc url", "vmrc://y/b")])
+
+    assert json.loads(pane.as_json()) == {"web console url": "https://x/a",
+                                          "vmrc url": "vmrc://y/b"}

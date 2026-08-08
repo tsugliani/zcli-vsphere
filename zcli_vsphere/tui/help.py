@@ -46,7 +46,8 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
             ("→ ←", "expand / collapse — right also descends, left also ascends"),
             ("Space", "toggle expansion (tree) · select a template (Ctrl+T)"),
             ("^F", "filter the current list — / works too where the layout allows"),
-            ("Ctrl+Y", "copy… — pick an IP, MAC, hostname, uuid, moref or path from a list"),
+            ("Ctrl+Y", "copy… — pick an IP, MAC, hostname, uuid, moref or path from a "
+                        "list, or J for the whole object as JSON"),
             ("r", "refresh"),
             ("U", "newer builds on this thing's own release line — vCenter and hosts"),
         ],

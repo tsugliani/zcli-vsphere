@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 218 problems the build actually hit — including one where my own safety guard
+      records the 219 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 637 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 641 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (218)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (219)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3709,6 +3709,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-220">
+        <header>
+          <span class="num">220</span>
+          <div>
+            <h3>The TUI could show you a value; it could not hand you the object</h3>
+            <p class="area">Output &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked whether the output could be exported as JSON, then — on being shown that <code>--json</code> has always been there on every CLI command — asked for the same thing in the TUI, as an option on the Ctrl+Y pane.</dd>
+          <dt>Cause</dt><dd>The copy pane listed values: an address, a MAC, a moref, a path, one key each. Everything an operator reaches for one at a time, and nothing for the case where what you want is the object — which on the CLI is one flag.</dd>
+          <dt>Fix</dt><dd><code>J</code> in the copy pane copies the whole object as JSON, through <code>render.json_row</code> — the CLI's own contract, not a second shape that resembles it. Where there is no inventory object behind the values, the console links, the listed values are the object and <code>J</code> emits those, so the key means one thing everywhere in the pane.</dd>
+          <dt>Why this way</dt><dd class="why">The key is uppercase for a reason that is the whole keymap rule in miniature: lowercase <code>j</code> means <em>down</em> in every list in this app, and a key that means one thing in one pane and another elsewhere is how a keymap stops being learnable. <code>J</code> was bound nowhere.<br><br>The test that matters is not that the key copies something — it is that what it copies is byte-identical to what <code>zcli-vsphere --json</code> prints for the same object. Two renderers agreeing today and drifting on the next added column is the failure worth catching, and the only reason to copy JSON out of a TUI is to paste it where the CLI's shape is already expected. Written first as a comparison against a VM row, which failed: the explorer opens on its root, so it compared the right JSON against the wrong object. It reads the object out of the pane now.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-219">
         <header>
           <span class="num">219</span>
@@ -3767,7 +3783,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">637</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">641</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

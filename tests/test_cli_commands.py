@@ -463,3 +463,26 @@ def test_the_svg_never_draws_wider_than_the_terminal_did(monkeypatch, tmp_path):
     run(monkeypatch, ["--svg", str(out), "vm", "rm", "zbox-01"], answers=[False])
 
     assert _svg_columns(out) <= 60, f"it drew {_svg_columns(out)} columns into 60"
+
+
+def test_the_cli_and_the_tui_emit_the_same_json_for_the_same_object(monkeypatch):
+    """`--json` on the CLI and `J` in the Ctrl+Y pane are one contract, not two.
+
+    The pane exists so a value read on screen can be pasted where a script already expects
+    the CLI's shape. Two renderers agreeing today and drifting on the next added column is
+    exactly the failure worth a test, so both are pinned to `render.json_row` and this
+    checks the CLI end of it against the pane's.
+    """
+    import json
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.detail import CopyScreen
+
+    row = rows_for(DemoSession(), "vm")[0]
+
+    result, _done = run(monkeypatch, ["--json", "vm", "list"], rows=[row])
+
+    from_cli = json.loads(result.output)
+    from_tui = json.loads(CopyScreen(row["name"], [("name", row["name"])], row=row).as_json())
+    assert from_cli == [from_tui], "the two surfaces disagree about the same object"

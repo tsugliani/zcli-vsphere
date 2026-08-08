@@ -606,7 +606,7 @@ class SearchScreen(Screen):
         if not items:
             self.notify("nothing to copy on this object", severity="warning")
             return
-        self.app.push_screen(CopyScreen(row.get("name", "?"), items))
+        self.app.push_screen(CopyScreen(row.get("name", "?"), items, row=row))
 
     def action_leave(self) -> None:
         """Escape clears the filter first, then leaves — two stages, one key, as in every

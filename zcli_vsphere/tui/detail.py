@@ -11,6 +11,7 @@ a host specifically supports.
 from __future__ import annotations
 
 import contextlib
+import json
 import textwrap
 
 from pyVmomi import vim
@@ -22,7 +23,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, Static
 
-from .. import config, hostinfo, inventory, metrics, ops, telemetry, theme
+from .. import config, hostinfo, inventory, metrics, ops, render, telemetry, theme
 from .. import storage as storage_mod
 from ..errors import fault_text
 from ..log import mod
@@ -993,10 +994,18 @@ class CopyScreen(ModalScreen[None]):
     # Digits first because a short list is usually what you want; letters carry the rest.
     KEYS = "123456789abcdefghijklmnoprstuvwxz"
 
-    def __init__(self, title: str, items: list[tuple[str, str]]):
+    # The whole object rather than one field of it. Uppercase because lowercase `j` means
+    # "down" in every list in this app and a key must not mean two things; `J` is bound
+    # nowhere else, so it means exactly this wherever you press it.
+    JSON_KEY = "J"
+
+    def __init__(self, title: str, items: list[tuple[str, str]], row: dict | None = None):
         super().__init__()
         self.title_text = title
         self.items = items[: len(self.KEYS)]
+        # Present for an inventory object, absent for the panes whose values are not one —
+        # the console links. Decides which of the two JSON shapes below `J` produces.
+        self.row = row
 
     def compose(self) -> ComposeResult:
         with Vertical(id="copy", classes="pane-modal"):
@@ -1004,12 +1013,36 @@ class CopyScreen(ModalScreen[None]):
                          id="copy-title", classes="pane-title")
             with VerticalScroll(id="copy-body", classes="pane-body"):
                 yield Static(self._body())
-            yield Static(Text(" press a key to copy   esc close", style=theme.MUTED),
+            yield Static(Text(f" press a key to copy   {self.JSON_KEY} json   esc close",
+                              style=theme.MUTED),
                          id="copy-hint", classes="pane-hints")
+
+    def as_json(self) -> str:
+        """This object as `zcli-vsphere --json` gives it.
+
+        Through `render.json_row`, which is the CLI's own contract rather than a second
+        one that looks like it: both identifiers always present, one field per column, raw
+        machine values. A pane that invented its own shape would drift from the CLI the
+        first time a column changed, and the point of copying JSON out of the TUI is to
+        paste it somewhere that already expects that shape.
+
+        Without a row — the console links — the listed values are the object, so they are
+        what gets emitted. `J` then still means "everything here, as JSON", which is what
+        makes one key safe to press anywhere in this pane.
+        """
+        from ..objects import TYPES
+
+        spec = TYPES.get((self.row or {}).get("tag"))
+        if spec is not None:
+            # A row assembled for a screen can be missing what a column reads; falling
+            # back to the visible values beats a pane that raises when you press a key.
+            with contextlib.suppress(Exception):
+                return json.dumps(render.json_row(spec, self.row), indent=2, default=str)
+        return json.dumps(dict(self.items), indent=2, default=str)
 
     def _body(self) -> Text:
         out = Text()
-        width = max((len(label) for label, _v in self.items), default=10)
+        width = max([len(label) for label, _v in self.items] + [len("json")])
         for key, (label, value) in zip(self.KEYS, self.items, strict=False):
             out.append(f"\n   {key}  ", style=theme.AMBER)
             out.append(f"{label:<{width}}  ", style=theme.MUTED)
@@ -1018,10 +1051,23 @@ class CopyScreen(ModalScreen[None]):
             # gets the whole string.
             shown = value if len(value) <= 52 else f"{value[:40]}…{value[-10:]}"
             out.append(_copy_style(label, shown))
+        # Set apart by a blank line: it copies the object rather than one of its values,
+        # and reading it as one more field is the mistake worth preventing.
+        fields = len(json.loads(self.as_json()))
+        out.append(f"\n\n   {self.JSON_KEY}  ", style=theme.AMBER)
+        out.append(f"{'json':<{width}}  ", style=theme.MUTED)
+        out.append(f"the whole object · {fields} fields", style=theme.INK)
         out.append("\n")
         return out
 
     def on_key(self, event) -> None:
+        if event.key == self.JSON_KEY:
+            event.stop()
+            payload = self.as_json()
+            self.app.copy_to_clipboard(payload)
+            self.dismiss(None)
+            self.app.notify(f"copied json · {len(json.loads(payload))} fields")
+            return
         for key, (label, value) in zip(self.KEYS, self.items, strict=False):
             if event.key != key:
                 continue
@@ -3722,7 +3768,7 @@ class DetailScreen(Screen):
         if not items:
             self._say("nothing to copy on this object", warn=True)
             return
-        self.app.push_screen(CopyScreen(self.row.get("name", "?"), items))
+        self.app.push_screen(CopyScreen(self.row.get("name", "?"), items, row=self.row))
 
     def _copyables(self) -> list[tuple[str, str]]:
         """Values worth putting on the clipboard, most useful first.

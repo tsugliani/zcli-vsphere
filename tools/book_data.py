@@ -3615,6 +3615,32 @@ ISSUES = [
        "with the four panes that go greedy named.",
    tag="reported"),
 
+ dict(n=220, area="Output", title="The TUI could show you a value; it could not hand you the object",
+   symptom="Asked whether the output could be exported as JSON, then — on being shown "
+           "that <code>--json</code> has always been there on every CLI command — asked "
+           "for the same thing in the TUI, as an option on the Ctrl+Y pane.",
+   cause="The copy pane listed values: an address, a MAC, a moref, a path, one key each. "
+         "Everything an operator reaches for one at a time, and nothing for the case "
+         "where what you want is the object — which on the CLI is one flag.",
+   fix="<code>J</code> in the copy pane copies the whole object as JSON, through "
+       "<code>render.json_row</code> — the CLI's own contract, not a second shape that "
+       "resembles it. Where there is no inventory object behind the values, the console "
+       "links, the listed values are the object and <code>J</code> emits those, so the "
+       "key means one thing everywhere in the pane.",
+   why="The key is uppercase for a reason that is the whole keymap rule in miniature: "
+       "lowercase <code>j</code> means <em>down</em> in every list in this app, and a key "
+       "that means one thing in one pane and another elsewhere is how a keymap stops "
+       "being learnable. <code>J</code> was bound nowhere.<br><br>"
+       "The test that matters is not that the key copies something — it is that what it "
+       "copies is byte-identical to what <code>zcli-vsphere --json</code> prints for the "
+       "same object. Two renderers agreeing today and drifting on the next added column "
+       "is the failure worth catching, and the only reason to copy JSON out of a TUI is "
+       "to paste it where the CLI's shape is already expected. Written first as a "
+       "comparison against a VM row, which failed: the explorer opens on its root, so it "
+       "compared the right JSON against the wrong object. It reads the object out of the "
+       "pane now.",
+   tag="reported"),
+
  dict(n=219, area="Output", title="The TUI could be shown to someone; the CLI could only be pasted",
    symptom="Asked for an SVG output option on the CLI, matching the screenshots the TUI "
            "produces. A terminal session that shows a fault is a screenshot away from a "
@@ -3860,7 +3886,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 637, "no network, no config, no vCenter", "the default run"),
+ ("unit", 641, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

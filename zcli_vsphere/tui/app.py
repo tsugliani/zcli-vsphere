@@ -339,7 +339,7 @@ class ListScreen(Screen):
         if not items:
             self.notify("nothing to copy on this object", severity="warning")
             return
-        self.app.push_screen(CopyScreen(row.get("name", "?"), items))
+        self.app.push_screen(CopyScreen(row.get("name", "?"), items, row=row))
 
     def action_related(self) -> None:
         """What surrounds the object under the cursor — the detail page's `g`, here.
@@ -854,7 +854,7 @@ class ExplorerScreen(Screen):
         if not items:
             self.notify("nothing to copy on this object", severity="warning")
             return
-        self.app.push_screen(CopyScreen(row.get("name", "?"), items))
+        self.app.push_screen(CopyScreen(row.get("name", "?"), items, row=row))
 
     def action_related(self) -> None:
         """What surrounds the object under the cursor — the detail page's `g`, here.
