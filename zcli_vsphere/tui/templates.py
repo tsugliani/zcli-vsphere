@@ -23,7 +23,7 @@ from ..objects import human_bytes
 from .deploy import DeployRunner
 from .panes import progress_bar
 from .resilient import guarded
-from .widgets import Choice, HeaderBar, KeyHints, Toggle, pane_hints, pane_title
+from .widgets import Choice, HeaderBar, KeyHints, PaneBar, Toggle, pane_hints, pane_title
 
 ASK = "ask at deploy"
 
@@ -153,7 +153,7 @@ class TemplateForm(ModalScreen[dict | None]):
     def compose(self) -> ComposeResult:
         title = f"Edit {self.existing.name}" if self.existing else "Add a template"
         with Vertical(id="tplform", classes="pane-modal"):
-            yield Static(pane_title(title), classes="pane-title")
+            yield PaneBar(pane_title(title), classes="pane-title")
             with Vertical(id="tplform-body", classes="pane-body"):
                 for field_id, label, placeholder in self.FIELDS:
                     if field_id == "tpl-name" and self.existing is not None:

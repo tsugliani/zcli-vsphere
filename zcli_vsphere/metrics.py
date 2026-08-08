@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import contextlib
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from pyVmomi import vim, vmodl
 
@@ -428,6 +429,8 @@ def _sorted(alarms: list[Alarm]) -> list[Alarm]:
 
 @dataclass
 class RunningTask:
+    """One task, as the Tasks view and `vm tasks` both read it."""
+
     name: str
     target: str
     state: str
@@ -438,6 +441,31 @@ class RunningTask:
     completed: object = None
     error: str = ""
     detail: str = ""
+    # What "now" means for a task that has not finished. Only the fixture sets it: its
+    # clock is frozen so a screenshot taken twice is the same screenshot, and a duration
+    # measured against the real clock would grow by a day every day.
+    now: object = None
+
+    @property
+    def seconds(self) -> float | None:
+        """How long it took, or has been running so far.
+
+        Computed rather than reported: vCenter gives the timestamps and no duration, and
+        "started 14:02:11, ended 14:04:23" is arithmetic the reader should not be doing
+        in a table. A task still running is measured against now, so the column counts up
+        instead of sitting empty until it finishes.
+        """
+        if self.started is None:
+            return None
+        end = self.completed
+        if end is None:
+            if self.state not in ("running", "queued"):
+                return None
+            # tz-aware or naive, matched to whatever vCenter sent, or the subtraction
+            # raises rather than answers.
+            end = self.now or (datetime.now(self.started.tzinfo) if self.started.tzinfo
+                               else datetime.now())
+        return (end - self.started).total_seconds()
 
 
 # The fields a task row is built from. One list, shared by the initial read and the live

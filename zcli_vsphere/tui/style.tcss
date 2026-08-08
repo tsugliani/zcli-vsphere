@@ -1,12 +1,27 @@
 /* ── One skeleton for every popup ─────────────────────────────────────────────
    Header with the title, padding, content, padding, footer of shortcuts — in that
-   order, with the same border, background and type in every pane. Each modal used to
-   carry its own padding and title styling, and the differences were visible: a reader
-   should never have to wonder whether a slightly different-looking pane is a different
-   kind of thing. Width and height stay per-pane, because a confirm and a property sheet
-   genuinely need different room. */
+   order, with the same border, background, spacing and width rules in every pane. A
+   reader should never have to wonder whether a slightly different-looking pane is a
+   different kind of thing.
+
+   Everything here is a default a pane may override, and almost none of them should. The
+   panes used to each carry their own padding — several set `padding: 0` and fought this
+   file for it — and the differences were visible from across the room: one pane's text
+   against its border, the next one's with a margin, a third full width on a 200-column
+   terminal while its neighbour sat at 76.
+
+   Width in particular is *not* per-pane any more. `auto` between a floor and a ceiling
+   means a confirm stays narrow and a property sheet grows, without either one deciding
+   for itself that it deserves the whole screen. A pane that genuinely needs a different
+   ceiling says so and says why. */
 
 .pane-modal {
+    width: auto;
+    min-width: 52;
+    /* Not a percentage: a popup on an ultrawide terminal should not be an ultrawide
+       popup. Long lines are harder to read, not easier, and the pane behind it is
+       context worth leaving visible. */
+    max-width: 96;
     height: auto;
     max-height: 85%;
     border: solid #2B333F;
@@ -15,17 +30,30 @@
 }
 
 .pane-title {
+    width: 100%;
     height: 1;
     background: #1E242E;
     color: #CED6E0;
     text-style: bold;
-    padding: 0 1;
+    /* Two cells, matching the body. A title flush against the border reads as a
+       fragment of the border rather than as a heading. */
+    padding: 0 2;
 }
 
 .pane-body {
+    /* `auto`, so a pane that has no fixed height shrinks to its content — a confirmation
+       should be four lines, not a third of the screen.
+
+       A pane that *does* fix its height must give its body `height: 1fr` instead, or the
+       footer floats under the last line of content with dead space beneath it. That
+       cannot live here: `1fr` in this rule made every auto pane fill the screen. Every
+       fixed-height pane below does it, and the test walks them all. */
     height: auto;
     max-height: 100%;
-    padding: 1 1;
+    /* A line of air above and below the content, two cells either side. This is the
+       single most visible difference between a pane that looks finished and one that
+       does not. */
+    padding: 1 2;
     background: #171C24;
 }
 
@@ -33,7 +61,7 @@
     height: 1;
     background: #1E242E;
     color: #737E8C;
-    padding: 0 1;
+    padding: 0 2;
 }
 
 /* Textual styling for zcli-vsphere.
@@ -184,7 +212,6 @@ PaletteScreen {
     margin-top: 2;
     border: solid #2B333F;
     background: #171C24;
-    padding: 0;
 }
 
 #picker-input {
@@ -277,26 +304,12 @@ EnvFormScreen, ConfirmScreen {
     background: #171C24 70%;
 }
 
+/* A one-line question. Narrower than the ceiling on purpose, and everything else — the
+   border, the title bar, the padding, the footer — comes from the skeleton. It used to
+   re-declare all of them, with a darker title than every other pane and a `border-top` on
+   the footer that no other pane has. */
 #form {
-    width: 64;
-    height: auto;
-    border: solid #2B333F;
-    background: #171C24;
-    padding: 0;
-}
-
-#form-title {
-    height: 1;
-    background: #10141B;
-    color: #CED6E0;
-    padding: 0;
-}
-
-#form-hint {
-    height: 1;
-    color: #737E8C;
-    padding: 0;
-    border-top: solid #2B333F;
+    max-width: 64;
 }
 
 /* Rows are one cell tall: Textual's default Input is 3 (border top/middle/bottom), which
@@ -338,16 +351,16 @@ Toggle:focus {
     background: #253040;
 }
 
+/* Narrower than the ceiling: a confirmation is a sentence and a list of consequences,
+   and a wide one makes both harder to read. The amber is on the title bar rather than on
+   the border — the warning is in the colour, the shape is everybody's. */
 #confirm {
-    width: auto;
-    min-width: 60;
     max-width: 76;
-    height: auto;
-    border: round #E0904F;
-    border-title-color: #E0904F;
-    border-title-align: left;
-    background: #171C24;
-    padding: 0 1;
+}
+
+#confirm-title {
+    background: #3A2A18;
+    color: #E0904F;
 }
 
 #envdetail {
@@ -390,22 +403,23 @@ HelpScreen {
 }
 
 #help {
-    width: 78;
     height: 80%;
     border: solid #2B333F;
     background: #171C24;
-    padding: 0;
+}
+
+/* Fixed height, so the body takes the slack — see `.pane-body`. */
+#help-body {
+    height: 1fr;
 }
 
 #help-title {
     height: 1;
     background: #10141B;
     color: #CED6E0;
-    padding: 0;
 }
 
 #help-body {
-    padding: 0;
     background: #171C24;
     scrollbar-size: 1 1;
 }
@@ -413,7 +427,6 @@ HelpScreen {
 #help-hint {
     height: 1;
     color: #737E8C;
-    padding: 0;
     border-top: solid #2B333F;
 }
 
@@ -474,7 +487,6 @@ ConsoleScreen {
     max-height: 80%;
     border: solid #2B333F;
     background: #171C24;
-    padding: 0;
 }
 
 #copy-title {
@@ -485,7 +497,6 @@ ConsoleScreen {
 #copy-body {
     height: auto;
     max-height: 24;
-    padding: 0;
 }
 
 #copy-hint {
@@ -644,17 +655,59 @@ ConsoleScreen {
     background: #253040;
 }
 
+/* Height only. The border, background, padding and width come from `.pane-modal` — this
+   pane used to re-declare all four, and its `border: round` was the one popup in the app
+   with a different outline, visible at a glance beside any other. */
 #settings {
-    width: 88;
     height: 80%;
-    border: round #2B333F;
-    background: #171C24;
-    padding: 0;
 }
 
-#settings-title, #settings-hint {
+/* The tab bar sits under the title and is part of the header, so it lines up with it. */
+#settings-tabs {
     height: 1;
     background: #1E242E;
+    padding: 0 2;
+}
+
+/* ── cross-vCenter vMotion wizard ─────────────────────────────────────────── */
+/* The phase bar is part of the header, so it gets the header's background and lines up
+   with the title — and a blank line under it, because a title stacked straight onto a row
+   of phase names reads as one crowded block rather than as two things. */
+/* A wizard keeps the size it opened at. Sizing to each phase's content made the pane grow
+   and shrink under the reader as they stepped — phase 1 is a full description, phase 2 is
+   four lines — and a box that changes shape between steps makes the whole content jump
+   even where it did not change. `max-*` so a small terminal still gets a pane that fits. */
+#xvm {
+    width: 96;
+    max-width: 100%;
+    height: 30;
+    max-height: 85%;
+}
+
+/* Fixed height, so the body takes the slack and the shortcut bar stays on the border. */
+#xvm-body {
+    height: 1fr;
+}
+
+#xvm-phases {
+    width: 100%;
+    height: 1;
+    background: #1E242E;
+    padding: 0 2;
+    /* A line above, separating it from the title. Stacked straight onto it, a title and a
+       row of phase names read as one crowded block rather than as two things. Below it the
+       body's own padding does the job. */
+    margin-top: 1;
+}
+
+/* The result line sits between the content and the footer, and was touching the footer —
+   a sentence about what is still missing, run straight into the shortcut bar. */
+#xvm-result {
+    height: auto;
+    padding: 0 2;
+    /* Both edges. A margin above only moved the crowding down: the sentence stopped
+       touching the content and started touching the shortcut bar instead. */
+    margin: 1 0;
 }
 
 /* ── log viewer (F12) ─────────────────────────────────────────────────────── */
@@ -665,7 +718,10 @@ ConsoleScreen {
    Wider and taller than the help overlay because a log line carries a time, a level, a
    module and a message, and wrapping any of those costs more than the space does. */
 #logs {
-    width: 96%;
+    /* The one pane that earns extra width: a log line carries a time, a level, a module
+       and a message, and wrapping any of those costs more than the space does. Still
+       bounded — an ultrawide terminal should not produce an ultrawide log. */
+    max-width: 120;
     height: 85%;
 }
 

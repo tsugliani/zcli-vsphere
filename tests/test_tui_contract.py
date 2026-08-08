@@ -4707,24 +4707,33 @@ def test_the_settings_arrows_move_the_selection_not_the_scrollbar():
 
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
-    from zcli_vsphere.tui.settings import OPTIONS
+    from zcli_vsphere.tui.settings import tabs
 
-    async def check():
+    async def check(tab_steps: int):
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.press("f10")
             for _ in range(4):
                 await pilot.pause()
-            for _ in range(len(OPTIONS) - 1):
+            # The cursor walks the settings *in the current section* — the sections are
+            # tabs now, and a cursor that wandered out of the one on screen would be the
+            # same fault this test was written for, one level up.
+            for _ in range(tab_steps):
+                await pilot.press("right")
+                await pilot.pause()
+            count = len(app.screen._options())
+            for _ in range(count - 1):
                 await pilot.press("down")
             await pilot.pause()
             body = app.screen.query_one("#settings-body")
-            return app.screen.cursor, app.screen._line_of[app.screen.cursor], \
-                body.scroll_offset.y, body.size.height
+            return (app.screen.cursor, count, app.screen._line_of[app.screen.cursor],
+                    body.scroll_offset.y, body.size.height)
 
-    cursor, line, top, height = asyncio.run(check())
-    assert cursor == len(OPTIONS) - 1, "the arrows never reached the last setting"
-    assert top <= line < top + height, "the selected setting scrolled out of view"
+    # The longest section, which is the one that scrolls.
+    for steps in range(len(tabs())):
+        cursor, count, line, top, height = asyncio.run(check(steps))
+        assert cursor == count - 1, "the arrows never reached the last setting"
+        assert top <= line < top + height, "the selected setting scrolled out of view"
 
 
 def test_every_expandable_type_can_be_toggled_and_nothing_else_is_offered():
@@ -4777,7 +4786,7 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
 
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
-    from zcli_vsphere.tui.settings import OPTIONS, SettingsScreen
+    from zcli_vsphere.tui.settings import OPTIONS, SettingsScreen, tab_of
 
     async def check():
         app = ZcliApp(DemoSession())
@@ -4804,8 +4813,14 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
             await pilot.press("f10")
             for _ in range(4):
                 await pilot.pause()
-            # Walk to the Clusters toggle and untick it with space.
-            target = next(i for i, o in enumerate(OPTIONS) if o.member == "cl")
+            # Walk to the Clusters toggle and untick it with space. Its section is a tab
+            # now, so the walk is to the tab first and then down within it — the same two
+            # moves an operator makes.
+            wanted = next(o for o in OPTIONS if o.member == "cl")
+            while app.screen.tab != tab_of(wanted):
+                await pilot.press("right")
+                await pilot.pause()
+            target = app.screen._options().index(wanted)
             for _ in range(target):
                 await pilot.press("down")
             await pilot.press("space")
@@ -5692,3 +5707,469 @@ def test_the_services_pane_reports_a_refusal_as_one_line():
     assert "vim.fault" not in shown and "dynamicType" not in shown
     assert "\n" not in shown.strip(), "a one-line result bar got more than one line"
     assert "Host.Config.Settings" in shown, "the missing privilege is the actionable part"
+
+
+def test_no_screen_or_widget_shadows_a_textual_internal():
+    """The migration wizard defined `_render()` to draw its current phase.
+
+    `Widget._render` is Textual's own — the internal that turns a widget into its visual.
+    Overriding it returned None, and the whole screen failed to draw with
+    `'NoneType' object has no attribute 'render_strips'`, which names nothing in this
+    codebase and points at no line of it. It took a bisect down to the screen itself to
+    find, and the name had looked like the obvious one to pick.
+
+    The app already carries the same lesson about `action_back`. This is the general form:
+    anything defined here that a Textual base class already defines, and that we are not
+    deliberately extending, is a collision waiting for its own hour of debugging.
+    """
+
+    from textual.screen import Screen
+    from textual.widget import Widget
+
+    # Framework *internals* only: single-underscore names on Widget or Screen. The public
+    # surface — `compose`, `render`, `on_*`, `action_*`, `__init__` — is meant to be
+    # overridden and this app does so everywhere, correctly. What cannot be overridden is
+    # the machinery those are called by, and that is exactly what a plausible-looking
+    # private helper collides with.
+    framework = {name for base in (Widget, Screen)
+                 for name, value in vars(base).items()
+                 if name.startswith("_") and not name.startswith("__")
+                 and (callable(value) or isinstance(value, property))}
+    assert "_render" in framework, "the method that started this is no longer internal"
+
+    clashes = []
+    for module in _tui_modules():
+        for name, obj in vars(module).items():
+            if not (isinstance(obj, type) and issubclass(obj, Widget)):
+                continue
+            if obj.__module__ != module.__name__:
+                continue  # imported, not defined here
+            for attribute in vars(obj):
+                if attribute in framework:
+                    clashes.append(f"{module.__name__}.{name}.{attribute}")
+
+    assert not clashes, (
+        "these shadow a Textual method or property, which fails at render time rather "
+        f"than at import: {sorted(clashes)}")
+
+
+def test_the_tasks_view_draws_the_columns_the_settings_choose():
+    """Asked for: choose which fields the Tasks view shows, and remember it.
+
+    The columns are descriptors rather than a header tuple beside a row builder, because
+    two lists that have to agree by position is how a column ends up under the wrong
+    heading.
+    """
+    import asyncio
+
+    from textual.widgets import DataTable
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def headers(chosen):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(140, 40)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            if chosen is not None:
+                app.settings = app.settings.model_copy(update={"task_columns": chosen})
+            await pilot.press("5")
+            for _ in range(20):
+                await pilot.pause()
+            table = app.screen.query_one("#tasks", DataTable)
+            return [str(column.label) for column in table.columns.values()]
+
+    # The default carries the two that were asked for.
+    default = asyncio.run(headers(None))
+    assert "ENDED" in default and "TOOK" in default, default
+    assert default.index("STARTED") < default.index("ENDED"), "ENDED before STARTED"
+
+    # And the setting narrows it.
+    narrow = asyncio.run(headers(["task", "state", "took"]))
+    assert narrow == ["", "TASK", "STATE", "TOOK"], narrow
+
+    # Order comes from the view, never from the stored list: a config written by hand
+    # must not be able to put ENDED before STARTED.
+    reversed_config = asyncio.run(headers(["took", "started", "task"]))
+    assert reversed_config == ["", "TASK", "STARTED", "TOOK"], reversed_config
+
+    # Never nothing. An empty table is indistinguishable from a broken one, and a config
+    # with every column off is one somebody arrives at by accident.
+    empty = asyncio.run(headers([]))
+    assert len(empty) > 1, empty
+
+
+def test_the_settings_pane_has_a_tab_per_section():
+    """Asked for: tabs at the top, because this list grows with every view that gains a
+    setting and a pane you scroll past three groups to reach the fourth hides itself."""
+    import asyncio
+
+    from textual.widgets import Static
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.settings import OPTIONS, tab_of, tabs
+
+    # Derived from the settings themselves, so adding one cannot leave it in no tab.
+    assert tabs() == ["APPEARANCE", "EXPLORER", "DATA", "TASKS"], tabs()
+    assert all(tab_of(option) in tabs() for option in OPTIONS)
+    # `TASKS · columns` is a heading inside the TASKS tab, not a tab of its own.
+    assert tab_of(next(o for o in OPTIONS if o.attr == "task_columns")) == "TASKS"
+
+    async def walk():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            await pilot.press("f10")
+            for _ in range(8):
+                await pilot.pause()
+            screen = app.screen
+            seen = [screen.tab]
+            shown = [screen.query_one("#settings-text", Static).render().plain]
+            for _ in range(len(tabs()) - 1):
+                await pilot.press("right")
+                for _ in range(4):
+                    await pilot.pause()
+                seen.append(screen.tab)
+                shown.append(screen.query_one("#settings-text", Static).render().plain)
+            return seen, shown
+
+    seen, shown = asyncio.run(walk())
+
+    assert seen == tabs(), f"the arrows did not walk the sections: {seen}"
+
+    # Same gesture as the wizard's phases, and it needs `priority` for the same reason:
+    # a scroll container binds the arrows for its own scrolling.
+    from zcli_vsphere.tui.settings import SettingsScreen
+
+    arrows = {b.key: b for b in SettingsScreen.BINDINGS if b.key in ("left", "right")}
+    assert set(arrows) == {"left", "right"}, "the section arrows are gone"
+    assert all(b.priority for b in arrows.values()), "the body will eat them"
+    # And `left` no longer closes the pane — it would step and close in one keystroke.
+    closing = next(b for b in SettingsScreen.BINDINGS if b.action == "close")
+    assert "left" not in closing.key, "left both steps and closes"
+    # Each tab shows its own settings and nobody else's.
+    assert "Nerd Font icons" in shown[0]
+    assert "Nerd Font icons" not in shown[-1], "the TASKS tab is showing APPEARANCE"
+    assert "Ended" in shown[-1] and "Took" in shown[-1], shown[-1]
+
+
+def test_a_pushed_inventory_change_rebuilds_the_tree():
+    """Reported: a VM migrated to another vCenter stayed drawn under the source.
+
+    The explorer read the inventory once and drew it. Everything after that was a lie of
+    omission — and polling would have cost nine batched queries per environment per tick
+    while still missing everything between two of them.
+
+    Driven the way the watcher drives it: hand the screen a change and check it drops the
+    right caches and redraws, once.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.watch import Change
+
+    async def push():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            for _ in range(20):
+                await pilot.pause()
+            screen = app.screen
+
+            dropped = []
+            original = app.session.invalidate
+            app.session.invalidate = lambda tag=None: dropped.append(tag)
+            builds = []
+            screen.build = lambda: builds.append(1)
+
+            # A burst, as a migration emits: several updates in quick succession.
+            for _ in range(4):
+                screen._inventory_changed(app.session, Change({"vm", "tpl"}, True))
+                await pilot.pause()
+            # Nothing yet — the rebuild is coalesced.
+            during = len(builds)
+            for _ in range(20):
+                await pilot.pause()
+
+            app.session.invalidate = original
+            return dropped, during, len(builds)
+
+    dropped, during, after = asyncio.run(push())
+
+    assert set(dropped) == {"vm", "tpl"}, f"the wrong caches were dropped: {dropped}"
+    assert during == 0, "it rebuilt on the first update instead of waiting for the burst"
+    assert after == 1, (
+        f"a burst of four updates caused {after} rebuilds — the tree would redraw four "
+        "times and move the cursor under the reader's hands")
+
+
+def test_the_explorer_stops_watching_when_it_goes_away():
+    """A watcher left running holds a thread on a socket, and a lens change makes a new one
+    every time — so the leak is not one thread, it is one per lens change for the life of
+    the app."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    stopped = []
+
+    class _Watcher:
+        _stopped = False
+
+        def stop(self):
+            stopped.append(1)
+
+    async def leave():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            screen = app.screen
+            screen._watchers = [_Watcher(), _Watcher()]
+            screen.on_unmount()
+            return screen._watchers
+
+    remaining = asyncio.run(leave())
+
+    assert len(stopped) == 2, "the watchers were not stopped"
+    assert remaining == [], "the screen still holds watchers it has stopped"
+
+
+def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
+    """Reported: the panes need consistent padding, and a popup should not take the whole
+    terminal — the migration wizard filled a 200-column screen.
+
+    The skeleton existed and several panes fought it. The confirm drew a round amber
+    border with the action in the border title; the prompt drew a darker title bar and a
+    `border-top` on its footer that no other pane has; the settings pane re-declared the
+    border, background and padding and was the one popup in the app with a different
+    outline. Help, copy and the palette each set `padding: 0` over the skeleton's spacing.
+
+    Measured on the composed screens rather than read out of the stylesheet, because what
+    matters is what an operator sees.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for, vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def measure():
+        from zcli_vsphere.tui.detail import (
+            ChildPicker,
+            ConfirmActionScreen,
+            CopyScreen,
+            EventScreen,
+            PromptScreen,
+        )
+        from zcli_vsphere.tui.help import HelpScreen
+        from zcli_vsphere.tui.logs import LogScreen
+        from zcli_vsphere.tui.settings import SettingsScreen
+        from zcli_vsphere.tui.xvmotion import XvMotionWizard
+
+        app = ZcliApp(DemoSession())
+        # Deliberately wide: the fault being tested only shows on a terminal big enough
+        # for a pane to be greedy on.
+        async with app.run_test(size=(200, 44)) as pilot:
+            for _ in range(14):
+                await pilot.pause()
+            row = rows_for(app.session, "vm")[0]
+            panes = {
+                "help": HelpScreen(),
+                "settings": SettingsScreen(),
+                "logs": LogScreen(),
+                "confirm": ConfirmActionScreen("do the thing", "it cannot be undone"),
+                "prompt": PromptScreen("how many?"),
+                "copy": CopyScreen("x", [("a", "b")]),
+                "picker": ChildPicker("x", [("vm", [row])]),
+                "events": EventScreen(app.session, vcenter_row(app.session)),
+                "xvmotion": XvMotionWizard(app.session, {**row, "obj": None}),
+            }
+            out = {}
+            for name, screen in panes.items():
+                app.push_screen(screen)
+                for _ in range(10):
+                    await pilot.pause()
+                modal = next((w for w in screen.query("*") if "pane-modal" in w.classes), None)
+                if modal is None:
+                    out[name] = None
+                else:
+                    def padding(kind, pane=screen):
+                        found = next((w for w in pane.query("*") if kind in w.classes), None)
+                        return tuple(found.styles.padding) if found is not None else None
+
+                    hints = next((w for w in screen.query("*")
+                                  if "pane-hints" in w.classes), None)
+                    bottom = modal.region.y + modal.region.height
+                    out[name] = {
+                        "width": modal.size.width,
+                        "height": modal.region.height,
+                        "footer_gap": (bottom - (hints.region.y + hints.region.height)
+                                       if hints is not None else 1),
+                        "title": padding("pane-title"),
+                        "body": padding("pane-body"),
+                        "hints": padding("pane-hints"),
+                    }
+                app.pop_screen()
+                for _ in range(4):
+                    await pilot.pause()
+            return out
+
+    measured = asyncio.run(measure())
+
+    off_skeleton = [name for name, got in measured.items() if got is None]
+    assert not off_skeleton, f"these popups are not built from the skeleton: {off_skeleton}"
+
+    # None of them takes the terminal. 200 columns is the test; the ceiling is well under.
+    greedy = {name: got["width"] for name, got in measured.items() if got["width"] > 130}
+    assert not greedy, f"popups that filled a 200-column terminal: {greedy}"
+
+    # The footer sits on the bottom border, in every pane. A pane that fixes its height
+    # has to give its body the slack or the shortcut bar floats under the last line of
+    # content with dead space beneath it — which is what the wizard did the moment it
+    # stopped resizing itself per phase.
+    floating = {name: got["footer_gap"] for name, got in measured.items()
+                if got["footer_gap"] > 1}
+    assert not floating, (
+        f"these footers float above the bottom border: {floating}")
+
+    # And a pane with no fixed height still shrinks to its content: a confirmation is four
+    # lines, not a third of the screen. Putting `1fr` in the skeleton instead of on the
+    # fixed-height panes made every one of these fill the terminal.
+    for name in ("confirm", "prompt", "copy"):
+        assert measured[name]["height"] < 20, (
+            f"{name} grew to {measured[name]['height']} rows — it should fit its content")
+
+    # And every part is spaced the same way in every pane. One reference, so this says
+    # "they agree" rather than restating the stylesheet.
+    reference = measured["help"]
+    for name, got in measured.items():
+        for part in ("title", "body", "hints"):
+            assert got[part] == reference[part], (
+                f"{name}'s {part} padding {got[part]} differs from help's {reference[part]}")
+        assert got["body"][0] >= 1 and got["body"][3] >= 2, (
+            f"{name}'s body has no breathing room: {got['body']}")
+
+
+def test_a_pane_header_and_footer_fill_the_pane():
+    """Reported: the title and footer backgrounds only appeared behind their text.
+
+    A plain `Static` renders exactly the text it is given, so the coloured bar stopped
+    where its words did — a stub of colour at the top left of an otherwise plain box, and
+    the same at the bottom. Padded by the widget, because a caller does not know how wide
+    the pane will be: it sizes itself to its content and the terminal it is drawn in.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.settings import SettingsScreen
+    from zcli_vsphere.tui.widgets import PaneBar
+
+    async def measure():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(140, 34)) as pilot:
+            for _ in range(14):
+                await pilot.pause()
+            screen = SettingsScreen()
+            app.push_screen(screen)
+            for _ in range(10):
+                await pilot.pause()
+            out = []
+            for bar in screen.query(PaneBar):
+                drawn = sum(len(segment.text) for segment in bar.render_line(0))
+                room = bar.size.width - bar.styles.padding.left - bar.styles.padding.right
+                out.append((str(bar.id), drawn, room))
+            return out
+
+    bars = asyncio.run(measure())
+
+    assert bars, "the pane has no PaneBar — its header is a plain Static again"
+    for name, drawn, room in bars:
+        assert drawn == room, (
+            f"{name} paints {drawn} of {room} cells — the bar stops where its text does")
+
+
+def test_the_wizard_breathes_between_its_header_and_its_footer():
+    """Reported: the title and the phase row were stacked together, and the result line ran
+    straight into the shortcut bar.
+
+    Measured as gaps in the composed screen rather than as CSS: a margin on the wrong side
+    moves the crowding rather than removing it, which is what the first attempt did.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.xvmotion import XvMotionWizard
+
+    async def regions():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 34)) as pilot:
+            for _ in range(14):
+                await pilot.pause()
+            row = {**rows_for(app.session, "vm")[0], "obj": None}
+            screen = XvMotionWizard(app.session, row)
+            app.push_screen(screen)
+            for _ in range(10):
+                await pilot.pause()
+            screen._say("still needed: a destination environment")
+            for _ in range(6):
+                await pilot.pause()
+            return {name: screen.query_one(f"#xvm-{name}").region
+                    for name in ("title", "phases", "result", "hints")}
+
+    at = asyncio.run(regions())
+
+    title_gap = at["phases"].y - (at["title"].y + at["title"].height)
+    assert title_gap >= 1, (
+        "the title and the phase row are stacked together — they read as one block")
+
+    footer_gap = at["hints"].y - (at["result"].y + at["result"].height)
+    assert footer_gap >= 1, (
+        "the result line runs into the shortcut bar")
+
+
+def test_a_confirmation_asks_once():
+    """Reported from the migration's final popup: a yes/no in the content and another in
+    the footer.
+
+    The in-content pair was written before this pane had a footer. Once it got one — when
+    every popup was put on the shared skeleton — the same two keys were on screen twice,
+    three lines apart, which reads as two questions rather than one asked clearly.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import ConfirmActionScreen
+
+    async def read():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 30)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            screen = ConfirmActionScreen("destroy zbox-01", "this cannot be undone",
+                                         [("disks", "3 · 120 GB")])
+            app.push_screen(screen)
+            for _ in range(8):
+                await pilot.pause()
+            body = screen.query_one("#confirm-body").query_one("Static").render().plain
+            hints = next(w for w in screen.query("*")
+                         if "pane-hints" in w.classes).render().plain
+            return body, hints
+
+    body, hints = asyncio.run(read())
+
+    # The question and its consequences, and nothing about keys.
+    assert "this cannot be undone" in body and "disks" in body
+    for key in (" y ", " yes", " n ", " no"):
+        assert key not in body, f"{key!r} is still in the content: {body!r}"
+
+    # The keys are in the footer, where this app keeps them.
+    assert "yes" in hints and "no" in hints

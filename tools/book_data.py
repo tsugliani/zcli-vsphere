@@ -3584,6 +3584,37 @@ ISSUES = [
        "pane. Reverting either fix now fails it.",
    tag="reported"),
 
+ dict(n=217, area="Layout", title="The skeleton existed and half the panes fought it",
+   symptom="Reported: the popups need decent padding on the title, the header and the "
+           "bottom — and they should not take the whole terminal. The migration wizard "
+           "filled a 200-column screen.",
+   cause="There was one skeleton and several panes declared their way out of it. The "
+         "confirmation — the pane an operator sees most — drew a round amber border with "
+         "the action in the border title. The prompt drew a darker title bar and a "
+         "<code>border-top</code> on its footer that no other pane has. Settings "
+         "re-declared the border, background, width and padding, and was the only popup "
+         "in the app with a different outline. Help, copy and the palette each set "
+         "<code>padding: 0</code> over the skeleton's spacing. And width was per-pane by "
+         "design — 54, 64, 76, 78, 84, 86, 88, 92, and for the wizard nothing at all, "
+         "which means all of it.",
+   fix="Padding and width move into the skeleton. Two cells either side on the title, the "
+       "body and the footer, and a line of air above and below the content. Width is "
+       "<code>auto</code> between a floor of 52 and a ceiling of 96 — not a percentage, "
+       "because a popup on an ultrawide terminal should not be an ultrawide popup: long "
+       "lines are harder to read, and the pane behind it is context worth leaving "
+       "visible. The wizard now measures 94 at every terminal width from 100 to 300, and "
+       "78 at 80. Two panes keep a different ceiling and say why — a confirmation is a "
+       "sentence and stays narrow, a log line carries four fields and gets 120.",
+   why="The exceptions were not carelessness; each was a local decision that looked right "
+       "in its own file. That is exactly why the rule cannot live in nine files. The "
+       "confirmation's amber survives — on the title bar rather than the border, so the "
+       "warning is in the colour and the shape is everybody's.<br><br>"
+       "The check is a test that measures the composed screens rather than reading the "
+       "stylesheet: nine popups, opened on a deliberately wide terminal, asserted to "
+       "share one padding and to stay under a ceiling. Reverting the width rule fails it "
+       "with the four panes that go greedy named.",
+   tag="reported"),
+
  dict(n=200, area="Alarms", title="The vCenter's own alarms belonged to no page",
    symptom="Reported from a production vCenter: a critical <em>Certificate Status</em> alarm "
            "appeared in the Alarms view and nowhere else.",
@@ -3757,7 +3788,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 567, "no network, no config, no vCenter", "the default run"),
+ ("unit", 615, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

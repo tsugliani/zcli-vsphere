@@ -21,7 +21,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from .. import config, log, theme
-from .widgets import pane_hints, type_marker
+from .widgets import PaneBar, pane_hints, type_marker
 
 
 @dataclass(frozen=True)
@@ -86,6 +86,20 @@ def _tree_options() -> list[Option]:
     ]
 
 
+def _task_column_options() -> list[Option]:
+    """One toggle per Tasks column, built from the view's own descriptors.
+
+    Same argument as the tree types: written out here they would be a second list of
+    columns to keep in step with the first, and the first is the one that draws.
+    """
+    from .panes import TaskScreen
+
+    return [
+        Option("task_columns", header.title(), member=key, section="TASKS · columns")
+        for key, header, _get in TaskScreen.COLUMNS
+    ]
+
+
 OPTIONS: list[Option] = [
     Option(
         "icons",
@@ -130,7 +144,28 @@ OPTIONS: list[Option] = [
         choices=log.PANE_LEVELS,
         section="DATA",
     ),
+    *_task_column_options(),
 ]
+
+
+def tabs(options: list[Option] | None = None) -> list[str]:
+    """The tab names, in the order their first setting appears.
+
+    A tab is the part of a section before the `·`, so `TASKS · columns` stays one heading
+    inside the TASKS tab rather than becoming a tab of its own. Derived rather than listed
+    because a list here would be one more thing to update when a setting is added, and
+    forgetting it would hide the setting entirely.
+    """
+    out: list[str] = []
+    for option in (options if options is not None else OPTIONS):
+        name = option.section.split("·")[0].strip() or "GENERAL"
+        if name not in out:
+            out.append(name)
+    return out
+
+
+def tab_of(option: Option) -> str:
+    return option.section.split("·")[0].strip() or "GENERAL"
 
 
 class SettingsScreen(ModalScreen[None]):
@@ -139,25 +174,44 @@ class SettingsScreen(ModalScreen[None]):
         # here: it means "act on the selection" everywhere else in this app, and the
         # keymap test is right that it cannot also mean "close" in one pane. It is bound
         # to the toggle below, which is what acting on a setting is.
-        Binding("escape,q,f10,left", "close", "close", show=False),
+        # `left` is not close here any more: it steps to the previous section, the same
+        # as it steps to the previous phase in the migration wizard. One gesture for
+        # "the part before this one", wherever a pane has parts.
+        Binding("escape,q,f10", "close", "close", show=False),
         Binding("space", "toggle", "toggle", show=False),
         # Enter submits, as it submits every other form in this app — the environment
         # form, the template form and the property sheet all apply and close on it. This
         # pane is a form; `space` ticks a row and Enter is done with the whole thing.
         Binding("enter", "submit", "apply and close", show=False),
+        # The arrows step through the sections, as they step through the wizard's phases.
+        # `priority` for the same reason it is needed there: a scroll container binds them
+        # for its own scrolling, and a pane whose body swallows its navigation keys is a
+        # pane whose tabs quietly do nothing.
+        Binding("right", "forward", "next section", show=False, priority=True),
+        Binding("left", "back", "previous section", show=False, priority=True),
+        # Aliases, costless, for a terminal that does something of its own with the arrows.
+        Binding("greater_than_sign", "forward", "next section", show=False),
+        Binding("less_than_sign", "back", "previous section", show=False),
         Binding("down,j", "next", "next", show=False),
         Binding("up,k", "prev", "previous", show=False),
         Binding("minus", "less", "narrower", show=False),
         Binding("plus,equals_sign", "more", "wider", show=False),
     ]
 
-    def __init__(self):
+    def __init__(self, tab: str | None = None):
         super().__init__()
         self.cursor = 0
+        # Opens on the first section. A caller may name one — a view that grows a settings
+        # link should land you where its settings are, not at the top of somebody else's.
+        self.tab = tab if tab in tabs() else tabs()[0]
 
     def compose(self) -> ComposeResult:
         with Vertical(id="settings", classes="pane-modal"):
-            yield Static(Text(" Settings", style=f"bold {theme.INK}"), id="settings-title", classes="pane-title")
+            yield PaneBar(Text(" Settings", style=f"bold {theme.INK}"), id="settings-title", classes="pane-title")
+            # One tab per view. Headings were enough while there were nine settings; the
+            # list grows with every view that gains one, and a pane you scroll past three
+            # groups to reach the fourth is a pane that hides its own contents.
+            yield Static(id="settings-tabs")
             # Scrolls, like the help overlay and the log viewer. The list grew past a
             # screen the moment it had sections, and a settings pane you cannot reach the
             # bottom of is the same fault the website's rail had.
@@ -170,8 +224,8 @@ class SettingsScreen(ModalScreen[None]):
             with body:
                 yield Static(id="settings-text")
             yield Static(
-                pane_hints(("space", "toggle"), ("+ -", "adjust"), ("↑↓", "move"),
-                           ("enter", "apply & close"), ("esc/←", "close")),
+                pane_hints(("→←", "section"), ("space", "toggle"), ("+ -", "adjust"),
+                           ("↑↓", "move"), ("enter", "apply & close"), ("esc", "close")),
                 id="settings-hint", classes="pane-hints",
             )
 
@@ -195,8 +249,36 @@ class SettingsScreen(ModalScreen[None]):
                         style=theme.AMBER if on else theme.MUTED)
         return Text(f"{f'‹{getattr(settings, option.attr):>3} ›':<{self.CELL}}", style=style)
 
+    def _options(self) -> list[Option]:
+        """The settings in the current tab."""
+        return [option for option in OPTIONS if tab_of(option) == self.tab]
+
+    def _paint_tabs(self) -> None:
+        line = Text(" ")
+        for name in tabs():
+            current = name == self.tab
+            line.append(f" {name} ",
+                        style=f"bold {theme.BAR} on {theme.AMBER}" if current else theme.MUTED)
+            line.append(" ")
+        self.query_one("#settings-tabs", Static).update(line)
+
+    def action_forward(self) -> None:
+        self._step_tab(1)
+
+    def action_back(self) -> None:
+        self._step_tab(-1)
+
+    def _step_tab(self, by: int) -> None:
+        names = tabs()
+        self.tab = names[(names.index(self.tab) + by) % len(names)]
+        # The cursor belongs to the tab, not to the pane: coming back to a section should
+        # not land wherever the last one left off.
+        self.cursor = 0
+        self._paint()
+
     def _paint(self) -> None:
         settings = self.app.settings
+        self._paint_tabs()
         out = Text()
         section = ""
         previous = ""
@@ -205,11 +287,16 @@ class SettingsScreen(ModalScreen[None]):
         # away from the top the moment it opened — and there is no need to guess when the
         # thing being measured is being written right here.
         self._line_of: list[int] = []
-        for index, option in enumerate(OPTIONS):
+        for index, option in enumerate(self._options()):
             previous = section
             if option.section != section:
+                # No leading blank on the first heading: the body already has a line of
+                # padding above it, and two blanks under a title reads as a rendering
+                # fault rather than as spacing.
+                first = not section
                 section = option.section
-                out.append(f"\n  {section}\n", style=f"bold {theme.CYAN}")
+                out.append(("" if first else "\n") + f"  {section}\n",
+                           style=f"bold {theme.CYAN}")
             inert = bool(option.inert_when) and getattr(settings, option.inert_when)
             selected = index == self.cursor
             # A cursor mark, not just a brighter label. The rows in a group of toggles are
@@ -296,11 +383,11 @@ class SettingsScreen(ModalScreen[None]):
         self.app.settings_changed()
 
     def action_next(self) -> None:
-        self.cursor = (self.cursor + 1) % len(OPTIONS)
+        self.cursor = (self.cursor + 1) % max(1, len(self._options()))
         self._paint()
 
     def action_prev(self) -> None:
-        self.cursor = (self.cursor - 1) % len(OPTIONS)
+        self.cursor = (self.cursor - 1) % max(1, len(self._options()))
         self._paint()
 
     def action_submit(self) -> None:
@@ -312,7 +399,7 @@ class SettingsScreen(ModalScreen[None]):
         self.action_close()
 
     def action_toggle(self) -> None:
-        option = OPTIONS[self.cursor]
+        option = self._options()[self.cursor]
         if option.member:
             self._toggle_member(option)
             return
@@ -324,7 +411,7 @@ class SettingsScreen(ModalScreen[None]):
         self._save(option.attr, not getattr(self.app.settings, option.attr))
 
     def _step(self, by: int) -> None:
-        option = OPTIONS[self.cursor]
+        option = self._options()[self.cursor]
         if option.choices:
             values = list(option.choices)
             current = getattr(self.app.settings, option.attr)

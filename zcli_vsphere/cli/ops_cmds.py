@@ -11,9 +11,9 @@ import typer
 from rich.padding import Padding
 from rich.text import Text
 
-from .. import inventory, ops, render, theme
+from .. import config, inventory, ops, render, theme
 from ..errors import Aborted, Partial, UsageError
-from ..objects import human_bytes
+from ..objects import folder_root, human_bytes
 
 GB = 1024**3
 
@@ -76,6 +76,39 @@ def _bulk(state, rows, action):
     noun = f"{len(rows)} object" + ("" if len(rows) == 1 else "s")
     with render.working(f"waiting for vCenter · {noun}", quiet=state.as_json or state.quiet):
         return ops.apply_to_many(rows, action)
+
+
+def preflight_lines(findings, advice) -> list[Text]:
+    """What a pre-flight prints, in the order it matters.
+
+    The network advice comes first and vCenter's verdict second, because vCenter has
+    nothing to say about the network question and it is the failure an operator is most
+    likely to actually meet: the migration succeeds and the guest cannot reach anything.
+
+    At module level because this was wired into the command by an edit whose anchor missed,
+    and nothing noticed — the pre-flight printed a clean bill on a migration that was about
+    to strand a guest on the wrong subnet.
+    """
+    out: list[Text] = []
+    for nic, note in advice:
+        line = Text(f"  {'network':<9}", style=theme.ORANGE)
+        line.append(f"{nic}  ", style=theme.INK)
+        line.append(note, style=theme.MUTED)
+        out.append(line)
+    for finding in findings:
+        colour = theme.RED if finding.severity == "error" else theme.ORANGE
+        line = Text(f"  {finding.severity:<9}", style=colour)
+        line.append(f"{finding.kind}  ", style=theme.INK)
+        line.append(finding.message, style=theme.MUTED)
+        out.append(line)
+        # vCenter's specific sentence, which is the one that names what is actually wrong.
+        for text in getattr(finding, "detail", ()):
+            out.append(Text(f"           {text}", style=theme.CYAN))
+        if getattr(finding, "hosts", ()):
+            out.append(Text(f"           on {', '.join(finding.hosts)}", style=theme.MUTED))
+    if not findings:
+        out.append(Text(f"  {theme.OK} nothing raised against this plan", style=theme.GREEN))
+    return out
 
 
 def _report(state, results: tuple[list, list], verb: str) -> None:
@@ -653,6 +686,108 @@ def register(vm_app: typer.Typer) -> None:
             "move",
         )
 
+    @vm_app.command("xvmotion")  # noqa: PLR0915 - one long, linear command
+    def vm_xvmotion(
+        ctx: typer.Context,
+        ref: str,
+        to: str = typer.Option(..., "--to", help="destination environment"),
+        pool: str = typer.Option(None, "--pool", help="destination cluster or resource pool"),
+        folder: str = typer.Option(None, "--folder", help="destination folder"),
+        host: str = typer.Option(None, "--host", help="destination host"),
+        datastore: str = typer.Option(None, "--datastore", help="destination datastore"),
+        network: list[str] = typer.Option(None, "--network",
+                                          help='map a source network: "VM Network=Prod"'),
+        check_only: bool = typer.Option(False, "--check",
+                                        help="run the pre-flight and stop"),
+    ) -> None:
+        """Move a VM to another vCenter — cross-vCenter vMotion.
+
+        The scriptable half of the wizard. Everything named by an option is resolved in the
+        *destination* environment, and nothing moves until `CheckRelocate` has been asked;
+        `--check` stops there and prints the answer.
+
+        A source network with no `--network` mapping is matched by name if the destination
+        happens to have one, and refused otherwise. That match is a convenience and not a
+        promise: two estates commonly both have a `VM Network` carrying entirely different
+        subnets, and only you know which the workload needs.
+        """
+        from .. import xvmotion
+        from ..vsphere import connect
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        row = inventory.resolve_one(session, ref, "vm")
+
+        cfg = config.load()
+        dst_env = config.resolve_env(cfg, to)
+        dst = connect(dst_env)
+
+        plan = xvmotion.Plan(source=xvmotion.describe(session, row), vm=row["obj"],
+                             env_name=dst_env.name, session=dst, env=dst_env)
+        if plan.source.blockers:
+            raise UsageError(f"{row['name']} cannot cross a vCenter boundary",
+                             detail="; ".join(plan.source.blockers))
+
+        cluster = inventory.resolve_one(dst, pool, "cl") if pool else None
+        plan.pool = cluster["obj"].resourcePool if cluster else None
+        # VM folders only, the same rule the wizard's folder field applies. The datastore,
+        # network and host trees are folders too and a VM cannot live in any of them —
+        # vCenter accepts one into a plan and refuses it at the end of the copy. The TUI
+        # filtered them out and this did not, which is what testing one surface leaves.
+        if folder:
+            chosen_folder = inventory.resolve_one(dst, folder, "f")
+            if folder_root(chosen_folder.get("path", "")) != "vm":
+                usable = sorted(r["path"] for r in inventory.rows_for(dst, "f")
+                                if folder_root(r.get("path", "")) == "vm")
+                raise UsageError(
+                    f"{chosen_folder.get('path', folder)} is not a folder a VM can live in",
+                    detail="it is in the "
+                           f"{folder_root(chosen_folder.get('path', '')) or 'unknown'} tree",
+                    hint="try: " + ", ".join(usable[:4]))
+            plan.folder = chosen_folder["obj"]
+        plan.host = inventory.resolve_one(dst, host, "h")["obj"] if host else None
+        plan.datastore = inventory.resolve_one(dst, datastore, "ds")["obj"] if datastore else None
+
+        chosen = dict(pair.split("=", 1) for pair in (network or []) if "=" in pair)
+        available = {r.get("name"): r for r in inventory.rows_for(dst, "pg")
+                     if not r.get("_uplink")}
+        for nic in plan.source.nics:
+            want = chosen.get(nic.network, nic.network)
+            if want not in available:
+                raise UsageError(
+                    f"no destination network for {nic.label} (on {nic.network!r})",
+                    detail="available: " + ", ".join(sorted(available)),
+                    hint=f'--network "{nic.network}=NAME"')
+            plan.networks[nic.network] = available[want]
+
+        with render.working(f"asking {dst_env.name} whether this will work",
+                            quiet=state.as_json or state.quiet):
+            findings = xvmotion.check(session, plan)
+            advice = xvmotion.network_warnings(plan)
+
+        errors = [f for f in findings if f.severity == "error"]
+        if state.as_json:
+            render.print_json({"vm": row["name"], "to": dst_env.name,
+                               "findings": [f.__dict__ for f in findings],
+                               "networks": [{"nic": nic, "note": note}
+                                            for nic, note in advice]})
+        else:
+            for line in preflight_lines(findings, advice):
+                render.console().print(line)
+        if check_only:
+            return
+        if errors:
+            raise UsageError(f"{row['name']} cannot be migrated as planned",
+                             detail=f"{len(errors)} error(s) from the destination",
+                             hint="fix what is named above, or re-run with --check")
+
+        with render.working(f"migrating {row['name']} → {dst_env.name}",
+                            quiet=state.as_json or state.quiet):
+            ops.task(xvmotion.migrate(plan))
+        render.console().print(
+            Text(f"  {theme.OK} {row['name']} is now on {dst_env.name}", style=theme.GREEN))
+
     @vm_app.command("rm")
     def vm_rm(
         ctx: typer.Context,
@@ -772,6 +907,25 @@ def _dry_run(state, verb: str, rows: list[dict]) -> None:
                       (1, 0, 1, 2)))
 
 
+def task_duration(item: dict) -> str:
+    """`2m 12s` for one of `recent_tasks`' dicts, or nothing when it cannot be known.
+
+    vCenter reports the timestamps and no duration. A task still running is measured
+    against now, so the number counts up rather than sitting empty until it finishes.
+    """
+    from datetime import datetime
+
+    started = item.get("start")
+    if started is None:
+        return ""
+    end = item.get("end")
+    if end is None:
+        if str(item.get("state")) not in ("running", "queued"):
+            return ""
+        end = datetime.now(started.tzinfo) if started.tzinfo else datetime.now()
+    return theme.human_duration((end - started).total_seconds())
+
+
 def _print_activity(state, items: list[dict], *, kind: str) -> None:
     if state.as_json:
         render.print_json(items)
@@ -791,6 +945,10 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
             line.append(f" {when:%H:%M}  " if when else "  --:--  ", style="muted")
             line.append(f"{item['name']:<30.30}", style="ink")
             line.append(f"{item['target'] or '':<20.20}", style="muted")
+            # How long it took, computed from the two timestamps the collector already
+            # returns. The TUI grew this column at the same time; a duration that exists on
+            # one surface and not the other is the drift the parity rules exist to stop.
+            line.append(f"{task_duration(item):>8}  ", style="muted")
             if item["error"]:
                 line.append(item["error"][:40], style="crit")
             else:

@@ -22,7 +22,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, Static
 
-from .. import hostinfo, inventory, metrics, ops, telemetry, theme
+from .. import config, hostinfo, inventory, metrics, ops, telemetry, theme
 from .. import storage as storage_mod
 from ..errors import fault_text
 from ..log import mod
@@ -40,6 +40,7 @@ from .resilient import guarded
 from .widgets import (
     HeaderBar,
     KeyHints,
+    PaneBar,
     checkbox,
     chips,
     key_hint,
@@ -317,10 +318,12 @@ class PromptScreen(ModalScreen[str]):
         self.initial = initial
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="form"):
-            yield Static(Text(f" {self.question}", style=f"bold {theme.INK}"), id="form-title")
-            yield Input(value=self.initial, id="prompt-input", classes="finput")
-            yield Static(Text(" enter confirm   esc cancel", style=theme.MUTED), id="form-hint")
+        with Vertical(id="form", classes="pane-modal"):
+            yield PaneBar(pane_title(self.question), id="form-title", classes="pane-title")
+            with Vertical(id="form-body", classes="pane-body"):
+                yield Input(value=self.initial, id="prompt-input", classes="finput")
+            yield Static(pane_hints(("enter", "confirm"), ("esc", "cancel")),
+                         id="form-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()
@@ -354,10 +357,16 @@ class ConfirmActionScreen(ModalScreen[bool]):
         self.details = details or []
 
     def compose(self) -> ComposeResult:
-        box = Vertical(id="confirm")
-        box.border_title = f" {self.what} "
-        with box:
-            yield Static(self._body())
+        # The same skeleton as every other popup. This one used to draw its own shape — a
+        # round amber border with the action in the border title — and it is the pane an
+        # operator sees most, so it was the most visible exception to the rule. The warning
+        # now lives in the title bar's colour rather than in a different outline.
+        with Vertical(id="confirm", classes="pane-modal"):
+            yield PaneBar(pane_title(self.what), id="confirm-title", classes="pane-title")
+            with VerticalScroll(id="confirm-body", classes="pane-body"):
+                yield Static(self._body())
+            yield Static(pane_hints(("y", "yes"), ("n / esc", "no")),
+                         id="confirm-hints", classes="pane-hints")
 
     def _body(self) -> Text:
         body = Text()
@@ -369,12 +378,12 @@ class ConfirmActionScreen(ModalScreen[bool]):
             body.append("\n")
 
         if self.consequence:
-            body.append(f" {self.consequence}\n\n", style=theme.ORANGE)
+            body.append(f" {self.consequence}\n", style=theme.ORANGE)
 
-        body.append(" y", style=theme.AMBER)
-        body.append(" yes    ", style=theme.MUTED)
-        body.append("n", style=theme.AMBER)
-        body.append(" no", style=theme.MUTED)
+        # No `y yes  n no` here. It was written before this pane had a footer, and once it
+        # got one the same two keys were on screen twice, three lines apart — which reads
+        # as two different questions rather than one asked clearly. Keys live in the
+        # footer, in this pane as in every other.
         return body
 
     def action_yes(self) -> None:
@@ -540,7 +549,7 @@ class ChildPicker(ModalScreen[dict | None]):
             # arrow keys for its own scrolling and the letters the filter needs.
             body.can_focus = False
             yield body
-            yield Static(id="picker-hint", classes="pane-hints")
+            yield PaneBar(id="picker-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()
@@ -3563,6 +3572,26 @@ class DetailScreen(Screen):
         else:
             self._maybe_confirm(action, None)
 
+    def _open_pane(self, action) -> None:
+        """Hand off to the screen this entry names."""
+        if action.opens == "services":
+            from .services import ServiceScreen
+
+            self.app.push_screen(ServiceScreen(self.row))
+        elif action.opens == "console":
+            # Not a fire-and-report action: its whole output is a URL to read and copy.
+            urls = ops.console_url(self.app.session, self.row["obj"])
+            self.app.push_screen(ConsoleScreen(self.row.get("name", ""), urls))
+        elif action.opens == "xvmotion":
+            from .xvmotion import XvMotionWizard
+
+            others = [name for name in config.load().environments
+                      if name != getattr(getattr(self.app.session, "env", None), "name", None)]
+            if not others:
+                self._say("no other environment is registered to migrate into", warn=True)
+                return
+            self.app.push_screen(XvMotionWizard(self.app.session, self.row))
+
     def _maybe_confirm(self, action, value) -> None:
         if action.prompt and not value:
             return
@@ -3575,15 +3604,11 @@ class DetailScreen(Screen):
         self._run(action, value)
 
     def _run(self, action, value) -> None:
-        if action.key == "s" and self.row["tag"] == "h":
-            from .services import ServiceScreen
-
-            self.app.push_screen(ServiceScreen(self.row))
-            return
-        if action.key == "l":
-            # Not a fire-and-report action: its whole output is a URL to read and copy.
-            urls = ops.console_url(self.app.session, self.row["obj"])
-            self.app.push_screen(ConsoleScreen(self.row.get("name", ""), urls))
+        # Entries that open a screen rather than run an operation. Three of them were three
+        # special cases keyed off the letter, which is how a fourth would have become a
+        # fourth; the table says which now.
+        if getattr(action, "opens", None):
+            self._open_pane(action)
             return
         self._busy = True
         self._say(f"{action.label} …")

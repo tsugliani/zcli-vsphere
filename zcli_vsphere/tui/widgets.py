@@ -10,6 +10,7 @@ from __future__ import annotations
 from rich.spinner import Spinner as RichSpinner
 from rich.text import Text
 from textual.binding import Binding
+from textual.message import Message
 from textual.widgets import Static
 
 from .. import theme
@@ -76,6 +77,38 @@ class IdLine(Static):
         line.append(f"{self._moref:<15}", style=theme.CYAN)
         line.append(self._path, style=theme.MUTED)
         return line
+
+
+class PaneBar(Static):
+    """A full-width bar: the title at the top of a pane, or the hints at the bottom.
+
+    A plain `Static` renders exactly the text it is given, so the coloured background of a
+    header stopped where the header's words did — a stub of colour at the top left of an
+    otherwise plain box, and the same at the bottom. A bar that ends mid-pane reads as a
+    rendering fault, which is what it was.
+
+    Padded here rather than by the callers, because the callers do not know how wide the
+    pane will be: it sizes itself to its content and the terminal it is drawn in.
+    """
+
+    def __init__(self, content=None, **kw):
+        super().__init__(content if content is not None else Text(""), **kw)
+        self._content = content if content is not None else Text("")
+
+    def update(self, content) -> None:  # noqa: D102 - Static's own contract
+        self._content = content
+        super().update(content)
+        self.refresh()
+
+    def render(self) -> Text:
+        text = self._content if isinstance(self._content, Text) else Text(str(self._content))
+        # The width the text is drawn into, less this widget's own padding.
+        room = max(0, self.size.width - self.styles.padding.left - self.styles.padding.right)
+        if text.cell_len >= room:
+            return text
+        padded = text.copy()
+        padded.append(" " * (room - text.cell_len))
+        return padded
 
 
 class KeyHints(Static):
@@ -167,6 +200,18 @@ class Choice(Static, can_focus=True):
         Binding("enter,space", "pick", "choose", show=False),
     ]
 
+    class Changed(Message):
+        """Posted when a value is chosen.
+
+        Forms that read every field on submit need nothing from this. A form whose *later*
+        fields depend on an earlier answer — the migration wizard cannot offer destination
+        datastores before it knows the destination — needs to know the moment one changes.
+        """
+
+        def __init__(self, choice: Choice) -> None:
+            super().__init__()
+            self.choice = choice
+
     def __init__(self, label: str, options: list[str], *, value: str = "",
                  rows: list[dict] | None = None, tag: str = "", key: str = "name",
                  labels: list[str] | None = None, **kw):
@@ -207,6 +252,7 @@ class Choice(Static, can_focus=True):
             if value in self.options:
                 self.index = self.options.index(value)
                 self.refresh()
+                self.post_message(self.Changed(self))
 
         self.app.push_screen(
             ChildPicker(self.label, [(self.tag or "vm", rows)], subtitle="choose one"), chosen

@@ -90,6 +90,26 @@ BAR_EMPTY = "░"
 SPINNER = "⠿"
 
 
+def human_duration(seconds: float | None) -> str:
+    """`4s`, `1m 12s`, `2h 05m`, `3d 04h` — the shape that reads at a glance.
+
+    Two units, never three: `1h 02m 33s` is a number nobody parses in a table column, and
+    the third unit is always the one that does not matter. Under a minute keeps its
+    seconds, because a task that took four seconds and one that took forty are different
+    events and `0m` would say neither.
+    """
+    if seconds is None:
+        return ""
+    seconds = max(0, int(seconds))
+    if seconds < 60:
+        return f"{seconds}s"
+    if seconds < 3600:
+        return f"{seconds // 60}m {seconds % 60:02d}s"
+    if seconds < 86400:
+        return f"{seconds // 3600}h {(seconds % 3600) // 60:02d}m"
+    return f"{seconds // 86400}d {(seconds % 86400) // 3600:02d}h"
+
+
 def elide(text: str, width: int) -> str:
     """Cut to ``width`` with a marker, for the hand-drawn columns only.
 

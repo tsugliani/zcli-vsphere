@@ -9,6 +9,35 @@ open questions is either trivial or has not been thought about yet.
 
 ---
 
+## Test coverage: the CLI is barely executed
+
+Measured, not estimated:
+
+| | count | actually exercised |
+|---|---|---|
+| CLI commands | 114 | **1** (`vm xvmotion`, 3 call sites) |
+| TUI screens | 31 | 14 pushed and driven with real keystrokes |
+
+615 tests, and almost none of them runs a command. What *is* covered is the layer beneath —
+`ops`, `inventory`, `xvmotion`, `metrics`, the renderers — plus structural parity: every TUI
+action has a CLI command (`test_every_tui_action_has_a_cli_command`), every command exists
+and has help, every footer key is bound. That catches a great deal. It does not catch a
+command whose argument parsing is wrong, whose refusal never fires, or whose output shape
+changed — which is exactly the class of fault `vm xvmotion` had twice in one afternoon: a
+folder rule the TUI applied and the CLI did not, and network advice the library computed and
+the command never printed. Both were found by the first test that ran the command.
+
+**What to do.** `tests/test_xvmotion.py` has the pattern: invoke through `main()` rather than
+the Typer app, because `main` is where a `ZcliError` becomes the message and exit code an
+operator actually gets. Work outward from the commands that refuse, act or destroy — `vm rm`,
+`template sync`, `vm xvmotion`, `env edit` — rather than the ones that only list, since a
+listing that breaks is visible and a refusal that stops firing is not.
+
+The seventeen screens never pushed are the smaller half of the gap: `ConsoleScreen`,
+`FilterScreen`, `OptionPicker`, `TemplateForm`, `ConfirmScreen` among them.
+
+---
+
 ## Cross-vCenter vMotion
 
 Move a running VM from one vCenter to another — the operation the vSphere client calls

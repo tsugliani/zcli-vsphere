@@ -60,6 +60,11 @@ def short_user(name: str) -> str:
     return name.rsplit("\\", 1)[-1].rsplit("@", 1)[0]
 
 
+def _clock(when) -> Text:
+    """A timestamp as `14:02:11`, or nothing when there is not one."""
+    return Text(f"{when:%H:%M:%S}" if when else "", style=theme.MUTED)
+
+
 def progress_bar(percent: float, width: int = 12) -> Text:
     """A bar that stays legible at 0% and 100%.
 
@@ -285,7 +290,47 @@ class TaskScreen(Screen):
             id="hints",
         )
 
-    HEADERS = ("", "TASK", "OBJECT", "PROGRESS", "STATE", "USER", "STARTED")
+    # Every column this view can draw, keyed by the name the settings store. Descriptors
+    # rather than two parallel tuples: a header list and a row builder that have to agree
+    # by position is exactly how a column ends up under the wrong heading.
+    #
+    # The state glyph is not in here. It is the first thing the eye lands on and it is one
+    # cell wide; making it optional would be offering to turn off the thing the view is
+    # for.
+    COLUMNS = (
+        ("task", "TASK", lambda t: Text(t.name, style=theme.INK)),
+        ("object", "OBJECT", lambda t: Text(t.target, style=theme.INK)),
+        ("progress", "PROGRESS",
+         lambda t: progress_bar(t.progress) if t.state in ("running", "queued")
+         else Text(t.error if t.error else "", style=theme.RED)),
+        ("state", "STATE",
+         lambda t: Text(t.state, style=TASK_COLOUR.get(t.state, theme.MUTED))),
+        ("user", "USER", lambda t: Text(short_user(t.user), style=theme.MUTED)),
+        ("started", "STARTED", lambda t: _clock(t.started or t.queued)),
+        ("ended", "ENDED", lambda t: _clock(t.completed)),
+        # Computed, because vCenter reports the two timestamps and no duration, and
+        # subtracting them in your head is not reading a table.
+        ("took", "TOOK",
+         lambda t: Text(theme.human_duration(t.seconds),
+                        style=theme.CYAN if t.state in ("running", "queued") else theme.MUTED)),
+    )
+
+    def _columns(self):
+        """The chosen columns, in the order this class declares them.
+
+        Order comes from here and never from the setting: a stored list is a set of
+        choices, and letting it also carry order means a config written by hand can put
+        ENDED before STARTED.
+        """
+        wanted = set(getattr(self.app.settings, "task_columns", ()) or ())
+        chosen = [column for column in self.COLUMNS if column[0] in wanted]
+        # Never nothing. An empty table is indistinguishable from a broken one, and a
+        # config with every column off is a config somebody will arrive at by accident.
+        return chosen or [column for column in self.COLUMNS if column[0] in ("task", "state")]
+
+    @property
+    def HEADERS(self):  # noqa: N802 - matches the constant it replaced
+        return ("", *(header for _key, header, _get in self._columns()))
 
     def on_mount(self) -> None:
         table = self.query_one("#tasks", DataTable)
@@ -389,6 +434,7 @@ class TaskScreen(Screen):
         cursor = table.cursor_row
         table.clear()
 
+        columns = self._columns()
         rows = []
         for task in tasks:
             glyph, colour = {
@@ -397,17 +443,8 @@ class TaskScreen(Screen):
                 "running": (theme.SPINNER, theme.CYAN),
             }.get(task.state, ("·", theme.MUTED))
 
-            when = task.started or task.queued
-            rows.append([
-                Text(f" {glyph}", style=colour),
-                Text(task.name, style=theme.INK),
-                Text(task.target, style=theme.INK),
-                progress_bar(task.progress) if task.state in ("running", "queued")
-                else Text(task.error if task.error else "", style=theme.RED),
-                Text(task.state, style=TASK_COLOUR.get(task.state, theme.MUTED)),
-                Text(short_user(task.user), style=theme.MUTED),
-                Text(f"{when:%H:%M:%S}" if when else "", style=theme.MUTED),
-            ])
+            rows.append([Text(f" {glyph}", style=colour),
+                         *(build(task) for _key, _header, build in columns)])
         size_columns(table, self.HEADERS, rows)
         for row in rows:
             table.add_row(*row)

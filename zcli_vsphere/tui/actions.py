@@ -24,6 +24,10 @@ class Action:
     confirm: str | None = None  # a warning to show before running
     prompt: str | None = None  # ask for one value first
     note: str = ""
+    # Some entries are not operations at all: they open a screen and let the operator work
+    # there. Services, the console links and cross-vCenter vMotion were each a special case
+    # in the runner before this field existed, which is two too many for one idea.
+    opens: str | None = None
 
 
 def _vm(fn):
@@ -56,10 +60,13 @@ VM_ACTIONS = (
         "c", "screenshot", lambda session, row, value=None: _screenshot(session, row),
         needs="poweredOn",
     ),
-    # Handled specially by the detail screen: it opens a readable pane rather than
-    # reporting a 200-character URL into a one-line status bar.
+    # Opens a pane rather than reporting a 200-character URL into a one-line status bar.
     Action("l", "console links", lambda session, row, value=None: _console(session, row),
-           note="web + vmrc"),
+           note="web + vmrc", opens="console"),
+    # `X`, not `x`: `x` is the actions pane itself, and a migration to another vCenter is
+    # not something a neighbouring keystroke should ever start by accident.
+    Action("X", "xvMotion", lambda session, row, value=None: "",
+           note="move to another vCenter", opens="xvmotion"),
     Action(
         "g", "grow disk", lambda session, row, value: _grow(row["obj"], value),
         prompt="disk1=80G",
@@ -87,9 +94,10 @@ HOST_ACTIONS = (
         confirm="evacuates or refuses depending on DRS",
     ),
     Action("x", "exit maintenance", lambda session, row, value=None: _maintenance(row, False)),
-    # Handled specially by the detail screen: start/stop and enable/disable are four
-    # different decisions, so they get a screen rather than four keys on this pane.
-    Action("s", "services", lambda session, row, value=None: "", note="ssh · shell · ntp"),
+    # Start/stop and enable/disable are four different decisions, so they get a screen
+    # rather than four keys on this pane.
+    Action("s", "services", lambda session, row, value=None: "", note="ssh · shell · ntp",
+           opens="services"),
 )
 
 VAPP_ACTIONS = (

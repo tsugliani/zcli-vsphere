@@ -28,6 +28,7 @@ from .widgets import (
     HeaderBar,
     IdLine,
     KeyHints,
+    PaneBar,
     ViewBar,
     pane_hints,
     pane_title,
@@ -68,11 +69,11 @@ class OptionPicker(ModalScreen[list[str] | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="optpick", classes="pane-modal"):
-            yield Static(pane_title(self.title_text), classes="pane-title")
+            yield PaneBar(pane_title(self.title_text), classes="pane-title")
             body = VerticalScroll(Static(id="optpick-list"), classes="pane-body")
             body.can_focus = False
             yield body
-            yield Static(id="optpick-hints", classes="pane-hints")
+            yield PaneBar(id="optpick-hints", classes="pane-hints")
 
     def on_mount(self) -> None:
         self.query_one("#optpick-list", Static).styles.height = "auto"
@@ -169,9 +170,9 @@ class OptionsScreen(ModalScreen[dict | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="searchopts", classes="pane-modal"):
-            yield Static(pane_title("Advanced Search · view options"), classes="pane-title")
+            yield PaneBar(pane_title("Advanced Search · view options"), classes="pane-title")
             yield Static(id="searchopts-list", classes="pane-body")
-            yield Static(id="searchopts-hints", classes="pane-hints")
+            yield PaneBar(id="searchopts-hints", classes="pane-hints")
 
     def on_mount(self) -> None:
         self._paint()
