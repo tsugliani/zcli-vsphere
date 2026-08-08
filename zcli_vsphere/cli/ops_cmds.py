@@ -78,6 +78,34 @@ def _bulk(state, rows, action):
         return ops.apply_to_many(rows, action)
 
 
+def preflight_lines(findings, advice) -> list[Text]:
+    """What a pre-flight prints, in the order it matters.
+
+    The network advice comes first and vCenter's verdict second, because vCenter has
+    nothing to say about the network question and it is the failure an operator is most
+    likely to actually meet: the migration succeeds and the guest cannot reach anything.
+
+    At module level because this was wired into the command by an edit whose anchor missed,
+    and nothing noticed — the pre-flight printed a clean bill on a migration that was about
+    to strand a guest on the wrong subnet.
+    """
+    out: list[Text] = []
+    for nic, note in advice:
+        line = Text(f"  {'network':<9}", style=theme.ORANGE)
+        line.append(f"{nic}  ", style=theme.INK)
+        line.append(note, style=theme.MUTED)
+        out.append(line)
+    for finding in findings:
+        colour = theme.RED if finding.severity == "error" else theme.ORANGE
+        line = Text(f"  {finding.severity:<9}", style=colour)
+        line.append(f"{finding.kind}  ", style=theme.INK)
+        line.append(finding.message, style=theme.MUTED)
+        out.append(line)
+    if not findings:
+        out.append(Text(f"  {theme.OK} nothing raised against this plan", style=theme.GREEN))
+    return out
+
+
 def _report(state, results: tuple[list, list], verb: str) -> None:
     """One reporting shape for every bulk-capable operation."""
     good, bad = results
@@ -653,7 +681,7 @@ def register(vm_app: typer.Typer) -> None:
             "move",
         )
 
-    @vm_app.command("xvmotion")
+    @vm_app.command("xvmotion")  # noqa: PLR0915 - one long, linear command
     def vm_xvmotion(
         ctx: typer.Context,
         ref: str,
@@ -716,23 +744,18 @@ def register(vm_app: typer.Typer) -> None:
 
         with render.working(f"asking {dst_env.name} whether this will work",
                             quiet=state.as_json or state.quiet):
-                findings = xvmotion.check(session, plan)
+            findings = xvmotion.check(session, plan)
+            advice = xvmotion.network_warnings(plan)
 
-        out = render.console()
         errors = [f for f in findings if f.severity == "error"]
         if state.as_json:
             render.print_json({"vm": row["name"], "to": dst_env.name,
-                               "findings": [f.__dict__ for f in findings]})
+                               "findings": [f.__dict__ for f in findings],
+                               "networks": [{"nic": nic, "note": note}
+                                            for nic, note in advice]})
         else:
-            for finding in findings:
-                colour = theme.RED if finding.severity == "error" else theme.ORANGE
-                line = Text(f"  {finding.severity:<9}", style=colour)
-                line.append(f"{finding.kind}  ", style=theme.INK)
-                line.append(finding.message, style=theme.MUTED)
-                out.print(line)
-            if not findings:
-                out.print(Text(f"  {theme.OK} nothing raised against this plan",
-                               style=theme.GREEN))
+            for line in preflight_lines(findings, advice):
+                render.console().print(line)
         if check_only:
             return
         if errors:

@@ -175,3 +175,104 @@ def test_every_phase_is_named_in_the_bar():
     bar = phase_bar(2).plain
     for index, name in enumerate(PHASES, start=1):
         assert f"{index} {name}" in bar
+
+
+def test_the_same_fault_about_the_vm_is_not_reported_once_per_host():
+    """`CheckRelocate_Task` answers per candidate placement.
+
+    A fault about the VM rather than about a particular host therefore comes back once per
+    candidate — `NoGuestHeartbeat` arrived twice from a three-host cluster on the live
+    test. The same sentence twice reads as two problems.
+    """
+    from zcli_vsphere import xvmotion as mod
+
+    same = N(msg="No guest OS heartbeats are being received.")
+    entries = [N(error=[], warning=[same]), N(error=[], warning=[same])]
+
+    class _Checker:
+        def CheckRelocate_Task(self, vm, spec):  # noqa: N802 - pyVmomi's spelling
+            return N(info=N(state="success", result=entries, descriptionId="check"))
+
+    session = N(content=N(vmProvisioningChecker=_Checker()))
+    plan = _plan([_nic()], {"VM Network": {"name": "VM Network"}})
+    plan.session, plan.pool, plan.folder, plan.datastore = object(), object(), object(), object()
+
+    monkey = mod.build_spec
+    mod.build_spec = lambda _plan: None
+    try:
+        findings = mod.check(session, plan)
+    finally:
+        mod.build_spec = monkey
+
+    assert len(findings) == 1, [f.message for f in findings]
+    assert findings[0].severity == "warning"
+
+
+def test_the_preflight_prints_the_network_advice_before_the_verdict():
+    """It printed neither, for a while, and nothing said so.
+
+    The advice was computed by the library and never wired into the command — an edit whose
+    anchor missed. The pre-flight reported a clean bill on a migration that was about to
+    strand a guest on the wrong subnet, which is the one outcome this feature exists to
+    prevent. Checked by what it prints now, not by reading the source for a function call.
+    """
+    from zcli_vsphere.cli.ops_cmds import preflight_lines
+
+    findings = [xvmotion.Finding("warning", "NoGuestHeartbeat", "no heartbeats")]
+    advice = [("nic0", "the guest holds 10.60.60.50; VMs already on VM Network are on "
+                       "10.60.208.x")]
+
+    lines = [line.plain for line in preflight_lines(findings, advice)]
+    assert len(lines) == 2, lines
+    # The network note first: vCenter has nothing to say about it, and it is the failure
+    # most likely to actually happen.
+    assert "10.60.60.50" in lines[0] and "nic0" in lines[0]
+    assert "NoGuestHeartbeat" in lines[1]
+
+    # A clean plan still says something — silence reads as "it did not run".
+    clean = [line.plain for line in preflight_lines([], [])]
+    assert len(clean) == 1 and "nothing raised" in clean[0]
+
+    # And advice with no faults is not swallowed by the clean message.
+    both = [line.plain for line in preflight_lines([], advice)]
+    assert len(both) == 2 and "10.60.60.50" in both[0]
+
+
+def test_one_stray_resident_does_not_silence_the_subnet_warning():
+    """The first version tested membership, and it failed exactly when it mattered.
+
+    Migrating the second of two VMs an hour after the first, the first was already sitting
+    on the destination network still holding its *old* address — so the destination's
+    evidence contained the source's prefix, the guest's prefix was "present", and the
+    warning stayed quiet for the one VM that still needed it. Measured on the live pair,
+    not imagined.
+
+    The test is the prevailing subnet now, with the counts shown so the operator can judge.
+    """
+    residents = [{"moref": f"vm-{n}", "guest.ipAddress": f"10.60.208.{n}"} for n in range(2, 6)]
+    # …plus the VM that arrived earlier and has not renewed.
+    residents.append({"moref": "vm-99", "guest.ipAddress": "10.60.60.50"})
+    target = {"name": "VM Network", "moref": "dvportgroup-9",
+              "vm": [N(_moId=r["moref"]) for r in residents]}
+
+    plan = _plan([_nic(address="10.60.60.52")], {"VM Network": target},
+                 session=_Session(residents))
+    notes = [text for _label, text in xvmotion.network_warnings(plan)]
+
+    warned = [t for t in notes if "does not belong" in t]
+    assert warned, "one stray resident silenced the warning again"
+    # And it says what it counted, so the operator can see why it thinks so.
+    assert "4 of 5" in warned[0] and "10.60.208." in warned[0], warned[0]
+    assert "1 on 10.60.60." in warned[0], warned[0]
+
+
+def test_an_unreadable_address_says_so_rather_than_nothing():
+    """A guest with no Tools cannot be compared, and silence would read as "checked and
+    fine". It was not checked."""
+    target = {"name": "VM Network", "moref": "dvportgroup-9", "vm": [N(_moId="vm-1")]}
+    residents = [{"moref": "vm-1", "guest.ipAddress": "10.60.208.20"}]
+
+    plan = _plan([_nic(address="")], {"VM Network": target}, session=_Session(residents))
+    notes = [text for _label, text in xvmotion.network_warnings(plan)]
+
+    assert any("not reporting an address" in t for t in notes), notes

@@ -343,16 +343,40 @@ def network_warnings(plan: Plan) -> list[tuple[str, str]]:
                         "Check the subnet and gateway behind it."))
 
         # The evidence, where there is any: what the guest answers on now against what the
-        # destination network's current residents answer on.
-        if nic.address and plan.session is not None:
-            here = _prefix(nic.address)
-            there = {_prefix(a) for a in occupants(plan.session, chosen)} - {""}
-            if there and here not in there:
-                sample = ", ".join(sorted(there)[:3])
-                out.append((nic.label,
-                            f"the guest holds {nic.address}; VMs already on "
-                            f"{chosen.get('name')} are on {sample}x — expect it to arrive "
-                            "with an address that does not belong there until it renews"))
+        # destination network's residents answer on.
+        if plan.session is None:
+            continue
+        if not nic.address:
+            # Silence would read as "checked and fine". It was not checked.
+            out.append((nic.label,
+                        "the guest is not reporting an address, so its subnet cannot be "
+                        "compared with the destination's — check it yourself"))
+            continue
+
+        here = _prefix(nic.address)
+        prefixes = [_prefix(a) for a in occupants(plan.session, chosen)]
+        counts: dict[str, int] = {}
+        for prefix in prefixes:
+            if prefix:
+                counts[prefix] = counts.get(prefix, 0) + 1
+        if not counts:
+            continue
+
+        # The *prevailing* subnet, not merely whether the guest's appears at all. Membership
+        # was the first test and it failed exactly when it mattered: migrating a second VM
+        # an hour after the first, the first was already sitting on the destination network
+        # still holding its old address, which put the wrong prefix into the evidence and
+        # silenced the warning for the second.
+        common, share = max(counts.items(), key=lambda pair: pair[1])
+        if here != common:
+            mine = counts.get(here, 0)
+            out.append((nic.label,
+                        f"the guest holds {nic.address}; {share} of "
+                        f"{sum(counts.values())} VMs on {chosen.get('name')} are on "
+                        f"{common}x"
+                        + (f" and {mine} on {here}x" if mine else "")
+                        + " — expect it to arrive with an address that does not belong "
+                          "there until it renews"))
         vlan = str(chosen.get("_vlan", "") or "")
         if vlan and vlan not in ("0", "—"):
             out.append((nic.label, f"destination VLAN {vlan}"))
@@ -441,12 +465,20 @@ def check(src_session, plan: Plan) -> list[Finding]:
     checker = src_session.content.vmProvisioningChecker
     result = task(checker.CheckRelocate_Task(vm=plan.vm, spec=spec))
 
+    # Deduplicated. `CheckRelocate_Task` answers per candidate placement, so a fault about
+    # the VM rather than about a particular host comes back once per candidate — the same
+    # sentence twice reads as two problems, and on a large cluster it would read as ten.
     out: list[Finding] = []
+    seen: set[tuple[str, str, str]] = set()
     for entry in (result or []):
-        for fault in (getattr(entry, "error", None) or []):
-            out.append(Finding("error", _fault_kind(fault), fault_text(fault)))
-        for fault in (getattr(entry, "warning", None) or []):
-            out.append(Finding("warning", _fault_kind(fault), fault_text(fault)))
+        for severity, key in (("error", "error"), ("warning", "warning")):
+            for fault in (getattr(entry, key, None) or []):
+                finding = Finding(severity, _fault_kind(fault), fault_text(fault))
+                mark = (finding.severity, finding.kind, finding.message)
+                if mark in seen:
+                    continue
+                seen.add(mark)
+                out.append(finding)
     log.info(f"pre-flight for {plan.source.name} → {plan.env_name}: "
              f"{sum(1 for f in out if f.severity == 'error')} error(s), "
              f"{sum(1 for f in out if f.severity == 'warning')} warning(s)")

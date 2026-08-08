@@ -131,3 +131,57 @@ Writing that found two bugs in it, both of which would have made it silently use
 renewed and the guest recovered on its own. With a static address it would not have — which
 is the difference between a warning and a broken machine, and why the wording is "until it
 renews" rather than "it will be fine".
+
+
+### Day 1 — the return trip, and three more faults
+
+Both VMs migrated back, `cloud → timetest`, live, onto `VM Network`:
+
+    ✓ xvtest-01 is now on timetest       2m20s
+    ✓ xvtest-02 is now on timetest       2m14s
+
+Round trip complete, four migrations, no failures. Both arrived holding `10.60.60.x` — a
+`cloud` address — on a `10.60.208.x` network, which is the same trap in the other
+direction and the second half of the proof.
+
+Testing the return trip found three things the first pass did not.
+
+**1. The CLI never printed the network advice.** The library computed it; the command was
+never wired to it, because an edit's anchor missed and nothing said so. Every pre-flight up
+to this point had reported a clean bill on migrations that were about to strand a guest on
+the wrong subnet. Fixed, and the printing is now `preflight_lines`, a module-level function
+tested by what it prints — the first test written for it read the command's source for the
+words `network_warnings`, which is the habit this suite has been audited for twice.
+
+**2. vCenter reports the same fault once per candidate host.** `NoGuestHeartbeat` arrived
+twice from a three-host cluster. The same sentence twice reads as two problems; on a large
+cluster it would read as ten. Deduplicated on (severity, kind, message).
+
+**3. The subnet warning silenced itself, exactly when it mattered.** `xvtest-02` got no
+warning on the return trip. The reason is worth keeping: `xvtest-01` had landed on
+`timetest` twenty minutes earlier and was *still holding its old `10.60.60.50`* — so the
+destination network's evidence now contained the source's prefix, the guest's prefix was
+"present among the residents", and the test passed. The first VM's unrenewed lease silenced
+the warning for the second.
+
+Membership in a set was the wrong test. It compares against the *prevailing* subnet now,
+and shows the counts so the reasoning is visible:
+
+    the guest holds 10.60.60.52; 4 of 5 VMs on VM Network are on 10.60.208.x and 1 on
+    10.60.60.x — expect it to arrive with an address that does not belong there until it
+    renews
+
+And a guest that reports no address at all now says so, rather than producing silence that
+reads as "checked and fine".
+
+### Where it stands
+
+Working, four live migrations both directions, 13 tests each verified to fail with its fix
+reverted. Still open, and none of it discovered by guessing:
+
+- The wizard has been exercised by its renderers and its model, not by a human driving all
+  five phases against two live vCenters. That is the next test.
+- `--check` is the only dry run. There is no way to ask "what would you map?" without
+  naming every option.
+- Nothing cleans up after a migration that fails midway; the workbook's original open
+  question about half-moved state is still open, because nothing has failed midway yet.
