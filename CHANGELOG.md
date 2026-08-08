@@ -11,6 +11,28 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Added
 
+- **Cross-vCenter vMotion.** Move a running VM to another vCenter — `X` in a VM's actions
+  pane opens a five-phase wizard (source · destination · placement · networks · pre-flight),
+  and `vm xvmotion REF --to ENV` is the scriptable form with `--check` to stop after the
+  pre-flight. Everything is resolved on the destination, `CheckRelocate` is asked before a
+  byte moves, and its answer carries vCenter's own specific sentence rather than the generic
+  summary: *the destination virtual switch version (VDS 9.1.0) is different than the minimum
+  required (VDS 8.0.3)* instead of *the target host does not support the VM's hardware
+  requirements*.
+- **A matching network name is called out as a coincidence.** Two estates routinely both
+  have a `VM Network` on a `DSwitch` on VLAN 0 carrying entirely different subnets — the
+  migration succeeds and the guest arrives unreachable. The wizard says so, and compares the
+  guest's address against what the destination network's residents answer on: *the guest
+  holds 10.60.60.52; 4 of 5 VMs on VM Network are on 10.60.208.x*.
+- **The explorer tree updates itself.** Inventory changes arrive by `WaitForUpdatesEx`, not
+  a timer — migrate a VM between two connected vCenters and it leaves one root and appears
+  under the other without a refresh. One watcher per environment, watching only the
+  properties the tree draws, with rebuilds coalesced so a burst costs one redraw.
+- **`ENDED` and `TOOK` in the Tasks view.** vCenter reports two timestamps and no duration;
+  a task still running counts up. The CLI's `vm tasks` shows the same.
+- **The Tasks view's columns are yours to choose**, remembered in settings.
+- **Settings has a section per view**, walked with `→` `←`.
+
 - **The version row names the release that is running** — `8.0.3   build 24674346
   (vCenter Server 8.0 U3e)` — on the vCenter's page and every host's. Nobody says "build 24674346"; they
   say U3e. Shown whenever the release feed names that build, including on a fully patched
@@ -51,6 +73,18 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   expands by default. Changes apply to the view behind the pane as you make them.
 
 ### Changed
+
+- **Every popup is built from one skeleton.** Title, body and footer share the same padding
+  and the same border; a pane sizes itself between a floor and a ceiling rather than filling
+  the terminal; the header and footer bars span the pane rather than stopping where their
+  text does; a pane that fixes its height keeps its shortcut bar on the bottom border. The
+  confirmation, the prompt and the settings pane each drew their own shape before this and
+  the differences were visible side by side.
+- **`→` `←` step through the parts of a pane**, wherever a pane has parts — the wizard's
+  phases and the settings sections. `>` `<` do the same, for a terminal that claims the
+  arrows.
+- **The migration wizard keeps the size it opened at**, so stepping between phases does not
+  move the content that did not change.
 
 - **`Ctrl+Y` is the only way to copy anything.** The identifier line advertised `y` and `Y`
   on every screen and nothing had bound them since the copy pane replaced them — on Advanced
