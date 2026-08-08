@@ -410,6 +410,31 @@ class XvMotionWizard(ModalScreen[None]):
         self.findings = []
         self._paint()
 
+    def _sync_from_fields(self) -> None:
+        """Read every field and apply what it shows to the plan.
+
+        Called whenever the fields are rebuilt. The alternative — telling the operator to
+        re-pick a value already on screen — is asking them to confirm something the tool
+        chose and then displayed as chosen.
+        """
+        self.plan.pool = self._row_for("cl", self._field_value("#xvm-pool"),
+                                       attr="resourcePool")
+        self.plan.folder = self._row_for("f", self._field_value("#xvm-folder"))
+        self.plan.host = self._row_for("h", self._field_value("#xvm-host"))
+        self.plan.datastore = self._row_for("ds", self._field_value("#xvm-datastore"))
+        for field in self.query(".xvm-net"):
+            source_network = self._net_fields.get((field.id or "")[len("xvm-net-"):])
+            chosen = next((r for r in inventory.rows_for(self.plan.session, "pg")
+                           if r.get("name") == field.value), None)
+            if source_network and chosen:
+                self.plan.networks[source_network] = chosen
+
+    def _field_value(self, selector: str) -> str:
+        try:
+            return self.query_one(selector, Choice).value
+        except Exception:  # noqa: BLE001 - a field that is not built yet has no value
+            return ""
+
     def _row_for(self, tag: str, name: str, attr: str | None = None):
         if self.plan.session is None or not name:
             return None
@@ -418,7 +443,13 @@ class XvMotionWizard(ModalScreen[None]):
         if row is None:
             return None
         obj = row.get("obj")
-        return getattr(obj, attr) if attr else obj
+        if attr:
+            # A row whose object cannot answer is a row this field cannot use — a fixture
+            # object, or an account that cannot see the pool behind a cluster. Returning
+            # None leaves the plan honestly incomplete; raising takes the whole screen down
+            # for one field.
+            return getattr(obj, attr, None)
+        return obj
 
     @work(thread=True, exclusive=True, group="xvm-connect")
     @guarded
@@ -470,6 +501,11 @@ class XvMotionWizard(ModalScreen[None]):
             container.mount(field, after=self.query_one("#xvm-datastore"))
             self._net_fields[_slug(source_network)] = source_network
 
+        self._sync_from_fields()
+        # What the fields *show* is what the plan uses. Filling them left every value
+        # displayed and none of them chosen — `Choice` only reports a value the operator
+        # picks — so phase 3 showed a cluster, a folder and a datastore while the
+        # pre-flight said all three were still needed. A form that disagrees with itself.
         self._say(f"connected to {env.name}")
         self._paint()
 

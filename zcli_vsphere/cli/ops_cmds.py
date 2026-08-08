@@ -902,6 +902,25 @@ def _dry_run(state, verb: str, rows: list[dict]) -> None:
                       (1, 0, 1, 2)))
 
 
+def task_duration(item: dict) -> str:
+    """`2m 12s` for one of `recent_tasks`' dicts, or nothing when it cannot be known.
+
+    vCenter reports the timestamps and no duration. A task still running is measured
+    against now, so the number counts up rather than sitting empty until it finishes.
+    """
+    from datetime import datetime
+
+    started = item.get("start")
+    if started is None:
+        return ""
+    end = item.get("end")
+    if end is None:
+        if str(item.get("state")) not in ("running", "queued"):
+            return ""
+        end = datetime.now(started.tzinfo) if started.tzinfo else datetime.now()
+    return theme.human_duration((end - started).total_seconds())
+
+
 def _print_activity(state, items: list[dict], *, kind: str) -> None:
     if state.as_json:
         render.print_json(items)
@@ -921,6 +940,10 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
             line.append(f" {when:%H:%M}  " if when else "  --:--  ", style="muted")
             line.append(f"{item['name']:<30.30}", style="ink")
             line.append(f"{item['target'] or '':<20.20}", style="muted")
+            # How long it took, computed from the two timestamps the collector already
+            # returns. The TUI grew this column at the same time; a duration that exists on
+            # one surface and not the other is the drift the parity rules exist to stop.
+            line.append(f"{task_duration(item):>8}  ", style="muted")
             if item["error"]:
                 line.append(item["error"][:40], style="crit")
             else:

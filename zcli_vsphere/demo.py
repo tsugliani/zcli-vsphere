@@ -927,17 +927,22 @@ ALARMS = [
 
 def _task(name, target, state, progress, minutes, user="CLOUD\\Administrator", error=""):
     started = _NOW - timedelta(minutes=minutes)
+    # A task that has not finished is measured against now, and this fixture's now is
+    # frozen — the same reason every other timestamp here is. Without it the duration of a
+    # running task grows by a day every day and no screenshot is ever the same twice.
+    live = state in ("running", "queued")
     return RunningTask(
         name=name, target=target, state=state, progress=progress, user=user,
         queued=started, started=started,
-        completed=None if state in ("running", "queued") else started + timedelta(seconds=40),
+        completed=None if live else started + timedelta(seconds=40),
         error=error,
+        now=_NOW if live else None,
     )
 
 
 TASKS = [
-    _task("cloneVM", "zbox-01", "running", 62, 0),
-    _task("importVApp", "zbox-13.6", "running", 8, 1),
+    _task("cloneVM", "zbox-01", "running", 62, 2),
+    _task("importVApp", "zbox-13.6", "running", 8, 14),
     _task("createSnapshot", "vcd", "queued", 0, 1),
     _task("powerOn", "zbox-02", "success", 100, 3),
     _task("relocateVM", "nsx", "error", 0, 9, error="insufficient disk space"),

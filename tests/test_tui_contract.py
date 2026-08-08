@@ -4707,24 +4707,33 @@ def test_the_settings_arrows_move_the_selection_not_the_scrollbar():
 
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
-    from zcli_vsphere.tui.settings import OPTIONS
+    from zcli_vsphere.tui.settings import tabs
 
-    async def check():
+    async def check(tab_steps: int):
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.press("f10")
             for _ in range(4):
                 await pilot.pause()
-            for _ in range(len(OPTIONS) - 1):
+            # The cursor walks the settings *in the current section* — the sections are
+            # tabs now, and a cursor that wandered out of the one on screen would be the
+            # same fault this test was written for, one level up.
+            for _ in range(tab_steps):
+                await pilot.press(">")
+                await pilot.pause()
+            count = len(app.screen._options())
+            for _ in range(count - 1):
                 await pilot.press("down")
             await pilot.pause()
             body = app.screen.query_one("#settings-body")
-            return app.screen.cursor, app.screen._line_of[app.screen.cursor], \
-                body.scroll_offset.y, body.size.height
+            return (app.screen.cursor, count, app.screen._line_of[app.screen.cursor],
+                    body.scroll_offset.y, body.size.height)
 
-    cursor, line, top, height = asyncio.run(check())
-    assert cursor == len(OPTIONS) - 1, "the arrows never reached the last setting"
-    assert top <= line < top + height, "the selected setting scrolled out of view"
+    # The longest section, which is the one that scrolls.
+    for steps in range(len(tabs())):
+        cursor, count, line, top, height = asyncio.run(check(steps))
+        assert cursor == count - 1, "the arrows never reached the last setting"
+        assert top <= line < top + height, "the selected setting scrolled out of view"
 
 
 def test_every_expandable_type_can_be_toggled_and_nothing_else_is_offered():
@@ -4777,7 +4786,7 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
 
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
-    from zcli_vsphere.tui.settings import OPTIONS, SettingsScreen
+    from zcli_vsphere.tui.settings import OPTIONS, SettingsScreen, tab_of
 
     async def check():
         app = ZcliApp(DemoSession())
@@ -4804,8 +4813,14 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
             await pilot.press("f10")
             for _ in range(4):
                 await pilot.pause()
-            # Walk to the Clusters toggle and untick it with space.
-            target = next(i for i, o in enumerate(OPTIONS) if o.member == "cl")
+            # Walk to the Clusters toggle and untick it with space. Its section is a tab
+            # now, so the walk is to the tab first and then down within it — the same two
+            # moves an operator makes.
+            wanted = next(o for o in OPTIONS if o.member == "cl")
+            while app.screen.tab != tab_of(wanted):
+                await pilot.press(">")
+                await pilot.pause()
+            target = app.screen._options().index(wanted)
             for _ in range(target):
                 await pilot.press("down")
             await pilot.press("space")
@@ -5736,3 +5751,95 @@ def test_no_screen_or_widget_shadows_a_textual_internal():
     assert not clashes, (
         "these shadow a Textual method or property, which fails at render time rather "
         f"than at import: {sorted(clashes)}")
+
+
+def test_the_tasks_view_draws_the_columns_the_settings_choose():
+    """Asked for: choose which fields the Tasks view shows, and remember it.
+
+    The columns are descriptors rather than a header tuple beside a row builder, because
+    two lists that have to agree by position is how a column ends up under the wrong
+    heading.
+    """
+    import asyncio
+
+    from textual.widgets import DataTable
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def headers(chosen):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(140, 40)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            if chosen is not None:
+                app.settings = app.settings.model_copy(update={"task_columns": chosen})
+            await pilot.press("5")
+            for _ in range(20):
+                await pilot.pause()
+            table = app.screen.query_one("#tasks", DataTable)
+            return [str(column.label) for column in table.columns.values()]
+
+    # The default carries the two that were asked for.
+    default = asyncio.run(headers(None))
+    assert "ENDED" in default and "TOOK" in default, default
+    assert default.index("STARTED") < default.index("ENDED"), "ENDED before STARTED"
+
+    # And the setting narrows it.
+    narrow = asyncio.run(headers(["task", "state", "took"]))
+    assert narrow == ["", "TASK", "STATE", "TOOK"], narrow
+
+    # Order comes from the view, never from the stored list: a config written by hand
+    # must not be able to put ENDED before STARTED.
+    reversed_config = asyncio.run(headers(["took", "started", "task"]))
+    assert reversed_config == ["", "TASK", "STARTED", "TOOK"], reversed_config
+
+    # Never nothing. An empty table is indistinguishable from a broken one, and a config
+    # with every column off is one somebody arrives at by accident.
+    empty = asyncio.run(headers([]))
+    assert len(empty) > 1, empty
+
+
+def test_the_settings_pane_has_a_tab_per_section():
+    """Asked for: tabs at the top, because this list grows with every view that gains a
+    setting and a pane you scroll past three groups to reach the fourth hides itself."""
+    import asyncio
+
+    from textual.widgets import Static
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.settings import OPTIONS, tab_of, tabs
+
+    # Derived from the settings themselves, so adding one cannot leave it in no tab.
+    assert tabs() == ["APPEARANCE", "EXPLORER", "DATA", "TASKS"], tabs()
+    assert all(tab_of(option) in tabs() for option in OPTIONS)
+    # `TASKS · columns` is a heading inside the TASKS tab, not a tab of its own.
+    assert tab_of(next(o for o in OPTIONS if o.attr == "task_columns")) == "TASKS"
+
+    async def walk():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            await pilot.press("f10")
+            for _ in range(8):
+                await pilot.pause()
+            screen = app.screen
+            seen = [screen.tab]
+            shown = [screen.query_one("#settings-text", Static).render().plain]
+            for _ in range(len(tabs()) - 1):
+                await pilot.press(">")
+                for _ in range(4):
+                    await pilot.pause()
+                seen.append(screen.tab)
+                shown.append(screen.query_one("#settings-text", Static).render().plain)
+            return seen, shown
+
+    seen, shown = asyncio.run(walk())
+
+    assert seen == tabs(), f"`>` did not walk the sections: {seen}"
+    # Each tab shows its own settings and nobody else's.
+    assert "Nerd Font icons" in shown[0]
+    assert "Nerd Font icons" not in shown[-1], "the TASKS tab is showing APPEARANCE"
+    assert "Ended" in shown[-1] and "Took" in shown[-1], shown[-1]

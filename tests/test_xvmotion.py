@@ -643,3 +643,78 @@ def test_enter_migrates_only_on_the_last_phase():
     for phase in range(len(PHASES) - 1):
         assert allowed[phase] is False, (
             f"Enter would start a migration from phase {phase + 1}")
+
+
+def test_choosing_a_destination_applies_the_values_it_displays():
+    """Reported: the placement fields showed a cluster, a folder and a datastore, and the
+    pre-flight said all three were still needed.
+
+    `Choice` reports a value the operator *picks*; filling a field leaves its first option
+    displayed and nothing chosen. So the form disagreed with itself — and the fix is not to
+    make the operator re-pick what is already on screen, it is for the plan to mean what
+    the screen says.
+    """
+    import asyncio
+
+    from zcli_vsphere import config, inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.widgets import Choice
+    from zcli_vsphere.tui.xvmotion import XvMotionWizard
+
+    # A destination whose rows carry managed objects. The demo fixture's do not — every
+    # `obj` is absent — so the fields would display values that resolve to nothing, which
+    # is a different bug from the one under test.
+    class _Destination:
+        rows = {
+            "cl": [{"name": "Cluster", "moref": "domain-c1",
+                    "obj": N(resourcePool=N(_moId="resgroup-1"))}],
+            "f": [{"name": "vm", "path": "/Datacenter/vm", "moref": "group-v1",
+                   "obj": N(_moId="group-v1")}],
+            "ds": [{"name": "NFS-01", "moref": "datastore-1", "obj": N(_moId="datastore-1")}],
+            "h": [],
+            "pg": [{"name": "VM Network", "moref": "dvportgroup-1",
+                    "obj": N(_moId="dvportgroup-1"), "vm": []}],
+        }
+
+        def cached(self, tag, builder=None):
+            return self.rows.get(tag, [])
+
+        def path(self, _ref):
+            return ""
+
+    session = _Destination()
+
+    async def connect_and_read():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 44)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            row = {**rows_for(app.session, "vm")[0], "obj": None}
+            screen = XvMotionWizard(app.session, row)
+            app.push_screen(screen)
+            for _ in range(10):
+                await pilot.pause()
+            screen.plan.source.blockers.clear()
+            screen.plan.source.nics = [_nic(network="VM Network")]
+
+            # The destination arriving is what fills the fields.
+            env = config.Environment(name="cloud", host="vcsa.invalid", user="u",
+                                     password="x", insecure=True)
+            screen._destination_ready(env, session)
+            for _ in range(8):
+                await pilot.pause()
+
+            shown = {name: screen.query_one(f"#xvm-{name}", Choice).value
+                     for name in ("pool", "folder", "datastore")}
+            return shown, screen.plan, inventory.rows_for(session, "cl")
+
+    shown, plan, clusters = asyncio.run(connect_and_read())
+
+    assert shown["pool"] and shown["folder"] and shown["datastore"], (
+        f"the fields display nothing to apply: {shown}")
+    ok, missing = plan.ready
+    assert ok, f"the plan does not match what the fields show — still wants {missing}"
+    # And it applied *those* values, not merely something.
+    assert shown["pool"] == clusters[0]["name"]

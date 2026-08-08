@@ -132,3 +132,67 @@ def test_anything_that_is_not_a_vsphere_fault_is_left_alone():
 
     assert fault_text(ValueError("something else entirely")) == "something else entirely"
     assert fault_text(TimeoutError()) == ""
+
+
+def test_a_task_reports_how_long_it_took():
+    """Asked for: an ENDED column and the duration between the two, computed.
+
+    vCenter reports the timestamps and no duration, and subtracting them in your head is
+    not reading a table.
+    """
+    from datetime import datetime, timedelta
+
+    from zcli_vsphere.metrics import RunningTask
+    from zcli_vsphere.theme import human_duration
+
+    began = datetime(2026, 8, 8, 11, 0, 0)
+
+    done = RunningTask("clone", "vm", "success", 100, "u",
+                       started=began, completed=began + timedelta(seconds=134))
+    assert human_duration(done.seconds) == "2m 14s"
+
+    # A task still running counts up, against the clock it was given — the fixture freezes
+    # that clock, so a screenshot taken twice is the same screenshot.
+    running = RunningTask("clone", "vm", "running", 40, "u",
+                          started=began, now=began + timedelta(seconds=75))
+    assert human_duration(running.seconds) == "1m 15s"
+
+    # Nothing to measure: never started, or finished without a start time.
+    assert RunningTask("x", "y", "queued", 0, "u").seconds is None
+    assert human_duration(None) == ""
+
+
+def test_a_duration_never_shows_three_units():
+    """`1h 02m 33s` is a number nobody parses in a table column, and the third unit is
+    always the one that does not matter. Under a minute keeps its seconds, because four
+    seconds and forty are different events."""
+    from zcli_vsphere.theme import human_duration
+
+    assert human_duration(4) == "4s"
+    assert human_duration(59) == "59s"
+    assert human_duration(72) == "1m 12s"
+    assert human_duration(3600) == "1h 00m"
+    assert human_duration(200000) == "2d 07h"
+    for seconds in (0, 5, 61, 3599, 3601, 86399, 86401, 999999):
+        assert human_duration(seconds).count(" ") <= 1, human_duration(seconds)
+
+
+def test_the_cli_shows_the_same_duration_as_the_tui():
+    """A column that exists on one surface and not the other is the drift the parity rules
+    exist to stop — and this one is computed, so it could have been computed differently."""
+    from datetime import datetime, timedelta
+
+    from zcli_vsphere.cli.ops_cmds import task_duration
+    from zcli_vsphere.metrics import RunningTask
+    from zcli_vsphere.theme import human_duration
+
+    began = datetime(2026, 8, 8, 11, 0, 0)
+    ended = began + timedelta(seconds=134)
+
+    from_cli = task_duration({"start": began, "end": ended, "state": "success"})
+    from_tui = human_duration(
+        RunningTask("c", "v", "success", 100, "u", started=began, completed=ended).seconds)
+
+    assert from_cli == from_tui == "2m 14s"
+    assert task_duration({"start": None, "end": None, "state": "success"}) == ""
+    assert task_duration({"start": began, "end": None, "state": "success"}) == ""
