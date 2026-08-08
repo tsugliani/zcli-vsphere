@@ -30,6 +30,7 @@
 }
 
 .pane-title {
+    width: 100%;
     height: 1;
     background: #1E242E;
     color: #CED6E0;
@@ -654,6 +655,31 @@ ConsoleScreen {
     height: 1;
     background: #1E242E;
     padding: 0 2;
+}
+
+/* ── cross-vCenter vMotion wizard ─────────────────────────────────────────── */
+/* The phase bar is part of the header, so it gets the header's background and lines up
+   with the title — and a blank line under it, because a title stacked straight onto a row
+   of phase names reads as one crowded block rather than as two things. */
+#xvm-phases {
+    width: 100%;
+    height: 1;
+    background: #1E242E;
+    padding: 0 2;
+    /* A line above, separating it from the title. Stacked straight onto it, a title and a
+       row of phase names read as one crowded block rather than as two things. Below it the
+       body's own padding does the job. */
+    margin-top: 1;
+}
+
+/* The result line sits between the content and the footer, and was touching the footer —
+   a sentence about what is still missing, run straight into the shortcut bar. */
+#xvm-result {
+    height: auto;
+    padding: 0 2;
+    /* Both edges. A margin above only moved the crowding down: the sentence stopped
+       touching the content and started touching the shortcut bar instead. */
+    margin: 1 0;
 }
 
 /* ── log viewer (F12) ─────────────────────────────────────────────────────── */

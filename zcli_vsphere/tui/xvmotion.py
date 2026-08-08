@@ -31,7 +31,7 @@ from .. import config, inventory, theme, xvmotion
 from ..objects import folder_root
 from .panes import progress_bar
 from .resilient import guarded
-from .widgets import Choice, pane_hints, pane_title
+from .widgets import Choice, PaneBar, pane_hints, pane_title
 
 PHASES = ("SOURCE", "DESTINATION", "PLACEMENT", "NETWORKS", "PRE-FLIGHT")
 
@@ -62,7 +62,7 @@ def source_lines(source: xvmotion.Source) -> Text:
     out = Text()
     glyph, style = theme.power_glyph(source.power_state)
 
-    out.append("\n IDENTITY\n", style=f"bold {theme.CYAN}")
+    out.append(" IDENTITY\n", style=f"bold {theme.CYAN}")
     for label, value, colour in (
         ("name", source.name, theme.INK),
         ("state", f"{glyph} {source.power_state}", theme.hexed(style)),
@@ -129,10 +129,10 @@ def disclosure(src_env: str, dst_env, connected: bool) -> Text:
     """
     out = Text()
     if dst_env is None:
-        out.append("\n   choose an environment to migrate into\n", style=theme.MUTED)
+        out.append("   choose an environment to migrate into\n", style=theme.MUTED)
         return out
 
-    out.append("\n ROUTE\n", style=f"bold {theme.CYAN}")
+    out.append(" ROUTE\n", style=f"bold {theme.CYAN}")
     out.append(f"   {'from':<12}", style=theme.MUTED)
     out.append(f"{src_env}\n", style=theme.INK)
     out.append(f"   {'to':<12}", style=theme.MUTED)
@@ -154,7 +154,7 @@ def disclosure(src_env: str, dst_env, connected: bool) -> Text:
 
 def placement_summary(plan: xvmotion.Plan) -> Text:
     out = Text()
-    out.append("\n   every object below is resolved on the destination, not the source\n",
+    out.append("   every object below is resolved on the destination, not the source\n",
                style=theme.MUTED)
     return out
 
@@ -163,14 +163,14 @@ def network_lines(plan: xvmotion.Plan) -> Text:
     """Phase 4's insight block: what is known about each chosen pairing."""
     out = Text()
     if not plan.source.nics:
-        out.append("\n   this VM has no network adapters\n", style=theme.MUTED)
+        out.append("   this VM has no network adapters\n", style=theme.MUTED)
         return out
 
     warnings = {}
     for label, text in xvmotion.network_warnings(plan):
         warnings.setdefault(label, []).append(text)
 
-    out.append("\n WHAT YOU ARE CHOOSING\n", style=f"bold {theme.CYAN}")
+    out.append(" WHAT YOU ARE CHOOSING\n", style=f"bold {theme.CYAN}")
     for nic in plan.source.nics:
         chosen = plan.networks.get(nic.network)
         out.append(f"   {nic.label}  ", style=theme.MUTED)
@@ -195,7 +195,7 @@ def findings_lines(findings, ran: bool) -> Text:
     """Phase 5: vCenter's verdict on the whole plan."""
     out = Text()
     if not ran:
-        out.append("\n   press r to ask the vCenter whether this will work\n",
+        out.append("   press r to ask the vCenter whether this will work\n",
                    style=theme.MUTED)
         out.append("   nothing is copied — it validates the plan and answers\n",
                    style=theme.MUTED)
@@ -287,7 +287,7 @@ class XvMotionWizard(ModalScreen[None]):
             # The footer changes with the phase: `enter` chooses a value on the phases
             # that have fields and commits the migration on the one that does not, and a
             # footer that said both at once would be wrong on every phase.
-            yield Static(id="xvm-hints", classes="pane-hints")
+            yield PaneBar(id="xvm-hints", classes="pane-hints")
 
     def on_mount(self) -> None:
         self.plan.source = xvmotion.describe(self.session, self.row)

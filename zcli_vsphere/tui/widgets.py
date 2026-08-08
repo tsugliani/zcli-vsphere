@@ -79,6 +79,38 @@ class IdLine(Static):
         return line
 
 
+class PaneBar(Static):
+    """A full-width bar: the title at the top of a pane, or the hints at the bottom.
+
+    A plain `Static` renders exactly the text it is given, so the coloured background of a
+    header stopped where the header's words did — a stub of colour at the top left of an
+    otherwise plain box, and the same at the bottom. A bar that ends mid-pane reads as a
+    rendering fault, which is what it was.
+
+    Padded here rather than by the callers, because the callers do not know how wide the
+    pane will be: it sizes itself to its content and the terminal it is drawn in.
+    """
+
+    def __init__(self, content=None, **kw):
+        super().__init__(content if content is not None else Text(""), **kw)
+        self._content = content if content is not None else Text("")
+
+    def update(self, content) -> None:  # noqa: D102 - Static's own contract
+        self._content = content
+        super().update(content)
+        self.refresh()
+
+    def render(self) -> Text:
+        text = self._content if isinstance(self._content, Text) else Text(str(self._content))
+        # The width the text is drawn into, less this widget's own padding.
+        room = max(0, self.size.width - self.styles.padding.left - self.styles.padding.right)
+        if text.cell_len >= room:
+            return text
+        padded = text.copy()
+        padded.append(" " * (room - text.cell_len))
+        return padded
+
+
 class KeyHints(Static):
     """``key label  key label`` — amber keys, muted labels, one line."""
 

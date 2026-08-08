@@ -21,7 +21,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from .. import config, log, theme
-from .widgets import pane_hints, type_marker
+from .widgets import PaneBar, pane_hints, type_marker
 
 
 @dataclass(frozen=True)
@@ -202,7 +202,7 @@ class SettingsScreen(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="settings", classes="pane-modal"):
-            yield Static(Text(" Settings", style=f"bold {theme.INK}"), id="settings-title", classes="pane-title")
+            yield PaneBar(Text(" Settings", style=f"bold {theme.INK}"), id="settings-title", classes="pane-title")
             # One tab per view. Headings were enough while there were nine settings; the
             # list grows with every view that gains one, and a pane you scroll past three
             # groups to reach the fourth is a pane that hides its own contents.

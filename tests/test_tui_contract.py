@@ -6020,3 +6020,83 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
                 f"{name}'s {part} padding {got[part]} differs from help's {reference[part]}")
         assert got["body"][0] >= 1 and got["body"][3] >= 2, (
             f"{name}'s body has no breathing room: {got['body']}")
+
+
+def test_a_pane_header_and_footer_fill_the_pane():
+    """Reported: the title and footer backgrounds only appeared behind their text.
+
+    A plain `Static` renders exactly the text it is given, so the coloured bar stopped
+    where its words did — a stub of colour at the top left of an otherwise plain box, and
+    the same at the bottom. Padded by the widget, because a caller does not know how wide
+    the pane will be: it sizes itself to its content and the terminal it is drawn in.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.settings import SettingsScreen
+    from zcli_vsphere.tui.widgets import PaneBar
+
+    async def measure():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(140, 34)) as pilot:
+            for _ in range(14):
+                await pilot.pause()
+            screen = SettingsScreen()
+            app.push_screen(screen)
+            for _ in range(10):
+                await pilot.pause()
+            out = []
+            for bar in screen.query(PaneBar):
+                drawn = sum(len(segment.text) for segment in bar.render_line(0))
+                room = bar.size.width - bar.styles.padding.left - bar.styles.padding.right
+                out.append((str(bar.id), drawn, room))
+            return out
+
+    bars = asyncio.run(measure())
+
+    assert bars, "the pane has no PaneBar — its header is a plain Static again"
+    for name, drawn, room in bars:
+        assert drawn == room, (
+            f"{name} paints {drawn} of {room} cells — the bar stops where its text does")
+
+
+def test_the_wizard_breathes_between_its_header_and_its_footer():
+    """Reported: the title and the phase row were stacked together, and the result line ran
+    straight into the shortcut bar.
+
+    Measured as gaps in the composed screen rather than as CSS: a margin on the wrong side
+    moves the crowding rather than removing it, which is what the first attempt did.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.xvmotion import XvMotionWizard
+
+    async def regions():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 34)) as pilot:
+            for _ in range(14):
+                await pilot.pause()
+            row = {**rows_for(app.session, "vm")[0], "obj": None}
+            screen = XvMotionWizard(app.session, row)
+            app.push_screen(screen)
+            for _ in range(10):
+                await pilot.pause()
+            screen._say("still needed: a destination environment")
+            for _ in range(6):
+                await pilot.pause()
+            return {name: screen.query_one(f"#xvm-{name}").region
+                    for name in ("title", "phases", "result", "hints")}
+
+    at = asyncio.run(regions())
+
+    title_gap = at["phases"].y - (at["title"].y + at["title"].height)
+    assert title_gap >= 1, (
+        "the title and the phase row are stacked together — they read as one block")
+
+    footer_gap = at["hints"].y - (at["result"].y + at["result"].height)
+    assert footer_gap >= 1, (
+        "the result line runs into the shortcut bar")

@@ -40,6 +40,7 @@ from .resilient import guarded
 from .widgets import (
     HeaderBar,
     KeyHints,
+    PaneBar,
     checkbox,
     chips,
     key_hint,
@@ -318,7 +319,7 @@ class PromptScreen(ModalScreen[str]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="form", classes="pane-modal"):
-            yield Static(pane_title(self.question), id="form-title", classes="pane-title")
+            yield PaneBar(pane_title(self.question), id="form-title", classes="pane-title")
             with Vertical(id="form-body", classes="pane-body"):
                 yield Input(value=self.initial, id="prompt-input", classes="finput")
             yield Static(pane_hints(("enter", "confirm"), ("esc", "cancel")),
@@ -361,7 +362,7 @@ class ConfirmActionScreen(ModalScreen[bool]):
         # operator sees most, so it was the most visible exception to the rule. The warning
         # now lives in the title bar's colour rather than in a different outline.
         with Vertical(id="confirm", classes="pane-modal"):
-            yield Static(pane_title(self.what), id="confirm-title", classes="pane-title")
+            yield PaneBar(pane_title(self.what), id="confirm-title", classes="pane-title")
             with VerticalScroll(id="confirm-body", classes="pane-body"):
                 yield Static(self._body())
             yield Static(pane_hints(("y", "yes"), ("n / esc", "no")),
@@ -548,7 +549,7 @@ class ChildPicker(ModalScreen[dict | None]):
             # arrow keys for its own scrolling and the letters the filter needs.
             body.can_focus = False
             yield body
-            yield Static(id="picker-hint", classes="pane-hints")
+            yield PaneBar(id="picker-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()

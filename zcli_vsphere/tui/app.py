@@ -34,7 +34,7 @@ from ..objects import (
     is_root_pool,
 )
 from .resilient import guarded
-from .widgets import VIEW_BAR, HeaderBar, IdLine, KeyHints, ViewBar, key_hint, type_marker
+from .widgets import VIEW_BAR, HeaderBar, IdLine, KeyHints, PaneBar, ViewBar, key_hint, type_marker
 
 STYLE = Path(__file__).with_name("style.tcss")
 
@@ -942,7 +942,7 @@ class PaletteScreen(ModalScreen[dict]):
             # moving the cursor. The Input must keep focus for the whole life of this pane.
             results.can_focus = False
             yield results
-            yield Static(id="palette-preview", classes="pane-hints")
+            yield PaneBar(id="palette-preview", classes="pane-hints")
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()

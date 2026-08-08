@@ -22,7 +22,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from .. import config, log, theme
-from .widgets import pane_hints
+from .widgets import PaneBar, pane_hints
 
 # loguru's own scheme, in this app's palette: debug recedes, info is ordinary text,
 # success and warning and error escalate. Kept as a table rather than an if-chain so a
@@ -85,7 +85,7 @@ class LogScreen(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="logs", classes="pane-modal"):
-            yield Static(id="logs-title", classes="pane-title")
+            yield PaneBar(id="logs-title", classes="pane-title")
             with VerticalScroll(id="logs-body", classes="pane-body"):
                 yield Static(id="logs-text")
             yield Static(
