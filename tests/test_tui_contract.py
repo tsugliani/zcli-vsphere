@@ -5692,3 +5692,47 @@ def test_the_services_pane_reports_a_refusal_as_one_line():
     assert "vim.fault" not in shown and "dynamicType" not in shown
     assert "\n" not in shown.strip(), "a one-line result bar got more than one line"
     assert "Host.Config.Settings" in shown, "the missing privilege is the actionable part"
+
+
+def test_no_screen_or_widget_shadows_a_textual_internal():
+    """The migration wizard defined `_render()` to draw its current phase.
+
+    `Widget._render` is Textual's own — the internal that turns a widget into its visual.
+    Overriding it returned None, and the whole screen failed to draw with
+    `'NoneType' object has no attribute 'render_strips'`, which names nothing in this
+    codebase and points at no line of it. It took a bisect down to the screen itself to
+    find, and the name had looked like the obvious one to pick.
+
+    The app already carries the same lesson about `action_back`. This is the general form:
+    anything defined here that a Textual base class already defines, and that we are not
+    deliberately extending, is a collision waiting for its own hour of debugging.
+    """
+
+    from textual.screen import Screen
+    from textual.widget import Widget
+
+    # Framework *internals* only: single-underscore names on Widget or Screen. The public
+    # surface — `compose`, `render`, `on_*`, `action_*`, `__init__` — is meant to be
+    # overridden and this app does so everywhere, correctly. What cannot be overridden is
+    # the machinery those are called by, and that is exactly what a plausible-looking
+    # private helper collides with.
+    framework = {name for base in (Widget, Screen)
+                 for name, value in vars(base).items()
+                 if name.startswith("_") and not name.startswith("__")
+                 and (callable(value) or isinstance(value, property))}
+    assert "_render" in framework, "the method that started this is no longer internal"
+
+    clashes = []
+    for module in _tui_modules():
+        for name, obj in vars(module).items():
+            if not (isinstance(obj, type) and issubclass(obj, Widget)):
+                continue
+            if obj.__module__ != module.__name__:
+                continue  # imported, not defined here
+            for attribute in vars(obj):
+                if attribute in framework:
+                    clashes.append(f"{module.__name__}.{name}.{attribute}")
+
+    assert not clashes, (
+        "these shadow a Textual method or property, which fails at render time rather "
+        f"than at import: {sorted(clashes)}")

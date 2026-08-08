@@ -276,3 +276,76 @@ def test_an_unreadable_address_says_so_rather_than_nothing():
     notes = [text for _label, text in xvmotion.network_warnings(plan)]
 
     assert any("not reporting an address" in t for t in notes), notes
+
+
+def test_the_wizard_walks_its_phases_and_shows_each_one_its_fields():
+    """It never did, and nothing said so.
+
+    Two faults, both invisible until a human opened it. The phase keys were `→` and `←`,
+    which a `VerticalScroll` binds for scrolling — so the wizard's own body swallowed them
+    and the phase never changed. And the screen's phase renderer was called `_render`,
+    which is Textual's internal for turning a widget into its visual; overriding it made
+    the whole screen fail to draw with `'NoneType' object has no attribute render_strips`.
+
+    Driven here the way an operator drives it: open, walk forward through every phase,
+    walk back.
+    """
+    import asyncio
+
+    from textual.widgets import Static
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.widgets import Choice
+    from zcli_vsphere.tui.xvmotion import PHASES, XvMotionWizard
+
+    async def walk():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 44)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            # The fixture's VM rows carry no managed object, which `describe` correctly
+            # calls a blocker — and a blocked VM cannot leave phase 1, which is right and
+            # would make this test measure the guard instead of the walk.
+            row = {**rows_for(app.session, "vm")[0], "obj": None}
+            screen = XvMotionWizard(app.session, row)
+            screen.plan.source.blockers.clear()
+            app.push_screen(screen)
+            for _ in range(10):
+                await pilot.pause()
+            screen.plan.source.blockers.clear()
+
+            seen = []
+            for _ in range(len(PHASES)):
+                content = screen.query_one("#xvm-content", Static).render()
+                seen.append((screen.phase,
+                             [f.id for f in screen.query(Choice) if f.display],
+                             (content.plain if hasattr(content, "plain") else "").strip()))
+                await pilot.press(">")
+                for _ in range(4):
+                    await pilot.pause()
+            end = screen.phase
+            for _ in range(len(PHASES)):
+                await pilot.press("<")
+                for _ in range(3):
+                    await pilot.pause()
+            return seen, end, screen.phase
+
+    seen, end, back = asyncio.run(walk())
+
+    assert [phase for phase, _fields, _text in seen] == list(range(len(PHASES))), (
+        f"`>` did not advance the wizard: {[p for p, _f, _t in seen]}")
+    assert end == len(PHASES) - 1, "it walked past the last phase"
+    assert back == 0, "`<` did not walk back to the first phase"
+
+    # Each phase shows its own fields and nobody else's.
+    fields = {phase: names for phase, names, _text in seen}
+    assert fields[0] == [], "phase 1 is a description, not a form"
+    assert fields[1] == ["xvm-env"], fields[1]
+    assert set(fields[2]) == {"xvm-pool", "xvm-folder", "xvm-host", "xvm-datastore"}, fields[2]
+
+    # And each says something rather than rendering blank.
+    assert "IDENTITY" in seen[0][2]
+    assert "environment" in seen[1][2]
+    assert "press r" in seen[4][2]

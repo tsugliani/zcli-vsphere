@@ -185,3 +185,50 @@ reverted. Still open, and none of it discovered by guessing:
   naming every option.
 - Nothing cleans up after a migration that fails midway; the workbook's original open
   question about half-moved state is still open, because nothing has failed midway yet.
+
+
+### Day 2 — the wizard had never been opened
+
+Reported after trying it in the TUI: `X` on `xvtest-01` →
+
+    AttributeError: 'NoneType' object has no attribute 'render_strips'
+
+Two faults, both invisible to everything written so far, because everything written so far
+tested the wizard's *renderers* and its *model* and never opened the screen.
+
+**1. `_render` is Textual's.** The phase renderer was called `_render()`. So is
+`Widget._render` — the internal that turns a widget into its visual, called by
+`_render_content`. Overriding it returned `None`, and `Visual.to_strips` then failed on the
+screen itself. The message names nothing in this codebase and points at no line of it;
+finding it took bisecting the compose (which passed), then `on_mount` (which passed), then
+the screen object itself — where the traceback frame finally read `widget =
+XvMotionWizard()`, `visual = None`.
+
+Renamed to `_paint`. And the general form is now a test: nothing in `zcli_vsphere.tui` may
+define a name that `Widget` or `Screen` defines privately. The public surface — `compose`,
+`render`, `on_*`, `action_*` — is meant to be overridden and this app does so everywhere;
+the machinery underneath is not, and a plausible-looking private helper is exactly what
+collides with it. `docs/shortcuts.md` already carried the same lesson about `action_back`.
+
+**2. The phase keys never arrived.** `→` and `←` were bound to walk the phases. A
+`VerticalScroll` binds both for scrolling, so the wizard's own body swallowed them and the
+phase never changed — and `←` is *back* on every other screen in this app, so the choice was
+wrong twice over. `>` and `<` now, claimed by nothing: not the scroller, not an Input, not
+the keymap.
+
+Then driven properly, against `timetest` and `cloud`, for the first time:
+
+    phase 1 SOURCE       'IDENTITY'                       fields=[]
+    phase 2 DESTINATION  'choose an environment …'        fields=[xvm-env]
+    phase 3 PLACEMENT    'every object below is resolved…' fields=[pool, folder, host, datastore]
+    phase 4 NETWORKS                                      per-network: xvm-net-VM-Network
+    phase 5 PRE-FLIGHT   'press r to ask the vCenter …'
+    destination connected: cloud — 1 cluster, 8 folders, 1 datastore
+
+The walk is a test now, run without a vCenter, and it fails if either fault returns.
+
+**What this says about the earlier claim.** The commit that added the wizard said it was
+built and tested. It was — its renderers were, its model was, its CLI twin was, and the
+migrations it describes really happened. The screen itself had never been opened, and one
+line in the workbook said exactly that under "still open". That line was right and should
+have been read as a defect rather than as a plan.

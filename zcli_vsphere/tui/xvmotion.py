@@ -221,8 +221,12 @@ class XvMotionWizard(ModalScreen[None]):
 
     BINDINGS = [
         Binding("escape,q", "close", "close", show=False),
-        Binding("right", "forward", "next phase", show=False),
-        Binding("left", "back", "previous phase", show=False),
+        # Not the arrows. `←` is back on every other screen in this app, and a
+        # `VerticalScroll` binds both for scrolling — so the wizard's own body swallowed
+        # them and the phase never changed, silently. `>` and `<` are claimed by nothing:
+        # not by the scroller, not by an Input, and not by the keymap.
+        Binding("greater_than_sign", "forward", "next phase", show=False),
+        Binding("less_than_sign", "back", "previous phase", show=False),
         Binding("r", "preflight", "run the pre-flight", show=False),
         Binding("m", "migrate", "migrate", show=False),
     ]
@@ -257,7 +261,7 @@ class XvMotionWizard(ModalScreen[None]):
                 yield Choice("datastore", [""], id="xvm-datastore")
                 yield Static(id="xvm-nets")
             yield Static(id="xvm-result")
-            yield Static(pane_hints(("→←", "phase"), ("enter", "choose"),
+            yield Static(pane_hints(("< >", "phase"), ("enter", "choose"),
                                     ("r", "pre-flight"), ("m", "migrate"), ("esc", "close")),
                          id="xvm-hints", classes="pane-hints")
 
@@ -267,7 +271,7 @@ class XvMotionWizard(ModalScreen[None]):
                 if name != getattr(getattr(self.session, "env", None), "name", None)]
         field = self.query_one("#xvm-env", Choice)
         field.options = envs or [""]
-        self._render()
+        self._paint()
 
     # ── phases ───────────────────────────────────────────────────────────────
 
@@ -276,7 +280,15 @@ class XvMotionWizard(ModalScreen[None]):
                 2: ["#xvm-pool", "#xvm-folder", "#xvm-host", "#xvm-datastore"],
                 }.get(phase, [])
 
-    def _render(self) -> None:
+    def _paint(self) -> None:
+        """Draw the current phase.
+
+        Not `_render`. That is Textual's own — the internal that turns a widget into its
+        visual — and a screen that defines one returns None from it, so the whole screen
+        fails to draw with `'NoneType' object has no attribute 'render_strips'`. The name
+        looked like the obvious one and belongs to the framework; `docs/shortcuts.md`
+        records the same lesson about `action_back`.
+        """
         self.query_one("#xvm-phases", Static).update(phase_bar(self.phase))
         for selector in ("#xvm-env", "#xvm-pool", "#xvm-folder", "#xvm-host",
                          "#xvm-datastore", "#xvm-nets"):
@@ -309,12 +321,12 @@ class XvMotionWizard(ModalScreen[None]):
             return
         if self.phase < len(PHASES) - 1:
             self.phase += 1
-            self._render()
+            self._paint()
 
     def action_back(self) -> None:
         if self.phase > 0:
             self.phase -= 1
-            self._render()
+            self._paint()
 
     def action_close(self) -> None:
         self.dismiss(None)
@@ -344,7 +356,7 @@ class XvMotionWizard(ModalScreen[None]):
         # worse than no verdict.
         self.checked = False
         self.findings = []
-        self._render()
+        self._paint()
 
     def _row_for(self, tag: str, name: str, attr: str | None = None):
         if self.plan.session is None or not name:
@@ -402,7 +414,7 @@ class XvMotionWizard(ModalScreen[None]):
             self._net_fields[_slug(source_network)] = source_network
 
         self._say(f"connected to {env.name}")
-        self._render()
+        self._paint()
 
     # ── the two actions ──────────────────────────────────────────────────────
 
@@ -426,7 +438,7 @@ class XvMotionWizard(ModalScreen[None]):
         self.checked = True
         errors = sum(1 for f in findings if f.severity == "error")
         self._say(f"{errors} error(s), {len(findings) - errors} warning(s)", warn=bool(errors))
-        self._render()
+        self._paint()
 
     def action_migrate(self) -> None:
         """Start the move — behind a confirmation, and never before a clean pre-flight."""
