@@ -6593,3 +6593,27 @@ def test_enter_on_a_managed_object_focuses_it_once_the_read_lands():
     assert all(p.startswith("parent.") for p in after["paths"]), (
         f"Enter expanded the managed object instead of focusing it: {after['paths'][:4]}")
     assert set(after["depth"].values()) == {0}
+
+
+def test_the_inspector_opens_on_the_vcenter_at_the_top_of_the_tree():
+    """Reported: it would not open on the top node. The vCenter's row carries no managed
+    object because vSphere has none for it — the pane resolves to the `ServiceInstance`,
+    whose `content` is the entry point to every manager in the system."""
+    from types import SimpleNamespace as N
+
+    from pyVmomi import vim
+
+    si = vim.ServiceInstance("ServiceInstance")
+
+    class Collector:
+        def RetrievePropertiesEx(self, _specs, _options):  # noqa: N802 - vSphere's name
+            return N(objects=[N(obj=si, propSet=[], missingSet=[])], token=None)
+
+    session = N(si=si, content=N(propertyCollector=Collector()))
+    row = {"name": "vcsa.cloud.zpod.io", "moref": "vcenter", "path": "/", "tag": "vc",
+           "obj": None}
+
+    before, _after = _drive_inspector(session, row)
+
+    assert "content" in before["paths"], f"the vCenter would not open: {before['paths']}"
+    assert "vcenter" in before["title"]

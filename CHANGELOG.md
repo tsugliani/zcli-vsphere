@@ -23,7 +23,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   `parent`, a `host` or a `datastore` reads that object and grafts it in, so the graph is
   walkable without leaving the pane. Everything already in memory opens for nothing — the
   object arrives in one batched read — and a property vCenter refuses is shown as refused
-  rather than blank.
+  rather than blank. The vCenter itself opens too — it has no managed object of its own,
+  so it resolves to the `ServiceInstance` and its `content`, the entry point to every
+  manager in the system.
 
 ### Fixed
 

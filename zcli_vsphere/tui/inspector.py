@@ -122,7 +122,7 @@ class InspectorScreen(ModalScreen[None]):
     @work(thread=True, exclusive=True)
     def _load(self) -> None:
         """The root object: one describe (no network) and one batched read."""
-        obj = self.row.get("obj")
+        obj = inspection.object_of(self.session, self.row)
         if obj is None:
             self.app.call_from_thread(self._loaded, None, {}, {}, "no object on this row")
             return

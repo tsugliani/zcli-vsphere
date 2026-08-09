@@ -1601,7 +1601,11 @@ def inspect_cmd(
     state = state_of(ctx)
     session = state.session()
     row = inventory.resolve_one(session, ref, type_)
-    obj = row["obj"]
+    obj = inspection.object_of(session, row)
+    if obj is None:
+        from ..errors import UsageError
+
+        raise UsageError(f"{row.get('name', ref)} has no managed object to inspect")
     info = inspection.describe(obj)
 
     if methods:

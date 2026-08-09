@@ -850,3 +850,66 @@ def test_a_property_this_vcenter_has_never_heard_of_is_dropped_not_fallen_back_f
     assert refused == {"externallyManagedFolderInfo": "unsupported here"}
     assert len(calls) == 2, f"it should retry once, not fall back: {len(calls)} calls"
     assert "childEntity" in calls[-1], "the retry dropped more than the rejected property"
+
+
+def test_a_bare_fault_in_the_missing_set_is_named_rather_than_crashed_on():
+    """Found live, walking a datacenter's folders: `environmentBrowser` on one VM comes
+    back as a bare `vmodl.fault.NotSupported` rather than the `LocalizedMethodFault` the
+    collector usually wraps them in.
+
+    Reaching through it for a `.fault` that is not there turned one unreadable property
+    into a branch showing `'vmodl.fault.NotSupported' object has no attribute 'fault'`
+    where its contents belonged.
+    """
+    from types import SimpleNamespace as N
+
+    from pyVmomi import vim, vmodl
+
+    from zcli_vsphere import inspection
+
+    obj = vim.VirtualMachine("vm-112")
+
+    class Collector:
+        def RetrievePropertiesEx(self, _specs, _options):  # noqa: N802 - vSphere's name
+            return N(objects=[N(
+                obj=obj,
+                propSet=[N(name="name", val="zbox-01")],
+                # Bare, as vCenter sent it — not wrapped in a LocalizedMethodFault.
+                missingSet=[N(path="environmentBrowser", fault=vmodl.fault.NotSupported()),
+                             N(path="capability",
+                               fault=N(fault=vim.fault.NoPermission()))],
+            )], token=None)
+
+    session = N(content=N(propertyCollector=Collector()))
+    values, refused = inspection.read(session, obj, ["name", "environmentBrowser",
+                                                    "capability"])
+
+    assert values == {"name": "zbox-01"}
+    assert refused == {"environmentBrowser": "vmodl.fault.NotSupported",
+                       "capability": "vim.fault.NoPermission"}, refused
+
+
+def test_inspecting_the_vcenter_reaches_the_service_instance(monkeypatch):
+    """Reported: the inspector would not open on the top node of the tree.
+
+    vSphere has no managed object for "the vCenter", so its row carries none — but the API
+    does have a root. `ServiceInstance.content` is the entry point to every manager in the
+    system, which is what somebody asking to inspect the vCenter means.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import inspection
+
+    si = vim.ServiceInstance("ServiceInstance")
+    session = _session()
+    session.si = si
+    monkeypatch.setattr(inspection, "read", lambda s, o, names: ({}, {}))
+
+    result, _done = run(monkeypatch, ["inspect", "vcsa"], session=session,
+                        rows=[{"name": "vcsa", "moref": "vcenter", "path": "/",
+                               "tag": "vc", "obj": None}])
+
+    assert result.exit_code == 0, result.output
+    assert "ServiceInstance" in result.output
+    # The three properties a ServiceInstance has, one of which is the whole API.
+    assert "content" in result.output and "capability" in result.output

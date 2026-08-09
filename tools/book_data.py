@@ -3685,7 +3685,18 @@ ISSUES = [
        "been read, and the read is a thread. The <em>intent</em> has to survive it — "
        "pressing <kbd>Enter</kbd> on a <code>parent</code> and getting an expansion "
        "instead is the kind of near-miss nobody reports and everybody notices — so the "
-       "pane remembers which of the two was asked for while the read is in flight.",
+       "pane remembers which of the two was asked for while the read is in flight."
+       "<br><br>"
+       "Two more came back from using it. The inspector would not open on the top node of "
+       "the tree, because vSphere has no managed object for \"the vCenter\" and its row "
+       "carries none — but the API has a root, and <code>ServiceInstance.content</code> is "
+       "the entry point to every manager in the system, which is what asking to inspect "
+       "the vCenter means. And walking a datacenter's folders four levels down produced "
+       "<em>'vmodl.fault.NotSupported' object has no attribute 'fault'</em> where a VM's "
+       "contents belonged: the collector usually wraps a missing property's fault in a "
+       "<code>LocalizedMethodFault</code> and this one arrived bare, so reaching through "
+       "it for a <code>.fault</code> that was not there lost the twenty-nine properties "
+       "that had been read perfectly well.",
    tag="reported"),
 
  dict(n=224, area="Layout", title="Twenty-two of thirty-five pane bars still did not fill their pane",
@@ -4025,7 +4036,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 666, "no network, no config, no vCenter", "the default run"),
+ ("unit", 669, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

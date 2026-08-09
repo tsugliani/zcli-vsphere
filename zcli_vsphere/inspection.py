@@ -155,6 +155,39 @@ def describe(kind) -> TypeInfo:
     )
 
 
+def object_of(session, row: dict):
+    """The managed object a row stands for, or None when there is nothing to inspect.
+
+    The vCenter is the case worth having: vSphere has no managed object for "the vCenter",
+    so its row carries none — but the API does have a root, the `ServiceInstance`, and its
+    `content` is the entry point to every manager in the system. Inspecting that is what
+    somebody asking to inspect the vCenter means.
+    """
+    from .vsphere import unwrap
+
+    obj = row.get("obj")
+    if obj is not None:
+        return unwrap(obj)
+    if row.get("tag") == "vc":
+        return getattr(session, "si", None)
+    return None
+
+
+def _fault_name(missing) -> str:
+    """The name of the fault behind a missing property.
+
+    The collector normally wraps it in a `LocalizedMethodFault`, whose `.fault` holds the
+    real one — but not always: a `NotSupported` arrives bare, and reaching through it for
+    a `.fault` that is not there turned one unreadable property into a branch that showed
+    an AttributeError instead of its contents.
+    """
+    holder = getattr(missing, "fault", None)
+    if holder is None:
+        return "unavailable"
+    fault = getattr(holder, "fault", None) or holder
+    return type(fault).__name__
+
+
 def read(session, obj, names: list[str]) -> tuple[dict[str, Any], dict[str, str]]:
     """Every named property in one round trip, plus the ones vCenter would not give.
 
@@ -209,8 +242,7 @@ def read(session, obj, names: list[str]) -> tuple[dict[str, Any], dict[str, str]
             for prop in content.propSet or ():
                 values[prop.name] = prop.val
             for missing in content.missingSet or ():
-                fault = missing.fault.fault if missing.fault else None
-                refused[missing.path] = type(fault).__name__ if fault else "unavailable"
+                refused[missing.path] = _fault_name(missing)
         if not result.token:
             break
         result = session.content.propertyCollector.ContinueRetrievePropertiesEx(result.token)
