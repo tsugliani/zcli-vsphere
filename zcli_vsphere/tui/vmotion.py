@@ -68,7 +68,10 @@ class VMotionScreen(ModalScreen[None]):
         self.checking = True
         self.error: str | None = None
         self.moving = False
-        self.done = False
+        # What the last move did, kept until the operator looks somewhere else. Not a
+        # state the pane sits in: a VM can be moved twice, and the second move is exactly
+        # as likely as the first once you have the list open.
+        self.finished: str | None = None
         self._moved_from: str | None = None
         self.result: str | None = None
 
@@ -138,9 +141,7 @@ class VMotionScreen(ModalScreen[None]):
         line = Text(" ")
         if done:
             line = Text(f" {theme.OK} ", style=theme.GREEN)
-            line.append(f"{self.row.get('name', 'the VM')} is now on {host.name}",
-                        style=theme.INK)
-            line.append(f"  (from {self._moved_from or '?'})", style=theme.MUTED)
+            line.append(self.finished or f"is now on {host.name}", style=theme.INK)
         else:
             # Both ends named. "migrating…" answers whether something is happening; this
             # answers what is happening, which is the question when two hosts have similar
@@ -158,14 +159,24 @@ class VMotionScreen(ModalScreen[None]):
             self._paint()
             return
         self.result = f"moved to {host.name}"
-        # The pane stays open on the finished bar, as the cross-vCenter wizard does: a
-        # pane that vanishes at 100% takes the only evidence it worked with it.
-        self.done = True
+        # The pane stays open on the finished line, as the cross-vCenter wizard does: one
+        # that vanishes at 100% takes the only evidence it worked with it. It stays
+        # *usable* too — the host it just left is a candidate again, and moving a VM twice
+        # is exactly as likely as moving it once with the list already open.
+        self.finished = (f"{self.row.get('name', 'the VM')} is now on {host.name}"
+                         f"  (from {self._moved_from or '?'})")
         for candidate in self.hosts:
             candidate.current = candidate.moref == host.moref
+            # Every verdict was about the old placement; the host it came from has never
+            # been checked at all.
+            candidate.checked = False
+            candidate.errors = []
+            candidate.warnings = []
+        self.checking = True
         self._paint()
         self._progress(host, 100, done=True)
         self.app.notify(self.result)
+        self._check()
 
     # ── painting ─────────────────────────────────────────────────────────────
 
@@ -175,8 +186,6 @@ class VMotionScreen(ModalScreen[None]):
         return f"{name} · {moref} · vMotion" if moref else f"{name} · vMotion"
 
     def _hints(self) -> Text:
-        if self.done:
-            return pane_hints(("esc", "close"))
         if self.moving:
             return pane_hints(("", "migrating…"))
         return pane_hints(("⏎", "migrate here"), ("↑↓", "move"), ("^Y", "copy"),
@@ -297,10 +306,15 @@ class VMotionScreen(ModalScreen[None]):
         Where a row says `✗ rejected`, this says why — in full, with the width of the pane
         to say it in. Nothing while a migration is running: that line is the bar.
         """
-        if self.moving or self.done:
+        if self.moving:
             return
         host = self.hosts[self.cursor] if self.hosts else None
         detail = host.detail() if host else ""
+        if self.finished and not detail:
+            # The result stands until there is something else to say about the row the
+            # cursor is on.
+            return
+        self.finished = None
         line = Text()
         if detail:
             line.append(" ⨯ " if host.errors else " ⚠ ",
@@ -316,18 +330,18 @@ class VMotionScreen(ModalScreen[None]):
 
     def action_go(self) -> None:
         """Start the migration, once — and never onto a host that cannot take it."""
-        if self.moving or self.done or self.checking or not self.hosts:
+        if self.moving or self.checking or not self.hosts:
             return
         host = self.hosts[self.cursor]
-        if not host.available:
-            self.app.notify(f"{host.name}: {host.note()}", severity="warning")
-            return
-        if host.errors:
-            # vCenter has already said no. Letting it through would mean watching a task
-            # fail with the same sentence four minutes later.
-            self.app.notify(f"{host.name}: {host.errors[0]}", severity="warning")
+        # Nothing to do, and nothing to say. The row the VM is already on carries the
+        # arrow, a host in maintenance or offline carries the words, and a host vCenter
+        # rejected carries `✗ rejected` with the sentence under the list — the screen has
+        # already answered, so a toast in the corner would be the answer repeated at
+        # someone who is looking straight at it.
+        if not host.available or host.errors:
             return
         self.moving = True
+        self.finished = None
         # Recorded before the move: once it lands, the VM's current host *is* the target
         # and the line would read "from esx-a2 to esx-a2".
         self._moved_from = self._from_name()

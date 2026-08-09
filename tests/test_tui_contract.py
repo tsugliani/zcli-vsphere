@@ -6737,11 +6737,17 @@ def _vmotion_screen(*, errors_on=()):
                 for _ in range(20):
                     await pilot.pause()
             return {"body": screen._body().plain, "title": screen._title(),
+                    # The app's own notification list, not `query("Toast")`: toasts
+                    # render on a layer the app's query does not reach, so counting
+                    # widgets is zero whether one was raised or not — which is how this
+                    # assertion first passed without proving anything.
+                    "toasts": len(app._notifications),
                     "cursor": screen.hosts[screen.cursor].name,
                     "order": [h.name for h in screen.hosts],
                     "pane_width": screen.query_one("#vmotion").size.width,
                     "result": screen.query_one("#vmotion-result").render().plain,
-                    "done": screen.done, "hints": screen._hints().plain}
+                    "finished": screen.finished, "hints": screen._hints().plain,
+                    "here": next((h.name for h in screen.hosts if h.current), None)}
 
     def go(keys=()):
         import pytest
@@ -6802,11 +6808,9 @@ def test_the_vmotion_pane_shows_a_bar_while_the_migration_runs():
     view, moved = _vmotion_screen()(keys=("down", "enter"))
 
     assert moved == ["esx-b1"]
-    assert view["done"], "the pane closed on itself instead of showing the finished move"
+    assert view["finished"], "the pane showed nothing when the move landed"
     assert "esx-b1" in view["result"], view["result"]
     assert "is now on" in view["result"], view["result"]
-    # And it stops offering to migrate once it has.
-    assert "migrate here" not in view["hints"], view["hints"]
 
 
 def test_the_vmotion_bar_is_drawn_from_the_task_not_from_a_guess():
@@ -6865,9 +6869,9 @@ def test_the_vmotion_bar_is_drawn_from_the_task_not_from_a_guess():
             await pilot.press("enter")
             for _ in range(200):
                 await pilot.pause()
-                if screen.done:
+                if screen.finished:
                     break
-            return screen.done
+            return bool(screen.finished)
 
     monkeypatch = pytest.MonkeyPatch()
     try:
@@ -6908,3 +6912,41 @@ def test_the_vmotion_bar_names_both_ends_of_the_move():
     # The VM was on esx-a1, so the finished line has to name it as where it came from.
     assert "esx-a1" in view["result"], view["result"]
     assert "esx-b1" in view["result"], view["result"]
+
+
+def test_enter_on_the_host_the_vm_is_already_on_does_nothing_at_all():
+    """Reported: it raised a toast in the corner. There is nothing to do — the VM is
+    there — and nothing to say: that row carries the arrow, so a notification would be
+    the answer repeated at someone looking straight at it.
+
+    The same holds for a host in maintenance and one vCenter has rejected: the row says
+    so, and the sentence sits under the list.
+    """
+    view, moved = _vmotion_screen()(keys=("up", "enter"))
+
+    assert view["cursor"] == "esx-a1", "the cursor is not on the host the VM is on"
+    assert moved == [], "it tried to migrate the VM to where it already is"
+    assert view["toasts"] == 0, "pressing enter on the current host raised a notification"
+
+
+def test_enter_on_a_rejected_host_is_equally_quiet():
+    """The reason is already on screen twice — `✗ rejected` on the row and vCenter's
+    sentence under the list — so a third copy in the corner is noise."""
+    view, moved = _vmotion_screen(errors_on={"esx-a2"})(keys=("enter",))
+
+    assert moved == []
+    assert view["toasts"] == 0, "a rejected host raised a notification as well"
+
+
+def test_the_pane_can_migrate_again_after_a_move():
+    """Reported: after a move the list showed the VM's new host and refused to move it
+    anywhere else. A second migration is exactly as likely as the first with the list
+    already open, and the host it just left is a candidate again — so the pane re-checks
+    rather than locking."""
+    view, moved = _vmotion_screen()(keys=("down", "enter", "up", "up", "enter"))
+
+    # The cursor starts on esx-a2 (esx-a1 holds the VM), so: down to esx-b1 and move
+    # there, then up twice to esx-a1 — a candidate again now — and move back.
+    assert moved == ["esx-b1", "esx-a1"], moved
+    assert view["here"] == "esx-a1", f"the list still thinks the VM is on {view['here']}"
+    assert "migrate here" in view["hints"], view["hints"]

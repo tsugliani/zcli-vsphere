@@ -3710,7 +3710,19 @@ ISSUES = [
        "the sentence in full for whatever the cursor is on. The row for the host the VM "
        "is already on says nothing at all now — an arrow and the VM's own icon, because "
        "it was the only three-word column carrying a sentence, on the one row nobody is "
-       "choosing.",
+       "choosing.<br><br>"
+       "Two more from using it. <kbd>Enter</kbd> on the host the VM is already on raised a "
+       "toast in the corner; there is nothing to do and nothing to say, since that row "
+       "carries the arrow — it is a no-op, as it is for a host in maintenance or one "
+       "vCenter rejected, where the reason is already on the row and under the list. And "
+       "the pane locked itself after a successful move: a second migration is exactly as "
+       "likely as the first with the list already open, so it re-checks instead — every "
+       "verdict was about the old placement, and the host it just left had never been "
+       "checked at all.<br><br>"
+       "The test for the toast passed without proving anything: "
+       "<code>app.query(\"Toast\")</code> is zero whether one was raised or not, because "
+       "toasts render on a layer the app's query does not reach. It counts the app's own "
+       "notification list now, and fails when the notification is put back.",
    tag="reported"),
 
  dict(n=225, area="Inventory", title="The inspector was a stack of lists where the object is a tree",
@@ -4102,7 +4114,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 682, "no network, no config, no vCenter", "the default run"),
+ ("unit", 685, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

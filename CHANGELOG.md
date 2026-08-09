@@ -20,7 +20,8 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   ends of the move. Every candidate carries a CPU and a memory bar, because choosing a
   destination is choosing where the load goes — CPU, memory consumed, and memory *active*,
   which is the pair that says whether the host has room. A host that cannot take the VM
-  reads `✗ rejected` with vCenter's sentence under the list. The CLI
+  reads `✗ rejected` with vCenter's sentence under the list. The pane stays usable after a
+  move: it re-checks against the VM's new placement so it can be migrated again. The CLI
   has had the move as `vm move --host` all along; `vm move --check` now prints the same
   pre-flight.
 
