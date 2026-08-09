@@ -7,7 +7,7 @@ from rich.padding import Padding
 from rich.table import Table
 from rich.text import Text
 
-from .. import inventory, objects, render, theme
+from .. import inventory, log, objects, render, theme
 from ..objects import TYPES, human_bytes
 
 vm_app = typer.Typer(no_args_is_help=True)
@@ -32,44 +32,20 @@ def _list_for(spec_tag: str):
         sort: str = typer.Option(None, "--sort", help="Column to sort by."),
         limit: int = typer.Option(0, "--limit"),
         show: list[str] = typer.Option(None, "--show", help="Extra columns, e.g. tags."),
+        everywhere: bool = typer.Option(
+            False, "--all-envs",
+            help="Every registered environment, live. -e a,b names a subset instead."),
     ) -> None:
         from . import state_of
 
         state = state_of(ctx)
-        session = state.session()
         spec = TYPES[spec_tag]
+        names = list(state.cfg.environments) if everywhere else state.env_list()
 
-        rows = inventory.rows_for(session, spec_tag)
-        total = len(rows)
+        def gather(session):
+            return _scoped(session, spec_tag, pattern, filter_, tag, show)
 
-        if pattern:
-            wanted = {r["moref"] for r in inventory.resolve(session, pattern, spec_tag, many=True)}
-            rows = [r for r in rows if r["moref"] in wanted]
-        for needle in filter_ or []:
-            low = needle.strip().lower()
-            rows = [r for r in rows if inventory.matches(session, r, low)]
-        if tag:
-            # One batched association fetch serves every tag filter, so this costs a
-            # single extra REST call no matter how large the inventory is.
-            from .. import rest
-
-            client = rest.client_for(session)
-            wanted = [client.find_tag(label) for label in tag]
-            attached = client.attached_map([r["moref"] for r in rows])
-            rows = [
-                r for r in rows
-                if all(t.id in attached.get(r["moref"], []) for t in wanted)
-            ]
-
-        if show and "tags" in show or tag:
-            from .. import rest
-
-            client = rest.client_for(session)
-            attached = client.attached_map([r["moref"] for r in rows])
-            known = client.tags()
-            for row in rows:
-                labels = [known[i].label for i in attached.get(row["moref"], []) if i in known]
-                row["_tags"] = " ".join(sorted(labels))
+        rows, total, unreachable = _across(state, names, gather)
 
         if sort:
             index = {c.header.lower(): c for c in spec.columns}
@@ -92,13 +68,119 @@ def _list_for(spec_tag: str):
             moref=state.moref,
             as_json=state.as_json,
             tags="_tags" in (rows[0] if rows else {}),
-            summary=_summary(spec_tag, rows, total, filter_, pattern, tag),
+            envs=len(names) > 1,
+            summary=_summary(spec_tag, rows, total, filter_, pattern, tag,
+                             envs=names if len(names) > 1 else None),
         )
+        _report_unreachable(unreachable)
 
     return command
 
 
-def _summary(spec_tag: str, rows, total: int, filters, pattern, tags=None) -> str:
+def _scoped(session, spec_tag, pattern, filter_, tag, show):
+    """One environment's rows, scoped and filtered. Returns the rows and the total seen.
+
+    Lifted out of the command unchanged so that running it against four environments is
+    running the same code four times rather than a second implementation that agrees with
+    it today.
+    """
+    rows = inventory.rows_for(session, spec_tag)
+    total = len(rows)
+
+    if pattern:
+        wanted = {r["moref"] for r in inventory.resolve(session, pattern, spec_tag, many=True)}
+        rows = [r for r in rows if r["moref"] in wanted]
+    for needle in filter_ or []:
+        low = needle.strip().lower()
+        rows = [r for r in rows if inventory.matches(session, r, low)]
+    if tag:
+        # One batched association fetch serves every tag filter, so this costs a
+        # single extra REST call no matter how large the inventory is.
+        from .. import rest
+
+        client = rest.client_for(session)
+        wanted = [client.find_tag(label) for label in tag]
+        attached = client.attached_map([r["moref"] for r in rows])
+        rows = [
+            r for r in rows
+            if all(t.id in attached.get(r["moref"], []) for t in wanted)
+        ]
+
+    if show and "tags" in show or tag:
+        from .. import rest
+
+        client = rest.client_for(session)
+        attached = client.attached_map([r["moref"] for r in rows])
+        known = client.tags()
+        for row in rows:
+            labels = [known[i].label for i in attached.get(row["moref"], []) if i in known]
+            row["_tags"] = " ".join(sorted(labels))
+    return rows, total
+
+
+def _across(state, names: list[str], gather):
+    """Run one environment's listing against each of several, and say which refused.
+
+    A single environment keeps the behaviour it has always had, exceptions included: a
+    vCenter that is down is the answer to `host list`, and swallowing it into a warning
+    under an empty table would be worse than the error. Across several it is a warning,
+    because three environments answering is a useful listing and the fourth being down is
+    a fact to state beside it rather than instead of it.
+    """
+    if len(names) < 2:
+        # No names is the ordinary run: one environment, resolved as it always was.
+        rows, total = gather(state.session(names[0]) if names else state.session())
+        return rows, total, []
+
+    collected: list[dict] = []
+    total = 0
+    unreachable: list[tuple[str, str]] = []
+    for name in names:
+        try:
+            rows, seen = gather(state.session(name))
+        except Exception as exc:  # noqa: BLE001 - one environment must not end the run
+            from ..errors import ZcliError
+
+            log.mod("cli").warning(f"{name} unreachable: {exc}")
+            unreachable.append((name, exc.message if isinstance(exc, ZcliError) else str(exc)))
+            continue
+        for row in rows:
+            # Under a name that no column can collide with, the same way tags travel.
+            row["_env"] = name
+        collected += rows
+        total += seen
+
+    if unreachable and not collected:
+        from ..errors import ConnectionFailed
+
+        raise ConnectionFailed(
+            "no environment answered",
+            detail=" · ".join(f"{name}: {why}" for name, why in unreachable),
+            hint="zcli-vsphere env list",
+        )
+    return collected, total, unreachable
+
+
+def _report_unreachable(unreachable: list[tuple[str, str]]) -> None:
+    """Named beside the table, not swallowed: a listing missing an environment looks
+    complete, and the operator has to be told which one is absent from it.
+
+    On stderr, because under `--json` stdout is a payload someone is piping into jq and a
+    warning printed into it turns a partial answer into an unparseable one.
+    """
+    if not unreachable:
+        return
+    out = render.err_console()
+    for name, why in unreachable:
+        line = Text("  ! ", style="warn")
+        line.append(f"{name} ", style="bold")
+        line.append(f"unreachable · {why}", style="muted")
+        out.print(line)
+    out.print()
+
+
+def _summary(spec_tag: str, rows, total: int, filters, pattern, tags=None,
+             envs: list[str] | None = None) -> str:
     spec = TYPES[spec_tag]
     counted = total if len(rows) != total else len(rows)
     noun = spec.label.lower() + ("s" if counted != 1 else "")
@@ -110,6 +192,8 @@ def _summary(spec_tag: str, rows, total: int, filters, pattern, tags=None) -> st
         scope.append("filter: " + ", ".join(filters))
     if tags:
         scope.append("tags ANDed: " + ", ".join(tags))
+    if envs:
+        scope.append(f"{len(envs)} environments: " + ", ".join(envs))
     return text + (" · " + " · ".join(scope) if scope else "")
 
 

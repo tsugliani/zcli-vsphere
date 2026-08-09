@@ -44,7 +44,9 @@ def run(monkeypatch, argv, *, rows=None, answers=None, session=None):
     ]
     session = session or _session()
 
-    monkeypatch.setattr(Ctx, "session", lambda self: session)
+    # Takes the environment name the multi-environment listings pass, and ignores it:
+    # one stub vCenter answers for whichever is asked for.
+    monkeypatch.setattr(Ctx, "session", lambda self, name=None: session)
     monkeypatch.setattr(inventory, "resolve", lambda s, ref, tag, many=False: list(rows))
     monkeypatch.setattr(inventory, "resolve_one", lambda s, ref, tag: rows[0])
     monkeypatch.setattr(inventory, "rows_for", lambda s, tag: list(rows))
@@ -486,3 +488,188 @@ def test_the_cli_and_the_tui_emit_the_same_json_for_the_same_object(monkeypatch)
     from_cli = json.loads(result.output)
     from_tui = json.loads(CopyScreen(row["name"], [("name", row["name"])], row=row).as_json())
     assert from_cli == [from_tui], "the two surfaces disagree about the same object"
+
+
+# ── several environments at once ─────────────────────────────────────────────
+
+
+def _multi(monkeypatch, argv, *, envs, rows_by_env, broken=()):
+    """Run a listing against several stub environments.
+
+    Each name gets its own session and its own rows, because the whole point of the
+    feature is telling them apart — a harness that returned one set of rows for every
+    environment would pass whatever the command did with them.
+    """
+    import typer
+    from typer.testing import CliRunner
+
+    from zcli_vsphere import config, inventory
+    from zcli_vsphere.cli import main, ops_cmds
+    from zcli_vsphere.errors import ConnectionFailed
+
+    config.save(config.Config(
+        default_env=envs[0],
+        environments={name: config.Environment(name=name, host=f"{name}.invalid",
+                                               user="u", password="p", insecure=True)
+                      for name in envs},
+    ))
+
+    sessions = {name: N(env=N(name=name), datacenter_name=lambda: "dc",
+                        content=N(about=N(instanceUuid=name))) for name in envs}
+
+    # The network is stubbed and nothing else is: `Ctx.session` runs for real, so its
+    # refusal to pick one of several named environments is exercised rather than patched
+    # away. Stubbing the method instead made the refusal test pass against a harness that
+    # had removed the refusal.
+    def connect(env, **_kw):
+        if env.name in broken:
+            raise ConnectionFailed(f"cannot reach {env.name}")
+        return sessions[env.name]
+
+    monkeypatch.setattr("zcli_vsphere.cli.connect", connect)
+    monkeypatch.setattr(inventory, "rows_for",
+                        lambda s, tag: list(rows_by_env[s.env.name]))
+    monkeypatch.setattr(inventory, "resolve", lambda s, ref, tag, many=False:
+                        list(rows_by_env[s.env.name]))
+    monkeypatch.setattr("sys.argv", ["zcli-vsphere", *argv])
+
+    done: list[int] = []
+
+    def record(_state, rows, _action):
+        done.append(len(rows))
+        return ([(row, "done") for row in rows], [])
+
+    monkeypatch.setattr(ops_cmds, "_bulk", record)
+
+    wrapper = typer.Typer(add_completion=False)
+
+    @wrapper.command()
+    def _entry() -> None:
+        main()
+
+    result = CliRunner().invoke(wrapper, [])
+    result.done = done
+    return result
+
+
+def _row(name, moref):
+    return {"name": name, "moref": moref, "path": f"/dc/vm/{name}", "tag": "vm",
+            "runtime.powerState": "poweredOn"}
+
+
+def test_listing_several_environments_says_which_row_came_from_where():
+    """`-e cloud,timetest` in one table. Without the column the listing is worse than
+    useless: two vCenters each with a `zbox-01` produce two identical rows."""
+    import pytest
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        result = _multi(monkeypatch, ["-e", "a,b", "--json", "vm", "list"],
+                        envs=["a", "b"],
+                        rows_by_env={"a": [_row("zbox-01", "vm-1")],
+                                     "b": [_row("zbox-01", "vm-9")]})
+    finally:
+        monkeypatch.undo()
+
+    import json
+
+    rows = json.loads(result.output)
+    assert [(r["env"], r["moref"]) for r in rows] == [("a", "vm-1"), ("b", "vm-9")], rows
+
+
+def test_one_environment_alone_is_not_labelled_with_it():
+    """The payload a script has been parsing since before this existed must not grow a
+    field because the code behind it changed shape."""
+    import json
+
+    import pytest
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        result = _multi(monkeypatch, ["-e", "a", "--json", "vm", "list"], envs=["a", "b"],
+                        rows_by_env={"a": [_row("zbox-01", "vm-1")], "b": []})
+    finally:
+        monkeypatch.undo()
+
+    assert "env" not in json.loads(result.output)[0]
+
+
+def test_an_unreachable_environment_warns_and_the_others_still_list():
+    """Three answering and one down is a useful listing plus a fact, not a failed command
+    — and the fact has to be stated, because a table missing an environment looks
+    complete."""
+    import json
+
+    import pytest
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        result = _multi(monkeypatch, ["-e", "a,b", "--json", "vm", "list"],
+                        envs=["a", "b"], broken={"b"},
+                        rows_by_env={"a": [_row("zbox-01", "vm-1")], "b": []})
+    finally:
+        monkeypatch.undo()
+
+    assert result.exit_code == 0, result.output
+    # On stdout, still parseable: a warning printed into the payload would make a partial
+    # answer an unusable one.
+    assert [r["env"] for r in json.loads(result.stdout)] == ["a"]
+    # The printed line, not the log line: the log says "b unreachable" too, and a test
+    # that accepts either passes with the warning deleted — which is how this was written
+    # the first time.
+    printed = [ln for ln in result.stderr.splitlines() if ln.startswith("  ! ")]
+    assert printed and "b" in printed[0] and "unreachable" in printed[0], result.stderr
+
+
+def test_every_environment_unreachable_is_an_error_not_an_empty_table():
+    """Nothing answered, so there is no listing. Printing an empty one and exiting 0 tells
+    a script that the inventory is empty."""
+    import pytest
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        result = _multi(monkeypatch, ["-e", "a,b", "vm", "list"], envs=["a", "b"],
+                        broken={"a", "b"}, rows_by_env={"a": [], "b": []})
+    finally:
+        monkeypatch.undo()
+
+    assert result.exit_code != 0, result.output
+    assert "no environment answered" in result.output
+
+
+def test_all_envs_covers_every_registered_environment():
+    """The flag exists so nobody has to type the names, so it has to read them from the
+    configuration rather than from `-e`."""
+    import json
+
+    import pytest
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        result = _multi(monkeypatch, ["--json", "vm", "list", "--all-envs"],
+                        envs=["a", "b", "c"],
+                        rows_by_env={"a": [_row("x", "vm-1")], "b": [_row("y", "vm-2")],
+                                     "c": [_row("z", "vm-3")]})
+    finally:
+        monkeypatch.undo()
+
+    assert [r["env"] for r in json.loads(result.output)] == ["a", "b", "c"]
+
+
+def test_a_command_that_acts_refuses_several_environments():
+    """The safety one. `vm rm -e a,b zbox-01` has no sensible meaning, and picking the
+    first of them quietly is how the wrong vCenter gets changed."""
+    import pytest
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        result = _multi(monkeypatch, ["-e", "a,b", "vm", "rm", "zbox-01", "-y"],
+                        envs=["a", "b"],
+                        rows_by_env={"a": [_row("zbox-01", "vm-1")],
+                                     "b": [_row("zbox-01", "vm-9")]})
+    finally:
+        monkeypatch.undo()
+
+    assert result.done == [], "it destroyed something in one of several named environments"
+    assert result.exit_code == 2
+    assert "several environments" in result.output

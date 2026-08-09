@@ -3615,6 +3615,37 @@ ISSUES = [
        "with the four panes that go greedy named.",
    tag="reported"),
 
+ dict(n=221, area="Inventory", title="The TUI held four vCenters at once and the CLI took one",
+   symptom="Asked whether <code>host list</code> could run across every environment. It "
+           "could not: <code>find --all-envs</code> was the only cross-environment mode "
+           "in the CLI, and it reads cached indexes from disk rather than answering live.",
+   cause="Nothing structural — <code>-e</code> resolved to exactly one environment and "
+         "every listing asked the context for <em>the</em> session. The TUI has held "
+         "several sessions since the explorer grew a root per environment.",
+   fix="<code>-e cloud,timetest</code> on any list view, and <code>--all-envs</code> for "
+       "all of them, live. An <code>ENV</code> column comes first — it is what makes two "
+       "identically named objects different, and reading it after the name is reading it "
+       "too late — and <code>--json</code> payloads carry an <code>env</code> field, "
+       "because a moref is unique within one vCenter and not across four. An environment "
+       "that will not answer is a warning beside the table; all of them failing is an "
+       "error, because an empty table and exit 0 tells a script the inventory is empty.",
+   why="The listing body was lifted out of the command and run once per environment, "
+       "rather than written a second time — four environments run the same filtering the "
+       "one always did.<br><br>"
+       "Three decisions are safety rather than feature. <code>-e a,b</code> on a command "
+       "that <em>acts</em> is refused outright: <code>vm rm -e cloud,timetest zbox-01</code> "
+       "has no sensible meaning and quietly taking the first is how the wrong vCenter "
+       "gets changed. An unknown name is a usage error before anything connects, not an "
+       "\"unreachable\" that sends the operator to inspect a vCenter that was never the "
+       "problem. And the warning prints to stderr, because under <code>--json</code> "
+       "stdout is a payload someone is piping into jq.<br><br>"
+       "Two tests were wrong first. The refusal test passed against a harness that had "
+       "stubbed <code>Ctx.session</code> — the very method holding the refusal — so the "
+       "harness now stubs the network and nothing else. And the unreachable-environment "
+       "test passed with the warning deleted, because the log line says "
+       "\"b unreachable\" too; it asserts on the printed line now.",
+   tag="reported"),
+
  dict(n=220, area="Output", title="The TUI could show you a value; it could not hand you the object",
    symptom="Asked whether the output could be exported as JSON, then — on being shown "
            "that <code>--json</code> has always been there on every CLI command — asked "
@@ -3886,7 +3917,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 641, "no network, no config, no vCenter", "the default run"),
+ ("unit", 647, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

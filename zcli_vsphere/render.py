@@ -173,8 +173,13 @@ RESERVE_TAGS = 22
 RESERVE_PATH = 34
 
 
+def _env_width(rows: list[dict]) -> int:
+    """As wide as the longest environment name, which is short and worth showing whole."""
+    return max([len(r.get("_env", "")) for r in rows] + [len("ENV")])
+
+
 def _size_bars(spec: ObjectType, rows: list[dict], *, moref: bool, tags: bool,
-               long: bool) -> int:
+               long: bool, envs: bool = False) -> int:
     """Give the bar columns whatever the fixed columns leave over.
 
     The TUI can ask Textual how wide a widget came out; a Rich table has no layout to
@@ -187,12 +192,13 @@ def _size_bars(spec: ObjectType, rows: list[dict], *, moref: bool, tags: bool,
     if not growers:
         return objects.bar_cells()
 
-    columns = len(spec.columns) + bool(moref) + bool(tags) + bool(long)
+    columns = len(spec.columns) + bool(moref) + bool(tags) + bool(long) + bool(envs)
     # A fitted column renders as wide as its longest name, not as wide as it declares, so
     # measuring it here is what stops a long name from stealing cells from the bar.
     fixed = sum(objects.column_width(c, rows) if c.fit else c.width
                 for c in spec.columns if not c.grow)
-    reserved = (14 if moref else 0) + (RESERVE_TAGS if tags else 0) + (RESERVE_PATH if long else 0)
+    reserved = ((14 if moref else 0) + (RESERVE_TAGS if tags else 0)
+                + (RESERVE_PATH if long else 0) + (_env_width(rows) if envs else 0))
     spare = console().width - fixed - reserved - 2 * columns
     cells = theme.bar_cells(spare // len(growers) - objects.USAGE_SUFFIX, config.settings())
     objects.set_bar_cells(cells)
@@ -200,11 +206,11 @@ def _size_bars(spec: ObjectType, rows: list[dict], *, moref: bool, tags: bool,
 
 
 def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool = False,
-          tags: bool = False) -> Table:
+          tags: bool = False, envs: bool = False) -> Table:
     """A list view for one object type."""
     from . import objects
 
-    bar = _size_bars(spec, rows, moref=moref, tags=tags, long=long)
+    bar = _size_bars(spec, rows, moref=moref, tags=tags, long=long, envs=envs)
     grid = Table(
         box=None,
         show_edge=False,
@@ -214,6 +220,10 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
         show_header=True,
         expand=False,
     )
+    if envs:
+        # First, because it is the thing that makes two identically named objects
+        # different, and reading it after the name is reading it too late.
+        grid.add_column("ENV", width=_env_width(rows), no_wrap=True, style="info")
     if moref:
         grid.add_column("MOREF", width=14, no_wrap=True)
     for column in spec.columns:
@@ -231,6 +241,8 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
 
     for row in rows:
         cells: list[Any] = []
+        if envs:
+            cells.append(Text(row.get("_env", ""), style="info"))
         if moref:
             cells.append(Text(row.get("moref", ""), style="muted"))
         for column in spec.columns:
@@ -254,6 +266,7 @@ def print_list(
     long: bool = False,
     moref: bool = False,
     tags: bool = False,
+    envs: bool = False,
     summary: str | None = None,
     as_json: bool = False,
 ) -> None:
@@ -263,7 +276,8 @@ def print_list(
 
     out = console()
     out.print()
-    out.print(Padding(table(spec, rows, long=long, moref=moref, tags=tags), (0, 0, 0, 2)))
+    out.print(Padding(table(spec, rows, long=long, moref=moref, tags=tags, envs=envs),
+                      (0, 0, 0, 2)))
     if summary:
         out.print(Padding(Text(summary, style="muted"), (1, 0, 1, 2)))
     else:
@@ -352,6 +366,10 @@ def json_row(spec: ObjectType, row: dict) -> dict:
             out[key] = column.raw(row) if column.raw else column.get(row)
     if "_tags" in row:
         out["tags"] = row["_tags"].split() if row["_tags"] else []
+    if "_env" in row:
+        # Only when a run spans several: a moref is unique within one vCenter and not
+        # across them, so a payload merged from four of them needs this to stay usable.
+        out["env"] = row["_env"]
     return out
 
 

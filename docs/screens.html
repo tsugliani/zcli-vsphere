@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 219 problems the build actually hit — including one where my own safety guard
+      records the 220 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 641 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 647 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (219)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (220)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3709,6 +3709,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-221">
+        <header>
+          <span class="num">221</span>
+          <div>
+            <h3>The TUI held four vCenters at once and the CLI took one</h3>
+            <p class="area">Inventory &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked whether <code>host list</code> could run across every environment. It could not: <code>find --all-envs</code> was the only cross-environment mode in the CLI, and it reads cached indexes from disk rather than answering live.</dd>
+          <dt>Cause</dt><dd>Nothing structural — <code>-e</code> resolved to exactly one environment and every listing asked the context for <em>the</em> session. The TUI has held several sessions since the explorer grew a root per environment.</dd>
+          <dt>Fix</dt><dd><code>-e cloud,timetest</code> on any list view, and <code>--all-envs</code> for all of them, live. An <code>ENV</code> column comes first — it is what makes two identically named objects different, and reading it after the name is reading it too late — and <code>--json</code> payloads carry an <code>env</code> field, because a moref is unique within one vCenter and not across four. An environment that will not answer is a warning beside the table; all of them failing is an error, because an empty table and exit 0 tells a script the inventory is empty.</dd>
+          <dt>Why this way</dt><dd class="why">The listing body was lifted out of the command and run once per environment, rather than written a second time — four environments run the same filtering the one always did.<br><br>Three decisions are safety rather than feature. <code>-e a,b</code> on a command that <em>acts</em> is refused outright: <code>vm rm -e cloud,timetest zbox-01</code> has no sensible meaning and quietly taking the first is how the wrong vCenter gets changed. An unknown name is a usage error before anything connects, not an "unreachable" that sends the operator to inspect a vCenter that was never the problem. And the warning prints to stderr, because under <code>--json</code> stdout is a payload someone is piping into jq.<br><br>Two tests were wrong first. The refusal test passed against a harness that had stubbed <code>Ctx.session</code> — the very method holding the refusal — so the harness now stubs the network and nothing else. And the unreachable-environment test passed with the warning deleted, because the log line says "b unreachable" too; it asserts on the printed line now.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-220">
         <header>
           <span class="num">220</span>
@@ -3783,7 +3799,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">641</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">647</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

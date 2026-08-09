@@ -38,13 +38,51 @@ class Ctx:
     insecure: bool | None = None
     dry_run: bool = False
     cfg: config.Config = field(default_factory=config.Config)
-    _session: Session | None = None
+    # Keyed by environment name, because `-e cloud,timetest` on a listing addresses
+    # several at once and each is connected at most once per run.
+    _sessions: dict[str, Session] = field(default_factory=dict)
 
-    def session(self) -> Session:
-        if self._session is None:
-            env = config.resolve_env(self.cfg, self.env_name, insecure=self.insecure)
-            self._session = connect(env)
-        return self._session
+    def env_list(self) -> list[str]:
+        """The environments `-e` named, when it named several. Empty otherwise.
+
+        Empty rather than "the one" on purpose: a single-environment run must resolve its
+        environment lazily, when and only when it connects, exactly as it always has.
+        Naming it up front would make every listing depend on a resolvable configuration
+        before it had asked for anything.
+        """
+        if not (self.env_name and "," in self.env_name):
+            return []
+        names = [name.strip() for name in self.env_name.split(",") if name.strip()]
+        # Checked before anything connects. A typo caught here is a usage error with the
+        # list of what exists; caught later it arrives as "unreachable", which sends the
+        # operator to look at a vCenter that was never the problem.
+        unknown = [n for n in names if n not in self.cfg.environments]
+        if unknown:
+            from ..errors import UsageError
+
+            raise UsageError(f"unknown environment: {', '.join(unknown)}",
+                             hint="zcli-vsphere env list")
+        return names
+
+    def session(self, name: str | None = None) -> Session:
+        """Connect, or hand back the connection already made for this environment.
+
+        Without a name and with several asked for, this refuses rather than picking one.
+        A command that acts — `vm rm`, `vm off` — has no meaning across environments, and
+        quietly using the first of them is how the wrong vCenter gets changed.
+        """
+        if name is None and self.env_name and "," in self.env_name:
+            from ..errors import UsageError
+
+            raise UsageError(
+                f"-e names several environments: {self.env_name}",
+                hint="one -e per command; the list views take --all-envs",
+            )
+        key = name or ""
+        if key not in self._sessions:
+            env = config.resolve_env(self.cfg, name or self.env_name, insecure=self.insecure)
+            self._sessions[key] = connect(env)
+        return self._sessions[key]
 
 
 app = typer.Typer(
@@ -79,7 +117,10 @@ def _write_svg() -> None:
 @app.callback(invoke_without_command=True)
 def main_callback(
     ctx: typer.Context,
-    env: str = typer.Option(None, "-e", "--env", help="Which registered vCenter to use."),
+    env: str = typer.Option(
+        None, "-e", "--env",
+        help="Which registered vCenter to use. The list views also take a comma-separated "
+             "set: -e cloud,timetest."),
     as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
     verbose: int = typer.Option(0, "-v", "--verbose", count=True, help="-v debug, -vv protocol."),
     quiet: bool = typer.Option(False, "-q", "--quiet", help="Errors only."),
