@@ -3653,6 +3653,35 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=226, area="Migration", title="Cross-vCenter vMotion shipped; ordinary vMotion never had a pane",
+   symptom="<em>This may sound stupid, but we implemented xvMotion and not the regular "
+           "vMotion.</em> Pressing <kbd>x</kbd> on a VM offered a migration to another "
+           "vCenter and nothing for the move an operator makes weekly.",
+   cause="Not an oversight in the engine — <code>vm move --host</code> has always done "
+         "it — but the hard case got a five-phase wizard and the easy one got a flag. "
+         "The TUI never asked "
+         "<em>which host</em>, which is the only question a same-vCenter move has.",
+   fix="<kbd>V</kbd> in the actions pane: every host in the vCenter, the VM's own cluster "
+       "first with its own hosts, every other cluster underneath. One decision, so one "
+       "pane rather than a wizard. <code>vm move --check</code> prints the same list.",
+   why="The ordering <em>is</em> the feature. A move inside the cluster shares the VM's "
+       "storage and its networks, DRS already balances across those hosts, and it is the "
+       "cheap one; the rest are shown because sometimes they are the answer, and second "
+       "because usually they are not. Both tests for that were written with the VM in the "
+       "alphabetically-first cluster, so sorting by name passed them — they now put it in "
+       "the cluster that sorts last, and a plain sort fails.<br><br>"
+       "<code>CheckMigrate_Task</code> runs per candidate before the list settles, so a "
+       "host that cannot take the VM carries vCenter's own sentence and <kbd>Enter</kbd> "
+       "on it is refused rather than starting a task that fails with the same sentence "
+       "four minutes later.<br><br>"
+       "The key cost an argument with the suite. <kbd>V</kbd> pairs with <kbd>X</kbd> — "
+       "vMotion here, cross-vCenter vMotion out of here — but the explorer binds "
+       "<kbd>V</kbd> for the VMs lens, and a guard exists precisely to catch an operation "
+       "landing on a letter another screen already uses. It is allowed, recorded in that "
+       "guard with its reasoning: <kbd>V</kbd> opens a chooser and runs nothing, so "
+       "reaching it by reflex costs a pane you press escape on.",
+   tag="reported"),
+
  dict(n=225, area="Inventory", title="The inspector was a stack of lists where the object is a tree",
    symptom="Tried it and reported five things: the moref belongs in the title; the cursor "
            "walked off the bottom with no scrolling; <kbd>→</kbd> should open a row the "
@@ -4042,7 +4071,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 671, "no network, no config, no vCenter", "the default run"),
+ ("unit", 677, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

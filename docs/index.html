@@ -9227,6 +9227,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
         available everywhere and always carries both identifiers, because a name is not
         unique in vSphere and a script should store the moref.</p><div class="cmds"><table><tbody>
         <tr><td>-e · --env <span class="df">NAME</span></td><td>Which environment. <code>ZCLI_VSPHERE_ENV</code> overrides the saved default. List views also take <code>-e a,b</code>; commands that act refuse it.</td></tr>
+        <tr><td>vm move <span class="df">REF</span> --host <span class="df">NAME</span></td><td>vMotion within the vCenter. <code>--check</code> lists every candidate host, the VM's own cluster first, with vCenter's verdict. <kbd>V</kbd> in the TUI's actions pane.</td></tr>
         <tr><td>inspect <span class="df">REF</span></td><td>The raw managed object: VMODL type, properties with live values, <code>--methods</code> for signatures and privileges, <code>--path</code> to descend. <kbd>i</kbd> in the TUI's actions pane.</td></tr>
         <tr><td>--all-envs</td><td>On the list views: every registered environment, live, with an <code>ENV</code> column. Accepted on either side of the command. One that will not answer is a warning, not a failure.</td></tr>
         <tr><td>--json</td><td>Machine values, never display text: <code>poweredOn</code>, not a glyph.</td></tr>
@@ -9284,6 +9285,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
         <div><kbd>c</kbd> <kbd>l</kbd><span>screenshot · console links (^y copies them)</span></div>
         <div><kbd>m</kbd><span>enter maintenance mode (hosts)</span></div>
         <div><kbd>D</kbd><span>deploy from this template</span></div>
+        <div><kbd>V</kbd> <kbd>X</kbd><span>vMotion (another host here) · xvMotion (another vCenter)</span></div>
         <div><kbd>i</kbd><span>Object Inspector — the VMODL tree (→ expands, ⏎ focuses on a branch)</span></div>
         <div><kbd>Esc</kbd><span>close the pane</span></div>
         <div class="keys-head">Explorer hierarchies</div>
@@ -9326,7 +9328,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
         an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.</p><div class="cmds"><table><tbody>
-        <tr><td>unit</td><td>671 tests, including 49 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
+        <tr><td>unit</td><td>677 tests, including 49 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
         <tr><td>live read-only</td><td>Inventory, batching bounds, descriptor parsing against real hardware.</td></tr>
         <tr><td>live mutating</td><td>Behind a second flag. Creates and destroys only its own prefixed objects.</td></tr>
         </tbody></table></div></div></section></main>
@@ -9336,7 +9338,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
   Every screenshot on this page is an SVG export of the real TUI, rendered against a
   fixture inventory shaped after a service-provider vCenter — nested folders, a datastore
   cluster, distributed switches, vApps holding their VMs. Every terminal example is copied
-  from a real run against a lab vCenter. 671 unit tests including 49 screen
+  from a real run against a lab vCenter. 677 unit tests including 49 screen
   snapshots, plus a live tier run against real hardware.
 </footer>
 </div>

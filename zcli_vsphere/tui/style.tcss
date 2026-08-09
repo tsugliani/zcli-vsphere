@@ -787,3 +787,17 @@ ConsoleScreen {
 #inspect-body {
     height: 1fr;
 }
+
+/* Hosts grouped by cluster, each line a name, a VM count and vCenter's verdict. Narrower
+   than the inspector — there is one decision here — and tall enough for a few clusters
+   before it scrolls. Border, background and padding come from `.pane-modal`. */
+#vmotion {
+    width: 78;
+    max-width: 100%;
+    height: 24;
+    max-height: 80%;
+}
+
+#vmotion-body {
+    height: 1fr;
+}

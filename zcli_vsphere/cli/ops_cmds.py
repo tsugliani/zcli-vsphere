@@ -660,13 +660,24 @@ def register(vm_app: typer.Typer) -> None:
         host: str = typer.Option(None, "--host"),
         datastore: str = typer.Option(None, "--datastore"),
         pool: str = typer.Option(None, "--pool"),
+        check_only: bool = typer.Option(
+            False, "--check",
+            help="Ask vCenter about every host it could move to, and stop."),
     ) -> None:
-        """Folder move, vMotion or storage vMotion — whichever targets you name."""
+        """Folder move, vMotion or storage vMotion — whichever targets you name.
+
+        `--check` runs the pre-flight the TUI's vMotion pane shows: every host in the
+        vCenter, the VM's own cluster first, with vCenter's own verdict on each.
+        """
         from . import state_of
 
         state = state_of(ctx)
         session = state.session()
         row = inventory.resolve_one(session, ref, "vm")
+
+        if check_only:
+            _vmotion_check(state, session, row)
+            return
 
         if folder:
             target = inventory.resolve_one(session, folder, "f")
@@ -978,3 +989,53 @@ def _parse_size(text: str) -> float:
         return float(raw)
     except ValueError as exc:
         raise UsageError(f"cannot read size: {text}", hint="e.g. 80G, 8192M, 2T") from exc
+
+
+def _vmotion_check(state, session, row) -> None:
+    """Every host this VM could vMotion to, its own cluster first, with the verdict.
+
+    The same two calls the pane makes — the candidates come from the inventory already in
+    hand, and only the check goes to the vCenter.
+    """
+    from .. import vmotion
+
+    groups = vmotion.targets(session, row)
+    candidates = [h for g in groups for h in g.hosts if h.available]
+    with render.working(f"checking {len(candidates)} hosts", quiet=state.as_json):
+        vmotion.check(session, row["obj"], candidates)
+
+    if state.as_json:
+        render.print_json({
+            "vm": {"name": row.get("name"), "moref": row["moref"]},
+            "clusters": [
+                {"name": g.name, "moref": g.moref, "current": g.current,
+                 "hosts": [{"name": h.name, "moref": h.moref, "current": h.current,
+                            "available": h.available and not h.errors,
+                            "errors": h.errors, "warnings": h.warnings}
+                           for h in g.hosts]}
+                for g in groups
+            ],
+        })
+        return
+
+    out = render.console()
+    out.print()
+    for group in groups:
+        head = Text("  ")
+        head.append(group.name, style="bold")
+        if group.current:
+            head.append("   the VM's cluster", style="muted")
+        out.print(head)
+        width = max((len(h.name) for h in group.hosts), default=8)
+        for host in group.hosts:
+            line = Text("    ")
+            usable = host.available and not host.errors
+            line.append(f"{host.name:<{width}}  ", style="ink" if usable else "muted")
+            line.append(f"{host.vms:>3} vms  ", style="muted")
+            line.append(host.note(),
+                        style="warn" if host.errors else
+                        ("info" if host.warnings else "muted"))
+            out.print(line)
+        out.print()
+    out.print(Padding(Text(f"move it with: zcli-vsphere vm move {row.get('name', '')} "
+                           "--host NAME", style="muted"), (0, 0, 1, 2)))

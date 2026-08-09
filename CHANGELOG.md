@@ -11,6 +11,14 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Added
 
+- **vMotion, from the actions pane.** `V` on a VM lists every host in the vCenter with the
+  VM's own cluster first — the move that shares its storage and networks — and everything
+  else underneath. vCenter is asked about each candidate with `CheckMigrate_Task` before
+  the list settles, so a host that cannot take the VM says so in vCenter's own words
+  rather than by failing four minutes into the task, and Enter on it is refused. The CLI
+  has had the move as `vm move --host` all along; `vm move --check` now prints the same
+  pre-flight.
+
 - **An object inspector, on both surfaces.** `zcli-vsphere inspect REF` shows a managed
   object's VMODL type, every property with its declared type and current value, and
   `--methods` gives the signatures with the privilege each needs; `--path config.hardware`

@@ -26,7 +26,7 @@ from typer.testing import CliRunner
 pytestmark = pytest.mark.unit
 
 
-def run(monkeypatch, argv, *, rows=None, answers=None, session=None):
+def run(monkeypatch, argv, *, rows=None, answers=None, session=None, tag_rows=None):
     """Invoke the CLI as the console script does, against a stubbed vCenter.
 
     `answers` feeds `typer.confirm`, so a test can decline a destructive prompt and check
@@ -49,7 +49,12 @@ def run(monkeypatch, argv, *, rows=None, answers=None, session=None):
     monkeypatch.setattr(Ctx, "session", lambda self, name=None: session)
     monkeypatch.setattr(inventory, "resolve", lambda s, ref, tag, many=False: list(rows))
     monkeypatch.setattr(inventory, "resolve_one", lambda s, ref, tag: rows[0])
-    monkeypatch.setattr(inventory, "rows_for", lambda s, tag: list(rows))
+    # `tag_rows` for the commands that read more than one type — vMotion wants the hosts
+    # and the clusters, and a harness answering "the VM rows" to every tag made a pane
+    # full of clusters called zbox-01.
+    tags = tag_rows or {}
+    monkeypatch.setattr(inventory, "rows_for",
+                        lambda s, tag: list(tags.get(tag, rows)))
     monkeypatch.setattr(ops, "snapshot_count", lambda vm: (2, 0))
 
     # Recorded at `_bulk`, which every acting command funnels through — not by patching
@@ -932,3 +937,120 @@ def test_inspect_puts_the_type_beside_the_name_not_in_its_own_column(monkeypatch
     line = next(ln for ln in result.output.splitlines() if "name(" in ln)
     assert "name(str)" in line, line
     assert "zbox-01" in line, "the value left the row its name is on"
+
+
+# ── vMotion ──────────────────────────────────────────────────────────────────
+
+
+def _cluster_rows():
+    """Two clusters, four hosts, one holding the VM. Enough to prove the ordering."""
+    from types import SimpleNamespace as N
+
+    def host(name, moref, cluster, **kw):
+        return {"name": name, "moref": moref, "tag": "h", "path": f"/dc/host/{name}",
+                "parent": f"vim.ClusterComputeResource:{cluster}", "obj": N(name=name),
+                "vm": kw.pop("vms", []), **kw}
+
+    hosts = [
+        host("esx-a1", "host-1", "domain-c1"),
+        host("esx-a2", "host-2", "domain-c1"),
+        host("esx-b1", "host-3", "domain-c2"),
+        host("esx-b2", "host-4", "domain-c2", **{"runtime.inMaintenanceMode": True}),
+    ]
+    clusters = [
+        {"name": "Prod", "moref": "domain-c1", "tag": "cl", "path": "/dc/host/Prod"},
+        {"name": "Edge", "moref": "domain-c2", "tag": "cl", "path": "/dc/host/Edge"},
+    ]
+    return hosts, clusters
+
+
+def test_vmotion_lists_the_vms_own_cluster_first():
+    """Asked for: the current cluster's hosts first, then everything else in the vCenter.
+
+    That ordering is the feature. A move inside the cluster shares the VM's storage and
+    networks and is the one an operator makes; the rest are shown because sometimes they
+    are the answer, and second because usually they are not.
+    """
+    from types import SimpleNamespace as N
+
+    import pytest
+
+    from zcli_vsphere import inventory, vmotion
+
+    hosts, clusters = _cluster_rows()
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        monkeypatch.setattr(inventory, "rows_for",
+                            lambda s, tag: hosts if tag == "h" else clusters)
+        # The VM runs on esx-a1, in Prod — which sorts *after* Edge. Chosen that way on
+        # purpose: with the VM in the alphabetically-first cluster, a plain sort by name
+        # passes this test while the pane shows the wrong cluster first.
+        row = {"name": "zbox-01", "moref": "vm-1", "tag": "vm",
+               "runtime.host": "vim.HostSystem:host-1", "obj": N(name="zbox-01")}
+        groups = vmotion.targets(N(), row)
+    finally:
+        monkeypatch.undo()
+
+    assert [g.name for g in groups] == ["Prod", "Edge"], (
+        "the VM's own cluster is not first")
+    assert groups[0].current and not groups[1].current
+    here = {h.name: h for g in groups for h in g.hosts}
+    assert here["esx-a1"].current and not here["esx-a1"].available
+    assert here["esx-b2"].note() == "in maintenance mode"
+    assert here["esx-b1"].available, "a host in another cluster should still be offered"
+
+
+def test_vmotion_check_reports_vcenters_own_sentence_per_host():
+    """`CheckMigrate_Task` answers per host. A host that cannot take this VM has to say so
+    here, in vCenter's words, rather than by failing four minutes into the move."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import vmotion
+
+    good = vmotion.Host(name="esx-a1", moref="host-1", obj=N())
+    bad = vmotion.Host(name="esx-a2", moref="host-2", obj=N())
+    answers = {
+        "host-1": N(error=[], warning=[]),
+        "host-2": N(error=[N(msg="The host does not support the virtual machine's "
+                                "current hardware requirements.")], warning=[]),
+    }
+
+    class Checker:
+        def CheckMigrate_Task(self, vm, host, testType):  # noqa: N802, N803 - vSphere's
+            key = "host-1" if host is good.obj else "host-2"
+            return N(info=N(state="success", result=[answers[key]], error=None))
+
+    session = N(content=N(vmProvisioningChecker=Checker()))
+    vmotion.check(session, N(), [good, bad])
+
+    assert good.note() == "ok"
+    assert "hardware requirements" in bad.note(), bad.note()
+    assert bad.errors and not good.errors
+
+
+def test_vm_move_check_prints_the_hosts_without_moving_anything(monkeypatch):
+    """`--check` is the CLI half of the pane's pre-flight: same two calls, no migration."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import vmotion
+
+    hosts, clusters = _cluster_rows()
+    monkeypatch.setattr(vmotion, "check", lambda s, vm, candidates: candidates)
+
+    def refuse(*_a, **_kw):
+        raise AssertionError("--check migrated the VM")
+
+    monkeypatch.setattr(vmotion, "migrate", refuse)
+
+    result, done = run(monkeypatch, ["vm", "move", "zbox-01", "--check"],
+                       rows=[{"name": "zbox-01", "moref": "vm-1", "tag": "vm",
+                              "path": "/x", "runtime.host": "vim.HostSystem:host-1",
+                              "obj": N(name="zbox-01")}],
+                       tag_rows={"h": hosts, "cl": clusters})
+
+    assert done == [], "a pre-flight moved something"
+    assert result.exit_code == 0, result.output
+    assert "Edge" in result.output and "Prod" in result.output
+    assert result.output.index("Prod") < result.output.index("Edge"), (
+        "the VM's own cluster is not printed first")
+    assert "the VM is here" in result.output

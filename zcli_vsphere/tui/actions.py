@@ -63,6 +63,11 @@ VM_ACTIONS = (
     # Opens a pane rather than reporting a 200-character URL into a one-line status bar.
     Action("l", "console links", lambda session, row, value=None: _console(session, row),
            note="web + vmrc", opens="console"),
+    # `V` beside `X`, so the pair reads as what it is: vMotion within this vCenter,
+    # cross-vCenter vMotion out of it. Uppercase for the same reason `X` is — a migration
+    # is not something a neighbouring keystroke should start by accident.
+    Action("V", "vMotion", lambda session, row, value=None: "",
+           note="another host here", opens="vmotion"),
     # `X`, not `x`: `x` is the actions pane itself, and a migration to another vCenter is
     # not something a neighbouring keystroke should ever start by accident.
     Action("X", "xvMotion", lambda session, row, value=None: "",

@@ -1,0 +1,248 @@
+"""Pick a host and move the VM there.
+
+The cross-vCenter wizard has five phases because a migration between two vCenters has five
+decisions in it. This one has a single decision — which host — so it is a single pane: the
+candidates, in the order they are actually considered, and Enter.
+
+The VM's own cluster comes first with its hosts, and every other cluster in the vCenter
+follows underneath. That ordering is the whole layout: a move inside the cluster is the
+usual one and the cheap one, and the rest are there because sometimes they are the answer.
+
+vCenter is asked about each candidate before the list settles — `CheckMigrate_Task`, per
+host — so a host that cannot take this VM says so with vCenter's own sentence rather than
+by failing four minutes into the move.
+"""
+
+from __future__ import annotations
+
+from rich.text import Text
+from textual import work
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Vertical, VerticalScroll
+from textual.screen import ModalScreen
+from textual.widgets import Static
+
+from .. import theme, vmotion
+from ..errors import fault_text
+from .widgets import PaneBar, pane_hints, pane_title
+
+
+class VMotionScreen(ModalScreen[None]):
+    """One VM, every host it could move to, grouped by cluster."""
+
+    BINDINGS = [
+        Binding("escape,q", "close", "close", show=False),
+        Binding("down", "next", "next", show=False),
+        Binding("up", "prev", "previous", show=False),
+        Binding("enter", "go", "migrate", show=False),
+        Binding("ctrl+y", "copy", "copy", show=False),
+    ]
+
+    def __init__(self, session, row: dict):
+        super().__init__()
+        self.session = session
+        self.row = row
+        self.groups: list[vmotion.Group] = []
+        # One flat list of what the cursor can land on: the group headings are not
+        # selectable, because a cluster is not somewhere a VM can be sent.
+        self.hosts: list[vmotion.Host] = []
+        self.cursor = 0
+        self.checking = True
+        self.error: str | None = None
+        self.moving = False
+        self.result: str | None = None
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="vmotion", classes="pane-modal"):
+            yield PaneBar(pane_title(self._title()), id="vmotion-title",
+                          classes="pane-title")
+            body = VerticalScroll(Static(id="vmotion-list"), id="vmotion-body",
+                                  classes="pane-body")
+            body.can_focus = False
+            yield body
+            yield PaneBar(self._hints(), id="vmotion-hint", classes="pane-hints")
+
+    def on_mount(self) -> None:
+        self.groups = vmotion.targets(self.session, self.row)
+        self.hosts = [h for g in self.groups for h in g.hosts]
+        self.cursor = next((i for i, h in enumerate(self.hosts) if h.available), 0)
+        self._paint()
+        self._check()
+
+    # ── asking vCenter ───────────────────────────────────────────────────────
+
+    @work(thread=True, exclusive=True)
+    def _check(self) -> None:
+        candidates = [h for h in self.hosts if h.available]
+        try:
+            vmotion.check(self.session, self.row["obj"], candidates)
+        except Exception as exc:  # noqa: BLE001 - a pane must not take the app with it
+            self.app.call_from_thread(self._checked, fault_text(exc))
+            return
+        self.app.call_from_thread(self._checked, None)
+
+    def _checked(self, error: str | None) -> None:
+        self.checking = False
+        self.error = error
+        self._paint()
+
+    # ── moving ───────────────────────────────────────────────────────────────
+
+    @work(thread=True, exclusive=True)
+    def _move(self, host: vmotion.Host) -> None:
+        from ..ops import task
+
+        try:
+            task(vmotion.migrate(self.row["obj"], host))
+        except Exception as exc:  # noqa: BLE001 - the fault belongs on screen
+            self.app.call_from_thread(self._moved, host, fault_text(exc))
+            return
+        self.app.call_from_thread(self._moved, host, None)
+
+    def _moved(self, host: vmotion.Host, error: str | None) -> None:
+        self.moving = False
+        if error:
+            self.error = error
+            self._paint()
+            return
+        self.result = f"moved to {host.name}"
+        # The pane's job is done, and the page underneath is where the VM's new host is
+        # shown — so say it there rather than leaving a pane open on a stale list.
+        self.app.notify(self.result)
+        self.dismiss(None)
+
+    # ── painting ─────────────────────────────────────────────────────────────
+
+    def _title(self) -> str:
+        name = self.row.get("name", "?")
+        moref = self.row.get("moref", "")
+        return f"{name} · {moref} · vMotion" if moref else f"{name} · vMotion"
+
+    def _hints(self) -> Text:
+        if self.moving:
+            return pane_hints(("", "migrating…"))
+        return pane_hints(("⏎", "migrate here"), ("↑↓", "move"), ("^Y", "copy"),
+                          ("esc", "close"))
+
+    def _paint(self) -> None:
+        self.query_one("#vmotion-title", PaneBar).update(pane_title(self._title()))
+        self.query_one("#vmotion-hint", PaneBar).update(self._hints())
+        self.query_one("#vmotion-list", Static).update(self._body())
+        self.call_after_refresh(self._follow_cursor)
+
+    def _follow_cursor(self) -> None:
+        """Keep the selected host on screen — a vCenter with six clusters scrolls."""
+        try:
+            body = self.query_one("#vmotion-body", VerticalScroll)
+        except Exception:  # noqa: BLE001 - painted before the pane finished mounting
+            return
+        line = self._line_of(self.cursor)
+        top = body.scroll_offset.y
+        height = max(1, body.size.height)
+        if line < top:
+            body.scroll_to(y=line, animate=False)
+        elif line >= top + height:
+            body.scroll_to(y=line - height + 1, animate=False)
+
+    def _line_of(self, index: int) -> int:
+        """Which painted line a host sits on, headings and blank lines included."""
+        line = 0
+        seen = 0
+        for group in self.groups:
+            line += 1  # the heading
+            for _host in group.hosts:
+                if seen == index:
+                    return line
+                seen += 1
+                line += 1
+            line += 1  # the blank line under the group
+        return line
+
+    def _body(self) -> Text:
+        if self.error:
+            return Text(f"\n  {self.error}\n", style=theme.ORANGE)
+        if not self.hosts:
+            return Text("\n  no other host in this vCenter\n", style=theme.MUTED)
+
+        width = max(len(h.name) for h in self.hosts)
+        out = Text()
+        index = 0
+        for group in self.groups:
+            head = Text(f" {group.name}", style=f"bold {theme.INK}")
+            if group.current:
+                # Said once, on the heading: every host under it is in the VM's cluster,
+                # which is the thing that makes them the obvious candidates.
+                head.append("   the VM's cluster", style=theme.MUTED)
+            out.append_text(head)
+            out.append("\n")
+            for host in group.hosts:
+                selected = index == self.cursor
+                usable = host.available and not host.errors
+                out.append(f" {theme.CURSOR if selected else ' '} ", style=theme.AMBER)
+                out.append(f"{host.name:<{width}}  ",
+                           style=theme.INK if usable else theme.MUTED)
+                out.append(f"{host.vms:>3} vms  ", style=theme.LINE)
+                out.append(self._note(host), style=self._note_style(host))
+                out.append("\n")
+                index += 1
+            out.append("\n")
+        return out
+
+    def _note(self, host: vmotion.Host) -> str:
+        if self.checking and host.available:
+            return "checking…"
+        return host.note()
+
+    def _note_style(self, host: vmotion.Host) -> str:
+        if host.errors:
+            return theme.ORANGE
+        if host.warnings:
+            return theme.AMBER
+        return theme.MUTED
+
+    # ── moving about ─────────────────────────────────────────────────────────
+
+    def _move_cursor(self, by: int) -> None:
+        if not self.hosts:
+            return
+        self.cursor = max(0, min(self.cursor + by, len(self.hosts) - 1))
+        self._paint()
+
+    def action_next(self) -> None:
+        self._move_cursor(1)
+
+    def action_prev(self) -> None:
+        self._move_cursor(-1)
+
+    def action_go(self) -> None:
+        """Start the migration, once — and never onto a host that cannot take it."""
+        if self.moving or self.checking or not self.hosts:
+            return
+        host = self.hosts[self.cursor]
+        if not host.available:
+            self.app.notify(f"{host.name}: {host.note()}", severity="warning")
+            return
+        if host.errors:
+            # vCenter has already said no. Letting it through would mean watching a task
+            # fail with the same sentence four minutes later.
+            self.app.notify(f"{host.name}: {host.errors[0]}", severity="warning")
+            return
+        self.moving = True
+        self._paint()
+        self._move(host)
+
+    def action_copy(self) -> None:
+        from .detail import CopyScreen
+
+        if not self.hosts:
+            return
+        host = self.hosts[self.cursor]
+        self.app.push_screen(CopyScreen(
+            f"vMotion · {self.row.get('name', '?')}",
+            [("target host", host.name), ("target moref", host.moref),
+             ("vm", self.row.get("name", "")), ("vm moref", self.row.get("moref", ""))],
+        ))
+
+    def action_close(self) -> None:
+        self.dismiss(None)

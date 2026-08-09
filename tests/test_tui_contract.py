@@ -3660,8 +3660,12 @@ def test_no_operation_can_be_run_by_a_single_letter():
                     bound |= {k.strip() for k in str(binding.key).split(",")}
 
     # `x` and `g` are the two that reach objects, and neither does anything by itself.
+    # `V` is here on the same grounds and no others: the explorer binds it for the VMs
+    # lens, and in the actions pane it opens the vMotion chooser — which runs nothing.
+    # Reaching it by reflex costs a pane you press escape on. An entry that *acted* on a
+    # letter another screen already uses does not belong in this list.
     overlap = action_keys & bound - {"x", "g", "r", "d", "e", "s", "p", "c", "l", "k", "u",
-                                     "m", "o", "D"}
+                                     "m", "o", "D", "V"}
     assert not overlap, f"object actions still reachable by a bare key: {sorted(overlap)}"
 
     from zcli_vsphere.tui.detail import ActionScreen, DetailScreen
@@ -6652,3 +6656,103 @@ def test_the_type_rides_with_the_name_rather_than_taking_a_column():
     # value on screen with it.
     widest = max(len(line) for line in lines)
     assert widest <= 108, f"a row runs {widest} columns past a 108-wide pane"
+
+
+def _vmotion_screen(*, errors_on=()):
+    """The pane over two clusters, with vCenter refusing whichever hosts are named."""
+    import asyncio
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import inventory, vmotion
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.vmotion import VMotionScreen
+
+    def host(name, moref, cluster, **kw):
+        return {"name": name, "moref": moref, "tag": "h", "path": f"/dc/host/{name}",
+                "parent": f"vim.ClusterComputeResource:{cluster}", "obj": N(name=name),
+                "vm": [], **kw}
+
+    hosts = [host("esx-a1", "host-1", "domain-c1"), host("esx-a2", "host-2", "domain-c1"),
+             host("esx-b1", "host-3", "domain-c2")]
+    clusters = [{"name": "Prod", "moref": "domain-c1", "tag": "cl", "path": "/p"},
+                {"name": "Edge", "moref": "domain-c2", "tag": "cl", "path": "/e"}]
+    # The VM runs in Prod, which sorts *after* Edge — so a pane that merely sorted by
+    # name would pass a test written the other way round while showing the wrong cluster.
+    row = {"name": "zbox-01", "moref": "vm-1", "tag": "vm", "path": "/x",
+           "runtime.host": "vim.HostSystem:host-1", "obj": N(name="zbox-01")}
+    moved = []
+
+    async def drive(monkeypatch, keys):
+        monkeypatch.setattr(inventory, "rows_for",
+                            lambda s, tag: hosts if tag == "h" else clusters)
+
+        def check(_s, _vm, candidates):
+            for candidate in candidates:
+                candidate.checked = True
+                if candidate.name in errors_on:
+                    candidate.errors = ["The host does not support the VM's hardware."]
+            return candidates
+
+        monkeypatch.setattr(vmotion, "check", check)
+        monkeypatch.setattr(vmotion, "migrate",
+                            lambda vm, host, **kw: moved.append(host.name))
+
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            screen = VMotionScreen(N(content=N()), row)
+            app.push_screen(screen)
+            for _ in range(30):
+                await pilot.pause()
+            for key in keys:
+                await pilot.press(key)
+                for _ in range(20):
+                    await pilot.pause()
+            return {"body": screen._body().plain, "title": screen._title(),
+                    "cursor": screen.hosts[screen.cursor].name,
+                    "order": [h.name for h in screen.hosts]}
+
+    def go(keys=()):
+        import pytest
+
+        monkeypatch = pytest.MonkeyPatch()
+        try:
+            return asyncio.run(drive(monkeypatch, keys)), moved
+        finally:
+            monkeypatch.undo()
+
+    return go
+
+
+def test_the_vmotion_pane_puts_the_vms_own_cluster_first():
+    """Asked for: the current cluster's hosts, then everything else in the vCenter. The
+    VM here runs in Prod, which sorts *after* Edge, so a pane that merely sorted by name
+    fails this — the first version of this test used the other cluster and proved
+    nothing."""
+    view, _moved = _vmotion_screen()()
+
+    assert view["order"] == ["esx-a1", "esx-a2", "esx-b1"], view["order"]
+    body = view["body"]
+    assert body.index("Prod") < body.index("Edge"), body
+    assert "the VM's cluster" in body.splitlines()[0]
+    assert "the VM is here" in body, "the host it is on is not marked"
+    assert view["cursor"] == "esx-a2", "the cursor started on a host it cannot move to"
+
+
+def test_the_vmotion_pane_refuses_a_host_vcenter_has_already_rejected():
+    """The check exists so a bad target is refused now rather than four minutes into a
+    task. A pane that showed the verdict and migrated anyway would be worse than one that
+    never checked."""
+    view, moved = _vmotion_screen(errors_on={"esx-a2"})(keys=("enter",))
+
+    assert "hardware" in view["body"], view["body"]
+    assert moved == [], "it migrated onto a host vCenter had rejected"
+
+
+def test_the_vmotion_pane_migrates_to_the_selected_host():
+    """The other half: a pane nobody can migrate from is a pane that does not work."""
+    view, moved = _vmotion_screen()(keys=("down", "enter"))
+
+    assert moved == ["esx-b1"], f"cursor was on {view['cursor']}, moved {moved}"

@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 224 problems the build actually hit — including one where my own safety guard
+      records the 225 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 671 unit &middot; 9 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 677 unit &middot; 9 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (224)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (225)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3725,6 +3725,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-226">
+        <header>
+          <span class="num">226</span>
+          <div>
+            <h3>Cross-vCenter vMotion shipped; ordinary vMotion never had a pane</h3>
+            <p class="area">Migration &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>This may sound stupid, but we implemented xvMotion and not the regular vMotion.</em> Pressing <kbd>x</kbd> on a VM offered a migration to another vCenter and nothing for the move an operator makes weekly.</dd>
+          <dt>Cause</dt><dd>Not an oversight in the engine — <code>vm move --host</code> has always done it — but the hard case got a five-phase wizard and the easy one got a flag. The TUI never asked <em>which host</em>, which is the only question a same-vCenter move has.</dd>
+          <dt>Fix</dt><dd><kbd>V</kbd> in the actions pane: every host in the vCenter, the VM's own cluster first with its own hosts, every other cluster underneath. One decision, so one pane rather than a wizard. <code>vm move --check</code> prints the same list.</dd>
+          <dt>Why this way</dt><dd class="why">The ordering <em>is</em> the feature. A move inside the cluster shares the VM's storage and its networks, DRS already balances across those hosts, and it is the cheap one; the rest are shown because sometimes they are the answer, and second because usually they are not. Both tests for that were written with the VM in the alphabetically-first cluster, so sorting by name passed them — they now put it in the cluster that sorts last, and a plain sort fails.<br><br><code>CheckMigrate_Task</code> runs per candidate before the list settles, so a host that cannot take the VM carries vCenter's own sentence and <kbd>Enter</kbd> on it is refused rather than starting a task that fails with the same sentence four minutes later.<br><br>The key cost an argument with the suite. <kbd>V</kbd> pairs with <kbd>X</kbd> — vMotion here, cross-vCenter vMotion out of here — but the explorer binds <kbd>V</kbd> for the VMs lens, and a guard exists precisely to catch an operation landing on a letter another screen already uses. It is allowed, recorded in that guard with its reasoning: <kbd>V</kbd> opens a chooser and runs nothing, so reaching it by reflex costs a pane you press escape on.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-225">
         <header>
           <span class="num">225</span>
@@ -3863,7 +3879,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">671</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">677</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">9</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

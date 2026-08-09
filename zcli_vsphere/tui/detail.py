@@ -3632,6 +3632,10 @@ class DetailScreen(Screen):
             from .inspector import InspectorScreen
 
             self.app.push_screen(InspectorScreen(self.app.session, self.row))
+        elif action.opens == "vmotion":
+            from .vmotion import VMotionScreen
+
+            self.app.push_screen(VMotionScreen(self.app.session, self.row))
         elif action.opens == "xvmotion":
             from .xvmotion import XvMotionWizard
 
