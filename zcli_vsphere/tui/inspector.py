@@ -38,6 +38,11 @@ from .. import inspection, theme
 from ..errors import fault_text
 from .widgets import PaneBar, pane_hints, pane_title
 
+# How much of a line the name and its type may take before the values start. A property
+# name plus a fully-qualified VMODL type runs to 50 characters and the values are the part
+# being read, so the column is capped and the rare long one is allowed to be ragged.
+HEAD_MAX = 52
+
 
 @dataclass
 class Row:
@@ -277,10 +282,18 @@ class InspectorScreen(ModalScreen[None]):
         if not self.rows:
             return Text("\n  nothing to show\n", style=theme.MUTED)
 
+        # Two columns, not three. The declared type rides with the name it belongs to —
+        # `rootFolder(Folder)` — because a column of its own is a column's worth of space
+        # taken from the values, which are the part being read.
+        def head(row: Row) -> str:
+            return f"{row.node.label}({row.node.type_name})"
+
         # Measured across what is on screen, indentation included, so opening a branch
-        # does not shift the columns of everything above it.
-        labels = max(len(r.node.label) + r.depth * 2 for r in self.rows)
-        types = max(len(r.node.type_name) for r in self.rows)
+        # does not shift the columns of everything above it — but capped, because one
+        # `vim.CustomFieldsManager.FieldDef[]` should not push every value on the screen
+        # off the right-hand side. A head longer than the cap keeps its full name and
+        # takes its value with it.
+        width = min(HEAD_MAX, max(len(head(r)) + r.depth * 2 for r in self.rows))
         out = Text()
         for index, row in enumerate(self.rows):
             selected = index == self.cursor
@@ -289,9 +302,11 @@ class InspectorScreen(ModalScreen[None]):
             # The marker carries the state: closed, open, or nothing to open.
             marker = ("▾ " if row.expanded else "▸ ") if row.openable else "  "
             out.append("  " * row.depth + marker, style=theme.LINE)
-            out.append(f"{node.label:<{labels - row.depth * 2}}  ",
+            out.append(node.label,
                        style=theme.INK if selected or node.value is not None else theme.MUTED)
-            out.append(f"{node.type_name:<{types}}  ", style=theme.LINE)
+            # Dimmer than the name: it is what the field *could* hold, beside what it does.
+            out.append(f"({node.type_name})", style=theme.LINE)
+            out.append(" " * max(2, width - row.depth * 2 - len(head(row)) + 2))
             if row.loading:
                 out.append("reading…\n", style=theme.MUTED)
                 continue

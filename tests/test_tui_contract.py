@@ -6617,3 +6617,38 @@ def test_the_inspector_opens_on_the_vcenter_at_the_top_of_the_tree():
 
     assert "content" in before["paths"], f"the vCenter would not open: {before['paths']}"
     assert "vcenter" in before["title"]
+
+
+def test_the_type_rides_with_the_name_rather_than_taking_a_column():
+    """Asked for: `rootFolder(Folder)` instead of a middle column of declared types. A
+    column of its own is a column's worth of space taken from the values, which are the
+    part being read — and on a deep branch it was pushing them off the screen."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.inspector import InspectorScreen
+
+    obj, session, _collector = _inspectable()
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/x", "tag": "vm", "obj": obj}
+
+    async def painted():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 26)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            screen = InspectorScreen(session, row)
+            app.push_screen(screen)
+            for _ in range(30):
+                await pilot.pause()
+            return screen._body().plain.splitlines()
+
+    lines = asyncio.run(painted())
+    parent = next(line for line in lines if "parent(" in line)
+
+    assert "parent(ManagedEntity)" in parent, parent
+    assert "Folder:group-v1" in parent, "the value lost its place beside the name"
+    # Nothing may run past the pane. A single long VMODL type name used to take every
+    # value on screen with it.
+    widest = max(len(line) for line in lines)
+    assert widest <= 108, f"a row runs {widest} columns past a 108-wide pane"

@@ -913,3 +913,22 @@ def test_inspecting_the_vcenter_reaches_the_service_instance(monkeypatch):
     assert "ServiceInstance" in result.output
     # The three properties a ServiceInstance has, one of which is the whole API.
     assert "content" in result.output and "capability" in result.output
+
+
+def test_inspect_puts_the_type_beside_the_name_not_in_its_own_column(monkeypatch):
+    """`rootFolder(Folder)`, on both surfaces. A column of declared types is a column's
+    worth of space taken from the values, which are the part being read."""
+    from pyVmomi import vim
+
+    from zcli_vsphere import inspection
+
+    monkeypatch.setattr(inspection, "read",
+                        lambda s, o, names: ({"name": "zbox-01"}, {}))
+
+    result, _done = run(monkeypatch, ["inspect", "zbox-01"],
+                        rows=[{"name": "zbox-01", "moref": "vm-1", "path": "/x",
+                               "tag": "vm", "obj": vim.VirtualMachine("vm-1")}])
+
+    line = next(ln for ln in result.output.splitlines() if "name(" in ln)
+    assert "name(str)" in line, line
+    assert "zbox-01" in line, "the value left the row its name is on"

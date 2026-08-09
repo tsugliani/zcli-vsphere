@@ -3696,7 +3696,13 @@ ISSUES = [
        "contents belonged: the collector usually wraps a missing property's fault in a "
        "<code>LocalizedMethodFault</code> and this one arrived bare, so reaching through "
        "it for a <code>.fault</code> that was not there lost the twenty-nine properties "
-       "that had been read perfectly well.",
+       "that had been read perfectly well.<br><br>"
+       "Last on the layout: the declared type had a column of its own, which is a "
+       "column's worth of space taken from the values — the part actually being read. It "
+       "rides with the name it belongs to now, <code>rootFolder(Folder)</code>, and the "
+       "name column is capped so that one "
+       "<code>vim.CustomFieldsManager.FieldDef[]</code> cannot push every value on the "
+       "screen off the right-hand side. Same on both surfaces.",
    tag="reported"),
 
  dict(n=224, area="Layout", title="Twenty-two of thirty-five pane bars still did not fill their pane",
@@ -4036,7 +4042,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 669, "no network, no config, no vCenter", "the default run"),
+ ("unit", 671, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

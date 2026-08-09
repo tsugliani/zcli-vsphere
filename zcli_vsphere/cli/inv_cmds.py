@@ -1662,19 +1662,28 @@ def _inspect_header(row: dict, info) -> None:
 
 
 def _inspect_nodes(nodes, optional: list[bool] | None = None) -> None:
-    """One line per field: name, type, value. The three questions, in that order."""
+    """One line per field: what it is called and could hold, then what is in it.
+
+    Two columns rather than three. The declared type rides with the name it belongs to —
+    `rootFolder(Folder)` — because a column of its own is a column's worth of space taken
+    from the values, which are the part being read. A trailing `?` marks an optional
+    property, so an empty one can be told from a missing one.
+    """
     out = render.console()
+    heads = [f"{n.label}({n.type_name}{'?' if optional and optional[i] else ''})"
+             for i, n in enumerate(nodes)]
+    # Capped: one fully-qualified VMODL type name should not push every value on the
+    # page off to the right. A longer head keeps its name and takes its value with it.
+    width = min(52, max([len(h) for h in heads] + [8]))
     out.print()
-    width = max([len(n.label) for n in nodes] + [8])
-    types = max([len(n.type_name) for n in nodes] + [8])
-    for i, node in enumerate(nodes):
+    for node, name in zip(nodes, heads, strict=True):
         line = Text("  ")
         # A field that is set reads as ink, an unset optional as muted: the shape of the
         # object is visible down the left edge without reading a single value.
         style = "crit" if node.refused else ("ink" if node.value is not None else "muted")
-        line.append(f"{node.label:<{width}}  ", style=style)
-        mark = "?" if optional and optional[i] else " "
-        line.append(f"{node.type_name + mark:<{types + 1}}  ", style="muted")
+        line.append(node.label, style=style)
+        line.append(name[len(node.label):], style="muted")
+        line.append(" " * max(2, width - len(name) + 2))
         line.append(node.preview(), style="warn" if node.refused else "info")
         if node.container:
             line.append("  ›", style="muted")

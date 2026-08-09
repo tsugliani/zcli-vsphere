@@ -25,7 +25,8 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   object arrives in one batched read — and a property vCenter refuses is shown as refused
   rather than blank. The vCenter itself opens too — it has no managed object of its own,
   so it resolves to the `ServiceInstance` and its `content`, the entry point to every
-  manager in the system.
+  manager in the system. Each row reads `rootFolder(Folder)` — the declared type beside the
+  name rather than in a column of its own, so the values get the width.
 
 ### Fixed
 
