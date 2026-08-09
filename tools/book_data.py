@@ -3685,7 +3685,17 @@ ISSUES = [
        "bar drawn from a clock looks the same whether the task is moving or wedged, which "
        "is the question it exists to answer. It stays on screen at 100% with the sentence "
        "underneath: a pane that vanishes when it finishes takes the only evidence it "
-       "worked with it. Watched live at 5%, 20%, 27% … 97% on a real move.",
+       "worked with it. Watched live at 5%, 20%, 27% … 97% on a real move.<br><br>"
+       "Then two things the list was missing. Each candidate carries a CPU and a memory "
+       "bar, through the same two functions the host list uses so a host reading 70% "
+       "there reads 70% here: choosing a destination is choosing where the load goes, and "
+       "a name and a VM count do not say that — three VMs on a host at 91% memory is a "
+       "worse destination than twenty on one at 34%. And the bar names both ends, "
+       "<em>esxi11 → esxi12</em>, because two hosts in an estate often differ by one "
+       "character and naming only the destination leaves the more important half to "
+       "memory. The finished line keeps it: the source is captured before the move, since "
+       "afterwards the VM's current host <em>is</em> the target and it would read "
+       "\"from esx-a2 to esx-a2\".",
    tag="reported"),
 
  dict(n=225, area="Inventory", title="The inspector was a stack of lists where the object is a tree",
@@ -4077,7 +4087,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 679, "no network, no config, no vCenter", "the default run"),
+ ("unit", 681, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

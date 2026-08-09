@@ -946,14 +946,20 @@ def _cluster_rows():
     """Two clusters, four hosts, one holding the VM. Enough to prove the ordering."""
     from types import SimpleNamespace as N
 
-    def host(name, moref, cluster, **kw):
+    def host(name, moref, cluster, *, cpu=0, mem=0, **kw):
         return {"name": name, "moref": moref, "tag": "h", "path": f"/dc/host/{name}",
                 "parent": f"vim.ClusterComputeResource:{cluster}", "obj": N(name=name),
-                "vm": kw.pop("vms", []), **kw}
+                "vm": kw.pop("vms", []),
+                "summary.hardware.cpuMhz": 1000,
+                "summary.hardware.numCpuCores": 10,
+                "summary.hardware.memorySize": 100 * 1024 * 1024,
+                "summary.quickStats.overallCpuUsage": cpu * 100,
+                "summary.quickStats.overallMemoryUsage": mem,
+                **kw}
 
     hosts = [
-        host("esx-a1", "host-1", "domain-c1"),
-        host("esx-a2", "host-2", "domain-c1"),
+        host("esx-a1", "host-1", "domain-c1", cpu=12, mem=34),
+        host("esx-a2", "host-2", "domain-c1", cpu=80, mem=91),
         host("esx-b1", "host-3", "domain-c2"),
         host("esx-b2", "host-4", "domain-c2", **{"runtime.inMaintenanceMode": True}),
     ]
@@ -1054,3 +1060,6 @@ def test_vm_move_check_prints_the_hosts_without_moving_anything(monkeypatch):
     assert result.output.index("Prod") < result.output.index("Edge"), (
         "the VM's own cluster is not printed first")
     assert "the VM is here" in result.output
+    # The same two bars the pane shows: a candidate's load is half the choice.
+    busy = next(ln for ln in result.output.splitlines() if "esx-a2" in ln)
+    assert "cpu" in busy and " 80%" in busy and " 91%" in busy, busy

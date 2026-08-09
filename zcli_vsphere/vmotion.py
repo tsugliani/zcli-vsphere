@@ -40,6 +40,11 @@ class Host:
     connected: bool = True
     maintenance: bool = False
     vms: int = 0
+    # What the host is already carrying, as percentages. Straight from the same rows the
+    # host list is drawn from, through the same two functions, so a host that reads 70%
+    # there reads 70% here — two ways of computing "busy" is one way too many.
+    cpu_pct: float = 0.0
+    mem_pct: float = 0.0
     # Filled in by `check`, per host: vCenter's own sentences.
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
@@ -107,6 +112,8 @@ def targets(session, row: dict) -> list[Group]:
                 moref=key,
                 current=bool(home) and parent == home,
             )
+        from .objects import _host_cpu_pct, _host_mem_pct
+
         grouped[key].hosts.append(Host(
             name=host.get("name", "?"),
             moref=host["moref"],
@@ -115,6 +122,8 @@ def targets(session, row: dict) -> list[Group]:
             connected=(host.get("runtime.connectionState") or "connected") == "connected",
             maintenance=bool(host.get("runtime.inMaintenanceMode")),
             vms=len(host.get("vm") or []),
+            cpu_pct=_host_cpu_pct(host),
+            mem_pct=_host_mem_pct(host),
         ))
 
     groups = sorted(grouped.values(), key=lambda g: (not g.current, g.name.lower()))

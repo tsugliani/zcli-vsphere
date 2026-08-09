@@ -1032,6 +1032,12 @@ def _vmotion_check(state, session, row) -> None:
             usable = host.available and not host.errors
             line.append(f"{host.name:<{width}}  ", style="ink" if usable else "muted")
             line.append(f"{host.vms:>3} vms  ", style="muted")
+            # The same two bars the pane shows: choosing a destination is choosing where
+            # the load goes, and a name and a VM count do not say that.
+            line.append(f"cpu {theme.bar_pct(host.cpu_pct, 10)}  ",
+                        style=theme.gradient(host.cpu_pct))
+            line.append(f"mem {theme.bar_pct(host.mem_pct, 10)}  ",
+                        style=theme.gradient(host.mem_pct))
             line.append(host.note(),
                         style="warn" if host.errors else
                         ("info" if host.warnings else "muted"))

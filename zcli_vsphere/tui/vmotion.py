@@ -28,6 +28,22 @@ from ..errors import fault_text
 from .panes import progress_bar
 from .widgets import PaneBar, pane_hints, pane_title
 
+# Short on purpose: two of them sit on every row beside a hostname and a verdict, and the
+# question they answer is "roughly how loaded", not "to the nearest percent".
+LOAD_BAR = 10
+
+
+def _load(label: str, percent: float) -> Text:
+    """A host's load as a small bar, coloured the way it is everywhere else in the app.
+
+    The usage gradient rather than the task colours: a host at 90% is nearly *full*, which
+    is bad news, where a task at 90% is nearly done.
+    """
+    out = Text(f"{label} ", style=theme.LINE)
+    out.append(theme.bar(percent, LOAD_BAR), style=theme.gradient(percent))
+    out.append(f"{percent:>4.0f}%", style=theme.MUTED)
+    return out
+
 
 class VMotionScreen(ModalScreen[None]):
     """One VM, every host it could move to, grouped by cluster."""
@@ -53,6 +69,7 @@ class VMotionScreen(ModalScreen[None]):
         self.error: str | None = None
         self.moving = False
         self.done = False
+        self._moved_from: str | None = None
         self.result: str | None = None
 
     def compose(self) -> ComposeResult:
@@ -119,8 +136,12 @@ class VMotionScreen(ModalScreen[None]):
             line = Text(f" {theme.OK} ", style=theme.GREEN)
             line.append(f"{self.row.get('name', 'the VM')} is now on {host.name}",
                         style=theme.INK)
+            line.append(f"  (from {self._moved_from or '?'})", style=theme.MUTED)
         else:
-            label = f"  → {host.name} "
+            # Both ends named. "migrating…" answers whether something is happening; this
+            # answers what is happening, which is the question when two hosts have similar
+            # names and the wrong one would be a bad afternoon.
+            label = f"  {self._from_name()} → {host.name} "
             room = max(12, self.query_one("#vmotion").size.width - len(label) - 8)
             line.append(progress_bar(percent, width=room))
             line.append(label, style=theme.MUTED)
@@ -215,11 +236,23 @@ class VMotionScreen(ModalScreen[None]):
                 out.append(f"{host.name:<{width}}  ",
                            style=theme.INK if usable else theme.MUTED)
                 out.append(f"{host.vms:>3} vms  ", style=theme.LINE)
+                # What the candidate is already carrying. Choosing a host is choosing
+                # where the load goes, and a name and a VM count do not say that: three
+                # VMs on a host at 90% memory is a worse destination than twenty on one
+                # at 40%.
+                out.append_text(_load("cpu", host.cpu_pct))
+                out.append("  ")
+                out.append_text(_load("mem", host.mem_pct))
+                out.append("  ")
                 out.append(self._note(host), style=self._note_style(host))
                 out.append("\n")
                 index += 1
             out.append("\n")
         return out
+
+    def _from_name(self) -> str:
+        """The host the VM is on now, for the "from → to" line."""
+        return next((h.name for h in self.hosts if h.current), "here")
 
     def _note(self, host: vmotion.Host) -> str:
         if self.checking and host.available:
@@ -261,6 +294,9 @@ class VMotionScreen(ModalScreen[None]):
             self.app.notify(f"{host.name}: {host.errors[0]}", severity="warning")
             return
         self.moving = True
+        # Recorded before the move: once it lands, the VM's current host *is* the target
+        # and the line would read "from esx-a2 to esx-a2".
+        self._moved_from = self._from_name()
         self._paint()
         self._progress(host, 0)
         self._move(host)

@@ -6668,12 +6668,21 @@ def _vmotion_screen(*, errors_on=()):
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.vmotion import VMotionScreen
 
-    def host(name, moref, cluster, **kw):
+    def host(name, moref, cluster, *, cpu=0, mem=0, **kw):
         return {"name": name, "moref": moref, "tag": "h", "path": f"/dc/host/{name}",
                 "parent": f"vim.ClusterComputeResource:{cluster}", "obj": N(name=name),
-                "vm": [], **kw}
+                "vm": [],
+                # As the collector delivers them, so the pane computes its percentages the
+                # same way the host list does rather than being handed the answer.
+                "summary.hardware.cpuMhz": 1000,
+                "summary.hardware.numCpuCores": 10,
+                "summary.hardware.memorySize": 100 * 1024 * 1024,
+                "summary.quickStats.overallCpuUsage": cpu * 100,
+                "summary.quickStats.overallMemoryUsage": mem,
+                **kw}
 
-    hosts = [host("esx-a1", "host-1", "domain-c1"), host("esx-a2", "host-2", "domain-c1"),
+    hosts = [host("esx-a1", "host-1", "domain-c1", cpu=12, mem=34),
+             host("esx-a2", "host-2", "domain-c1", cpu=80, mem=91),
              host("esx-b1", "host-3", "domain-c2")]
     clusters = [{"name": "Prod", "moref": "domain-c1", "tag": "cl", "path": "/p"},
                 {"name": "Edge", "moref": "domain-c2", "tag": "cl", "path": "/e"}]
@@ -6852,3 +6861,33 @@ def test_the_vmotion_bar_is_drawn_from_the_task_not_from_a_guess():
     assert done, "the migration never finished"
     assert "40" in seen, f"the bar never showed the task's own progress: {seen}"
     assert seen[-1] == "done", seen
+
+
+def test_the_vmotion_pane_shows_how_loaded_each_candidate_is():
+    """Asked for: CPU and memory bars beside each host. Choosing a destination is choosing
+    where the load goes, and a name and a VM count do not say that — three VMs on a host
+    at 91% memory is a worse destination than twenty on one at 34%.
+
+    The percentages come from the raw counters through the same two functions the host
+    list uses, so a host that reads 80% there reads 80% here.
+    """
+    view, _moved = _vmotion_screen()()
+
+    busy = next(line for line in view["body"].splitlines() if "esx-a2" in line)
+    quiet = next(line for line in view["body"].splitlines() if "esx-a1" in line)
+
+    assert "cpu" in busy and "mem" in busy, busy
+    assert " 80%" in busy and " 91%" in busy, busy
+    assert " 12%" in quiet and " 34%" in quiet, quiet
+
+
+def test_the_vmotion_bar_names_both_ends_of_the_move():
+    """Asked for: "Migrating from xxx to xxx". Two hosts in an estate often differ by one
+    character, and a bar that names only the destination leaves the more important half —
+    what it is leaving — to memory."""
+    view, moved = _vmotion_screen()(keys=("down", "enter"))
+
+    assert moved == ["esx-b1"]
+    # The VM was on esx-a1, so the finished line has to name it as where it came from.
+    assert "esx-a1" in view["result"], view["result"]
+    assert "esx-b1" in view["result"], view["result"]

@@ -16,7 +16,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   else underneath. vCenter is asked about each candidate with `CheckMigrate_Task` before
   the list settles, so a host that cannot take the VM says so in vCenter's own words
   rather than by failing four minutes into the task, and Enter on it is refused. The move
-  itself runs behind a progress bar driven by vCenter's own task progress. The CLI
+  itself runs behind a progress bar driven by vCenter's own task progress, naming both
+  ends of the move. Every candidate carries a CPU and a memory bar, because choosing a
+  destination is choosing where the load goes. The CLI
   has had the move as `vm move --host` all along; `vm move --check` now prints the same
   pre-flight.
 
