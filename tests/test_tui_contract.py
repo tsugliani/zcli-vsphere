@@ -6466,27 +6466,47 @@ def test_the_inspector_is_a_tree_that_expands_in_place():
     row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
            "obj": obj}
 
-    before, after = _drive_inspector(session, row, select="config", keys=("enter",))
+    before, after = _drive_inspector(session, row, select="config", keys=("right",))
     reads = collector.calls
 
     assert before["paths"] == [p for p in after["paths"] if "." not in p], (
-        "opening a branch disturbed the rows beside it")
+        "expanding a branch disturbed the rows beside it")
     assert "config.hardware" in after["paths"], after["paths"]
     assert after["depth"]["config.hardware"] == 1
     assert collector.calls == reads, "expanding a value in hand went back to the vCenter"
 
 
-def test_right_opens_a_row_exactly_as_enter_does():
-    """Asked for: "the right arrow should do the same thing as enter". A tree walked with
-    one hand on the arrows is the point, and the explorer already works this way."""
+def test_enter_re_roots_the_tree_where_right_expands_it():
+    """Asked for after living with it: a whole VM opened at once is more than a terminal
+    holds, and a branch four levels down indents itself off the side. `→` expands in
+    place, `Enter` re-roots on the selection so its subtree starts at the left margin —
+    two different answers to "open", and the pane must not confuse them."""
     obj, session, _collector = _inspectable()
     row = {"name": "zbox-01", "moref": "vm-1", "path": "/x", "tag": "vm", "obj": obj}
 
-    _b, with_enter = _drive_inspector(session, row, select="config", keys=("enter",))
-    _b, with_right = _drive_inspector(session, row, select="config", keys=("right",))
+    _b, expanded = _drive_inspector(session, row, select="config", keys=("right",))
+    _b, zoomed = _drive_inspector(session, row, select="config", keys=("enter",))
 
-    assert with_right["paths"] == with_enter["paths"]
-    assert len(with_right["paths"]) > with_right["roots"], "→ opened nothing"
+    # Expanding keeps the siblings; re-rooting shows the subtree alone, un-indented.
+    assert "capability" in expanded["paths"], "→ dropped the rows beside the one it opened"
+    assert "capability" not in zoomed["paths"], "⏎ left the rest of the object on screen"
+    assert zoomed["paths"] and all(p.startswith("config.") for p in zoomed["paths"]), (
+        zoomed["paths"])
+    assert set(zoomed["depth"].values()) == {0}, "the focused subtree is still indented"
+
+
+def test_left_walks_back_out_of_a_focused_subtree():
+    """The way back. Re-rooting drops everything above out of view, so `←` has to return
+    to it — and to the row it was entered from, which is where the eye already is."""
+    obj, session, _collector = _inspectable()
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/x", "tag": "vm", "obj": obj}
+
+    before, after = _drive_inspector(session, row, select="config",
+                                     keys=("enter", "left"))
+
+    assert after["paths"] == before["paths"], "← did not come back out"
+    assert after["cursor_path"] == "config", (
+        f"← came out somewhere else: {after['cursor_path']}")
 
 
 def test_the_pane_scrolls_to_keep_the_cursor_visible():
@@ -6558,3 +6578,18 @@ def test_a_managed_object_is_a_leaf_in_the_value_tree():
 
     assert inspection.children(obj) == [], "the inspector would walk into a managed object"
     assert ":" in inspection.preview(obj), "a managed object should show its moref"
+
+
+def test_enter_on_a_managed_object_focuses_it_once_the_read_lands():
+    """A managed object cannot be opened until it has been read, and the read is a thread.
+    The intent has to survive it: pressing Enter and getting an expansion instead is the
+    kind of near-miss nobody reports and everybody notices."""
+    obj, session, _collector = _inspectable()
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/x", "tag": "vm", "obj": obj}
+
+    _before, after = _drive_inspector(session, row, select="parent", keys=("enter",))
+
+    assert after["paths"], "nothing came back from the read"
+    assert all(p.startswith("parent.") for p in after["paths"]), (
+        f"Enter expanded the managed object instead of focusing it: {after['paths'][:4]}")
+    assert set(after["depth"].values()) == {0}

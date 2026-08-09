@@ -44,7 +44,7 @@ keystrokes instead of one, and none of them reachable by reflex.
 | `h` | ssh to this host, or to a running VM's address |
 | `r` | refresh |
 | `Ctrl+Y` | copy — paths, morefs, UUIDs, addresses, MACs, release notes. The only copy key |
-| `i` | *in the actions pane:* Object Inspector — the VMODL tree. `⏎`/`→` open · `←` collapse · `M` methods |
+| `i` | *in the actions pane:* Object Inspector — the VMODL tree. `→` expand · `⏎` focus here · `←` collapse/out · `M` methods |
 | `J` | *inside the copy pane:* the whole object as JSON, the shape `zcli-vsphere --json` prints |
 | `Ctrl+K` | search everything |
 | `Ctrl+E` / `Ctrl+T` | environments / templates |

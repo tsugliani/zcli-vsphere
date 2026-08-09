@@ -3662,9 +3662,13 @@ ISSUES = [
    cause="It pushed a new list per level. That answers <em>what is inside this</em> and "
          "loses <em>what is beside it</em>, which is most of what you are doing when you "
          "explore an object graph.",
-   fix="One tree that expands in place: indented rows, <kbd>▸</kbd>/<kbd>▾</kbd> markers, "
-       "<kbd>Enter</kbd> and <kbd>→</kbd> both open, <kbd>←</kbd> collapses or steps out "
-       "to the parent row, and the view scrolls to keep the cursor on screen. The title "
+   fix="One tree, with two ways in. <kbd>→</kbd> expands a row in place, keeping its "
+       "neighbours in view; <kbd>Enter</kbd> re-roots the tree on the selection, so that "
+       "subtree starts at the left margin — asked for a day later, because a whole VM "
+       "opened at once is more than a terminal holds and a branch four levels down "
+       "indents itself off the side. <kbd>←</kbd> collapses, steps out to the row above, "
+       "then walks back up the roots you came through, landing on the row each was "
+       "entered from. The view scrolls to keep the cursor on screen. The title "
        "carries the moref and the selected property path. Opening a managed object runs a "
        "fresh batched read for it and grafts the result in, so a VM leads to its folder "
        "and its folder to its datacenter without leaving the pane. <kbd>M</kbd> shows the "
@@ -3676,7 +3680,12 @@ ISSUES = [
        "the entire request for it, naming it in the fault. The first version fell back to "
        "reading properties one at a time — twenty round trips to show one folder. It now "
        "drops the named property and asks again, so a folder is one read plus a retry, "
-       "and the property is reported as unsupported rather than silently absent.",
+       "and the property is reported as unsupported rather than silently absent.<br><br>"
+       "One subtlety in the re-rooting: a managed object cannot be opened until it has "
+       "been read, and the read is a thread. The <em>intent</em> has to survive it — "
+       "pressing <kbd>Enter</kbd> on a <code>parent</code> and getting an expansion "
+       "instead is the kind of near-miss nobody reports and everybody notices — so the "
+       "pane remembers which of the two was asked for while the read is in flight.",
    tag="reported"),
 
  dict(n=224, area="Layout", title="Twenty-two of thirty-five pane bars still did not fill their pane",
@@ -4016,7 +4025,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 664, "no network, no config, no vCenter", "the default run"),
+ ("unit", 666, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

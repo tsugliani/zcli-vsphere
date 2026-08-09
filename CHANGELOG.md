@@ -15,8 +15,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   object's VMODL type, every property with its declared type and current value, and
   `--methods` gives the signatures with the privilege each needs; `--path config.hardware`
   descends, `--schema` asks the vCenter for nothing. In the TUI, `i` in the actions pane
-  opens the same thing on any object, as a tree that expands in place: `Enter` or `→`
-  opens a row, `←` collapses or steps out, the view follows the cursor, `M` shows the
+  opens the same thing on any object, as a tree: `→` expands a row in place, `Enter`
+  re-roots the tree on it so a deep branch starts at the left margin instead of indenting
+  off the screen, `←` collapses, steps out, and then walks back up the roots you came
+  through. The view follows the cursor, `M` shows the
   methods of whatever is under it and `Ctrl+Y` copies the property path. Opening a
   `parent`, a `host` or a `datastore` reads that object and grafts it in, so the graph is
   walkable without leaving the pane. Everything already in memory opens for nothing — the

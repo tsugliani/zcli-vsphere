@@ -6,10 +6,12 @@ each one right now. It is the pane you open when a curated view cannot help: to 
 what a field is really called before scripting it, to see why a value on screen differs
 from the API, or to find out that a property is not empty but refused.
 
-A tree, not a stack of levels. The first version pushed a new list per level, which meant
-losing sight of where you came from every time you opened something — and an object graph
-is exactly the shape a tree is for. Rows expand in place, indented, so `config`,
-`config.hardware` and the properties beside them stay on screen together.
+A tree with two ways in, because a whole VM opened at once is more than a terminal can
+hold. `→` expands a row in place, keeping its neighbours in view — the right move for a
+quick look inside. `Enter` re-roots the tree on the selected row, so the pane shows that
+subtree alone, back at the left margin: the right move once you know where you are going,
+and what stops a deep branch from indenting itself off the side of the screen. `←`
+collapses, steps out to the row above, and then walks back up the roots you came through.
 
 Opening costs nothing. The whole object arrives in one batched read, so expanding
 `config.hardware.device.3` is walking a structure already in memory.
@@ -60,11 +62,12 @@ class InspectorScreen(ModalScreen[None]):
         Binding("escape,q", "close", "close", show=False),
         Binding("down", "next", "next", show=False),
         Binding("up", "prev", "previous", show=False),
-        # Right does what Enter does, as it does in the explorer: one hand on the arrows
-        # is how a tree is actually walked, and a tree here where it did not would be the
-        # odd one out in this app.
-        Binding("enter,right", "open", "open", show=False),
-        Binding("left", "collapse", "collapse", show=False),
+        # Two different things on purpose. `→` expands in place, as an arrow does in any
+        # tree in this app; `Enter` re-roots on the selection, which is the answer to a
+        # tree too wide and too deep to read at a terminal's width.
+        Binding("right", "expand", "expand", show=False),
+        Binding("enter", "zoom", "focus here", show=False),
+        Binding("left", "back", "collapse / out", show=False),
         Binding("ctrl+y", "copy", "copy", show=False),
         # Uppercase, as `J` is in the copy pane: lowercase `m` is an object action on the
         # pane one layer out, and a key must not mean two things.
@@ -88,6 +91,15 @@ class InspectorScreen(ModalScreen[None]):
         self.fetched: dict[str, list[inspection.Node]] = {}
         self.failed: dict[str, str] = {}
         self.loading: set[str] = set()
+        # What the tree is currently rooted on, innermost last: a base path, the rows at
+        # it, and the cursor to restore when we come back out. The first entry is the
+        # object the pane was opened on and is never popped.
+        self.roots: list[tuple[str, list[inspection.Node], int]] = []
+        # A managed object asked for with Enter rather than →: the read is in flight and
+        # the answer should re-root rather than expand. Without this the pane quietly does
+        # the other thing, which is the kind of near-miss nobody reports and everybody
+        # notices.
+        self.zoom_when_read: str | None = None
         self.rows: list[Row] = []
         self.cursor = 0
 
@@ -127,6 +139,7 @@ class InspectorScreen(ModalScreen[None]):
         self.info, self.values, self.refused, self.error = info, values, refused, error
         self.methods_of = info
         self.cursor = 0
+        self.roots = [("", self._root_nodes(), 0)]
         self._rebuild()
 
     @work(thread=True)
@@ -151,8 +164,15 @@ class InspectorScreen(ModalScreen[None]):
         self.loading.discard(path)
         if error:
             self.failed[path] = error
+            self.zoom_when_read = None
+            self._rebuild()
+            return
+        self.fetched[path] = nodes
+        if self.zoom_when_read == path:
+            self.zoom_when_read = None
+            self.roots.append((path, nodes, self.cursor))
+            self.cursor = 0
         else:
-            self.fetched[path] = nodes
             self.expanded.add(path)
         self._rebuild()
 
@@ -194,7 +214,9 @@ class InspectorScreen(ModalScreen[None]):
 
     def _rebuild(self) -> None:
         rows: list[Row] = []
-        self._flatten(self._root_nodes(), 0, "", rows)
+        if self.roots:
+            base, nodes, _mark = self.roots[-1]
+            self._flatten(nodes, 0, base, rows)
         self.rows = rows
         self.cursor = max(0, min(self.cursor, len(rows) - 1))
         self._paint()
@@ -216,8 +238,9 @@ class InspectorScreen(ModalScreen[None]):
     def _hints(self) -> Text:
         if self.showing_methods:
             return pane_hints(("M", "properties"), ("^Y", "copy"), ("esc", "close"))
-        return pane_hints(("⏎ →", "open"), ("←", "collapse"), ("↑↓", "move"),
-                          ("M", "methods"), ("^Y", "copy"), ("esc", "close"))
+        return pane_hints(("→", "expand"), ("⏎", "focus here"), ("←", "collapse / out"),
+                          ("↑↓", "move"), ("M", "methods"), ("^Y", "copy"),
+                          ("esc", "close"))
 
     def _paint(self) -> None:
         self.query_one("#inspect-title", PaneBar).update(pane_title(self._title()))
@@ -304,31 +327,55 @@ class InspectorScreen(ModalScreen[None]):
     def action_prev(self) -> None:
         self._move(-1)
 
-    def action_open(self) -> None:
-        """Open the row under the cursor, reading it first if it is a managed object."""
+    def _needs_reading(self, row: Row, *, then_zoom: bool = False) -> bool:
+        """A managed object nobody has read yet. Starts the read and says so."""
+        if not isinstance(row.node.value, inspection.ManagedObject):
+            return False
+        if row.path in self.fetched:
+            return False
+        if row.path not in self.loading:
+            self.loading.add(row.path)
+            self.failed.pop(row.path, None)
+            self.zoom_when_read = row.path if then_zoom else None
+            self._rebuild()
+            self._fetch(row.path, row.node.value)
+        return True
+
+    def action_expand(self) -> None:
+        """Open the row in place, keeping everything beside it in view."""
         if self.showing_methods or not self.rows:
             return
         row = self.rows[self.cursor]
-        if not row.openable:
+        if not row.openable or self._needs_reading(row):
             return
         if row.expanded:
-            # Already open: step into it, which is what a second Enter should do.
+            # Already open: step into it, which is what a second press should do.
             self._move(1)
-            return
-        if (isinstance(row.node.value, inspection.ManagedObject)
-                and row.path not in self.fetched):
-            if row.path in self.loading:
-                return
-            self.loading.add(row.path)
-            self.failed.pop(row.path, None)
-            self._rebuild()
-            self._fetch(row.path, row.node.value)
             return
         self.expanded.add(row.path)
         self._rebuild()
 
-    def action_collapse(self) -> None:
-        """Close this row, or step out to the row that holds it."""
+    def action_zoom(self) -> None:
+        """Re-root the tree on this row, so its subtree starts at the left margin.
+
+        A VM opened whole is more than a terminal holds, and a branch four levels down is
+        indented far enough to wrap. Focusing on it drops everything above out of view —
+        deliberately: `←` walks back out through the roots you came through.
+        """
+        if self.showing_methods or not self.rows:
+            return
+        row = self.rows[self.cursor]
+        if not row.openable or self._needs_reading(row, then_zoom=True):
+            return
+        kids = self._children(row.node, row.path)
+        if not kids:
+            return
+        self.roots.append((row.path, kids, self.cursor))
+        self.cursor = 0
+        self._rebuild()
+
+    def action_back(self) -> None:
+        """Close this row, step out to the row above it, then out of this root."""
         if self.showing_methods or not self.rows:
             return
         row = self.rows[self.cursor]
@@ -339,14 +386,20 @@ class InspectorScreen(ModalScreen[None]):
                              if p != row.path and not p.startswith(f"{row.path}.")}
             self._rebuild()
             return
+        base = self.roots[-1][0] if self.roots else ""
         parent = row.path.rsplit(".", 1)[0] if "." in row.path else ""
-        if not parent:
-            return
-        for index, other in enumerate(self.rows):
-            if other.path == parent:
-                self.cursor = index
-                self._paint()
-                return
+        if parent and parent != base:
+            for index, other in enumerate(self.rows):
+                if other.path == parent:
+                    self.cursor = index
+                    self._paint()
+                    return
+        if len(self.roots) > 1:
+            # Out of this root and back to the row it was entered from, which is where
+            # the eye already is.
+            _base, _nodes, mark = self.roots.pop()
+            self.cursor = mark
+            self._rebuild()
 
     def action_methods(self) -> None:
         """The operations — of the object under the cursor, when that is one.
