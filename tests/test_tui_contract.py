@@ -6704,6 +6704,15 @@ def _vmotion_screen(*, errors_on=()):
             return candidates
 
         monkeypatch.setattr(vmotion, "check", check)
+
+        def load(_s, hosts):
+            # Active memory is a performance counter, not a property — stubbed here the
+            # way the counter answers, so the pane still computes the percentage.
+            for host in hosts:
+                host.active_pct = host.mem_pct / 2
+            return hosts
+
+        monkeypatch.setattr(vmotion, "load", load)
         def migrate(vm, host, **_kw):
             moved.append(host.name)
             # A task handle, as `MigrateVM_Task` returns: the pane drives a real progress
@@ -6730,6 +6739,7 @@ def _vmotion_screen(*, errors_on=()):
             return {"body": screen._body().plain, "title": screen._title(),
                     "cursor": screen.hosts[screen.cursor].name,
                     "order": [h.name for h in screen.hosts],
+                    "pane_width": screen.query_one("#vmotion").size.width,
                     "result": screen.query_one("#vmotion-result").render().plain,
                     "done": screen.done, "hints": screen._hints().plain}
 
@@ -6756,7 +6766,8 @@ def test_the_vmotion_pane_puts_the_vms_own_cluster_first():
     body = view["body"]
     assert body.index("Prod") < body.index("Edge"), body
     assert "the VM's cluster" in body.splitlines()[0]
-    assert "the VM is here" in body, "the host it is on is not marked"
+    home = next(line for line in body.splitlines() if "esx-a1" in line)
+    assert "←" in home, f"the host the VM is on is not marked: {home!r}"
     assert view["cursor"] == "esx-a2", "the cursor started on a host it cannot move to"
 
 
@@ -6766,8 +6777,14 @@ def test_the_vmotion_pane_refuses_a_host_vcenter_has_already_rejected():
     never checked."""
     view, moved = _vmotion_screen(errors_on={"esx-a2"})(keys=("enter",))
 
-    assert "hardware" in view["body"], view["body"]
+    rejected = next(line for line in view["body"].splitlines() if "esx-a2" in line)
+    assert "rejected" in rejected, rejected
     assert moved == [], "it migrated onto a host vCenter had rejected"
+    # The row says *that* it was rejected; the line under the list says why, in full.
+    # A sentence cut to the seventeen columns a row has left reads "The host does no…".
+    assert "The host does not support" in view["result"], view["result"]
+    widest = max(len(line) for line in view["body"].splitlines())
+    assert widest <= view["pane_width"], f"a row is {widest} wide in {view['pane_width']}"
 
 
 def test_the_vmotion_pane_migrates_to_the_selected_host():

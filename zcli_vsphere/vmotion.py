@@ -45,6 +45,11 @@ class Host:
     # there reads 70% here — two ways of computing "busy" is one way too many.
     cpu_pct: float = 0.0
     mem_pct: float = 0.0
+    # What the guests are actually touching, as opposed to what the host has handed out.
+    # Filled in by `load`, because unlike the two above it is not in the property
+    # collector's answer — it is a performance counter and costs a query.
+    active_pct: float = 0.0
+    mem_total_kb: float = 0.0
     # Filled in by `check`, per host: vCenter's own sentences.
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
@@ -56,19 +61,35 @@ class Host:
         return self.connected and not self.maintenance and not self.current
 
     def note(self) -> str:
-        """Why it cannot be chosen, or what is worth knowing before choosing it."""
+        """The verdict, in a few words — the row is a comparison, not a report.
+
+        vCenter's sentences run to a paragraph and a row cut to seventeen columns reads
+        "The host does no…", which is worse than useless. `detail` carries the sentence,
+        and the pane shows it for the host under the cursor where there is room for it.
+        """
         if self.current:
-            return "the VM is here"
+            # Nothing: the row carries a marker instead. "the VM is here" was a sentence
+            # in a column of three-word verdicts, and the one row it appeared on is the
+            # one an operator is not choosing.
+            return ""
         if not self.connected:
             return "not connected"
         if self.maintenance:
             return "in maintenance mode"
         if self.errors:
+            return "✗ rejected"
+        if self.warnings:
+            return "⚠ warning"
+        if self.checked:
+            return "ok"
+        return ""
+
+    def detail(self) -> str:
+        """vCenter's own sentence, when there is one."""
+        if self.errors:
             return self.errors[0]
         if self.warnings:
             return self.warnings[0]
-        if self.checked:
-            return "ok"
         return ""
 
 
@@ -124,6 +145,7 @@ def targets(session, row: dict) -> list[Group]:
             vms=len(host.get("vm") or []),
             cpu_pct=_host_cpu_pct(host),
             mem_pct=_host_mem_pct(host),
+            mem_total_kb=(host.get("summary.hardware.memorySize") or 0) / 1024,
         ))
 
     groups = sorted(grouped.values(), key=lambda g: (not g.current, g.name.lower()))
@@ -147,6 +169,39 @@ def _current_host_ref(row: dict) -> str:
     obj = row.get("obj")
     host = getattr(getattr(obj, "runtime", None), "host", None)
     return _ref(host) if host is not None else ""
+
+
+def load(session, hosts: list[Host]) -> list[Host]:
+    """Live active memory for every candidate, in one query.
+
+    Consumed memory says how much the host has handed out; active says how much the guests
+    are actually touching. They diverge widely — a host at 90% consumed and 30% active has
+    room, and one at 60% consumed and 55% active has much less — and the difference is
+    exactly what decides whether a destination can take another VM.
+
+    A performance counter rather than a property, so it is not in the collector's answer
+    and costs a `QueryPerf`. One, for all the hosts, the same rule the property collector
+    follows.
+    """
+    from . import metrics
+
+    wanted = [h for h in hosts if h.obj is not None]
+    if not wanted:
+        return hosts
+    try:
+        samples = metrics.sample_entities(session, [h.obj for h in wanted])
+    except Exception as exc:  # noqa: BLE001 - a nicety, not a blocker
+        # An account without the performance privilege, or a vCenter that will not answer,
+        # must not cost the operator the host list. The bar reads zero and the two
+        # numbers that come from properties are still there.
+        log.warning(f"active memory unavailable: {exc}")
+        return hosts
+    for host in wanted:
+        sample = samples.get(host.moref)
+        if sample is None or not host.mem_total_kb:
+            continue
+        host.active_pct = min(100.0, sample.mem_active_kb / host.mem_total_kb * 100)
+    return hosts
 
 
 def check(session, vm, hosts: list[Host]) -> list[Host]:

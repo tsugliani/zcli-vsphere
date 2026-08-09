@@ -26,11 +26,11 @@ from textual.widgets import Static
 from .. import theme, vmotion
 from ..errors import fault_text
 from .panes import progress_bar
-from .widgets import PaneBar, pane_hints, pane_title
+from .widgets import PaneBar, pane_hints, pane_title, type_marker
 
-# Short on purpose: two of them sit on every row beside a hostname and a verdict, and the
-# question they answer is "roughly how loaded", not "to the nearest percent".
-LOAD_BAR = 10
+# Short on purpose: three of them sit on every row beside a hostname and a verdict, and
+# the question they answer is "roughly how loaded", not "to the nearest percent".
+LOAD_BAR = 8
 
 
 def _load(label: str, percent: float) -> Text:
@@ -98,6 +98,9 @@ class VMotionScreen(ModalScreen[None]):
     def _check(self) -> None:
         candidates = [h for h in self.hosts if h.available]
         try:
+            # Every host, not just the candidates: the one the VM is on is the number the
+            # others are being compared against.
+            vmotion.load(self.session, self.hosts)
             vmotion.check(self.session, self.row["obj"], candidates)
         except Exception as exc:  # noqa: BLE001 - a pane must not take the app with it
             self.app.call_from_thread(self._checked, fault_text(exc))
@@ -108,6 +111,7 @@ class VMotionScreen(ModalScreen[None]):
         self.checking = False
         self.error = error
         self._paint()
+        self._explain()
 
     # ── moving ───────────────────────────────────────────────────────────────
 
@@ -244,7 +248,19 @@ class VMotionScreen(ModalScreen[None]):
                 out.append("  ")
                 out.append_text(_load("mem", host.mem_pct))
                 out.append("  ")
-                out.append(self._note(host), style=self._note_style(host))
+                # Consumed is what the host has handed out; active is what the guests are
+                # touching. A host at 90% consumed and 30% active has room, and the two
+                # together are what say whether this one can take another VM.
+                out.append_text(_load("act", host.active_pct))
+                out.append("  ")
+                if host.current:
+                    # Where the VM is now, as a mark rather than a sentence: an arrow back
+                    # at the hostname and the VM's own icon, in the colour this app uses
+                    # for "the thing you are working on".
+                    out.append("←  ", style=theme.AMBER)
+                    out.append_text(type_marker("vm", self.app.settings.icons))
+                else:
+                    out.append(self._note(host), style=self._note_style(host))
                 out.append("\n")
                 index += 1
             out.append("\n")
@@ -273,6 +289,24 @@ class VMotionScreen(ModalScreen[None]):
             return
         self.cursor = max(0, min(self.cursor + by, len(self.hosts) - 1))
         self._paint()
+        self._explain()
+
+    def _explain(self) -> None:
+        """vCenter's sentence for the host under the cursor, on its own line.
+
+        Where a row says `✗ rejected`, this says why — in full, with the width of the pane
+        to say it in. Nothing while a migration is running: that line is the bar.
+        """
+        if self.moving or self.done:
+            return
+        host = self.hosts[self.cursor] if self.hosts else None
+        detail = host.detail() if host else ""
+        line = Text()
+        if detail:
+            line.append(" ⨯ " if host.errors else " ⚠ ",
+                        style=theme.ORANGE if host.errors else theme.AMBER)
+            line.append(detail, style=theme.MUTED)
+        self.query_one("#vmotion-result", Static).update(line)
 
     def action_next(self) -> None:
         self._move_cursor(1)

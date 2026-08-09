@@ -792,7 +792,10 @@ ConsoleScreen {
    than the inspector — there is one decision here — and tall enough for a few clusters
    before it scrolls. Border, background and padding come from `.pane-modal`. */
 #vmotion {
-    width: 78;
+    /* A hostname, a VM count, three load bars and a verdict. Wider than any other chooser
+       because that row is the decision, and wrapping the percentages — which is what a
+       narrower pane did — makes the one thing being compared the hardest thing to read. */
+    width: 116;
     max-width: 100%;
     height: 24;
     max-height: 80%;

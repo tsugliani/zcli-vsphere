@@ -3695,7 +3695,22 @@ ISSUES = [
        "character and naming only the destination leaves the more important half to "
        "memory. The finished line keeps it: the source is captured before the move, since "
        "afterwards the VM's current host <em>is</em> the target and it would read "
-       "\"from esx-a2 to esx-a2\".",
+       "\"from esx-a2 to esx-a2\".<br><br>"
+       "Then active memory beside consumed, which is the pair that actually decides "
+       "whether a host can take another VM: consumed says how much the host has handed "
+       "out, active says how much the guests are touching, and they diverge widely — "
+       "70% consumed against 9% active on a real host here. It is a performance counter "
+       "rather than a property, so it costs a <code>QueryPerf</code>; one, for every "
+       "candidate at once, and a vCenter that will not answer for counters leaves the bar "
+       "at zero instead of costing the operator the host list.<br><br>"
+       "Three bars, a hostname and a verdict do not fit in 78 columns, so the pane is 116 "
+       "— and the verdict stopped being a sentence. vCenter writes a paragraph, a row had "
+       "seventeen columns left for it, and <em>The host does no…</em> is worse than "
+       "useless: the row says <code>✗ rejected</code> and the line under the list carries "
+       "the sentence in full for whatever the cursor is on. The row for the host the VM "
+       "is already on says nothing at all now — an arrow and the VM's own icon, because "
+       "it was the only three-word column carrying a sentence, on the one row nobody is "
+       "choosing.",
    tag="reported"),
 
  dict(n=225, area="Inventory", title="The inspector was a stack of lists where the object is a tree",
@@ -4087,7 +4102,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 681, "no network, no config, no vCenter", "the default run"),
+ ("unit", 682, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

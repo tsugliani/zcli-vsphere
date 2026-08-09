@@ -1030,7 +1030,10 @@ def test_vmotion_check_reports_vcenters_own_sentence_per_host():
     vmotion.check(session, N(), [good, bad])
 
     assert good.note() == "ok"
-    assert "hardware requirements" in bad.note(), bad.note()
+    # The row says *that* it was rejected; the sentence is what `detail` carries, because
+    # a row cut to the columns it has left reads "The host does no…".
+    assert bad.note() == "✗ rejected"
+    assert "hardware requirements" in bad.detail(), bad.detail()
     assert bad.errors and not good.errors
 
 
@@ -1059,7 +1062,33 @@ def test_vm_move_check_prints_the_hosts_without_moving_anything(monkeypatch):
     assert "Edge" in result.output and "Prod" in result.output
     assert result.output.index("Prod") < result.output.index("Edge"), (
         "the VM's own cluster is not printed first")
-    assert "the VM is here" in result.output
+    # Where the VM is now is marked rather than spelled out: an arrow back at the
+    # hostname and the VM's own icon, in a column of three-word verdicts.
+    home = next(ln for ln in result.output.splitlines() if "esx-a1" in ln)
+    assert "←" in home, home
+    assert "ok" not in home, "the host the VM is on is not a candidate"
     # The same two bars the pane shows: a candidate's load is half the choice.
     busy = next(ln for ln in result.output.splitlines() if "esx-a2" in ln)
     assert "cpu" in busy and " 80%" in busy and " 91%" in busy, busy
+    assert "act" in busy, "active memory is missing: consumed alone does not say if it fits"
+
+
+def test_the_host_list_survives_a_vcenter_that_will_not_answer_for_counters(monkeypatch):
+    """Active memory is a performance counter, and an account without the privilege — or
+    a vCenter that simply refuses — must not cost the operator the host list. The bar
+    reads zero and everything that came from properties is still there."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import metrics, vmotion
+
+    def refuse(*_a, **_kw):
+        raise AttributeError("no perfManager here")
+
+    monkeypatch.setattr(metrics, "sample_entities", refuse)
+    host = vmotion.Host(name="esx-a1", moref="host-1", obj=N(), mem_pct=34.0,
+                        mem_total_kb=1024)
+
+    vmotion.load(N(), [host])
+
+    assert host.active_pct == 0.0
+    assert host.mem_pct == 34.0, "a failed counter query took the property values with it"

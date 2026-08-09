@@ -11,7 +11,7 @@ import typer
 from rich.padding import Padding
 from rich.text import Text
 
-from .. import config, inventory, ops, render, theme
+from .. import config, inventory, objects, ops, render, theme
 from ..errors import Aborted, Partial, UsageError
 from ..objects import folder_root, human_bytes
 
@@ -1002,6 +1002,7 @@ def _vmotion_check(state, session, row) -> None:
     groups = vmotion.targets(session, row)
     candidates = [h for g in groups for h in g.hosts if h.available]
     with render.working(f"checking {len(candidates)} hosts", quiet=state.as_json):
+        vmotion.load(session, [h for g in groups for h in g.hosts])
         vmotion.check(session, row["obj"], candidates)
 
     if state.as_json:
@@ -1011,6 +1012,9 @@ def _vmotion_check(state, session, row) -> None:
                 {"name": g.name, "moref": g.moref, "current": g.current,
                  "hosts": [{"name": h.name, "moref": h.moref, "current": h.current,
                             "available": h.available and not h.errors,
+                            "cpu_pct": round(h.cpu_pct, 1),
+                            "mem_pct": round(h.mem_pct, 1),
+                            "mem_active_pct": round(h.active_pct, 1),
                             "errors": h.errors, "warnings": h.warnings}
                            for h in g.hosts]}
                 for g in groups
@@ -1034,14 +1038,27 @@ def _vmotion_check(state, session, row) -> None:
             line.append(f"{host.vms:>3} vms  ", style="muted")
             # The same two bars the pane shows: choosing a destination is choosing where
             # the load goes, and a name and a VM count do not say that.
-            line.append(f"cpu {theme.bar_pct(host.cpu_pct, 10)}  ",
+            line.append(f"cpu {theme.bar_pct(host.cpu_pct, 8)}  ",
                         style=theme.gradient(host.cpu_pct))
-            line.append(f"mem {theme.bar_pct(host.mem_pct, 10)}  ",
+            line.append(f"mem {theme.bar_pct(host.mem_pct, 8)}  ",
                         style=theme.gradient(host.mem_pct))
-            line.append(host.note(),
-                        style="warn" if host.errors else
-                        ("info" if host.warnings else "muted"))
+            line.append(f"act {theme.bar_pct(host.active_pct, 8)}  ",
+                        style=theme.gradient(host.active_pct))
+            if host.current:
+                line.append("←  ", style="accent")
+                # The same setting the TUI honours: without a Nerd Font the glyph is a
+                # box, and a box beside an arrow says nothing at all.
+                icon = objects.TYPES["vm"].icon if config.settings().icons else ""
+                line.append(icon or "vm", style="accent")
+            else:
+                line.append(host.note(),
+                            style="warn" if host.errors else
+                            ("info" if host.warnings else "muted"))
             out.print(line)
+            # The sentence on its own line rather than a fifth column: vCenter writes a
+            # paragraph, and a column would either wrap it or cut it to nothing.
+            if host.detail():
+                out.print(Padding(Text(host.detail(), style="muted"), (0, 0, 0, 8)))
         out.print()
     out.print(Padding(Text(f"move it with: zcli-vsphere vm move {row.get('name', '')} "
                            "--host NAME", style="muted"), (0, 0, 1, 2)))

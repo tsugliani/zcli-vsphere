@@ -18,7 +18,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   rather than by failing four minutes into the task, and Enter on it is refused. The move
   itself runs behind a progress bar driven by vCenter's own task progress, naming both
   ends of the move. Every candidate carries a CPU and a memory bar, because choosing a
-  destination is choosing where the load goes. The CLI
+  destination is choosing where the load goes — CPU, memory consumed, and memory *active*,
+  which is the pair that says whether the host has room. A host that cannot take the VM
+  reads `✗ rejected` with vCenter's sentence under the list. The CLI
   has had the move as `vm move --host` all along; `vm move --check` now prints the same
   pre-flight.
 
