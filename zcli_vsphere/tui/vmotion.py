@@ -25,6 +25,7 @@ from textual.widgets import Static
 
 from .. import theme, vmotion
 from ..errors import fault_text
+from .panes import progress_bar
 from .widgets import PaneBar, pane_hints, pane_title
 
 
@@ -51,6 +52,7 @@ class VMotionScreen(ModalScreen[None]):
         self.checking = True
         self.error: str | None = None
         self.moving = False
+        self.done = False
         self.result: str | None = None
 
     def compose(self) -> ComposeResult:
@@ -61,6 +63,9 @@ class VMotionScreen(ModalScreen[None]):
                                   classes="pane-body")
             body.can_focus = False
             yield body
+            # Empty until something is happening, so the pane is the list until it is a
+            # migration, and then the bar is the biggest thing on it.
+            yield Static("", id="vmotion-result")
             yield PaneBar(self._hints(), id="vmotion-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
@@ -91,14 +96,35 @@ class VMotionScreen(ModalScreen[None]):
 
     @work(thread=True, exclusive=True)
     def _move(self, host: vmotion.Host) -> None:
-        from ..ops import task
+        from .. import ops
 
         try:
-            task(vmotion.migrate(self.row["obj"], host))
+            handle = vmotion.migrate(self.row["obj"], host)
+            for percent in ops.progress(handle):
+                self.app.call_from_thread(self._progress, host, percent)
         except Exception as exc:  # noqa: BLE001 - the fault belongs on screen
             self.app.call_from_thread(self._moved, host, fault_text(exc))
             return
         self.app.call_from_thread(self._moved, host, None)
+
+    def _progress(self, host: vmotion.Host, percent: float, done: bool = False) -> None:
+        """The migration as a bar rather than a word.
+
+        A vMotion is seconds on an idle VM and minutes on a busy one, and vCenter reports
+        real progress for it — so the one thing on screen that answers "is this working"
+        should be the thing that moves, not a status word that looks the same either way.
+        """
+        line = Text(" ")
+        if done:
+            line = Text(f" {theme.OK} ", style=theme.GREEN)
+            line.append(f"{self.row.get('name', 'the VM')} is now on {host.name}",
+                        style=theme.INK)
+        else:
+            label = f"  → {host.name} "
+            room = max(12, self.query_one("#vmotion").size.width - len(label) - 8)
+            line.append(progress_bar(percent, width=room))
+            line.append(label, style=theme.MUTED)
+        self.query_one("#vmotion-result", Static).update(line)
 
     def _moved(self, host: vmotion.Host, error: str | None) -> None:
         self.moving = False
@@ -107,10 +133,14 @@ class VMotionScreen(ModalScreen[None]):
             self._paint()
             return
         self.result = f"moved to {host.name}"
-        # The pane's job is done, and the page underneath is where the VM's new host is
-        # shown — so say it there rather than leaving a pane open on a stale list.
+        # The pane stays open on the finished bar, as the cross-vCenter wizard does: a
+        # pane that vanishes at 100% takes the only evidence it worked with it.
+        self.done = True
+        for candidate in self.hosts:
+            candidate.current = candidate.moref == host.moref
+        self._paint()
+        self._progress(host, 100, done=True)
         self.app.notify(self.result)
-        self.dismiss(None)
 
     # ── painting ─────────────────────────────────────────────────────────────
 
@@ -120,6 +150,8 @@ class VMotionScreen(ModalScreen[None]):
         return f"{name} · {moref} · vMotion" if moref else f"{name} · vMotion"
 
     def _hints(self) -> Text:
+        if self.done:
+            return pane_hints(("esc", "close"))
         if self.moving:
             return pane_hints(("", "migrating…"))
         return pane_hints(("⏎", "migrate here"), ("↑↓", "move"), ("^Y", "copy"),
@@ -217,7 +249,7 @@ class VMotionScreen(ModalScreen[None]):
 
     def action_go(self) -> None:
         """Start the migration, once — and never onto a host that cannot take it."""
-        if self.moving or self.checking or not self.hosts:
+        if self.moving or self.done or self.checking or not self.hosts:
             return
         host = self.hosts[self.cursor]
         if not host.available:
@@ -230,6 +262,7 @@ class VMotionScreen(ModalScreen[None]):
             return
         self.moving = True
         self._paint()
+        self._progress(host, 0)
         self._move(host)
 
     def action_copy(self) -> None:

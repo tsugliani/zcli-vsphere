@@ -6695,8 +6695,16 @@ def _vmotion_screen(*, errors_on=()):
             return candidates
 
         monkeypatch.setattr(vmotion, "check", check)
-        monkeypatch.setattr(vmotion, "migrate",
-                            lambda vm, host, **kw: moved.append(host.name))
+        def migrate(vm, host, **_kw):
+            moved.append(host.name)
+            # A task handle, as `MigrateVM_Task` returns: the pane drives a real progress
+            # loop off it, and a stub returning None would skip the bar entirely.
+            from pyVmomi import vim
+
+            return N(info=N(state=vim.TaskInfo.State.success, progress=100,
+                            descriptionId="VirtualMachine.migrate", error=None))
+
+        monkeypatch.setattr(vmotion, "migrate", migrate)
 
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(100, 30)) as pilot:
@@ -6712,7 +6720,9 @@ def _vmotion_screen(*, errors_on=()):
                     await pilot.pause()
             return {"body": screen._body().plain, "title": screen._title(),
                     "cursor": screen.hosts[screen.cursor].name,
-                    "order": [h.name for h in screen.hosts]}
+                    "order": [h.name for h in screen.hosts],
+                    "result": screen.query_one("#vmotion-result").render().plain,
+                    "done": screen.done, "hints": screen._hints().plain}
 
     def go(keys=()):
         import pytest
@@ -6756,3 +6766,89 @@ def test_the_vmotion_pane_migrates_to_the_selected_host():
     view, moved = _vmotion_screen()(keys=("down", "enter"))
 
     assert moved == ["esx-b1"], f"cursor was on {view['cursor']}, moved {moved}"
+
+
+def test_the_vmotion_pane_shows_a_bar_while_the_migration_runs():
+    """Asked for after using it. A vMotion is seconds on an idle VM and minutes on a busy
+    one, and vCenter reports real progress for it — so the thing on screen that answers
+    "is this working" should be the thing that moves, and it should still be there at the
+    end rather than vanishing with the only evidence it worked."""
+    view, moved = _vmotion_screen()(keys=("down", "enter"))
+
+    assert moved == ["esx-b1"]
+    assert view["done"], "the pane closed on itself instead of showing the finished move"
+    assert "esx-b1" in view["result"], view["result"]
+    assert "is now on" in view["result"], view["result"]
+    # And it stops offering to migrate once it has.
+    assert "migrate here" not in view["hints"], view["hints"]
+
+
+def test_the_vmotion_bar_is_drawn_from_the_task_not_from_a_guess():
+    """The bar has to follow vCenter's own progress: one drawn from a timer looks the same
+    whether the task is moving or wedged, which is the question it exists to answer."""
+    import asyncio
+    from types import SimpleNamespace as N
+
+    import pytest
+    from pyVmomi import vim
+
+    from zcli_vsphere import inventory, vmotion
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.vmotion import VMotionScreen
+
+    seen: list[str] = []
+    steps = iter([0, 40, 40, 100])
+
+    class Handle:
+        @property
+        def info(self):
+            percent = next(steps, 100)
+            state = (vim.TaskInfo.State.success if percent == 100
+                     else vim.TaskInfo.State.running)
+            return N(state=state, progress=percent, descriptionId="migrate", error=None)
+
+    async def drive(monkeypatch):
+        hosts = [{"name": "esx-a1", "moref": "host-1", "tag": "h", "path": "/a",
+                  "parent": "vim.ClusterComputeResource:domain-c1", "obj": N(), "vm": []},
+                 {"name": "esx-a2", "moref": "host-2", "tag": "h", "path": "/b",
+                  "parent": "vim.ClusterComputeResource:domain-c1", "obj": N(), "vm": []}]
+        monkeypatch.setattr(inventory, "rows_for", lambda s, tag: hosts if tag == "h"
+                            else [{"name": "Prod", "moref": "domain-c1", "tag": "cl",
+                                   "path": "/p"}])
+        monkeypatch.setattr(vmotion, "check", lambda s, vm, c: c)
+        monkeypatch.setattr(vmotion, "migrate", lambda vm, host, **kw: Handle())
+
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            screen = VMotionScreen(N(content=N()), {
+                "name": "zbox-01", "moref": "vm-1", "tag": "vm", "path": "/x",
+                "runtime.host": "vim.HostSystem:host-1", "obj": N()})
+            app.push_screen(screen)
+            for _ in range(30):
+                await pilot.pause()
+            original = screen._progress
+
+            def watch(host, percent, done=False):
+                seen.append("done" if done else f"{percent}")
+                original(host, percent, done)
+
+            screen._progress = watch
+            await pilot.press("enter")
+            for _ in range(200):
+                await pilot.pause()
+                if screen.done:
+                    break
+            return screen.done
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        done = asyncio.run(drive(monkeypatch))
+    finally:
+        monkeypatch.undo()
+
+    assert done, "the migration never finished"
+    assert "40" in seen, f"the bar never showed the task's own progress: {seen}"
+    assert seen[-1] == "done", seen

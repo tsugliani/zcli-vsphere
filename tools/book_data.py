@@ -3679,7 +3679,13 @@ ISSUES = [
        "<kbd>V</kbd> for the VMs lens, and a guard exists precisely to catch an operation "
        "landing on a letter another screen already uses. It is allowed, recorded in that "
        "guard with its reasoning: <kbd>V</kbd> opens a chooser and runs nothing, so "
-       "reaching it by reflex costs a pane you press escape on.",
+       "reaching it by reflex costs a pane you press escape on.<br><br>"
+       "A bar followed, asked for once the rest was right. vCenter reports real progress "
+       "for a migration, so the pane drives one off the task rather than off a timer — a "
+       "bar drawn from a clock looks the same whether the task is moving or wedged, which "
+       "is the question it exists to answer. It stays on screen at 100% with the sentence "
+       "underneath: a pane that vanishes when it finishes takes the only evidence it "
+       "worked with it. Watched live at 5%, 20%, 27% … 97% on a real move.",
    tag="reported"),
 
  dict(n=225, area="Inventory", title="The inspector was a stack of lists where the object is a tree",
@@ -4071,7 +4077,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 677, "no network, no config, no vCenter", "the default run"),
+ ("unit", 679, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

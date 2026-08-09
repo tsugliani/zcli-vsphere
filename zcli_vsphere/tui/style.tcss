@@ -801,3 +801,12 @@ ConsoleScreen {
 #vmotion-body {
     height: 1fr;
 }
+
+/* The migration bar, which only has content while something is happening. Padded on both
+   edges for the same reason the wizard's is: a margin above alone stops the line touching
+   the list and starts it touching the shortcut bar. */
+#vmotion-result {
+    height: auto;
+    padding: 0 2;
+    margin: 1 0;
+}

@@ -15,7 +15,8 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   VM's own cluster first — the move that shares its storage and networks — and everything
   else underneath. vCenter is asked about each candidate with `CheckMigrate_Task` before
   the list settles, so a host that cannot take the VM says so in vCenter's own words
-  rather than by failing four minutes into the task, and Enter on it is refused. The CLI
+  rather than by failing four minutes into the task, and Enter on it is refused. The move
+  itself runs behind a progress bar driven by vCenter's own task progress. The CLI
   has had the move as `vm move --host` all along; `vm move --check` now prints the same
   pre-flight.
 
