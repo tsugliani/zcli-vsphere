@@ -3629,7 +3629,14 @@ ISSUES = [
        "because a moref is unique within one vCenter and not across four. An environment "
        "that will not answer is a warning beside the table; all of them failing is an "
        "error, because an empty table and exit 0 tells a script the inventory is empty.",
-   why="The listing body was lifted out of the command and run once per environment, "
+   why="Reported the moment it shipped: <em>I couldn't find the --all-envs</em>. It was "
+       "there, and only after the subcommand — while <code>-e</code>, the flag it "
+       "belongs beside, is global. Typing it where <code>-e</code> goes failed with "
+       "<em>no such option</em>, which reads as a missing feature rather than a "
+       "misplaced word. It is accepted in both positions now, which is the same lesson "
+       "the keymap rules make for the TUI: a thing that works in one place and not the "
+       "obvious neighbouring one is a defect, not a preference.<br><br>"
+       "The listing body was lifted out of the command and run once per environment, "
        "rather than written a second time — four environments run the same filtering the "
        "one always did.<br><br>"
        "Three decisions are safety rather than feature. <code>-e a,b</code> on a command "
@@ -3644,6 +3651,21 @@ ISSUES = [
        "harness now stubs the network and nothing else. And the unreachable-environment "
        "test passed with the warning deleted, because the log line says "
        "\"b unreachable\" too; it asserts on the printed line now.",
+   tag="reported"),
+
+ dict(n=222, area="Inventory", title="<code>--show</code> hinted at columns that did not exist",
+   symptom="Asked how to find out what <code>--show</code> accepts. Its help read "
+           "<em>Extra columns, e.g. tags</em>, which implies there are others.",
+   cause="There is exactly one — <code>tags</code> — and anything else was silently "
+         "ignored: the command succeeded, the column was absent, and nothing said why. "
+         "The worst of the three possible behaviours.",
+   fix="<code>--show ?</code> lists what is offered and what it costs, the same question "
+       "mark <code>find --fields ?</code> already answers, and an unknown value is a "
+       "usage error naming the alternatives.",
+   why="Two reports in a row about the same thing — <code>--all-envs</code> that could "
+       "not be found and <code>--show</code> that could not be interrogated — are one "
+       "report about discoverability. A flag whose valid values live only in the source "
+       "is a flag nobody uses.",
    tag="reported"),
 
  dict(n=220, area="Output", title="The TUI could show you a value; it could not hand you the object",
@@ -3917,7 +3939,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 647, "no network, no config, no vCenter", "the default run"),
+ ("unit", 649, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

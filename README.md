@@ -346,8 +346,8 @@ It records at **DEBUG whatever the console flags say** — `-v`/`-vv` raise the 
 console entirely, but neither touches the file. Someone who has already hit a problem does not have to reproduce it
 under `-v` to have something to send. It rotates at 10 MB and keeps 5.
 
-`-e cloud,timetest` runs a list view against several environments at once, and `--all-envs` against every registered
-one — live, with an `ENV` column first and an `env` field in `--json`, because a moref is unique within one vCenter and
+`-e cloud,timetest` runs a list view against several environments at once, and `--all-envs` (accepted either before
+or after the command) against every registered one — live, with an `ENV` column first and an `env` field in `--json`, because a moref is unique within one vCenter and
 not across four. An environment that will not answer is a warning beside the table rather than a failed command.
 Commands that *act* refuse a comma list: `vm rm -e cloud,timetest` has no sensible meaning.
 

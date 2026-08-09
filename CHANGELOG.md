@@ -12,11 +12,15 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 ### Added
 
 - **List views run across several environments.** `-e cloud,timetest vm list` names a
-  subset, `--all-envs` takes every registered one, both live. An `ENV` column comes first
+  subset, `--all-envs` takes every registered one, both live. `--all-envs` is accepted on either
+  side of the command, since `-e` is global. An `ENV` column comes first
   and `--json` payloads carry `env`, because a moref is unique within one vCenter and not
   across four. An environment that will not answer is a warning beside the table (on
   stderr, so it cannot corrupt a payload); all of them failing is an error rather than an
   empty table. Commands that *act* refuse a comma list outright.
+
+- **`--show ?` lists the extra columns a list view offers**, and an unknown value is now
+  a usage error naming the alternatives rather than a column that silently never appears.
 
 - **`J` in the Ctrl+Y pane copies the whole object as JSON.** The same shape
   `zcli-vsphere --json` prints — both identifiers, one field per column, raw machine

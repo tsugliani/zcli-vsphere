@@ -24,6 +24,10 @@ class Ctx:
     """Resolved global options, carried on the Typer context."""
 
     env_name: str | None = None
+    # `-e` for all of them. Global as well as per-command, because `-e` is global and an
+    # operator who has just typed `-e cloud,timetest` reaches for the same position next
+    # time — a flag that works only after the subcommand reads as a flag that is missing.
+    all_envs: bool = False
     as_json: bool = False
     verbose: int = 0
     quiet: bool = False
@@ -138,6 +142,10 @@ def main_callback(
     svg: Path = typer.Option(
         None, "--svg",
         help="Also write this run's output to PATH as an SVG, as the TUI is screenshotted."),
+    all_envs: bool = typer.Option(
+        False, "--all-envs",
+        help="List views: every registered environment, live. Accepted after the command "
+             "too."),
     no_color: bool = typer.Option(False, "--no-color", help="Disable colour."),
     show_version: bool = typer.Option(False, "--version", help="Show version and exit."),
 ) -> None:
@@ -166,6 +174,7 @@ def main_callback(
 
     state = Ctx(
         env_name=env,
+        all_envs=all_envs,
         as_json=as_json,
         verbose=verbose,
         quiet=quiet,

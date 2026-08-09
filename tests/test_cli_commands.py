@@ -673,3 +673,42 @@ def test_a_command_that_acts_refuses_several_environments():
     assert result.done == [], "it destroyed something in one of several named environments"
     assert result.exit_code == 2
     assert "several environments" in result.output
+
+
+def test_all_envs_is_accepted_on_either_side_of_the_command():
+    """Reported: "I couldn't find the --all-envs". It existed, after the subcommand only —
+    and `-e`, the flag it belongs beside, is global. Typing it where `-e` goes failed with
+    *no such option*, which reads as a missing feature rather than a misplaced word."""
+    import json
+
+    import pytest
+
+    both = []
+    for argv in (["--json", "--all-envs", "vm", "list"],
+                 ["--json", "vm", "list", "--all-envs"]):
+        monkeypatch = pytest.MonkeyPatch()
+        try:
+            result = _multi(monkeypatch, argv, envs=["a", "b"],
+                            rows_by_env={"a": [_row("x", "vm-1")],
+                                         "b": [_row("y", "vm-2")]})
+        finally:
+            monkeypatch.undo()
+        assert result.exit_code == 0, f"{argv}: {result.output}"
+        both.append([r["env"] for r in json.loads(result.stdout)])
+
+    assert both[0] == both[1] == ["a", "b"], both
+
+
+def test_show_lists_what_it_offers_and_refuses_the_rest(monkeypatch):
+    """Asked how to know what `--show` accepts. The help said "e.g. tags", which implies
+    others exist, and anything else was silently ignored: the command succeeded, the
+    column was absent, and nothing said why.
+
+    `--show ?` is the same question mark `find --fields ?` already answers.
+    """
+    listed, _done = run(monkeypatch, ["vm", "list", "--show", "?"])
+    assert "tags" in listed.output, listed.output
+
+    refused, _done = run(monkeypatch, ["vm", "list", "--show", "nope"])
+    assert refused.exit_code == 2, refused.output
+    assert "nope" in refused.output and "tags" in refused.output

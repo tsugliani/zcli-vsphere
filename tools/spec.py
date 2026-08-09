@@ -108,7 +108,7 @@ REFERENCE: list[tuple] = [
         unique in vSphere and a script should store the moref.""",
         """<div class="cmds"><table><tbody>
         <tr><td>-e · --env <span class="df">NAME</span></td><td>Which environment. <code>ZCLI_VSPHERE_ENV</code> overrides the saved default. List views also take <code>-e a,b</code>; commands that act refuse it.</td></tr>
-        <tr><td>--all-envs</td><td>On the list views: every registered environment, live, with an <code>ENV</code> column. One that will not answer is a warning, not a failure.</td></tr>
+        <tr><td>--all-envs</td><td>On the list views: every registered environment, live, with an <code>ENV</code> column. Accepted on either side of the command. One that will not answer is a warning, not a failure.</td></tr>
         <tr><td>--json</td><td>Machine values, never display text: <code>poweredOn</code>, not a glyph.</td></tr>
         <tr><td>-v · -q</td><td>Console log level only — the file sink records DEBUG either way.</td></tr>
         <tr><td>--log-file <span class="df">PATH</span></td><td>An <em>additional</em> copy of this run. The always-on log keeps its own.</td></tr>

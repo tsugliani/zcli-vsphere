@@ -31,16 +31,22 @@ def _list_for(spec_tag: str):
         tag: list[str] = typer.Option(None, "--tag", help="category:tag, ANDed, repeatable."),
         sort: str = typer.Option(None, "--sort", help="Column to sort by."),
         limit: int = typer.Option(0, "--limit"),
-        show: list[str] = typer.Option(None, "--show", help="Extra columns, e.g. tags."),
+        show: list[str] = typer.Option(
+            None, "--show",
+            help="Extra columns, repeatable. Use --show ? to list what is offered."),
         everywhere: bool = typer.Option(
             False, "--all-envs",
-            help="Every registered environment, live. -e a,b names a subset instead."),
+            help="Every registered environment, live. -e a,b names a subset instead. "
+                 "Also accepted before the command."),
     ) -> None:
         from . import state_of
 
         state = state_of(ctx)
         spec = TYPES[spec_tag]
-        names = list(state.cfg.environments) if everywhere else state.env_list()
+        _check_show(show)
+        # Either position means the same thing; neither wins over the other.
+        names = (list(state.cfg.environments) if everywhere or state.all_envs
+                 else state.env_list())
 
         def gather(session):
             return _scoped(session, spec_tag, pattern, filter_, tag, show)
@@ -75,6 +81,41 @@ def _list_for(spec_tag: str):
         _report_unreachable(unreachable)
 
     return command
+
+
+# Every extra column `--show` offers, and what it costs. One entry today, and the reason
+# this is a table rather than a string literal in an `if` is that the option read as
+# though there were several — "e.g. tags" — while anything else was silently ignored.
+SHOW_COLUMNS = {
+    "tags": "vSphere tag labels attached to each object · one extra REST call",
+}
+
+
+def _check_show(show: list[str] | None) -> None:
+    """Answer `--show ?`, and refuse what is not on offer.
+
+    Ignoring an unknown value is the worst of the three possible behaviours: the command
+    succeeds, the column is absent, and nothing says why. `--fields ?` on `find` already
+    works this way, so the question mark is the idiom rather than a new one.
+    """
+    from ..errors import UsageError
+
+    asked = [value.strip() for value in (show or [])]
+    if "?" in asked:
+        out = render.console()
+        out.print()
+        for name, what in SHOW_COLUMNS.items():
+            line = Text(f"  {name:<8}", style="info")
+            line.append(what, style="muted")
+            out.print(line)
+        out.print()
+        raise typer.Exit()
+    unknown = [value for value in asked if value and value not in SHOW_COLUMNS]
+    if unknown:
+        raise UsageError(
+            f"--show does not offer: {', '.join(unknown)}",
+            hint="--show " + " · --show ".join(SHOW_COLUMNS),
+        )
 
 
 def _scoped(session, spec_tag, pattern, filter_, tag, show):
