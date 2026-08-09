@@ -37,6 +37,11 @@ ManagedObject = VmomiSupport.ManagedObject
 # would push everything else off the screen. The full value is always one keystroke away.
 PREVIEW = 60
 
+# How many properties a vCenter may reject before we stop asking politely and read them
+# one at a time. Each rejection costs one round trip, and a client more than a handful of
+# properties ahead of its server is a different problem from a single missing field.
+MAX_DROPS = 8
+
 
 @dataclass
 class Prop:
@@ -170,14 +175,34 @@ def read(session, obj, names: list[str]) -> tuple[dict[str, Any], dict[str, str]
     )
     values: dict[str, Any] = {}
     refused: dict[str, str] = {}
-    try:
-        result = session.content.propertyCollector.RetrievePropertiesEx(
-            [spec], vmodl.query.PropertyCollector.RetrieveOptions())
-    except vmodl.MethodFault as exc:
-        # One unreadable property must not cost the whole inspection: fall back to asking
-        # for them one at a time, which is slower and answers.
-        log.warning(f"batched inspect failed: {getattr(exc, 'msg', exc)}")
-        return _one_at_a_time(obj, names)
+    wanted = list(names)
+    result = None
+    # A client newer than the vCenter declares properties the server has never heard of —
+    # `externallyManagedFolderInfo` on a Folder against 8.0.3 — and the collector rejects
+    # the whole request for one of them, naming it. Dropping the named property and asking
+    # again keeps this to one read plus a retry, where falling back to attribute access
+    # would be a round trip per property: twenty calls to show one folder.
+    for _attempt in range(MAX_DROPS):
+        spec.propSet[0].pathSet = wanted
+        try:
+            result = session.content.propertyCollector.RetrievePropertiesEx(
+                [spec], vmodl.query.PropertyCollector.RetrieveOptions())
+            break
+        except vmodl.query.InvalidProperty as exc:
+            missing = getattr(exc, "name", None)
+            if not missing or missing not in wanted:
+                break
+            wanted.remove(missing)
+            refused[missing] = "unsupported here"
+        except vmodl.MethodFault as exc:
+            # Anything else: one unreadable property must not cost the whole inspection,
+            # so ask for them one at a time — slower, and it answers.
+            log.warning(f"batched inspect failed: {getattr(exc, 'msg', exc)}")
+            slow, slow_refused = _one_at_a_time(obj, names)
+            return slow, {**refused, **slow_refused}
+
+    if result is None:
+        return values, refused
 
     while result is not None:
         for content in result.objects:

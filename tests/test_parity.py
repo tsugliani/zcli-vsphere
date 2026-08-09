@@ -243,7 +243,7 @@ def test_the_build_book_states_the_real_test_counts():
 # into `vm rm`. Maintenance mode was TUI-only for weeks because nothing checked this.
 ACTION_TO_COMMAND = {
     # Offered on every object type, so it appears once per tag here.
-    **{(tag, "open object inspector"): "inspect"
+    **{(tag, "Object Inspector"): "inspect"
        for tag in ("vm", "tpl", "h", "va")},
     ("vm", "power on"): "vm on",
     ("vm", "shutdown guest"): "vm shutdown",

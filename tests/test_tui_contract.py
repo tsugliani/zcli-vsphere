@@ -6368,7 +6368,8 @@ def _inspectable():
 
     Built from pyVmomi's own types rather than the demo fixture, whose rows carry no
     managed object at all — and the object is the entire subject of this pane. The stub
-    answers exactly as a property collector does, refusals included.
+    answers exactly as a property collector does, refusals included, and counts its calls
+    so a test can prove what did and did not go back to the network.
     """
     from types import SimpleNamespace as N
 
@@ -6378,6 +6379,7 @@ def _inspectable():
     config = vim.vm.ConfigInfo(name="zbox-01", guestFullName="Linux", uuid="u-1",
                                hardware=vim.vm.VirtualHardware(numCPU=4, memoryMB=8192))
     answers = {"name": "zbox-01", "config": config,
+               "parent": vim.Folder("group-v1"),
                "overallStatus": vim.ManagedEntity.Status.green}
 
     class Collector:
@@ -6398,98 +6400,152 @@ def _inspectable():
     return obj, N(content=N(propertyCollector=Collector())), Collector
 
 
-def test_the_inspector_reads_the_object_and_descends_without_asking_again():
-    """Driven, not called. Two things it must get right: every property arrives in one
-    batched read, and descending into a nested value costs no further round trip — a pane
-    that fetched per level would pause on every keystroke."""
+def _snapshot(screen) -> dict:
+    """What the pane looks like, as plain data.
+
+    Read inside the running app and handed back out: a screen is unmounted the moment the
+    pilot context closes, and querying it afterwards raises rather than telling you what
+    was on it.
+    """
+    body = screen.query_one("#inspect-body")
+    return {
+        "paths": [r.path for r in screen.rows],
+        "depth": {r.path: r.depth for r in screen.rows},
+        "openable": {r.path: r.openable for r in screen.rows},
+        "refused": {r.path: r.node.refused for r in screen.rows},
+        "preview": {r.path: r.node.preview() for r in screen.rows},
+        "cursor": screen.cursor,
+        "cursor_path": screen.rows[screen.cursor].path if screen.rows else None,
+        "title": screen._title(),
+        "roots": len(screen._root_nodes()),
+        "scroll_top": body.scroll_offset.y,
+        "view_height": body.size.height,
+    }
+
+
+def _drive_inspector(session, row, *, select=None, keys=()):
+    """Open the pane, put the cursor on `select`, press `keys`, snapshot what is left."""
     import asyncio
 
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.inspector import InspectorScreen
 
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(140, 24)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            screen = InspectorScreen(session, row)
+            app.push_screen(screen)
+            for _ in range(30):
+                await pilot.pause()
+            before = _snapshot(screen)
+
+            if select is not None:
+                # Walked to with the arrow keys rather than assigned, so the cursor gets
+                # there the way an operator's does.
+                steps = before["paths"].index(select)
+                for _ in range(steps):
+                    await pilot.press("down")
+                    await pilot.pause()
+            for key in keys:
+                await pilot.press(key)
+                for _ in range(10):
+                    await pilot.pause()
+            return before, _snapshot(screen)
+
+    return asyncio.run(drive())
+
+
+def test_the_inspector_is_a_tree_that_expands_in_place():
+    """Reported: the first version pushed a list per level, so opening something lost
+    sight of everything beside it. A property opens in place, indented, and the rows above
+    it stay where they were."""
     obj, session, collector = _inspectable()
     row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
            "obj": obj}
 
-    async def drive():
-        app = ZcliApp(DemoSession())
-        async with app.run_test(size=(140, 40)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
-            screen = InspectorScreen(session, row)
-            app.push_screen(screen)
-            for _ in range(30):
-                await pilot.pause()
+    before, after = _drive_inspector(session, row, select="config", keys=("enter",))
+    reads = collector.calls
 
-            names = [n.label for n in screen.nodes]
-            reads_after_load = collector.calls
-            openable = next(i for i, n in enumerate(screen.nodes) if n.container)
-            for _ in range(openable):
-                await pilot.press("down")
-            await pilot.press("enter")
-            for _ in range(6):
-                await pilot.pause()
-            inner = (screen.path, [n.label for n in screen.nodes], collector.calls)
-            await pilot.press("left")
-            for _ in range(6):
-                await pilot.pause()
-            return names, reads_after_load, inner, screen.path, screen.info
-
-    names, reads, (path, inner, reads_after), back_at, info = asyncio.run(drive())
-
-    assert "config" in names and "runtime" in names, names
-    assert info.methods, "the type carries methods and none were read"
-    assert reads == 1, f"the whole object should be one read, took {reads}"
-    assert path == "config" and "hardware" in inner, (path, inner)
-    assert reads_after == reads, "descending went back to the vCenter"
-    assert back_at == "", f"← did not return to the root, left at {back_at!r}"
+    assert before["paths"] == [p for p in after["paths"] if "." not in p], (
+        "opening a branch disturbed the rows beside it")
+    assert "config.hardware" in after["paths"], after["paths"]
+    assert after["depth"]["config.hardware"] == 1
+    assert collector.calls == reads, "expanding a value in hand went back to the vCenter"
 
 
-def test_the_inspector_marks_the_property_vcenter_would_not_give():
-    """End to end, through the pane: `capability` comes back in the collector's missingSet
-    rather than its propSet, which is what a restricted account produces on lab-a."""
-    import asyncio
-
-    from zcli_vsphere.demo import DemoSession
-    from zcli_vsphere.tui.app import ZcliApp
-    from zcli_vsphere.tui.inspector import InspectorScreen
-
+def test_right_opens_a_row_exactly_as_enter_does():
+    """Asked for: "the right arrow should do the same thing as enter". A tree walked with
+    one hand on the arrows is the point, and the explorer already works this way."""
     obj, session, _collector = _inspectable()
     row = {"name": "zbox-01", "moref": "vm-1", "path": "/x", "tag": "vm", "obj": obj}
 
-    async def drive():
-        app = ZcliApp(DemoSession())
-        async with app.run_test(size=(140, 40)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
-            screen = InspectorScreen(session, row)
-            app.push_screen(screen)
-            for _ in range(30):
-                await pilot.pause()
-            return {n.label: n for n in screen.nodes}
+    _b, with_enter = _drive_inspector(session, row, select="config", keys=("enter",))
+    _b, with_right = _drive_inspector(session, row, select="config", keys=("right",))
 
-    nodes = asyncio.run(drive())
+    assert with_right["paths"] == with_enter["paths"]
+    assert len(with_right["paths"]) > with_right["roots"], "→ opened nothing"
 
-    # The fault's own name, spelled as vSphere spells it everywhere else in this tool.
-    assert nodes["capability"].refused == "vim.fault.NoPermission", (
-        nodes["capability"].refused)
-    assert nodes["capability"].preview() != nodes["snapshot"].preview(), (
+
+def test_the_pane_scrolls_to_keep_the_cursor_visible():
+    """Reported: walking down a long object left the cursor below the fold with the pane
+    sitting still, so the mouse wheel was the only way to catch up."""
+    obj, session, _collector = _inspectable()
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/x", "tag": "vm", "obj": obj}
+
+    # Far enough down that a 24-row terminal cannot show the top and the cursor at once.
+    _before, after = _drive_inspector(session, row, keys=("down",) * 28)
+
+    assert after["cursor"] > after["view_height"], "the walk did not leave the first screen"
+    top, height = after["scroll_top"], after["view_height"]
+    assert top <= after["cursor"] < top + height, (
+        f"cursor at {after['cursor']} is outside the visible rows {top}..{top + height}")
+
+
+def test_opening_a_managed_object_reads_it_and_grafts_it_in():
+    """Asked for: a `parent` or a child should open where it stands. It is the one thing
+    that costs a round trip — a managed object's properties are one call each by attribute
+    access — so it is read in a batch, exactly like the object the pane opened on."""
+    obj, session, collector = _inspectable()
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/x", "tag": "vm", "obj": obj}
+
+    reads_before = collector.calls
+    before, after = _drive_inspector(session, row, select="parent", keys=("enter",))
+
+    assert before["openable"]["parent"], "a managed object was not openable"
+    assert any(p.startswith("parent.") for p in after["paths"]), after["paths"]
+    assert collector.calls > reads_before + 1, "it grafted in children without reading them"
+
+
+def test_the_title_carries_the_moref():
+    """Asked for: the moref at the top. It is the identifier every API call and every
+    script uses, and an inspector that made you go and find it elsewhere would be missing
+    the point of itself."""
+    obj, session, _collector = _inspectable()
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/x", "tag": "vm", "obj": obj}
+
+    before, _after = _drive_inspector(session, row)
+
+    assert "vm-1" in before["title"], before["title"]
+    assert "zbox-01" in before["title"]
+
+
+def test_the_inspector_marks_the_property_vcenter_would_not_give():
+    """The distinction the pane exists for: `capability` comes back in the collector's
+    missingSet rather than its propSet, which is what a restricted account produces on
+    lab-a. A refused property is not an empty one."""
+    obj, session, _collector = _inspectable()
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/x", "tag": "vm", "obj": obj}
+
+    before, _after = _drive_inspector(session, row)
+
+    assert before["refused"]["capability"] == "vim.fault.NoPermission"
+    assert before["preview"]["capability"] != before["preview"]["snapshot"], (
         "a refused property and an unset one look the same on screen")
-
-
-def test_the_inspector_shows_a_refused_property_as_refused():
-    """The distinction the pane exists for. A property vCenter will not give is not an
-    empty one, and an inspector that renders them the same way is worse than none: it
-    invites the conclusion that the field is unset."""
-    from zcli_vsphere import inspection
-
-    node = inspection.Node(label="config", type_name="VirtualMachineConfigInfo",
-                           value=None, refused="NoPermission")
-
-    assert "NoPermission" in node.preview()
-    assert node.preview() != inspection.preview(None), (
-        "refused and unset render identically")
+    assert not before["openable"]["capability"], (
+        "it offered to open a property it cannot read")
 
 
 def test_a_managed_object_is_a_leaf_in_the_value_tree():

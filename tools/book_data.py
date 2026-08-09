@@ -3653,6 +3653,32 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=225, area="Inventory", title="The inspector was a stack of lists where the object is a tree",
+   symptom="Tried it and reported five things: the moref belongs in the title; the cursor "
+           "walked off the bottom with no scrolling; <kbd>→</kbd> should open a row the "
+           "way <kbd>Enter</kbd> does; a <code>parent</code> or a child should be "
+           "openable; and — the one that reframed the rest — <em>maybe this list view "
+           "could be a tree, as this is basically a tree for the root object</em>.",
+   cause="It pushed a new list per level. That answers <em>what is inside this</em> and "
+         "loses <em>what is beside it</em>, which is most of what you are doing when you "
+         "explore an object graph.",
+   fix="One tree that expands in place: indented rows, <kbd>▸</kbd>/<kbd>▾</kbd> markers, "
+       "<kbd>Enter</kbd> and <kbd>→</kbd> both open, <kbd>←</kbd> collapses or steps out "
+       "to the parent row, and the view scrolls to keep the cursor on screen. The title "
+       "carries the moref and the selected property path. Opening a managed object runs a "
+       "fresh batched read for it and grafts the result in, so a VM leads to its folder "
+       "and its folder to its datacenter without leaving the pane. <kbd>M</kbd> shows the "
+       "methods of whatever is under the cursor.",
+   why="Everything in memory opens for nothing — the object came back in one read — so "
+       "only a managed object costs a round trip, and it costs exactly one.<br><br>"
+       "Walking to a real folder found a fault worth keeping: pyVmomi declares "
+       "<code>externallyManagedFolderInfo</code> on a Folder and vCenter 8.0.3 rejects "
+       "the entire request for it, naming it in the fault. The first version fell back to "
+       "reading properties one at a time — twenty round trips to show one folder. It now "
+       "drops the named property and asks again, so a folder is one read plus a retry, "
+       "and the property is reported as unsupported rather than silently absent.",
+   tag="reported"),
+
  dict(n=224, area="Layout", title="Twenty-two of thirty-five pane bars still did not fill their pane",
    symptom="Reported on the actions pane: the title and footer backgrounds stop where the "
            "text stops. <em>I thought I asked you to fix this everywhere in the "
@@ -3990,7 +4016,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 660, "no network, no config, no vCenter", "the default run"),
+ ("unit", 664, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

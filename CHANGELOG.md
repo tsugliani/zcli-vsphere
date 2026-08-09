@@ -15,10 +15,13 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   object's VMODL type, every property with its declared type and current value, and
   `--methods` gives the signatures with the privilege each needs; `--path config.hardware`
   descends, `--schema` asks the vCenter for nothing. In the TUI, `i` in the actions pane
-  opens the same thing on any object — arrows move, Enter descends, `←` comes back, `M`
-  shows methods, `Ctrl+Y` copies the property path. The whole object arrives in one
-  batched read, so descending costs no further round trip, and a property vCenter refuses
-  is shown as refused rather than blank.
+  opens the same thing on any object, as a tree that expands in place: `Enter` or `→`
+  opens a row, `←` collapses or steps out, the view follows the cursor, `M` shows the
+  methods of whatever is under it and `Ctrl+Y` copies the property path. Opening a
+  `parent`, a `host` or a `datastore` reads that object and grafts it in, so the graph is
+  walkable without leaving the pane. Everything already in memory opens for nothing — the
+  object arrives in one batched read — and a property vCenter refuses is shown as refused
+  rather than blank.
 
 ### Fixed
 

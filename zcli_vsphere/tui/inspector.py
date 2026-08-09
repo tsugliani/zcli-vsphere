@@ -6,16 +6,23 @@ each one right now. It is the pane you open when a curated view cannot help: to 
 what a field is really called before scripting it, to see why a value on screen differs
 from the API, or to find out that a property is not empty but refused.
 
-Descending is free. The whole object arrives in one batched read, so walking down into
-`config.hardware.device.3` is walking a structure already in memory — no round trip per
-level, which is what makes this usable rather than a sequence of pauses.
+A tree, not a stack of levels. The first version pushed a new list per level, which meant
+losing sight of where you came from every time you opened something — and an object graph
+is exactly the shape a tree is for. Rows expand in place, indented, so `config`,
+`config.hardware` and the properties beside them stay on screen together.
 
-Managed objects are deliberately a leaf. A VM's `datastore` is a list of real objects, and
-opening one by attribute access would fetch every one of its properties a round trip at a
-time; inspecting it is a new inspection, asked for and batched like the first.
+Opening costs nothing. The whole object arrives in one batched read, so expanding
+`config.hardware.device.3` is walking a structure already in memory.
+
+A managed object is the exception, and is fetched when opened. A VM's `parent` or a host's
+`vm` list holds real objects whose properties are each a round trip; opening one runs a
+fresh batched read for that object and grafts the result in, which is the cheap way to
+walk from a VM to its folder to its datacenter without leaving the pane.
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 from rich.text import Text
 from textual import work
@@ -30,15 +37,34 @@ from ..errors import fault_text
 from .widgets import PaneBar, pane_hints, pane_title
 
 
+@dataclass
+class Row:
+    """One visible line of the tree."""
+
+    node: inspection.Node
+    depth: int
+    path: str
+    # A row worth pressing Enter on: something inside it, or a managed object that can be
+    # fetched. Kept as a field rather than recomputed per repaint because for a managed
+    # object the answer depends on what has already been read.
+    openable: bool
+    expanded: bool
+    loading: bool = False
+    error: str | None = None
+
+
 class InspectorScreen(ModalScreen[None]):
-    """One managed object, opened up. Arrows move, Enter descends, ← comes back."""
+    """One managed object as a tree. Arrows move and open, Enter opens, ← collapses."""
 
     BINDINGS = [
         Binding("escape,q", "close", "close", show=False),
         Binding("down", "next", "next", show=False),
         Binding("up", "prev", "previous", show=False),
-        Binding("enter", "descend", "open", show=False),
-        Binding("left", "ascend", "back", show=False),
+        # Right does what Enter does, as it does in the explorer: one hand on the arrows
+        # is how a tree is actually walked, and a tree here where it did not would be the
+        # odd one out in this app.
+        Binding("enter,right", "open", "open", show=False),
+        Binding("left", "collapse", "collapse", show=False),
         Binding("ctrl+y", "copy", "copy", show=False),
         # Uppercase, as `J` is in the copy pane: lowercase `m` is an object action on the
         # pane one layer out, and a key must not mean two things.
@@ -54,12 +80,15 @@ class InspectorScreen(ModalScreen[None]):
         self.refused: dict = {}
         self.error: str | None = None
         self.showing_methods = False
-        # Where we are: one entry per level, each a breadcrumb and the rows at it. The
-        # root is rebuilt on load; everything below it is derived from values in hand.
-        # (breadcrumb, rows at this level, the value the level was opened from). The
-        # value is carried because a level can legitimately have nothing inside it, and
-        # then the only useful thing to show is the value itself.
-        self.stack: list[tuple[str, list[inspection.Node], object]] = []
+        self.methods_of: inspection.TypeInfo | None = None
+        # Paths currently open, and what was read for the managed objects among them.
+        # Keyed by path rather than by object: the same datastore can appear under two
+        # properties, and opening one of them should not open the other.
+        self.expanded: set[str] = set()
+        self.fetched: dict[str, list[inspection.Node]] = {}
+        self.failed: dict[str, str] = {}
+        self.loading: set[str] = set()
+        self.rows: list[Row] = []
         self.cursor = 0
 
     def compose(self) -> ComposeResult:
@@ -76,11 +105,11 @@ class InspectorScreen(ModalScreen[None]):
         self._paint()
         self._load()
 
-    # ── loading ──────────────────────────────────────────────────────────────
+    # ── reading ──────────────────────────────────────────────────────────────
 
     @work(thread=True, exclusive=True)
     def _load(self) -> None:
-        """One describe (no network) and one batched read (one round trip)."""
+        """The root object: one describe (no network) and one batched read."""
         obj = self.row.get("obj")
         if obj is None:
             self.app.call_from_thread(self._loaded, None, {}, {}, "no object on this row")
@@ -96,9 +125,38 @@ class InspectorScreen(ModalScreen[None]):
 
     def _loaded(self, info, values, refused, error) -> None:
         self.info, self.values, self.refused, self.error = info, values, refused, error
-        self.stack = [("", self._root_nodes(), None)]
+        self.methods_of = info
         self.cursor = 0
-        self._paint()
+        self._rebuild()
+
+    @work(thread=True)
+    def _fetch(self, path: str, obj) -> None:
+        """A managed object met in the tree, read the same way the root was."""
+        try:
+            info = inspection.describe(obj)
+            values, refused = inspection.read(self.session, obj,
+                                              [p.name for p in info.props])
+            nodes = [
+                inspection.Node(label=prop.name, type_name=prop.type_name,
+                                value=values.get(prop.name),
+                                refused=refused.get(prop.name))
+                for prop in info.props
+            ]
+        except Exception as exc:  # noqa: BLE001 - one branch failing is not the pane
+            self.app.call_from_thread(self._fetched, path, None, fault_text(exc))
+            return
+        self.app.call_from_thread(self._fetched, path, nodes, None)
+
+    def _fetched(self, path: str, nodes, error) -> None:
+        self.loading.discard(path)
+        if error:
+            self.failed[path] = error
+        else:
+            self.fetched[path] = nodes
+            self.expanded.add(path)
+        self._rebuild()
+
+    # ── the tree ─────────────────────────────────────────────────────────────
 
     def _root_nodes(self) -> list[inspection.Node]:
         if self.info is None:
@@ -110,32 +168,81 @@ class InspectorScreen(ModalScreen[None]):
             for prop in self.info.props
         ]
 
-    # ── what is on screen ────────────────────────────────────────────────────
+    def _children(self, node: inspection.Node, path: str) -> list[inspection.Node]:
+        """What is under a row: in memory for data, fetched for a managed object."""
+        if isinstance(node.value, inspection.ManagedObject):
+            return self.fetched.get(path, [])
+        return inspection.children(node.value)
 
-    @property
-    def path(self) -> str:
-        return self.stack[-1][0] if self.stack else ""
+    def _openable(self, node: inspection.Node) -> bool:
+        if node.refused:
+            return False
+        if isinstance(node.value, inspection.ManagedObject):
+            return True
+        return bool(inspection.children(node.value))
 
-    @property
-    def nodes(self) -> list[inspection.Node]:
-        return self.stack[-1][1] if self.stack else []
+    def _flatten(self, nodes: list[inspection.Node], depth: int, prefix: str,
+                 out: list[Row]) -> None:
+        for node in nodes:
+            path = f"{prefix}.{node.label}" if prefix else node.label
+            expanded = path in self.expanded
+            out.append(Row(node=node, depth=depth, path=path,
+                           openable=self._openable(node), expanded=expanded,
+                           loading=path in self.loading, error=self.failed.get(path)))
+            if expanded:
+                self._flatten(self._children(node, path), depth + 1, path, out)
+
+    def _rebuild(self) -> None:
+        rows: list[Row] = []
+        self._flatten(self._root_nodes(), 0, "", rows)
+        self.rows = rows
+        self.cursor = max(0, min(self.cursor, len(rows) - 1))
+        self._paint()
+
+    # ── painting ─────────────────────────────────────────────────────────────
 
     def _title(self) -> str:
         name = self.row.get("name", "?")
+        moref = self.row.get("moref", "")
+        # The moref belongs in the header: it is the identifier every API call and every
+        # script uses, and an inspector that made you go and find it elsewhere would be
+        # missing the point of itself.
+        head = f"{name} · {moref}" if moref else name
         if self.showing_methods:
-            return f"{name} · methods"
-        return f"{name} · {self.path}" if self.path else f"{name} · object inspector"
+            return f"{head} · methods of {self.methods_of.name if self.methods_of else '?'}"
+        here = self.rows[self.cursor].path if self.rows else ""
+        return f"{head} · {here}" if here else head
 
     def _hints(self) -> Text:
         if self.showing_methods:
             return pane_hints(("M", "properties"), ("^Y", "copy"), ("esc", "close"))
-        return pane_hints(("⏎", "open"), ("←", "back"), ("↑↓", "move"),
+        return pane_hints(("⏎ →", "open"), ("←", "collapse"), ("↑↓", "move"),
                           ("M", "methods"), ("^Y", "copy"), ("esc", "close"))
 
     def _paint(self) -> None:
         self.query_one("#inspect-title", PaneBar).update(pane_title(self._title()))
         self.query_one("#inspect-hint", PaneBar).update(self._hints())
         self.query_one("#inspect-list", Static).update(self._body())
+        self.call_after_refresh(self._follow_cursor)
+
+    def _follow_cursor(self) -> None:
+        """Keep the selected line on screen.
+
+        Reported: walking down a long object left the cursor below the fold, with the pane
+        sitting still and the mouse wheel the only way to catch up. The body is one
+        rendered block of one-line rows, so a row index and a scroll offset are the same
+        unit.
+        """
+        try:
+            body = self.query_one("#inspect-body", VerticalScroll)
+        except Exception:  # noqa: BLE001 - painted before the pane finished mounting
+            return
+        top = body.scroll_offset.y
+        height = max(1, body.size.height)
+        if self.cursor < top:
+            body.scroll_to(y=self.cursor, animate=False)
+        elif self.cursor >= top + height:
+            body.scroll_to(y=self.cursor - height + 1, animate=False)
 
     def _body(self) -> Text:
         if self.error:
@@ -144,48 +251,51 @@ class InspectorScreen(ModalScreen[None]):
             return Text("\n  reading…\n", style=theme.MUTED)
         if self.showing_methods:
             return self._methods_body()
-        return self._nodes_body()
-
-    def _nodes_body(self) -> Text:
-        out = Text()
-        nodes = self.nodes
-        if not self.stack:
+        if not self.rows:
             return Text("\n  nothing to show\n", style=theme.MUTED)
-        if not nodes:
-            return Text(f"\n  {inspection.preview(self._current_value())}\n", style=theme.INK)
 
-        labels = max(len(n.label) for n in nodes)
-        types = max(len(n.type_name) for n in nodes)
-        for index, node in enumerate(nodes):
+        # Measured across what is on screen, indentation included, so opening a branch
+        # does not shift the columns of everything above it.
+        labels = max(len(r.node.label) + r.depth * 2 for r in self.rows)
+        types = max(len(r.node.type_name) for r in self.rows)
+        out = Text()
+        for index, row in enumerate(self.rows):
             selected = index == self.cursor
+            node = row.node
             out.append(f" {theme.CURSOR if selected else ' '} ", style=theme.AMBER)
-            out.append(f"{node.label:<{labels}}  ",
+            # The marker carries the state: closed, open, or nothing to open.
+            marker = ("▾ " if row.expanded else "▸ ") if row.openable else "  "
+            out.append("  " * row.depth + marker, style=theme.LINE)
+            out.append(f"{node.label:<{labels - row.depth * 2}}  ",
                        style=theme.INK if selected or node.value is not None else theme.MUTED)
             out.append(f"{node.type_name:<{types}}  ", style=theme.LINE)
-            out.append(node.preview(),
-                       style=theme.ORANGE if node.refused else theme.AMBER)
-            # The affordance: a row you can open says so, rather than teaching by Enter.
-            out.append("  ›\n" if node.container else "\n", style=theme.MUTED)
+            if row.loading:
+                out.append("reading…\n", style=theme.MUTED)
+                continue
+            if row.error:
+                out.append(f"⨯ {row.error}\n", style=theme.ORANGE)
+                continue
+            out.append(node.preview(), style=theme.ORANGE if node.refused else theme.AMBER)
+            out.append("\n")
         return out
 
     def _methods_body(self) -> Text:
+        info = self.methods_of
+        if info is None:
+            return Text("\n  no type selected\n", style=theme.MUTED)
         out = Text()
-        for method in self.info.methods:
+        for method in info.methods:
             out.append(f"   {method.signature()}\n", style=theme.INK)
             if method.privilege:
                 out.append(f"      needs {method.privilege}\n", style=theme.MUTED)
         return out
 
-    def _current_value(self):
-        """The value this level was opened from, for a level with nothing inside it."""
-        return self.stack[-1][2] if self.stack else None
-
     # ── moving ───────────────────────────────────────────────────────────────
 
     def _move(self, by: int) -> None:
-        if not self.nodes:
+        if not self.rows:
             return
-        self.cursor = max(0, min(self.cursor + by, len(self.nodes) - 1))
+        self.cursor = max(0, min(self.cursor + by, len(self.rows) - 1))
         self._paint()
 
     def action_next(self) -> None:
@@ -194,29 +304,62 @@ class InspectorScreen(ModalScreen[None]):
     def action_prev(self) -> None:
         self._move(-1)
 
-    def action_descend(self) -> None:
-        """Open the row under the cursor. Free — the subtree is already here."""
-        if self.showing_methods or not self.nodes:
+    def action_open(self) -> None:
+        """Open the row under the cursor, reading it first if it is a managed object."""
+        if self.showing_methods or not self.rows:
             return
-        node = self.nodes[self.cursor]
-        kids = inspection.children(node.value)
-        if not kids:
+        row = self.rows[self.cursor]
+        if not row.openable:
             return
-        step = node.label if not self.path else f"{self.path}.{node.label}"
-        self.stack.append((step, kids, node.value))
-        self.cursor = 0
-        self._paint()
+        if row.expanded:
+            # Already open: step into it, which is what a second Enter should do.
+            self._move(1)
+            return
+        if (isinstance(row.node.value, inspection.ManagedObject)
+                and row.path not in self.fetched):
+            if row.path in self.loading:
+                return
+            self.loading.add(row.path)
+            self.failed.pop(row.path, None)
+            self._rebuild()
+            self._fetch(row.path, row.node.value)
+            return
+        self.expanded.add(row.path)
+        self._rebuild()
 
-    def action_ascend(self) -> None:
-        """Back up one level. At the root there is nowhere to go, and `esc` closes."""
-        if len(self.stack) > 1:
-            self.stack.pop()
-            self.cursor = 0
-            self._paint()
+    def action_collapse(self) -> None:
+        """Close this row, or step out to the row that holds it."""
+        if self.showing_methods or not self.rows:
+            return
+        row = self.rows[self.cursor]
+        if row.expanded:
+            # Everything beneath it closes too: reopening a branch to find it half open
+            # from three visits ago is a pane remembering something nobody asked it to.
+            self.expanded = {p for p in self.expanded
+                             if p != row.path and not p.startswith(f"{row.path}.")}
+            self._rebuild()
+            return
+        parent = row.path.rsplit(".", 1)[0] if "." in row.path else ""
+        if not parent:
+            return
+        for index, other in enumerate(self.rows):
+            if other.path == parent:
+                self.cursor = index
+                self._paint()
+                return
 
     def action_methods(self) -> None:
+        """The operations — of the object under the cursor, when that is one.
+
+        Walking to a VM's `parent` and asking what a Folder can do is the natural next
+        question, and describing a type costs nothing.
+        """
         if self.info is None:
             return
+        if not self.showing_methods and self.rows:
+            value = self.rows[self.cursor].node.value
+            self.methods_of = (inspection.describe(value)
+                               if isinstance(value, inspection.ManagedObject) else self.info)
         self.showing_methods = not self.showing_methods
         self._paint()
 
@@ -228,13 +371,12 @@ class InspectorScreen(ModalScreen[None]):
             return
         items = [("type", self.info.name), ("moref", self.row.get("moref", "")),
                  ("path", self.row.get("path", ""))]
-        if not self.showing_methods and self.nodes:
-            node = self.nodes[self.cursor]
-            where = node.label if not self.path else f"{self.path}.{node.label}"
+        if not self.showing_methods and self.rows:
+            row = self.rows[self.cursor]
             # First, because it is what this pane is for: the property path a script
             # needs, spelled the way vCenter spells it.
-            items = [("property", where), ("value", node.preview()),
-                     ("declared type", node.type_name), *items]
+            items = [("property", row.path), ("value", row.node.preview()),
+                     ("declared type", row.node.type_name), *items]
         self.app.push_screen(CopyScreen(f"inspector · {self.row.get('name', '?')}", items))
 
     def action_close(self) -> None:

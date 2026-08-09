@@ -63,7 +63,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
             ("c  l", "screenshot · console links (^y copies them)"),
             ("m", "enter maintenance mode (hosts)"),
             ("D", "deploy from this template"),
-            ("i", "object inspector — the raw VMODL type, properties and methods"),
+            ("i", "Object Inspector — the raw VMODL tree: types, values, methods"),
             ("Esc", "close the pane"),
         ],
     ),

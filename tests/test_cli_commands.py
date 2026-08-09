@@ -812,3 +812,41 @@ def test_inspect_says_refused_rather_than_leaving_a_property_blank(monkeypatch):
 
     assert "NoPermission" in result.output
     assert "⨯" in result.output, "a refusal has to look different from an empty value"
+
+
+def test_a_property_this_vcenter_has_never_heard_of_is_dropped_not_fallen_back_from():
+    """Found live: pyVmomi declares `externallyManagedFolderInfo` on a Folder and vCenter
+    8.0.3 rejects the whole request for it, naming it in the fault.
+
+    The first version fell back to reading properties one at a time — twenty round trips
+    to show one folder. It drops the named property and asks again, so a folder still
+    costs one read plus a retry, and the property is reported rather than silently absent.
+    """
+    from types import SimpleNamespace as N
+
+    from pyVmomi import vim, vmodl
+
+    from zcli_vsphere import inspection
+
+    obj = vim.Folder("group-v1")
+    calls = []
+
+    class Collector:
+        def RetrievePropertiesEx(self, specs, _options):  # noqa: N802 - vSphere's name
+            asked = list(specs[0].propSet[0].pathSet)
+            calls.append(asked)
+            if "externallyManagedFolderInfo" in asked:
+                fault = vmodl.query.InvalidProperty()
+                fault.name = "externallyManagedFolderInfo"
+                raise fault
+            return N(objects=[N(obj=obj, propSet=[N(name="name", val="vm")],
+                                missingSet=[])], token=None)
+
+    session = N(content=N(propertyCollector=Collector()))
+    values, refused = inspection.read(
+        session, obj, ["name", "externallyManagedFolderInfo", "childEntity"])
+
+    assert values == {"name": "vm"}
+    assert refused == {"externallyManagedFolderInfo": "unsupported here"}
+    assert len(calls) == 2, f"it should retry once, not fall back: {len(calls)} calls"
+    assert "childEntity" in calls[-1], "the retry dropped more than the rejected property"

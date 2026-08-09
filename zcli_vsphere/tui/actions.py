@@ -124,7 +124,7 @@ ACTIONS: dict[str, tuple[Action, ...]] = {
 # Offered on every type, appended rather than repeated in each table — and the reason the
 # pane opens at all for a datastore or a network, which have no operations of their own.
 # Reading an object is not an operation on it, so it sits apart from the ones that act.
-INSPECT = Action("i", "open object inspector",
+INSPECT = Action("i", "Object Inspector",
                  lambda session, row, value=None: "",
                  note="raw VMODL", opens="inspector")
 
