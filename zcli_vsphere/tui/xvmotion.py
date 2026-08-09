@@ -321,7 +321,7 @@ class XvMotionWizard(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="xvm", classes="pane-modal"):
-            yield Static(pane_title(f"cross-vCenter vMotion · {self.row.get('name', '?')}"),
+            yield PaneBar(pane_title(f"cross-vCenter vMotion · {self.row.get('name', '?')}"),
                          id="xvm-title", classes="pane-title")
             yield Static(phase_bar(0), id="xvm-phases")
             with VerticalScroll(id="xvm-body", classes="pane-body"):

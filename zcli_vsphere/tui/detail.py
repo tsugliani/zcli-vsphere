@@ -323,7 +323,7 @@ class PromptScreen(ModalScreen[str]):
             yield PaneBar(pane_title(self.question), id="form-title", classes="pane-title")
             with Vertical(id="form-body", classes="pane-body"):
                 yield Input(value=self.initial, id="prompt-input", classes="finput")
-            yield Static(pane_hints(("enter", "confirm"), ("esc", "cancel")),
+            yield PaneBar(pane_hints(("enter", "confirm"), ("esc", "cancel")),
                          id="form-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
@@ -366,7 +366,7 @@ class ConfirmActionScreen(ModalScreen[bool]):
             yield PaneBar(pane_title(self.what), id="confirm-title", classes="pane-title")
             with VerticalScroll(id="confirm-body", classes="pane-body"):
                 yield Static(self._body())
-            yield Static(pane_hints(("y", "yes"), ("n / esc", "no")),
+            yield PaneBar(pane_hints(("y", "yes"), ("n / esc", "no")),
                          id="confirm-hints", classes="pane-hints")
 
     def _body(self) -> Text:
@@ -542,7 +542,7 @@ class ChildPicker(ModalScreen[dict | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="picker", classes="pane-modal"):
-            yield Static(Text(f" {self.title_text} · {self.subtitle}",
+            yield PaneBar(Text(f" {self.title_text} · {self.subtitle}",
                               style=f"bold {theme.INK}"), id="picker-title", classes="pane-title")
             yield Input(placeholder="filter…", id="picker-input")
             body = VerticalScroll(Static(id="picker-list"), id="picker-body", classes="pane-body")
@@ -746,13 +746,13 @@ class ActionScreen(ModalScreen[object]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="actions", classes="pane-modal"):
-            yield Static(pane_title(f"{self.row.get('name', '?')} · actions"),
+            yield PaneBar(pane_title(f"{self.row.get('name', '?')} · actions"),
                          id="actions-title", classes="pane-title")
             body = VerticalScroll(Static(id="actions-list"), id="actions-body",
                                   classes="pane-body")
             body.can_focus = False
             yield body
-            yield Static(pane_hints(("⏎", "run"), ("↑↓", "move"), ("esc", "close")),
+            yield PaneBar(pane_hints(("⏎", "run"), ("↑↓", "move"), ("esc", "close")),
                          id="actions-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
@@ -913,7 +913,7 @@ class EventScreen(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="events", classes="pane-modal"):
-            yield Static(pane_title(f"{self.row.get('name', '?')} · events"),
+            yield PaneBar(pane_title(f"{self.row.get('name', '?')} · events"),
                          id="events-title", classes="pane-title")
             # The same one-line box the search view uses, so a filter looks the same
             # wherever the app offers one.
@@ -923,7 +923,7 @@ class EventScreen(ModalScreen[None]):
             # nothing at all on the one screen most likely to run past a screenful.
             yield VerticalScroll(Static(id="events-list"), id="events-body",
                                  classes="pane-body")
-            yield Static(pane_hints(("^F", "filter"), ("PgUp/PgDn", "scroll"),
+            yield PaneBar(pane_hints(("^F", "filter"), ("PgUp/PgDn", "scroll"),
                                     ("r", "refresh"), ("esc", "close")),
                          classes="pane-hints")
 
@@ -1009,11 +1009,11 @@ class CopyScreen(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="copy", classes="pane-modal"):
-            yield Static(Text(f" Copy · {self.title_text}", style=f"bold {theme.INK}"),
+            yield PaneBar(Text(f" Copy · {self.title_text}", style=f"bold {theme.INK}"),
                          id="copy-title", classes="pane-title")
             with VerticalScroll(id="copy-body", classes="pane-body"):
                 yield Static(self._body())
-            yield Static(Text(f" press a key to copy   {self.JSON_KEY} json   esc close",
+            yield PaneBar(Text(f" press a key to copy   {self.JSON_KEY} json   esc close",
                               style=theme.MUTED),
                          id="copy-hint", classes="pane-hints")
 
@@ -3628,6 +3628,10 @@ class DetailScreen(Screen):
             # Not a fire-and-report action: its whole output is a URL to read and copy.
             urls = ops.console_url(self.app.session, self.row["obj"])
             self.app.push_screen(ConsoleScreen(self.row.get("name", ""), urls))
+        elif action.opens == "inspector":
+            from .inspector import InspectorScreen
+
+            self.app.push_screen(InspectorScreen(self.app.session, self.row))
         elif action.opens == "xvmotion":
             from .xvmotion import XvMotionWizard
 

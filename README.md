@@ -346,6 +346,11 @@ It records at **DEBUG whatever the console flags say** — `-v`/`-vv` raise the 
 console entirely, but neither touches the file. Someone who has already hit a problem does not have to reproduce it
 under `-v` to have something to send. It rotates at 10 MB and keeps 5.
 
+`zcli-vsphere inspect REF` is the escape hatch from every curated view: the object's VMODL type, each property with its
+declared type and current value, `--methods` for the signatures and the privilege each one needs, `--path
+config.hardware` to descend. The TUI has the same thing on `i` inside the actions pane. The whole object arrives in one
+batched read, so descending costs nothing more, and a property vCenter refuses is shown as refused rather than blank.
+
 `-e cloud,timetest` runs a list view against several environments at once, and `--all-envs` (accepted either before
 or after the command) against every registered one — live, with an `ENV` column first and an `env` field in `--json`, because a moref is unique within one vCenter and
 not across four. An environment that will not answer is a warning beside the table rather than a failed command.

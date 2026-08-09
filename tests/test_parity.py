@@ -242,6 +242,9 @@ def test_the_build_book_states_the_real_test_counts():
 # "power on" and a command says `vm on`, and no amount of string matching turns "destroy"
 # into `vm rm`. Maintenance mode was TUI-only for weeks because nothing checked this.
 ACTION_TO_COMMAND = {
+    # Offered on every object type, so it appears once per tag here.
+    **{(tag, "open object inspector"): "inspect"
+       for tag in ("vm", "tpl", "h", "va")},
     ("vm", "power on"): "vm on",
     ("vm", "shutdown guest"): "vm shutdown",
     ("vm", "restart guest"): "vm restart",
@@ -275,12 +278,15 @@ def test_every_tui_action_has_a_cli_command():
     whether what you can *do* to one is — which is how the TUI could enter maintenance mode
     and the CLI could not.
     """
-    from zcli_vsphere.tui.actions import ACTIONS
+    from zcli_vsphere.tui.actions import ACTIONS, for_row
 
     cli = _command_names(cli_app)
     missing_map, missing_cli = [], []
-    for tag, actions in ACTIONS.items():
-        for action in actions:
+    # `for_row`, not `ACTIONS`: entries offered on every type are appended there rather
+    # than repeated in each table, and reading the table alone made the inspector — which
+    # has a CLI twin — invisible to this check.
+    for tag in ACTIONS:
+        for action in for_row({"tag": tag}):
             key = (tag, action.label)
             if key not in ACTION_TO_COMMAND:
                 missing_map.append(key)

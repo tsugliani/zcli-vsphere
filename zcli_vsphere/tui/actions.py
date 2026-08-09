@@ -121,8 +121,21 @@ ACTIONS: dict[str, tuple[Action, ...]] = {
 }
 
 
+# Offered on every type, appended rather than repeated in each table — and the reason the
+# pane opens at all for a datastore or a network, which have no operations of their own.
+# Reading an object is not an operation on it, so it sits apart from the ones that act.
+INSPECT = Action("i", "open object inspector",
+                 lambda session, row, value=None: "",
+                 note="raw VMODL", opens="inspector")
+
+
 def for_row(row: dict) -> tuple[Action, ...]:
-    return ACTIONS.get(row.get("tag", ""), ())
+    """Every action for this object, with the inspector last.
+
+    Last on purpose: the list is ordered by what an operator reaches for, and this is the
+    one you open when the ordinary views have not answered the question.
+    """
+    return (*ACTIONS.get(row.get("tag", ""), ()), INSPECT)
 
 
 def available(action: Action, row: dict) -> bool:

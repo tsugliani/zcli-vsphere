@@ -88,7 +88,7 @@ class LogScreen(ModalScreen[None]):
             yield PaneBar(id="logs-title", classes="pane-title")
             with VerticalScroll(id="logs-body", classes="pane-body"):
                 yield Static(id="logs-text")
-            yield Static(
+            yield PaneBar(
                 pane_hints(("+ -", "level"), ("r", "refresh"), ("^Y", "copy path"),
                            ("esc", "close")),
                 id="logs-hint", classes="pane-hints",

@@ -223,7 +223,7 @@ class SettingsScreen(ModalScreen[None]):
             body.can_focus = False
             with body:
                 yield Static(id="settings-text")
-            yield Static(
+            yield PaneBar(
                 pane_hints(("→←", "section"), ("space", "toggle"), ("+ -", "adjust"),
                            ("↑↓", "move"), ("enter", "apply & close"), ("esc", "close")),
                 id="settings-hint", classes="pane-hints",

@@ -712,3 +712,103 @@ def test_show_lists_what_it_offers_and_refuses_the_rest(monkeypatch):
     refused, _done = run(monkeypatch, ["vm", "list", "--show", "nope"])
     assert refused.exit_code == 2, refused.output
     assert "nope" in refused.output and "tags" in refused.output
+
+
+# ── the object inspector ─────────────────────────────────────────────────────
+
+
+def _vm_object():
+    """A real pyVmomi managed object, no vCenter. The type half needs no network at all."""
+    from pyVmomi import vim
+
+    return vim.VirtualMachine("vm-1")
+
+
+def test_inspect_lists_the_type_its_properties_and_their_declared_types(monkeypatch):
+    """The CLI half of the TUI inspector, and the reason the pane can exist: pyVmomi
+    carries the VMODL tables, so the type is free and only the values need a vCenter."""
+    from zcli_vsphere import inspection
+
+    obj = _vm_object()
+    monkeypatch.setattr(inspection, "read", lambda s, o, names: ({"name": "zbox-01"}, {}))
+
+    result, _done = run(monkeypatch, ["inspect", "zbox-01"],
+                        rows=[{"name": "zbox-01", "moref": "vm-1", "path": "/x",
+                               "tag": "vm", "obj": obj}])
+
+    assert result.exit_code == 0, result.output
+    assert "vim.VirtualMachine" in result.output
+    # A property, its declared type, and the inheritance that explains where it came from.
+    assert "config" in result.output and "VirtualMachineConfigInfo" in result.output
+    assert "ManagedEntity" in result.output
+
+
+def test_inspect_schema_asks_the_vcenter_for_nothing(monkeypatch):
+    """`--schema` is the type alone. It has to be genuinely offline — the point is
+    answering "what does this type offer" without a session that can read the object."""
+    from zcli_vsphere import inspection
+
+    def refuse(*_a, **_kw):
+        raise AssertionError("--schema went to the vCenter")
+
+    monkeypatch.setattr(inspection, "read", refuse)
+
+    result, _done = run(monkeypatch, ["inspect", "zbox-01", "--schema"],
+                        rows=[{"name": "zbox-01", "moref": "vm-1", "path": "/x",
+                               "tag": "vm", "obj": _vm_object()}])
+
+    assert result.exit_code == 0, result.output
+    assert "config" in result.output
+
+
+def test_inspect_methods_prints_signatures_and_the_privilege_each_needs(monkeypatch):
+    """What a developer came for: the call vCenter will check, and the right it wants.
+    Neither is anywhere else in this tool."""
+    result, _done = run(monkeypatch, ["inspect", "zbox-01", "--methods"],
+                        rows=[{"name": "zbox-01", "moref": "vm-1", "path": "/x",
+                               "tag": "vm", "obj": _vm_object()}])
+
+    assert "PowerOnVM_Task" in result.output or "PowerOn" in result.output
+    assert "VirtualMachine.Interact.PowerOn" in result.output, "no privileges shown"
+    assert "→" in result.output, "no return types shown"
+
+
+def test_inspect_path_descends_without_going_back_to_the_vcenter(monkeypatch):
+    """`--path config.hardware` reads a subtree the batched read already brought back.
+    A property fetched per level would be one round trip per dot."""
+    from pyVmomi import vim
+
+    from zcli_vsphere import inspection
+
+    config = vim.vm.ConfigInfo(name="zbox-01",
+                               hardware=vim.vm.VirtualHardware(numCPU=4, memoryMB=8192))
+    reads = []
+
+    def read(_s, _o, names):
+        reads.append(len(names))
+        return {"config": config}, {}
+
+    monkeypatch.setattr(inspection, "read", read)
+
+    result, _done = run(monkeypatch, ["inspect", "zbox-01", "--path", "config.hardware"],
+                        rows=[{"name": "zbox-01", "moref": "vm-1", "path": "/x",
+                               "tag": "vm", "obj": _vm_object()}])
+
+    assert "numCPU" in result.output and "8192" in result.output, result.output
+    assert len(reads) == 1, f"descending cost {len(reads)} reads"
+
+
+def test_inspect_says_refused_rather_than_leaving_a_property_blank(monkeypatch):
+    """The distinction the whole feature turns on. A property vCenter will not give is not
+    an unset one, and rendering them alike invites the wrong conclusion."""
+    from zcli_vsphere import inspection
+
+    monkeypatch.setattr(inspection, "read",
+                        lambda s, o, names: ({}, {"config": "vim.fault.NoPermission"}))
+
+    result, _done = run(monkeypatch, ["inspect", "zbox-01"],
+                        rows=[{"name": "zbox-01", "moref": "vm-1", "path": "/x",
+                               "tag": "vm", "obj": _vm_object()}])
+
+    assert "NoPermission" in result.output
+    assert "⨯" in result.output, "a refusal has to look different from an empty value"

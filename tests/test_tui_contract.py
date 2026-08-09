@@ -694,8 +694,10 @@ def test_the_help_overlay_only_names_keys_that_exist():
                 key = getattr(binding, "key", "")
                 bound.update(k.strip() for k in key.split(","))
     # Every letter inside the actions pane, which binds them from the action table rather
-    # than as Bindings.
+    # than as Bindings. Through `for_row`, because the entries offered on every type are
+    # appended there rather than repeated in each table.
     bound.update(action.key for group in action_table.ACTIONS.values() for action in group)
+    bound.update(action.key for action in action_table.for_row({"tag": "vm"}))
 
     spelled = {"Ctrl+K": "ctrl+k", "Ctrl+E": "ctrl+e", "Ctrl+T": "ctrl+t",
                "Ctrl+Y": "ctrl+y", "Ctrl+F": "ctrl+f", "^F": "ctrl+f",
@@ -6269,3 +6271,234 @@ def test_the_copy_pane_offers_json_even_where_there_is_no_inventory_row():
 
     assert json.loads(pane.as_json()) == {"web console url": "https://x/a",
                                           "vmrc url": "vmrc://y/b"}
+
+
+def test_every_skeleton_bar_fills_the_width_of_its_pane():
+    """Reported twice. A title or footer built from a plain `Static` paints its background
+    only as far as its text, so the bar stops mid-pane and the popup looks unfinished —
+    which is precisely what `PaneBar` exists to prevent by padding to the widget width.
+
+    The first fix converted the panes that were complained about. Twenty-two of thirty-five
+    bars were still plain `Static`, including the actions pane, which is why this is a test
+    and not a second round of conversions: the skeleton has to be enforced, not remembered.
+    """
+    import asyncio
+
+    from textual.widgets import Static
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for, vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.widgets import PaneBar
+
+    async def audit():
+        from zcli_vsphere.tui import actions as action_table
+        from zcli_vsphere.tui.detail import (
+            ActionScreen,
+            ChildPicker,
+            ConfirmActionScreen,
+            CopyScreen,
+            EventScreen,
+            PromptScreen,
+        )
+        from zcli_vsphere.tui.help import HelpScreen
+        from zcli_vsphere.tui.logs import LogScreen
+        from zcli_vsphere.tui.settings import SettingsScreen
+        from zcli_vsphere.tui.templates import TemplateScreen
+        from zcli_vsphere.tui.xvmotion import XvMotionWizard
+
+        app = ZcliApp(DemoSession())
+        wrong = []
+        async with app.run_test(size=(140, 40)) as pilot:
+            for _ in range(14):
+                await pilot.pause()
+            row = rows_for(app.session, "vm")[0]
+            panes = {
+                "help": HelpScreen(),
+                "settings": SettingsScreen(),
+                "logs": LogScreen(),
+                "templates": TemplateScreen(),
+                "confirm": ConfirmActionScreen("do the thing", "it cannot be undone"),
+                "prompt": PromptScreen("how many?"),
+                "copy": CopyScreen("x", [("a", "b")], row=row),
+                "picker": ChildPicker("x", [("vm", [row])]),
+                "events": EventScreen(app.session, vcenter_row(app.session)),
+                "actions": ActionScreen(row, list(action_table.ACTIONS["vm"])),
+                "xvmotion": XvMotionWizard(app.session, {**row, "obj": None}),
+            }
+            for name, screen in panes.items():
+                app.push_screen(screen)
+                for _ in range(10):
+                    await pilot.pause()
+                for widget in screen.query("*"):
+                    classes = widget.classes
+                    if not ({"pane-title", "pane-hints"} & set(classes)):
+                        continue
+                    if isinstance(widget, PaneBar):
+                        # The bar must actually reach the pane's inner edge.
+                        rendered = widget.render()
+                        room = widget.size.width - sum(widget.styles.padding[1::2])
+                        if rendered.cell_len < room:
+                            wrong.append(f"{name}: {widget.id} stops {room} short")
+                    elif isinstance(widget, Static):
+                        wrong.append(f"{name}: {widget.id or type(widget).__name__} "
+                                     "is a plain Static")
+                app.pop_screen()
+                for _ in range(4):
+                    await pilot.pause()
+        return wrong
+
+    wrong = asyncio.run(audit())
+    assert not wrong, f"skeleton bars that do not fill their pane: {wrong}"
+
+
+def test_the_inspector_opens_from_the_actions_pane_on_every_type():
+    """Asked for: an object inspector reachable from `x` on any moref. "Any" is the part
+    worth testing — datastores, networks and clusters have no operations of their own, so
+    their actions pane was empty and the inspector is the reason it opens at all."""
+    from zcli_vsphere.tui import actions as action_table
+
+    for tag in ("vm", "h", "ds", "pg", "cl", "f", "rp", "tpl", "va"):
+        offered = action_table.for_row({"tag": tag})
+        assert any(a.opens == "inspector" for a in offered), f"{tag} cannot be inspected"
+
+
+def _inspectable():
+    """A real managed object and a vCenter that answers for it, without a vCenter.
+
+    Built from pyVmomi's own types rather than the demo fixture, whose rows carry no
+    managed object at all — and the object is the entire subject of this pane. The stub
+    answers exactly as a property collector does, refusals included.
+    """
+    from types import SimpleNamespace as N
+
+    from pyVmomi import vim
+
+    obj = vim.VirtualMachine("vm-1")
+    config = vim.vm.ConfigInfo(name="zbox-01", guestFullName="Linux", uuid="u-1",
+                               hardware=vim.vm.VirtualHardware(numCPU=4, memoryMB=8192))
+    answers = {"name": "zbox-01", "config": config,
+               "overallStatus": vim.ManagedEntity.Status.green}
+
+    class Collector:
+        calls = 0
+
+        def RetrievePropertiesEx(self, _specs, _options):  # noqa: N802 - vSphere's name
+            Collector.calls += 1
+            return N(
+                objects=[N(
+                    obj=obj,
+                    propSet=[N(name=k, val=v) for k, v in answers.items()],
+                    missingSet=[N(path="capability",
+                                  fault=N(fault=vim.fault.NoPermission()))],
+                )],
+                token=None,
+            )
+
+    return obj, N(content=N(propertyCollector=Collector())), Collector
+
+
+def test_the_inspector_reads_the_object_and_descends_without_asking_again():
+    """Driven, not called. Two things it must get right: every property arrives in one
+    batched read, and descending into a nested value costs no further round trip — a pane
+    that fetched per level would pause on every keystroke."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.inspector import InspectorScreen
+
+    obj, session, collector = _inspectable()
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
+           "obj": obj}
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(140, 40)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            screen = InspectorScreen(session, row)
+            app.push_screen(screen)
+            for _ in range(30):
+                await pilot.pause()
+
+            names = [n.label for n in screen.nodes]
+            reads_after_load = collector.calls
+            openable = next(i for i, n in enumerate(screen.nodes) if n.container)
+            for _ in range(openable):
+                await pilot.press("down")
+            await pilot.press("enter")
+            for _ in range(6):
+                await pilot.pause()
+            inner = (screen.path, [n.label for n in screen.nodes], collector.calls)
+            await pilot.press("left")
+            for _ in range(6):
+                await pilot.pause()
+            return names, reads_after_load, inner, screen.path, screen.info
+
+    names, reads, (path, inner, reads_after), back_at, info = asyncio.run(drive())
+
+    assert "config" in names and "runtime" in names, names
+    assert info.methods, "the type carries methods and none were read"
+    assert reads == 1, f"the whole object should be one read, took {reads}"
+    assert path == "config" and "hardware" in inner, (path, inner)
+    assert reads_after == reads, "descending went back to the vCenter"
+    assert back_at == "", f"← did not return to the root, left at {back_at!r}"
+
+
+def test_the_inspector_marks_the_property_vcenter_would_not_give():
+    """End to end, through the pane: `capability` comes back in the collector's missingSet
+    rather than its propSet, which is what a restricted account produces on lab-a."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.inspector import InspectorScreen
+
+    obj, session, _collector = _inspectable()
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/x", "tag": "vm", "obj": obj}
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(140, 40)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            screen = InspectorScreen(session, row)
+            app.push_screen(screen)
+            for _ in range(30):
+                await pilot.pause()
+            return {n.label: n for n in screen.nodes}
+
+    nodes = asyncio.run(drive())
+
+    # The fault's own name, spelled as vSphere spells it everywhere else in this tool.
+    assert nodes["capability"].refused == "vim.fault.NoPermission", (
+        nodes["capability"].refused)
+    assert nodes["capability"].preview() != nodes["snapshot"].preview(), (
+        "a refused property and an unset one look the same on screen")
+
+
+def test_the_inspector_shows_a_refused_property_as_refused():
+    """The distinction the pane exists for. A property vCenter will not give is not an
+    empty one, and an inspector that renders them the same way is worse than none: it
+    invites the conclusion that the field is unset."""
+    from zcli_vsphere import inspection
+
+    node = inspection.Node(label="config", type_name="VirtualMachineConfigInfo",
+                           value=None, refused="NoPermission")
+
+    assert "NoPermission" in node.preview()
+    assert node.preview() != inspection.preview(None), (
+        "refused and unset render identically")
+
+
+def test_a_managed_object_is_a_leaf_in_the_value_tree():
+    """A VM's `datastore` holds real managed objects. Opening one by attribute access is a
+    round trip per property — the pane would pause for seconds and look broken. Inspecting
+    one is a new inspection, batched like the first."""
+    from zcli_vsphere import inspection
+
+    obj, _session, _collector = _inspectable()
+
+    assert inspection.children(obj) == [], "the inspector would walk into a managed object"
+    assert ":" in inspection.preview(obj), "a managed object should show its moref"

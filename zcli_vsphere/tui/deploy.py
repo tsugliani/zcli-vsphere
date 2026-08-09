@@ -25,7 +25,7 @@ from .. import config, inventory, ops, placement, theme
 from ..objects import TYPES, folder_root
 from .app import ObjectTree
 from .resilient import guarded
-from .widgets import Choice, Toggle, pane_hints, type_marker
+from .widgets import Choice, PaneBar, Toggle, pane_hints, type_marker
 
 # What a property whose value is empty looks like on the review line. OVF has no "required"
 # marker — only userConfigurable — so an empty value cannot be called fatal from the
@@ -148,10 +148,10 @@ class ComputePicker(ModalScreen[dict | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="computepick", classes="pane-modal"):
-            yield Static(Text(" Choose compute", style=f"bold {theme.INK}"),
+            yield PaneBar(Text(" Choose compute", style=f"bold {theme.INK}"),
                          id="computepick-title", classes="pane-title")
             yield ObjectTree("", id="computetree", classes="pane-body")
-            yield Static(
+            yield PaneBar(
                 pane_hints(("⏎", "select"), ("→←", "expand"), ("esc", "cancel")),
                 id="computepick-hint", classes="pane-hints",
             )
@@ -310,7 +310,7 @@ class PlacementForm(ModalScreen[dict | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="deploy", classes="pane-modal"):
-            yield Static(Text(f" {self.title_text}", style=f"bold {theme.INK}"),
+            yield PaneBar(Text(f" {self.title_text}", style=f"bold {theme.INK}"),
                          id="deploy-title", classes="pane-title")
             with VerticalScroll(id="deploy-body", classes="pane-body"):
                 if self.problem:
@@ -340,7 +340,7 @@ class PlacementForm(ModalScreen[dict | None]):
                     field = Choice(theme.elide(declared, 15), [], tag="pg")
                     self.nets[declared] = field
                     yield field
-            yield Static(
+            yield PaneBar(
                 pane_hints(("^S", "continue"), ("⏎", "choose"), ("tab", "next field"),
                            ("esc", "cancel")),
                 id="deploy-hint", classes="pane-hints",
@@ -432,7 +432,7 @@ class DeployForm(ModalScreen[dict | None]):
     # ── layout ───────────────────────────────────────────────────────────────
     def compose(self) -> ComposeResult:
         with Vertical(id="deploy", classes="pane-modal"):
-            yield Static(
+            yield PaneBar(
                 Text(f" Deploy from {self.row.get('name', '?')}", style=f"bold {theme.INK}"),
                 id="deploy-title", classes="pane-title",
             )
@@ -480,7 +480,7 @@ class DeployForm(ModalScreen[dict | None]):
 
                 yield Static(Text("", style=theme.MUTED))
                 yield Toggle("power on when it is created", id="deploy-power")
-            yield Static(
+            yield PaneBar(
                 pane_hints(("^S", "deploy"), ("⏎", "choose"), ("tab", "next field"),
                            ("esc", "cancel")),
                 id="deploy-hint", classes="pane-hints",

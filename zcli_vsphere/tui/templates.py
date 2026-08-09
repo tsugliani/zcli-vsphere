@@ -173,7 +173,7 @@ class TemplateForm(ModalScreen[dict | None]):
                          "OVA — and goes straight to its properties", style=theme.MUTED),
                     id="tplform-note",
                 )
-            yield Static(
+            yield PaneBar(
                 pane_hints(("enter", "save"), ("tab", "next field"), ("esc", "cancel")),
                 classes="pane-hints",
             )
@@ -230,7 +230,7 @@ class PropertyForm(ModalScreen[dict | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="propform", classes="pane-modal"):
-            yield Static(
+            yield PaneBar(
                 pane_title(f"{self.template.name} · OVF properties"), classes="pane-title")
             with VerticalScroll(id="propform-body", classes="pane-body"):
                 if not self.editable:
@@ -244,7 +244,7 @@ class PropertyForm(ModalScreen[dict | None]):
                     with Horizontal(classes="field"):
                         yield Static(self._label(prop), classes="flabel")
                         yield self._field(prop, index)
-            yield Static(
+            yield PaneBar(
                 pane_hints(("tab", "next field"), ("enter", "save"), ("esc", "cancel"),
                            ("", "empty = ask at deploy")),
                 classes="pane-hints",

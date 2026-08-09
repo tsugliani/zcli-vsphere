@@ -772,3 +772,18 @@ ConsoleScreen {
     border: none;
     background: #1E242D;
 }
+
+/* The inspector lists a property name, its declared type and a value preview on one line,
+   and a VMODL type name is long — `vim.CustomFieldsManager.FieldDef[]` on its own is 34
+   characters. Wider and taller than a chooser for that reason; the border, background and
+   padding still come from `.pane-modal`. */
+#inspect {
+    width: 108;
+    max-width: 100%;
+    height: 32;
+    max-height: 85%;
+}
+
+#inspect-body {
+    height: 1fr;
+}

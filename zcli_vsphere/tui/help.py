@@ -63,6 +63,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
             ("c  l", "screenshot · console links (^y copies them)"),
             ("m", "enter maintenance mode (hosts)"),
             ("D", "deploy from this template"),
+            ("i", "object inspector — the raw VMODL type, properties and methods"),
             ("Esc", "close the pane"),
         ],
     ),
@@ -94,7 +95,7 @@ class HelpScreen(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="help", classes="pane-modal"):
-            yield Static(
+            yield PaneBar(
                 Text(" Keys", style=f"bold {theme.INK}"), id="help-title", classes="pane-title"
             )
             with VerticalScroll(id="help-body", classes="pane-body"):

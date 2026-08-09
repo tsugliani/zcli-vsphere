@@ -11,6 +11,23 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Added
 
+- **An object inspector, on both surfaces.** `zcli-vsphere inspect REF` shows a managed
+  object's VMODL type, every property with its declared type and current value, and
+  `--methods` gives the signatures with the privilege each needs; `--path config.hardware`
+  descends, `--schema` asks the vCenter for nothing. In the TUI, `i` in the actions pane
+  opens the same thing on any object — arrows move, Enter descends, `←` comes back, `M`
+  shows methods, `Ctrl+Y` copies the property path. The whole object arrives in one
+  batched read, so descending costs no further round trip, and a property vCenter refuses
+  is shown as refused rather than blank.
+
+### Fixed
+
+- **Every popup title and footer now fills the width of its pane.** Twenty-two of the
+  thirty-five bars in the app were still plain `Static`s whose background stopped where
+  the text did — the actions pane among them.
+
+### Added
+
 - **List views run across several environments.** `-e cloud,timetest vm list` names a
   subset, `--all-envs` takes every registered one, both live. `--all-envs` is accepted on either
   side of the command, since `-e` is global. An `ENV` column comes first

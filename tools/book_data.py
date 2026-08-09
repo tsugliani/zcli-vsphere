@@ -3653,6 +3653,57 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=224, area="Layout", title="Twenty-two of thirty-five pane bars still did not fill their pane",
+   symptom="Reported on the actions pane: the title and footer backgrounds stop where the "
+           "text stops. <em>I thought I asked you to fix this everywhere in the "
+           "application.</em>",
+   cause="The fix existed — <code>PaneBar</code> pads its text to the widget width for "
+         "exactly this — and had been applied to the panes that were complained about. "
+         "Everything else was still a plain <code>Static</code>: 22 of the 35 bars in the "
+         "app, the actions pane among them.",
+   fix="Every bar carrying <code>.pane-title</code> or <code>.pane-hints</code> is a "
+       "<code>PaneBar</code>, and a test walks eleven popups asserting both halves: that "
+       "no bar is a bare <code>Static</code>, and that each one's rendered width actually "
+       "reaches its pane's inner edge.",
+   why="Converting the panes that were reported was treating the symptom. The rule the "
+       "user set is that the skeleton is enforced rather than remembered, so the check "
+       "belongs in the suite — a pane written next month gets it without anyone "
+       "remembering this conversation.",
+   tag="reported"),
+
+ dict(n=223, area="Inventory", title="No way to ask what an object actually is",
+   symptom="Asked for an <code>object.inspect</code> of the kind <code>govc</code> "
+           "offers — the type, its attributes and its methods — for a developer who wants "
+           "to see the object tree and get at it, in both the CLI and the TUI.",
+   cause="Every view in this tool is curated: the fields worth reading, named the way an "
+         "operator says them. Nothing answered <em>what is this object</em>, which is the "
+         "question you have when a curated view cannot help — what a property is really "
+         "called, which privilege a call needs, why a value on screen differs from the API.",
+   fix="<code>zcli-vsphere inspect REF</code>, with <code>--path config.hardware</code> "
+       "to descend, <code>--methods</code> for the signatures and the privilege each "
+       "wants, and <code>--schema</code> for the type alone. In the TUI, "
+       "<code>i</code> in the actions pane opens the same thing: arrows move, "
+       "<kbd>Enter</kbd> descends, <kbd>←</kbd> comes back, <kbd>M</kbd> shows methods.",
+   why="SOAP makes this free. pyVmomi carries the whole VMODL type system client-side — "
+       "every managed type knows its properties, their types, whether each is optional "
+       "and which privilege it needs — so the type half costs no network at all and only "
+       "the values need a vCenter. Those come back in <em>one</em> batched read, which is "
+       "what makes descending instant: <code>config.hardware.device.3</code> is already "
+       "in memory.<br><br>"
+       "Three decisions came out of the implementation. A managed object is a leaf: a "
+       "VM's <code>datastore</code> holds real objects and opening one by attribute "
+       "access is a round trip per property, so inspecting it is a new inspection, "
+       "batched like the first. A refused property is shown as refused — the collector "
+       "reports it in <code>missingSet</code> rather than omitting it, and \"you may not "
+       "read this\" is not \"this is empty\". And the entry is offered on every type "
+       "rather than per table, which is why a datastore or a network has an actions pane "
+       "at all — they have no operations of their own.<br><br>"
+       "Two pyVmomi traps cost an hour between them, both the same shape: a data object "
+       "answers <code>hasattr(x, \"_moId\")</code> and then raises when it is read, and "
+       "<code>held == []</code> on a managed object reaches into the other side's "
+       "<code>_moId</code> and dies. Both are now positive type tests.",
+   tag="reported"),
+
  dict(n=222, area="Inventory", title="<code>--show</code> hinted at columns that did not exist",
    symptom="Asked how to find out what <code>--show</code> accepts. Its help read "
            "<em>Extra columns, e.g. tags</em>, which implies there are others.",
@@ -3939,7 +3990,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 649, "no network, no config, no vCenter", "the default run"),
+ ("unit", 660, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
