@@ -3726,7 +3726,9 @@ ISSUES = [
        "Last on the bar: the two hostnames sat beside it. Two fully-qualified names and "
        "an arrow is sixty characters before the bar has started, and sharing a line left "
        "neither enough room — the names go above and the bar takes the width, which is "
-       "what makes it readable from across the room. Testing that needed a fake task that "
+       "what makes it readable from across the room, with a blank line between them and "
+       "a sentence rather than a fragment: <em>Migrating xvtest-01 from esxi11 → esxi12 "
+       "…</em>. Testing that needed a fake task that "
        "runs for a dozen polls and then finishes: one that never finishes is polled on a "
        "worker thread the pilot waits for on the way out, so \"never\" means the suite "
        "hangs rather than fails.",

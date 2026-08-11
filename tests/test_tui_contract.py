@@ -6990,12 +6990,14 @@ def test_the_migration_bar_gets_the_line_to_itself():
         monkeypatch.undo()
 
     lines = shown.splitlines()
-    assert len(lines) == 2, f"the bar and the names are still on one line: {shown!r}"
-    assert "esxi13.cloud.zpod.io → esxi12.cloud.zpod.io" in lines[0], lines[0]
-    assert "esxi" not in lines[1], f"a hostname is still beside the bar: {lines[1]!r}"
-    assert "46%" in lines[1]
+    assert len(lines) == 3, f"the bar and the names are still on one line: {shown!r}"
+    assert lines[0].strip() == (
+        "Migrating zbox-01 from esxi13.cloud.zpod.io → esxi12.cloud.zpod.io …"), lines[0]
+    assert not lines[1].strip(), "no blank line between the sentence and the bar"
+    assert "esxi" not in lines[2], f"a hostname is still beside the bar: {lines[2]!r}"
+    assert "46%" in lines[2]
     # And the bar uses the width it was given rather than a corner of it.
-    assert len(lines[1]) > pane * 0.7, f"the bar is {len(lines[1])} in a {pane} pane"
+    assert len(lines[2]) > pane * 0.7, f"the bar is {len(lines[2])} in a {pane} pane"
 
 
 def test_enter_on_the_host_the_vm_is_already_on_does_nothing_at_all():

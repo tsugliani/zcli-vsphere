@@ -143,10 +143,11 @@ class VMotionScreen(ModalScreen[None]):
             line = Text(f" {theme.OK} ", style=theme.GREEN)
             line.append(self.finished or f"is now on {host.name}", style=theme.INK)
         else:
-            # Both ends named, on their own line above the bar. Two fully-qualified
-            # hostnames and an arrow is sixty characters before the bar has started, and
-            # sharing a line with it left neither enough room to be read.
-            line = Text(f" {self._from_name()} → {host.name}\n ", style=theme.MUTED)
+            # Both ends named, on their own line above the bar with a blank one between.
+            # Two fully-qualified hostnames and an arrow is sixty characters before the
+            # bar has started, and sharing a line with it left neither enough room.
+            line = Text(f" Migrating {self.row.get('name', 'the VM')} from "
+                        f"{self._from_name()} → {host.name} …\n\n ", style=theme.MUTED)
             # The bar then takes the width, which is what makes it readable at a glance
             # from across the room — the one thing on screen saying "still working".
             room = max(12, self.query_one("#vmotion").size.width - 12)
