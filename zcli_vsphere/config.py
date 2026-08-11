@@ -127,7 +127,7 @@ class Settings(BaseModel):
         return sorted(set(value) & set(EXPANDABLE))
 
     # Which columns the Tasks view draws. Everything except the two that are only
-    # sometimes wanted: `ended` is blank for anything still running, and `took` is the
+    # sometimes wanted: `ended` is blank for anything still running, and `duration` is the
     # same information as the two timestamps for anyone reading them carefully — both are
     # on by default anyway, because the question a Tasks view is usually open to answer is
     # "how long did that take".
@@ -136,17 +136,24 @@ class Settings(BaseModel):
     # JSON, and the order it renders in comes from the view, not from here.
     task_columns: list[str] = Field(
         default_factory=lambda: ["task", "object", "progress", "state", "user",
-                                 "started", "ended", "took"])
+                                 "started", "ended", "duration"])
 
     @field_validator("task_columns")
     @classmethod
     def _known_task_columns(cls, value: list[str]) -> list[str]:
         """Drop anything the view cannot draw, so a stale config cannot leave a name in
-        here that means nothing — and cannot silently blank the table either."""
+        here that means nothing — and cannot silently blank the table either.
+
+        `took` was renamed to `duration`. Carried across rather than dropped: a saved
+        setting is a choice somebody made, and silently removing their column because the
+        code renamed it is the sort of thing that gets blamed on the vCenter.
+        """
         from .tui.panes import TaskScreen
 
         known = {key for key, _header, _get in TaskScreen.COLUMNS}
-        return [name for name in value if name in known]
+        renamed = {"took": "duration"}
+        wanted = [renamed.get(name, name) for name in value]
+        return [name for name in wanted if name in known]
 
     # Bars are sized from the space they are drawn into by default, because the audience
     # ranges from a 80x24 serial console to a 240-column ultrawide and neither is served

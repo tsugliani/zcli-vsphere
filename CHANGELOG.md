@@ -44,6 +44,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **The Tasks view's `TOOK` column is now `DURATION`** — it holds running time on a task
+  still going and total time on one that has finished, and the past tense described only
+  half of that. A saved column choice is carried across the rename.
+
 - **The spinner beside a running task turns.** It was a fixed braille glyph; it is now
   Rich's `Spinner`, shared across the app, and the template catalogue uses it for
   *planning* — the transfer state with nothing to measure.
@@ -228,6 +232,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   into the next column with no space at all.
 
 ### Fixed
+
+- **The Tasks view's `TOOK` column is now `DURATION`** — it holds running time on a task
+  still going and total time on one that has finished, and the past tense described only
+  half of that. A saved column choice is carried across the rename.
 
 - **The spinner beside a running task turns.** It was a fixed braille glyph; it is now
   Rich's `Spinner`, shared across the app, and the template catalogue uses it for

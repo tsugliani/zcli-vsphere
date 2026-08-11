@@ -1092,3 +1092,16 @@ def test_the_host_list_survives_a_vcenter_that_will_not_answer_for_counters(monk
 
     assert host.active_pct == 0.0
     assert host.mem_pct == 34.0, "a failed counter query took the property values with it"
+
+
+def test_a_saved_task_column_survives_being_renamed():
+    """`took` became `duration` when the header did. A saved setting is a choice somebody
+    made, and dropping their column because the code renamed it is the kind of thing that
+    gets blamed on the vCenter."""
+    from zcli_vsphere.config import Settings
+
+    kept = Settings(task_columns=["task", "took", "state"])
+
+    assert kept.task_columns == ["task", "duration", "state"], kept.task_columns
+    # And a name that never existed is still dropped rather than drawn.
+    assert Settings(task_columns=["task", "nonsense"]).task_columns == ["task"]

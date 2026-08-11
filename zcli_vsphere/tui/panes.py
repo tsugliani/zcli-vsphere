@@ -321,8 +321,10 @@ class TaskScreen(Screen):
         ("started", "STARTED", lambda t: _clock(t.started or t.queued)),
         ("ended", "ENDED", lambda t: _clock(t.completed)),
         # Computed, because vCenter reports the two timestamps and no duration, and
-        # subtracting them in your head is not reading a table.
-        ("took", "TOOK",
+        # subtracting them in your head is not reading a table. "DURATION" rather than
+        # "TOOK": the column is running time on a task still going and total time on one
+        # that has finished, and the past tense only ever described half of that.
+        ("duration", "DURATION",
          lambda t: Text(theme.human_duration(t.seconds),
                         style=theme.CYAN if t.state in ("running", "queued") else theme.MUTED)),
     )

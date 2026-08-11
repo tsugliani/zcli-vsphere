@@ -3675,7 +3675,12 @@ ISSUES = [
        "honest way to photograph something whose whole point is that it moves. And the "
        "first version of the behaviour test called <code>_spin</code> itself, so it "
        "passed with the timer deleted: it asserts something is <em>scheduled</em> to turn "
-       "it, at an interval fast enough not to read as a stutter.",
+       "it, at an interval fast enough not to read as a stutter.<br><br>"
+       "The last column was headed <code>TOOK</code>, which describes half of what it "
+       "holds: running time on a task still going, total time on one that has finished. "
+       "It is <code>DURATION</code> now, and the saved setting is carried across rather "
+       "than dropped — a column somebody chose disappearing because the code renamed its "
+       "key is the sort of thing that gets blamed on the vCenter.",
    tag="reported"),
 
  dict(n=226, area="Migration", title="Cross-vCenter vMotion shipped; ordinary vMotion never had a pane",
@@ -4148,7 +4153,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 688, "no network, no config, no vCenter", "the default run"),
+ ("unit", 689, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

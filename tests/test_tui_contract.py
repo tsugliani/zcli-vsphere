@@ -5788,17 +5788,17 @@ def test_the_tasks_view_draws_the_columns_the_settings_choose():
 
     # The default carries the two that were asked for.
     default = asyncio.run(headers(None))
-    assert "ENDED" in default and "TOOK" in default, default
+    assert "ENDED" in default and "DURATION" in default, default
     assert default.index("STARTED") < default.index("ENDED"), "ENDED before STARTED"
 
     # And the setting narrows it.
-    narrow = asyncio.run(headers(["task", "state", "took"]))
-    assert narrow == ["", "TASK", "STATE", "TOOK"], narrow
+    narrow = asyncio.run(headers(["task", "state", "duration"]))
+    assert narrow == ["", "TASK", "STATE", "DURATION"], narrow
 
     # Order comes from the view, never from the stored list: a config written by hand
     # must not be able to put ENDED before STARTED.
-    reversed_config = asyncio.run(headers(["took", "started", "task"]))
-    assert reversed_config == ["", "TASK", "STARTED", "TOOK"], reversed_config
+    reversed_config = asyncio.run(headers(["duration", "started", "task"]))
+    assert reversed_config == ["", "TASK", "STARTED", "DURATION"], reversed_config
 
     # Never nothing. An empty table is indistinguishable from a broken one, and a config
     # with every column off is one somebody arrives at by accident.
@@ -5859,7 +5859,7 @@ def test_the_settings_pane_has_a_tab_per_section():
     # Each tab shows its own settings and nobody else's.
     assert "Nerd Font icons" in shown[0]
     assert "Nerd Font icons" not in shown[-1], "the TASKS tab is showing APPEARANCE"
-    assert "Ended" in shown[-1] and "Took" in shown[-1], shown[-1]
+    assert "Ended" in shown[-1] and "Duration" in shown[-1], shown[-1]
 
 
 def test_a_pushed_inventory_change_rebuilds_the_tree():
