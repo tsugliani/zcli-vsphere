@@ -44,6 +44,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **The spinner beside a running task turns.** It was a fixed braille glyph; it is now
+  Rich's `Spinner`, shared across the app, and the template catalogue uses it for
+  *planning* — the transfer state with nothing to measure.
+
 - **Every popup title and footer now fills the width of its pane.** Twenty-two of the
   thirty-five bars in the app were still plain `Static`s whose background stopped where
   the text did — the actions pane among them.
@@ -224,6 +228,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   into the next column with no space at all.
 
 ### Fixed
+
+- **The spinner beside a running task turns.** It was a fixed braille glyph; it is now
+  Rich's `Spinner`, shared across the app, and the template catalogue uses it for
+  *planning* — the transfer state with nothing to measure.
 
 - **`vm rm --filter` works.** The argument was required, so the option was advertised on the
   one destructive command where matching a pattern matters most and could not be used on its

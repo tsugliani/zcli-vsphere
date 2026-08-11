@@ -7036,3 +7036,82 @@ def test_the_pane_can_migrate_again_after_a_move():
     assert moved == ["esx-b1", "esx-a1"], moved
     assert view["here"] == "esx-a1", f"the list still thinks the VM is on {view['here']}"
     assert "migrate here" in view["hints"], view["hints"]
+
+
+def test_the_task_spinner_actually_turns():
+    """Reported: the mark beside a running task never moved. It was `theme.SPINNER`, a
+    fixed braille glyph — a picture of a spinner rather than one.
+
+    Rich's `Spinner` picks its frame from the clock, so the test advances the clock rather
+    than waiting on it, and asserts the cell changed. A test that slept would be slow and
+    would still pass against a glyph that changed for any other reason.
+    """
+    import asyncio
+    import itertools
+
+    import pytest
+    from rich.text import Text
+    from textual.coordinate import Coordinate
+    from textual.widgets import DataTable
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui import panes
+    from zcli_vsphere.tui.app import ZcliApp
+
+    frames = itertools.cycle("⠋⠙⠹⠸")
+
+    async def drive(monkeypatch):
+        # Standing in for the clock, so a frame is guaranteed to change between ticks.
+        monkeypatch.setattr(panes, "spinner_frame",
+                            lambda style=None: Text(next(frames), style=style or ""))
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 34)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            await pilot.press("5")
+            for _ in range(20):
+                await pilot.pause()
+            screen = app.screen
+            if not getattr(screen, "_spinning", None):
+                return None
+            table = screen.query_one("#tasks", DataTable)
+            row = screen._spinning[0]
+
+            def cell():
+                return table.get_cell_at(Coordinate(row, 0)).plain
+
+            # Something has to be *running* it, not just able to run: the first version
+            # of this test called `_spin` itself and passed with the timer deleted.
+            driven = [t for t in (getattr(screen, "_timers", None) or [])
+                      if getattr(getattr(t, "_callback", None), "__name__", "") == "_spin"]
+
+            first = cell()
+            screen._spin()
+            await pilot.pause()
+            return first, cell(), driven
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        seen = asyncio.run(drive(monkeypatch))
+    finally:
+        monkeypatch.undo()
+
+    if seen is None:
+        pytest.skip("the fixture vCenter has no running task to spin")
+    first, second, driven = seen
+    assert first != second, f"the spinner did not turn: {first!r} then {second!r}"
+    assert driven, "nothing is scheduled to turn it"
+    assert driven[0]._interval <= 0.2, (
+        f"a spinner at {driven[0]._interval}s a frame reads as a stutter")
+
+
+def test_nothing_still_draws_the_frozen_spinner_glyph():
+    """The glyph it replaced is gone rather than lingering beside the real one — two marks
+    for "working" is how one of them stops meaning anything."""
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parent.parent / "zcli_vsphere"
+    users = [path.name for path in root.rglob("*.py")
+             if "theme.SPINNER" in path.read_text()]
+
+    assert not users, f"still drawing the fixed glyph: {users}"

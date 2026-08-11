@@ -87,7 +87,6 @@ DASH = "—"
 UP = "↑"
 BAR_FULL = "█"
 BAR_EMPTY = "░"
-SPINNER = "⠿"
 
 
 def human_duration(seconds: float | None) -> str:

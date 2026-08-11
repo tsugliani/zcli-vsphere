@@ -505,9 +505,20 @@ def test_alarm_pane_hides_acknowledged(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=["4", "a"])
 
 
-def test_task_pane(snap_compare):
+def test_task_pane(snap_compare, monkeypatch):
     """Also pins the footer text: a fixture session cannot be pushed to, so it must say
-    it is polling rather than claim a liveness it does not have."""
+    it is polling rather than claim a liveness it does not have.
+
+    The spinner on a running row is frozen for the picture. It picks its frame from the
+    clock — that is what makes it a spinner rather than a glyph — so a screenshot of it
+    would differ on every run.
+    """
+    from rich.text import Text
+
+    from zcli_vsphere.tui import panes
+
+    monkeypatch.setattr(panes, "spinner_frame",
+                        lambda style=None: Text("⠋", style=style or ""))
     assert snap_compare(_app(), terminal_size=SIZE, press=["5"])
 
 

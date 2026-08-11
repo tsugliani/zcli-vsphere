@@ -3653,6 +3653,31 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=227, area="Tasks", title="The spinner beside a running task never turned",
+   symptom="<em>The very left column has an icon that is not animated when there is a "
+           "progress bar — it's the famous Spinner() I've wanted since the beginning.</em>",
+   cause="<code>theme.SPINNER = \"⠿\"</code>: a fixed braille glyph, which is a picture "
+         "of a spinner rather than one. Rich has had <code>rich.spinner.Spinner</code> "
+         "the whole time, and this app already wrapped it as a widget for its loading "
+         "screen — a table cell is simply somewhere a widget cannot go.",
+   fix="One shared <code>Spinner</code> for the app, exposed as a frame for the places "
+       "that need a <code>Text</code> rather than a widget. The tasks pane turns it on "
+       "the running rows at twelve frames a second, and the template catalogue turns it "
+       "on <em>planning</em> — the one transfer state with no bytes to measure and so the "
+       "one that most needs to look alive. The dead glyph is gone, with a test that "
+       "nothing draws it again.",
+   why="Rich picks the frame from the clock, so the helper holds no state and the caller "
+       "only repaints on a timer. The tasks pane updates the one cell per running row "
+       "rather than repainting the table: it rebuilds its rows from scratch, so twelve "
+       "repaints a second would throw the cursor away twelve times a second.<br><br>"
+       "Two test problems, both worth keeping. A spinner in a snapshot is a different "
+       "picture every run, so the frame is frozen for that one screenshot — the only "
+       "honest way to photograph something whose whole point is that it moves. And the "
+       "first version of the behaviour test called <code>_spin</code> itself, so it "
+       "passed with the timer deleted: it asserts something is <em>scheduled</em> to turn "
+       "it, at an interval fast enough not to read as a stutter.",
+   tag="reported"),
+
  dict(n=226, area="Migration", title="Cross-vCenter vMotion shipped; ordinary vMotion never had a pane",
    symptom="<em>This may sound stupid, but we implemented xvMotion and not the regular "
            "vMotion.</em> Pressing <kbd>x</kbd> on a VM offered a migration to another "
@@ -4123,7 +4148,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 686, "no network, no config, no vCenter", "the default run"),
+ ("unit", 688, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

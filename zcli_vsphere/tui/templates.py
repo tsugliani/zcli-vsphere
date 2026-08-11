@@ -23,7 +23,17 @@ from ..objects import human_bytes
 from .deploy import DeployRunner
 from .panes import progress_bar
 from .resilient import guarded
-from .widgets import Choice, HeaderBar, KeyHints, PaneBar, Toggle, pane_hints, pane_title
+from .widgets import (
+    SPIN_INTERVAL,
+    Choice,
+    HeaderBar,
+    KeyHints,
+    PaneBar,
+    Toggle,
+    pane_hints,
+    pane_title,
+    spinner_frame,
+)
 
 ASK = "ask at deploy"
 
@@ -391,6 +401,24 @@ class TemplateScreen(DeployRunner, Screen):
         # Half a second is smooth enough for a bar and costs nothing: it is a dict read,
         # not an API call.
         self.set_interval(0.5, self._tick)
+        # Faster than the sampler, and only for the spinner: a planning job has no
+        # progress to show, so half a second between frames would read as a stutter.
+        self.set_interval(SPIN_INTERVAL, self._spin)
+
+    def _spin(self) -> None:
+        """Repaint only while something is planning — the state with no bar to watch."""
+        if any(job.state == "planning" for job in self.app.sync_jobs.jobs.values()):
+            self._repaint_jobs()
+
+    def _repaint_jobs(self) -> None:
+        """Redraw the transfer cell of every template that has a job against it."""
+        table = self.query_one("#catalog", DataTable)
+        for tpl in self._templates:
+            if self.app.sync_jobs.get(tpl.name) is None:
+                continue
+            with contextlib.suppress(Exception):  # the row may have gone in the meantime
+                table.update_cell(tpl.name, "onenv",
+                                  self._env_cell(tpl.name, tpl.name in self._on_env))
 
     def _tick(self) -> None:
         running = self.app.sync_jobs.running()
@@ -404,13 +432,7 @@ class TemplateScreen(DeployRunner, Screen):
             return
 
         self._was_running = True
-        table = self.query_one("#catalog", DataTable)
-        for tpl in self._templates:
-            if self.app.sync_jobs.get(tpl.name) is None:
-                continue
-            with contextlib.suppress(Exception):  # the row may have gone in the meantime
-                table.update_cell(tpl.name, "onenv",
-                                  self._env_cell(tpl.name, tpl.name in self._on_env))
+        self._repaint_jobs()
 
     def reload(self) -> None:
         cfg = config.load()
@@ -496,7 +518,11 @@ class TemplateScreen(DeployRunner, Screen):
             cell.append(f" {human_bytes(job.rate)}/s", style=theme.MUTED)
             return cell
         if job is not None and job.state == "planning":
-            return Text("planning …", style=theme.CYAN)
+            # The one state with nothing to measure — no bytes yet, no percentage — which
+            # is exactly where a turning spinner earns its place.
+            cell = spinner_frame()
+            cell.append(" planning", style=theme.CYAN)
+            return cell
         if job is not None and job.state == "failed":
             return Text(f"{theme.FAIL} {job.message}", style=theme.RED)
 

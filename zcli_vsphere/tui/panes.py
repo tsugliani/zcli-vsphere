@@ -19,7 +19,16 @@ from .. import metrics, ops, theme
 from ..log import mod
 from ..objects import tag_for_vim
 from .resilient import guarded
-from .widgets import VIEW_BAR, HeaderBar, KeyHints, ViewBar, size_columns, type_marker
+from .widgets import (
+    SPIN_INTERVAL,
+    VIEW_BAR,
+    HeaderBar,
+    KeyHints,
+    ViewBar,
+    size_columns,
+    spinner_frame,
+    type_marker,
+)
 
 log = mod("tui")
 
@@ -273,6 +282,9 @@ class TaskScreen(Screen):
         self._watcher: metrics.TaskWatcher | None = None
         self._closing = False
         self.pushed = True
+        # The rows the spinner is turning on. Empty until the first paint, so the timer
+        # can start before there is anything to spin.
+        self._spinning: list[int] = []
 
     view_name = "tasks"
 
@@ -337,6 +349,7 @@ class TaskScreen(Screen):
         # One immediate read so the pane is populated before the first push arrives,
         # then the watcher takes over.
         table.loading = True
+        self.set_interval(SPIN_INTERVAL, self._spin)
         self._fetch()
         if self.app.session.supports_updates:
             self._watch()
@@ -437,21 +450,46 @@ class TaskScreen(Screen):
         columns = self._columns()
         rows = []
         for task in tasks:
-            glyph, colour = {
-                "success": (theme.OK, theme.GREEN),
-                "error": (theme.FAIL, theme.RED),
-                "running": (theme.SPINNER, theme.CYAN),
-            }.get(task.state, ("·", theme.MUTED))
+            if task.state == "running":
+                cell = Text(" ")
+                cell.append_text(spinner_frame())
+            else:
+                glyph, colour = {
+                    "success": (theme.OK, theme.GREEN),
+                    "error": (theme.FAIL, theme.RED),
+                }.get(task.state, ("·", theme.MUTED))
+                cell = Text(f" {glyph}", style=colour)
 
-            rows.append([Text(f" {glyph}", style=colour),
-                         *(build(task) for _key, _header, build in columns)])
+            rows.append([cell, *(build(task) for _key, _header, build in columns)])
         size_columns(table, self.HEADERS, rows)
         for row in rows:
             table.add_row(*row)
 
+        # Which rows the spinner has to keep turning on. Recorded here because this is
+        # where the states are known, and the timer must not walk the task list again 12
+        # times a second to find out.
+        self._spinning = [i for i, task in enumerate(tasks) if task.state == "running"]
         if 0 <= cursor < len(tasks):
             table.move_cursor(row=cursor)
         self._paint_summary(tasks)
+
+    def _spin(self) -> None:
+        """Advance the spinner on the running rows, and nothing else.
+
+        One cell per running task rather than a repaint of the table: the pane rebuilds
+        its rows from scratch, which at twelve frames a second would throw the cursor
+        away twelve times a second.
+        """
+        if not self._spinning:
+            return
+        from textual.coordinate import Coordinate
+
+        table = self.query_one("#tasks", DataTable)
+        frame = Text(" ")
+        frame.append_text(spinner_frame())
+        for row in self._spinning:
+            if row < table.row_count:
+                table.update_cell_at(Coordinate(row, 0), frame)
 
     def _paint_summary(self, tasks: list[metrics.RunningTask] | None) -> None:
         if tasks is None:

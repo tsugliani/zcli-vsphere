@@ -7,6 +7,8 @@ documented look is one line each, so these are plain one-line Statics that rende
 
 from __future__ import annotations
 
+from time import monotonic
+
 from rich.spinner import Spinner as RichSpinner
 from rich.text import Text
 from textual.binding import Binding
@@ -427,6 +429,27 @@ def type_marker(tag: str, icons: bool) -> Text:
     if icons and spec and spec.icon:
         return Text(f"{spec.icon}   ", style=colour)
     return Text(f"{tag:<4}", style=colour)
+
+
+# One spinner for the whole app, so every "still working" mark turns at the same rate and
+# in the same phase: two of them a few frames apart on one screen reads as two different
+# kinds of waiting.
+_SHARED = RichSpinner("dots")
+
+# Ten frames, twelve a second: every frame shown, without repainting a table at the screen
+# refresh rate for an animation nobody is studying.
+SPIN_INTERVAL = 1 / 12
+
+
+def spinner_frame(style: str = theme.CYAN) -> Text:
+    """The spinner's current frame, for somewhere a widget cannot go — a table cell.
+
+    Rich picks the frame from the clock, so this holds no state: the caller repaints on a
+    timer and gets the next one. What stood here before was a fixed braille glyph, which
+    is a picture of a spinner rather than a spinner.
+    """
+    frame = _SHARED.render(monotonic())
+    return Text(frame.plain if isinstance(frame, Text) else str(frame), style=style)
 
 
 class Spinner(Static):
