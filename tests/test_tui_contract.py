@@ -6914,6 +6914,90 @@ def test_the_vmotion_bar_names_both_ends_of_the_move():
     assert "esx-b1" in view["result"], view["result"]
 
 
+def test_the_migration_bar_gets_the_line_to_itself():
+    """Reported: the two hostnames sat beside the bar. Two fully-qualified names and an
+    arrow is sixty characters before the bar has started, and sharing one line left
+    neither enough room — so the names go above and the bar takes the width."""
+    import asyncio
+    from types import SimpleNamespace as N
+
+    import pytest
+    from pyVmomi import vim
+
+    from zcli_vsphere import inventory, vmotion
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.vmotion import VMotionScreen
+
+    class Handle:
+        """Running long enough to be read mid-flight, then done.
+
+        Not a task that never finishes: the worker polls it on a thread and the pilot
+        waits for workers on the way out, so "never" means the test hangs rather than
+        fails.
+        """
+
+        reads = 0
+
+        @property
+        def info(self):
+            Handle.reads += 1
+            running = Handle.reads < 12
+            return N(state=(vim.TaskInfo.State.running if running
+                            else vim.TaskInfo.State.success),
+                     progress=46 if running else 100,
+                     descriptionId="migrate", error=None)
+
+    async def drive(monkeypatch):
+        hosts = [{"name": "esxi13.cloud.zpod.io", "moref": "host-1", "tag": "h",
+                  "path": "/a", "parent": "vim.ClusterComputeResource:domain-c1",
+                  "obj": N(), "vm": []},
+                 {"name": "esxi12.cloud.zpod.io", "moref": "host-2", "tag": "h",
+                  "path": "/b", "parent": "vim.ClusterComputeResource:domain-c1",
+                  "obj": N(), "vm": []}]
+        monkeypatch.setattr(inventory, "rows_for", lambda s, tag: hosts if tag == "h"
+                            else [{"name": "Cluster", "moref": "domain-c1", "tag": "cl",
+                                   "path": "/c"}])
+        monkeypatch.setattr(vmotion, "check", lambda s, vm, c: c)
+        monkeypatch.setattr(vmotion, "load", lambda s, h: h)
+        monkeypatch.setattr(vmotion, "migrate", lambda vm, host, **kw: Handle())
+
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(140, 30)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            screen = VMotionScreen(N(content=N()), {
+                "name": "zbox-01", "moref": "vm-1", "tag": "vm", "path": "/x",
+                "runtime.host": "vim.HostSystem:host-1", "obj": N()})
+            app.push_screen(screen)
+            for _ in range(30):
+                await pilot.pause()
+            await pilot.press("enter")
+            shown = ""
+            for _ in range(200):
+                await pilot.pause()
+                text = screen.query_one("#vmotion-result").render().plain
+                if "46%" in text:
+                    shown = text
+                if screen.finished:
+                    break
+            return shown, screen.query_one("#vmotion").size.width
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        shown, pane = asyncio.run(drive(monkeypatch))
+    finally:
+        monkeypatch.undo()
+
+    lines = shown.splitlines()
+    assert len(lines) == 2, f"the bar and the names are still on one line: {shown!r}"
+    assert "esxi13.cloud.zpod.io → esxi12.cloud.zpod.io" in lines[0], lines[0]
+    assert "esxi" not in lines[1], f"a hostname is still beside the bar: {lines[1]!r}"
+    assert "46%" in lines[1]
+    # And the bar uses the width it was given rather than a corner of it.
+    assert len(lines[1]) > pane * 0.7, f"the bar is {len(lines[1])} in a {pane} pane"
+
+
 def test_enter_on_the_host_the_vm_is_already_on_does_nothing_at_all():
     """Reported: it raised a toast in the corner. There is nothing to do — the VM is
     there — and nothing to say: that row carries the arrow, so a notification would be

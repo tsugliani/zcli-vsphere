@@ -143,13 +143,14 @@ class VMotionScreen(ModalScreen[None]):
             line = Text(f" {theme.OK} ", style=theme.GREEN)
             line.append(self.finished or f"is now on {host.name}", style=theme.INK)
         else:
-            # Both ends named. "migrating…" answers whether something is happening; this
-            # answers what is happening, which is the question when two hosts have similar
-            # names and the wrong one would be a bad afternoon.
-            label = f"  {self._from_name()} → {host.name} "
-            room = max(12, self.query_one("#vmotion").size.width - len(label) - 8)
+            # Both ends named, on their own line above the bar. Two fully-qualified
+            # hostnames and an arrow is sixty characters before the bar has started, and
+            # sharing a line with it left neither enough room to be read.
+            line = Text(f" {self._from_name()} → {host.name}\n ", style=theme.MUTED)
+            # The bar then takes the width, which is what makes it readable at a glance
+            # from across the room — the one thing on screen saying "still working".
+            room = max(12, self.query_one("#vmotion").size.width - 12)
             line.append(progress_bar(percent, width=room))
-            line.append(label, style=theme.MUTED)
         self.query_one("#vmotion-result", Static).update(line)
 
     def _moved(self, host: vmotion.Host, error: str | None) -> None:

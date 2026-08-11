@@ -3722,7 +3722,14 @@ ISSUES = [
        "The test for the toast passed without proving anything: "
        "<code>app.query(\"Toast\")</code> is zero whether one was raised or not, because "
        "toasts render on a layer the app's query does not reach. It counts the app's own "
-       "notification list now, and fails when the notification is put back.",
+       "notification list now, and fails when the notification is put back.<br><br>"
+       "Last on the bar: the two hostnames sat beside it. Two fully-qualified names and "
+       "an arrow is sixty characters before the bar has started, and sharing a line left "
+       "neither enough room — the names go above and the bar takes the width, which is "
+       "what makes it readable from across the room. Testing that needed a fake task that "
+       "runs for a dozen polls and then finishes: one that never finishes is polled on a "
+       "worker thread the pilot waits for on the way out, so \"never\" means the suite "
+       "hangs rather than fails.",
    tag="reported"),
 
  dict(n=225, area="Inventory", title="The inspector was a stack of lists where the object is a tree",
@@ -4114,7 +4121,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 685, "no network, no config, no vCenter", "the default run"),
+ ("unit", 686, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
