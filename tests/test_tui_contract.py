@@ -7183,3 +7183,57 @@ def test_the_release_pane_copies_the_url_and_says_what_it_opens():
     # The URL first: it is what the pane is for, and a copy list is read top down.
     assert first[0] in ("release notes url", "build history url"), first
     assert first[1] == release.notes_url
+
+
+def test_the_release_pane_draws_its_numbers_in_readable_ink():
+    """Reported: the build number was too dark to read. It was `theme.LINE`, which is the
+    colour of a rule rather than of text — and the field names beside it had the same
+    problem for the same reason.
+
+    The build number is the thing you match against what `vm info` and vCenter itself
+    report, so it is read on every row rather than glanced past.
+    """
+    import asyncio
+    import sys
+
+    sys.path.insert(0, "tests")
+    from test_lifecycle import _feed
+
+    from zcli_vsphere import lifecycle, theme
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.releases import ReleaseScreen
+
+    lifecycle.forget()
+    lifecycle.save("vcenter", _feed("vcenter").releases)
+
+    async def styles():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 40)) as pilot:
+            screen = ReleaseScreen(vcenter_row(app.session))
+            app.push_screen(screen)
+            for _ in range(20):
+                await pilot.pause()
+            body = screen._body()
+            build = str(screen.releases[0].build)
+            # Only the list, not the field block under it — which has a field *called*
+            # `build` whose value is the same number in a different colour. Matching on
+            # the text alone found that one and passed with the row left unreadable.
+            rows_end = len("\n".join(body.plain.splitlines()[:len(screen.releases)]))
+            out = {}
+            for span in body.spans:
+                text = body.plain[span.start:span.end].strip()
+                if text == build and span.start < rows_end:
+                    out["build"] = str(span.style)
+                if text in ("build", "fullName") and span.start > rows_end:
+                    out.setdefault("label", str(span.style))
+            return out, screen._hints().plain
+
+    shown, hints = asyncio.run(styles())
+
+    assert shown.get("build") == theme.INK, shown
+    assert shown.get("label") == theme.MUTED, shown
+    assert theme.LINE not in shown.values(), "still drawing text in the rule colour"
+    # And the key says what it opens rather than abbreviating it to nothing.
+    assert "open release notes" in hints, hints

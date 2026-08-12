@@ -3699,7 +3699,18 @@ ISSUES = [
        "The lesson is the test, not the pattern: a URL that parses, renders and 404s is "
        "invisible to every mocked feed in the suite. There is a live test now that "
        "fetches the newest three of each product and fails on anything that is not a 200 "
-       "— no vCenter fixture, because it goes to Broadcom and virten and nowhere else.",
+       "— no vCenter fixture, because it goes to Broadcom and virten and nowhere else."
+       "<br><br>"
+       "Two smaller things on the same pane: the key now says <em>open release notes</em> "
+       "rather than <em>open notes</em>, and the build number was being drawn in "
+       "<code>theme.LINE</code> — the colour of a rule, not of text — as were the field "
+       "names beside it. The build number is what you match against "
+       "<code>vm info</code> and against vCenter itself, so it is read on every row "
+       "rather than glanced past.<br><br>"
+       "The test for that passed against the dark version first: it matched the build "
+       "number by text, and the field block below the list has a field <em>called</em> "
+       "<code>build</code> whose value is the same number in a different colour. It looks "
+       "at the list rows only now.",
    tag="reported"),
 
  dict(n=227, area="Tasks", title="The spinner beside a running task never turned",
@@ -4202,7 +4213,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 694, "no network, no config, no vCenter", "the default run"),
+ ("unit", 695, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

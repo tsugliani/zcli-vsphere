@@ -120,7 +120,7 @@ class ReleaseScreen(ModalScreen[None]):
         return f"{name} · {product} releases"
 
     def _hints(self) -> Text:
-        return pane_hints(("↑↓", "move"), ("o", "open notes"), ("^Y", "copy"),
+        return pane_hints(("↑↓", "move"), ("o", "open release notes"), ("^Y", "copy"),
                           ("r", "refresh"), ("esc", "close"))
 
     def _paint(self) -> None:
@@ -161,7 +161,10 @@ class ReleaseScreen(ModalScreen[None]):
                        (theme.CYAN if newer else theme.LINE))
             out.append(f"{release.name:<{width}}  ",
                        style=theme.INK if running or selected else theme.MUTED)
-            out.append(f"{release.build:<10}", style=theme.LINE)
+            # The build number in the ink the names use, not in the line grey: it is the
+            # thing you match against what `vm info` and vCenter itself report, so it is
+            # read on every row rather than glanced past.
+            out.append(f"{release.build:<10}", style=theme.INK)
             out.append(release.date, style=theme.MUTED)
             out.append("\n")
         out.append("\n")
@@ -177,7 +180,10 @@ class ReleaseScreen(ModalScreen[None]):
         fields = list(release.fields) or _fallback_fields(release)
         width = max(len(key) for key, _value in fields)
         for key, value in fields:
-            out.append(f"   {key:<{width}}  ", style=theme.LINE)
+            # The label grey the rest of the app uses for field names. `theme.LINE` is
+            # the colour of a rule, not of text, and a field name drawn in it is the same
+            # near-black the build number was reported for.
+            out.append(f"   {key:<{width}}  ", style=theme.MUTED)
             out.append(value, style=theme.AMBER if key in LONG else theme.INK)
             out.append("\n")
         # Said where the operator is about to press `o`, and only where it changes what
