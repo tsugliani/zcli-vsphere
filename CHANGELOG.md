@@ -58,6 +58,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **`D` on a template opens the deploy wizard.** It asked for a VM name and nothing else,
+  then failed with `VirtualMachine.clone parameter invalid` — a clone needs a folder, a
+  pool, a datastore, its NIC map and its OVF answers. It is the same form the Template
+  Manager uses.
+
 - **One scrollbar width everywhere.** The thin scrollbar was declared per widget, so every
   pane added since got Textual's two-cell default. It is one rule now.
 
@@ -276,6 +281,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   into the next column with no space at all.
 
 ### Fixed
+
+- **`D` on a template opens the deploy wizard.** It asked for a VM name and nothing else,
+  then failed with `VirtualMachine.clone parameter invalid` — a clone needs a folder, a
+  pool, a datastore, its NIC map and its OVF answers. It is the same form the Template
+  Manager uses.
 
 - **One scrollbar width everywhere.** The thin scrollbar was declared per widget, so every
   pane added since got Textual's two-cell default. It is one rule now.

@@ -3653,6 +3653,26 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=232, area="Deploy", title="Deploy from a template asked for a name and nothing else",
+   symptom="<em>Selecting a template, x then D, only asks for the VM name, everything "
+           "else is missing, and validating fails with `deploy from this failed: "
+           "VirtualMachine.clone parameter invalid`.</em>",
+   cause="The entry ran a clone straight from the actions pane with a one-line prompt for "
+         "the name, filling the rest in from the template's own parent and pool. A clone "
+         "needs a folder, a resource pool, a datastore, its NIC map and its OVF answers, "
+         "and leaving vCenter to refuse the rest produces a fault nobody can act on.",
+   fix="<kbd>D</kbd> opens the same form the Template Manager uses — name, placement, "
+       "networks, properties — and the work runs through the same "
+       "<code>DeployRunner</code>. The mixin existed for exactly this; the detail page "
+       "just had to say where its result goes.",
+   why="Testing it turned up why nobody had noticed in the suite: the demo inventory "
+       "built its template rows with <code>tag: \"vm\"</code>. Every screen keys off "
+       "the tag, so a template in the fixture was showing a <em>VM's</em> actions — "
+       "power on, console, vMotion — and the deploy entry could not be reached at all. "
+       "Live rows say <code>tpl</code>. Fixing the fixture also corrected the tree icon, "
+       "which had been drawing templates as VMs in two screenshots nobody read closely.",
+   tag="reported"),
+
  dict(n=231, area="Layout", title="Two kinds of scrollbar, because the thin one was declared per widget",
    symptom="<em>I thought I suggested a style fix to make the scrollbar thinner — I do see "
            "a scrollbar with a much larger width, and this should be consistent.</em>",
@@ -4334,7 +4354,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 713, "no network, no config, no vCenter", "the default run"),
+ ("unit", 714, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

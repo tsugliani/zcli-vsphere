@@ -7693,3 +7693,50 @@ def test_every_scrollbar_in_the_app_is_one_cell():
     sheet = (pathlib.Path(__file__).resolve().parent.parent
              / "zcli_vsphere" / "tui" / "style.tcss").read_text()
     assert sheet.count("scrollbar-size") == 1, "the size is declared per widget again"
+
+
+def test_deploying_from_a_template_opens_the_wizard_rather_than_a_name_prompt():
+    """Reported: `x` then `D` on a template asked only for a VM name and the clone failed
+    with `VirtualMachine.clone parameter invalid`.
+
+    A clone needs a folder, a resource pool, a datastore, its NIC map and its OVF answers.
+    Asking for the name and leaving vCenter to refuse the rest produces a fault nobody can
+    act on — so it opens the same form the Template Manager uses.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui import actions as action_table
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    deploy = next(a for a in action_table.for_row({"tag": "tpl"})
+                  if a.label == "deploy from this")
+    assert deploy.opens == "deploy", "still running an operation straight from the pane"
+    assert deploy.prompt is None, "still asking for a name and nothing else"
+
+    async def press_d():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 44)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            row = rows_for(app.session, "tpl")[0]
+            assert row["tag"] == "tpl", "a template row that says `vm` gets a VM's actions"
+            app.push_screen(DetailScreen(row, open_actions=True))
+            for _ in range(16):
+                await pilot.pause()
+            await pilot.press("D")
+            for _ in range(20):
+                await pilot.pause()
+            pane = app.screen
+            shown = pane.query_one("#deploy-body").query("Static")
+            return type(pane).__name__, "\n".join(
+                str(getattr(w.render(), "plain", w.render())) for w in shown)
+
+    pane, body = asyncio.run(press_d())
+
+    assert pane == "DeployForm", f"D opened {pane}"
+    # The four things the prompt never asked for.
+    for section in ("NAME", "PLACEMENT", "datastore", "folder"):
+        assert section in body, f"{section} missing from the form: {body[:200]}"

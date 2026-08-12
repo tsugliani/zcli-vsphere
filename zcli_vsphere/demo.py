@@ -326,11 +326,15 @@ ROWS: dict[str, list[dict]] = {
         _vm("zpod-dns", "vm-1011", f"/{DC}/vm/Infrastructure/zpod-dns", "poweredOn",
             1, 1024, "10.60.10.2", DEBIAN),
     ],
+    # `tag` overridden because `_vm` builds a VM and a template is one with a flag set —
+    # but every screen keys off the tag, so a template row carrying `vm` gets a VM's
+    # actions. Live rows say `tpl`; this said `vm`, which is why the deploy entry could
+    # not be reached in a test.
     "tpl": [
         {**_vm("zbox-13.6", "vm-9001", f"/{DC}/vm/zcli-templates/zbox-13.6", "poweredOff",
-               2, 4096, None, DEBIAN), "config.template": True},
+               2, 4096, None, DEBIAN), "config.template": True, "tag": "tpl"},
         {**_vm("esxi-9.0.2.0", "vm-9002", f"/{DC}/vm/zcli-templates/esxi-9.0.2.0", "poweredOff",
-               8, 32768, None, ESXI), "config.template": True},
+               8, 32768, None, ESXI), "config.template": True, "tag": "tpl"},
     ],
     "h": [
         # Four hosts, four answers from the update check: two builds behind on 8.0, the

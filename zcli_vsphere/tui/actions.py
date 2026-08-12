@@ -89,10 +89,12 @@ VM_ACTIONS = (
 )
 
 TEMPLATE_ACTIONS = (
-    Action(
-        "D", "deploy from this", lambda session, row, value: _deploy(session, row, value),
-        prompt="New VM name",
-    ),
+    # Opens the deploy form rather than prompting for a name. A clone needs a folder, a
+    # pool, a datastore, its NIC map and its OVF answers; asking only for the name left
+    # vCenter to refuse the rest with `VirtualMachine.clone parameter invalid`, which is
+    # not a sentence anybody can act on.
+    Action("D", "deploy from this", lambda session, row, value=None: "",
+           note="name · placement · networks", opens="deploy"),
     Action(
         "d", "delete template", lambda session, row, value=None: _destroy_template(row),
         confirm="removes the template from this vCenter",

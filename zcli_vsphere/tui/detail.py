@@ -37,6 +37,7 @@ from ..objects import (
     vm_mem_pct,
 )
 from . import actions as action_table
+from .deploy import DeployRunner
 from .resilient import guarded
 from .widgets import (
     HeaderBar,
@@ -1188,7 +1189,7 @@ class ConsoleScreen(ModalScreen[None]):
         self.dismiss(None)
 
 
-class DetailScreen(Screen):
+class DetailScreen(DeployRunner, Screen):
     """Everything about one object, plus its actions."""
 
     BINDINGS = [
@@ -3626,6 +3627,20 @@ class DetailScreen(Screen):
         else:
             self._maybe_confirm(action, None)
 
+    def _begin_deploy(self, answers: dict) -> None:
+        """Start the clone the form described, and report where the page reports."""
+        self._say(f"deploying {answers['name']} from {self.row.get('name', '?')} …")
+        self._run_deploy(self.row, answers)
+
+    def _deploy_done(self, name: str, problem: str, failed: bool) -> None:
+        """What `DeployRunner` calls back into. The Template Manager has one of these too:
+        the work is shared, and where its result is shown is not."""
+        if failed:
+            self._say(f"deploy failed: {problem}", warn=True)
+            return
+        self._say(f"{theme.OK} {name} deployed")
+        self.app.session.invalidate("vm")
+
     def _open_pane(self, action) -> None:
         """Hand off to the screen this entry names."""
         if action.opens == "services":
@@ -3640,6 +3655,13 @@ class DetailScreen(Screen):
             from .inspector import InspectorScreen
 
             self.app.push_screen(InspectorScreen(self.app.session, self.row))
+        elif action.opens == "deploy":
+            from .deploy import DeployForm
+
+            self.app.push_screen(
+                DeployForm(self.app.session, self.row),
+                lambda answers: self._begin_deploy(answers) if answers else None,
+            )
         elif action.opens == "releases":
             from .releases import ReleaseScreen
 
