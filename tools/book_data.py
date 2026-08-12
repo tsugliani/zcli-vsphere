@@ -3653,6 +3653,23 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=231, area="Layout", title="Two kinds of scrollbar, because the thin one was declared per widget",
+   symptom="<em>I thought I suggested a style fix to make the scrollbar thinner — I do see "
+           "a scrollbar with a much larger width, and this should be consistent.</em>",
+   cause="<code>scrollbar-size: 1 1</code> was there, nine times: once on "
+         "<code>DataTable</code>, once on <code>Tree</code>, and once on each pane body "
+         "that happened to scroll. The global rule beside them set only the colours. So "
+         "every pane written after that list got Textual's two-cell default, and the "
+         "app had both kinds in it.",
+   fix="One declaration, on <code>*</code>, beside the colours that were already there. "
+       "The nine copies are gone.",
+   why="The same shape as the pane bars a few entries up: a rule that has to be "
+       "remembered per widget is a rule that will be forgotten by the next widget. The "
+       "test walks ten panes and reads what each widget <em>computes</em> rather than "
+       "what the stylesheet says, and also asserts the declaration appears once — the "
+       "second half is what stops it being re-added per pane later.",
+   tag="reported"),
+
  dict(n=230, area="Navigation", title="A cluster led to its hosts and not to their storage",
    symptom="<em>In a cluster view, `g` related doesn't show datastores connected or "
            "network portgroups?</em> It listed VMs, hosts, templates, a resource pool and "
@@ -3708,7 +3725,18 @@ ISSUES = [
        "long name and a long value for the places that show one per line — "
        "<em>state · Maintenance Mode</em>, <em>version · 8.0.3 build 24022515 (ESXi 8.0 "
        "Update 3c)</em> — falling back to the table forms everywhere the short one is "
-       "already a word.",
+       "already a word. Then trimmed again on being read: <em>just show the codename</em>. "
+       "The version, the build and the name are one fact said three times, and nobody "
+       "discusses a host by its build number — it reads <em>ESXi 8.0 Update 3c</em>, and "
+       "falls back to the version and build only where the feed cannot name the build at "
+       "all.<br><br>"
+       "And then: <em>it is greyed out, but I can still select and enable it.</em> Greying "
+       "was only half of it — the row still ran when <kbd>Enter</kbd> was pressed on it, "
+       "which is worse than not greying at all, because the pane says one thing and does "
+       "another. Every way in obeys the rule now: the cursor, the accelerator letter and "
+       "a double click. The refusal is silent, since the reason is already on the row it "
+       "was pressed on, and the key is still swallowed so a greyed <kbd>m</kbd> does not "
+       "fall through to whatever else might be listening.",
    tag="reported"),
 
  dict(n=228, area="Lifecycle", title="The release history was a toggle inside a page about something else",
@@ -4306,7 +4334,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 711, "no network, no config, no vCenter", "the default run"),
+ ("unit", 713, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

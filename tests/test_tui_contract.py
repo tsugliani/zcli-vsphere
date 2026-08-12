@@ -7485,11 +7485,21 @@ def test_a_column_shown_on_its_own_line_uses_a_word_rather_than_a_heading():
     per line, falling back to the table forms where the short one is already a word.
     """
     import asyncio
+    import sys
 
+    sys.path.insert(0, "tests")
+    from test_lifecycle import _feed
+
+    from zcli_vsphere import lifecycle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.objects import TYPES
     from zcli_vsphere.tui.app import ZcliApp
+
+    # With the feed, the version reads as its release name; the branch without one is
+    # asserted below, because a host on a build virten does not carry is a real case.
+    lifecycle.forget()
+    lifecycle.save("esxi", _feed("esxi").releases)
 
     async def previews():
         app = ZcliApp(DemoSession())
@@ -7498,7 +7508,12 @@ def test_a_column_shown_on_its_own_line_uses_a_word_rather_than_a_heading():
                 await pilot.pause()
             hosts = rows_for(app.session, "h")
             down = next(h for h in hosts if h.get("runtime.inMaintenanceMode"))
-            up = next(h for h in hosts if not h.get("runtime.inMaintenanceMode"))
+            # A host the feed can name, and one it cannot: the demo carries both on
+            # purpose, and the version cell has a branch for each.
+            known = lifecycle.cached("esxi").releases
+            up = next(h for h in hosts
+                      if not h.get("runtime.inMaintenanceMode")
+                      and int(h.get("config.product.build", 0)) in known)
             return app.screen._detail(down).plain, app.screen._detail(up).plain
 
     down, up = asyncio.run(previews())
@@ -7506,12 +7521,24 @@ def test_a_column_shown_on_its_own_line_uses_a_word_rather_than_a_heading():
     for shown in (down, up):
         assert "\nst " not in shown and "\nver " not in shown, shown
         assert "state" in shown and "version" in shown, shown
-        # The version in full: the build is what every KB article quotes.
-        assert "build" in shown, shown
 
     assert "Maintenance Mode" in down, down
     assert "mnt" not in down, down
     assert "connected" in up, up
+
+    # The release name, not the version and the build: nobody discusses a host by its
+    # build number, and `8.0.3 build 24022515 (ESXi 8.0 Update 3c)` is the same fact
+    # three times.
+    version = next(ln for ln in up.splitlines() if ln.startswith("version"))
+    assert "ESXi 8.0" in version, version
+    assert "build" not in version, version
+
+    # And a build the feed cannot name still reads as something: the version and the
+    # build, which is all anybody has for an OEM image or before virten is fetched.
+    column = next(c for c in TYPES["h"].columns if c.header == "VER")
+    bare = column.full({"config.product.version": "8.0.3",
+                        "config.product.build": "1"})
+    assert "8.0.3" in bare and "build 1" in bare, bare
 
     # The short forms are still what the table draws — this is about the other place.
     state = next(c for c in TYPES["h"].columns if c.header == "ST")
@@ -7546,3 +7573,123 @@ def test_a_cluster_leads_to_its_datastores_and_its_networks():
     # And the property is collected, or none of this happens against a live vCenter no
     # matter what the fixture says.
     assert {"datastore", "network"} <= set(TYPES["cl"].props)
+
+
+def test_a_greyed_action_cannot_be_run_at_all():
+    """Reported: it was greyed out and still ran when Enter was pressed on it — which is
+    worse than not greying it, because the pane says one thing and does another.
+
+    Every way in obeys the same rule: the cursor, the accelerator letter, and a double
+    click. The key is still swallowed, so a greyed `m` does not fall through to whatever
+    else might be listening for it.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui import actions as action_table
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import ActionScreen
+
+    async def press(keys, maintenance: bool):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            row = next(h for h in rows_for(app.session, "h")
+                       if bool(h.get("runtime.inMaintenanceMode")) is maintenance)
+            chosen = []
+            screen = ActionScreen(row, list(action_table.for_row(row)))
+            app.push_screen(screen, lambda action: chosen.append(action))
+            for _ in range(10):
+                await pilot.pause()
+            # Put the cursor on "enter maintenance" whichever way the list is ordered.
+            index = next(i for i, a in enumerate(screen.actions)
+                         if a.label == "enter maintenance")
+            screen.cursor = index
+            for key in keys:
+                await pilot.press(key)
+                for _ in range(8):
+                    await pilot.pause()
+            return [a.label for a in chosen if a], type(app.screen).__name__
+
+    # On a host already in maintenance: neither Enter nor the letter does anything.
+    ran, still = asyncio.run(press(("enter",), maintenance=True))
+    assert ran == [], f"Enter ran a greyed action: {ran}"
+    assert still == "ActionScreen", "the pane closed on an action it refused to run"
+
+    ran, _ = asyncio.run(press(("m",), maintenance=True))
+    assert ran == [], f"the accelerator ran a greyed action: {ran}"
+
+    # And on a host that is not in maintenance, the same key does its job.
+    ran, _ = asyncio.run(press(("m",), maintenance=False))
+    assert ran == ["enter maintenance"], ran
+
+
+def test_every_scrollbar_in_the_app_is_one_cell():
+    """Reported: some panes had a wider scrollbar than others.
+
+    `scrollbar-size: 1 1` was declared nine times, once per widget that happened to
+    scroll — so every pane written afterwards got Textual's two-cell default and the app
+    had two kinds of scrollbar in it. One rule on `*` now, and this walks the panes rather
+    than reading the stylesheet, because what matters is what each widget computes.
+    """
+    import asyncio
+    import pathlib
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for, vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def measure():
+        from zcli_vsphere.tui import actions as action_table
+        from zcli_vsphere.tui.detail import ActionScreen, CopyScreen, DetailScreen
+        from zcli_vsphere.tui.help import HelpScreen
+        from zcli_vsphere.tui.inspector import InspectorScreen
+        from zcli_vsphere.tui.logs import LogScreen
+        from zcli_vsphere.tui.releases import ReleaseScreen
+        from zcli_vsphere.tui.settings import SettingsScreen
+
+        app = ZcliApp(DemoSession())
+        wrong = []
+        async with app.run_test(size=(120, 36)) as pilot:
+            for _ in range(14):
+                await pilot.pause()
+            vm = rows_for(app.session, "vm")[0]
+            host = rows_for(app.session, "h")[0]
+            panes = {
+                "explorer": None,  # the screen already on top
+                "help": HelpScreen(),
+                "logs": LogScreen(),
+                "settings": SettingsScreen(),
+                "detail": DetailScreen(vm),
+                "actions": ActionScreen(vm, list(action_table.for_row(vm))),
+                "copy": CopyScreen("x", [("a", "b")], row=vm),
+                "inspector": InspectorScreen(app.session, vm),
+                "releases": ReleaseScreen(host),
+                "vcenter": DetailScreen(vcenter_row(app.session)),
+            }
+            for name, screen in panes.items():
+                if screen is not None:
+                    app.push_screen(screen)
+                    for _ in range(12):
+                        await pilot.pause()
+                target = screen or app.screen
+                for widget in target.query("*"):
+                    size = (widget.styles.scrollbar_size_vertical,
+                            widget.styles.scrollbar_size_horizontal)
+                    if size != (None, None) and size != (1, 1):
+                        wrong.append(f"{name}/{widget.id or type(widget).__name__}: {size}")
+                if screen is not None:
+                    app.pop_screen()
+                    for _ in range(6):
+                        await pilot.pause()
+        return wrong
+
+    wrong = asyncio.run(measure())
+    assert not wrong, f"scrollbars that are not one cell: {wrong}"
+
+    # And it is declared once, so the next pane inherits it rather than remembering it.
+    sheet = (pathlib.Path(__file__).resolve().parent.parent
+             / "zcli_vsphere" / "tui" / "style.tcss").read_text()
+    assert sheet.count("scrollbar-size") == 1, "the size is declared per widget again"

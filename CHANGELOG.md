@@ -58,12 +58,17 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **One scrollbar width everywhere.** The thin scrollbar was declared per widget, so every
+  pane added since got Textual's two-cell default. It is one rule now.
+
 - **A cluster's related view reaches its datastores and its portgroups.** They were never
   collected on the cluster row, so `g` on a cluster listed hosts and VMs and no storage —
   on the production cluster, 12 datastores and 39 networks that were reachable from every
   host in it and from the cluster itself not at all.
 
-- **Actions the current state forbids are greyed out.** A host already in maintenance is
+- **Actions the current state forbids are greyed out *and* inert.** Enter, the accelerator
+  letter and a double click all refuse them; the key is still swallowed so it does not
+  fall through. A host already in maintenance is
   not offered maintenance mode again, and one that is not in it is not offered the exit;
   each says which. The same widening fixed the reverse case on VMs — a *suspended* VM can
   now be resumed and powered off from the pane, which `needs: poweredOn` had refused.
@@ -73,8 +78,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   `(Maintenance Mode)`.
 
 - **`st mnt` and `ver 8.0.3` in the explorer's preview** read as `state · Maintenance Mode`
-  and `version · 8.0.3 build 24022515 (ESXi 8.0 Update 3c)`. A four-cell heading belongs
-  above a four-cell column, not beside a value.
+  and `version · ESXi 8.0 Update 3c` — the name people actually use, not the version and
+  the build and the name. A four-cell heading belongs above a four-cell column, not beside
+  a value.
 
 - **A patch to an older update train is no longer offered as an upgrade.** Build numbers
   rise with time, not with version: ESXi 8.0 U2e carries a higher build than 8.0 U3c and
@@ -271,12 +277,17 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **One scrollbar width everywhere.** The thin scrollbar was declared per widget, so every
+  pane added since got Textual's two-cell default. It is one rule now.
+
 - **A cluster's related view reaches its datastores and its portgroups.** They were never
   collected on the cluster row, so `g` on a cluster listed hosts and VMs and no storage —
   on the production cluster, 12 datastores and 39 networks that were reachable from every
   host in it and from the cluster itself not at all.
 
-- **Actions the current state forbids are greyed out.** A host already in maintenance is
+- **Actions the current state forbids are greyed out *and* inert.** Enter, the accelerator
+  letter and a double click all refuse them; the key is still swallowed so it does not
+  fall through. A host already in maintenance is
   not offered maintenance mode again, and one that is not in it is not offered the exit;
   each says which. The same widening fixed the reverse case on VMs — a *suspended* VM can
   now be resumed and powered off from the pane, which `needs: poweredOn` had refused.
@@ -286,8 +297,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   `(Maintenance Mode)`.
 
 - **`st mnt` and `ver 8.0.3` in the explorer's preview** read as `state · Maintenance Mode`
-  and `version · 8.0.3 build 24022515 (ESXi 8.0 Update 3c)`. A four-cell heading belongs
-  above a four-cell column, not beside a value.
+  and `version · ESXi 8.0 Update 3c` — the name people actually use, not the version and
+  the build and the name. A four-cell heading belongs above a four-cell column, not beside
+  a value.
 
 - **A patch to an older update train is no longer offered as an upgrade.** Build numbers
   rise with time, not with version: ESXi 8.0 U2e carries a higher build than 8.0 U3c and

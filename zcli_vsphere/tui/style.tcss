@@ -136,7 +136,6 @@ DataTable {
     background: #171C24;
     color: #CED6E0;
     padding: 0;
-    scrollbar-size: 1 1;
 }
 
 DataTable > .datatable--header {
@@ -165,7 +164,6 @@ Tree {
     background: #171C24;
     color: #CED6E0;
     padding: 0;
-    scrollbar-size: 1 1;
 }
 
 Tree > .tree--cursor {
@@ -262,7 +260,6 @@ PaletteScreen {
     max-height: 100%;
     padding: 0;
     background: #171C24;
-    scrollbar-size: 1 1;
 }
 
 #palette-preview {
@@ -278,9 +275,13 @@ Input > .input--placeholder {
     color: #4A5462;
 }
 
-/* ── scrollbars: one cell, in the border colour, so they read as chrome ───── */
+/* ── scrollbars: one cell, in the border colour, so they read as chrome ─────
+   The size lives here rather than on each pane. It was declared nine times, once per
+   widget that happened to scroll, so every pane written afterwards got Textual's
+   two-cell default and the app had two kinds of scrollbar in it. */
 
 * {
+    scrollbar-size: 1 1;
     scrollbar-background: #171C24;
     scrollbar-background-hover: #171C24;
     scrollbar-background-active: #171C24;
@@ -421,7 +422,6 @@ HelpScreen {
 
 #help-body {
     background: #171C24;
-    scrollbar-size: 1 1;
 }
 
 #help-hint {
@@ -471,7 +471,6 @@ ConsoleScreen {
     max-height: 20;
     padding: 0;
     background: #171C24;
-    scrollbar-size: 1 1;
 }
 
 #console-hint {
@@ -636,7 +635,6 @@ ConsoleScreen {
 #propform-body {
     height: 1fr;
     max-height: 100%;
-    scrollbar-size: 1 1;
 }
 
 /* The key column. Wider than the environment form's because an OVF key is a sentence
@@ -730,7 +728,6 @@ ConsoleScreen {
 #logs-body {
     height: 1fr;
     max-height: 100%;
-    scrollbar-size: 1 1;
 }
 
 /* The settings body takes the slack so the footer stays at the bottom, exactly as the
@@ -738,7 +735,6 @@ ConsoleScreen {
 #settings-body {
     height: 1fr;
     max-height: 100%;
-    scrollbar-size: 1 1;
 }
 
 /* ── events (v) ───────────────────────────────────────────────────────────── */
@@ -756,7 +752,6 @@ ConsoleScreen {
 
 #events-body {
     height: 1fr;
-    scrollbar-size: 1 1;
 }
 
 /* The same one-line box the search view uses. */

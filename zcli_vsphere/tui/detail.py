@@ -794,8 +794,18 @@ class ActionScreen(ModalScreen[object]):
     def action_prev(self) -> None:
         self._move(-1)
 
+    def _usable(self, action) -> bool:
+        return action_table.available(action, self.row)
+
     def action_run(self) -> None:
-        if self.actions:
+        """Run the action under the cursor — unless its state forbids it.
+
+        Greying it out was only half the answer: the row still ran when Enter was pressed
+        on it, which is worse than not greying it at all. The pane already says why beside
+        the label, so refusing is silent — a notification would be that same sentence
+        repeated at somebody looking straight at it.
+        """
+        if self.actions and self._usable(self.actions[self.cursor]):
             self.dismiss(self.actions[self.cursor])
 
     def on_click(self, event) -> None:
@@ -806,15 +816,21 @@ class ActionScreen(ModalScreen[object]):
             return
         self.cursor = index
         self._paint()
-        if event.chain >= 2:
+        if event.chain >= 2 and self._usable(self.actions[index]):
             self.dismiss(self.actions[index])
 
     def on_key(self, event) -> None:
-        """A letter runs its action directly — the accelerator, once the pane is open."""
+        """A letter runs its action directly — the accelerator, once the pane is open.
+
+        The accelerator obeys the same rule as the cursor: an action its object's state
+        forbids does nothing, however it was reached. The key is still swallowed, so a
+        greyed `m` does not fall through to something else.
+        """
         for action in self.actions:
             if event.key == action.key:
                 event.stop()
-                self.dismiss(action)
+                if self._usable(action):
+                    self.dismiss(action)
                 return
 
     def action_close(self) -> None:

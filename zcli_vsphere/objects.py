@@ -435,16 +435,20 @@ def host_state_long(row: dict) -> str:
 
 
 def host_version_long(row: dict) -> str:
-    """`8.0.3   build 24414501   (ESXi 8.0 Update 3c)`.
+    """`ESXi 8.0 Update 3c` — the name everybody actually says.
 
-    The build is what vCenter and every KB article quote, and the release name is what
-    everybody actually says — `8.0.3 ↑` is a table cell, not an answer.
+    Not `8.0.3 build 24414501 (ESXi 8.0 Update 3c)`: the version and the build are the
+    same fact said twice more, and nobody discusses a host by its build number. Where the
+    feed cannot name the build — never fetched, or an OEM image it does not carry — the
+    version and build are all there is, and they are better than an empty field.
     """
     from . import lifecycle
 
-    return lifecycle.version_text(_g(row, "config.product.version", ""),
-                                  _g(row, "config.product.build", ""),
-                                  lifecycle.cached("esxi"))
+    version = _g(row, "config.product.version", "")
+    build = _g(row, "config.product.build", "")
+    named = lifecycle.running(lifecycle.cached("esxi"), build)
+    return named.name if named else lifecycle.version_text(version, build,
+                                                           lifecycle.cached("esxi"))
 
 
 def host_state_style(row: dict) -> str:
