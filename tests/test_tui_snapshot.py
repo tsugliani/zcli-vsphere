@@ -695,25 +695,24 @@ def test_events_pane_filtered(snap_compare):
     assert snap_compare(_app(), terminal_size=(110, 30), run_before=run)
 
 
-def test_host_update_history_expanded(snap_compare):
-    """`space` on a page that has an update lists every release published since.
+def test_release_pane(snap_compare):
+    """Every release on the running build's line, in a pane of its own.
 
-    "Twenty-one behind" is a number. Whether those twenty-one span four months or four
-    years is the difference between a patch window and a conversation with somebody, and
-    only the dates say which.
+    Replaced a `space` toggle that expanded a block inside the host page: which releases,
+    published when, and what each is called in a patch baseline is a second subject, and
+    a page should have one. The running build is in the list — "am I four behind" and
+    "what am I on" are asked in the same breath.
     """
     _seed_release_feeds()
 
     async def run(pilot):
         from zcli_vsphere.inventory import rows_for
-        from zcli_vsphere.tui.detail import DetailScreen
+        from zcli_vsphere.tui.releases import ReleaseScreen
 
         row = next(r for r in rows_for(pilot.app.session, "h") if "esxi11" in r["name"])
-        pilot.app.push_screen(DetailScreen(row))
-        for _ in range(8):
-            await pilot.pause()
-        await pilot.press("space")
-        for _ in range(8):
+        pilot.app.push_screen(ReleaseScreen(row))
+        for _ in range(20):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(110, 40), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+

@@ -11,6 +11,18 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Added
 
+- **A release pane, on `x` then `u`.** For a vCenter or a host: the running build, every
+  release published on its line newest first, and every field the feed carried for the one
+  under the cursor — so a field virten adds shows up without a release of this tool. `o`
+  opens the release notes, `Ctrl+Y` copies them, `r` refetches. It replaces the `space`
+  toggle and the `U` key on the detail page, which keeps its one-line answer.
+  `updates --notes` prints the same links, and `updates --json` always carries them.
+
+  vCenter's feed publishes a per-release notes URL; ESXi's publishes none, so ESXi falls
+  back to virten's build-number history — labelled as that rather than dressed up — and
+  offers what it does carry: the image profile, the patch identifier, and the full
+  `esxcli software profile update` command.
+
 - **vMotion, from the actions pane.** `V` on a VM lists every host in the vCenter with the
   VM's own cluster first — the move that shares its storage and networks — and everything
   else underneath. vCenter is asked about each candidate with `CheckMigrate_Task` before

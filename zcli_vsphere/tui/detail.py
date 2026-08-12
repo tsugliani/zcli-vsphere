@@ -398,10 +398,9 @@ def update_rows(update, feed, expanded: bool = False) -> list:
     """The update block, for either page that shows one.
 
     One renderer for both because it is one question — an operator should not have to
-    notice which kind of thing they are looking at to read the answer. Expanded, it lists
-    every release published on this line since the one running: "four behind" says how
-    many and not how long, and four releases across four months and across four years are
-    not the same estate.
+    notice which kind of thing they are looking at to read the answer. It answers that one
+    question and stops: which releases, published when, and where to read about them is a
+    second subject, and it has a pane of its own now (`x` then `u`).
     """
     from .. import lifecycle
 
@@ -410,17 +409,15 @@ def update_rows(update, feed, expanded: bool = False) -> list:
     for label, value in lifecycle.lines(update, feed):
         if label == "update" and update:
             line = Text(f"{theme.UP} {value}", style=colour)
-            # The hint sits on the row it applies to. A footer key that works on one page
-            # and not another is the drift the keymap test exists to catch, and this one
-            # only does something where there is a history to show.
-            line.append(f"      space to {'collapse' if expanded else 'expand'}",
-                        style=theme.MUTED)
+            # The hint sits on the row it applies to, and names the two keys that get
+            # there: the pane is reached through the actions list like everything else.
+            line.append_text(key_hint("x u", "see every release"))
             out.append((label, line, None))
             continue
         out.append((label, value, colour if label in ("update", "released") else None))
 
-    past = lifecycle.history(update)
-    if expanded and past:
+    past = lifecycle.history(update) if expanded else []
+    if past:
         # Measured, not guessed: a release name is `vCenter Server 8.0 Update 3j` on one
         # line and `ESXi 8.0 Update 3` on the next.
         width = max(len(name) for name, _detail in past) + 3
@@ -1190,7 +1187,6 @@ class DetailScreen(Screen):
         # Shift, like `F` for force-sync and `D` for deploy: a related-but-distinct action
         # on a key of its own. `u` is already vApp suspend, and one key cannot mean two
         # things. Only the two pages that show an update offer it.
-        Binding("U", "check_updates", "check for updates", show=False),
     ]
 
     # The pages the release feed says anything about.
@@ -1226,7 +1222,6 @@ class DetailScreen(Screen):
         # ...and their per-host disk groups, on `b`.
         self._groups_expanded = False
         # ...and the pages that show an update collapse its history, on the same key.
-        self._updates_expanded = False
         self._disk_cache: dict[str, list] = {}
         self._live = None
         self._fast = False
@@ -1257,7 +1252,6 @@ class DetailScreen(Screen):
              # gained one — and adding this to the footer pushed `^K search` and
              # `esc/q/← back` off the end of a 110-column terminal, which is a worse
              # footer than one that says less.
-             *([("U", "check updates")] if self.row["tag"] in self.UPDATABLE else []),
              ("^Y", "identifiers"),
              ("^K", "search"), ("esc/q/←", "back")],
             id="hints",
@@ -1635,8 +1629,7 @@ class DetailScreen(Screen):
             ("os", row.get("about.osType", "") or theme.DASH, None),
         ]
 
-        identity += update_rows(lifecycle.newer(feed, version, build), feed,
-                                self._updates_expanded)
+        identity += update_rows(lifecycle.newer(feed, version, build), feed)
 
         connection = [
             ("environment", row.get("env", "") or theme.DASH, None),
@@ -2126,7 +2119,7 @@ class DetailScreen(Screen):
                                               row.get("config.product.build", "?"),
                                               lifecycle.cached("esxi"), prefix="ESXi "),
                      None),
-                    *_update_row(row, self._updates_expanded),
+                    *_update_row(row),
 
                 ],
             ),
@@ -3603,11 +3596,6 @@ class DetailScreen(Screen):
             self._groups_expanded = not self._groups_expanded
             self.render_all()
             return
-        if self.row["tag"] in self.UPDATABLE and event.key == "space":
-            event.stop()
-            self._updates_expanded = not self._updates_expanded
-            self.render_all()
-            return
 
     def _begin(self, action) -> None:
         if action.prompt:
@@ -3632,6 +3620,10 @@ class DetailScreen(Screen):
             from .inspector import InspectorScreen
 
             self.app.push_screen(InspectorScreen(self.app.session, self.row))
+        elif action.opens == "releases":
+            from .releases import ReleaseScreen
+
+            self.app.push_screen(ReleaseScreen(self.row))
         elif action.opens == "vmotion":
             from .vmotion import VMotionScreen
 
@@ -3695,29 +3687,6 @@ class DetailScreen(Screen):
         """Icons and bar widths are chosen as the page is drawn, so it is drawn again."""
         self.action_reload()
 
-    def action_check_updates(self) -> None:
-        """`U`. The one thing on this page that goes to the network for something other
-        than vCenter, so it is a keystroke rather than something that happens on open."""
-        if self.row["tag"] not in self.UPDATABLE:
-            return
-        self.notify("fetching release data from virten.net …")
-        self._fetch_releases()
-
-    @work(thread=True, exclusive=True, group="releases")
-    @guarded
-    def _fetch_releases(self) -> None:
-        from .. import lifecycle
-
-        product = "vcenter" if self.row["tag"] == "vc" else "esxi"
-        try:
-            feed = lifecycle.refresh(product)
-            note = f"{len(feed.releases)} {product} releases"
-        except Exception as exc:  # noqa: BLE001 - a feed we could not reach is reported
-            note = str(getattr(exc, "message", exc))
-        self.app.call_from_thread(self._releases_fetched, note)
-
-    def _releases_fetched(self, note: str) -> None:
-        self.notify(note)
         self.action_reload()
 
     def action_reload(self) -> None:

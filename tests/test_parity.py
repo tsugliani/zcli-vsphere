@@ -244,7 +244,7 @@ def test_the_build_book_states_the_real_test_counts():
 ACTION_TO_COMMAND = {
     # Offered on every object type, so it appears once per tag here.
     **{(tag, "Object Inspector"): "inspect"
-       for tag in ("vm", "tpl", "h", "va")},
+       for tag in ("vm", "tpl", "h", "va", "vc")},
     ("vm", "power on"): "vm on",
     ("vm", "shutdown guest"): "vm shutdown",
     ("vm", "restart guest"): "vm restart",
@@ -255,6 +255,8 @@ ACTION_TO_COMMAND = {
     ("vm", "console links"): "vm console",
     ("vm", "grow disk"): "vm disk",          # `vm disk grow`, a nested group
     ("vm", "destroy"): "vm rm",
+    ("h", "Releases"): "updates",
+    ("vc", "Releases"): "updates",
     ("vm", "vMotion"): "vm move",            # `vm move --host`, the same migration
     ("vm", "xvMotion"): "vm xvmotion",
     ("tpl", "deploy from this"): "vm deploy",

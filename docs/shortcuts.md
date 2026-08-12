@@ -44,6 +44,7 @@ keystrokes instead of one, and none of them reachable by reflex.
 | `h` | ssh to this host, or to a running VM's address |
 | `r` | refresh |
 | `Ctrl+Y` | copy — paths, morefs, UUIDs, addresses, MACs, release notes. The only copy key |
+| `u` | *in the actions pane, vCenter and hosts:* every published release, with notes · `o` opens · `^Y` copies |
 | `V` | *in the actions pane:* vMotion — the hosts of this vCenter, the VM's own cluster first |
 | `i` | *in the actions pane:* Object Inspector — the VMODL tree. `→` expand · `⏎` focus here · `←` collapse/out · `M` methods |
 | `J` | *inside the copy pane:* the whole object as JSON, the shape `zcli-vsphere --json` prints |

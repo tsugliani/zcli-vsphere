@@ -31,6 +31,13 @@ log = mod("lifecycle")
 # The V2 feeds, which are keyed by build number. That shape is the one this module wants:
 # the two questions asked here are "what is build 24022515?" and "what is the highest
 # build on its line?", and the first is a dict lookup rather than a scan of 400 entries.
+# Where ESXi builds are documented. The feed has no per-release link, and this is the
+# table every vSphere operator already keeps a tab on.
+ESXI_BUILD_HISTORY = "https://www.virten.net/vmware/esxi-release-and-build-number-history/"
+
+# The public depot `esxcli software profile update` pulls from.
+ESXI_DEPOT = "https://hostupdate.vmware.com/software/VUM/PRODUCTION/main/vmw-depot-index.xml"
+
 FEEDS = {
     "vcenter": "https://www.virten.net/repo/vcenterReleasesV2.json",
     "esxi": "https://www.virten.net/repo/esxiReleasesV2.json",
@@ -68,9 +75,43 @@ class Release:
     # `esxcli software profile update`, the patch identifier into a baseline.
     profile: str = ""
     patch: str = ""
+    # Every field the feed carried for this build, verbatim. The named fields above are
+    # what this tool reasons about; this is what it can *show*, so a field virten adds
+    # tomorrow appears in the release pane without a release of this tool. A tuple of
+    # pairs rather than a dict because the rest of this class is frozen and hashable, and
+    # one mutable field would quietly take that away.
+    fields: tuple[tuple[str, str], ...] = ()
 
     def __str__(self) -> str:
         return f"{self.name} (build {self.build})"
+
+    @property
+    def notes_url(self) -> str:
+        """Where to read about this build.
+
+        vCenter's feed carries a per-release link on every one of its releases. ESXi's
+        carries none — not a gap in the parser, checked against the live feed: 393 ESXi
+        releases and not one `releaseNotes` — so it falls back to the build-number history
+        virten publishes, which is the page an operator has open anyway. Labelled for what
+        it is by the caller, never dressed up as per-release notes.
+        """
+        return self.notes or ESXI_BUILD_HISTORY
+
+    @property
+    def notes_are_specific(self) -> bool:
+        """True when the link is about this build rather than about the product."""
+        return bool(self.notes)
+
+    def esxcli(self) -> str:
+        """The command this build is installed with, ready to paste.
+
+        The image profile on its own still has to be wrapped in the invocation and pointed
+        at the depot, and that is the part people look up every time.
+        """
+        if not self.profile:
+            return ""
+        return (f"esxcli software profile update -p {self.profile} "
+                f"-d {ESXI_DEPOT}")
 
 
 @dataclass(frozen=True)
@@ -165,6 +206,7 @@ def parse(product: str, payload: dict, *, os_type: str = DEFAULT_OS) -> dict[int
                 notes=record.get("releaseNotes", ""),
                 profile=record.get("imageProfile", ""),
                 patch=record.get("patchRelease", ""),
+                fields=tuple((key, str(value)) for key, value in record.items()),
             )
         except (KeyError, TypeError, ValueError) as exc:
             log.debug(f"{product}: skipping unreadable release: {exc}")
@@ -196,8 +238,20 @@ def load(product: str) -> Feed:
     return Feed(
         product=product,
         written=data.get("written", 0.0),
-        releases={int(b): Release(**r) for b, r in data.get("releases", {}).items()},
+        releases={int(b): _rehydrate(r) for b, r in data.get("releases", {}).items()},
     )
+
+
+def _rehydrate(record: dict) -> Release:
+    """One release back from JSON.
+
+    `fields` went out as a tuple of pairs and comes back as a list of lists, which is the
+    same information and a different type — and this class is frozen precisely so that
+    nothing downstream has to wonder whether it can be changed under them.
+    """
+    record = dict(record)
+    record["fields"] = tuple((str(k), str(v)) for k, v in record.get("fields") or ())
+    return Release(**record)
 
 
 _MEMO: dict[str, tuple[tuple, Feed]] = {}
@@ -364,13 +418,29 @@ def copyables(update: Update | None) -> list[tuple[str, str]]:
     if update is None:
         return []
     latest = update.latest
-    out = [("latest build", str(latest.build)), ("latest release", latest.name)]
-    if latest.notes:
-        out.append(("release notes url", latest.notes))
-    if latest.profile:
-        out.append(("image profile", latest.profile))
-    if latest.patch:
-        out.append(("patch release", latest.patch))
+    return release_copyables(latest)
+
+
+def release_copyables(release: Release) -> list[tuple[str, str]]:
+    """What is worth putting on the clipboard about one release.
+
+    The two products offer different things and neither is a subset of the other. vCenter
+    publishes a release-notes URL; ESXi publishes none, and publishes instead the image
+    profile and the patch identifier — which are better, because they are strings you type
+    into `esxcli software profile update` and a baseline rather than a page you read. The
+    whole command comes too: the profile still has to be wrapped in the invocation and
+    pointed at the depot, and that is the part people look up every time.
+    """
+    # The URL first: a copy list is read top down, and where to read about a build is the
+    # reason anybody opened this one.
+    out = [("release notes url" if release.notes_are_specific else "build history url",
+            release.notes_url),
+           ("build", str(release.build)), ("release", release.name)]
+    if release.profile:
+        out.append(("image profile", release.profile))
+        out.append(("esxcli command", release.esxcli()))
+    if release.patch:
+        out.append(("patch release", release.patch))
     return out
 
 

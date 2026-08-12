@@ -22,6 +22,8 @@ def updates_cmd(
         False, "--refresh", help="Fetch the release feeds from virten.net first."),
     behind_only: bool = typer.Option(
         False, "--behind", help="Only what has a newer build available."),
+    notes: bool = typer.Option(
+        False, "--notes", help="Print where to read about each available build."),
 ) -> None:
     """What newer builds exist for this vCenter and its hosts, within their release lines.
 
@@ -85,6 +87,15 @@ def updates_cmd(
         else:
             line.append(f"{theme.OK} newest on its line", style="muted")
         out.print(line)
+        if notes and row["notes_url"]:
+            # Indented under the thing it is about, because a column of URLs is a column
+            # nothing else fits beside — and half of them are a hundred characters.
+            label = "notes" if row["notes_are_specific"] else "builds"
+            out.print(Padding(Text(f"{label}  {row['notes_url']}", style="muted"),
+                              (0, 0, 0, 6)))
+            if row["image_profile"]:
+                out.print(Padding(Text(f"esxcli  {row['image_profile']}", style="muted"),
+                                  (0, 0, 0, 6)))
 
     oldest = max(known, key=lambda f: f.age)
     behind = sum(1 for r in rows if r["available"])
@@ -112,6 +123,12 @@ def _row(kind: str, name: str, version: str, build, update) -> dict:
         "available_build": update.latest.build if update else None,
         "available_date": update.latest.date if update else None,
         "behind": update.behind if update else 0,
+        # Always in the payload, never conditional on a flag: a script that has to pass
+        # `--notes` to learn where the notes are is a script that will not.
+        "notes_url": update.latest.notes_url if update else None,
+        "notes_are_specific": bool(update and update.latest.notes_are_specific),
+        "image_profile": (update.latest.profile or None) if update else None,
+        "patch_release": (update.latest.patch or None) if update else None,
     }
 
 

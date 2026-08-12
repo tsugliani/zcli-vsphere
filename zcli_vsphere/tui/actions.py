@@ -93,6 +93,13 @@ TEMPLATE_ACTIONS = (
     ),
 )
 
+# Offered on the two things that have a release line. Not appended to every type the way
+# the inspector is: a datastore has no build number, and an entry that opens an empty pane
+# is worse than no entry.
+RELEASES = Action("u", "Releases", lambda session, row, value=None: "",
+                  note="published builds", opens="releases")
+
+
 HOST_ACTIONS = (
     Action(
         "m", "enter maintenance", lambda session, row, value=None: _maintenance(row, True),
@@ -119,8 +126,11 @@ VAPP_ACTIONS = (
 ACTIONS: dict[str, tuple[Action, ...]] = {
     "vm": VM_ACTIONS,
     "tpl": TEMPLATE_ACTIONS,
-    "h": HOST_ACTIONS,
+    "h": (*HOST_ACTIONS, RELEASES),
     "va": VAPP_ACTIONS,
+    # The vCenter has no operations of its own here — but it has a release line, and that
+    # is the pane an operator opens it for.
+    "vc": (RELEASES,),
     # Datastores, networks, clusters and folders are read-only here on purpose: their
     # useful operations belong to the objects inside them.
 }

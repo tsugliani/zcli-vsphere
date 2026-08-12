@@ -108,6 +108,7 @@ REFERENCE: list[tuple] = [
         unique in vSphere and a script should store the moref.""",
         """<div class="cmds"><table><tbody>
         <tr><td>-e · --env <span class="df">NAME</span></td><td>Which environment. <code>ZCLI_VSPHERE_ENV</code> overrides the saved default. List views also take <code>-e a,b</code>; commands that act refuse it.</td></tr>
+        <tr><td>updates <span class="df">--notes</span></td><td>Newer builds per host and vCenter, with where to read about each. <kbd>x</kbd> <kbd>u</kbd> in the TUI opens the full release line.</td></tr>
         <tr><td>vm move <span class="df">REF</span> --host <span class="df">NAME</span></td><td>vMotion within the vCenter. <code>--check</code> lists every candidate host, the VM's own cluster first, with vCenter's verdict. <kbd>V</kbd> in the TUI's actions pane.</td></tr>
         <tr><td>inspect <span class="df">REF</span></td><td>The raw managed object: VMODL type, properties with live values, <code>--methods</code> for signatures and privileges, <code>--path</code> to descend. <kbd>i</kbd> in the TUI's actions pane.</td></tr>
         <tr><td>--all-envs</td><td>On the list views: every registered environment, live, with an <code>ENV</code> column. Accepted on either side of the command. One that will not answer is a warning, not a failure.</td></tr>

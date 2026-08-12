@@ -3653,6 +3653,40 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=228, area="Lifecycle", title="The release history was a toggle inside a page about something else",
+   symptom="Asked for the release-notes URLs the virten feeds carry, and for the "
+           "<kbd>space</kbd> expansion to become a pane of its own — reached from the "
+           "actions list on a vCenter or a host, showing the current release and every "
+           "newer one, the full JSON for whichever is selected, and a way to yank the "
+           "notes URL or open it.",
+   cause="The detail page answered one question — is there something newer — and then "
+         "grew a second subject underneath it. And the parser read the six fields it "
+         "reasons about and dropped the rest, so a field virten added needed a release of "
+         "this tool to become visible.",
+   fix="A pane on <kbd>x</kbd> <kbd>u</kbd>: the running build marked, every release on "
+       "its line newest first, and every field the feed carried for the selected one, "
+       "verbatim. <kbd>o</kbd> opens the notes, <kbd>^Y</kbd> copies them, <kbd>r</kbd> "
+       "fetches the feed — which the pane also does by itself when nothing is cached, "
+       "because opening it is the request. The page keeps its one line and points at the "
+       "pane; the <kbd>U</kbd> key and the <kbd>space</kbd> toggle are gone.",
+   why="The premise was half right, and the half matters. vCenter publishes "
+       "<code>releaseNotes</code> on all 218 of its releases; ESXi publishes it on none "
+       "of its 393 — checked against the live feed, not assumed. So ESXi falls back to "
+       "the build-number history virten publishes, <em>labelled as that</em>, because "
+       "offering it as per-release notes would be the tool lying about its own source. "
+       "What ESXi carries instead is better anyway: the image profile and the patch "
+       "identifier are strings you paste into <code>esxcli</code> and a baseline rather "
+       "than a page you read — and the whole <code>esxcli software profile update</code> "
+       "command is on the copy list, since wrapping the profile in the invocation and "
+       "pointing it at the depot is the part everybody looks up.<br><br>"
+       "Two things fell out of building it. The running build is in the list rather than "
+       "just the newer ones: <em>am I four behind</em> and <em>what am I on</em> are "
+       "asked in the same breath. And a build the feed does not carry — an OEM image, or "
+       "one older than the feed keeps — gets a row saying so, rather than a list with no "
+       "<kbd>●</kbd> in it and no explanation. The fixture host is exactly that case, "
+       "which is how it was found.",
+   tag="reported"),
+
  dict(n=227, area="Tasks", title="The spinner beside a running task never turned",
    symptom="<em>The very left column has an icon that is not animated when there is a "
            "progress bar — it's the famous Spinner() I've wanted since the beginning.</em>",
@@ -4153,7 +4187,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 689, "no network, no config, no vCenter", "the default run"),
+ ("unit", 693, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -813,3 +813,17 @@ ConsoleScreen {
     padding: 0 2;
     margin: 1 0;
 }
+
+/* A release name, a build and a date, then every field the feed carried for the one under
+   the cursor. Tall rather than wide: the list is the length of a product's patch history,
+   and 393 ESXi releases is a lot of scrolling in a short pane. */
+#releases {
+    width: 92;
+    max-width: 100%;
+    height: 30;
+    max-height: 85%;
+}
+
+#releases-body {
+    height: 1fr;
+}

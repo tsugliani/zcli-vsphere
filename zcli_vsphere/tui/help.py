@@ -49,7 +49,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
             ("Ctrl+Y", "copy… — pick an IP, MAC, hostname, uuid, moref or path from a "
                         "list, or J for the whole object as JSON"),
             ("r", "refresh"),
-            ("U", "newer builds on this thing's own release line — vCenter and hosts"),
+            ("x  u", "every published release for a vCenter or a host, with its notes"),
         ],
     ),
     (

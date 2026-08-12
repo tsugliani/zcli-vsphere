@@ -4945,17 +4945,26 @@ def test_the_vcenter_can_show_its_events():
     assert not asyncio.run(opens(orphan))
 
 
-def test_the_update_check_lives_only_on_the_page_that_shows_it():
-    """It was pasted into the events pane as well, because a scripted edit landed on the
-    first matching anchor in a 3,300-line file. The copy referenced `UPDATABLE`, which
-    only the detail page defines, so it was dead code that would have raised if anything
-    had ever reached it."""
-    from zcli_vsphere.tui.detail import DetailScreen, EventScreen
+def test_the_release_pane_is_offered_only_where_there_is_a_release_line():
+    """A vCenter and a host have one; a VM, a datastore and a network do not, and an entry
+    that opens an empty pane is worse than no entry.
 
-    for name in ("action_check_updates", "_fetch_releases", "_releases_fetched", "UPDATABLE"):
-        assert name in DetailScreen.__dict__, f"{name} belongs on the detail page"
-        assert name not in EventScreen.__dict__, f"{name} was pasted into the events pane"
+    This replaced a `U` key on the detail page. The key is gone, so the page cannot be the
+    place that fetches release data any more — the pane is."""
+    from zcli_vsphere.tui import actions as action_table
+    from zcli_vsphere.tui.detail import DetailScreen
 
+    def offers(tag):
+        return any(a.opens == "releases" for a in action_table.for_row({"tag": tag}))
+
+    assert offers("vc") and offers("h"), "the two things with a release line"
+    assert not any(offers(tag) for tag in ("vm", "ds", "pg", "cl", "tpl", "va")), (
+        "offered where there is no release line")
+
+    keys = {k for b in DetailScreen.BINDINGS for k in str(b.key).split(",")}
+    assert "U" not in keys, "the old update key is still on the page"
+    for gone in ("action_check_updates", "_fetch_releases", "_releases_fetched"):
+        assert gone not in DetailScreen.__dict__, f"{gone} outlived the key that used it"
 
 
 def _property_form(props, inspect=None):
@@ -5603,12 +5612,13 @@ def test_the_explorer_collects_its_types_together():
         assert tag in primed[0], f"{tag} was left out of the prime and will be fetched alone"
 
 
-def test_space_expands_the_release_history_on_both_pages_that_show_one():
-    """Asked for: expand the update row to see every release and its date.
+def test_the_release_pane_lists_the_line_for_both_things_that_have_one():
+    """Asked for: the release history in a pane of its own rather than a `space` toggle
+    inside a page about something else — with the running build in it, every published
+    release on the same line, and the feed's own fields for whichever is selected.
 
-    On both pages, on the same key, because it is the same question — and `space` is
-    already "expand this section" on the datastore page, so it is not a new idea needing
-    a new key.
+    Both objects, because it is one question. A vCenter and a host answer it from
+    different feeds and the pane must not care which.
     """
     import asyncio
     import sys
@@ -5620,45 +5630,46 @@ def test_space_expands_the_release_history_on_both_pages_that_show_one():
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for, vcenter_row
     from zcli_vsphere.tui.app import ZcliApp
-    from zcli_vsphere.tui.detail import DetailScreen
+    from zcli_vsphere.tui.releases import ReleaseScreen
 
     lifecycle.forget()
     for product in ("esxi", "vcenter"):
         lifecycle.save(product, _feed(product).releases)
 
-    async def toggle(row):
+    async def open_pane(row):
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 40)) as pilot:
-            screen = DetailScreen(row)
+            screen = ReleaseScreen(row)
             app.push_screen(screen)
-            for _ in range(12):
+            for _ in range(20):
                 await pilot.pause()
-            before = screen._sections().plain
-            await pilot.press("space")
-            for _ in range(12):
+            body = screen._body().plain
+            # And the detail follows the cursor rather than being the first release's
+            # fields forever.
+            first = screen.selected.build
+            await pilot.press("down")
+            for _ in range(8):
                 await pilot.pause()
-            after = screen._sections().plain
-            await pilot.press("space")
-            for _ in range(12):
-                await pilot.pause()
-            return before, after, screen._sections().plain
+            return body, screen._body().plain, first, screen.selected.build, screen
 
-    app_rows = []
+    session = DemoSession()
     for tag in ("h", "vc"):
-        session = DemoSession()
         row = (next(r for r in rows_for(session, "h") if "esxi11" in r["name"])
                if tag == "h" else vcenter_row(session))
-        app_rows.append((tag, row))
+        body, after, first, second, screen = asyncio.run(open_pane(row))
 
-    for tag, row in app_rows:
-        before, after, again = asyncio.run(toggle(row))
-        assert len(after) > len(before), f"space showed nothing more on the {tag} page"
-        assert again == before, f"space does not collapse again on the {tag} page"
-        # The hint is on the row it applies to, and it says which way it goes.
-        assert "space to expand" in before and "space to collapse" in after
-        # And what it adds is releases with dates, not a repeat of the summary.
-        added = after[len(after) - (len(after) - len(before)):]
-        assert "build" in added and "-" in added, f"no dated releases added on {tag}"
+        assert len(screen.releases) > 1, f"no releases listed for {tag}"
+        assert screen.running_build, f"the pane does not know what {tag} is running"
+        # Every release is on the running build's own line — a 9.0 release in a 8.0 list
+        # is the mistake `line_of` exists to prevent.
+        lines = {release.line for release in screen.releases}
+        assert len(lines) == 1, f"{tag} mixed release lines: {lines}"
+        # Newest first, and the running build named among them.
+        builds = [r.build for r in screen.releases]
+        assert builds == sorted(builds, reverse=True), f"{tag} is not newest first"
+        assert screen.running_build in builds, f"{tag} does not show its own build"
+        assert "●" in body, f"the running build is not marked on {tag}"
+        assert first != second and after != body, "the fields did not follow the cursor"
 
 
 def test_the_services_pane_reports_a_refusal_as_one_line():
@@ -7115,3 +7126,60 @@ def test_nothing_still_draws_the_frozen_spinner_glyph():
              if "theme.SPINNER" in path.read_text()]
 
     assert not users, f"still drawing the fixed glyph: {users}"
+
+
+def test_the_release_pane_copies_the_url_and_says_what_it_opens():
+    """Ctrl+Y puts the notes URL first, and `o` hands it to a browser — the two things
+    asked for. Over SSH it copies instead, the same rule the console-links pane follows,
+    because `webbrowser` there succeeds by launching a text browser on the far end."""
+    import asyncio
+    import sys
+
+    sys.path.insert(0, "tests")
+    from test_lifecycle import _feed
+
+    from zcli_vsphere import lifecycle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.releases import ReleaseScreen
+
+    lifecycle.forget()
+    lifecycle.save("vcenter", _feed("vcenter").releases)
+    opened: list[str] = []
+
+    async def drive(monkeypatch):
+        import webbrowser
+
+        monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url))
+        monkeypatch.delenv("SSH_CONNECTION", raising=False)
+
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 40)) as pilot:
+            screen = ReleaseScreen(vcenter_row(app.session))
+            app.push_screen(screen)
+            for _ in range(20):
+                await pilot.pause()
+            await pilot.press("o")
+            for _ in range(6):
+                await pilot.pause()
+            await pilot.press("ctrl+y")
+            for _ in range(10):
+                await pilot.pause()
+            copy = app.screen
+            first = copy.items[0] if hasattr(copy, "items") else None
+            return type(copy).__name__, first, screen.selected
+
+    import pytest
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        pane, first, release = asyncio.run(drive(monkeypatch))
+    finally:
+        monkeypatch.undo()
+
+    assert opened == [release.notes_url], f"`o` opened {opened}"
+    assert pane == "CopyScreen", f"ctrl+y opened {pane}"
+    # The URL first: it is what the pane is for, and a copy list is read top down.
+    assert first[0] in ("release notes url", "build history url"), first
+    assert first[1] == release.notes_url

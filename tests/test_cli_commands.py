@@ -1105,3 +1105,91 @@ def test_a_saved_task_column_survives_being_renamed():
     assert kept.task_columns == ["task", "duration", "state"], kept.task_columns
     # And a name that never existed is still dropped rather than drawn.
     assert Settings(task_columns=["task", "nonsense"]).task_columns == ["task"]
+
+
+# ── release notes ────────────────────────────────────────────────────────────
+
+
+def test_a_vcenter_release_carries_its_notes_url_and_every_feed_field():
+    """Asked for: the release-notes URL the virten JSON carries. It is on all 218 vCenter
+    releases, and the parser was reading it and throwing away everything it did not model
+    — so a field virten adds needed a release of this tool to become visible."""
+    from zcli_vsphere import lifecycle
+
+    payload = {"data": {"vcenterReleases": {"linux": {"1": {
+        "build": 25413364, "minorRelease": "8.0", "fullName": "vCenter Server 8.0 U3j",
+        "releaseDate": "2026-05-27", "version": "8.0.3.00900", "osType": "linux",
+        "releaseNotes": "https://techdocs.broadcom.com/vcenter-8.0u3j",
+        "somethingNew": "virten added this last week",
+    }}}}}
+
+    release = next(iter(lifecycle.parse("vcenter", payload).values()))
+
+    assert release.notes_url == "https://techdocs.broadcom.com/vcenter-8.0u3j"
+    assert release.notes_are_specific
+    assert dict(release.fields)["somethingNew"] == "virten added this last week", (
+        "a field this tool does not model was dropped")
+
+
+def test_an_esxi_release_admits_it_has_no_per_release_notes():
+    """Checked against the live feed rather than assumed: 393 ESXi releases and not one
+    `releaseNotes`. Offering the build-number history as though it were per-release notes
+    would be the tool lying about its own source, so it says which it is.
+
+    What ESXi does carry is better anyway — the strings you paste into `esxcli` and a
+    baseline — and the whole command comes with it, because wrapping the profile in the
+    invocation is the part people look up every time.
+    """
+    from zcli_vsphere import lifecycle
+
+    payload = {"data": {"esxiReleases": {"1": {
+        "build": 25429389, "minorRelease": "8.0", "friendlyName": "ESXi 8.0 Update 3j",
+        "releaseDate": "2026-05-27", "patchRelease": "ESXi_8.0.3-0.100.25429389",
+        "imageProfile": "ESXi-8.0U3j-25429389-standard",
+    }}}}
+
+    release = next(iter(lifecycle.parse("esxi", payload).values()))
+
+    assert not release.notes_are_specific
+    assert release.notes_url == lifecycle.ESXI_BUILD_HISTORY
+    assert release.esxcli().startswith(
+        "esxcli software profile update -p ESXi-8.0U3j-25429389-standard -d https://")
+
+    labels = dict(lifecycle.release_copyables(release))
+    assert "build history url" in labels and "release notes url" not in labels
+    assert labels["patch release"] == "ESXi_8.0.3-0.100.25429389"
+
+
+def test_updates_json_always_carries_the_notes_url(monkeypatch):
+    """In the payload rather than behind `--notes`: a script that has to pass a flag to
+    learn where the notes are is a script that will not."""
+    import json
+
+    import pytest
+
+    from zcli_vsphere import lifecycle
+
+    lifecycle.forget()
+    lifecycle.save("vcenter", lifecycle.parse("vcenter", {"data": {"vcenterReleases": {
+        "linux": {
+            "old": {"build": 100, "minorRelease": "8.0", "fullName": "vCenter 8.0 U1",
+                    "releaseDate": "2025-01-01", "version": "8.0.1",
+                    "releaseNotes": "https://example.invalid/u1"},
+            "new": {"build": 200, "minorRelease": "8.0", "fullName": "vCenter 8.0 U2",
+                    "releaseDate": "2026-01-01", "version": "8.0.2",
+                    "releaseNotes": "https://example.invalid/u2"},
+        }}}}))
+    lifecycle.save("esxi", {})
+
+    session = _session()
+    session.content = pytest.importorskip("types").SimpleNamespace(
+        about=pytest.importorskip("types").SimpleNamespace(
+            version="8.0.1", build="100", instanceUuid="u"))
+
+    result, _done = run(monkeypatch, ["--json", "updates"], session=session,
+                        tag_rows={"h": []}, rows=[])
+
+    payload = json.loads(result.stdout)
+    vcenter = next(r for r in payload if r["kind"] == "vCenter")
+    assert vcenter["notes_url"] == "https://example.invalid/u2", vcenter
+    assert vcenter["notes_are_specific"] is True
