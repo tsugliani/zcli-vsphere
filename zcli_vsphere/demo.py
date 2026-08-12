@@ -515,6 +515,11 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
                       if (g.get("runtime.host") or _Ref(""))._moId == host["moref"]]
     rows["cl"][0]["host"] = [_Ref(h["moref"]) for h in hosts]
     rows["cl"][0]["resourcePool"] = _Ref(rows["rp"][0]["moref"])
+    # What the cluster shares, as vCenter reports it: a ClusterComputeResource carries
+    # both, and without them a cluster page reaches its hosts and its VMs but not the
+    # storage or the networks underneath them.
+    rows["cl"][0]["datastore"] = [_Ref(d["moref"]) for d in rows["ds"]]
+    rows["cl"][0]["network"] = [_Ref(n["moref"]) for n in rows["pg"]]
 
     for store in rows["ds"]:
         store["vm"] = []

@@ -7517,3 +7517,32 @@ def test_a_column_shown_on_its_own_line_uses_a_word_rather_than_a_heading():
     state = next(c for c in TYPES["h"].columns if c.header == "ST")
     assert state.get({"runtime.inMaintenanceMode": True}) == "mnt"
     assert state.title() == "state"
+
+
+def test_a_cluster_leads_to_its_datastores_and_its_networks():
+    """Reported: `g` on a cluster listed VMs, hosts and pools and no storage or networks.
+
+    `related` reads reference properties off the row it is handed, and the cluster row was
+    collected without `datastore` and `network` — so there was nothing to read. They are
+    the two questions a cluster page is usually opened to answer: what storage do these
+    hosts share, and what can these VMs be attached to.
+    """
+    from zcli_vsphere import related
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.objects import TYPES
+
+    session = DemoSession()
+    cluster = rows_for(session, "cl")[0]
+
+    groups = dict(related.related(session, cluster))
+
+    assert groups.get("ds"), "a cluster reaches no datastore"
+    assert groups.get("pg"), "a cluster reaches no portgroup"
+    # Real objects, not empty shells — and the ones the cluster actually has.
+    assert {r["moref"] for r in groups["ds"]} <= {r["moref"] for r in rows_for(session, "ds")}
+    assert all(r.get("name") for r in groups["pg"])
+
+    # And the property is collected, or none of this happens against a live vCenter no
+    # matter what the fixture says.
+    assert {"datastore", "network"} <= set(TYPES["cl"].props)

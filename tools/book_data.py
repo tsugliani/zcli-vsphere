@@ -3653,6 +3653,30 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=230, area="Navigation", title="A cluster led to its hosts and not to their storage",
+   symptom="<em>In a cluster view, `g` related doesn't show datastores connected or "
+           "network portgroups?</em> It listed VMs, hosts, templates, a resource pool and "
+           "a folder — and no storage, no networks.",
+   cause="<code>related</code> reads reference properties off the row it is handed, and "
+         "the cluster row was collected without <code>datastore</code> and "
+         "<code>network</code>. Nothing to read, so nothing found. A datacenter reached "
+         "both — through its root folders — which is why this looked like a rule rather "
+         "than a gap.",
+   fix="Two properties added to what a cluster collects. Nothing else changed: the "
+       "forward-reference table already knew that <code>datastore</code> means datastores "
+       "and <code>network</code> means portgroups.",
+   why="They are the two questions a cluster page is usually opened to answer — what "
+       "storage do these hosts share, and what can these VMs be attached to. On the "
+       "production cluster it went from five groups to seven: 12 datastores and 39 "
+       "networks that were reachable from every host in it and from the cluster itself "
+       "not at all.<br><br>"
+       "The captured fixtures predate the property, so a test written against them would "
+       "have failed for a fixture's reason rather than the code's. The hand-built demo "
+       "inventory carries it now, which is where a relationship belongs anyway — and the "
+       "test also asserts the property is collected, since a demo agreeing with itself "
+       "proves nothing about a live vCenter.",
+   tag="reported"),
+
  dict(n=229, area="Actions", title="A host in maintenance was offered maintenance mode",
    symptom="<em>A host in maintenance mode should not offer the capability to enter "
            "maintenance mode again — show only actions that can be done from the current "
@@ -4282,7 +4306,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 710, "no network, no config, no vCenter", "the default run"),
+ ("unit", 711, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

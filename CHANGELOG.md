@@ -58,6 +58,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **A cluster's related view reaches its datastores and its portgroups.** They were never
+  collected on the cluster row, so `g` on a cluster listed hosts and VMs and no storage —
+  on the production cluster, 12 datastores and 39 networks that were reachable from every
+  host in it and from the cluster itself not at all.
+
 - **Actions the current state forbids are greyed out.** A host already in maintenance is
   not offered maintenance mode again, and one that is not in it is not offered the exit;
   each says which. The same widening fixed the reverse case on VMs — a *suspended* VM can
@@ -265,6 +270,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   into the next column with no space at all.
 
 ### Fixed
+
+- **A cluster's related view reaches its datastores and its portgroups.** They were never
+  collected on the cluster row, so `g` on a cluster listed hosts and VMs and no storage —
+  on the production cluster, 12 datastores and 39 networks that were reachable from every
+  host in it and from the cluster itself not at all.
 
 - **Actions the current state forbids are greyed out.** A host already in maintenance is
   not offered maintenance mode again, and one that is not in it is not offered the exit;

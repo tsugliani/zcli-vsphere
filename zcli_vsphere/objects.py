@@ -529,6 +529,12 @@ CLUSTER_PROPS = (
     "configuration.drsConfig.defaultVmBehavior",
     "configuration.dasConfig.enabled",
     "host",
+    # A cluster's shared storage and networks. Collected because `related` reads reference
+    # properties off the row it was given, and without these a cluster page could reach
+    # its hosts and its VMs but not the datastores or the portgroups they all depend on —
+    # which are the two questions a cluster is usually opened to answer.
+    "datastore",
+    "network",
     "resourcePool",
     "parent",
 )

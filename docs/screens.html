@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 228 problems the build actually hit — including one where my own safety guard
+      records the 229 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 710 unit &middot; 10 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 711 unit &middot; 10 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (228)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (229)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3725,6 +3725,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-230">
+        <header>
+          <span class="num">230</span>
+          <div>
+            <h3>A cluster led to its hosts and not to their storage</h3>
+            <p class="area">Navigation &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>In a cluster view, `g` related doesn't show datastores connected or network portgroups?</em> It listed VMs, hosts, templates, a resource pool and a folder — and no storage, no networks.</dd>
+          <dt>Cause</dt><dd><code>related</code> reads reference properties off the row it is handed, and the cluster row was collected without <code>datastore</code> and <code>network</code>. Nothing to read, so nothing found. A datacenter reached both — through its root folders — which is why this looked like a rule rather than a gap.</dd>
+          <dt>Fix</dt><dd>Two properties added to what a cluster collects. Nothing else changed: the forward-reference table already knew that <code>datastore</code> means datastores and <code>network</code> means portgroups.</dd>
+          <dt>Why this way</dt><dd class="why">They are the two questions a cluster page is usually opened to answer — what storage do these hosts share, and what can these VMs be attached to. On the production cluster it went from five groups to seven: 12 datastores and 39 networks that were reachable from every host in it and from the cluster itself not at all.<br><br>The captured fixtures predate the property, so a test written against them would have failed for a fixture's reason rather than the code's. The hand-built demo inventory carries it now, which is where a relationship belongs anyway — and the test also asserts the property is collected, since a demo agreeing with itself proves nothing about a live vCenter.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-229">
         <header>
           <span class="num">229</span>
@@ -3927,7 +3943,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">710</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">711</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">10</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>
