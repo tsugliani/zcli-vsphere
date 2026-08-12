@@ -3653,6 +3653,40 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=229, area="Actions", title="A host in maintenance was offered maintenance mode",
+   symptom="<em>A host in maintenance mode should not offer the capability to enter "
+           "maintenance mode again — show only actions that can be done from the current "
+           "state, and the same for VMs.</em> And the tree drew that host with a green "
+           "power circle <em>and</em> an orange half circle.",
+   cause="The availability rule knew two states, <code>poweredOn</code> and "
+         "<code>poweredOff</code>, so anything that turned on something else — a host's "
+         "maintenance flag — had no way to say so and was offered always. And the tree "
+         "appended the maintenance mark to the power glyph rather than instead of it.",
+   fix="A state can now be a set, and the two that are not power states — "
+       "<code>inMaintenance</code>, <code>notInMaintenance</code> — are predicates beside "
+       "the rule rather than inside it. Entering maintenance is greyed on a host already "
+       "in it, leaving it is greyed on one that is not, and each says which rather than "
+       "only going grey. In the tree a host in maintenance carries one mark and the words "
+       "<em>(Maintenance Mode)</em>.",
+   why="Widening the rule found a second fault of the same kind, in the other direction: "
+       "<em>power on</em> required <code>poweredOff</code>, so a <em>suspended</em> VM "
+       "could not be resumed from the pane — and resuming is the same "
+       "<code>PowerOnVM_Task</code> a powered-off VM gets. Both it and power off take "
+       "<code>suspended</code> now. An action offered from a state it cannot run in "
+       "fails when pressed; one hidden from a state it <em>can</em> run in is worse, "
+       "because nothing on the screen says why.<br><br>"
+       "A row that cannot answer — collected without the property — greys nothing out. "
+       "Hiding an action because the caller did not ask for a field would be the pane "
+       "blaming the operator for someone else's query.<br><br>"
+       "Then, reported from the explorer's preview: <code>st  mnt</code> and "
+       "<code>ver  8.0.3</code>, which are neither words nor values. A four-cell heading "
+       "is right above a four-cell column and wrong as a label, so a column can carry a "
+       "long name and a long value for the places that show one per line — "
+       "<em>state · Maintenance Mode</em>, <em>version · 8.0.3 build 24022515 (ESXi 8.0 "
+       "Update 3c)</em> — falling back to the table forms everywhere the short one is "
+       "already a word.",
+   tag="reported"),
+
  dict(n=228, area="Lifecycle", title="The release history was a toggle inside a page about something else",
    symptom="Asked for the release-notes URLs the virten feeds carry, and for the "
            "<kbd>space</kbd> expansion to become a pane of its own — reached from the "
@@ -4248,7 +4282,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 707, "no network, no config, no vCenter", "the default run"),
+ ("unit", 710, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

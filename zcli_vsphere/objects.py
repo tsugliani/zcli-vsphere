@@ -34,6 +34,20 @@ class Column:
     fit: bool = False
     style: Callable[[dict], str] | None = None
     raw: Callable[[dict], Any] | None = None  # machine value for --json
+    # What to call this column, and what to put in it, where it is shown one per line
+    # rather than under a table header. `ST` reads fine above a four-cell column and as
+    # `st  mnt` on a detail panel it reads as neither a word nor a value. Both fall back
+    # to the table forms, so a column only declares them where the short form hurts.
+    label: str = ""
+    long: Callable[[dict], str] | None = None
+
+    def title(self) -> str:
+        """The name to show beside a value, on its own line."""
+        return self.label or self.header.lower()
+
+    def full(self, row: dict) -> str:
+        """The value to show there — in full, where there is room for it."""
+        return self.long(row) if self.long else self.get(row)
 
 
 @dataclass(frozen=True)
@@ -413,6 +427,26 @@ def host_state(row: dict) -> str:
     return "ok" if state == "connected" else state[:9]
 
 
+def host_state_long(row: dict) -> str:
+    """The same answer with room to say it. `mnt` is a column heading's worth of state."""
+    if _g(row, "runtime.inMaintenanceMode"):
+        return "Maintenance Mode"
+    return _g(row, "runtime.connectionState", "") or "unknown"
+
+
+def host_version_long(row: dict) -> str:
+    """`8.0.3   build 24414501   (ESXi 8.0 Update 3c)`.
+
+    The build is what vCenter and every KB article quote, and the release name is what
+    everybody actually says — `8.0.3 ↑` is a table cell, not an answer.
+    """
+    from . import lifecycle
+
+    return lifecycle.version_text(_g(row, "config.product.version", ""),
+                                  _g(row, "config.product.build", ""),
+                                  lifecycle.cached("esxi"))
+
+
 def host_state_style(row: dict) -> str:
     if _g(row, "runtime.inMaintenanceMode"):
         return theme.WARN_C
@@ -473,6 +507,7 @@ HOST = ObjectType(
     columns=(
         Column("NAME", 21, lambda r: _g(r, "name", "?"), fit=True),
         Column("ST", 4, host_state, style=host_state_style,
+               label="state", long=host_state_long,
                raw=lambda r: _g(r, "runtime.connectionState")),
         Column("CPU", 15, host_cpu, grow=True, style=lambda r: theme.gradient(_host_cpu_pct(r)),
                raw=lambda r: round(_host_cpu_pct(r), 1)),
@@ -480,6 +515,7 @@ HOST = ObjectType(
                raw=lambda r: round(_host_mem_pct(r), 1)),
         Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
         Column("VER", 8, host_version, style=host_version_style,
+               label="version", long=host_version_long,
                raw=lambda r: _g(r, "config.product.version")),
     ),
 )

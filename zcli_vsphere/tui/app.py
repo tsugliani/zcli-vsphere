@@ -788,12 +788,17 @@ class ExplorerScreen(Screen):
         label = Text()
         label.append_text(type_marker(tag, self.app.settings.icons))
         label.append(row.get("name", "?"), style=theme.INK)
+        if row.get("runtime.inMaintenanceMode"):
+            # One mark, not two. A host in maintenance was drawing its power glyph *and*
+            # the half circle — green for "on" beside orange for "not really" — which
+            # reads as two states rather than one, and the one that matters is the second.
+            label.append("  (Maintenance Mode)", style=theme.ORANGE)
+            label.append(f"  {theme.PARTIAL}", style=theme.ORANGE)
+            return label
         state = row.get("runtime.powerState")
         if state:
             glyph, style = theme.power_glyph(state)
             label.append(f"  {glyph}", style=theme.hexed(style))
-        if row.get("runtime.inMaintenanceMode"):
-            label.append(f"  {theme.PARTIAL}", style=theme.ORANGE)
         return label
 
     def on_object_tree_open(self, event: ObjectTree.Open) -> None:
@@ -818,10 +823,11 @@ class ExplorerScreen(Screen):
         spec = TYPES[row["tag"]]
         out = Text()
         out.append(f"{spec.label}\n\n", style=f"bold {theme.INK}")
+        width = max(len(column.title()) for column in spec.columns) + 2
         for column in spec.columns:
-            out.append(f"{column.header.lower():<12}", style=theme.MUTED)
+            out.append(f"{column.title():<{width}}", style=theme.MUTED)
             out.append(
-                column.get(row) + "\n",
+                column.full(row) + "\n",
                 style=theme.hexed(column.style(row) if column.style else None),
             )
         return out

@@ -20,7 +20,11 @@ class Action:
     key: str  # the keystroke that runs it
     label: str  # what it says on screen
     run: Callable  # (session, row) -> str
-    needs: str | None = None  # "poweredOn" / "poweredOff" precondition
+    # What state the object has to be in. A single state, or several when more than one
+    # is legitimate — a suspended VM is powered on by the same call a powered-off one is,
+    # and greying that out is refusing the operation somebody opened the pane for. Hosts
+    # use `inMaintenance` / `notInMaintenance`, which are not power states at all.
+    needs: str | tuple[str, ...] | None = None
     confirm: str | None = None  # a warning to show before running
     prompt: str | None = None  # ask for one value first
     note: str = ""
@@ -36,14 +40,16 @@ def _vm(fn):
 
 
 VM_ACTIONS = (
-    Action("p", "power on", _vm(ops.power_on), needs="poweredOff"),
+    # Suspended counts: resuming is `PowerOnVM_Task`, the same call, and it is exactly
+    # what somebody opens this pane for on a suspended VM.
+    Action("p", "power on", _vm(ops.power_on), needs=("poweredOff", "suspended")),
     Action(
         "s", "shutdown guest", _vm(ops.shutdown), needs="poweredOn",
         note="needs Tools",
     ),
     Action("r", "restart guest", _vm(ops.restart), needs="poweredOn", note="needs Tools"),
     Action(
-        "o", "power off", _vm(ops.power_off), needs="poweredOn",
+        "o", "power off", _vm(ops.power_off), needs=("poweredOn", "suspended"),
         confirm="pulls the cord — the guest is not asked to shut down",
     ),
     Action(
@@ -104,8 +110,10 @@ HOST_ACTIONS = (
     Action(
         "m", "enter maintenance", lambda session, row, value=None: _maintenance(row, True),
         confirm="evacuates or refuses depending on DRS",
+        needs="notInMaintenance",
     ),
-    Action("x", "exit maintenance", lambda session, row, value=None: _maintenance(row, False)),
+    Action("x", "exit maintenance", lambda session, row, value=None: _maintenance(row, False),
+           needs="inMaintenance"),
     # Start/stop and enable/disable are four different decisions, so they get a screen
     # rather than four keys on this pane.
     Action("s", "services", lambda session, row, value=None: "", note="ssh · shell · ntp",
@@ -153,14 +161,47 @@ def for_row(row: dict) -> tuple[Action, ...]:
     return (*ACTIONS.get(row.get("tag", ""), ()), INSPECT)
 
 
+# The states that are not power states. Kept beside `available` rather than inside it so
+# that adding one is adding a row, which is the same rule the rest of this file follows.
+CONDITIONS = {
+    "inMaintenance": lambda row: _in_maintenance(row) is True,
+    "notInMaintenance": lambda row: _in_maintenance(row) is False,
+}
+
+
+def _in_maintenance(row: dict) -> bool | None:
+    """Whether a host is in maintenance mode. `None` when the row cannot say."""
+    if "runtime.inMaintenanceMode" in row:
+        return bool(row["runtime.inMaintenanceMode"])
+    runtime = getattr(row.get("obj"), "runtime", None)
+    flag = getattr(runtime, "inMaintenanceMode", None)
+    return bool(flag) if flag is not None else None
+
+
 def available(action: Action, row: dict) -> bool:
-    """Whether the precondition holds, so the screen can grey it out rather than fail."""
+    """Whether the precondition holds, so the screen can grey it out rather than fail.
+
+    An action offered from a state it cannot run in is an action that fails when pressed,
+    which teaches an operator to distrust the whole pane — so the answer to "can this run"
+    is one function, and everything that draws the list asks it.
+    """
     if action.needs is None:
         return True
-    state = row.get("runtime.powerState") or row.get("_state")
-    if not state and row.get("obj") is not None:
-        state = getattr(getattr(row["obj"], "runtime", None), "powerState", None)
-    return state == action.needs
+    wanted = (action.needs,) if isinstance(action.needs, str) else action.needs
+    for name in wanted:
+        condition = CONDITIONS.get(name)
+        if condition is not None:
+            # A row that cannot say is not a row to grey out: the object may simply have
+            # been collected without that property.
+            if condition(row) or _in_maintenance(row) is None:
+                return True
+            continue
+        state = row.get("runtime.powerState") or row.get("_state")
+        if not state and row.get("obj") is not None:
+            state = getattr(getattr(row["obj"], "runtime", None), "powerState", None)
+        if state == name:
+            return True
+    return False
 
 
 # ── the few actions that need more than a single ops call ────────────────────

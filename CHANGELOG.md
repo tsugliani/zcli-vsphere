@@ -58,6 +58,19 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **Actions the current state forbids are greyed out.** A host already in maintenance is
+  not offered maintenance mode again, and one that is not in it is not offered the exit;
+  each says which. The same widening fixed the reverse case on VMs — a *suspended* VM can
+  now be resumed and powered off from the pane, which `needs: poweredOn` had refused.
+
+- **A host in maintenance carries one mark, not two.** It was drawing the green power
+  circle *and* the orange half circle; it now shows the half circle and the words
+  `(Maintenance Mode)`.
+
+- **`st mnt` and `ver 8.0.3` in the explorer's preview** read as `state · Maintenance Mode`
+  and `version · 8.0.3 build 24022515 (ESXi 8.0 Update 3c)`. A four-cell heading belongs
+  above a four-cell column, not beside a value.
+
 - **A patch to an older update train is no longer offered as an upgrade.** Build numbers
   rise with time, not with version: ESXi 8.0 U2e carries a higher build than 8.0 U3c and
   shipped months later, and going from U3c to U2e is a downgrade. Releases are ordered by
@@ -252,6 +265,19 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   into the next column with no space at all.
 
 ### Fixed
+
+- **Actions the current state forbids are greyed out.** A host already in maintenance is
+  not offered maintenance mode again, and one that is not in it is not offered the exit;
+  each says which. The same widening fixed the reverse case on VMs — a *suspended* VM can
+  now be resumed and powered off from the pane, which `needs: poweredOn` had refused.
+
+- **A host in maintenance carries one mark, not two.** It was drawing the green power
+  circle *and* the orange half circle; it now shows the half circle and the words
+  `(Maintenance Mode)`.
+
+- **`st mnt` and `ver 8.0.3` in the explorer's preview** read as `state · Maintenance Mode`
+  and `version · 8.0.3 build 24022515 (ESXi 8.0 Update 3c)`. A four-cell heading belongs
+  above a four-cell column, not beside a value.
 
 - **A patch to an older update train is no longer offered as an upgrade.** Build numbers
   rise with time, not with version: ESXi 8.0 U2e carries a higher build than 8.0 U3c and

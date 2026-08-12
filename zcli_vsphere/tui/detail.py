@@ -175,9 +175,13 @@ def _action_note(action, usable: bool, limit: int = 0) -> tuple[str, str]:
     and a note that wraps onto a second line there costs a row for every action below it.
     """
     if not usable:
-        # Say why rather than just greying it out: "needs off" is actionable.
-        short = {"poweredOn": "needs on", "poweredOff": "needs off"}.get(
-            action.needs or "", f"needs {action.needs}")
+        # Say why rather than just greying it out: "needs off" is actionable, and
+        # "already in maintenance" answers the question before it is asked.
+        wanted = action.needs if isinstance(action.needs, str) else (action.needs or ("",))[0]
+        short = {"poweredOn": "needs on", "poweredOff": "needs off",
+                 "inMaintenance": "not in maintenance",
+                 "notInMaintenance": "already in maintenance"}.get(
+            wanted, f"needs {wanted}")
         return short, theme.MUTED
     if action.confirm:
         # The confirmation itself where it is short enough to read here: "confirms" alone
@@ -1602,7 +1606,7 @@ class DetailScreen(Screen):
         return [
             (
                 self.spec.plural,
-                [(c.header.lower(), c.get(row), theme.hexed(c.style(row) if c.style else None))
+                [(c.title(), c.full(row), theme.hexed(c.style(row) if c.style else None))
                  for c in self.spec.columns],
             )
         ]

@@ -94,7 +94,13 @@ def test_every_action_is_wired_and_declares_its_preconditions():
             assert callable(action.run)
             assert action.label
             if action.needs is not None:
-                assert action.needs in ("poweredOn", "poweredOff")
+                # A state, or several where more than one is legitimate — and every name
+                # has to be one the availability rule knows, or the action is greyed out
+                # for ever on a typo nobody would see.
+                wanted = ((action.needs,) if isinstance(action.needs, str)
+                          else action.needs)
+                known = {"poweredOn", "poweredOff", "suspended", *actions.CONDITIONS}
+                assert set(wanted) <= known, f"{tag}/{action.label}: {wanted}"
 
 
 def test_destructive_actions_all_confirm():
@@ -7397,3 +7403,117 @@ def test_the_release_pane_measures_itself_after_it_has_been_laid_out():
     # complaint from the other direction.
     widest = max(len(ln) for ln in shown.splitlines())
     assert widest <= width, f"a line runs {widest} through a {width}-wide pane"
+
+
+def test_a_host_in_maintenance_carries_one_mark_and_says_what_it_is():
+    """Reported: it drew the green power circle *and* the orange half circle — "on" beside
+    "not really", which reads as two states when there is one, and the one that matters is
+    the second. The name says which state it is in rather than leaving it to a glyph."""
+    import asyncio
+
+    from zcli_vsphere import theme
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def labels():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            for _ in range(16):
+                await pilot.pause()
+            return {row["name"]: app.screen._label("h", row).plain
+                    for row in rows_for(app.session, "h")}, {
+                row["name"]: bool(row.get("runtime.inMaintenanceMode"))
+                for row in rows_for(app.session, "h")}
+
+    drawn, maintenance = asyncio.run(labels())
+    quiet = [name for name, flag in maintenance.items() if not flag]
+    down = [name for name, flag in maintenance.items() if flag]
+    assert quiet and down, "the fixture needs one host of each"
+
+    for name in down:
+        label = drawn[name]
+        assert "(Maintenance Mode)" in label, label
+        assert theme.PARTIAL in label, label
+        assert theme.ON not in label, f"still drawing the power circle too: {label!r}"
+
+    for name in quiet:
+        assert "(Maintenance Mode)" not in drawn[name]
+        assert theme.ON in drawn[name], drawn[name]
+
+
+def test_an_action_the_current_state_forbids_is_greyed_out():
+    """Asked for: a host already in maintenance should not offer to enter it again, and
+    the rule should hold for VMs too.
+
+    An action offered from a state it cannot run in is an action that fails when pressed,
+    which teaches an operator to distrust the whole pane.
+    """
+    from zcli_vsphere.tui import actions as action_table
+
+    def offered(row):
+        return {a.label: action_table.available(a, row) for a in action_table.for_row(row)}
+
+    inside = offered({"tag": "h", "runtime.inMaintenanceMode": True})
+    assert inside["enter maintenance"] is False, "offered to enter maintenance twice"
+    assert inside["exit maintenance"] is True
+
+    outside = offered({"tag": "h", "runtime.inMaintenanceMode": False})
+    assert outside["enter maintenance"] is True
+    assert outside["exit maintenance"] is False, "offered to leave a mode it is not in"
+
+    # A row collected without the property says nothing rather than greying both out —
+    # an action hidden because the caller did not ask for a field is the worse failure.
+    unknown = offered({"tag": "h"})
+    assert unknown["enter maintenance"] and unknown["exit maintenance"]
+
+    # And the VM half: suspended is powered on by the same call a powered-off VM is, so
+    # greying it out would refuse the operation somebody opened the pane for.
+    suspended = offered({"tag": "vm", "runtime.powerState": "suspended"})
+    assert suspended["power on"] is True, "a suspended VM could not be resumed"
+    assert suspended["power off"] is True, "a suspended VM could not be powered off"
+    assert suspended["shutdown guest"] is False, "shutdown needs a running guest"
+
+    running = offered({"tag": "vm", "runtime.powerState": "poweredOn"})
+    assert running["power on"] is False and running["shutdown guest"] is True
+
+
+def test_a_column_shown_on_its_own_line_uses_a_word_rather_than_a_heading():
+    """Reported from the explorer's preview: `st  mnt` and `ver  8.0.3` — neither a word
+    nor a value. A four-cell heading is fine above a four-cell column and unreadable as a
+    label, so a column can carry a long name and a long value for the places that show one
+    per line, falling back to the table forms where the short one is already a word.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.objects import TYPES
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def previews():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            for _ in range(16):
+                await pilot.pause()
+            hosts = rows_for(app.session, "h")
+            down = next(h for h in hosts if h.get("runtime.inMaintenanceMode"))
+            up = next(h for h in hosts if not h.get("runtime.inMaintenanceMode"))
+            return app.screen._detail(down).plain, app.screen._detail(up).plain
+
+    down, up = asyncio.run(previews())
+
+    for shown in (down, up):
+        assert "\nst " not in shown and "\nver " not in shown, shown
+        assert "state" in shown and "version" in shown, shown
+        # The version in full: the build is what every KB article quotes.
+        assert "build" in shown, shown
+
+    assert "Maintenance Mode" in down, down
+    assert "mnt" not in down, down
+    assert "connected" in up, up
+
+    # The short forms are still what the table draws — this is about the other place.
+    state = next(c for c in TYPES["h"].columns if c.header == "ST")
+    assert state.get({"runtime.inMaintenanceMode": True}) == "mnt"
+    assert state.title() == "state"
