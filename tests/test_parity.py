@@ -255,8 +255,8 @@ ACTION_TO_COMMAND = {
     ("vm", "console links"): "vm console",
     ("vm", "grow disk"): "vm disk",          # `vm disk grow`, a nested group
     ("vm", "destroy"): "vm rm",
-    ("h", "Releases"): "updates",
-    ("vc", "Releases"): "updates",
+    ("h", "Available Updates"): "updates",
+    ("vc", "Available Updates"): "updates",
     ("vm", "vMotion"): "vm move",            # `vm move --host`, the same migration
     ("vm", "xvMotion"): "vm xvmotion",
     ("tpl", "deploy from this"): "vm deploy",

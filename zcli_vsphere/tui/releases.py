@@ -41,7 +41,7 @@ class ReleaseScreen(ModalScreen[None]):
         Binding("escape,q", "close", "close", show=False),
         Binding("down", "next", "next", show=False),
         Binding("up", "prev", "previous", show=False),
-        Binding("o", "open_browser", "open", show=False),
+        Binding("enter", "open_browser", "open", show=False),
         Binding("ctrl+y", "copy", "copy", show=False),
         Binding("r", "refresh", "refresh", show=False),
     ]
@@ -91,7 +91,20 @@ class ReleaseScreen(ModalScreen[None]):
             running = feed.releases.get(self.running_build)
             line = running.line if running else ""
 
-        on_line = [r for r in feed.releases.values() if not line or r.line == line]
+        # Only what is newer, plus the build it is on as the bottom of the list. The full
+        # line is a product's entire patch history — thirty-six releases for an 8.0 host —
+        # and none of it below the running build is a decision anybody is making. The
+        # running one stays because it is the boundary the rest are measured from.
+        #
+        # Newer by update train first and build second, never by build alone: ESXi 8.0
+        # U2e carries a higher build than 8.0 U3c and shipped months later, and offering
+        # it to a U3 host is offering a downgrade.
+        known = feed.releases.get(self.running_build)
+        here = ((known.update if known else lifecycle.update_of(version)),
+                self.running_build or 0)
+        on_line = [r for r in feed.releases.values()
+                   if (not line or r.line == line)
+                   and (self.running_build is None or (r.update, r.build) >= here)]
         if self.running_build is not None and self.running_build not in feed.releases:
             # A build the feed does not carry is not an error to hide: an OEM image, a
             # build older than the feed keeps, or a feed that has not been fetched since
@@ -103,9 +116,10 @@ class ReleaseScreen(ModalScreen[None]):
                 fields=(("build", str(self.running_build)),
                         ("version", version),
                         ("note", "this build is not in the virten feed"))))
-        # Newest first: the reason to open this is almost always the newest one, and a
-        # list that puts it at the bottom is a list you scroll before you can read.
-        self.releases = sorted(on_line, key=lambda r: r.build, reverse=True)
+        # Newest first, by the same key: the reason to open this is almost always the
+        # newest one, and a list that puts it at the bottom is a list you scroll before
+        # you can read.
+        self.releases = sorted(on_line, key=lambda r: (r.update, r.build), reverse=True)
         self.cursor = min(self.cursor, max(0, len(self.releases) - 1))
 
     @property
@@ -120,7 +134,7 @@ class ReleaseScreen(ModalScreen[None]):
         return f"{name} · {product} releases"
 
     def _hints(self) -> Text:
-        return pane_hints(("↑↓", "move"), ("o", "open release notes"), ("^Y", "copy"),
+        return pane_hints(("⏎", "open release notes"), ("↑↓", "move"), ("^Y", "copy"),
                           ("r", "refresh"), ("esc", "close"))
 
     def _paint(self) -> None:
@@ -145,6 +159,13 @@ class ReleaseScreen(ModalScreen[None]):
             return Text("\n  fetching from virten.net …\n", style=theme.MUTED)
         if not self.releases:
             return Text(f"\n  {self.note or 'no release data'}\n", style=theme.MUTED)
+        if len(self.releases) == 1 and self.releases[0].build == self.running_build:
+            # The good outcome, said out loud. A pane holding one row and no explanation
+            # reads as a pane that failed to load.
+            out = Text("\n   nothing newer on this line — this is the current release\n\n",
+                       style=theme.GREEN)
+            out.append_text(self._detail())
+            return out
 
         out = Text()
         width = max(len(r.name) for r in self.releases)
@@ -179,12 +200,18 @@ class ReleaseScreen(ModalScreen[None]):
             return out
         fields = list(release.fields) or _fallback_fields(release)
         width = max(len(key) for key, _value in fields)
+        # A release-notes URL is 140 characters. Left whole it ran past the pane and took
+        # the alignment of everything above it with it — so it is cut to the room on the
+        # line, from the middle: the host says whose documentation it is and the last
+        # segment says which release, and the part in between is the part nobody reads.
+        # Nothing is lost — `⏎` opens it and `^Y` copies it in full.
+        room = max(24, self.query_one("#releases").size.width - width - 10)
         for key, value in fields:
             # The label grey the rest of the app uses for field names. `theme.LINE` is
             # the colour of a rule, not of text, and a field name drawn in it is the same
             # near-black the build number was reported for.
             out.append(f"   {key:<{width}}  ", style=theme.MUTED)
-            out.append(value, style=theme.AMBER if key in LONG else theme.INK)
+            out.append(_fit(value, room), style=theme.AMBER if key in LONG else theme.INK)
             out.append("\n")
         # Said where the operator is about to press `o`, and only where it changes what
         # they will get. The ESXi feed carries no link at all, so two of these three are
@@ -267,6 +294,19 @@ class ReleaseScreen(ModalScreen[None]):
 
     def action_close(self) -> None:
         self.dismiss(None)
+
+
+def _fit(value: str, room: int) -> str:
+    """A value cut to the space on the line, from the middle.
+
+    The ends are the informative parts of a URL — which site, and which page — and the
+    middle is a path nobody reads off a screen.
+    """
+    if len(value) <= room:
+        return value
+    keep = room - 1
+    head = keep * 2 // 3
+    return f"{value[:head]}…{value[-(keep - head):]}"
 
 
 def _running(row: dict) -> tuple[int | None, str]:

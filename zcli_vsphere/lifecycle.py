@@ -20,6 +20,7 @@ list of VMware build numbers there is. Two rules, taken from `index`, apply to i
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -102,6 +103,27 @@ class Release:
 
     def __str__(self) -> str:
         return f"{self.name} (build {self.build})"
+
+    @property
+    def update(self) -> int:
+        """Which update train this release belongs to: `8.0 Update 3` → 3, `8.0f` → 0.
+
+        Build numbers rise with time, not with version, and a patch to an *older* update
+        train ships after a newer one all the time: ESXi 8.0 U2e (24789317) is a higher
+        build than 8.0 U3c (24414501) and going from U3c to U2e is a downgrade. So the
+        train has to be part of the ordering, and the feed states it — `releaseLevel` on
+        ESXi, the name on vCenter, the third component of the version otherwise.
+        """
+        level = dict(self.fields).get("releaseLevel", "")
+        for text, pattern in ((level, r"Update\s+(\d+)"),
+                              (self.name, r"(?:Update\s+|U)(\d+)")):
+            found = re.search(pattern, text or "")
+            if found:
+                return int(found.group(1))
+        if level:
+            # The feed named the level and did not say "Update": this is the base train.
+            return 0
+        return update_of(self.version)
 
     @property
     def notes_url(self) -> str:
@@ -219,6 +241,20 @@ def esxi_notes(name: str) -> str:
         return ""
     return ESXI_NOTES_VSPHERE.format(major=major, minor=minor,
                                      update=update.group(1).lower())
+
+
+def update_of(version: str) -> int:
+    """The update train a version string names: `8.0.3` → 3, `8.0.3.00900` → 3, `8.0` → 0.
+
+    Both products spell it in the third component, which is the one piece of luck in this
+    file: an ESXi host reports `8.0.3` and a vCenter reports `8.0.3.00900`, and the same
+    rule reads both.
+    """
+    parts = str(version or "").split(".")
+    try:
+        return int(parts[2])
+    except (IndexError, ValueError):
+        return 0
 
 
 def line_of(version: str) -> str:
@@ -406,13 +442,18 @@ def newer(feed: Feed, version: str, build: int | str | None) -> Update | None:
     if not same_line:
         return None
 
-    ahead = [r for r in same_line if r.build > running]
+    # Ordered by update train first and build second. A patch to an older train ships
+    # after a newer one — ESXi 8.0 U2e is a higher build than 8.0 U3c and going from U3c
+    # to U2e is a downgrade — so build alone offers upgrades that move backwards.
+    known = feed.releases.get(running)
+    here = (known.update if known else update_of(version), running)
+    ahead = [r for r in same_line if (r.update, r.build) > here]
     if not ahead:
         return None
 
     # Newest first: the one being offered is the one to read first, and the list below it
     # is how far back the gap goes.
-    ahead.sort(key=lambda r: r.build, reverse=True)
+    ahead.sort(key=lambda r: (r.update, r.build), reverse=True)
     return Update(
         running=running,
         line=line,

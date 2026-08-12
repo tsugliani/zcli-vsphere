@@ -3710,7 +3710,32 @@ ISSUES = [
        "The test for that passed against the dark version first: it matched the build "
        "number by text, and the field block below the list has a field <em>called</em> "
        "<code>build</code> whose value is the same number in a different colour. It looks "
-       "at the list rows only now.",
+       "at the list rows only now.<br><br>"
+       "And the pane stopped being a history. It listed a product's whole line — "
+       "thirty-six releases for an 8.0 host — where nothing below the running build is a "
+       "decision anybody is making: it shows what is newer, with the running build as the "
+       "last row because that is the boundary the rest are measured from. On something "
+       "fully patched that is the only row, and the pane says <em>nothing newer on this "
+       "line</em> rather than leaving what looks like a list that failed to load. The "
+       "entry reads <em>Available Updates · release notes</em>, and opening them is "
+       "<kbd>Enter</kbd> rather than a letter — it is the only thing the pane does, so it "
+       "gets the key that means <em>do the thing</em> everywhere else.<br><br>"
+       "Trimming it exposed something worse than a long list. <em>Why is ESXi 8.0 U2e "
+       "listed, that is an older release?</em> — and it was, with a build number "
+       "<em>higher</em> than the running 8.0 U3c. Build numbers rise with time, not with "
+       "version: a patch to an older update train ships after a newer one all the time, "
+       "and 8.0 U2e (24789317) is newer in time and older in version than 8.0 U3c "
+       "(24414501). Ordering by build alone offered a downgrade and called it an update — "
+       "in the pane, in the <em>21 behind</em> count on the host page, and anywhere else "
+       "<code>newer()</code> was asked. The feed had said so all along: "
+       "<code>releaseLevel</code> reads <em>VMware ESXi 8.0.0 Update 3</em> on one and "
+       "<em>Update 2</em> on the other, and both products spell the train in the third "
+       "component of a version. Ordering is by train first and build second now; that "
+       "host is 16 behind rather than 21, and the five that went were never upgrades.<br>"
+       "<br>"
+       "And the notes URL — 140 characters — ran past the pane and took the alignment of "
+       "every field above it with it. Cut from the middle, keeping the site and the page "
+       "name, since <kbd>⏎</kbd> opens it and <kbd>^Y</kbd> copies it whole.",
    tag="reported"),
 
  dict(n=227, area="Tasks", title="The spinner beside a running task never turned",
@@ -4213,7 +4238,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 695, "no network, no config, no vCenter", "the default run"),
+ ("unit", 705, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -7129,9 +7129,12 @@ def test_nothing_still_draws_the_frozen_spinner_glyph():
 
 
 def test_the_release_pane_copies_the_url_and_says_what_it_opens():
-    """Ctrl+Y puts the notes URL first, and `o` hands it to a browser — the two things
-    asked for. Over SSH it copies instead, the same rule the console-links pane follows,
-    because `webbrowser` there succeeds by launching a text browser on the far end."""
+    """Ctrl+Y puts the notes URL first, and Enter hands it to a browser — the two things
+    asked for. Enter rather than a letter: opening the notes is the only thing this pane
+    does, so it gets the key that means "do the thing" everywhere else in the app.
+
+    Over SSH it copies instead, the same rule the console-links pane follows, because
+    `webbrowser` there succeeds by launching a text browser on the far end."""
     import asyncio
     import sys
 
@@ -7160,7 +7163,7 @@ def test_the_release_pane_copies_the_url_and_says_what_it_opens():
             app.push_screen(screen)
             for _ in range(20):
                 await pilot.pause()
-            await pilot.press("o")
+            await pilot.press("enter")
             for _ in range(6):
                 await pilot.pause()
             await pilot.press("ctrl+y")
@@ -7178,7 +7181,7 @@ def test_the_release_pane_copies_the_url_and_says_what_it_opens():
     finally:
         monkeypatch.undo()
 
-    assert opened == [release.notes_url], f"`o` opened {opened}"
+    assert opened == [release.notes_url], f"enter opened {opened}"
     assert pane == "CopyScreen", f"ctrl+y opened {pane}"
     # The URL first: it is what the pane is for, and a copy list is read top down.
     assert first[0] in ("release notes url", "build history url"), first
@@ -7237,3 +7240,111 @@ def test_the_release_pane_draws_its_numbers_in_readable_ink():
     assert theme.LINE not in shown.values(), "still drawing text in the rule colour"
     # And the key says what it opens rather than abbreviating it to nothing.
     assert "open release notes" in hints, hints
+
+
+def test_the_release_pane_shows_only_what_is_newer():
+    """Asked for: the new releases, not the product's whole patch history. An 8.0 host has
+    thirty-six releases on its line and nothing below the running build is a decision
+    anybody is making.
+
+    The running build stays as the bottom row, because it is the boundary the rest are
+    measured from — and on something fully patched it is the *only* row, which the pane
+    says out loud rather than leaving as an empty-looking list.
+    """
+    import asyncio
+    import sys
+
+    sys.path.insert(0, "tests")
+    from test_lifecycle import _feed
+
+    from zcli_vsphere import lifecycle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.releases import ReleaseScreen
+
+    lifecycle.forget()
+    feed = _feed("esxi")
+    lifecycle.save("esxi", feed.releases)
+
+    async def open_for(build):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 40)) as pilot:
+            row = dict(next(r for r in rows_for(app.session, "h") if "esxi11" in r["name"]))
+            row["config.product.build"] = str(build)
+            row["config.product.version"] = "8.0.3"
+            screen = ReleaseScreen(row)
+            app.push_screen(screen)
+            for _ in range(20):
+                await pilot.pause()
+            return [r.build for r in screen.releases], screen._body().plain
+
+    from zcli_vsphere.lifecycle import update_of
+
+    on_line = sorted((r for r in feed.releases.values() if r.line == "8.0"),
+                     key=lambda r: (r.update, r.build), reverse=True)
+    # A U3 build with an older-train patch above it by build number — the case reported.
+    middle = next(r for r in on_line
+                  if r.update == 3 and any(o.build > r.build and o.update < 3
+                                           for o in on_line))
+
+    builds, _body = asyncio.run(open_for(middle.build))
+    assert builds and min(builds) == middle.build, "something older than the running build"
+    assert len(builds) < len(on_line), "the whole line is still listed"
+    here = (update_of("8.0.3"), middle.build)
+    assert set(builds) == {r.build for r in on_line if (r.update, r.build) >= here}
+    # The report itself: a patch to an older train carries a higher build and is not an
+    # upgrade, so it must not be in the list however new its number looks.
+    older = [r for r in on_line if r.update < 3 and r.build > middle.build]
+    assert older, "the fixture no longer shows the trap"
+    assert not [r for r in older if r.build in builds], (
+        f"offered a downgrade: {[r.name for r in older if r.build in builds]}")
+
+    # And on the newest build there is one row and a sentence.
+    builds, body = asyncio.run(open_for(on_line[0].build))
+    assert builds == [on_line[0].build]
+    assert "nothing newer" in body, body
+
+
+def test_a_long_release_notes_url_is_cut_to_the_pane():
+    """Reported: the URL ran past the widget and took the alignment of every field above
+    it with it. A Broadcom release-notes address is 140 characters.
+
+    Cut from the middle, because the ends are the informative parts — which site, and
+    which release — and nothing is lost: Enter opens it and Ctrl+Y copies it whole.
+    """
+    import asyncio
+    import sys
+
+    sys.path.insert(0, "tests")
+    from test_lifecycle import _feed
+
+    from zcli_vsphere import lifecycle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.releases import ReleaseScreen
+
+    lifecycle.forget()
+    lifecycle.save("vcenter", _feed("vcenter").releases)
+
+    async def shown():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(140, 40)) as pilot:
+            screen = ReleaseScreen(vcenter_row(app.session))
+            app.push_screen(screen)
+            for _ in range(20):
+                await pilot.pause()
+            return (screen._body().plain, screen.query_one("#releases").size.width,
+                    screen.selected.notes_url)
+
+    body, pane, url = asyncio.run(shown())
+
+    assert len(url) > pane, "pick a fixture with a URL long enough to overflow"
+    widest = max(len(line) for line in body.splitlines())
+    assert widest <= pane, f"a line runs {widest} columns through a {pane}-wide pane"
+
+    line = next(ln for ln in body.splitlines() if "http" in ln)
+    assert "…" in line, line
+    # Both ends kept: the site it is on, and the page it is.
+    assert url[:30] in line and url[-20:] in line, line

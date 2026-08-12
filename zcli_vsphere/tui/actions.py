@@ -96,8 +96,8 @@ TEMPLATE_ACTIONS = (
 # Offered on the two things that have a release line. Not appended to every type the way
 # the inspector is: a datastore has no build number, and an entry that opens an empty pane
 # is worse than no entry.
-RELEASES = Action("u", "Releases", lambda session, row, value=None: "",
-                  note="published builds", opens="releases")
+RELEASES = Action("u", "Available Updates", lambda session, row, value=None: "",
+                  note="release notes", opens="releases")
 
 
 HOST_ACTIONS = (

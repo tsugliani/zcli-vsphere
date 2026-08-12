@@ -11,9 +11,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Added
 
-- **A release pane, on `x` then `u`.** For a vCenter or a host: the running build, every
-  release published on its line newest first, and every field the feed carried for the one
-  under the cursor — so a field virten adds shows up without a release of this tool. `o`
+- **Available updates, on `x` then `u`.** For a vCenter or a host: every release newer
+  than the one it runs, newest first, with the running build as the last row for scale —
+  and every field the feed carried for the one under the cursor — so a field virten adds shows up without a release of this tool. `Enter`
   opens the release notes, `Ctrl+Y` copies them, `r` refetches. It replaces the `space`
   toggle and the `U` key on the detail page, which keeps its one-line answer.
   `updates --notes` prints the same links, and `updates --json` always carries them.
@@ -57,6 +57,12 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   name rather than in a column of its own, so the values get the width.
 
 ### Fixed
+
+- **A patch to an older update train is no longer offered as an upgrade.** Build numbers
+  rise with time, not with version: ESXi 8.0 U2e carries a higher build than 8.0 U3c and
+  shipped months later, and going from U3c to U2e is a downgrade. Releases are ordered by
+  update train first and build second — which also corrects the *behind* count on the host
+  and vCenter pages.
 
 - **The Tasks view's `TOOK` column is now `DURATION`** — it holds running time on a task
   still going and total time on one that has finished, and the past tense described only
@@ -246,6 +252,12 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   into the next column with no space at all.
 
 ### Fixed
+
+- **A patch to an older update train is no longer offered as an upgrade.** Build numbers
+  rise with time, not with version: ESXi 8.0 U2e carries a higher build than 8.0 U3c and
+  shipped months later, and going from U3c to U2e is a downgrade. Releases are ordered by
+  update train first and build second — which also corrects the *behind* count on the host
+  and vCenter pages.
 
 - **The Tasks view's `TOOK` column is now `DURATION`** — it holds running time on a task
   still going and total time on one that has finished, and the past tense described only

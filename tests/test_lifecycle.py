@@ -110,10 +110,20 @@ def test_an_empty_feed_says_nothing(vcenter):
 
 
 def test_behind_counts_the_releases_since(esxi):
-    """One release behind and eleven behind are different situations."""
+    """One release behind and eleven behind are different situations.
+
+    Counted the way the offer is made — by update train, then build — so a patch to an
+    older train is not counted as something this host is behind on. It is not behind on
+    it; it is ahead of it.
+    """
     update = lifecycle.newer(esxi, "8.0.3", 24022510)
-    ahead = [r for r in esxi.releases.values() if r.line == "8.0" and r.build > 24022510]
+    here = (lifecycle.update_of("8.0.3"), 24022510)
+    ahead = [r for r in esxi.releases.values()
+             if r.line == "8.0" and (r.update, r.build) > here]
     assert update.behind == len(ahead) > 1
+    assert any(r.build > 24022510 and (r.update, r.build) < here
+               for r in esxi.releases.values() if r.line == "8.0"), (
+        "the fixture no longer contains an older-train patch, so this proves nothing")
 
 
 def test_the_running_build_is_named_when_the_feed_knows_it(esxi):
@@ -408,3 +418,52 @@ def test_the_release_name_is_parenthesised_and_muted():
     esxi_line = version_line("8.0.3", named.build, vcenter, prefix="ESXi ")
     assert esxi_line.plain.startswith("ESXi 8.0.3   build")
     assert any(theme.MUTED in str(s.style) for s in esxi_line.spans)
+
+
+def test_a_patch_to_an_older_update_train_is_not_an_upgrade(esxi):
+    """Reported from the release pane: ESXi 8.0 U2e and 8.0f were listed as newer than
+    8.0 U3c because their build numbers are higher.
+
+    They are — build numbers rise with time, not with version, and a patch to an older
+    train ships after a newer one all the time. Going from U3c to U2e is a downgrade, so
+    the train has to be part of the ordering. The feed states it: `releaseLevel` says
+    `VMware ESXi 8.0.0 Update 3` on one and `VMware ESXi 8.0.0 Update 2` on the other.
+    """
+    by_name = {r.name: r for r in esxi.releases.values()}
+    u3c, u2e = by_name["ESXi 8.0 Update 3c"], by_name["ESXi 8.0 Update 2e"]
+
+    assert u2e.build > u3c.build, "the fixture no longer shows the trap"
+    assert (u3c.update, u2e.update) == (3, 2)
+
+    update = lifecycle.newer(esxi, "8.0.3", u3c.build)
+    offered = {r.name for r in update.between}
+
+    assert "ESXi 8.0 Update 2e" not in offered, "offered a downgrade to an older train"
+    assert not [r for r in update.between if r.update < 3], (
+        [r.name for r in update.between if r.update < 3])
+    # And the base train — `ESXi 8.0f`, no update in its name — is out for the same reason.
+    assert not [r for r in update.between if r.update == 0]
+    # What is left is still an answer: the newest U3 build.
+    assert update.latest.update == 3 and update.latest.build > u3c.build
+
+
+def test_a_newer_train_is_still_offered_to_an_older_one(esxi):
+    """The other direction has to keep working: U2 to U3 is exactly the upgrade somebody
+    opens this pane to plan, and a rule that only allowed the same train would hide it."""
+    by_name = {r.name: r for r in esxi.releases.values()}
+    u2e = by_name["ESXi 8.0 Update 2e"]
+
+    update = lifecycle.newer(esxi, "8.0.2", u2e.build)
+
+    assert update is not None
+    assert update.latest.update == 3, update.latest.name
+    assert any(r.update == 3 for r in update.between)
+
+
+@pytest.mark.parametrize("version,level", [
+    ("8.0.3", 3), ("8.0.3.00900", 3), ("9.0.2.0", 2), ("8.0", 0), ("", 0), (None, 0),
+])
+def test_update_of_reads_the_third_component(version, level):
+    """Both products spell the update train there — an ESXi host reports `8.0.3` and a
+    vCenter reports `8.0.3.00900` — which is the one piece of luck in this file."""
+    assert lifecycle.update_of(version) == level
