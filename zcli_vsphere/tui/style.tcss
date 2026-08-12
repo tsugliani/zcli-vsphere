@@ -569,24 +569,20 @@ ConsoleScreen {
     padding: 0;
 }
 
+/* Border, background and padding come from `.pane-modal`; this sets the two things that
+   are its own. A *fixed* height with `1fr` on the body, not `auto`: the form is a name, a
+   placement block, a NIC map and however many OVF properties the template declares, and
+   an auto-height pane let the body grow until the footer was pushed off the bottom — the
+   shortcut bar simply was not there, on the one pane where `^S` is the only way to
+   submit. */
 #deploy {
     width: 86;
-    height: auto;
+    height: 34;
     max-height: 90%;
-    border: solid #2B333F;
-    background: #171C24;
-    padding: 0 1;
-}
-
-#deploy-title, #deploy-hint {
-    height: 1;
-    background: #1E242E;
-    margin: 0 -1;
 }
 
 #deploy-body {
-    height: auto;
-    max-height: 100%;
+    height: 1fr;
 }
 
 #deploy-body Input {

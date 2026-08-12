@@ -61,7 +61,8 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 - **`D` on a template opens the deploy wizard.** It asked for a VM name and nothing else,
   then failed with `VirtualMachine.clone parameter invalid` — a clone needs a folder, a
   pool, a datastore, its NIC map and its OVF answers. It is the same form the Template
-  Manager uses.
+  Manager uses — and that form keeps its footer, which is where `Ctrl+S` lives: it was an
+  auto-height pane whose body grew until the shortcut bar was pushed off the bottom.
 
 - **One scrollbar width everywhere.** The thin scrollbar was declared per widget, so every
   pane added since got Textual's two-cell default. It is one rule now.
@@ -285,7 +286,8 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 - **`D` on a template opens the deploy wizard.** It asked for a VM name and nothing else,
   then failed with `VirtualMachine.clone parameter invalid` — a clone needs a folder, a
   pool, a datastore, its NIC map and its OVF answers. It is the same form the Template
-  Manager uses.
+  Manager uses — and that form keeps its footer, which is where `Ctrl+S` lives: it was an
+  auto-height pane whose body grew until the shortcut bar was pushed off the bottom.
 
 - **One scrollbar width everywhere.** The thin scrollbar was declared per widget, so every
   pane added since got Textual's two-cell default. It is one rule now.

@@ -5982,6 +5982,7 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
     from zcli_vsphere.tui.app import ZcliApp
 
     async def measure():
+        from zcli_vsphere.tui.deploy import DeployForm
         from zcli_vsphere.tui.detail import (
             ChildPicker,
             ConfirmActionScreen,
@@ -6011,6 +6012,10 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
                 "picker": ChildPicker("x", [("vm", [row])]),
                 "events": EventScreen(app.session, vcenter_row(app.session)),
                 "xvmotion": XvMotionWizard(app.session, {**row, "obj": None}),
+                # The one pane where the footer is the only way to submit, and the one it
+                # went missing from: it declared its own box and let the body grow until
+                # the shortcut bar was pushed off the bottom.
+                "deploy": DeployForm(app.session, {**row, "tag": "tpl", "obj": None}),
             }
             out = {}
             for name, screen in panes.items():
@@ -6314,6 +6319,7 @@ def test_every_skeleton_bar_fills_the_width_of_its_pane():
 
     async def audit():
         from zcli_vsphere.tui import actions as action_table
+        from zcli_vsphere.tui.deploy import DeployForm
         from zcli_vsphere.tui.detail import (
             ActionScreen,
             ChildPicker,
@@ -6346,6 +6352,10 @@ def test_every_skeleton_bar_fills_the_width_of_its_pane():
                 "events": EventScreen(app.session, vcenter_row(app.session)),
                 "actions": ActionScreen(row, list(action_table.ACTIONS["vm"])),
                 "xvmotion": XvMotionWizard(app.session, {**row, "obj": None}),
+                # The one pane where the footer is the only way to submit, and the one it
+                # went missing from: it declared its own box and let the body grow until
+                # the shortcut bar was pushed off the bottom.
+                "deploy": DeployForm(app.session, {**row, "tag": "tpl", "obj": None}),
             }
             for name, screen in panes.items():
                 app.push_screen(screen)
@@ -7740,3 +7750,55 @@ def test_deploying_from_a_template_opens_the_wizard_rather_than_a_name_prompt():
     # The four things the prompt never asked for.
     for section in ("NAME", "PLACEMENT", "datastore", "folder"):
         assert section in body, f"{section} missing from the form: {body[:200]}"
+
+
+def test_the_deploy_forms_footer_survives_a_long_property_sheet():
+    """Reported after the wizard was wired to `x D`: "it was missing the footer shortcut
+    bar". `^S` is the only way to submit that form, so losing the footer loses the deploy.
+
+    The pane was auto-height with an auto-height body, so a template with a dozen OVF
+    properties grew the body until the shortcut bar was pushed past the bottom of the
+    pane. A fixed height with `1fr` on the body, as every other tall pane here does.
+
+    Driven with a template that declares enough properties to overflow — the demo's own
+    has two, which is why the shared skeleton test passed while this was broken.
+    """
+    import asyncio
+
+    from zcli_vsphere import config
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.deploy import DeployForm
+
+    config.save(config.Config(templates={"zbox-13.6": config.Template(
+        name="zbox-13.6", url="file:///x.ova",
+        networks=[f"net-{n}" for n in range(4)],
+        properties=[config.OvfProperty(key=f"guestinfo.field{n}", label=f"Field {n}")
+                    for n in range(18)],
+    )}))
+
+    async def measure(size):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=size) as pilot:
+            for _ in range(12):
+                await pilot.pause()
+            row = next(r for r in rows_for(app.session, "tpl") if r["name"] == "zbox-13.6")
+            screen = DeployForm(app.session, {**row, "obj": None})
+            app.push_screen(screen)
+            for _ in range(16):
+                await pilot.pause()
+            pane = screen.query_one("#deploy").region
+            hint = screen.query_one("#deploy-hint").region
+            body = screen.query_one("#deploy-body").region
+            return pane, hint, body
+
+    for size in ((120, 40), (100, 30), (96, 26)):
+        pane, hint, body = asyncio.run(measure(size))
+        assert pane.y <= hint.y < pane.y + pane.height, (
+            f"{size}: footer at {hint.y}, pane {pane.y}..{pane.y + pane.height - 1}")
+        # On the bottom border rather than floating under the content.
+        assert hint.y + hint.height >= pane.y + pane.height - 1, (
+            f"{size}: footer at {hint.y} with the pane ending at {pane.y + pane.height}")
+        # And the body scrolls instead of growing past it.
+        assert body.y + body.height <= hint.y, f"{size}: the body overlaps the footer"

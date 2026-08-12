@@ -3670,7 +3670,20 @@ ISSUES = [
        "the tag, so a template in the fixture was showing a <em>VM's</em> actions — "
        "power on, console, vMotion — and the deploy entry could not be reached at all. "
        "Live rows say <code>tpl</code>. Fixing the fixture also corrected the tree icon, "
-       "which had been drawing templates as VMs in two screenshots nobody read closely.",
+       "which had been drawing templates as VMs in two screenshots nobody read closely."
+       "<br><br>"
+       "Then, on the form itself: <em>it was missing the footer shortcut bar</em> — and "
+       "<kbd>^S</kbd> is the only way to submit it, so losing the footer loses the deploy. "
+       "The pane was auto-height with an auto-height body and declared its own border, "
+       "background and padding rather than taking the skeleton's; a template with a dozen "
+       "OVF properties grew the body until the shortcut bar was pushed past the bottom. "
+       "Fixed height, <code>1fr</code> body, exactly as every other tall pane here does. "
+       "The shared skeleton test passed throughout, because the demo's template declares "
+       "two properties and the form was never long enough to overflow — so the test that "
+       "matters drives a template with eighteen, at three terminal heights.<br><br>"
+       "Verified by deploying: <code>zcli-vsphere-test-deploy1</code> cloned from "
+       "zbox-13.6 through <kbd>x</kbd> <kbd>D</kbd> <kbd>^S</kbd>, checked on the vCenter, "
+       "and destroyed.",
    tag="reported"),
 
  dict(n=231, area="Layout", title="Two kinds of scrollbar, because the thin one was declared per widget",
@@ -4354,7 +4367,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 714, "no network, no config, no vCenter", "the default run"),
+ ("unit", 715, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
