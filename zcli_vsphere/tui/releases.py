@@ -69,6 +69,11 @@ class ReleaseScreen(ModalScreen[None]):
     def on_mount(self) -> None:
         self._gather()
         self._paint()
+        # Again once the pane has been laid out. The first paint happens before it has a
+        # width, so anything measured against it — the URL cut to the room on the line —
+        # is measured against zero, and that frame is the one that stays on screen until
+        # something else moves.
+        self.call_after_refresh(self._paint)
         if not self.releases:
             # Nothing cached: the pane was opened to see releases, which is as clear a
             # request to fetch them as pressing a key would be.
@@ -142,6 +147,15 @@ class ReleaseScreen(ModalScreen[None]):
         self.query_one("#releases-list", Static).update(self._body())
         self.call_after_refresh(self._follow_cursor)
 
+    def _pane_width(self) -> int:
+        """How wide the pane is, once it has been laid out.
+
+        Zero before that, and a value measured against zero is why this is a method with
+        a comment rather than an expression: the caller falls back to the screen, which is
+        the only other bound there is.
+        """
+        return self.query_one("#releases").size.width or self.size.width
+
     def _follow_cursor(self) -> None:
         try:
             body = self.query_one("#releases-body", VerticalScroll)
@@ -205,7 +219,7 @@ class ReleaseScreen(ModalScreen[None]):
         # line, from the middle: the host says whose documentation it is and the last
         # segment says which release, and the part in between is the part nobody reads.
         # Nothing is lost — `⏎` opens it and `^Y` copies it in full.
-        room = max(24, self.query_one("#releases").size.width - width - 10)
+        room = max(24, self._pane_width() - width - 10)
         for key, value in fields:
             # The label grey the rest of the app uses for field names. `theme.LINE` is
             # the colour of a rule, not of text, and a field name drawn in it is the same
@@ -297,14 +311,28 @@ class ReleaseScreen(ModalScreen[None]):
 
 
 def _fit(value: str, room: int) -> str:
-    """A value cut to the space on the line, from the middle.
+    """A value cut to the space on the line, keeping the parts that identify it.
 
-    The ends are the informative parts of a URL — which site, and which page — and the
-    middle is a path nobody reads off a screen.
+    For a URL that means the host, whole, and then as much of the tail as fits: on a
+    narrow pane a plain middle cut left `https://techdoc…tes.html`, which says neither
+    whose documentation it is nor which page. The host is the one part worth guaranteeing
+    — it is what tells you the link goes to Broadcom rather than to virten — and the last
+    segment is what names the release.
+
+    Anything else is cut from the middle, where the least information is.
     """
     if len(value) <= room:
         return value
     keep = room - 1
+    scheme, sep, rest = value.partition("://")
+    if sep:
+        host, slash, path = rest.partition("/")
+        # The scheme is the first thing to go when space is short: every one of these is
+        # https, so it carries no information, and dropping it buys eight characters of
+        # the part that does.
+        for prefix in (f"{scheme}://{host}{slash}", f"{host}{slash}"):
+            if len(prefix) + 8 <= keep:
+                return f"{prefix}…{path[-(keep - len(prefix)):]}"
     head = keep * 2 // 3
     return f"{value[:head]}…{value[-(keep - head):]}"
 

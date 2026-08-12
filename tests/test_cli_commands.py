@@ -1230,3 +1230,39 @@ def test_the_esxi_notes_url_is_derived_only_where_the_pattern_is_known():
     assert only.notes_source == "history"
     assert only.notes_url == lifecycle.ESXI_BUILD_HISTORY
     assert not only.notes_are_specific
+
+
+def test_a_url_keeps_its_host_when_it_has_to_be_cut():
+    """Reported: `https://techdoc…tes.html` says neither whose documentation it is nor
+    which release. The host is the part worth guaranteeing — it is what tells you the link
+    goes to Broadcom rather than to virten — and the last segment names the release.
+
+    The scheme is the first thing dropped when space is short: every one of these is
+    https, so it carries nothing, and dropping it buys eight characters of the part that
+    does. Below even that, a middle cut, which is still better than a wrapped line.
+    """
+    from zcli_vsphere.tui.releases import _fit
+
+    url = ("https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/"
+           "release-notes/vsphere-vcenter-server-80u3j-release-notes.html")
+    host = "techdocs.broadcom.com"
+
+    assert _fit(url, 200) == url, "a value that fits is not touched"
+
+    for room in (40, 55, 65, 90):
+        cut = _fit(url, room)
+        assert len(cut) <= room, f"{room}: {len(cut)} characters"
+        assert cut.startswith(f"https://{host}/"), f"{room}: {cut}"
+        # Whatever tail is left is a real tail of the url, never a reflowed middle.
+        assert url.endswith(cut.split("…")[-1]), f"{room}: {cut}"
+
+    # And once there is room for it, the part that names the release survives.
+    assert "80u3j" in _fit(url, 55)
+
+    # Tight: the scheme goes, the host survives.
+    tight = _fit(url, 33)
+    assert tight.startswith(f"{host}/") and "…" in tight, tight
+    assert len(tight) <= 33
+
+    # Tighter than the host itself: a middle cut, and still both ends of something.
+    assert len(_fit(url, 24)) <= 24

@@ -3735,7 +3735,17 @@ ISSUES = [
        "<br>"
        "And the notes URL — 140 characters — ran past the pane and took the alignment of "
        "every field above it with it. Cut from the middle, keeping the site and the page "
-       "name, since <kbd>⏎</kbd> opens it and <kbd>^Y</kbd> copies it whole.",
+       "name, since <kbd>⏎</kbd> opens it and <kbd>^Y</kbd> copies it whole.<br><br>"
+       "Which came back as <em>this is a bit too short</em>: "
+       "<code>https://techdoc…tes.html</code> says neither whose documentation it is nor "
+       "which release. Two faults again. The cut kept a fixed two thirds from the front "
+       "rather than protecting the part that identifies the link — it keeps the host "
+       "whole now, dropping the scheme first when space is tight, because every one of "
+       "these is https and that buys eight characters of the part that means something. "
+       "And the pane was measuring itself before it had been laid out: the first paint "
+       "sees a width of zero, the cut falls back to its floor, and that frame is the one "
+       "that stays on screen until something else moves. It paints again once laid out — "
+       "without which the better truncation changes nothing anybody sees.",
    tag="reported"),
 
  dict(n=227, area="Tasks", title="The spinner beside a running task never turned",
@@ -4238,7 +4248,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 705, "no network, no config, no vCenter", "the default run"),
+ ("unit", 707, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

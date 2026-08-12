@@ -7346,5 +7346,54 @@ def test_a_long_release_notes_url_is_cut_to_the_pane():
 
     line = next(ln for ln in body.splitlines() if "http" in ln)
     assert "…" in line, line
-    # Both ends kept: the site it is on, and the page it is.
-    assert url[:30] in line and url[-20:] in line, line
+    # The host whole, and the page name: which documentation site, and which release.
+    # A plain middle cut left `https://techdoc…tes.html`, which says neither.
+    host = url.split("/")[2]
+    assert host in line, line
+    assert url[-20:] in line, line
+
+
+def test_the_release_pane_measures_itself_after_it_has_been_laid_out():
+    """The reason the URL came out as `https://techdoc…tes.html`: the first paint happens
+    before the pane has a width, so anything measured against it is measured against zero
+    — and that frame is the one that stays on screen until something else moves.
+
+    It paints again once laid out. Without that, the cut is done at the floor and the fix
+    to the truncation itself changes nothing that anybody sees.
+    """
+    import asyncio
+    import sys
+
+    sys.path.insert(0, "tests")
+    from test_lifecycle import _feed
+
+    from zcli_vsphere import lifecycle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.releases import ReleaseScreen
+
+    lifecycle.forget()
+    lifecycle.save("vcenter", _feed("vcenter").releases)
+
+    async def rendered():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(140, 40)) as pilot:
+            screen = ReleaseScreen(vcenter_row(app.session))
+            app.push_screen(screen)
+            for _ in range(20):
+                await pilot.pause()
+            # What is actually on the widget, not what a fresh `_body()` would say — the
+            # fault was that those two disagreed.
+            return screen.query_one("#releases-list").render().plain, screen._pane_width()
+
+    shown, width = asyncio.run(rendered())
+
+    assert width > 40, f"the pane never measured itself: {width}"
+    line = next(ln for ln in shown.splitlines() if "http" in ln)
+    assert "techdocs.broadcom.com" in line, line
+    # And measured against the *pane*, not the screen behind it: falling back to the
+    # screen makes the line longer than the pane holding it, which wraps — the same
+    # complaint from the other direction.
+    widest = max(len(ln) for ln in shown.splitlines())
+    assert widest <= width, f"a line runs {widest} through a {width}-wide pane"
