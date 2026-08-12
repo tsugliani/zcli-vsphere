@@ -18,9 +18,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   toggle and the `U` key on the detail page, which keeps its one-line answer.
   `updates --notes` prints the same links, and `updates --json` always carries them.
 
-  vCenter's feed publishes a per-release notes URL; ESXi's publishes none, so ESXi falls
-  back to virten's build-number history — labelled as that rather than dressed up — and
-  offers what it does carry: the image profile, the patch identifier, and the full
+  vCenter's feed publishes a per-release notes URL. ESXi's publishes none, so the address
+  is worked out from Broadcom's own structure — the same shape the vCenter links use — and
+  what that does not cover falls back to virten's build-number history rather than
+  inventing an address. The pane says which of the three a link is. ESXi also offers what
+  it does carry: the image profile, the patch identifier, and the full
   `esxcli software profile update` command.
 
 - **vMotion, from the actions pane.** `V` on a VM lists every host in the vCenter with the

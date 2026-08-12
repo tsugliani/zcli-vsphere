@@ -31,9 +31,27 @@ log = mod("lifecycle")
 # The V2 feeds, which are keyed by build number. That shape is the one this module wants:
 # the two questions asked here are "what is build 24022515?" and "what is the highest
 # build on its line?", and the first is a dict lookup rather than a scan of 400 entries.
-# Where ESXi builds are documented. The feed has no per-release link, and this is the
-# table every vSphere operator already keeps a tab on.
-ESXI_BUILD_HISTORY = "https://www.virten.net/vmware/esxi-release-and-build-number-history/"
+# Where ESXi builds are documented when nothing better can be worked out. The table every
+# vSphere operator already keeps a tab on — and the URL is checked, because the first one
+# written here was invented from memory and 404'd.
+ESXI_BUILD_HISTORY = "https://www.virten.net/vmware/esxi-release-build-number-history/"
+
+# Broadcom's own release notes for an ESXi build. The ESXi feed carries no link — 393
+# releases and not one `releaseNotes` — but the pages exist and their addresses follow the
+# vCenter feed's own published pattern, which is how these two were arrived at rather than
+# guessed: every URL shape here was fetched and returned 200, and a bogus slug returns a
+# real 404 rather than a soft one, so the pattern is verifiable rather than hopeful.
+#
+# 7.0 and 8.0 sit under the vSphere docs, keyed by update letter. 9.0 moved into the VCF
+# documentation, keyed by the full version — the same move the vCenter feed's own 9.0
+# links made, which is the evidence that this is Broadcom's structure and not a
+# coincidence.
+ESXI_NOTES_VSPHERE = ("https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/"
+                      "{major}-{minor}/release-notes/esxi-update-and-patch-release-notes/"
+                      "vsphere-esxi-{major}{minor}u{update}-release-notes.html")
+ESXI_NOTES_VCF = ("https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/"
+                  "{major}-{minor}/release-notes/vmware-cloud-foundation-{version}"
+                  "-release-notes/esx-{version}-0000.html")
 
 # The public depot `esxcli software profile update` pulls from.
 ESXI_DEPOT = "https://hostupdate.vmware.com/software/VUM/PRODUCTION/main/vmw-depot-index.xml"
@@ -89,18 +107,26 @@ class Release:
     def notes_url(self) -> str:
         """Where to read about this build.
 
-        vCenter's feed carries a per-release link on every one of its releases. ESXi's
-        carries none — not a gap in the parser, checked against the live feed: 393 ESXi
-        releases and not one `releaseNotes` — so it falls back to the build-number history
-        virten publishes, which is the page an operator has open anyway. Labelled for what
-        it is by the caller, never dressed up as per-release notes.
+        vCenter's feed carries the link. ESXi's carries none, so the address is worked out
+        from Broadcom's own structure — see `esxi_notes` — and when even that does not
+        apply, the build-number history virten publishes, which is the page an operator
+        has open anyway. Which of the three it is comes back from `notes_source`, because
+        a link that turns out to be about the product rather than the build should have
+        said so before it was clicked.
         """
-        return self.notes or ESXI_BUILD_HISTORY
+        return self.notes or esxi_notes(self.name) or ESXI_BUILD_HISTORY
+
+    @property
+    def notes_source(self) -> str:
+        """`feed`, `derived`, or `history` — where this link came from."""
+        if self.notes:
+            return "feed"
+        return "derived" if esxi_notes(self.name) else "history"
 
     @property
     def notes_are_specific(self) -> bool:
         """True when the link is about this build rather than about the product."""
-        return bool(self.notes)
+        return self.notes_source != "history"
 
     def esxcli(self) -> str:
         """The command this build is installed with, ready to paste.
@@ -166,6 +192,33 @@ class Feed:
         if seconds < 172800:
             return f"{seconds // 3600}h ago"
         return f"{seconds // 86400}d ago"
+
+
+def esxi_notes(name: str) -> str:
+    """Broadcom's release notes for an ESXi release, from its name. Empty when unknown.
+
+    A security-only build maps to its update's page on purpose rather than by accident:
+    the 8.0 U3j notes list both 25429389 and 25410958, because VMware documents the pair
+    together. Anything this does not recognise — the ARM flings, 6.5, a bare `ESXi 9.0` —
+    returns empty and the caller falls back rather than inventing an address.
+    """
+    import re
+
+    match = re.match(r"ESXi?\s+(\d+)\.(\d+)", name or "")
+    if not match:
+        return ""
+    major, minor = match.group(1), match.group(2)
+    if major == "9":
+        full = re.search(r"(\d+)\.(\d+)\.(\d+)", name)
+        if not full:
+            return ""
+        version = "-".join(full.groups())
+        return ESXI_NOTES_VCF.format(major=major, minor=minor, version=version)
+    update = re.search(r"Update\s+(\w+)", name or "")
+    if not update:
+        return ""
+    return ESXI_NOTES_VSPHERE.format(major=major, minor=minor,
+                                     update=update.group(1).lower())
 
 
 def line_of(version: str) -> str:
@@ -433,8 +486,8 @@ def release_copyables(release: Release) -> list[tuple[str, str]]:
     """
     # The URL first: a copy list is read top down, and where to read about a build is the
     # reason anybody opened this one.
-    out = [("release notes url" if release.notes_are_specific else "build history url",
-            release.notes_url),
+    out = [({"feed": "release notes url", "derived": "release notes url",
+             "history": "build history url"}[release.notes_source], release.notes_url),
            ("build", str(release.build)), ("release", release.name)]
     if release.profile:
         out.append(("image profile", release.profile))

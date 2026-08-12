@@ -1150,13 +1150,16 @@ def test_an_esxi_release_admits_it_has_no_per_release_notes():
 
     release = next(iter(lifecycle.parse("esxi", payload).values()))
 
-    assert not release.notes_are_specific
-    assert release.notes_url == lifecycle.ESXI_BUILD_HISTORY
+    # Derived from Broadcom's own structure, since the feed carries none: the update
+    # letter is the whole key, and the address shape was fetched rather than guessed.
+    assert release.notes_source == "derived"
+    assert release.notes_url.endswith("vsphere-esxi-80u3j-release-notes.html")
+    assert release.notes_are_specific
     assert release.esxcli().startswith(
         "esxcli software profile update -p ESXi-8.0U3j-25429389-standard -d https://")
 
     labels = dict(lifecycle.release_copyables(release))
-    assert "build history url" in labels and "release notes url" not in labels
+    assert labels["release notes url"] == release.notes_url
     assert labels["patch release"] == "ESXi_8.0.3-0.100.25429389"
 
 
@@ -1193,3 +1196,37 @@ def test_updates_json_always_carries_the_notes_url(monkeypatch):
     vcenter = next(r for r in payload if r["kind"] == "vCenter")
     assert vcenter["notes_url"] == "https://example.invalid/u2", vcenter
     assert vcenter["notes_are_specific"] is True
+
+
+def test_the_esxi_notes_url_is_derived_only_where_the_pattern_is_known():
+    """Reported: the link did not work. Two faults behind it — the fallback URL was
+    written from memory and 404'd, and no attempt was made to reach Broadcom at all.
+
+    The pattern is real: 7.0 and 8.0 sit under the vSphere docs keyed by update letter,
+    9.0 moved into the VCF documentation keyed by full version — which is the same move
+    the vCenter feed's *own* links made, and each shape was fetched and returned 200.
+    What it does not recognise falls back rather than inventing an address.
+    """
+    from zcli_vsphere import lifecycle
+
+    derived = lifecycle.esxi_notes("ESXi 8.0 Update 3j")
+    assert derived.endswith("vsphere-esxi-80u3j-release-notes.html"), derived
+    assert "/vsphere/vsphere/8-0/" in derived
+
+    # A security-only build documents itself on its update's page: the 8.0U3j notes list
+    # both build numbers, because VMware publishes the pair together.
+    assert lifecycle.esxi_notes("ESXi 8.0 Update 3j (Security Only)") == derived
+
+    nine = lifecycle.esxi_notes("ESX 9.0.2.0")
+    assert nine.endswith("esx-9-0-2-0000.html") and "/vcf/" in nine, nine
+
+    # And the shapes with no known page say so rather than producing a 404 to click.
+    for unknown in ("ESXi 7.0 for ARM Fling v1.14", "ESXi 6.5 October 2022", "ESXi 9.0"):
+        assert lifecycle.esxi_notes(unknown) == "", unknown
+
+    fallback = lifecycle.parse("esxi", {"data": {"esxiReleases": {"1": {
+        "build": 1, "minorRelease": "6.5", "friendlyName": "ESXi 6.5 October 2022"}}}})
+    only = next(iter(fallback.values()))
+    assert only.notes_source == "history"
+    assert only.notes_url == lifecycle.ESXI_BUILD_HISTORY
+    assert not only.notes_are_specific

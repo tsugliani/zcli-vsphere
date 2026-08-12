@@ -3684,7 +3684,22 @@ ISSUES = [
        "asked in the same breath. And a build the feed does not carry — an OEM image, or "
        "one older than the feed keeps — gets a row saying so, rather than a list with no "
        "<kbd>●</kbd> in it and no explanation. The fixture host is exactly that case, "
-       "which is how it was found.",
+       "which is how it was found.<br><br>"
+       "Then: <em>the current link does not work</em>. Two faults behind one report. The "
+       "ESXi fallback URL had been written from memory and 404'd — a link nobody had "
+       "fetched — and no attempt was made to reach Broadcom at all, on the strength of "
+       "the feed not carrying one. It does not, but the pages exist, and their addresses "
+       "follow the pattern the vCenter feed's own links publish: 7.0 and 8.0 under the "
+       "vSphere docs keyed by update letter, 9.0 moved into the VCF documentation keyed "
+       "by full version. Eleven of fourteen sampled release names resolve; a "
+       "security-only build maps to its update's page because VMware documents the pair "
+       "together, and the ones with no known page fall back rather than inventing an "
+       "address. The pane says which of the three the link is, since two of them are this "
+       "tool's work rather than the feed's.<br><br>"
+       "The lesson is the test, not the pattern: a URL that parses, renders and 404s is "
+       "invisible to every mocked feed in the suite. There is a live test now that "
+       "fetches the newest three of each product and fails on anything that is not a 200 "
+       "— no vCenter fixture, because it goes to Broadcom and virten and nowhere else.",
    tag="reported"),
 
  dict(n=227, area="Tasks", title="The spinner beside a running task never turned",
@@ -4187,8 +4202,8 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 693, "no network, no config, no vCenter", "the default run"),
- ("live read-only", 9, "a real vCenter, double opt-in", "1.2 s"),
+ ("unit", 694, "no network, no config, no vCenter", "the default run"),
+ ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
 

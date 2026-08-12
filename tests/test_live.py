@@ -567,3 +567,32 @@ def test_an_expired_session_recovers(live_session):
 
     live_session.invalidate()
     assert inventory.rows_for(live_session, "h"), "and the batched collector path too"
+
+
+@pytest.mark.live
+def test_the_release_notes_urls_actually_resolve():
+    """The report was "the link does not work", and the only test that can catch that is
+    one that fetches it.
+
+    No vCenter fixture: it goes to Broadcom and virten and nowhere else, so requiring a
+    lab to run it would be requiring the wrong thing. Marked live because it is
+    the one class of fault a mocked feed can never show: a URL that parses, renders, and
+    404s. Newest three on each product's line — enough to catch a pattern that has moved,
+    without hammering somebody's documentation site.
+    """
+    import httpx
+
+    from zcli_vsphere import lifecycle
+
+    checked = []
+    for product in ("vcenter", "esxi"):
+        feed = lifecycle.refresh(product)
+        newest = sorted(feed.releases.values(), key=lambda r: -r.build)[:3]
+        for release in newest:
+            response = httpx.get(release.notes_url, timeout=30, follow_redirects=True,
+                                 headers={"user-agent": "Mozilla/5.0"})
+            checked.append((product, release.name, release.notes_source,
+                            response.status_code))
+
+    broken = [row for row in checked if row[3] != 200]
+    assert not broken, f"release notes urls that do not resolve: {broken}"

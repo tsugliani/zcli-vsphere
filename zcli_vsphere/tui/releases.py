@@ -180,12 +180,18 @@ class ReleaseScreen(ModalScreen[None]):
             out.append(f"   {key:<{width}}  ", style=theme.LINE)
             out.append(value, style=theme.AMBER if key in LONG else theme.INK)
             out.append("\n")
-        if not release.notes_are_specific:
-            # Said once, where the operator is about to press `o`: the ESXi feed carries
-            # no per-release link, and offering the build history as though it were one
-            # would be the tool lying about its own source.
-            out.append("\n   the ESXi feed carries no per-release notes — `o` opens the "
-                       "build history\n", style=theme.MUTED)
+        # Said where the operator is about to press `o`, and only where it changes what
+        # they will get. The ESXi feed carries no link at all, so two of these three are
+        # this tool's work rather than the feed's, and a link that turns out to be about
+        # the product should say so before it is clicked rather than after.
+        note = {
+            "derived": "   notes url worked out from Broadcom's own structure — the feed "
+                       "carries none for ESXi",
+            "history": "   no per-release notes for this one — `o` opens the build "
+                       "history",
+        }.get(release.notes_source)
+        if note:
+            out.append(f"\n{note}\n", style=theme.MUTED)
         return out
 
     # ── acting ───────────────────────────────────────────────────────────────

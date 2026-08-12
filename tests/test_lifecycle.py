@@ -330,18 +330,23 @@ def test_each_product_offers_what_it_actually_publishes(esxi):
     it publishes the image profile and the patch identifier instead, which are the better
     answer anyway: they are strings you type into `esxcli software profile update` and a
     baseline, rather than a page you read.
+
+    ESXi does get a notes URL now, worked out from Broadcom's own structure rather than
+    read from the feed — which is a different claim, and `notes_source` is what tells the
+    two apart.
     """
-    host = dict(lifecycle.copyables(
-        lifecycle.for_host(esxi, {"config.product.version": "8.0.3",
-                                  "config.product.build": "24022515"})))
+    update = lifecycle.for_host(esxi, {"config.product.version": "8.0.3",
+                                       "config.product.build": "24022515"})
+    host = dict(lifecycle.copyables(update))
     assert "image profile" in host and "patch release" in host
-    assert "release notes url" not in host, (
-        "the ESXi feed carries no release notes; offering an empty one copies nothing "
-        "and says it copied")
+    assert update.latest.notes == "", "the ESXi feed does not carry a release-notes field"
+    assert update.latest.notes_source == "derived"
 
     vcenter = _feed("vcenter")
-    vc = dict(lifecycle.copyables(lifecycle.newer(vcenter, "8.0.3", 24022515)))
+    latest = lifecycle.newer(vcenter, "8.0.3", 24022515)
+    vc = dict(lifecycle.copyables(latest))
     assert vc.get("release notes url", "").startswith("http")
+    assert latest.latest.notes_source == "feed", "the vCenter feed publishes the link"
     assert "image profile" not in vc
 
 
