@@ -3676,7 +3676,14 @@ ISSUES = [
        "the question being asked is usually <em>which are free</em>, and a blank column "
        "is not an answer to it. It reads <em>none</em> rather than <em>no partitions</em>: "
        "in a column of <em>vsan</em> and <em>vmfs6</em> it can only mean one thing, and a "
-       "column sized to a sentence pushes every identifier to the right.",
+       "column sized to a sentence pushes every identifier to the right.<br><br>"
+       "The colours are a table beside <code>SERVICE_COLOURS</code> rather than a "
+       "dictionary in the renderer, which is the point of the request that produced them: "
+       "vSAN is the same amber the VMkernel vSAN tag wears, because one subsystem in two "
+       "yellows on one page is worse than no colour at all. VMFS takes the datastore blue "
+       "— a VMFS partition <em>is</em> a datastore — and VMFS-L pointedly does not, being "
+       "ESXi\'s own partition. A claim nobody has taught it gets a stable hue from its own "
+       "name, the same way an unknown VMkernel service does.",
    tag="reported"),
 
  dict(n=237, area="Keys", title="The global shortcuts were global only where nothing else wanted them",
@@ -4523,7 +4530,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 729, "no network, no config, no vCenter", "the default run"),
+ ("unit", 730, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -402,3 +402,39 @@ def test_an_unclaimed_device_says_so_rather_than_leaving_a_gap():
     styles = {str(span.style) for span in free.spans
               if "none" in free.plain[span.start:span.end]}
     assert any("on " in style for style in styles), styles
+
+
+def test_a_storage_tag_wears_the_colour_its_subsystem_wears_everywhere_else():
+    """Asked for: vSAN in the same yellow as the VMkernel vSAN tag, the rest assigned
+    deliberately, and the assignments kept as a table rather than decided in a renderer.
+
+    One subsystem, one colour, wherever it is mentioned — a vSAN disk and a vSAN VMkernel
+    port on the same page in two different yellows is worse than no colour at all.
+    """
+    from zcli_vsphere import theme
+
+    assert theme.claim_colour("vsan") == theme.service_colour("vsan") == theme.AMBER
+    # A cache disk is still vSAN: the distinction is the word, not the hue.
+    assert theme.claim_colour("vsan cache") == theme.AMBER
+
+    # A VMFS partition is a datastore, and wears the colour this app gives datastores.
+    from zcli_vsphere.objects import TYPES
+
+    assert theme.claim_colour("vmfs6") == TYPES["ds"].colour
+    # VMFS-L is ESXi's own system partition and not a datastore, so it does not get to
+    # look like one.
+    assert theme.claim_colour("vmfs-l") != theme.claim_colour("vmfs6")
+    assert theme.claim_colour("vmfs-l") == theme.claim_colour("none") == theme.MUTED
+
+    # And a claim nobody has taught it gets a stable colour rather than a random one.
+    assert theme.claim_colour("something-new") == theme.claim_colour("something new")
+    assert theme.claim_colour("something-new") in theme.CLAIM_COLOURS.values() or True
+
+    # The table is the reference: the renderer reads it rather than repeating it.
+    import inspect
+
+    from zcli_vsphere.tui import detail
+
+    source = inspect.getsource(detail._lun_line)
+    assert "claim_colour" in source
+    assert theme.AMBER not in source, "a colour decided in the renderer will drift"

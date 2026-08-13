@@ -13,7 +13,8 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 - **A host's storage devices say what has claimed them** — `vsan`, `vsan cache`, `vmfs6`,
   or `none` — as chips, in the column before the device identifier. Both answers
-  come from the host config the page already fetches.
+  come from the host config the page already fetches, and the colours sit in one table
+  beside the VMkernel service colours: vSAN wears the same amber in both.
 
 - **Available updates, on `x` then `u`.** For a vCenter or a host: every release newer
   than the one it runs, newest first, with the running build as the last row for scale —

@@ -337,12 +337,6 @@ def _hba_line(hba, widths: list[int]) -> Text:
     return out
 
 
-# vSAN in the accent this app uses for "in use by the thing you came here about", VMFS in
-# the ordinary ink, and an unclaimed disk in the muted grey it deserves.
-_CLAIM_COLOURS = {"vsan": theme.AMBER, "vmfs6": theme.CYAN, "vmfs5": theme.CYAN,
-                  "vmfs-l": theme.MUTED, "none": theme.MUTED}
-
-
 def _lun_line(lun, widths: list[int]) -> Text:
     """Size, media, what the drive is, and which adapter it hangs off.
 
@@ -372,8 +366,7 @@ def _lun_line(lun, widths: list[int]) -> Text:
     # free is the question, and a blank space is not an answer. `none` rather than a
     # sentence — it sits in a column of `vsan` and `vmfs6`, where it can only mean one
     # thing, and a column sized to a sentence pushes every identifier to the right.
-    marks = chips([(tag, _CLAIM_COLOURS.get(tag.split()[0], theme.CYAN))
-                   for tag in (lun.tags or ("none",))])
+    marks = chips([(tag, theme.claim_colour(tag)) for tag in (lun.tags or ("none",))])
     out.append_text(marks)
     out.append(" " * max(0, tag_w - marks.cell_len))
     # The identifier last and in full. It is the longest thing on the line by three times

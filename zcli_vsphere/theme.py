@@ -227,6 +227,40 @@ SERVICE_COLOURS = {
 _ROTATION = (VIOLET, TEAL, ROSE, CYAN, BLUE, AMBER)
 
 
+# What has claimed a host's storage device, in the colour that thing wears elsewhere in
+# the app. vSAN is amber because the VMkernel tag for vSAN is amber: one subsystem, one
+# colour, wherever it is mentioned. VMFS takes the datastore blue for the same reason — a
+# VMFS partition *is* a datastore — while VMFS-L, which is ESXi's own system partition and
+# not a datastore at all, is deliberately not that blue.
+#
+# Beside SERVICE_COLOURS rather than in the view that draws it: the two tables answer the
+# same question about two different columns, and a colour decided in a render function is
+# a colour the next render function will decide differently.
+CLAIM_COLOURS = {
+    "vsan": AMBER,
+    "vsancache": AMBER,
+    "vmfs": BLUE,
+    "vmfs5": BLUE,
+    "vmfs6": BLUE,
+    "vmfs7": BLUE,
+    # ESXi's own partitions: present, uninteresting until you are counting free disks.
+    "vmfsl": MUTED,
+    "vffs": TEAL,
+    "vfat": MUTED,
+    # Nothing on it. Muted, because an empty disk is not news until you are looking for
+    # one — and then it is the only thing on the screen you are reading.
+    "none": MUTED,
+}
+
+
+def claim_colour(name: str) -> str:
+    """The colour for a storage-device tag. Unknown claims get a stable hue, as services do."""
+    key = name.strip().lower().replace("-", "").replace(" ", "")
+    if key in CLAIM_COLOURS:
+        return CLAIM_COLOURS[key]
+    return _ROTATION[sum(ord(c) for c in key) % len(_ROTATION)]
+
+
 def service_colour(name: str) -> str:
     key = name.strip().lower().replace("_", "")
     if key in SERVICE_COLOURS:
