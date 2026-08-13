@@ -3653,6 +3653,32 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=238, area="Storage", title="Twenty-six identical drives and no way to tell which were in use",
+   symptom="Asked for a tag on a host\'s storage devices saying which hold a vSAN or VMFS "
+           "partition — then, on seeing it, for the chip styling the VMkernel tags use "
+           "rather than literal brackets, and for the unclaimed devices to be marked too.",
+   cause="Neither answer is on the device. A LUN does not record what claimed it: the "
+         "filesystem list names the device each volume extends onto, and the vSAN config "
+         "names the cache and capacity disks of every disk group. So a section listing "
+         "twenty-six identical NVMe rows differed only in a hex string, and the first "
+         "question anybody asks of it — which of these are in use, and by what — was not "
+         "answered at all.",
+   fix="A tag column between the locality and the identifier: <em>vsan</em>, "
+       "<em>vsan cache</em>, <em>vmfs6</em>, or <em>none</em>. Both sources are "
+       "already on the host config this page fetches, so it costs no round trip.",
+   why="<em>vsan cache</em> is named apart from <em>vsan</em> because in a disk group "
+       "they are two different jobs and losing the cache loses the group. And a VMFS-L "
+       "volume — ESXi\'s own system partition, named <code>OSDATA-…</code> — is a "
+       "<code>VmfsVolume</code> that reports its type as <code>OTHER</code>: calling it "
+       "<em>vmfs6</em> beside a real datastore would send somebody looking for a "
+       "datastore that is not there, so it reads <em>vmfs-l</em>.<br><br>"
+       "Marking the empty ones matters more than it sounds. On a host of identical drives "
+       "the question being asked is usually <em>which are free</em>, and a blank column "
+       "is not an answer to it. It reads <em>none</em> rather than <em>no partitions</em>: "
+       "in a column of <em>vsan</em> and <em>vmfs6</em> it can only mean one thing, and a "
+       "column sized to a sentence pushes every identifier to the right.",
+   tag="reported"),
+
  dict(n=237, area="Keys", title="The global shortcuts were global only where nothing else wanted them",
    symptom="<em>Ctrl+E and Ctrl+T should be global and work everywhere.</em>",
    cause="They are bound on the app, which sounds global and is not: an app binding is "
@@ -4497,7 +4523,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 726, "no network, no config, no vCenter", "the default run"),
+ ("unit", 729, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

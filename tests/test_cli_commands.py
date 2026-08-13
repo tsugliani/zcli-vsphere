@@ -1357,3 +1357,80 @@ def test_a_vm_with_no_addresses_says_why_rather_than_showing_a_blank():
         assert colour == theme.ORANGE, "a VM that should have an address and has none"
     finally:
         detail.ops.nics = original
+
+
+def test_a_storage_device_says_what_has_claimed_it():
+    """Asked for: a tag on a device that holds a vSAN or VMFS partition.
+
+    Neither answer is on the device — a LUN does not record what claimed it. The
+    filesystem list names the device each volume extends onto, and the vSAN config names
+    the cache and capacity disks of every disk group; both are on the host config the page
+    already fetched, so this costs no round trip.
+    """
+    from types import SimpleNamespace as N
+
+    from pyVmomi import vim
+
+    from zcli_vsphere.hostinfo import _device_claims
+
+    def volume(cls, kind, version, disks):
+        # Real vim objects: the extent list is typed, so a namespace is rejected — and
+        # the class is what tells VMFS from VMFS-L apart from `type`.
+        made = cls()
+        made.type = kind
+        if version:
+            made.majorVersion = version
+        made.extent = [vim.host.ScsiDisk.Partition(diskName=d, partition=1)
+                       for d in disks]
+        return made
+
+    config = N(
+        fileSystemVolume=N(mountInfo=[
+            N(volume=volume(vim.host.VmfsVolume, "VMFS", 6, ["naa.datastore"])),
+            # ESXi's own system partition: a VmfsVolume that reports OTHER.
+            N(volume=volume(vim.host.VmfsVolume, "OTHER", 6, ["naa.boot"])),
+            # NFS extends onto no device at all.
+            N(volume=N(type="NFS", extent=[])),
+        ]),
+        vsanHostConfig=N(storageInfo=N(diskMapping=[
+            N(ssd=N(canonicalName="naa.cache"),
+              nonSsd=[N(canonicalName="naa.cap1"), N(canonicalName="naa.cap2")]),
+        ])),
+    )
+
+    claims = _device_claims(config)
+
+    assert claims["naa.datastore"] == ["vmfs6"]
+    # Not `vmfs6`: calling the system partition a datastore would send somebody looking
+    # for a datastore that is not there.
+    assert claims["naa.boot"] == ["vmfs-l"]
+    assert claims["naa.cache"] == ["vsan cache"]
+    assert claims["naa.cap1"] == claims["naa.cap2"] == ["vsan"]
+    # A device nothing claimed has no entry, and an empty tag list is what the row draws.
+    assert "naa.spare" not in claims
+
+
+def test_a_device_claimed_twice_is_tagged_once_per_claim():
+    """A boot device carries the system partition and often a datastore as well, and the
+    same volume can extend onto one device through two mounts."""
+    from types import SimpleNamespace as N
+
+    from pyVmomi import vim
+
+    from zcli_vsphere.hostinfo import _device_claims
+
+    def volume(kind, version):
+        made = vim.host.VmfsVolume()
+        made.type = kind
+        made.majorVersion = version
+        made.extent = [vim.host.ScsiDisk.Partition(diskName="naa.boot", partition=1)]
+        return made
+
+    claims = _device_claims(N(
+        fileSystemVolume=N(mountInfo=[N(volume=volume("VMFS", 6)),
+                                      N(volume=volume("OTHER", 6)),
+                                      N(volume=volume("VMFS", 6))]),
+        vsanHostConfig=None,
+    ))
+
+    assert claims["naa.boot"] == ["vmfs6", "vmfs-l"], claims

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from pyVmomi import vim
+
 from . import telemetry
 
 GB = 1024**3
@@ -84,6 +86,11 @@ class Lun:
     # The drive's own firmware, which the API calls `revision`. It is what a vendor asks
     # for first when a disk starts logging errors.
     firmware: str = ""
+    # What is *on* the device: `vsan`, `vsan cache`, `vmfs6`. Twenty-six rows of identical
+    # NVMe drives say nothing about which are claimed and by what, and that is the first
+    # thing anybody wants from a storage section — a disk with no tag is a disk with
+    # nothing on it, which is equally worth seeing.
+    tags: tuple[str, ...] = ()
 
 
 @dataclass
@@ -109,6 +116,54 @@ class HostDetail:
     switches: list[Switch] = field(default_factory=list)
     hbas: list[Hba] = field(default_factory=list)
     luns: list[Lun] = field(default_factory=list)
+
+
+def _device_claims(config) -> dict[str, list[str]]:
+    """Device canonical name -> what is on it: `vsan`, `vsan cache`, `vmfs6`.
+
+    Both answers are already on the host config this page fetched, so this costs nothing:
+    the filesystem list names the device each volume extends onto, and the vSAN config
+    names the cache and capacity disks of every disk group. Neither is on the device
+    itself — a LUN does not say what claimed it, which is why an operator otherwise reads
+    twenty-six identical NVMe rows and cannot tell which are in use.
+    """
+    claims: dict[str, list[str]] = {}
+
+    def add(device: str, tag: str) -> None:
+        if not device:
+            return
+        seen = claims.setdefault(device, [])
+        if tag not in seen:
+            seen.append(tag)
+
+    volumes = getattr(getattr(config, "fileSystemVolume", None), "mountInfo", None) or []
+    for mount in volumes:
+        volume = getattr(mount, "volume", None)
+        extents = getattr(volume, "extent", None) or []
+        if not extents:
+            # NFS and the boot bank's vfat volumes extend onto no device — nothing to tag.
+            continue
+        # `type` is the honest field here and the class name is not: a VMFS-L volume —
+        # ESXi's own system partition, named OSDATA-… — is a `VmfsVolume` reporting
+        # `OTHER`, and calling it `vmfs6` beside a real datastore would put an operator
+        # off looking for the datastore that is not there.
+        kind = (getattr(volume, "type", "") or "").upper()
+        version = getattr(volume, "majorVersion", None)
+        if isinstance(volume, vim.host.VmfsVolume):
+            tag = f"vmfs{version}" if kind == "VMFS" else "vmfs-l"
+        else:
+            tag = (kind or type(volume).__name__.replace("Volume", "")).lower()
+        for extent in extents:
+            add(getattr(extent, "diskName", ""), tag)
+
+    vsan = getattr(getattr(config, "vsanHostConfig", None), "storageInfo", None)
+    for group in (getattr(vsan, "diskMapping", None) or []):
+        # The cache disk is named apart from the capacity ones: in a disk group they are
+        # the two different jobs, and losing the cache loses the group.
+        add(getattr(getattr(group, "ssd", None), "canonicalName", ""), "vsan cache")
+        for disk in (getattr(group, "nonSsd", None) or []):
+            add(getattr(disk, "canonicalName", ""), "vsan")
+    return claims
 
 
 def _short_key(value: str) -> str:
@@ -259,6 +314,8 @@ def gather(session, host) -> HostDetail:
             )
         )
 
+    claims = _device_claims(config)
+
     storage = config.storageDevice
     if storage is not None:
         # Which adapter each device hangs off, from the topology vCenter already returned
@@ -298,6 +355,7 @@ def gather(session, host) -> HostDetail:
                     model=(getattr(lun, "model", "") or "").strip(),
                     local=getattr(lun, "localDisk", None),
                     adapter=adapter_of.get(lun.key, ""),
+                    tags=tuple(claims.get(lun.canonicalName or lun.deviceName or "", ())),
                     firmware=(getattr(lun, "revision", "") or "").strip(),
                 )
             )

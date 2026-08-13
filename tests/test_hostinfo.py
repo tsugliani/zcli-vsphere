@@ -295,17 +295,24 @@ def test_a_storage_device_says_what_it_is_and_what_it_is_on():
     """
     from zcli_vsphere.tui.detail import _lun_line, _widths
 
-    luns = [_lun(), _lun(name="t10.ATA_x", vendor="ATA", model="Micron_5400_MTFD",
-                         gb=894.0, adapter="vmhba1", firmware="D1MU020")]
+    luns = [_lun(tags=("vsan",)),
+            _lun(name="t10.ATA_x", vendor="ATA", model="Micron_5400_MTFD",
+                 gb=894.0, adapter="vmhba1", firmware="D1MU020")]
     widths = _widths(luns, lambda x: f"{x.gb:.0f}", gap=0) + _widths(
-        luns, lambda x: f"{x.vendor} {x.model}", lambda x: f"fw {x.firmware}")
+        luns, lambda x: f"{x.vendor} {x.model}", lambda x: f"fw {x.firmware}",
+        lambda x: " ".join(f"[{t}]" for t in x.tags))
 
-    line = _lun_line(luns[0], widths).plain
+    drawn = _lun_line(luns[0], widths)
+    line = drawn.plain
     for wanted in ("1788 GB", "SSD", "SAMSUNG MZQL21T9HCJR-00A07", "fw GDC5902Q",
                    "vmhba11", "local", "eui.3634"):
         assert wanted in line, f"{wanted!r} missing from {line!r}"
     # The display name is gone — it said nothing the rest of the line does not.
     assert "Local NVMe Disk" not in line
+    # What has claimed the device, before the identifier: on a host of identical drives
+    # it is the only thing that separates one row from the next. A chip, like the
+    # VMkernel tags — a background on the text rather than brackets around it.
+    assert "vsan" in line and "[vsan]" not in line, line
     # And the identifier is last, in full, because it is what goes into esxcli.
     assert line.rstrip().endswith("eui.3634")
 
@@ -366,3 +373,32 @@ def test_a_nic_reports_its_driver_and_firmware_versions():
     # or, worse, the previous row's.
     bare = _pnic_line(nics[1], widths).plain
     assert "4.23.6.5" not in bare and "16.34" not in bare and "fw " not in bare
+
+
+def test_an_unclaimed_device_says_so_rather_than_leaving_a_gap():
+    """Asked for after the tags landed: mark the devices with no partition too.
+
+    On a host of twenty-six identical drives, which ones are free is the question being
+    asked — and a blank column is not an answer to it. The chip is the same shape as the
+    others so the column reads as one thing, in the muted grey because an empty disk is
+    not news until you are looking for one.
+    """
+    from zcli_vsphere.tui.detail import _lun_line, _widths
+
+    luns = [_lun(tags=("vsan",)), _lun(name="naa.spare", tags=())]
+    widths = _widths(luns, lambda x: f"{x.gb:.0f}", gap=0) + _widths(
+        luns, lambda x: f"{x.vendor} {x.model}", lambda x: f"fw {x.firmware}",
+        lambda x: "".join(f" {t}  " for t in (x.tags or ("none",))))
+
+    claimed = _lun_line(luns[0], widths)
+    free = _lun_line(luns[1], widths)
+
+    assert " none " in free.plain, free.plain
+    assert "none" not in claimed.plain
+    # Both rows put the identifier in the same column: the chips are measured across the
+    # section, so a host with a disk group and one without are the same shape.
+    assert free.plain.index("naa.spare") == claimed.plain.index("eui.3634")
+    # And it is a chip — the background style the VMkernel tags use — not plain text.
+    styles = {str(span.style) for span in free.spans
+              if "none" in free.plain[span.start:span.end]}
+    assert any("on " in style for style in styles), styles

@@ -11,6 +11,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Added
 
+- **A host's storage devices say what has claimed them** — `vsan`, `vsan cache`, `vmfs6`,
+  or `none` — as chips, in the column before the device identifier. Both answers
+  come from the host config the page already fetches.
+
 - **Available updates, on `x` then `u`.** For a vCenter or a host: every release newer
   than the one it runs, newest first, with the running build as the last row for scale —
   and every field the feed carried for the one under the cursor — so a field virten adds shows up without a release of this tool. `Enter`

@@ -337,6 +337,12 @@ def _hba_line(hba, widths: list[int]) -> Text:
     return out
 
 
+# vSAN in the accent this app uses for "in use by the thing you came here about", VMFS in
+# the ordinary ink, and an unclaimed disk in the muted grey it deserves.
+_CLAIM_COLOURS = {"vsan": theme.AMBER, "vmfs6": theme.CYAN, "vmfs5": theme.CYAN,
+                  "vmfs-l": theme.MUTED, "none": theme.MUTED}
+
+
 def _lun_line(lun, widths: list[int]) -> Text:
     """Size, media, what the drive is, and which adapter it hangs off.
 
@@ -347,7 +353,7 @@ def _lun_line(lun, widths: list[int]) -> Text:
     to right — and where the one question a storage section exists to answer, which
     controller a disk is on, was not answered at all.
     """
-    size_w, model_w, firmware_w = widths
+    size_w, model_w, firmware_w, tag_w = widths
     out = Text()
     out.append(f"{lun.gb:>{size_w}.0f} GB  ", style=theme.INK)
     kind = "SSD" if lun.ssd else "HDD" if lun.ssd is False else theme.DASH
@@ -360,6 +366,16 @@ def _lun_line(lun, widths: list[int]) -> Text:
     out.append(f"{lun.adapter or theme.DASH:<9}", style=theme.MAC)
     out.append(f"{'local' if lun.local else 'shared' if lun.local is False else '':<8}",
                style=theme.MUTED)
+    # What has claimed the device, as chips — the same lit tag the VMkernel ports and the
+    # storage policies use, because they are read the same way: at a glance, as a set.
+    # An unclaimed device is chipped too: on a host of identical drives, which ones are
+    # free is the question, and a blank space is not an answer. `none` rather than a
+    # sentence — it sits in a column of `vsan` and `vmfs6`, where it can only mean one
+    # thing, and a column sized to a sentence pushes every identifier to the right.
+    marks = chips([(tag, _CLAIM_COLOURS.get(tag.split()[0], theme.CYAN))
+                   for tag in (lun.tags or ("none",))])
+    out.append_text(marks)
+    out.append(" " * max(0, tag_w - marks.cell_len))
     # The identifier last and in full. It is the longest thing on the line by three times
     # and the least read — a section that leads with seventy-four characters of hex is a
     # section nobody reads to the end of — but it is also the string that goes into
@@ -2246,7 +2262,13 @@ class DetailScreen(DeployRunner, Screen):
         lun_w = _widths(detail.luns, lambda lun: f"{lun.gb:.0f}", gap=0) + _widths(
             detail.luns,
             lambda lun: " ".join(p for p in (lun.vendor, lun.model) if p) or lun.display,
-            lambda lun: ("fw " + lun.firmware) if lun.firmware else "")
+            lambda lun: ("fw " + lun.firmware) if lun.firmware else "",
+            # The tag column, measured across the section so the identifiers after it stay
+            # in one column — a host with a vSAN disk group and one without must not read
+            # as two differently-shaped tables.
+            # Measured as the chips render — two spaces of padding each, one between —
+            # so the identifiers after them stay in one column.
+            lambda lun: "".join(f" {tag}  " for tag in (lun.tags or ("none",))))
 
         blocks.append(
             (

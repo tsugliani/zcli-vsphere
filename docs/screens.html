@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 236 problems the build actually hit — including one where my own safety guard
+      records the 237 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 726 unit &middot; 10 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 729 unit &middot; 10 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (236)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (237)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3725,6 +3725,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-238">
+        <header>
+          <span class="num">238</span>
+          <div>
+            <h3>Twenty-six identical drives and no way to tell which were in use</h3>
+            <p class="area">Storage &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked for a tag on a host's storage devices saying which hold a vSAN or VMFS partition — then, on seeing it, for the chip styling the VMkernel tags use rather than literal brackets, and for the unclaimed devices to be marked too.</dd>
+          <dt>Cause</dt><dd>Neither answer is on the device. A LUN does not record what claimed it: the filesystem list names the device each volume extends onto, and the vSAN config names the cache and capacity disks of every disk group. So a section listing twenty-six identical NVMe rows differed only in a hex string, and the first question anybody asks of it — which of these are in use, and by what — was not answered at all.</dd>
+          <dt>Fix</dt><dd>A tag column between the locality and the identifier: <em>vsan</em>, <em>vsan cache</em>, <em>vmfs6</em>, or <em>none</em>. Both sources are already on the host config this page fetches, so it costs no round trip.</dd>
+          <dt>Why this way</dt><dd class="why"><em>vsan cache</em> is named apart from <em>vsan</em> because in a disk group they are two different jobs and losing the cache loses the group. And a VMFS-L volume — ESXi's own system partition, named <code>OSDATA-…</code> — is a <code>VmfsVolume</code> that reports its type as <code>OTHER</code>: calling it <em>vmfs6</em> beside a real datastore would send somebody looking for a datastore that is not there, so it reads <em>vmfs-l</em>.<br><br>Marking the empty ones matters more than it sounds. On a host of identical drives the question being asked is usually <em>which are free</em>, and a blank column is not an answer to it. It reads <em>none</em> rather than <em>no partitions</em>: in a column of <em>vsan</em> and <em>vmfs6</em> it can only mean one thing, and a column sized to a sentence pushes every identifier to the right.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-237">
         <header>
           <span class="num">237</span>
@@ -4055,7 +4071,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">726</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">729</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">10</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>
