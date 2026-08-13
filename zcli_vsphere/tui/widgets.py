@@ -281,8 +281,12 @@ class Choice(Static, can_focus=True):
         out.append(f"{theme.elide(shown, width):<{width}}",
                    style=theme.AMBER if focused else theme.INK)
         # How many there are to choose from, and — when this field has focus — how.
-        if len(self.options) > 1:
-            out.append(f"  {len(self.options)} to choose from", style=theme.MUTED)
+        # The blank is not one of them: a field offering two datastores and an "leave it
+        # alone" said "3 to choose from", which is a number an operator checks against
+        # the vCenter and does not find.
+        offered = sum(1 for option in self.options if option)
+        if offered > 1:
+            out.append(f"  {offered} to choose from", style=theme.MUTED)
         if focused:
             out.append("   ⏎", style=theme.AMBER)
         return out

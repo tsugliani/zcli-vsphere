@@ -13,6 +13,8 @@ hides the property sheet behind three "next" presses is a wizard you cannot revi
 
 from __future__ import annotations
 
+import contextlib
+
 from rich.text import Text
 from textual import work
 from textual.app import ComposeResult
@@ -104,6 +106,13 @@ def folder_labels(paths: list[str]) -> list[str]:
         else:
             out.append(leaf)
     return out
+
+
+def _moref(value) -> str:
+    """A reference as its moref, whether it arrived as one or as an object."""
+    if value is None:
+        return ""
+    return getattr(value, "_moId", None) or str(value).rsplit(":", 1)[-1].strip("'")
 
 
 def fill_reachable(session, field, compute: dict | None, tag: str, *,
@@ -487,8 +496,52 @@ class DeployForm(ModalScreen[dict | None]):
             )
 
     def on_mount(self) -> None:
-        self._compute_chosen(None)
+        # Start where the template already is. Every one of these answers is legitimate
+        # as a blank — "wherever the source is" is what the clone does with no override —
+        # but a form that shows a dash for all three makes the operator answer questions
+        # vCenter would have answered identically, and gives them nothing to compare a
+        # deliberate change against.
+        host, datastore = self._source_placement()
+        compute = self.query_one("#deploy-compute", ComputeChoice)
+        if host is not None:
+            compute.row = host
+            compute.options = [host.get("name", "")]
+            compute.index = 0
+            compute.refresh()
+        self._compute_chosen(host)
+        if datastore:
+            field = self.query_one("#deploy-datastore", Choice)
+            if datastore in field.options:
+                field.index = field.options.index(datastore)
+                field.refresh()
         self.query_one("#deploy-name", Input).focus()
+
+    def _source_placement(self) -> tuple[dict | None, str]:
+        """Where the template itself lives: the host running it, and its datastore.
+
+        The host rather than the cluster: a template is registered on one, and `placement`
+        narrows the datastores and portgroups to what that host can actually reach — which
+        is the same narrowing a clone is subject to. Read from the row where it is there
+        and from the object otherwise, and never fatal: a form that refuses to open
+        because a default could not be worked out is worse than one that opens blank.
+        """
+        host_ref = _moref(self.row.get("runtime.host"))
+        if not host_ref and self.source is not None:
+            with contextlib.suppress(Exception):
+                host_ref = _moref(getattr(getattr(self.source, "runtime", None), "host", None))
+        host = None
+        if host_ref:
+            host = next((r for r in inventory.rows_for(self.session, "h")
+                         if r["moref"] == host_ref), None)
+
+        datastore = ""
+        with contextlib.suppress(Exception):
+            stores = list(getattr(self.source, "datastore", None) or [])
+            if stores:
+                by_ref = {r["moref"]: r.get("name", "")
+                          for r in inventory.rows_for(self.session, "ds")}
+                datastore = by_ref.get(stores[0]._moId, "")
+        return host, datastore
 
     def _compute_chosen(self, row: dict | None) -> None:
         """Datastores and portgroups follow the compute target, because reachability does.

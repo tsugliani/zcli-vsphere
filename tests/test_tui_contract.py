@@ -7951,3 +7951,70 @@ def test_a_rebuild_leaves_the_cursor_where_it_was():
 
     assert was and was != top, "the cursor never left the first row, so this proves nothing"
     assert now == was, f"the cursor moved from {was} to {now}"
+
+
+def test_the_deploy_form_starts_from_the_templates_own_placement():
+    """Asked for: the defaults should be the template's current settings.
+
+    Every one of these is legitimate as a blank — "wherever the source is" is what a clone
+    with no override does — but a form showing a dash for all of them makes the operator
+    answer questions vCenter would have answered identically, and gives them nothing to
+    compare a deliberate change against.
+    """
+    import asyncio
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.deploy import DeployForm
+
+    session = DemoSession()
+    template = dict(next(r for r in inventory.rows_for(session, "tpl")))
+    host = inventory.rows_for(session, "h")[0]
+    store = inventory.rows_for(session, "ds")[0]
+    template["runtime.host"] = N(_moId=host["moref"])
+    # The template's own datastore, as the object reports it. Enough of a managed object
+    # for the form to read: it asks for the devices and the vApp properties too, and a
+    # stub missing either takes the whole pane down rather than one field.
+    template["obj"] = N(datastore=[N(_moId=store["moref"])], runtime=N(host=None),
+                        config=N(hardware=N(device=[]), vAppConfig=None))
+
+    async def opened():
+        app = ZcliApp(session)
+        async with app.run_test(size=(120, 44)) as pilot:
+            for _ in range(14):
+                await pilot.pause()
+            screen = DeployForm(session, template)
+            app.push_screen(screen)
+            for _ in range(24):
+                await pilot.pause()
+            return {
+                "compute": screen.query_one("#deploy-compute").row,
+                "datastore": screen.query_one("#deploy-datastore").value,
+                "folder": screen.query_one("#deploy-folder").value,
+                "networks": {src: field.value for src, field in screen.nets.items()},
+            }
+
+    shown = asyncio.run(opened())
+
+    assert shown["compute"] and shown["compute"]["moref"] == host["moref"], shown["compute"]
+    assert shown["datastore"] == store["name"], shown["datastore"]
+    # The folder it already sits in, not the first one in the list.
+    assert shown["folder"] == template["path"].rsplit("/", 1)[0], shown["folder"]
+    # And each NIC starts on the network the template's own NIC is on.
+    for source, chosen in shown["networks"].items():
+        assert chosen == source, shown["networks"]
+
+
+def test_the_choice_count_does_not_include_the_blank():
+    """Reported: "2 to choose from" on a vCenter with one datastore — it was counting the
+    "leave it alone" entry. A number an operator checks against the vCenter and does not
+    find is worse than no number."""
+    from zcli_vsphere.tui.widgets import Choice
+
+    assert "to choose from" not in Choice("ds", ["", "NFS-01"]).render().plain
+    assert "2 to choose from" in Choice("ds", ["", "one", "two"]).render().plain
+    assert "3 to choose from" in Choice("ds", ["one", "two", "three"]).render().plain
+    # One real option still says nothing: there is no choice to make.
+    assert "to choose from" not in Choice("ds", ["only"]).render().plain

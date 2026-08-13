@@ -3653,6 +3653,26 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=235, area="Deploy", title="The deploy form counted an answer that is not one",
+   symptom="<em>The information text for placement is wrong — it says 2 to choose from "
+           "for datastores and counts &quot;unspecified&quot;. Same for network and "
+           "folder. Also, can the defaults be the template\'s own settings?</em>",
+   cause="The count was <code>len(options)</code>, and the first option in an optional "
+         "field is the blank that means <em>leave it where the source is</em>. So a "
+         "vCenter with one datastore offered <em>2 to choose from</em> — a number an "
+         "operator checks against their estate and does not find. And the form opened "
+         "with a dash in compute and datastore, which are the two answers the source "
+         "already has.",
+   fix="The blank is not counted. The form opens on the template\'s own host and its own "
+       "datastore, its own folder and, per NIC, its own network.",
+   why="The host rather than the cluster, because a template is registered on one and the "
+       "placement rules narrow the datastores and portgroups to what that host can "
+       "actually reach — the same narrowing the clone itself is subject to. All of these "
+       "remain legitimate as blanks; the point is that a form showing a dash for every "
+       "one makes an operator answer questions vCenter would have answered identically, "
+       "and gives them nothing to compare a deliberate change against.",
+   tag="reported"),
+
  dict(n=233, area="Explorer", title="The tree collapsed itself every time the vCenter changed",
    symptom="<em>When cloning a VM I don\'t see it in the tree view — I thought we fixed "
            "the explorer to refresh automatically with WaitForUpdatesEx.</em>",
@@ -4419,7 +4439,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 719, "no network, no config, no vCenter", "the default run"),
+ ("unit", 721, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

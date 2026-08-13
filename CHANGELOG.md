@@ -58,6 +58,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **The deploy form opens on the template's own placement** — its host, its datastore, its
+  folder and its networks — rather than a dash in every field. And "N to choose from" no
+  longer counts the blank *leave it alone* entry, which made a vCenter with one datastore
+  claim two.
+
 - **The explorer no longer collapses itself when the inventory changes.** The push-based
   refresh was working — a new VM did arrive within a second — but every rebuild reset the
   branches to their defaults and the cursor to the first row, so the object that caused
@@ -293,6 +298,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   into the next column with no space at all.
 
 ### Fixed
+
+- **The deploy form opens on the template's own placement** — its host, its datastore, its
+  folder and its networks — rather than a dash in every field. And "N to choose from" no
+  longer counts the blank *leave it alone* entry, which made a vCenter with one datastore
+  claim two.
 
 - **The explorer no longer collapses itself when the inventory changes.** The push-based
   refresh was working — a new VM did arrive within a second — but every rebuild reset the
