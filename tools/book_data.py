@@ -3653,6 +3653,56 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=242, area="Storage", title="A disk tagged free that had a datastore on it",
+   symptom="<em>On host 172.20.244.51, vmhba1 shows a disk with \"None\" which is "
+           "incorrect — I see two disks there, both with a VMFS partition.</em>",
+   cause="The tags come from the host\'s mounted-volume list, and that disk\'s volume is "
+         "not mounted. Nor is it a datastore in this vCenter — no datastore object has it "
+         "as an extent — so vCenter genuinely does not know it is there. Confirmed "
+         "against the host\'s own partition table, which is the only thing that does: "
+         "partition&nbsp;1, type <code>vmfs</code>. The other disk of the pair carries "
+         "five partitions and reported correctly, which is what made the wrong one look "
+         "like an ordinary spare.",
+   fix="Devices that came back with no claim get one extra question — the host\'s "
+       "partition table — and are tagged <em>vmfs</em>&nbsp;<em>unmounted</em>, "
+       "<em>partitioned</em>, or left as <em>none</em> only when the table is empty.",
+   why="This is the one storage tag that is a warning rather than a label, so it is the "
+       "one in orange: <em>none</em> is what somebody reads immediately before "
+       "reformatting a disk, and this one was a detached datastore. It does not say "
+       "<em>vmfs6</em> — the partition table carries no version, and claiming one would "
+       "put it beside the mounted datastores as though it were one of them.<br><br>"
+       "Asked narrowly, because it is not cheap: 1.45&nbsp;s for all twenty-six devices "
+       "on that host against 0.17&nbsp;s for the single device that had no answer, and no "
+       "call at all on a host where everything is accounted for — which has its own test, "
+       "since a fallback that quietly runs every time is a latency regression on every "
+       "host page in the estate. ESXi\'s own slice types are not counted as partitions "
+       "worth naming; a disk carrying only those reads <em>partitioned</em>, which is "
+       "still not <em>free</em>.",
+   tag="reported"),
+
+ dict(n=241, area="Storage", title="Twenty-six devices in the order the array happened to name them",
+   symptom="<em>Sort STORAGE DEVICES by vmhba, like STORAGE ADAPTERS.</em>",
+   cause="vCenter returns the adapters numerically and the devices in whatever order the "
+         "LUN list came back in — on the reported host: vmhba11, vmhba2, vmhba13, "
+         "vmhba15, vmhba23. Two sections about the same twenty-six pieces of hardware, "
+         "one of them findable. Nothing sorted either: the adapters only looked sorted "
+         "because the server had sorted them.",
+   fix="Both lists ordered by adapter in <code>gather</code>, with a natural key — "
+       "<em>vmhba2</em> before <em>vmhba11</em> — and the device identifier breaking "
+       "ties, since a section that reshuffles its own rows between two reads is worse "
+       "than one that never sorted.",
+   why="On the data rather than in the renderer, and the adapters sorted with the same "
+       "key rather than trusting the order they arrived in: the point of the request is "
+       "that the two sections <em>agree</em>, which is not something to leave to a "
+       "server's whim. A device whose adapter is unknown sorts last — an empty string "
+       "leads every alphabetical sort, which would have put the one row with no answer "
+       "above the twenty-six that have one.<br><br>"
+       "Tested live rather than against the fixture: the demo carries no host config, so "
+       "the section this is about does not exist there. The test drives the real page and "
+       "reads the order off the drawn lines, and it fails on that vCenter with the sort "
+       "removed — the host really is unordered at source.",
+   tag="reported"),
+
  dict(n=240, area="Storage", title="The same colour in two different shapes reads as two colours",
    symptom="<em>The device partition tags are not the same colour as the VMkernel vSAN "
            "tag — that one is black text on yellow, the partition tags are dark grey.</em>",
@@ -4570,8 +4620,8 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 732, "no network, no config, no vCenter", "the default run"),
- ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
+ ("unit", 735, "no network, no config, no vCenter", "the default run"),
+ ("live read-only", 11, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
 

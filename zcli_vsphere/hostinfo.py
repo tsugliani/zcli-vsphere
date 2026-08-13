@@ -12,11 +12,12 @@ reports an empty ``portgroup`` with the real value hidden in a port binding.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from pyVmomi import vim
 
 from . import telemetry
+from .log import mod
 
 GB = 1024**3
 
@@ -169,6 +170,80 @@ def _device_claims(config) -> dict[str, list[str]]:
 def _short_key(value: str) -> str:
     """``key-vim.host.PhysicalNic-vmnic0`` -> ``vmnic0``."""
     return value.rsplit("-", 1)[-1] if value else ""
+
+
+# Partition types that ESXi reports for its own system slices, and that mean nothing to
+# anybody reading a storage list. `0xfa`/`0xf9` are the vSAN capacity and cache partitions
+# — a device carrying those is normally tagged from the vSAN config already, and if it is
+# not, the disk group was removed and the leftovers are not worth a name of their own.
+log = mod("hostinfo")
+
+_SYSTEM_PARTITIONS = {"0xee", "0xfa", "0xf9", "0xfc", "vmkdiagnostic", "fat16"}
+
+
+def _unmounted_claims(host, unclaimed: dict[str, str]) -> dict[str, list[str]]:
+    """What is on a device that no *mounted* volume accounts for.
+
+    Reported against a real host: a disk showing `none` that has a VMFS partition on it.
+    The mounted-volume list cannot see it — the volume is not mounted here, and no
+    datastore in this vCenter has it as an extent either, so vCenter genuinely does not
+    know. The only thing that does is the host's own partition table.
+
+    That is a separate call and it is not cheap: 1.45 s for a 26-device host. It is asked
+    only about the devices that came back with no claim at all — one call, and on a host
+    where everything is accounted for, no call. On the reported host that is one device
+    out of twenty-six and 0.17 s, paid only where the alternative is a wrong answer.
+
+    `unclaimed` maps device path -> canonical name; the result is keyed by canonical name
+    like `_device_claims`, so the two merge.
+    """
+    if not unclaimed:
+        return {}
+    try:
+        with telemetry.span("hostinfo.host.partitions"):
+            system = host.configManager.storageSystem
+            layouts = system.RetrieveDiskPartitionInfo(devicePath=list(unclaimed)) or []
+    except Exception as exc:  # noqa: BLE001 - a missing answer is not worth a blank page
+        log.debug("partition info unavailable: %s", exc)
+        return {}
+
+    found: dict[str, list[str]] = {}
+    for layout in layouts:
+        name = unclaimed.get(getattr(layout, "deviceName", ""), "")
+        types = [(getattr(part, "type", "") or "").lower()
+                 for part in (getattr(getattr(layout, "spec", None), "partition", None) or [])]
+        real = [kind for kind in types if kind not in _SYSTEM_PARTITIONS]
+        if not name or not types:
+            continue
+        # Named for what is true: there is a VMFS partition here and nothing has mounted
+        # it. "vmfs6" would claim a version the partition table does not carry, and
+        # `none` — which is what it said — claims the disk is free, which is how somebody
+        # ends up formatting a datastore that was only detached.
+        if "vmfs" in real:
+            found[name] = ["vmfs", "unmounted"]
+        elif real:
+            found[name] = [real[0]]
+        else:
+            found[name] = ["partitioned"]
+    return found
+
+
+def adapter_key(name: str) -> tuple[int, str, int]:
+    """Sort key for an adapter name: ``vmhba2`` before ``vmhba11``.
+
+    Alphabetically it is the other way around, and a storage section that lists twenty-six
+    adapters as 0, 1, 10, 11, 12, 2, 20 is a section nobody can find a row in. vCenter
+    happens to return the adapters themselves in numeric order; it returns the *devices*
+    in whatever order the LUN list came back in, which is neither. Both sections use this
+    now, so the two cannot disagree about what order a host's storage is in.
+
+    Devices whose adapter is unknown sort last rather than first — an empty string leads
+    every alphabetical sort, which would put the one row with no answer above twenty-six
+    rows that have one.
+    """
+    stem = name.rstrip("0123456789")
+    digits = name[len(stem):]
+    return (1, "", 0) if not name else (0, stem, int(digits) if digits else -1)
 
 
 def _trunk(vlan: str) -> str:
@@ -359,6 +434,23 @@ def gather(session, host) -> HostDetail:
                     firmware=(getattr(lun, "revision", "") or "").strip(),
                 )
             )
+
+        # Devices nothing mounted accounts for get the one extra question asked about
+        # them, and only them.
+        blank = {lun.name: lun.name for lun in detail.luns if not lun.tags}
+        if blank:
+            paths = {f"/vmfs/devices/disks/{name}": name for name in blank}
+            extra = _unmounted_claims(host, paths)
+            detail.luns = [
+                replace(lun, tags=tuple(extra[lun.name])) if lun.name in extra else lun
+                for lun in detail.luns
+            ]
+
+    # Both storage sections in adapter order. Sorted on the data rather than in a
+    # renderer: two lists that are meant to line up should not be able to disagree
+    # because one of the two places drawing them forgot.
+    detail.hbas.sort(key=lambda h: adapter_key(h.device))
+    detail.luns.sort(key=lambda d: (adapter_key(d.adapter), d.name))
 
     return detail
 

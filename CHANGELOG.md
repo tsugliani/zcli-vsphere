@@ -11,6 +11,16 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Changed
 
+- **A storage device with an unmounted VMFS partition no longer reads as free.** It said
+  `none`, which is what somebody reads before reformatting a disk; a detached datastore is
+  invisible to the mounted-volume list and to vCenter alike, so the host's partition table
+  is consulted — only for devices nothing else accounted for — and the device is tagged
+  `vmfs` `unmounted` in orange.
+
+- **A host's storage devices are listed in adapter order**, like the adapters above them —
+  `vmhba2` before `vmhba11`, ties broken by the device identifier. vCenter returns them in
+  the order the LUN list came back in, which on a 26-drive host is no order at all.
+
 - **Firmware and driver versions are lit rather than muted.** A NIC's driver version and
   firmware, and a storage device's firmware, were printed in the same grey as the word
   `fw` beside them; the label stays quiet and the value now carries its own colour, named

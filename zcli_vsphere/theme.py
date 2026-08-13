@@ -254,6 +254,12 @@ CLAIM_COLOURS = {
     "vmfsl": MUTED,
     "vffs": TEAL,
     "vfat": MUTED,
+    # A partition table nothing has mounted. Orange because this is the one storage tag
+    # that is a *warning*: the disk is not free, whatever the mounted-volume list says,
+    # and treating it as free is how a detached datastore gets reformatted.
+    "unmounted": ORANGE,
+    # Partitioned, but by nothing this tool can name. Still not free.
+    "partitioned": MUTED,
     # Nothing on it. Muted, because an empty disk is not news until you are looking for
     # one — and then it is the only thing on the screen you are reading.
     "none": MUTED,

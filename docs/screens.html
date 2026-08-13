@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 239 problems the build actually hit — including one where my own safety guard
+      records the 241 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 732 unit &middot; 10 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 735 unit &middot; 11 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (239)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (241)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3725,6 +3725,38 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-242">
+        <header>
+          <span class="num">242</span>
+          <div>
+            <h3>A disk tagged free that had a datastore on it</h3>
+            <p class="area">Storage &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>On host 172.20.244.51, vmhba1 shows a disk with "None" which is incorrect — I see two disks there, both with a VMFS partition.</em></dd>
+          <dt>Cause</dt><dd>The tags come from the host's mounted-volume list, and that disk's volume is not mounted. Nor is it a datastore in this vCenter — no datastore object has it as an extent — so vCenter genuinely does not know it is there. Confirmed against the host's own partition table, which is the only thing that does: partition&nbsp;1, type <code>vmfs</code>. The other disk of the pair carries five partitions and reported correctly, which is what made the wrong one look like an ordinary spare.</dd>
+          <dt>Fix</dt><dd>Devices that came back with no claim get one extra question — the host's partition table — and are tagged <em>vmfs</em>&nbsp;<em>unmounted</em>, <em>partitioned</em>, or left as <em>none</em> only when the table is empty.</dd>
+          <dt>Why this way</dt><dd class="why">This is the one storage tag that is a warning rather than a label, so it is the one in orange: <em>none</em> is what somebody reads immediately before reformatting a disk, and this one was a detached datastore. It does not say <em>vmfs6</em> — the partition table carries no version, and claiming one would put it beside the mounted datastores as though it were one of them.<br><br>Asked narrowly, because it is not cheap: 1.45&nbsp;s for all twenty-six devices on that host against 0.17&nbsp;s for the single device that had no answer, and no call at all on a host where everything is accounted for — which has its own test, since a fallback that quietly runs every time is a latency regression on every host page in the estate. ESXi's own slice types are not counted as partitions worth naming; a disk carrying only those reads <em>partitioned</em>, which is still not <em>free</em>.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-241">
+        <header>
+          <span class="num">241</span>
+          <div>
+            <h3>Twenty-six devices in the order the array happened to name them</h3>
+            <p class="area">Storage &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>Sort STORAGE DEVICES by vmhba, like STORAGE ADAPTERS.</em></dd>
+          <dt>Cause</dt><dd>vCenter returns the adapters numerically and the devices in whatever order the LUN list came back in — on the reported host: vmhba11, vmhba2, vmhba13, vmhba15, vmhba23. Two sections about the same twenty-six pieces of hardware, one of them findable. Nothing sorted either: the adapters only looked sorted because the server had sorted them.</dd>
+          <dt>Fix</dt><dd>Both lists ordered by adapter in <code>gather</code>, with a natural key — <em>vmhba2</em> before <em>vmhba11</em> — and the device identifier breaking ties, since a section that reshuffles its own rows between two reads is worse than one that never sorted.</dd>
+          <dt>Why this way</dt><dd class="why">On the data rather than in the renderer, and the adapters sorted with the same key rather than trusting the order they arrived in: the point of the request is that the two sections <em>agree</em>, which is not something to leave to a server's whim. A device whose adapter is unknown sorts last — an empty string leads every alphabetical sort, which would have put the one row with no answer above the twenty-six that have one.<br><br>Tested live rather than against the fixture: the demo carries no host config, so the section this is about does not exist there. The test drives the real page and reads the order off the drawn lines, and it fails on that vCenter with the sort removed — the host really is unordered at source.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-240">
         <header>
           <span class="num">240</span>
@@ -4103,8 +4135,8 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">732</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
-            <tr><td>live read-only</td><td class="n">10</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
+            <tr><td>unit</td><td class="n">735</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>live read-only</td><td class="n">11</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>
         </table>

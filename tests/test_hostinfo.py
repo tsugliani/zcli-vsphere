@@ -7,6 +7,7 @@ for many, with more uplinks than portgroups and fewer, and it must never lose a 
 from __future__ import annotations
 
 import pytest
+from pyVmomi import vim
 
 from zcli_vsphere import hostinfo
 
@@ -531,3 +532,184 @@ def test_a_storage_tag_is_drawn_in_the_same_shape_as_the_vmkernel_tag():
     for fn in (detail._vmk_line, detail._lun_line):
         assert "solid_chip" in inspect.getsource(fn) or "solid=True" in inspect.getsource(fn)
         assert " on {" not in inspect.getsource(fn), "a chip drawn by hand will drift again"
+
+
+def test_the_two_storage_sections_are_both_in_adapter_order():
+    """Asked for: sort STORAGE DEVICES by vmhba, like STORAGE ADAPTERS.
+
+    vCenter returns the adapters numerically and the devices in whatever order the LUN
+    list came back in — on the reported host: vmhba11, vmhba2, vmhba13, vmhba15, vmhba23.
+    Two sections about the same twenty-six pieces of hardware, one of them findable.
+
+    Sorting is on the data rather than in the renderer, and the adapters are sorted with
+    the same key rather than trusting the order they arrived in: the point of the request
+    is that the two sections agree, and that is not something to leave to a server's whim.
+    """
+    from types import SimpleNamespace as NS
+
+    from zcli_vsphere import hostinfo
+
+    def lun(key, name):
+        return NS(key=key, deviceName=f"/vmfs/devices/disks/{name}", displayName=name,
+                  capacity=NS(block=2, blockSize=512), ssd=True, vendor="NVMe",
+                  model="SAMSUNG", localDisk=True, canonicalName=name, revision="GDC5902Q")
+
+    def behind(adapter, *keys):
+        return NS(adapter=f"key-vim.host.PcieHba-{adapter}",
+                  target=[NS(lun=[NS(scsiLun=key) for key in keys])])
+
+    # Deliberately shuffled, and numbered across the 9/10 boundary where an alphabetical
+    # sort goes wrong: 1, 10, 11, 2 rather than 1, 2, 10, 11.
+    order = [("vmhba11", "eui.b"), ("vmhba2", "eui.d"), ("vmhba1", "eui.a"),
+             ("vmhba10", "eui.c")]
+
+    class _Config:
+        network = NS(pnic=(), vnic=(), portgroup=(), vswitch=(), proxySwitch=())
+        virtualNicManagerInfo = None
+        fileSystemVolume = None
+        vsanHostConfig = None
+        storageDevice = NS(
+            scsiTopology=NS(adapter=[behind(hba, key) for hba, key in order]),
+            # The adapters arrive shuffled too, and one of them — vmhba9 — has no
+            # devices at all.
+            hostBusAdapter=[NS(device=hba, model="m", status="unknown", driver="nvme",
+                               storageProtocol="") for hba, _ in
+                            [*order, ("vmhba9", None)]],
+            scsiLun=[lun(key, key) for _, key in order] + [lun("eui.z", "eui.z")],
+        )
+
+    class _Session:
+        def cached(self, _tag, builder):
+            return builder()
+
+        def collect(self, *_a, **_kw):
+            return []
+
+    detail = hostinfo.gather(_Session(), NS(config=_Config()))
+
+    assert [h.device for h in detail.hbas] == [
+        "vmhba1", "vmhba2", "vmhba9", "vmhba10", "vmhba11"]
+    # The devices in the same order, and the one whose adapter is unknown last rather
+    # than first — an empty string leads every alphabetical sort, which would put the one
+    # row with no answer above all the rows that have one.
+    assert [d.adapter for d in detail.luns] == [
+        "vmhba1", "vmhba2", "vmhba10", "vmhba11", ""]
+
+    # Two devices on one adapter break the tie by identifier, so the order is total: a
+    # section that reshuffles its own rows between two reads of the same host is worse
+    # than one that never sorted.
+    assert hostinfo.adapter_key("vmhba2") < hostinfo.adapter_key("vmhba11")
+    assert hostinfo.adapter_key("vmhba0") < hostinfo.adapter_key("")
+
+
+def test_a_disk_with_an_unmounted_vmfs_partition_does_not_read_as_free():
+    """Reported against a real host: vmhba1 shows a disk tagged `none` that has a VMFS
+    partition on it. Verified against the host's own partition table — partition 1, type
+    `vmfs` — while the mounted-volume list, which is where the tags come from, does not
+    mention the device at all. No datastore in that vCenter has it as an extent either:
+    the volume is detached, so vCenter genuinely does not know.
+
+    `none` is not a cosmetic error here. It is the tag somebody reads before reformatting
+    a disk, and this one is a datastore that was detached rather than a spare.
+    """
+    from types import SimpleNamespace as NS
+
+    from zcli_vsphere import hostinfo
+
+    asked: list[list[str]] = []
+
+    def partitions(devicePath):
+        asked.append(list(devicePath))
+        return [NS(deviceName=path,
+                   spec=NS(partition=[NS(type="0xee"), NS(type="vmfs")]
+                           if "detached" in path else [NS(type="0xfa")]))
+                for path in devicePath]
+
+    def lun(name):
+        return NS(key=f"key-{name}", deviceName=f"/vmfs/devices/disks/{name}",
+                  displayName=name, capacity=NS(block=2, blockSize=512), ssd=True,
+                  vendor="ATA", model="INTEL", localDisk=True, canonicalName=name,
+                  revision="D1MU020")
+
+    class _Config:
+        network = NS(pnic=(), vnic=(), portgroup=(), vswitch=(), proxySwitch=())
+        virtualNicManagerInfo = None
+        vsanHostConfig = None
+        # One mounted VMFS, on the *other* disk.
+        fileSystemVolume = NS(mountInfo=[
+            NS(volume=vim.host.VmfsVolume(name="datastore1", type="VMFS", majorVersion=6,
+                                          extent=[vim.host.ScsiDisk.Partition(
+                                              diskName="t10.mounted", partition=8)]))])
+        storageDevice = NS(
+            scsiTopology=NS(adapter=[NS(adapter="key-vim.host.PcieHba-vmhba1",
+                                        target=[NS(lun=[NS(scsiLun="key-t10.mounted"),
+                                                        NS(scsiLun="key-t10.detached"),
+                                                        NS(scsiLun="key-t10.blank")])])]),
+            hostBusAdapter=[NS(device="vmhba1", model="m", status="unknown", driver="ahci",
+                               storageProtocol="")],
+            scsiLun=[lun("t10.mounted"), lun("t10.detached"), lun("t10.blank")],
+        )
+
+    class _Session:
+        def cached(self, _tag, builder):
+            return builder()
+
+        def collect(self, *_a, **_kw):
+            return []
+
+    host = NS(config=_Config(),
+              configManager=NS(storageSystem=NS(RetrieveDiskPartitionInfo=partitions)))
+    tags = {lun.name: lun.tags for lun in hostinfo.gather(_Session(), host).luns}
+
+    assert tags["t10.detached"] == ("vmfs", "unmounted")
+    # Not "vmfs6": the partition table does not carry a version, and inventing one would
+    # put it beside the real datastores as though it were mounted.
+    assert "vmfs6" not in tags["t10.detached"]
+    # A disk carrying only ESXi's own slice types is still not free, and still not named
+    # after them.
+    assert tags["t10.blank"] == ("partitioned",)
+    assert tags["t10.mounted"] == ("vmfs6",)
+
+    # The expensive question is asked only about the devices that had no answer — it is
+    # 1.45 s for a 26-device host and 0.17 s for the one device that needed it.
+    assert asked == [["/vmfs/devices/disks/t10.detached", "/vmfs/devices/disks/t10.blank"]]
+
+
+def test_a_host_where_everything_is_accounted_for_asks_nothing_extra():
+    """The corollary, and the reason the call is placed where it is: a healthy host pays
+    nothing for this. Worth its own test — a fallback that quietly runs every time is a
+    latency regression on every host page in the estate.
+    """
+    from types import SimpleNamespace as NS
+
+    from zcli_vsphere import hostinfo
+
+    def refuse(devicePath):
+        raise AssertionError(f"asked about {devicePath} with nothing unclaimed")
+
+    class _Config:
+        network = NS(pnic=(), vnic=(), portgroup=(), vswitch=(), proxySwitch=())
+        virtualNicManagerInfo = None
+        vsanHostConfig = None
+        fileSystemVolume = NS(mountInfo=[
+            NS(volume=vim.host.VmfsVolume(name="datastore1", type="VMFS", majorVersion=6,
+                                          extent=[vim.host.ScsiDisk.Partition(
+                                              diskName="t10.mounted", partition=8)]))])
+        storageDevice = NS(
+            scsiTopology=NS(adapter=[]),
+            hostBusAdapter=[],
+            scsiLun=[NS(key="k", deviceName="/vmfs/devices/disks/t10.mounted",
+                        displayName="d", capacity=None, ssd=True, vendor="", model="",
+                        localDisk=True, canonicalName="t10.mounted", revision="")],
+        )
+
+    class _Session:
+        def cached(self, _tag, builder):
+            return builder()
+
+        def collect(self, *_a, **_kw):
+            return []
+
+    host = NS(config=_Config(),
+              configManager=NS(storageSystem=NS(RetrieveDiskPartitionInfo=refuse)))
+    assert hostinfo.gather(_Session(), host).luns[0].tags == ("vmfs6",)

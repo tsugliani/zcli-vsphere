@@ -596,3 +596,53 @@ def test_the_release_notes_urls_actually_resolve():
 
     broken = [row for row in checked if row[3] != 200]
     assert not broken, f"release notes urls that do not resolve: {broken}"
+
+
+def test_the_host_page_lists_its_storage_in_adapter_order(live_session):
+    """Asked for after seeing it on a real host: sort the devices by vmhba, like the
+    adapters. This needs a host with real storage — the demo fixture carries no host
+    config at all, so the section it is about does not exist there.
+
+    The reported host has twenty-six NVMe drives that differ only in a hex string; vCenter
+    returned them as vmhba11, vmhba2, vmhba13, vmhba15, vmhba23. Driving the page rather
+    than calling `gather`, because the ordering is only worth anything if it survives the
+    trip to the screen.
+    """
+    import asyncio
+
+    from zcli_vsphere import hostinfo
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    row = next((r for r in inventory.rows_for(live_session, "h")
+                if r.get("runtime.connectionState") == "connected"), None)
+    assert row is not None, "no connected host to read"
+
+    async def drive():
+        app = ZcliApp(live_session)
+        async with app.run_test(size=(160, 48)) as pilot:
+            for _ in range(10):
+                await pilot.pause()
+            screen = DetailScreen(row)
+            app.push_screen(screen)
+            for _ in range(40):
+                await pilot.pause()
+            return {title: rows for title, rows in screen._blocks()}
+
+    blocks = asyncio.run(drive())
+    devices = blocks.get("STORAGE DEVICES") or []
+    adapters = blocks.get("STORAGE ADAPTERS") or []
+    if not devices:
+        pytest.skip("host reports no storage devices")
+
+    # The adapter is on the drawn line; read the order off the screen's own text.
+    def adapters_named(text):
+        return [word for word in text.split() if word.startswith("vmhba")]
+
+    seen = [adapters_named(line.plain)[0] for _, line, _ in devices
+            if adapters_named(line.plain)]
+    assert seen == sorted(seen, key=hostinfo.adapter_key), seen
+    # And the section it was asked to match is in the same order, so the two line up.
+    listed = [device for device, _, _ in adapters]
+    assert listed == sorted(listed, key=hostinfo.adapter_key), listed
+    assert set(seen) <= set(listed), "a device on an adapter the section does not list"
