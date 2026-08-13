@@ -21,6 +21,7 @@ MUTED = "#737E8C"
 AMBER = "#F0C24B"  # accent: keys, selection, values you set
 GREEN = "#61BC8D"  # ok / powered on
 ORANGE = "#E0904F"  # warning / degraded
+PEACH = "#F0BE9A"  # light orange: present and harmless, beside ORANGE's warning
 RED = "#E4695E"  # critical / failed
 BLUE = "#6EA9DC"  # informational / tags
 CYAN = "#5FB6B6"  # section headings, type tags
@@ -250,8 +251,11 @@ CLAIM_COLOURS = {
     "vmfs5": BLUE,
     "vmfs6": BLUE,
     "vmfs7": BLUE,
-    # ESXi's own partitions: present, uninteresting until you are counting free disks.
-    "vmfsl": MUTED,
+    # ESXi's own system partition — the OSDATA volume. Named for what it is rather than
+    # for the filesystem it happens to be formatted with, and in the light orange beside
+    # the dark one `unmounted` wears: the two are related facts about a disk you did not
+    # put there, one harmless and one a warning.
+    "esxosdata": PEACH,
     "vffs": TEAL,
     "vfat": MUTED,
     # A partition table nothing has mounted. Orange because this is the one storage tag

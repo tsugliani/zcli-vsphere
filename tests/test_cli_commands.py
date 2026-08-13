@@ -1403,7 +1403,7 @@ def test_a_storage_device_says_what_has_claimed_it():
     assert claims["naa.datastore"] == ["vmfs6"]
     # Not `vmfs6`: calling the system partition a datastore would send somebody looking
     # for a datastore that is not there.
-    assert claims["naa.boot"] == ["vmfs-l"]
+    assert claims["naa.boot"] == ["esx-osdata"]
     assert claims["naa.cache"] == ["vsan cache"]
     assert claims["naa.cap1"] == claims["naa.cap2"] == ["vsan"]
     # A device nothing claimed has no entry, and an empty tag list is what the row draws.
@@ -1433,4 +1433,4 @@ def test_a_device_claimed_twice_is_tagged_once_per_claim():
         vsanHostConfig=None,
     ))
 
-    assert claims["naa.boot"] == ["vmfs6", "vmfs-l"], claims
+    assert claims["naa.boot"] == ["vmfs6", "esx-osdata"], claims

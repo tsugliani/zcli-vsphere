@@ -3653,6 +3653,23 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=243, area="Storage", title="Naming ESXi\'s own partition after the filesystem nobody mounts",
+   symptom="<em>Change vmfs-l to esx-osdata and use another colour, light orange — keep "
+           "unmounted as dark orange.</em>",
+   cause="<em>vmfs-l</em> is what VMware calls the filesystem; it is not what the row is "
+         "being asked. A storage line answers <em>what is on this disk</em>, and the "
+         "answer here is ESXi itself — the OSDATA volume holding the scratch area, the "
+         "logs, the core dumps and the persistent config. Naming it after a filesystem "
+         "flavour makes it look like a lesser <em>vmfs6</em>, which is exactly the "
+         "confusion the tag was split out to avoid.",
+   fix="<em>esx-osdata</em>, in a light orange added beside the existing one.",
+   why="The two oranges are the point: <em>esx-osdata</em> and <em>unmounted</em> are "
+       "both facts about a partition you did not put there, one harmless and one a "
+       "warning, so they are a shade apart rather than a hue apart — related at a glance, "
+       "and never mistaken for each other. It could not stay muted: muted is what "
+       "<em>none</em> wears, and a disk carrying ESXi is not an empty disk.",
+   tag="reported"),
+
  dict(n=242, area="Storage", title="A disk tagged free that had a datastore on it",
    symptom="<em>On host 172.20.244.51, vmhba1 shows a disk with \"None\" which is "
            "incorrect — I see two disks there, both with a VMFS partition.</em>",
@@ -3761,7 +3778,7 @@ ISSUES = [
        "volume — ESXi\'s own system partition, named <code>OSDATA-…</code> — is a "
        "<code>VmfsVolume</code> that reports its type as <code>OTHER</code>: calling it "
        "<em>vmfs6</em> beside a real datastore would send somebody looking for a "
-       "datastore that is not there, so it reads <em>vmfs-l</em>.<br><br>"
+       "datastore that is not there. (It read <em>vmfs-l</em> at first; see issue&nbsp;243.)<br><br>"
        "Marking the empty ones matters more than it sounds. On a host of identical drives "
        "the question being asked is usually <em>which are free</em>, and a blank column "
        "is not an answer to it. It reads <em>none</em> rather than <em>no partitions</em>: "

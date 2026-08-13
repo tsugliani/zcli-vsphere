@@ -422,10 +422,15 @@ def test_a_storage_tag_wears_the_colour_its_subsystem_wears_everywhere_else():
     from zcli_vsphere.objects import TYPES
 
     assert theme.claim_colour("vmfs6") == TYPES["ds"].colour
-    # VMFS-L is ESXi's own system partition and not a datastore, so it does not get to
-    # look like one.
-    assert theme.claim_colour("vmfs-l") != theme.claim_colour("vmfs6")
-    assert theme.claim_colour("vmfs-l") == theme.claim_colour("none") == theme.MUTED
+    # ESXi's own system partition is not a datastore, so it does not get to look like
+    # one. It reads `esx-osdata` — the volume's name — rather than `vmfs-l`, the
+    # filesystem flavour, because the row is answering what is on the disk.
+    assert theme.claim_colour("esx-osdata") != theme.claim_colour("vmfs6")
+    # Light orange beside the dark orange `unmounted` wears: two facts about a disk you
+    # did not put there, one harmless and one a warning, and told apart at a glance.
+    assert theme.claim_colour("esx-osdata") == theme.PEACH
+    assert theme.claim_colour("unmounted") == theme.ORANGE
+    assert theme.claim_colour("none") == theme.MUTED
 
     # And a claim nobody has taught it gets a stable colour rather than a random one.
     assert theme.claim_colour("something-new") == theme.claim_colour("something new")

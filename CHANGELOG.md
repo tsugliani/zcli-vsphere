@@ -11,6 +11,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Changed
 
+- **ESXi's own system partition is tagged `esx-osdata`**, not `vmfs-l`, and wears a light
+  orange — a shade from the dark orange `unmounted`, since both are facts about a partition
+  you did not put there, one harmless and one a warning.
+
 - **A storage device with an unmounted VMFS partition no longer reads as free.** It said
   `none`, which is what somebody reads before reformatting a disk; a detached datastore is
   invisible to the mounted-volume list and to vCenter alike, so the host's partition table

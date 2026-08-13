@@ -144,14 +144,16 @@ def _device_claims(config) -> dict[str, list[str]]:
         if not extents:
             # NFS and the boot bank's vfat volumes extend onto no device — nothing to tag.
             continue
-        # `type` is the honest field here and the class name is not: a VMFS-L volume —
-        # ESXi's own system partition, named OSDATA-… — is a `VmfsVolume` reporting
-        # `OTHER`, and calling it `vmfs6` beside a real datastore would put an operator
-        # off looking for the datastore that is not there.
+        # `type` is the honest field here and the class name is not: ESXi's own system
+        # partition — the OSDATA volume, which VMware documents as VMFS-L — is a
+        # `VmfsVolume` reporting `OTHER`, and calling it `vmfs6` beside a real datastore
+        # would put an operator off looking for the datastore that is not there. It reads
+        # `esx-osdata` rather than `vmfs-l`: the row is answering "what is on this disk",
+        # and the answer is ESXi itself, not a filesystem flavour nobody mounts.
         kind = (getattr(volume, "type", "") or "").upper()
         version = getattr(volume, "majorVersion", None)
         if isinstance(volume, vim.host.VmfsVolume):
-            tag = f"vmfs{version}" if kind == "VMFS" else "vmfs-l"
+            tag = f"vmfs{version}" if kind == "VMFS" else "esx-osdata"
         else:
             tag = (kind or type(volume).__name__.replace("Volume", "")).lower()
         for extent in extents:
