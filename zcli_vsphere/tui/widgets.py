@@ -366,13 +366,30 @@ def chip(label: str, colour: str = theme.CYAN) -> Text:
     return Text(f" {label} ", style=f"{colour} on {theme.LINE}")
 
 
-def chips(items: list[tuple[str, str]]) -> Text:
+def solid_chip(label: str, colour: str = theme.CYAN) -> Text:
+    """A chip whose *background* is the colour, with the label knocked out of it.
+
+    The VMkernel service tags have always been drawn this way and they are the loudest,
+    most legible thing on the host page, so this is the shape anything naming a subsystem
+    takes. `chip()` above — colour on the panel line — is the quieter form, for facts read
+    as a set rather than as a status.
+
+    The two were written separately and diverged: the storage claims arrived as `chip()`
+    and read as grey beside the amber VMkernel tag they were meant to match, which is the
+    exact failure the shared colour table was added to prevent. One definition now, used
+    by both.
+    """
+    return Text(f" {label} ", style=f"bold {theme.BAR} on {colour}")
+
+
+def chips(items: list[tuple[str, str]], solid: bool = False) -> Text:
     """A row of chips, one space apart. `items` is (label, colour)."""
     out = Text()
+    draw = solid_chip if solid else chip
     for index, (label, colour) in enumerate(items):
         if index:
             out.append(" ")
-        out.append_text(chip(label, colour))
+        out.append_text(draw(label, colour))
     return out
 
 

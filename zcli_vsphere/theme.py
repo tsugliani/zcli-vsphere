@@ -37,6 +37,13 @@ MATCH = f"{BAR} on {AMBER}"
 
 MAC = "#8FA3C4"  # hardware addresses: cool, quiet, clearly not a hostname
 
+# Driver and firmware versions. They were the same muted grey as the labels around them,
+# which is wrong twice over: they are *values*, and they are the values a vendor asks for
+# first when a NIC starts dropping frames or a disk starts logging errors. Violet because
+# every other categorical hue in this palette already means something on those rows —
+# amber is vSAN, blue is a datastore, cyan is a protocol, and the MAC has its own.
+VERSION = VIOLET
+
 # What a VM's space is made of. One colour per part, used wherever a part is named — the
 # maximum's terms, the swap row, the allocation — so the same fact is the same colour
 # everywhere and a sum can be read against the rows above it without a legend.

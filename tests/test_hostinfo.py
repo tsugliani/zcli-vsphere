@@ -438,3 +438,96 @@ def test_a_storage_tag_wears_the_colour_its_subsystem_wears_everywhere_else():
     source = inspect.getsource(detail._lun_line)
     assert "claim_colour" in source
     assert theme.AMBER not in source, "a colour decided in the renderer will drift"
+
+
+def test_a_version_is_a_value_and_is_coloured_like_one():
+    """Asked for: the firmware and driver versions in colour, not dark grey.
+
+    Grey is what this page uses for the things it prints so you do not have to ask —
+    labels, units, the word "fw". A driver revision is the opposite of that: it is the
+    first thing a vendor advisory names, and the thing you compare between two hosts when
+    one of them is dropping frames. It is now lit on all three rows that carry one, in one
+    hue that means "version" across the page, while the label beside it stays out of the
+    way.
+    """
+    import inspect
+
+    from zcli_vsphere import theme
+    from zcli_vsphere.hostinfo import Pnic
+    from zcli_vsphere.tui import detail
+    from zcli_vsphere.tui.detail import _lun_line, _pnic_line, _widths
+
+    def colour_of(drawn, needle):
+        return {str(span.style) for span in drawn.spans
+                if drawn.plain[span.start:span.end].strip() == needle}
+
+    nic = Pnic(device="vmnic0", mac="b8:ce:f6:9a:07:56", speed_mb=50000,
+               driver="nmlx5_core", driver_version="4.23.6.5", firmware="16.34.1002")
+    drawn = _pnic_line(nic, _widths([nic], lambda n: n.mac, lambda n: n.speed,
+                                    lambda n: n.driver, lambda n: n.driver_version or "—"))
+    assert colour_of(drawn, "4.23.6.5") == {theme.VERSION}
+    assert colour_of(drawn, "16.34.1002") == {theme.VERSION}
+    # The label is not the value: "fw" stays quiet so the revision is what carries.
+    assert colour_of(drawn, "fw") == {theme.MUTED}
+
+    luns = [_lun(tags=("vsan",))]
+    widths = _widths(luns, lambda x: f"{x.gb:.0f}", gap=0) + _widths(
+        luns, lambda x: f"{x.vendor} {x.model}", lambda x: f"fw {x.firmware}",
+        lambda x: "".join(f" {t}  " for t in (x.tags or ("none",))))
+    disk = _lun_line(luns[0], widths)
+    assert colour_of(disk, luns[0].firmware) == {theme.VERSION}
+    assert colour_of(disk, "fw") == {theme.MUTED}
+
+    # A disk that reports no firmware keeps the column's width, so the identifiers after
+    # it stay in one line down the section.
+    quiet = _lun_line(_lun(name="naa.nofw", firmware=""), widths)
+    assert quiet.plain.index("naa.nofw") == disk.plain.index(luns[0].name)
+
+    # One hue, named once. A hex typed into a renderer is how the page ends up with two
+    # slightly different violets and nobody able to say which is right.
+    for fn in (detail._pnic_line, detail._lun_line):
+        assert theme.VERSION not in inspect.getsource(fn)
+
+
+def test_a_storage_tag_is_drawn_in_the_same_shape_as_the_vmkernel_tag():
+    """Reported after the colours landed: the vSAN VMkernel tag is black on yellow, the
+    vSAN partition tag is grey — they should look the same.
+
+    They shared a colour and not a shape. The VMkernel services are drawn with the colour
+    as the *background* and the label knocked out of it; the storage claims went in as the
+    quieter chip — colour on the panel line — which reads as grey from a foot away no
+    matter what hue it is given. Two ways of saying vSAN on one page, which is the thing
+    the shared colour table was added to prevent, so the shape is shared too now.
+    """
+    import inspect
+
+    from zcli_vsphere.hostinfo import Vmknic
+    from zcli_vsphere.tui import detail
+    from zcli_vsphere.tui.detail import _lun_line, _vmk_line, _widths
+
+    def style_of(drawn, needle):
+        return next(str(span.style) for span in drawn.spans
+                    if drawn.plain[span.start:span.end] == needle)
+
+    vmk = Vmknic(device="vmk1", address="10.0.0.2", prefix="24", mac="00:11:22:33:44:55",
+                 mtu=9000, dhcp=False, portgroup="vsan-pg", services=["vsan"])
+    port = _vmk_line(vmk, _widths([vmk], lambda v: v.address, lambda v: v.portgroup,
+                                  lambda v: f"mtu {v.mtu}"))
+
+    luns = [_lun(tags=("vsan",))]
+    widths = _widths(luns, lambda x: f"{x.gb:.0f}", gap=0) + _widths(
+        luns, lambda x: f"{x.vendor} {x.model}", lambda x: f"fw {x.firmware}",
+        lambda x: "".join(f" {t}  " for t in (x.tags or ("none",))))
+    disk = _lun_line(luns[0], widths)
+
+    assert style_of(disk, " vsan ") == style_of(port, " vsan ")
+    # Not merely equal to each other: it is the loud form — the colour is the background.
+    from zcli_vsphere import theme
+
+    assert style_of(disk, " vsan ") == f"bold {theme.BAR} on {theme.AMBER}"
+
+    # One definition, called twice. Two renderers each writing their own f-string is how
+    # they came to differ in the first place.
+    for fn in (detail._vmk_line, detail._lun_line):
+        assert "solid_chip" in inspect.getsource(fn) or "solid=True" in inspect.getsource(fn)
+        assert " on {" not in inspect.getsource(fn), "a chip drawn by hand will drift again"

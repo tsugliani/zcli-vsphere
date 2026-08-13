@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 237 problems the build actually hit — including one where my own safety guard
+      records the 239 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 730 unit &middot; 10 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 732 unit &middot; 10 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (237)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (239)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3725,6 +3725,38 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-240">
+        <header>
+          <span class="num">240</span>
+          <div>
+            <h3>The same colour in two different shapes reads as two colours</h3>
+            <p class="area">Storage &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>The device partition tags are not the same colour as the VMkernel vSAN tag — that one is black text on yellow, the partition tags are dark grey.</em></dd>
+          <dt>Cause</dt><dd>They shared a colour and not a shape. The VMkernel services are drawn with the hue as the <em>background</em> and the label knocked out of it; the storage claims went in as this app's quieter chip — the colour on the panel line — which reads as grey from a foot away whatever hue it is given. So the table that was added specifically to stop vSAN appearing in two yellows produced vSAN appearing in two shapes instead.</dd>
+          <dt>Fix</dt><dd><code>solid_chip()</code> beside <code>chip()</code> in the widgets, and both renderers call it.</dd>
+          <dt>Why this way</dt><dd class="why">The shape carries as much as the hue, and a rule that only covers the hue is half a rule. Worth noting how it happened: two renderers each wrote their own <code>f"… on …"</code> string, which is the same drift the colour table was meant to prevent one level up. The test now forbids a hand-drawn chip in either renderer as well as asserting the two styles are identical.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-239">
+        <header>
+          <span class="num">239</span>
+          <div>
+            <h3>A version printed in the same grey as the word beside it</h3>
+            <p class="area">Storage &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>Can you make the firmware and driver versions use a bit more coloured values, and not dark grey.</em></dd>
+          <dt>Cause</dt><dd>Grey is this page's colour for the things it prints so you do not have to ask: labels, units, the word <code>fw</code>. The versions had been given it too, which put a NIC's firmware revision in the same ink as the three letters announcing it — so the row read as one long caption, and the one field on it a vendor advisory is written against was the hardest thing on the line to find.</dd>
+          <dt>Fix</dt><dd>A <code>VERSION</code> hue named beside the other palette entries, on the driver version and firmware of every physical NIC and the firmware of every storage device. The labels stay muted, so the value is what carries.</dd>
+          <dt>Why this way</dt><dd class="why">Violet because every other categorical colour already on those rows means something: amber is vSAN, blue is a datastore, cyan is a protocol, and the MAC has its own. The driver <em>name</em> stays grey deliberately — on a matched set of adapters it is the same string on every row, and colouring it would light up the column that carries no information while the one that does sits beside it. Named once in the theme, like the tag colours a request earlier: a hex typed into a renderer is how a page ends up with two slightly different violets and nobody able to say which is right, and the test asserts the renderers do not contain one.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-238">
         <header>
           <span class="num">238</span>
@@ -4071,7 +4103,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">730</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">732</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">10</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

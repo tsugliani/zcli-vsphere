@@ -3653,6 +3653,46 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=240, area="Storage", title="The same colour in two different shapes reads as two colours",
+   symptom="<em>The device partition tags are not the same colour as the VMkernel vSAN "
+           "tag — that one is black text on yellow, the partition tags are dark grey.</em>",
+   cause="They shared a colour and not a shape. The VMkernel services are drawn with the "
+         "hue as the <em>background</em> and the label knocked out of it; the storage "
+         "claims went in as this app\'s quieter chip — the colour on the panel line — "
+         "which reads as grey from a foot away whatever hue it is given. So the table "
+         "that was added specifically to stop vSAN appearing in two yellows produced "
+         "vSAN appearing in two shapes instead.",
+   fix="<code>solid_chip()</code> beside <code>chip()</code> in the widgets, and both "
+       "renderers call it.",
+   why="The shape carries as much as the hue, and a rule that only covers the hue is half "
+       "a rule. Worth noting how it happened: two renderers each wrote their own "
+       "<code>f\"… on …\"</code> string, which is the same drift the colour table was "
+       "meant to prevent one level up. The test now forbids a hand-drawn chip in either "
+       "renderer as well as asserting the two styles are identical.",
+   tag="reported"),
+
+ dict(n=239, area="Storage", title="A version printed in the same grey as the word beside it",
+   symptom="<em>Can you make the firmware and driver versions use a bit more coloured "
+           "values, and not dark grey.</em>",
+   cause="Grey is this page\'s colour for the things it prints so you do not have to ask: "
+         "labels, units, the word <code>fw</code>. The versions had been given it too, "
+         "which put a NIC\'s firmware revision in the same ink as the three letters "
+         "announcing it — so the row read as one long caption, and the one field on it a "
+         "vendor advisory is written against was the hardest thing on the line to find.",
+   fix="A <code>VERSION</code> hue named beside the other palette entries, on the driver "
+       "version and firmware of every physical NIC and the firmware of every storage "
+       "device. The labels stay muted, so the value is what carries.",
+   why="Violet because every other categorical colour already on those rows means "
+       "something: amber is vSAN, blue is a datastore, cyan is a protocol, and the MAC "
+       "has its own. The driver <em>name</em> stays grey deliberately — on a matched set "
+       "of adapters it is the same string on every row, and colouring it would light up "
+       "the column that carries no information while the one that does sits beside it. "
+       "Named once in the theme, like the tag colours a request earlier: a hex typed into "
+       "a renderer is how a page ends up with two slightly different violets and nobody "
+       "able to say which is right, and the test asserts the renderers do not contain "
+       "one.",
+   tag="reported"),
+
  dict(n=238, area="Storage", title="Twenty-six identical drives and no way to tell which were in use",
    symptom="Asked for a tag on a host\'s storage devices saying which hold a vSAN or VMFS "
            "partition — then, on seeing it, for the chip styling the VMkernel tags use "
@@ -4530,7 +4570,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 730, "no network, no config, no vCenter", "the default run"),
+ ("unit", 732, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

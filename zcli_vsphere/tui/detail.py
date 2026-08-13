@@ -48,6 +48,7 @@ from .widgets import (
     key_hint,
     pane_hints,
     pane_title,
+    solid_chip,
     type_marker,
 )
 
@@ -287,10 +288,14 @@ def _pnic_line(nic, widths: list[int]) -> Text:
     out.append(f"{nic.mac:<{mac_w}}", style=theme.MAC)
     out.append(f"{nic.speed:<{speed_w}}",
                style=theme.state_colour("up" if nic.speed_mb else "down"))
+    # The driver's *name* stays quiet — it is the same string on every row of a matched
+    # set — while the two versions are lit: they are what a vendor advisory is written
+    # against, and what anybody comparing two hosts is actually comparing.
     out.append(f"{nic.driver:<{driver_w}}", style=theme.MUTED)
-    out.append(f"{nic.driver_version or theme.DASH:<{version_w}}", style=theme.MUTED)
+    out.append(f"{nic.driver_version or theme.DASH:<{version_w}}", style=theme.VERSION)
     if nic.firmware:
-        out.append(f"fw {nic.firmware:<12}", style=theme.MUTED)
+        out.append("fw ", style=theme.MUTED)
+        out.append(f"{nic.firmware:<12}", style=theme.VERSION)
     if nic.uplink_for:
         out.append(f"uplink for {nic.uplink_for}", style=theme.INK)
     else:
@@ -308,7 +313,7 @@ def _vmk_line(vmk, widths: list[int]) -> Text:
         if index:
             out.append(" ", style=theme.MUTED)
         # Each service in its own colour: a glance at a host says which port carries what.
-        out.append(f" {service} ", style=f"bold {theme.BAR} on {theme.service_colour(service)}")
+        out.append_text(solid_chip(service, theme.service_colour(service)))
     if vmk.dhcp:
         out.append("  dhcp", style=theme.MUTED)
     return out
@@ -355,8 +360,11 @@ def _lun_line(lun, widths: list[int]) -> Text:
 
     what = " ".join(part for part in (lun.vendor, lun.model) if part) or lun.display
     out.append(f"{what:<{model_w}}", style=theme.INK)
-    out.append(f"{('fw ' + lun.firmware) if lun.firmware else '':<{firmware_w}}",
-               style=theme.MUTED)
+    if lun.firmware:
+        out.append("fw ", style=theme.MUTED)
+        out.append(f"{lun.firmware:<{firmware_w - 3}}", style=theme.VERSION)
+    else:
+        out.append(" " * firmware_w)
     out.append(f"{lun.adapter or theme.DASH:<9}", style=theme.MAC)
     out.append(f"{'local' if lun.local else 'shared' if lun.local is False else '':<8}",
                style=theme.MUTED)
@@ -366,7 +374,8 @@ def _lun_line(lun, widths: list[int]) -> Text:
     # free is the question, and a blank space is not an answer. `none` rather than a
     # sentence — it sits in a column of `vsan` and `vmfs6`, where it can only mean one
     # thing, and a column sized to a sentence pushes every identifier to the right.
-    marks = chips([(tag, theme.claim_colour(tag)) for tag in (lun.tags or ("none",))])
+    marks = chips([(tag, theme.claim_colour(tag)) for tag in (lun.tags or ("none",))],
+                  solid=True)
     out.append_text(marks)
     out.append(" " * max(0, tag_w - marks.cell_len))
     # The identifier last and in full. It is the longest thing on the line by three times

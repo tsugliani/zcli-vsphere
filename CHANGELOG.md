@@ -9,6 +9,17 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Firmware and driver versions are lit rather than muted.** A NIC's driver version and
+  firmware, and a storage device's firmware, were printed in the same grey as the word
+  `fw` beside them; the label stays quiet and the value now carries its own colour, named
+  once in the theme.
+
+- **The storage claim chips are drawn in the shape the VMkernel tags use** — the colour as
+  the background, the label knocked out of it — rather than in the quieter chip, which
+  read as grey whatever hue it was given. One definition, called by both.
+
 ### Added
 
 - **A host's storage devices say what has claimed them** — `vsan`, `vsan cache`, `vmfs6`,
