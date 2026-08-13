@@ -2884,6 +2884,42 @@ def test_the_picker_filter_takes_a_type_prefix():
     assert "nothing matches" in hint, "said out loud rather than as an empty pane"
 
 
+def _framework_private() -> set[str]:
+    """Every `self._x` Textual's own base classes assign in their constructors.
+
+    Not `dir(Screen)`: `_closed` is an *instance* attribute set in `MessagePump.__init__`
+    and never appears on the class, so a name-based check cannot see the one collision
+    that has actually happened here — a set assigned over it, which the framework replaced
+    with a bool the moment the screen closed.
+    """
+    import ast
+    import inspect
+    import textwrap
+
+    from textual.screen import Screen
+    from textual.widget import Widget
+
+    names: set[str] = set()
+    for base in {*Screen.__mro__, *Widget.__mro__}:
+        init = base.__dict__.get("__init__")
+        if init is None:
+            continue
+        try:
+            source = textwrap.dedent(inspect.getsource(init))
+        except (OSError, TypeError):
+            continue
+        for node in ast.walk(ast.parse(source)):
+            targets = (node.targets if isinstance(node, ast.Assign)
+                       else [node.target] if isinstance(node, ast.AnnAssign) else [])
+            names.update(
+                t.attr for t in targets
+                if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name)
+                and t.value.id == "self" and t.attr.startswith("_")
+                and not t.attr.startswith("__")
+            )
+    return names
+
+
 def test_no_widget_may_shadow_a_textual_dom_attribute():
     """Twice now: `self.query = ""` on a Screen shadowed the DOM lookup and blew up at push
     time; `self.display = [...]` on a widget shadowed Textual's own visibility property and
@@ -2924,22 +2960,48 @@ def test_no_widget_may_shadow_a_textual_dom_attribute():
             obj = getattr(module, name)
             if not isinstance(obj, type) or not issubclass(obj, (Screen, Widget)):
                 continue
+            # Ours, not Textual's own classes imported here: the framework is entitled to
+            # its own privates, and reading them as offences finds `Input._selecting`.
+            if not obj.__module__.startswith("zcli_vsphere"):
+                continue
             init = obj.__dict__.get("__init__")
             if init is None:
                 continue
+            import ast
+            import inspect as _inspect
+            import textwrap as _textwrap
+
+            def _self_targets(node):
+                """Every `self.x` this statement assigns to.
+
+                Annotated assignments included. `self._closed: set[str] = set()` is an
+                `AnnAssign` and not an `Assign`, so reading only the latter walked past
+                the one line this test exists to catch.
+                """
+                if isinstance(node, ast.Assign):
+                    targets = node.targets
+                elif isinstance(node, ast.AnnAssign):
+                    targets = [node.target]
+                else:
+                    return []
+                return [t.attr for t in targets
+                        if isinstance(t, ast.Attribute)
+                        and isinstance(t.value, ast.Name) and t.value.id == "self"]
+
             assigned = {
-                target.attr
-                for node in __import__("ast").walk(
-                    __import__("ast").parse(__import__("textwrap").dedent(
-                        __import__("inspect").getsource(init))))
-                if isinstance(node, __import__("ast").Assign)
-                for target in node.targets
-                if isinstance(target, __import__("ast").Attribute)
-                and isinstance(target.value, __import__("ast").Name)
-                and target.value.id == "self"
+                attr
+                for node in ast.walk(ast.parse(_textwrap.dedent(_inspect.getsource(init))))
+                for attr in _self_targets(node)
             }
             clash = assigned & reserved
             assert not clash, f"{obj.__name__} shadows Textual's {sorted(clash)}"
+            # And the private half, which this test skipped until a `self._closed` set
+            # was assigned over `Screen`'s own flag: the framework replaced it with a
+            # bool the moment the screen closed, and the failure read as "argument of
+            # type 'bool' is not iterable" from a line that mentions no bool.
+            private = _framework_private()
+            hidden = assigned & private
+            assert not hidden, f"{obj.__name__} shadows Textual's private {sorted(hidden)}"
 
 
 def test_a_debounced_rebuild_cannot_outlive_its_screen():
@@ -7802,3 +7864,90 @@ def test_the_deploy_forms_footer_survives_a_long_property_sheet():
             f"{size}: footer at {hint.y} with the pane ending at {pane.y + pane.height}")
         # And the body scrolls instead of growing past it.
         assert body.y + body.height <= hint.y, f"{size}: the body overlaps the footer"
+
+
+def _explorer_walk(node):
+    out = []
+    for child in node.children:
+        out.append(child)
+        out += _explorer_walk(child)
+    return out
+
+
+def test_a_rebuild_keeps_the_branches_the_operator_opened_and_closed():
+    """Reported as "I cloned a VM and cannot see it in the tree". It was in the tree —
+    inside a branch that had just snapped shut.
+
+    The tree is rebuilt from scratch on every pushed change, and every rebuild reset the
+    expansion to the defaults. On an estate where something changes every few seconds that
+    is a tree nobody can read, and the object that prompted the rebuild is the one most
+    likely to be hidden by it.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            for _ in range(20):
+                await pilot.pause()
+            screen = app.screen
+            tree = screen.query_one("#tree")
+
+            opened = next(n for n in _explorer_walk(tree.root)
+                          if n.children and not n.is_expanded)
+            opened.expand()
+            # And close one that starts open, so both directions are covered.
+            closed = next(n for n in _explorer_walk(tree.root)
+                          if n.children and n.is_expanded and n.data
+                          and n.data.get("tag") not in ("vc", "dc"))
+            closed.collapse()
+            for _ in range(10):
+                await pilot.pause()
+
+            screen.build()
+            for _ in range(30):
+                await pilot.pause()
+            state = {(n.data or {}).get("moref"): n.is_expanded
+                     for n in _explorer_walk(tree.root)}
+            return state.get(opened.data["moref"]), state.get(closed.data["moref"])
+
+    still_open, still_shut = asyncio.run(drive())
+
+    assert still_open is True, "a rebuild closed a branch the operator had opened"
+    assert still_shut is False, "a rebuild reopened a branch the operator had closed"
+
+
+def test_a_rebuild_leaves_the_cursor_where_it_was():
+    """The other half of the same complaint. A tree that jumps back to its first row every
+    time anything changes on the vCenter is one you cannot read on a busy estate — and the
+    object you were looking at is the one you lose."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            for _ in range(20):
+                await pilot.pause()
+            screen = app.screen
+            tree = screen.query_one("#tree")
+            for _ in range(6):
+                await pilot.press("down")
+                await pilot.pause()
+            was = (tree.cursor_node.data or {}).get("moref")
+            top = (tree._tree_lines[0].node.data or {}).get("moref")
+
+            screen.build()
+            for _ in range(30):
+                await pilot.pause()
+            return was, top, (tree.cursor_node.data or {}).get("moref")
+
+    was, top, now = asyncio.run(drive())
+
+    assert was and was != top, "the cursor never left the first row, so this proves nothing"
+    assert now == was, f"the cursor moved from {was} to {now}"

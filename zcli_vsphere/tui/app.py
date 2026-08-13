@@ -430,6 +430,18 @@ class ExplorerScreen(Screen):
         self._tree_index = LensIndex()
         self._watchers: list = []
         self._rebuild_timer = None
+        # What the operator has opened and closed by hand, by moref. The tree is rebuilt
+        # from scratch on every pushed change, and without this every rebuild snapped
+        # shut whatever they had open — which is how a VM that had just been created
+        # ended up "not in the tree": it was there, inside a branch that had just closed.
+        # Not `_open` / `_closed`: `Screen` already owns `_closed` as a flag, and a set
+        # assigned over it either breaks the framework or gets replaced by a bool the
+        # moment the screen closes — which is what happened, and it reads as "argument of
+        # type 'bool' is not iterable" from a line that never mentions a bool.
+        self._opened_refs: set[str] = set()
+        self._collapsed_refs: set[str] = set()
+        # Where the cursor was, so a rebuild does not move the selection under their hands.
+        self._cursor_ref: str | None = None
 
     def compose(self) -> ComposeResult:
         yield HeaderBar(self.app.session, id="header")
@@ -518,6 +530,22 @@ class ExplorerScreen(Screen):
             log.debug("inventory changed — rebuilding the tree")
             self.build()
 
+    def on_tree_node_expanded(self, event) -> None:
+        """Remember it, so the next rebuild does not undo it."""
+        self._remember(event.node, opened=True)
+
+    def on_tree_node_collapsed(self, event) -> None:
+        self._remember(event.node, opened=False)
+
+    def _remember(self, node, *, opened: bool) -> None:
+        ref = (node.data or {}).get("moref") if node.data else None
+        if not ref:
+            return
+        target, other = ((self._opened_refs, self._collapsed_refs) if opened
+                         else (self._collapsed_refs, self._opened_refs))
+        target.add(ref)
+        other.discard(ref)
+
     def build(self) -> None:
         """Dress the tree now, fill it from a worker.
 
@@ -528,6 +556,13 @@ class ExplorerScreen(Screen):
         the key hints owe the vCenter nothing and now appear at once.
         """
         tree = self.query_one("#tree", ObjectTree)
+        # Before the clear, not after: `_populate` runs when the worker comes back, by
+        # which time this has already emptied the tree and there is no cursor left to
+        # read. A rebuild that lands the selection back on row zero moves the screen
+        # under the reader every time anything changes on the vCenter.
+        here = tree.cursor_node.data if tree.cursor_node else None
+        if here:
+            self._cursor_ref = here.get("moref")
         tree.clear()
         tree.show_root = False
         tree.show_guides = False
@@ -591,16 +626,41 @@ class ExplorerScreen(Screen):
             if not self._tree_index.children:
                 self._tree_index = index
 
-            root = tree.root.add(self._label("vc", vc), data=vc, expand=True)
+            # Open unless the operator closed this one: the roots are built here rather
+            # than in `add_branch`, and hardcoding `True` meant a collapsed vCenter or
+            # datacenter sprang open again on the next pushed change.
+            root = tree.root.add(self._label("vc", vc), data=vc,
+                                 expand=self._starts_open(vc))
             for row in datacenters:
-                node = root.add(self._label("dc", row), data=row, expand=True)
+                node = root.add(self._label("dc", row), data=row,
+                                expand=self._starts_open(row))
                 self.add_branch(node, "dc", row, index=index)
 
         self.query_one("#treepane").loading = False
         tree.focus()
         if tree.cursor_line < 0:
             tree.cursor_line = 0
+        # After a refresh: the tree recomputes its lines when it is drawn, and searching
+        # them before that searches the previous tree's.
+        self.call_after_refresh(self._restore_cursor, tree)
         self._show(tree.cursor_node.data if tree.cursor_node else None)
+
+    def _starts_open(self, row: dict) -> bool:
+        """Whether this branch should be open, honouring what the operator last did."""
+        ref = row.get("moref", "")
+        return ref not in self._collapsed_refs
+
+    def _restore_cursor(self, tree) -> None:
+        """Put the cursor back on the object it was on, when that object is still here."""
+        if not self._cursor_ref:
+            return
+        for line, entry in enumerate(tree._tree_lines):
+            node = getattr(entry, "node", None)
+            data = node.data if node is not None else None
+            if data and data.get("moref") == self._cursor_ref:
+                tree.cursor_line = line
+                self._show(data)
+                return
 
     def apply_settings(self) -> None:
         """Which types start open is decided while the tree is built, so it is rebuilt."""
@@ -777,7 +837,12 @@ class ExplorerScreen(Screen):
                 # are connected. It briefly depended on both, which is not something a
                 # reader can hold — and the defaults leave pools and vApps closed because
                 # the cluster above them already lists every VM they hold.
-                expanded = tag in self.app.settings.tree_expanded
+                # The setting is the default; what the operator did to *this* branch
+                # wins over it, in both directions.
+                ref = row.get("moref", "")
+                expanded = (ref in self._opened_refs or
+                            (tag in self.app.settings.tree_expanded
+                             and ref not in self._collapsed_refs))
                 child_node = node.add(label, data=row, expand=expanded)
                 self.add_branch(child_node, tag, row, pad + ("  " if extra else ""),
                                 index=index)

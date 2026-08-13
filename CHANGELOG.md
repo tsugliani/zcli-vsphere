@@ -58,6 +58,15 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **The explorer no longer collapses itself when the inventory changes.** The push-based
+  refresh was working — a new VM did arrive within a second — but every rebuild reset the
+  branches to their defaults and the cursor to the first row, so the object that caused
+  the rebuild was hidden inside a branch that had just closed. What you opened and closed
+  is kept, and the cursor stays on the object it was on.
+
+- **Every address VMware Tools reports is shown**, each with the interface it is on. Only
+  `ipConfig` was read, so a guest reporting the flat `ipAddress` list showed nothing.
+
 - **`D` on a template opens the deploy wizard.** It asked for a VM name and nothing else,
   then failed with `VirtualMachine.clone parameter invalid` — a clone needs a folder, a
   pool, a datastore, its NIC map and its OVF answers. It is the same form the Template
@@ -282,6 +291,15 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   into the next column with no space at all.
 
 ### Fixed
+
+- **The explorer no longer collapses itself when the inventory changes.** The push-based
+  refresh was working — a new VM did arrive within a second — but every rebuild reset the
+  branches to their defaults and the cursor to the first row, so the object that caused
+  the rebuild was hidden inside a branch that had just closed. What you opened and closed
+  is kept, and the cursor stays on the object it was on.
+
+- **Every address VMware Tools reports is shown**, each with the interface it is on. Only
+  `ipConfig` was read, so a guest reporting the flat `ipAddress` list showed nothing.
 
 - **`D` on a template opens the deploy wizard.** It asked for a VM name and nothing else,
   then failed with `VirtualMachine.clone parameter invalid` — a clone needs a folder, a

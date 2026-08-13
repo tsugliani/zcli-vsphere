@@ -3653,6 +3653,49 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=233, area="Explorer", title="The tree collapsed itself every time the vCenter changed",
+   symptom="<em>When cloning a VM I don\'t see it in the tree view — I thought we fixed "
+           "the explorer to refresh automatically with WaitForUpdatesEx.</em>",
+   cause="The watcher was working. Measured it: creating a VM on the vCenter produced "
+         "<code>Change(tags={\'vm\', \'tpl\'}, structural=True)</code> within a second, "
+         "and the tree did rebuild and did contain the new VM. What it also did was "
+         "reset every branch to the defaults and the cursor to row zero — so the object "
+         "that caused the rebuild was inside a branch that had just snapped shut, in a "
+         "tree that had jumped back to the top.",
+   fix="What the operator opened and closed is remembered by moref and beats the "
+       "defaults in both directions, the roots included; the cursor goes back to the "
+       "object it was on. Nothing else about the refresh changed, because nothing else "
+       "was wrong with it.",
+   why="Two traps on the way, both worth keeping. The state was first held in "
+       "<code>self._open</code> and <code>self._closed</code> — and "
+       "<code>MessagePump</code> owns <code>_closed</code>, so the framework replaced the "
+       "set with a bool the moment the screen closed and the failure read "
+       "<em>argument of type &#39;bool&#39; is not iterable</em> from a line that "
+       "mentions no bool. The guard that exists for exactly this missed it twice over: it "
+       "skipped names beginning with an underscore, and it read only plain assignments "
+       "where this was an annotated one. Both fixed — and it immediately found a second "
+       "collision nobody had noticed, <code>TaskScreen._closing</code> against "
+       "<code>MessagePump._closing</code>.<br><br>"
+       "And the first cursor test passed with the restore deleted, because the rebuilt "
+       "tree had the same shape and the same line number landed on the same object. It "
+       "asserts the cursor left the first row before it asserts where it came back to.",
+   tag="reported"),
+
+ dict(n=234, area="Guest", title="Only some of a VM\'s addresses reached the screen",
+   symptom="Asked for every IP address VMware Tools reports, in the VM page\'s Tools "
+           "section.",
+   cause="The page read <code>ipConfig</code> and nothing else. That is what a modern "
+         "open-vm-tools fills in — with the prefix length — but a guest that reports only "
+         "the flat <code>ipAddress</code> list had nothing on screen at all, and neither "
+         "did an address vCenter had picked as primary that no NIC claimed.",
+   fix="Both sources, the flat list as a per-NIC fallback so nothing is listed twice, and "
+       "the primary appended only when no NIC claimed it.",
+   why="Each address says which interface it is on, because on a VM with two legs that is "
+       "what makes them actionable: which one to ssh to, which one the firewall sees. And "
+       "the fallback is per NIC rather than a second pass over everything, so a guest that "
+       "fills in both — most of them — does not list every address twice.",
+   tag="reported"),
+
  dict(n=232, area="Deploy", title="Deploy from a template asked for a name and nothing else",
    symptom="<em>Selecting a template, x then D, only asks for the VM name, everything "
            "else is missing, and validating fails with `deploy from this failed: "
@@ -4367,7 +4410,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 715, "no network, no config, no vCenter", "the default run"),
+ ("unit", 718, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

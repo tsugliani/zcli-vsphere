@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 231 problems the build actually hit — including one where my own safety guard
+      records the 233 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 715 unit &middot; 10 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 718 unit &middot; 10 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (231)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (233)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3725,6 +3725,38 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-233">
+        <header>
+          <span class="num">233</span>
+          <div>
+            <h3>The tree collapsed itself every time the vCenter changed</h3>
+            <p class="area">Explorer &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>When cloning a VM I don't see it in the tree view — I thought we fixed the explorer to refresh automatically with WaitForUpdatesEx.</em></dd>
+          <dt>Cause</dt><dd>The watcher was working. Measured it: creating a VM on the vCenter produced <code>Change(tags={'vm', 'tpl'}, structural=True)</code> within a second, and the tree did rebuild and did contain the new VM. What it also did was reset every branch to the defaults and the cursor to row zero — so the object that caused the rebuild was inside a branch that had just snapped shut, in a tree that had jumped back to the top.</dd>
+          <dt>Fix</dt><dd>What the operator opened and closed is remembered by moref and beats the defaults in both directions, the roots included; the cursor goes back to the object it was on. Nothing else about the refresh changed, because nothing else was wrong with it.</dd>
+          <dt>Why this way</dt><dd class="why">Two traps on the way, both worth keeping. The state was first held in <code>self._open</code> and <code>self._closed</code> — and <code>MessagePump</code> owns <code>_closed</code>, so the framework replaced the set with a bool the moment the screen closed and the failure read <em>argument of type &#39;bool&#39; is not iterable</em> from a line that mentions no bool. The guard that exists for exactly this missed it twice over: it skipped names beginning with an underscore, and it read only plain assignments where this was an annotated one. Both fixed — and it immediately found a second collision nobody had noticed, <code>TaskScreen._closing</code> against <code>MessagePump._closing</code>.<br><br>And the first cursor test passed with the restore deleted, because the rebuilt tree had the same shape and the same line number landed on the same object. It asserts the cursor left the first row before it asserts where it came back to.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-234">
+        <header>
+          <span class="num">234</span>
+          <div>
+            <h3>Only some of a VM's addresses reached the screen</h3>
+            <p class="area">Guest &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd>Asked for every IP address VMware Tools reports, in the VM page's Tools section.</dd>
+          <dt>Cause</dt><dd>The page read <code>ipConfig</code> and nothing else. That is what a modern open-vm-tools fills in — with the prefix length — but a guest that reports only the flat <code>ipAddress</code> list had nothing on screen at all, and neither did an address vCenter had picked as primary that no NIC claimed.</dd>
+          <dt>Fix</dt><dd>Both sources, the flat list as a per-NIC fallback so nothing is listed twice, and the primary appended only when no NIC claimed it.</dd>
+          <dt>Why this way</dt><dd class="why">Each address says which interface it is on, because on a VM with two legs that is what makes them actionable: which one to ssh to, which one the firewall sees. And the fallback is per NIC rather than a second pass over everything, so a guest that fills in both — most of them — does not list every address twice.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-232">
         <header>
           <span class="num">232</span>
@@ -3975,7 +4007,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">715</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">718</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">10</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

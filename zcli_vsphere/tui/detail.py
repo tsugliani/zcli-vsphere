@@ -165,6 +165,40 @@ def _gauge(label: str, pct: float, suffix: str = "", width: int = 6) -> Text:
     return out
 
 
+def guest_addresses(guest) -> list[tuple[str, str]]:
+    """Every address VMware Tools reports, with the interface it is on.
+
+    Two sources, because guests differ: `ipConfig` carries the prefix length and the
+    state, and is what a modern open-vm-tools fills in — but a guest that reports only
+    the flat `ipAddress` list had nothing on screen at all, which is the report this
+    exists for. The flat list is read as a fallback per NIC rather than as a replacement,
+    so nothing is shown twice.
+
+    `guest.ipAddress` is appended last when it is in neither: vCenter picks a primary from
+    what Tools sent, and an address it knows about that no NIC claimed is worth showing
+    rather than dropping on a technicality.
+    """
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+
+    for nic in (getattr(guest, "net", None) or []):
+        where = nic.network or nic.macAddress or ""
+        configured = [(f"{a.ipAddress}/{a.prefixLength}", a.ipAddress)
+                      for a in (nic.ipConfig.ipAddress if nic.ipConfig else [])]
+        if not configured:
+            configured = [(address, address) for address in (nic.ipAddress or [])]
+        for shown, bare in configured:
+            if bare in seen:
+                continue
+            seen.add(bare)
+            out.append((shown, where))
+
+    primary = getattr(guest, "ipAddress", None)
+    if primary and primary not in seen:
+        out.append((primary, ""))
+    return out
+
+
 def _action_note(action, usable: bool, limit: int = 0) -> tuple[str, str]:
     """What follows an action's name: why it cannot run, or what running it means.
 
@@ -1721,14 +1755,15 @@ class DetailScreen(DeployRunner, Screen):
         ]
         if vm is not None:
             guest = vm.guest
-            addresses = [
-                f"{a.ipAddress}/{a.prefixLength}"
-                for nic in (guest.net or [])
-                for a in (nic.ipConfig.ipAddress if nic.ipConfig else [])
-            ]
-            for index, address in enumerate(addresses):
+            for index, (address, where) in enumerate(guest_addresses(guest)):
+                line = Text(address, style=theme.IP)
+                if where:
+                    # Which NIC it is on, in the muted grey: on a VM with two legs the
+                    # addresses are the answer and the interface is what makes them
+                    # actionable — which one to ssh to, which one the firewall sees.
+                    line.append(f"   {where}", style=theme.MUTED)
                 tools_block.append(
-                    ("addresses" if index == 0 else CONTINUED, address, None)
+                    ("addresses" if index == 0 else CONTINUED, line, None)
                 )
             if guest.guestFamily:
                 tools_block.insert(3, ("family", guest.guestFamily, None))

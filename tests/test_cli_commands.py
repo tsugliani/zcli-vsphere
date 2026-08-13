@@ -1266,3 +1266,48 @@ def test_a_url_keeps_its_host_when_it_has_to_be_cut():
 
     # Tighter than the host itself: a middle cut, and still both ends of something.
     assert len(_fit(url, 24)) <= 24
+
+
+def test_every_address_vmware_tools_reports_is_shown_with_its_interface():
+    """Asked for: all of a VM's IP addresses, from Tools, on the detail page.
+
+    Two sources, because guests differ. `ipConfig` carries the prefix and is what a modern
+    open-vm-tools fills in; a guest that reports only the flat `ipAddress` list had nothing
+    on screen at all. The flat list is a per-NIC fallback rather than a second pass, so
+    nothing appears twice — and `guest.ipAddress` is added only when no NIC claimed it,
+    because an address vCenter knows about should not be dropped on a technicality.
+    """
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere.tui.detail import guest_addresses
+
+    def nic(network, mac, configured=(), flat=()):
+        return N(network=network, macAddress=mac, ipAddress=list(flat),
+                 ipConfig=N(ipAddress=[N(ipAddress=a, prefixLength=p)
+                                       for a, p in configured]) if configured else None)
+
+    guest = N(
+        ipAddress="10.0.0.5",
+        net=[
+            nic("VM Network", "00:1", configured=[("10.0.0.5", 24), ("fe80::1", 64)]),
+            # Reports the flat list only — the case that showed nothing before.
+            nic("Storage", "00:2", flat=["10.9.9.9"]),
+            # Both, and the same address twice: it must not be listed twice.
+            nic("Backup", "00:3", configured=[("10.8.8.8", 24)], flat=["10.8.8.8"]),
+        ],
+    )
+
+    shown = guest_addresses(guest)
+
+    assert [address for address, _where in shown] == [
+        "10.0.0.5/24", "fe80::1/64", "10.9.9.9", "10.8.8.8/24"], shown
+    assert [where for _a, where in shown] == [
+        "VM Network", "VM Network", "Storage", "Backup"], shown
+
+    # A primary no NIC claimed is still worth showing; one that a NIC claimed is not
+    # repeated.
+    orphan = guest_addresses(N(ipAddress="172.16.0.1", net=[nic("VM Network", "00:1")]))
+    assert orphan == [("172.16.0.1", "")], orphan
+
+    # And a guest with nothing to say says nothing rather than raising.
+    assert guest_addresses(N(ipAddress=None, net=None)) == []

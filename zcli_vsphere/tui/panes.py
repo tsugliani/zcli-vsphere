@@ -280,7 +280,9 @@ class TaskScreen(Screen):
     def __init__(self, **kw):
         super().__init__(**kw)
         self._watcher: metrics.TaskWatcher | None = None
-        self._closing = False
+        # Not `_closing`: `MessagePump` owns that name for its own shutdown, and a screen
+        # writing over it is the same trap that took an afternoon in the explorer.
+        self._leaving = False
         self.pushed = True
         # The rows the spinner is turning on. Empty until the first paint, so the timer
         # can start before there is anything to spin.
@@ -361,7 +363,7 @@ class TaskScreen(Screen):
     def on_unmount(self) -> None:
         # CancelWaitForUpdates unblocks the waiting thread immediately; without it the
         # worker sits on the socket until its timeout expires.
-        self._closing = True
+        self._leaving = True
         if self._watcher is not None:
             self._watcher.stop()
             self._watcher = None
@@ -385,7 +387,7 @@ class TaskScreen(Screen):
         """
         from ..vsphere import is_transient
 
-        while not self._closing:
+        while not self._leaving:
             watcher = metrics.TaskWatcher(self.app.session)
             try:
                 watcher.start()
@@ -397,13 +399,13 @@ class TaskScreen(Screen):
 
             # Leaving the screen while start() was still running would otherwise let this
             # assignment resurrect a watcher nobody will ever stop.
-            if self._closing:
+            if self._leaving:
                 watcher.stop()
                 return
 
             self._watcher = watcher
             try:
-                while self._watcher is watcher and not self._closing:
+                while self._watcher is watcher and not self._leaving:
                     tasks = watcher.wait()
                     if tasks is None:
                         continue
@@ -411,7 +413,7 @@ class TaskScreen(Screen):
                 return
             except Exception as exc:  # noqa: BLE001
                 watcher.stop()
-                if self._closing:
+                if self._leaving:
                     return
                 if not (is_transient(exc) and self.app.session.recover(exc)):
                     self.app.call_from_thread(self._degrade, str(exc))
