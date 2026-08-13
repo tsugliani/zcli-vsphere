@@ -8181,3 +8181,63 @@ def test_the_marker_on_a_vm_being_created_keeps_turning():
             return seen
 
     assert len(asyncio.run(frames())) > 1, "the spinner never moved"
+
+
+def test_the_global_keys_work_from_every_screen():
+    """Asked for: Ctrl+E and Ctrl+T should work everywhere.
+
+    They did not. A binding on the app is only reached when nothing above it wanted the
+    key, so every modal swallowed them — the actions pane, the help overlay, the deploy
+    form — and the Search view's filter box took Ctrl+E for itself. Which is exactly the
+    set of screens somebody reaches for the environment manager *from*.
+
+    Ctrl+K is in here too: it had the same fault and the same fix, and three keys
+    advertised as global should not be global in different amounts.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def reachable():
+        from zcli_vsphere.tui.deploy import DeployForm
+        from zcli_vsphere.tui.detail import DetailScreen, PromptScreen
+        from zcli_vsphere.tui.help import HelpScreen
+
+        wrong = []
+        for key, expected in (("ctrl+e", "EnvScreen"), ("ctrl+t", "TemplateScreen"),
+                              ("ctrl+k", "PaletteScreen")):
+            app = ZcliApp(DemoSession())
+            async with app.run_test(size=(120, 44)) as pilot:
+                for _ in range(14):
+                    await pilot.pause()
+                vm = rows_for(app.session, "vm")[0]
+                tpl = rows_for(app.session, "tpl")[0]
+                panes = {
+                    "explorer": None,
+                    "actions": DetailScreen(vm, open_actions=True),
+                    "help": HelpScreen(),
+                    # The two with a text field in them: an Input takes almost every key,
+                    # which is what made Ctrl+E unreachable from the Search view.
+                    "prompt": PromptScreen("how many?"),
+                    "deploy": DeployForm(app.session, tpl),
+                }
+                for name, screen in panes.items():
+                    if screen is not None:
+                        app.push_screen(screen)
+                        for _ in range(16):
+                            await pilot.pause()
+                    await pilot.press(key)
+                    for _ in range(12):
+                        await pilot.pause()
+                    if type(app.screen).__name__ != expected:
+                        wrong.append(f"{key} from {name}: {type(app.screen).__name__}")
+                    while len(app.screen_stack) > 2:
+                        app.pop_screen()
+                        for _ in range(4):
+                            await pilot.pause()
+        return wrong
+
+    wrong = asyncio.run(reachable())
+    assert not wrong, f"the global keys did not work: {wrong}"

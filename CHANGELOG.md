@@ -58,6 +58,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **`Ctrl+E`, `Ctrl+T` and `Ctrl+K` work from every screen.** They were bound on the app,
+  which is only reached when nothing above wants the key — so every modal swallowed them,
+  and the Search view's filter box took `Ctrl+E` for itself.
+
 - **A VM being cloned appears in the explorer, marked.** It was in the inventory within
   seconds but had no host yet, and the Hosts lens drops a VM it cannot place — so it only
   turned up when the clone finished. Unplaceable rows are carried up to the datacenter,
@@ -306,6 +310,10 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   into the next column with no space at all.
 
 ### Fixed
+
+- **`Ctrl+E`, `Ctrl+T` and `Ctrl+K` work from every screen.** They were bound on the app,
+  which is only reached when nothing above wants the key — so every modal swallowed them,
+  and the Search view's filter box took `Ctrl+E` for itself.
 
 - **A VM being cloned appears in the explorer, marked.** It was in the inventory within
   seconds but had no host yet, and the Hosts lens drops a VM it cannot place — so it only

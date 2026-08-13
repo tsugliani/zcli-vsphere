@@ -1471,9 +1471,14 @@ class ZcliApp(App):
     BINDINGS = [
         Binding("tab", "next_view", "next view", show=False),
         Binding("shift+tab", "previous_view", "previous view", show=False),
-        Binding("ctrl+k", "palette", "search", show=False),
-        Binding("ctrl+e", "environments", "environments", show=False),
-        Binding("ctrl+t", "templates", "templates", show=False),
+        # `priority` on the four that are advertised as working everywhere. Without it an
+        # app binding is only reached when nothing above it wanted the key: a modal pane
+        # swallowed all four, and the Search view's filter box took Ctrl+E for itself, so
+        # the two managers were unreachable from exactly the screens you would reach for
+        # them from.
+        Binding("ctrl+k", "palette", "search", show=False, priority=True),
+        Binding("ctrl+e", "environments", "environments", show=False, priority=True),
+        Binding("ctrl+t", "templates", "templates", show=False, priority=True),
         Binding("question_mark", "help", "help", show=False),
         Binding("f10", "settings", "settings", show=False),
         Binding("f12", "logs", "logs", show=False),

@@ -3653,6 +3653,23 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=237, area="Keys", title="The global shortcuts were global only where nothing else wanted them",
+   symptom="<em>Ctrl+E and Ctrl+T should be global and work everywhere.</em>",
+   cause="They are bound on the app, which sounds global and is not: an app binding is "
+         "reached only when nothing above it wanted the key. Every modal swallowed them — "
+         "the actions pane, the help overlay, the deploy form — and the Search view\'s "
+         "filter box took <kbd>Ctrl+E</kbd> for itself, since an <code>Input</code> takes "
+         "almost every key. Which is exactly the set of screens somebody reaches for the "
+         "environment manager <em>from</em>.",
+   fix="<code>priority=True</code> on the three keys advertised as working everywhere — "
+       "<kbd>Ctrl+E</kbd>, <kbd>Ctrl+T</kbd> and <kbd>Ctrl+K</kbd>, which had the same "
+       "fault and was not reported yet.",
+   why="Three keys documented as global should not be global in different amounts, and "
+       "the one nobody had complained about was going to be the next report. The test "
+       "presses all three from five screens, two of which hold a text field, because "
+       "that is where the failure actually lived.",
+   tag="reported"),
+
  dict(n=236, area="Explorer", title="A VM being cloned was in the inventory and not in the tree",
    symptom="<em>I still don\'t see a cloning VM in the explorer view, it should show with "
            "a spinner.</em>",
@@ -4480,7 +4497,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 725, "no network, no config, no vCenter", "the default run"),
+ ("unit", 726, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
