@@ -3693,7 +3693,16 @@ ISSUES = [
    why="Each address says which interface it is on, because on a VM with two legs that is "
        "what makes them actionable: which one to ssh to, which one the firewall sees. And "
        "the fallback is per NIC rather than a second pass over everything, so a guest that "
-       "fills in both — most of them — does not list every address twice.",
+       "fills in both — most of them — does not list every address twice.<br><br>"
+       "Reported again the next day against a VM called <em>ploup</em>, and this time the "
+       "page was right: that guest reports no interfaces at all — no addresses, no routes, "
+       "DNS pointing at 127.0.0.1 — with a connected adapter and Tools running. Being "
+       "right and unable to say so is indistinguishable from being broken, which is how "
+       "it came back as a bug. Three situations look identical as a blank line and are "
+       "not the same problem: nobody to ask (Tools is not running), nobody listening "
+       "(every adapter disconnected, or none fitted), and nothing to say — a guest whose "
+       "networking did not come up, which is worth seeing on the page rather than "
+       "discovering later.",
    tag="reported"),
 
  dict(n=232, area="Deploy", title="Deploy from a template asked for a name and nothing else",
@@ -4410,7 +4419,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 718, "no network, no config, no vCenter", "the default run"),
+ ("unit", 719, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

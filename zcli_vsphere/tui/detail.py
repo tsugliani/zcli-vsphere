@@ -165,6 +165,27 @@ def _gauge(label: str, pct: float, suffix: str = "", width: int = 6) -> Text:
     return out
 
 
+def address_silence(vm, guest, tools_running: bool) -> tuple[str, str | None]:
+    """Why there are no addresses to show, in the terms the operator can act on.
+
+    Three different situations that look identical as a blank line: nobody to ask, nobody
+    listening, and nothing to say. The last one is the interesting case — a VM with a
+    connected adapter whose guest reports no interface at all is a guest whose networking
+    did not come up, and that is worth seeing on the page rather than discovering later.
+    """
+    if not tools_running:
+        return "unknown — VMware Tools is not running", theme.MUTED
+    try:
+        adapters = list(ops.nics(vm))
+    except Exception:  # noqa: BLE001 - the page must not die for a device list
+        adapters = []
+    if not adapters:
+        return "none — this VM has no network adapter", theme.MUTED
+    if not any(bool(d.connectable and d.connectable.connected) for d in adapters):
+        return "none — every adapter is disconnected", theme.ORANGE
+    return "none reported by the guest — interface down, or waiting on DHCP", theme.ORANGE
+
+
 def guest_addresses(guest) -> list[tuple[str, str]]:
     """Every address VMware Tools reports, with the interface it is on.
 
@@ -1755,7 +1776,14 @@ class DetailScreen(DeployRunner, Screen):
         ]
         if vm is not None:
             guest = vm.guest
-            for index, (address, where) in enumerate(guest_addresses(guest)):
+            found = guest_addresses(guest)
+            if not found:
+                # An empty section reads as a fault in this tool — it was reported as
+                # one. Silence is never the answer: either the guest cannot be asked, or
+                # it was asked and had nothing to say, and those are different problems.
+                why, colour = address_silence(vm, guest, tools == "guestToolsRunning")
+                tools_block.append(("addresses", why, colour))
+            for index, (address, where) in enumerate(found):
                 line = Text(address, style=theme.IP)
                 if where:
                     # Which NIC it is on, in the muted grey: on a VM with two legs the

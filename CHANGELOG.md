@@ -65,7 +65,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   is kept, and the cursor stays on the object it was on.
 
 - **Every address VMware Tools reports is shown**, each with the interface it is on. Only
-  `ipConfig` was read, so a guest reporting the flat `ipAddress` list showed nothing.
+  `ipConfig` was read, so a guest reporting the flat `ipAddress` list showed nothing — and
+  where there are genuinely none, the page says which of the reasons applies rather than
+  leaving a blank that reads as a fault.
 
 - **`D` on a template opens the deploy wizard.** It asked for a VM name and nothing else,
   then failed with `VirtualMachine.clone parameter invalid` — a clone needs a folder, a
@@ -299,7 +301,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   is kept, and the cursor stays on the object it was on.
 
 - **Every address VMware Tools reports is shown**, each with the interface it is on. Only
-  `ipConfig` was read, so a guest reporting the flat `ipAddress` list showed nothing.
+  `ipConfig` was read, so a guest reporting the flat `ipAddress` list showed nothing — and
+  where there are genuinely none, the page says which of the reasons applies rather than
+  leaving a blank that reads as a fault.
 
 - **`D` on a template opens the deploy wizard.** It asked for a VM name and nothing else,
   then failed with `VirtualMachine.clone parameter invalid` — a clone needs a folder, a

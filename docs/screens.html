@@ -163,7 +163,7 @@
       records the 233 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 718 unit &middot; 10 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 719 unit &middot; 10 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -3753,7 +3753,7 @@
           <dt>Symptom</dt><dd>Asked for every IP address VMware Tools reports, in the VM page's Tools section.</dd>
           <dt>Cause</dt><dd>The page read <code>ipConfig</code> and nothing else. That is what a modern open-vm-tools fills in — with the prefix length — but a guest that reports only the flat <code>ipAddress</code> list had nothing on screen at all, and neither did an address vCenter had picked as primary that no NIC claimed.</dd>
           <dt>Fix</dt><dd>Both sources, the flat list as a per-NIC fallback so nothing is listed twice, and the primary appended only when no NIC claimed it.</dd>
-          <dt>Why this way</dt><dd class="why">Each address says which interface it is on, because on a VM with two legs that is what makes them actionable: which one to ssh to, which one the firewall sees. And the fallback is per NIC rather than a second pass over everything, so a guest that fills in both — most of them — does not list every address twice.</dd>
+          <dt>Why this way</dt><dd class="why">Each address says which interface it is on, because on a VM with two legs that is what makes them actionable: which one to ssh to, which one the firewall sees. And the fallback is per NIC rather than a second pass over everything, so a guest that fills in both — most of them — does not list every address twice.<br><br>Reported again the next day against a VM called <em>ploup</em>, and this time the page was right: that guest reports no interfaces at all — no addresses, no routes, DNS pointing at 127.0.0.1 — with a connected adapter and Tools running. Being right and unable to say so is indistinguishable from being broken, which is how it came back as a bug. Three situations look identical as a blank line and are not the same problem: nobody to ask (Tools is not running), nobody listening (every adapter disconnected, or none fitted), and nothing to say — a guest whose networking did not come up, which is worth seeing on the page rather than discovering later.</dd>
         </dl>
       </article>
 
@@ -4007,7 +4007,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">718</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">719</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">10</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

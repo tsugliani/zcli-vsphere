@@ -1311,3 +1311,49 @@ def test_every_address_vmware_tools_reports_is_shown_with_its_interface():
 
     # And a guest with nothing to say says nothing rather than raising.
     assert guest_addresses(N(ipAddress=None, net=None)) == []
+
+
+def test_a_vm_with_no_addresses_says_why_rather_than_showing_a_blank():
+    """Reported: "I created a VM named ploup and I don't see the IP information".
+
+    The guest genuinely reported none — no interfaces, DNS pointing at 127.0.0.1, no
+    routes — with a connected adapter and Tools running. So the page was right and unable
+    to say so, which is indistinguishable from a fault in this tool.
+
+    Three situations look identical as a blank line and are not the same problem: nobody
+    to ask, nobody listening, and nothing to say.
+    """
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import theme
+    from zcli_vsphere.tui.detail import address_silence
+
+    def adapter(connected=True):
+        return N(connectable=N(connected=connected))
+
+    class VM:
+        def __init__(self, adapters):
+            self.adapters = adapters
+
+    import zcli_vsphere.tui.detail as detail
+
+    original = detail.ops.nics
+    detail.ops.nics = lambda vm: list(vm.adapters)
+    try:
+        text, _colour = address_silence(VM([adapter()]), N(), tools_running=False)
+        assert "Tools is not running" in text, text
+
+        text, _colour = address_silence(VM([]), N(), tools_running=True)
+        assert "no network adapter" in text, text
+
+        text, colour = address_silence(VM([adapter(connected=False)]), N(),
+                                       tools_running=True)
+        assert "disconnected" in text and colour == theme.ORANGE, text
+
+        # ploup: Tools running, adapter connected, guest reporting nothing.
+        text, colour = address_silence(VM([adapter()]), N(), tools_running=True)
+        assert "none reported by the guest" in text, text
+        assert "DHCP" in text, "it should say what to go and look at"
+        assert colour == theme.ORANGE, "a VM that should have an address and has none"
+    finally:
+        detail.ops.nics = original
