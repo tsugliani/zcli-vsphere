@@ -8098,3 +8098,86 @@ def test_the_tree_marks_whatever_has_a_task_running_on_it():
     assert "clone" in during and "42%" in during, during
     assert "clone" not in after, "the marker outlived the task"
     assert after == before, f"the label did not come back: {before!r} -> {after!r}"
+
+
+def test_a_vm_with_no_host_is_drawn_in_its_cluster_not_beside_the_datacenter():
+    """Reported: the cloning VM showed up in the wrong place in Hosts & Clusters.
+
+    It had nowhere better to go — the lens places a VM through its host, and a clone has
+    none for the length of the copy. But it knows its *pool* from the start, and the pool
+    knows its cluster, which is where it will be running in a minute. Beside the
+    datacenter and then jumping is worse than in the right place from the start.
+    """
+    import asyncio
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def placed():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            for _ in range(20):
+                await pilot.pause()
+            screen = app.screen
+            cluster = inventory.rows_for(app.session, "cl")[0]
+            pool = next(r for r in inventory.rows_for(app.session, "rp")
+                        if r["path"].startswith(cluster["path"] + "/"))
+            inventory.rows_for(app.session, "vm").append({
+                "moref": "vm-9999", "name": "clone-in-flight", "tag": "vm",
+                "path": "/zpod-dc01/vm/zcli-templates/clone-in-flight",
+                "runtime.host": None, "resourcePool": N(_moId=pool["moref"]),
+            })
+            index = screen._index(app.session)
+            inside = {cluster["moref"], pool["moref"]}
+            datacenters = {r["moref"] for r in inventory.rows_for(app.session, "dc")}
+            return inside, datacenters, [
+                parent for parent, kids in index.children.items()
+                if any(k["moref"] == "vm-9999" for k in kids)]
+
+    inside, datacenters, where = asyncio.run(placed())
+
+    # In the cluster it is being made in — under the cluster itself where the pool is the
+    # cluster's own root and hidden, or under that pool where it is a real one. Either is
+    # the right subtree; beside the datacenter is what it used to be, and is not.
+    assert where and set(where) <= inside, f"drawn under {where}"
+    assert not set(where) & datacenters, "still drawn beside the datacenter"
+
+
+def test_the_marker_on_a_vm_being_created_keeps_turning():
+    """Reported: the spinner was frozen in the Hosts view and animated on the template.
+
+    The template is the clone's *source*, so it has a task and was repainted on the timer.
+    The copy has no task naming it — that is the whole difficulty — so keying the repaint
+    on the busy map alone left its spinner on whichever frame it was first drawn with.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def frames():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            for _ in range(20):
+                await pilot.pause()
+            screen = app.screen
+            # A row mid-creation, drawn: no uuid and no host.
+            row = dict(rows_for(app.session, "vm")[0])
+            row.update({"moref": "vm-9999", "name": "clone-in-flight",
+                        "runtime.host": None, "config.instanceUuid": None})
+            node, pad, leaf, extra = next(iter(screen._node_by_ref.values()))
+            screen._node_by_ref = {"vm-9999": (node, pad, leaf, extra)}
+            node.data = row
+            screen._creating = True
+
+            seen = set()
+            for _ in range(40):
+                screen._repaint_busy()
+                await pilot.pause()
+                seen.update(c for c in node.label.plain if c in "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
+            return seen
+
+    assert len(asyncio.run(frames())) > 1, "the spinner never moved"

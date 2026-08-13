@@ -459,6 +459,9 @@ class ExplorerScreen(Screen):
         # the copy — vCenter attaches the task to what it is reading, and the destination
         # carries no task at all even though it is already in the inventory.
         self._busy: dict[str, object] = {}
+        # Whether anything on screen is mid-creation, so the spinner timer knows to turn
+        # without walking every row twelve times a second to find out.
+        self._creating = False
         self._node_by_ref: dict[str, object] = {}
         self._task_watchers: list = []
 
@@ -579,7 +582,7 @@ class ExplorerScreen(Screen):
         self._repaint_busy(previous=True)
 
     def _spin_busy(self) -> None:
-        if self._busy:
+        if self._busy or self._creating:
             self._repaint_busy()
 
     def _look_again(self) -> None:
@@ -609,7 +612,12 @@ class ExplorerScreen(Screen):
             row = node.data
             if row is None:
                 continue
-            if row.get("name", "") not in self._busy and not previous:
+            # Both kinds of marker: something with a task on it, and something vCenter
+            # has registered and not finished. The second has no task naming it — that is
+            # the whole difficulty — so keying the repaint on `_busy` alone left the
+            # spinner on a cloning VM frozen while the source's turned.
+            if not previous and (row.get("name", "") not in self._busy
+                                 and not being_created(row)):
                 continue
             with contextlib.suppress(Exception):  # the node may have gone
                 node.set_label(Text(pad) + indented(self._label(row.get("tag", ""), row),
@@ -748,6 +756,9 @@ class ExplorerScreen(Screen):
                                 expand=self._starts_open(row))
                 self.add_branch(node, "dc", row, index=index)
 
+        self._creating = any(being_created(node.data)
+                             for node, _pad, _leaf, _extra in self._node_by_ref.values()
+                             if node.data)
         self.query_one("#treepane").loading = False
         tree.focus()
         if tree.cursor_line < 0:
@@ -889,7 +900,12 @@ class ExplorerScreen(Screen):
         if self.lens == "hosts" and row["tag"] == "vm":
             host = row.get("runtime.host")
             if host is None:
-                return None
+                # No host yet — which is every VM for the length of a clone. Its pool is
+                # set from the start, and the root pool is hidden, so the re-parenting
+                # above carries it up to the cluster: the place it will be running in a
+                # minute, rather than beside the datacenter and then jumping.
+                pool = row.get("resourcePool")
+                return getattr(pool, "_moId", None) if pool is not None else None
             # Up one level: a VM sits under its *cluster*, beside the hosts, not under the
             # host that happens to be running it right now. DRS moves it; the cluster does
             # not, and "which host is it on" is a column, not a place in a tree.

@@ -163,7 +163,7 @@
       records the 235 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 723 unit &middot; 10 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 725 unit &middot; 10 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -3737,7 +3737,7 @@
           <dt>Symptom</dt><dd><em>I still don't see a cloning VM in the explorer view, it should show with a spinner.</em></dd>
           <dt>Cause</dt><dd>Three faults stacked, and the first two are why it was invisible rather than merely unmarked. Measured against a real clone on the lab vCenter: the destination is registered 2.4 s in, at 40% — but with no host yet. The Hosts lens places a VM under its cluster <em>via its host</em>, so it fell through to its folder, which that lens does not draw, and the row was dropped. And the pushed change arrives at +0.2 s — before the VM is registered — with the next one only at +50 s, when the copy finishes, so the tree read too early and had no reason to look again.</dd>
           <dt>Fix</dt><dd>A folder the lens does not draw is hidden rather than skipped, so anything under it is carried up to something that is; the Hosts lens draws VMs under a datacenter, which is where an unplaced one lands. While any task is running the tree re-reads every five seconds and stops the moment none is. And the row is marked with a spinner and the word <em>creating</em>.</dd>
-          <dt>Why this way</dt><dd class="why">vCenter offers no way to tie a destination to the task making it: the clone task belongs to the <em>source</em>, and the destination carries none — checked, its <code>recentTask</code> is empty throughout. What it does lack is its instance uuid, which is assigned when the copy completes. That plus the missing host is the mark, and both are needed: an unset property is <em>absent</em> from a collected row rather than None, so "no uuid" cannot be told from "never asked".<br><br>The obvious implementation was worse. Keying busy objects by <code>info.entity</code> meant asking the collector for it — which is exactly what an existing test forbids, because a task whose entity is a type pyVmomi cannot map, a content library sync on a provider vCenter, fails to deserialise and takes the row with it. Matching on the name vCenter already reports is worse in theory and correct in practice.<br><br>One more collision on the way — <code>self._nodes</code>, which is Textual's own child list. The guard now reads every method rather than constructors alone, which is how this one was missed.</dd>
+          <dt>Why this way</dt><dd class="why">vCenter offers no way to tie a destination to the task making it: the clone task belongs to the <em>source</em>, and the destination carries none — checked, its <code>recentTask</code> is empty throughout. What it does lack is its instance uuid, which is assigned when the copy completes. That plus the missing host is the mark, and both are needed: an unset property is <em>absent</em> from a collected row rather than None, so "no uuid" cannot be told from "never asked".<br><br>The obvious implementation was worse. Keying busy objects by <code>info.entity</code> meant asking the collector for it — which is exactly what an existing test forbids, because a task whose entity is a type pyVmomi cannot map, a content library sync on a provider vCenter, fails to deserialise and takes the row with it. Matching on the name vCenter already reports is worse in theory and correct in practice.<br><br>One more collision on the way — <code>self._nodes</code>, which is Textual's own child list. The guard now reads every method rather than constructors alone, which is how this one was missed.<br><br>Two follow-ups from watching it work. It was drawn beside the datacenter, which was where an unplaceable row was carried to — but a clone knows its <em>pool</em> from the first second, and the pool knows its cluster, so it is drawn in the cluster it is being made in and does not jump when the copy finishes. And its spinner was frozen while the template's turned: the template is the clone's source and has a task, so the timer repainted it, while the copy — which has no task naming it, the whole difficulty — was never in the set the timer walked.</dd>
         </dl>
       </article>
 
@@ -4039,7 +4039,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">723</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">725</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">10</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

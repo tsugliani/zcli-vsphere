@@ -320,6 +320,11 @@ VM_PROPS = (
     # every list. One scalar to make it visible.
     "runtime.question",
     "runtime.host",
+    # Where it belongs when it is not yet running anywhere. A VM being cloned has no host
+    # for the length of the copy but knows its pool from the start, and the pool knows its
+    # cluster — which is the place the tree should draw it, rather than beside its
+    # datacenter for a minute and then jumping.
+    "resourcePool",
     "runtime.bootTime",
     "config.template",
     "config.uuid",

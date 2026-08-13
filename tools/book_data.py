@@ -3684,7 +3684,14 @@ ISSUES = [
        "in theory and correct in practice.<br><br>"
        "One more collision on the way — <code>self._nodes</code>, which is Textual\'s own "
        "child list. The guard now reads every method rather than constructors alone, "
-       "which is how this one was missed.",
+       "which is how this one was missed.<br><br>"
+       "Two follow-ups from watching it work. It was drawn beside the datacenter, which "
+       "was where an unplaceable row was carried to — but a clone knows its <em>pool</em> "
+       "from the first second, and the pool knows its cluster, so it is drawn in the "
+       "cluster it is being made in and does not jump when the copy finishes. And its "
+       "spinner was frozen while the template\'s turned: the template is the clone\'s "
+       "source and has a task, so the timer repainted it, while the copy — which has no "
+       "task naming it, the whole difficulty — was never in the set the timer walked.",
    tag="reported"),
 
  dict(n=235, area="Deploy", title="The deploy form counted an answer that is not one",
@@ -4473,7 +4480,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 723, "no network, no config, no vCenter", "the default run"),
+ ("unit", 725, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
