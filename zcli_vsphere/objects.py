@@ -420,6 +420,24 @@ HOST_PROPS = (
 )
 
 
+def being_created(row: dict) -> bool:
+    """Whether this VM is registered but not finished being built.
+
+    A clone appears in the inventory seconds after it starts — measured at 2.4s, with the
+    task at 40% — and vCenter gives a client no way to tie it to the task that is making
+    it: the task belongs to the source, and the destination carries none. What the
+    destination does lack is its instance uuid, which is assigned when the copy completes.
+    Every finished VM has one.
+    """
+    if row.get("tag") not in ("vm", "tpl"):
+        return False
+    # Two signals, because either alone is ambiguous. An unset property is *absent* from a
+    # collected row rather than None, so "no uuid" cannot be told from "never asked for
+    # it" — and a VM can briefly have no host for other reasons. Together they are only
+    # true of something vCenter is still building: every registered VM has both.
+    return not row.get("config.instanceUuid") and not row.get("runtime.host")
+
+
 def host_state(row: dict) -> str:
     if _g(row, "runtime.inMaintenanceMode"):
         return "mnt"
@@ -983,8 +1001,12 @@ HIERARCHIES: dict[str, dict[str, tuple[str, ...]]] = {
     # `vc` is the root of every lens: a datacenter is not the top of anything, it is a
     # thing inside a vCenter, and a tree that started at the datacenter said otherwise —
     # which left the vCenter itself with nowhere to be selected and nowhere to have a page.
-    "hosts": {"vc": ("dc",), "dc": ("cl", "h"), "cl": ("h", "rp", "va", "vm"), "h": (),
-              "rp": ("rp", "va", "vm"), "va": ("vm",)},
+    # `vm` under `dc` is not where a running VM goes — it belongs to its cluster — but a
+    # VM with no host yet has nowhere else to be, and the alternative is not drawing it.
+    # A clone is exactly that for the length of the copy: registered, visible in the
+    # inventory, and not yet placed on a host.
+    "hosts": {"vc": ("dc",), "dc": ("cl", "h", "vm"), "cl": ("h", "rp", "va", "vm"),
+              "h": (), "rp": ("rp", "va", "vm"), "va": ("vm",)},
     "vms": {"vc": ("dc",), "dc": ("f", "vm", "tpl", "va"),
             "f": ("f", "vm", "tpl", "va"), "va": ("vm",)},
     # Folders nest inside folders, in every lens. Leaving that edge out is why a vCenter

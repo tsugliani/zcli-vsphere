@@ -37,7 +37,12 @@ log = mod("watch")
 # path that does not exist on a type is rejected for the whole filter rather than ignored.
 WATCHED: dict[type, tuple[str, ...]] = {
     vim.VirtualMachine: ("name", "parent", "runtime.host", "runtime.powerState",
-                         "config.template"),
+                         "config.template",
+                         # A VM being cloned is registered before it is finished, and
+                         # gains its instance uuid at the end — which is the one signal a
+                         # client gets that the copy is complete. Watched so the tree
+                         # drops the marker the moment it is.
+                         "config.instanceUuid"),
     vim.HostSystem: ("name", "parent", "runtime.connectionState",
                      "runtime.inMaintenanceMode"),
     vim.ClusterComputeResource: ("name", "parent"),

@@ -58,6 +58,13 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **A VM being cloned appears in the explorer, marked.** It was in the inventory within
+  seconds but had no host yet, and the Hosts lens drops a VM it cannot place — so it only
+  turned up when the clone finished. Unplaceable rows are carried up to the datacenter,
+  the tree re-reads while any task is running, and a VM vCenter has registered but not
+  finished shows a spinner and *creating*. Anything with a task running on it is marked
+  too, with the operation and its progress.
+
 - **The deploy form opens on the template's own placement** — its host, its datastore, its
   folder and its networks — rather than a dash in every field. And "N to choose from" no
   longer counts the blank *leave it alone* entry, which made a vCenter with one datastore
@@ -298,6 +305,13 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   into the next column with no space at all.
 
 ### Fixed
+
+- **A VM being cloned appears in the explorer, marked.** It was in the inventory within
+  seconds but had no host yet, and the Hosts lens drops a VM it cannot place — so it only
+  turned up when the clone finished. Unplaceable rows are carried up to the datacenter,
+  the tree re-reads while any task is running, and a VM vCenter has registered but not
+  finished shows a spinner and *creating*. Anything with a task running on it is marked
+  too, with the operation and its progress.
 
 - **The deploy form opens on the template's own placement** — its host, its datastore, its
   folder and its networks — rather than a dash in every field. And "N to choose from" no

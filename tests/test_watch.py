@@ -80,7 +80,11 @@ def test_only_properties_the_tree_draws_are_watched():
     """`summary.quickStats` moves constantly and the explorer shows none of it. Waking the
     app for a property no branch and no label is drawn from is a poll with extra steps."""
     drawn = {"name", "parent", "runtime.host", "runtime.powerState", "config.template",
-             "runtime.connectionState", "runtime.inMaintenanceMode", "summary.accessible"}
+             "runtime.connectionState", "runtime.inMaintenanceMode", "summary.accessible",
+             # A VM being cloned is registered before it is finished and gains its
+             # instance uuid at the end. The tree draws a "creating" marker from its
+             # absence, so its arrival is exactly when the label has to change.
+             "config.instanceUuid"}
     for kind, paths in WATCHED.items():
         for path in paths:
             assert path in drawn, f"{kind.__name__} watches {path}, which the tree does not draw"

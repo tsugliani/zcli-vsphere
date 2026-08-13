@@ -2964,8 +2964,11 @@ def test_no_widget_may_shadow_a_textual_dom_attribute():
             # its own privates, and reading them as offences finds `Input._selecting`.
             if not obj.__module__.startswith("zcli_vsphere"):
                 continue
-            init = obj.__dict__.get("__init__")
-            if init is None:
+            # Every method, not just `__init__`: the collision that cost the most —
+            # `self._nodes`, which is Textual's own child list — was assigned in the
+            # method that fills the tree, and a guard reading constructors walked past it.
+            methods = [v for v in vars(obj).values() if callable(v)]
+            if not methods:
                 continue
             import ast
             import inspect as _inspect
@@ -2988,11 +2991,14 @@ def test_no_widget_may_shadow_a_textual_dom_attribute():
                         if isinstance(t, ast.Attribute)
                         and isinstance(t.value, ast.Name) and t.value.id == "self"]
 
-            assigned = {
-                attr
-                for node in ast.walk(ast.parse(_textwrap.dedent(_inspect.getsource(init))))
-                for attr in _self_targets(node)
-            }
+            assigned = set()
+            for method in methods:
+                try:
+                    source = _textwrap.dedent(_inspect.getsource(method))
+                except (OSError, TypeError):
+                    continue
+                for node in ast.walk(ast.parse(source)):
+                    assigned.update(_self_targets(node))
             clash = assigned & reserved
             assert not clash, f"{obj.__name__} shadows Textual's {sorted(clash)}"
             # And the private half, which this test skipped until a `self._closed` set
@@ -8018,3 +8024,77 @@ def test_the_choice_count_does_not_include_the_blank():
     assert "3 to choose from" in Choice("ds", ["one", "two", "three"]).render().plain
     # One real option still says nothing: there is no choice to make.
     assert "to choose from" not in Choice("ds", ["only"]).render().plain
+
+
+def test_a_vm_still_being_cloned_is_drawn_and_marked():
+    """Reported twice: "I don't see a cloning VM in the explorer, it should show with a
+    spinner". Three separate faults sat behind it, and the first two are why it was
+    invisible rather than merely unmarked.
+
+    Measured against a real clone: the destination is registered 2.4s in, at 40%, with no
+    host yet — and the Hosts lens places a VM under its cluster *via its host*, so it fell
+    through to its folder, which that lens does not draw. It is carried up to the
+    datacenter now and the lens draws VMs there.
+
+    vCenter offers no way to tie the destination to the task making it: the clone task
+    belongs to the source, and the destination carries none. What it does lack is its
+    instance uuid, assigned when the copy completes — that, with no host, is the mark.
+    """
+    from zcli_vsphere.objects import HIERARCHIES, being_created
+
+    mid_clone = {"tag": "vm", "name": "clone-in-flight",
+                 "path": "/dc/vm/templates/clone-in-flight"}
+    assert being_created(mid_clone), "a registered-but-unfinished VM is not marked"
+
+    # A finished VM has both, and is not marked whichever one is read.
+    done = {"tag": "vm", "config.instanceUuid": "5018-...", "runtime.host": object()}
+    assert not being_created(done)
+    # Nor is anything that is not a VM: a host has neither field and would light up.
+    assert not being_created({"tag": "h"})
+    assert not being_created({"tag": "ds"})
+
+    # And the lens has somewhere to draw it: without this the row is placed and dropped.
+    assert "vm" in HIERARCHIES["hosts"]["dc"], "an unplaced VM has nowhere to be drawn"
+
+
+def test_the_tree_marks_whatever_has_a_task_running_on_it():
+    """The other half: an object with a task on it says so, with what and how far.
+
+    A clone marks its *source*, because that is where vCenter puts the task — so this is
+    what shows a template being copied, a VM being migrated, or a snapshot being taken.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.metrics import RunningTask
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            for _ in range(20):
+                await pilot.pause()
+            screen = app.screen
+            names = {r["moref"]: r["name"] for r in rows_for(app.session, "vm")}
+            drawn = next(ref for ref in screen._node_by_ref if ref in names)
+            # (node, pad, leaf, extra) — the label is rebuilt from all four, so a
+            # repaint keeps the indent the row was drawn with.
+            before = screen._node_by_ref[drawn][0].label.plain
+
+            screen._tasks_changed([RunningTask(name="clone", target=names[drawn],
+                                               state="running", progress=42, user="me")])
+            for _ in range(6):
+                await pilot.pause()
+            during = screen._node_by_ref[drawn][0].label.plain
+
+            screen._tasks_changed([])
+            for _ in range(6):
+                await pilot.pause()
+            return before, during, screen._node_by_ref[drawn][0].label.plain
+
+    before, during, after = asyncio.run(drive())
+
+    assert "clone" in during and "42%" in during, during
+    assert "clone" not in after, "the marker outlived the task"
+    assert after == before, f"the label did not come back: {before!r} -> {after!r}"

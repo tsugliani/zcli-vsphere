@@ -436,6 +436,10 @@ class RunningTask:
     state: str
     progress: int
     user: str
+    # Deliberately no `entity` moref. Asking the collector for `info.entity` re-breaks
+    # what `info.entityName` exists to avoid: a task whose entity is a type pyVmomi cannot
+    # map — a content library sync on a provider vCenter — fails to deserialise and takes
+    # the row with it. Callers that need to match a task to an object match on the name.
     queued: object = None
     started: object = None
     completed: object = None

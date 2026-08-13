@@ -3653,6 +3653,40 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=236, area="Explorer", title="A VM being cloned was in the inventory and not in the tree",
+   symptom="<em>I still don\'t see a cloning VM in the explorer view, it should show with "
+           "a spinner.</em>",
+   cause="Three faults stacked, and the first two are why it was invisible rather than "
+         "merely unmarked. Measured against a real clone on the lab vCenter: the "
+         "destination is registered 2.4 s in, at 40% — but with no host yet. The Hosts "
+         "lens places a VM under its cluster <em>via its host</em>, so it fell through to "
+         "its folder, which that lens does not draw, and the row was dropped. And the "
+         "pushed change arrives at +0.2 s — before the VM is registered — with the next "
+         "one only at +50 s, when the copy finishes, so the tree read too early and had "
+         "no reason to look again.",
+   fix="A folder the lens does not draw is hidden rather than skipped, so anything under "
+       "it is carried up to something that is; the Hosts lens draws VMs under a "
+       "datacenter, which is where an unplaced one lands. While any task is running the "
+       "tree re-reads every five seconds and stops the moment none is. And the row is "
+       "marked with a spinner and the word <em>creating</em>.",
+   why="vCenter offers no way to tie a destination to the task making it: the clone task "
+       "belongs to the <em>source</em>, and the destination carries none — checked, its "
+       "<code>recentTask</code> is empty throughout. What it does lack is its instance "
+       "uuid, which is assigned when the copy completes. That plus the missing host is "
+       "the mark, and both are needed: an unset property is <em>absent</em> from a "
+       "collected row rather than None, so \"no uuid\" cannot be told from \"never "
+       "asked\".<br><br>"
+       "The obvious implementation was worse. Keying busy objects by "
+       "<code>info.entity</code> meant asking the collector for it — which is exactly "
+       "what an existing test forbids, because a task whose entity is a type pyVmomi "
+       "cannot map, a content library sync on a provider vCenter, fails to deserialise "
+       "and takes the row with it. Matching on the name vCenter already reports is worse "
+       "in theory and correct in practice.<br><br>"
+       "One more collision on the way — <code>self._nodes</code>, which is Textual\'s own "
+       "child list. The guard now reads every method rather than constructors alone, "
+       "which is how this one was missed.",
+   tag="reported"),
+
  dict(n=235, area="Deploy", title="The deploy form counted an answer that is not one",
    symptom="<em>The information text for placement is wrong — it says 2 to choose from "
            "for datastores and counts &quot;unspecified&quot;. Same for network and "
@@ -4439,7 +4473,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 721, "no network, no config, no vCenter", "the default run"),
+ ("unit", 723, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 10, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

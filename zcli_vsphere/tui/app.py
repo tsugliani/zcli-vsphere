@@ -28,13 +28,25 @@ from ..objects import (
     LENS_ROOT,
     PALETTE_ORDER,
     TYPES,
+    being_created,
     folder_root,
     is_agent,
     is_root_folder,
     is_root_pool,
 )
 from .resilient import guarded
-from .widgets import VIEW_BAR, HeaderBar, IdLine, KeyHints, PaneBar, ViewBar, key_hint, type_marker
+from .widgets import (
+    SPIN_INTERVAL,
+    VIEW_BAR,
+    HeaderBar,
+    IdLine,
+    KeyHints,
+    PaneBar,
+    ViewBar,
+    key_hint,
+    spinner_frame,
+    type_marker,
+)
 
 STYLE = Path(__file__).with_name("style.tcss")
 
@@ -442,6 +454,13 @@ class ExplorerScreen(Screen):
         self._collapsed_refs: set[str] = set()
         # Where the cursor was, so a rebuild does not move the selection under their hands.
         self._cursor_ref: str | None = None
+        # Objects with a task running on them, by moref, and the nodes drawing them. The
+        # marker turns on the object the task is *on*: for a clone that is the source, not
+        # the copy — vCenter attaches the task to what it is reading, and the destination
+        # carries no task at all even though it is already in the inventory.
+        self._busy: dict[str, object] = {}
+        self._node_by_ref: dict[str, object] = {}
+        self._task_watchers: list = []
 
     def compose(self) -> ComposeResult:
         yield HeaderBar(self.app.session, id="header")
@@ -473,13 +492,22 @@ class ExplorerScreen(Screen):
     def on_mount(self) -> None:
         self.build()
         self._watch_inventory()
+        self._watch_tasks()
+        # Only turns anything while something is running, and it repaints the labels of
+        # the busy rows rather than the tree: a rebuild at twelve frames a second would
+        # throw the cursor away twelve times a second.
+        self.set_interval(SPIN_INTERVAL, self._spin_busy)
+        # Five seconds, and only while something is running: a clone takes minutes, and
+        # this is the difference between watching it appear and finding it afterwards.
+        self.set_interval(5.0, self._look_again)
 
     def on_unmount(self) -> None:
         # Unblocks the waiting threads immediately; without it each sits on its socket
         # until the wait times out, and a lens change makes a new one every time.
-        for watcher in self._watchers:
+        for watcher in (*self._watchers, *self._task_watchers):
             watcher.stop()
         self._watchers = []
+        self._task_watchers = []
 
     def _watch_inventory(self) -> None:
         """One watcher per connected environment, pushing rather than polling.
@@ -503,6 +531,89 @@ class ExplorerScreen(Screen):
                 continue
             self._watchers.append(watcher)
             self._follow(watcher, session)
+
+    def _watch_tasks(self) -> None:
+        """What is happening *to* the objects on screen, pushed the same way they are.
+
+        The Tasks view has watched this all along; the tree could not say that a VM was
+        mid-clone, mid-migration or mid-snapshot — which is exactly when somebody is
+        looking at it.
+        """
+        from .. import metrics
+
+        for session in (self.app.sessions or
+                        ({"": self.app.session} if self.app.session else {})).values():
+            if not getattr(session, "supports_updates", False):
+                continue
+            watcher = metrics.TaskWatcher(session)
+            try:
+                watcher.start()
+            except Exception as exc:  # noqa: BLE001 - a tree that cannot watch still draws
+                log.warning(f"task watcher unavailable: {exc}")
+                continue
+            self._task_watchers.append(watcher)
+            self._follow_tasks(watcher)
+
+    @work(thread=True, group="task-watch")
+    @guarded
+    def _follow_tasks(self, watcher) -> None:
+        while not watcher._stopped:
+            tasks = watcher.wait()
+            if tasks is not None:
+                self.app.call_from_thread(self._tasks_changed, tasks)
+
+    def _tasks_changed(self, tasks) -> None:
+        # Keyed by name, not by moref. The collector cannot be asked for `info.entity`
+        # without breaking every task whose entity is a type pyVmomi cannot map — a
+        # content library sync does exactly that on a provider vCenter — so the name it
+        # does report is what there is. Two objects sharing a name would both light up;
+        # for a marker that is a smaller price than the rows a moref would cost.
+        busy = {task.target: task for task in tasks
+                if task.target and task.state in ("running", "queued")}
+        if set(busy) == set(self._busy):
+            self._busy = busy  # same objects, newer percentages
+            return
+        # An object started or finished something: the marker appears or goes, and the
+        # rows around it may have changed too.
+        self._busy = busy
+        self._repaint_busy(previous=True)
+
+    def _spin_busy(self) -> None:
+        if self._busy:
+            self._repaint_busy()
+
+    def _look_again(self) -> None:
+        """Re-read the inventory while vCenter is in the middle of something.
+
+        Measured on a real clone: the pushed change arrives 0.2s in — before the
+        destination is registered — and the next one only at 50s, when the copy finishes.
+        A container view created afterwards sees the new VM at 2.4s, so it is there; the
+        filter simply is not told. So while a task is running the tree looks again on its
+        own, and stops the moment nothing is.
+        """
+        if not (self._busy and self.is_mounted):
+            return
+        # Drop the caches first, or this rebuilds the same rows it already has: `build`
+        # reads through them, and the whole point of looking again is that the vCenter
+        # has something the last read did not.
+        for session in (self.app.sessions or
+                        ({"": self.app.session} if self.app.session else {})).values():
+            for tag in ("vm", "tpl"):
+                with contextlib.suppress(Exception):
+                    session.invalidate(tag)
+        self.build()
+
+    def _repaint_busy(self, previous: bool = False) -> None:
+        """Redraw the labels that carry a marker, and nothing else."""
+        for _ref, (node, pad, leaf, extra) in list(self._node_by_ref.items()):
+            row = node.data
+            if row is None:
+                continue
+            if row.get("name", "") not in self._busy and not previous:
+                continue
+            with contextlib.suppress(Exception):  # the node may have gone
+                node.set_label(Text(pad) + indented(self._label(row.get("tag", ""), row),
+                                                    leaf=leaf, extra=extra))
 
     @work(thread=True, group="inventory-watch")
     @guarded
@@ -620,6 +731,7 @@ class ExplorerScreen(Screen):
         # per vCenter and morefs are only unique within one — so it is keyed by env name
         # and every branch is built from its own.
         self._indexes = {}
+        self._node_by_ref = {}
         self._tree_index = LensIndex()
         for name, index, vc, datacenters in gathered:
             self._indexes[name] = index
@@ -719,7 +831,14 @@ class ExplorerScreen(Screen):
         # before "datastore" is even seen — so a one-pass version dropped whichever
         # children happened to sort ahead of the node they hang from.
         for row in rows:
-            if is_root_pool(row) or is_root_folder(row):
+            # A folder this lens does not draw is hidden rather than skipped, so that the
+            # re-parenting below carries its children up to something that *is* drawn. A
+            # VM with no host yet — which is every VM for the first minute of a clone —
+            # otherwise landed under a folder this lens never shows and disappeared
+            # entirely, which is exactly what "I cloned a VM and cannot see it" was.
+            wrong_lens = (row["tag"] == "f"
+                          and folder_root(row.get("path", "")) != LENS_ROOT[self.lens])
+            if is_root_pool(row) or is_root_folder(row) or wrong_lens:
                 hidden.add(row["moref"])
 
         for row in rows:
@@ -731,8 +850,8 @@ class ExplorerScreen(Screen):
                 continue
             # A folder only belongs to the lens whose root it sits under, or the storage
             # tree would sprout the host and network folders as soon as folders could
-            # contain folders.
-            if row["tag"] == "f" and folder_root(row.get("path", "")) != LENS_ROOT[self.lens]:
+            # contain folders. It is in `hidden`, so anything under it is carried up.
+            if row["moref"] in hidden:
                 continue
             parent = (self._explicit_parent(row, vapp_of, cluster_of)
                       or self._nearest(row, by_path))
@@ -844,15 +963,37 @@ class ExplorerScreen(Screen):
                             (tag in self.app.settings.tree_expanded
                              and ref not in self._collapsed_refs))
                 child_node = node.add(label, data=row, expand=expanded)
+                self._node_by_ref[ref] = (child_node, pad, False, extra)
                 self.add_branch(child_node, tag, row, pad + ("  " if extra else ""),
                                 index=index)
             else:
-                node.add_leaf(label, data=row)
+                self._node_by_ref[row.get("moref", "")] = (
+                    node.add_leaf(label, data=row), pad, True, extra)
 
     def _label(self, tag: str, row: dict) -> Text:
         label = Text()
         label.append_text(type_marker(tag, self.app.settings.icons))
         label.append(row.get("name", "?"), style=theme.INK)
+        if being_created(row):
+            # Registered but not finished. vCenter assigns the instance uuid when a clone
+            # completes, and offers a client nothing else: the destination carries no
+            # task — the clone task belongs to the *source* — so its absence is the only
+            # thing that says "this one is still being made".
+            label.append("  ")
+            label.append_text(spinner_frame(theme.CYAN))
+            label.append(" creating", style=theme.CYAN)
+            return label
+        task = self._busy.get(row.get("name", ""))
+        if task is not None:
+            # What is happening, as it happens: the spinner says "still", the word says
+            # what, and the percentage says how far — which is the whole of what an
+            # operator wants from a tree while a clone runs.
+            label.append("  ")
+            label.append_text(spinner_frame(theme.CYAN))
+            label.append(f" {task.name}", style=theme.CYAN)
+            if task.progress:
+                label.append(f" {task.progress}%", style=theme.MUTED)
+            return label
         if row.get("runtime.inMaintenanceMode"):
             # One mark, not two. A host in maintenance was drawing its power glyph *and*
             # the half circle — green for "on" beside orange for "not really" — which
