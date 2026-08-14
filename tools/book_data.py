@@ -3653,6 +3653,33 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=245, area="Storage", title="A word that named nothing, standing where the vSAN tag should have been",
+   symptom="<em>Do not show a tag with \"partitioned\" — keep the other tags. On "
+           "vcf910400 the hosts do not show the vSAN tags any more, which is wrong.</em>",
+   cause="Two faults reading as one. The vSAN tags come from "
+         "<code>vsanHostConfig.storageInfo.diskMapping</code>, and that host is vSAN "
+         "<strong>ESA</strong>: there are no disk groups to map, so the field is empty on "
+         "every ESA host in existence and those disks never had a tag from the config at "
+         "all. What made it visible was the catch-all added with the unmounted check — "
+         "with no claim to show, the row said <em>partitioned</em>, which names nothing, "
+         "since every disk in the section has partitions.",
+   fix="The catch-all is gone, and vSAN\'s own partition types — <code>0xfa</code> and "
+       "<code>0xf9</code> — are recognised. An ESA host tags its disks from the partition "
+       "table, which is the only thing on an ESA host that knows.",
+   why="The OSA hosts are untouched and keep the finer answer: the disk-group config "
+       "names the cache disk apart from the capacity disks, and the partition table "
+       "cannot — so the config is still asked first, and the table only fills gaps. "
+       "Checked on both: 20 <em>vsan</em> plus 4 <em>vsan cache</em> on the OSA host, and "
+       "the ESA host\'s two storage-pool members now tagged where they read "
+       "<em>partitioned</em> before.<br><br>"
+       "The general lesson is the catch-all itself. It was added to avoid saying "
+       "<em>none</em> about a disk that was not empty, which was right — but a fallback "
+       "that fires whenever nothing else matched will sooner or later fire where the real "
+       "answer was simply being looked for in the wrong field, and it hides that. What "
+       "replaced it says only what the partition types actually say, and nothing when "
+       "they say nothing.",
+   tag="reported"),
+
  dict(n=244, area="Storage", title="A partition count, and the round trip it costs",
    symptom="<em>Show the partition count on each device in parentheses.</em>",
    cause="Nothing vCenter holds carries it — not the LUN, not the filesystem list, not "
@@ -4662,7 +4689,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 735, "no network, no config, no vCenter", "the default run"),
+ ("unit", 736, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 11, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

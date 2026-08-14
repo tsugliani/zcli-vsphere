@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 243 problems the build actually hit — including one where my own safety guard
+      records the 244 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 735 unit &middot; 11 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 736 unit &middot; 11 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (243)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (244)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3725,6 +3725,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-245">
+        <header>
+          <span class="num">245</span>
+          <div>
+            <h3>A word that named nothing, standing where the vSAN tag should have been</h3>
+            <p class="area">Storage &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>Do not show a tag with "partitioned" — keep the other tags. On vcf910400 the hosts do not show the vSAN tags any more, which is wrong.</em></dd>
+          <dt>Cause</dt><dd>Two faults reading as one. The vSAN tags come from <code>vsanHostConfig.storageInfo.diskMapping</code>, and that host is vSAN <strong>ESA</strong>: there are no disk groups to map, so the field is empty on every ESA host in existence and those disks never had a tag from the config at all. What made it visible was the catch-all added with the unmounted check — with no claim to show, the row said <em>partitioned</em>, which names nothing, since every disk in the section has partitions.</dd>
+          <dt>Fix</dt><dd>The catch-all is gone, and vSAN's own partition types — <code>0xfa</code> and <code>0xf9</code> — are recognised. An ESA host tags its disks from the partition table, which is the only thing on an ESA host that knows.</dd>
+          <dt>Why this way</dt><dd class="why">The OSA hosts are untouched and keep the finer answer: the disk-group config names the cache disk apart from the capacity disks, and the partition table cannot — so the config is still asked first, and the table only fills gaps. Checked on both: 20 <em>vsan</em> plus 4 <em>vsan cache</em> on the OSA host, and the ESA host's two storage-pool members now tagged where they read <em>partitioned</em> before.<br><br>The general lesson is the catch-all itself. It was added to avoid saying <em>none</em> about a disk that was not empty, which was right — but a fallback that fires whenever nothing else matched will sooner or later fire where the real answer was simply being looked for in the wrong field, and it hides that. What replaced it says only what the partition types actually say, and nothing when they say nothing.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-244">
         <header>
           <span class="num">244</span>
@@ -4167,7 +4183,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">735</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">736</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">11</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

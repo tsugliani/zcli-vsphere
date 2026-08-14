@@ -178,13 +178,17 @@ def _short_key(value: str) -> str:
     return value.rsplit("-", 1)[-1] if value else ""
 
 
-# Partition types that ESXi reports for its own system slices, and that mean nothing to
-# anybody reading a storage list. `0xfa`/`0xf9` are the vSAN capacity and cache partitions
-# — a device carrying those is normally tagged from the vSAN config already, and if it is
-# not, the disk group was removed and the leftovers are not worth a name of their own.
 log = mod("hostinfo")
 
-_SYSTEM_PARTITIONS = {"0xee", "0xfa", "0xf9", "0xfc", "vmkdiagnostic", "fat16"}
+# vSAN's own partition types. Reported against a vSAN ESA host: its disks carried no vSAN
+# tag, because the tags come from `vsanHostConfig.storageInfo.diskMapping` and ESA has no
+# disk groups to map — that field is empty on every ESA host. The partition table is the
+# answer there, and it is unambiguous: `0xfa` is vSAN and `0xf9` its metadata.
+_VSAN_PARTITIONS = {"0xfa", "0xf9", "vsan"}
+
+# Partition types that ESXi reports for its own system slices, and that mean nothing to
+# anybody reading a storage list.
+_SYSTEM_PARTITIONS = {"0xee", "0xfc", "vmkdiagnostic", "fat16", "vfat"}
 
 
 def _partition_tables(host, devices: dict[str, str]) -> dict[str, list[str]]:
@@ -224,19 +228,22 @@ def _partition_tables(host, devices: dict[str, str]) -> dict[str, list[str]]:
 
 
 def _unmounted_claim(types: list[str]) -> tuple[str, ...]:
-    """What to call a device that no mounted volume accounts for, given its partitions."""
+    """What to call a device that no mounted volume accounts for, given its partitions.
+
+    Only what the partition types actually say. There is no catch-all here: a tag reading
+    `partitioned` names nothing — every disk in the section has partitions — and it
+    displaced the real answer on the hosts where the config could not supply one.
+    """
+    if any(kind in _VSAN_PARTITIONS for kind in types):
+        return ("vsan",)
     real = [kind for kind in types if kind not in _SYSTEM_PARTITIONS]
-    if not types:
-        return ()
     # Named for what is true: there is a VMFS partition here and nothing has mounted it.
     # "vmfs6" would claim a version the partition table does not carry, and `none` — which
     # is what it said — claims the disk is free, which is how somebody ends up formatting
     # a datastore that was only detached.
     if "vmfs" in real:
         return ("vmfs", "unmounted")
-    if real:
-        return (real[0],)
-    return ("partitioned",)
+    return (real[0],) if real else ()
 
 
 def adapter_key(name: str) -> tuple[int, str, int]:

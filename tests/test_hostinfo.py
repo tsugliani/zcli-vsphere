@@ -619,7 +619,7 @@ def test_a_disk_with_an_unmounted_vmfs_partition_does_not_read_as_free():
         asked.append(list(devicePath))
         return [NS(deviceName=path,
                    spec=NS(partition=[NS(type="0xee"), NS(type="vmfs")]
-                           if "detached" in path else [NS(type="0xfa")]))
+                           if "detached" in path else [NS(type="linuxNative")]))
                 for path in devicePath]
 
     def lun(name):
@@ -662,9 +662,10 @@ def test_a_disk_with_an_unmounted_vmfs_partition_does_not_read_as_free():
     # Not "vmfs6": the partition table does not carry a version, and inventing one would
     # put it beside the real datastores as though it were mounted.
     assert "vmfs6" not in tags["t10.detached"]
-    # A disk carrying only ESXi's own slice types is still not free, and still not named
-    # after them.
-    assert tags["t10.blank"] == ("partitioned",)
+    # A partition type nothing here has a name for is reported as itself. It is never
+    # called `partitioned`: every disk in the section has partitions, so the word names
+    # nothing — and where a host could not supply a claim, it displaced the real answer.
+    assert tags["t10.blank"] == ("linuxnative",)
     assert tags["t10.mounted"] == ("vmfs6",)
 
     # One call for the whole host, not one per device: it is ~55 ms a device, and
@@ -753,3 +754,71 @@ def test_a_device_reports_how_many_partitions_it_carries():
     # The claims that never needed the table are unaffected: the section is still drawn.
     assert drives["t10.system"].tags == ("vmfs6",)
     assert "partition" not in _lun_line(drives["t10.system"], widths).plain
+
+
+def test_a_vsan_esa_disk_is_tagged_from_its_partitions():
+    """Reported against a vSAN ESA host: its disks lost their `vsan` tags and read
+    `partitioned` instead.
+
+    Two faults in one line. The tags come from `vsanHostConfig.storageInfo.diskMapping`,
+    and ESA has no disk groups to map — that field is empty on every ESA host, so those
+    disks never had a vSAN tag from the config at all. Then the catch-all filled the gap
+    with a word that names nothing: every disk in the section has partitions.
+
+    The partition table does know — `0xfa` is vSAN and `0xf9` its metadata — and on an ESA
+    host it is the only thing that does.
+    """
+    from types import SimpleNamespace as NS
+
+    from zcli_vsphere import hostinfo
+
+    def lun(name):
+        return NS(key=f"key-{name}", deviceName=f"/vmfs/devices/disks/{name}",
+                  displayName=name, capacity=NS(block=2, blockSize=512), ssd=True,
+                  vendor="", model="", localDisk=True, canonicalName=name, revision="")
+
+    class _Config:
+        network = NS(pnic=(), vnic=(), portgroup=(), vswitch=(), proxySwitch=())
+        virtualNicManagerInfo = None
+        # An ESA host: the vSAN config is present and maps nothing.
+        vsanHostConfig = NS(storageInfo=NS(diskMapping=[]))
+        fileSystemVolume = NS(mountInfo=[])
+        storageDevice = NS(scsiTopology=NS(adapter=[]), hostBusAdapter=[],
+                           scsiLun=[lun("eui.capacity"), lun("eui.boot")])
+
+    class _Session:
+        def cached(self, _tag, builder):
+            return builder()
+
+        def collect(self, *_a, **_kw):
+            return []
+
+    def partitions(devicePath):
+        return [NS(deviceName=path,
+                   spec=NS(partition=[NS(type=kind) for kind in
+                                      (("0xfa", "0xf9") if "capacity" in path
+                                       else ("0xee", "0xee", "0xee", "0xee"))]))
+                for path in devicePath]
+
+    host = NS(config=_Config(),
+              configManager=NS(storageSystem=NS(RetrieveDiskPartitionInfo=partitions)))
+    tags = {drive.name: drive.tags for drive in hostinfo.gather(_Session(), host).luns}
+
+    assert tags["eui.capacity"] == ("vsan",)
+    # ESA has no cache disks — every disk is a storage-pool member — so the OSA
+    # distinction is not invented here.
+    assert "vsan cache" not in tags["eui.capacity"]
+    # A disk carrying only ESXi's own slice types claims nothing from them.
+    assert tags["eui.boot"] == ()
+
+    # And the word is gone from the vocabulary, not merely unused on this host: no
+    # combination of partition types produces it, and it has no colour to be drawn in.
+    from zcli_vsphere import theme
+
+    vocabulary = {tag
+                  for types in ([], ["0xee"], ["0xfa"], ["vmfs"], ["linuxNative"],
+                                ["0xee", "0xfc", "fat16"], ["vmkDiagnostic"],
+                                ["0xee", "vmfs", "0xfa"])
+                  for tag in hostinfo._unmounted_claim([k.lower() for k in types])}
+    assert "partitioned" not in vocabulary, vocabulary
+    assert "partitioned" not in theme.CLAIM_COLOURS

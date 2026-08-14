@@ -11,6 +11,12 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Changed
 
+- **vSAN ESA hosts tag their disks `vsan`.** The tag came from the disk-group config, and
+  ESA has no disk groups — the field is empty on every ESA host — so those disks showed no
+  vSAN tag at all. vSAN's partition types are recognised now. The `partitioned` tag, which
+  had been standing in for the missing answer, is gone: it named nothing, since every disk
+  in the section has partitions.
+
 - **Each storage device says how many partitions it carries** — `(5 partitions)`, after
   the tags. A disk with none says nothing, since the `none` tag is already that answer.
   The count comes from the host's partition table, which is now read for every device
