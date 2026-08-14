@@ -1,0 +1,307 @@
+"""Which network each of a VM's legs is on, and moving one to another.
+
+Two lists in one pane, because the task is one sentence with two halves: *this NIC* goes
+on *that portgroup*. The NICs are on the left of the decision and the portgroups the VM's
+host can actually see are on the right of it — not every network in the vCenter, since a
+portgroup on a switch this host is not attached to is accepted by `ReconfigVM_Task` and
+then quietly leaves the guest on a network with no uplink.
+
+The MAC is on every row because it is what the other end of the problem is named by: a
+DHCP lease, a firewall rule and a switch port all know the NIC by its MAC and none of them
+know it as `nic0`.
+"""
+
+from __future__ import annotations
+
+from rich.text import Text
+from textual import work
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Vertical, VerticalScroll
+from textual.screen import ModalScreen
+from textual.widgets import Input, Static
+
+from .. import ops, pageview, theme
+from ..errors import fault_text
+from ..hostview import chip
+from .widgets import PaneBar, pane_hints, pane_title
+
+
+class NicScreen(ModalScreen[None]):
+    """One VM's NICs, and the portgroups they can be moved to."""
+
+    BINDINGS = [
+        # `escape` steps back one stage and closes from the first, rather than always
+        # closing: with the filter box focused there is no bare letter to spare for it,
+        # and stepping back is what the key means in every other two-stage thing.
+        Binding("escape", "back", "back", show=False),
+        Binding("down", "next", "next", show=False),
+        Binding("up", "prev", "previous", show=False),
+        # Enter means "choose this" in both halves: on a NIC it opens the portgroups, on a
+        # portgroup it connects. The same key doing the same thing at each step is what
+        # makes a two-stage pane feel like one decision.
+        Binding("enter,right", "choose", "choose", show=False),
+        # The same key the events pane and the list screens filter with.
+        Binding("ctrl+f,slash", "focus_filter", "filter", show=False),
+        Binding("ctrl+r", "reload", "refresh", show=False),
+    ]
+
+    def __init__(self, session, row: dict):
+        super().__init__()
+        self.session = session
+        self.row = row
+        self.nics: list[pageview.Nic] = []
+        self.networks: list[dict] = []
+        self.cursor = 0
+        # Which NIC the portgroup list is for. `None` means the pane is showing the NICs.
+        self.picking: pageview.Nic | None = None
+        # `needle`, not `query`: a screen *has* a `query()` method, and calling an
+        # attribute after it replaces the framework's own with a string — which fails
+        # inside Textual's compose with `'str' object is not callable`.
+        self.needle = ""
+        self.busy = False
+        self.error: str | None = None
+        self.done: str | None = None
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="nics", classes="pane-modal"):
+            yield PaneBar(pane_title(self._title()), id="nics-title", classes="pane-title")
+            # Open and focused the moment a NIC is chosen, so the portgroup list is a
+            # list you type at rather than one you arrow through: a host with forty
+            # portgroups is the normal case, and the name is what you already know.
+            filter_box = Input(placeholder="filter portgroups", id="nics-filter")
+            filter_box.display = False
+            yield filter_box
+            body = VerticalScroll(Static(id="nics-list"), id="nics-body",
+                                  classes="pane-body")
+            body.can_focus = False
+            yield body
+            yield PaneBar(self._hints(), id="nics-hint", classes="pane-hints")
+
+    def on_mount(self) -> None:
+        self._read()
+
+    # ── reading ──────────────────────────────────────────────────────────────
+
+    @work(thread=True, exclusive=True)
+    def _read(self) -> None:
+        try:
+            nics = pageview.vm_nics(self.session, self.row.get("obj"))
+            networks = pageview.reachable_networks(self.session, self.row)
+        except Exception as exc:  # noqa: BLE001 - a pane must not take the app with it
+            self.app.call_from_thread(self._loaded, [], [], fault_text(exc))
+            return
+        self.app.call_from_thread(self._loaded, nics, networks, None)
+
+    def _loaded(self, nics, networks, error) -> None:
+        self.nics = nics
+        self.networks = networks
+        self.error = error
+        self.cursor = min(self.cursor, max(0, len(self._rows()) - 1))
+        self._paint()
+
+    def action_reload(self) -> None:
+        self.session.invalidate("vm")
+        self._read()
+
+    # ── moving ───────────────────────────────────────────────────────────────
+
+    @work(thread=True, exclusive=True)
+    def _apply(self, nic: pageview.Nic, network: dict) -> None:
+        try:
+            # `.get`, not `[...]`: a row assembled from the cache alone has every property
+            # and no managed object, and `KeyError: 'obj'` on screen is not a sentence
+            # anybody can act on.
+            vm = self.row.get("obj")
+            if vm is None:
+                raise RuntimeError("this VM is not connected to a live vCenter session")
+            ops.set_network(self.session, vm, nic.label, network["obj"])
+        except Exception as exc:  # noqa: BLE001 - the fault belongs on screen
+            self.app.call_from_thread(self._applied, nic, network, fault_text(exc))
+            return
+        self.app.call_from_thread(self._applied, nic, network, None)
+
+    def _applied(self, nic, network, error) -> None:
+        self.busy = False
+        self.error = error
+        if error is None:
+            self.done = f"{nic.label} → {network['name']}"
+            self.app.notify(self.done)
+            # Back to the NIC list, re-read: the pane's whole subject is which network
+            # each leg is on, and leaving the old answer on screen after changing it is
+            # the one thing it must not do.
+            self.picking = None
+            box = self.query_one("#nics-filter", Input)
+            box.value = ""
+            box.display = False
+            self.needle = ""
+            self._read()
+            return
+        self._paint()
+
+    # ── keys ─────────────────────────────────────────────────────────────────
+
+    def _rows(self) -> list:
+        if not self.picking:
+            return self.nics
+        if not self.needle:
+            return self.networks
+        return [net for net in self.networks
+                if self.needle in str(net.get("name", "")).lower()]
+
+    def on_input_changed(self, _event) -> None:
+        self.needle = self.query_one("#nics-filter", Input).value.strip().lower()
+        # The cursor lands on the first match rather than wherever it was: after typing
+        # three letters the row you meant is at the top, and Enter should take it.
+        self.cursor = 0
+        self._paint()
+
+    def on_input_submitted(self, _event) -> None:
+        """Enter in the filter box is Enter on the highlighted row."""
+        self.action_choose()
+
+    def action_focus_filter(self) -> None:
+        if self.picking is not None:
+            self.query_one("#nics-filter", Input).focus()
+
+    def action_next(self) -> None:
+        if self._rows():
+            self.cursor = min(self.cursor + 1, len(self._rows()) - 1)
+            self._paint()
+
+    def action_prev(self) -> None:
+        if self._rows():
+            self.cursor = max(self.cursor - 1, 0)
+            self._paint()
+
+    def action_choose(self) -> None:
+        if self.busy or not self._rows():
+            return
+        if self.picking is None:
+            self.picking = self.nics[self.cursor]
+            # Start on the network it is already on: the list is usually short and the
+            # current one is the thing you are comparing the others against.
+            self.cursor = next(
+                (i for i, net in enumerate(self.networks)
+                 if net["name"] == self.picking.network), 0)
+            box = self.query_one("#nics-filter", Input)
+            box.display = True
+            box.value = ""
+            self.needle = ""
+            box.focus()
+            self._paint()
+            return
+        network = self._rows()[self.cursor]
+        if network["name"] == self.picking.network:
+            # Already there. A reconfigure that changes nothing still takes a task, a
+            # lock and a line in the vCenter's event log for no reason at all.
+            self.app.notify(f"{self.picking.label} is already on {network['name']}")
+            return
+        self.busy = True
+        self.done = None
+        self._paint()
+        self._apply(self.picking, network)
+
+    def action_back(self) -> None:
+        if self.picking is None:
+            self.action_close()
+            return
+        self.picking = None
+        self.cursor = 0
+        self.needle = ""
+        box = self.query_one("#nics-filter", Input)
+        box.value = ""
+        box.display = False
+        self.query_one("#nics-body").focus()
+        self._paint()
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+    # ── painting ─────────────────────────────────────────────────────────────
+
+    def _title(self) -> str:
+        name = self.row.get("name", "?")
+        if self.picking is not None:
+            title = f"{name} · {self.picking.label} · connect to"
+            if self.needle:
+                title += f"   {len(self._rows())} of {len(self.networks)}"
+            return title
+        return f"{name} · network adapters"
+
+    def _hints(self) -> Text:
+        if self.busy:
+            return pane_hints(("", "reconfiguring…"))
+        if self.picking is not None:
+            return pane_hints(("type", "filter"), ("⏎", "connect here"), ("↑↓", "move"),
+                              ("esc", "back"))
+        return pane_hints(("⏎", "change network"), ("↑↓", "move"), ("r", "refresh"),
+                          ("esc", "close"))
+
+    def _paint(self) -> None:
+        self.query_one("#nics-title", PaneBar).update(pane_title(self._title()))
+        self.query_one("#nics-hint", PaneBar).update(self._hints())
+        self.query_one("#nics-list", Static).update(self._body())
+
+    def _body(self) -> Text:
+        out = Text()
+        if self.error:
+            out.append(f" {theme.FAIL} {self.error}\n\n", style=theme.RED)
+        if self.done:
+            out.append(f" {theme.OK} {self.done}\n\n", style=theme.GREEN)
+        if self.picking is not None:
+            return out + self._network_rows()
+        return out + self._nic_rows()
+
+    def _nic_rows(self) -> Text:
+        out = Text()
+        if not self.nics:
+            out.append(" this VM has no network adapters\n", style=theme.MUTED)
+            return out
+        label_w = max(len(nic.label) for nic in self.nics) + 2
+        net_w = min(max(len(nic.network) for nic in self.nics) + 2, 34)
+        for index, nic in enumerate(self.nics):
+            current = index == self.cursor
+            out.append(" ▸ " if current else "   ",
+                       style=theme.AMBER if current else theme.LINE)
+            out.append(f"{nic.label:<{label_w}}", style=theme.INK)
+            out.append(f"{nic.mac:<19}", style=theme.MAC)
+            out.append(f"{nic.network[:net_w - 1]:<{net_w}}", style=theme.CYAN)
+            out.append_text(chip(nic.kind, theme.BLUE if nic.kind == "dvpg" else theme.TEAL))
+            out.append("  ")
+            out.append("connected" if nic.connected else "disconnected",
+                       style=theme.state_colour("connected" if nic.connected
+                                                else "disconnected"))
+            out.append("\n")
+        return out
+
+    def _network_rows(self) -> Text:
+        out = Text()
+        rows = self._rows()
+        if not self.networks:
+            out.append(" no portgroup on this VM's host is available\n", style=theme.MUTED)
+            return out
+        if not rows:
+            out.append(f" nothing matches {self.needle!r}\n", style=theme.MUTED)
+            return out
+        width = min(max(len(net.get("name", "")) for net in rows) + 2, 40)
+        # Measured: a trunk reads `vlan 0-4094`, eleven characters against a guessed ten.
+        vlan_w = max([6] + [len(f"vlan {net['_vlan']}") for net in rows
+                            if net.get("_vlan")]) + 1
+        for index, net in enumerate(rows):
+            current = index == self.cursor
+            here = self.picking is not None and net.get("name") == self.picking.network
+            out.append(" ▸ " if current else "   ",
+                       style=theme.AMBER if current else theme.LINE)
+            # A green dot for the one it is on, in the column before the name: the row is
+            # already three columns of facts, and a sentence at the end of one of them is
+            # read as another fact rather than as a marker.
+            out.append(f"{theme.ON if here else ' '} ",
+                       style=theme.GREEN if here else theme.LINE)
+            out.append(f"{net.get('name', '?')[:width - 1]:<{width}}", style=theme.INK)
+            out.append(f"{net.get('_kind', 'std'):<6}", style=theme.MUTED)
+            vlan = net.get("_vlan")
+            out.append(f"{('vlan ' + str(vlan)) if vlan else '':<{vlan_w}}", style=theme.MUTED)
+            out.append(f"{net.get('_switch', '')}", style=theme.MUTED)
+            out.append("\n")
+        return out

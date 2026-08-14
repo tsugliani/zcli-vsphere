@@ -82,6 +82,12 @@ VM_ACTIONS = (
         "g", "grow disk", lambda session, row, value: _grow(row["obj"], value),
         prompt="disk1=80G",
     ),
+    # `w` for wiring, not `n` for network: `n` was "new snapshot" before snapshots were
+    # taken off this surface, and two tests exist to keep that association dead. Beside
+    # the other things you change about a VM rather than beside the power keys — moving a
+    # leg to another portgroup is a reconfigure, not an operation on the running guest.
+    Action("w", "modify NIC connection", lambda session, row, value=None: "",
+           note="portgroup per adapter", opens="nics"),
     Action(
         "d", "destroy", _vm(ops.destroy),
         confirm="destroys the VM, its disks and all its snapshots",

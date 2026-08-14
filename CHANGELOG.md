@@ -33,6 +33,13 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   `env add --insecure` is a property of the environment being saved, not a request to skip
   verification once.
 
+- **Modify a VM's NIC connections, on `x` then `w`.** Every adapter with its MAC, current
+  portgroup, backing kind and connected state; then the portgroups that VM's *host* can
+  see — typed at rather than arrowed through, with a green dot on the one it is on now.
+  `vm net targets` prints the same list on the command line. Uplink portgroups and
+  portgroups the host cannot reach are left out of both: vCenter accepts them and the
+  guest ends up on a network with no uplink.
+
 - **The events pane pages.** It read a fixed forty and said nothing about it. It reads 100
   now — the default and the floor, with a saved 40 raised on load — scrolling to the bottom
   loads the next page, `+` and `-` step a ladder of round numbers, and the starting size is

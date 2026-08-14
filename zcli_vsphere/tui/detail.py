@@ -3375,6 +3375,10 @@ class DetailScreen(DeployRunner, Screen):
             from .releases import ReleaseScreen
 
             self.app.push_screen(ReleaseScreen(self.row))
+        elif action.opens == "nics":
+            from .nics import NicScreen
+
+            self.app.push_screen(NicScreen(self.app.session, self.row))
         elif action.opens == "vmotion":
             from .vmotion import VMotionScreen
 

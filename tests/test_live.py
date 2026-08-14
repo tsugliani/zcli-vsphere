@@ -12,6 +12,8 @@ data, the NFC lease, real OVF property injection, the DVS backing branch, and ta
 
 from __future__ import annotations
 
+import contextlib
+
 import pytest
 from pyVmomi import vim
 
@@ -724,3 +726,131 @@ def test_both_surfaces_carry_the_same_sections(live_session):
 
     assert not missing, (
         "these sections are on the detail page and not in `info`: " + repr(missing))
+
+
+@mutating
+def test_the_nic_pane_moves_a_real_nic_between_portgroups(live_session, scratch_vm, target):
+    """The `x` `n` pane, against a real vCenter and its own scratch VM.
+
+    Driven through the pane rather than through `ops.set_network`: the operation was
+    already tested, and what was added is the pane that chooses for you — which portgroups
+    it offers, and whether pressing Enter on one actually reconfigures the VM. A pane that
+    lists the right things and applies nothing looks identical in a screenshot.
+    """
+    import asyncio
+
+    from zcli_vsphere import ops, pageview
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.nics import NicScreen
+
+    # A portgroup the scratch VM's host can see, chosen the way the pane chooses: the
+    # live config names a cluster and hosts, not a network, and picking one by name here
+    # would be this test knowing something the feature does not.
+    first = pageview.reachable_networks(
+        live_session, {"runtime.host": target["hosts"][0]["obj"]})
+    if not first:
+        pytest.skip("no portgroup is reachable from the target host")
+    ops.add_nic(scratch_vm, first[0]["obj"])
+    live_session.invalidate("vm")
+    row = inventory.resolve_one(live_session, scratch_vm.name, "vm")
+
+    targets = pageview.reachable_networks(live_session, row)
+    assert targets, "the host offers no portgroup at all"
+    assert all(not net.get("_uplink") for net in targets), "an uplink portgroup is offered"
+
+    started = pageview.vm_nics(live_session, scratch_vm)
+    assert started and started[0].mac, "the new NIC has no MAC"
+    elsewhere = next((net for net in targets if net["name"] != started[0].network), None)
+    spare = None
+    if elsewhere is None:
+        # A lab with one portgroup cannot demonstrate a move, and skipping would leave the
+        # feature unverified against a real vCenter. So the test makes somewhere to move
+        # to — a standard portgroup on this host, named with the run prefix like every
+        # other object this suite creates, and removed in the `finally` below.
+        host = scratch_vm.runtime.host
+        switch = next((sw.name for sw in (host.config.network.vswitch or [])), None)
+        if switch is None:
+            pytest.skip("this host has no standard vSwitch to put a portgroup on")
+        spare = named("pg")
+        host.configManager.networkSystem.AddPortGroup(
+            portgrp=vim.host.PortGroup.Specification(
+                name=spare, vlanId=0, vswitchName=switch,
+                policy=vim.host.NetworkPolicy()))
+        # Both caches: the portgroup list is where the new network appears, and the host
+        # rows are where the *reachability* comes from. vCenter takes a moment to reflect
+        # a portgroup added on the host, so this waits rather than asserting on the first
+        # read — which is a real property of the API and not test flakiness to paper over.
+        import time
+
+        elsewhere = None
+        for _ in range(20):
+            live_session.invalidate("pg")
+            live_session.invalidate("h")
+            targets = pageview.reachable_networks(live_session, row)
+            elsewhere = next((net for net in targets if net["name"] == spare), None)
+            if elsewhere is not None:
+                break
+            time.sleep(0.5)
+        assert elsewhere is not None, "the portgroup this test created is not offered"
+
+    async def drive():
+        app = ZcliApp(live_session)
+        async with app.run_test(size=(120, 34)) as pilot:
+            screen = NicScreen(live_session, row)
+            app.push_screen(screen)
+            for _ in range(30):
+                await pilot.pause()
+            assert started[0].mac in screen._body().plain, "the MAC is not on the row"
+            await pilot.press("enter")
+            for _ in range(10):
+                await pilot.pause()
+            # Walk to the portgroup it is *not* on and take it.
+            for _ in range(len(screen.networks)):
+                if screen.networks[screen.cursor]["name"] == elsewhere["name"]:
+                    break
+                await pilot.press("down")
+                for _ in range(4):
+                    await pilot.pause()
+            await pilot.press("enter")
+            for _ in range(60):
+                await pilot.pause()
+            return screen.error
+
+    try:
+        error = asyncio.run(drive())
+        assert error is None, f"the pane reported: {error}"
+
+        # Read it back from vCenter rather than from the pane: the pane's own copy is what
+        # would be wrong if the reconfigure had not actually happened.
+        live_session.invalidate("vm")
+        after = pageview.vm_nics(live_session, scratch_vm)
+        assert after[0].network == elsewhere["name"], (
+            f"the NIC is still on {after[0].network}")
+    finally:
+        if spare is not None:
+            # The NIC goes back to where it started before the portgroup can be removed —
+            # to *that* network, not to `targets[0]`, which is the list including the new
+            # one. Getting this wrong left the portgroup behind on the first run, which is
+            # exactly the failure the run-prefix rule exists to make visible.
+            home = next((net for net in targets if net["name"] == started[0].network), None)
+            with contextlib.suppress(Exception):
+                if home is not None:
+                    ops.set_network(live_session, scratch_vm, "nic0", home["obj"])
+            networks = scratch_vm.runtime.host.configManager.networkSystem
+            with contextlib.suppress(Exception):
+                networks.RemovePortGroup(pgName=spare)
+            # Asserted rather than hoped for: a test that leaves an object behind on a
+            # real vCenter has broken the one rule this suite is built around. Polled for
+            # the same reason the creation was — vCenter's network list lags a removal by
+            # a second or two, and asserting on the first read reports a leak that is not
+            # there.
+            import time as _time
+
+            for _ in range(20):
+                live_session.invalidate("pg")
+                if not [r for r in inventory.rows_for(live_session, "pg")
+                        if r.get("name") == spare]:
+                    break
+                _time.sleep(0.5)
+            else:
+                raise AssertionError(f"the portgroup this test created is still there: {spare}")

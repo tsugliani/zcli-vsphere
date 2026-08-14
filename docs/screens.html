@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 251 problems the build actually hit — including one where my own safety guard
+      records the 252 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 763 unit &middot; 12 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 769 unit &middot; 12 live read-only &middot; 17 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (251)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (252)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3726,6 +3726,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-253">
+        <header>
+          <span class="num">253</span>
+          <div>
+            <h3>Which portgroup is this leg on, and put it on that one instead</h3>
+            <p class="area">Network &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>Add a "Modify NIC connection" action on `x`: a pane showing every NIC with its MAC and current portgroup, the portgroups available from the VM's location, and apply.</em> Then, on seeing it: <em>a green indicator rather than "on this one now", a filterable list open by default so I can type the portgroup name, and call it "connect to" rather than "move to".</em></dd>
+          <dt>Cause</dt><dd>The operation existed on both surfaces — <code>vm net set</code> and <code>ops.set_network</code> — and neither surface would tell you what to pass it. Which portgroups a VM may use is a question about its <em>host</em>, and answering it meant reading a network list and knowing which entries were uplinks.</dd>
+          <dt>Fix</dt><dd><kbd>x</kbd> <kbd>w</kbd>: the NICs with MAC, portgroup, backing kind and connected state, then the portgroups that VM's host can see — filtered as you type, with a green dot on the one the NIC is on now. <code>vm net targets</code> prints the same list from the same function.</dd>
+          <dt>Why this way</dt><dd class="why">The list is the host's, not the vCenter's: a portgroup on a switch this host is not attached to is accepted by <code>ReconfigVM_Task</code> and then leaves the guest on a network with no uplink. Uplink portgroups are excluded for a sharper version of the same reason — they are on every host's list and are never somewhere a VM goes.<br><br>The key is <kbd>w</kbd>, not the obvious <kbd>n</kbd>. <kbd>n</kbd> was <em>new snapshot</em> before snapshots were taken off this surface, and two tests exist to keep that association dead; both fired, which is exactly what they are for. Moving a NIC to the portgroup it is already on is a no-op with a notification rather than a reconfigure — the task, the lock and the event-log line cost something and buy nothing.<br><br>Two guards earned their keep. The live test skipped on a lab with one portgroup, so it now creates a second — run-prefixed, removed in a <code>finally</code>, and asserted gone — which caught its own teardown moving the NIC back to the wrong list and leaving a portgroup behind. And <code>self.query = ""</code> shadowed Textual's DOM lookup for the third time: the guard against exactly that reads a hand-written list of modules, and this pane was written after it. It walks the package now.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-252">
         <header>
           <span class="num">252</span>
@@ -4296,9 +4312,9 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">763</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">769</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">12</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
-            <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
+            <tr><td>live mutating</td><td class="n">17</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>
         </table>
       </div>

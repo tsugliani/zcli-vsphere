@@ -2932,9 +2932,6 @@ def test_no_widget_may_shadow_a_textual_dom_attribute():
     from textual.screen import Screen
     from textual.widget import Widget
 
-    from zcli_vsphere.tui import app as app_module
-    from zcli_vsphere.tui import detail, envs, panes, services, settings, templates
-
     def reserved_on(base) -> set[str]:
         out = set()
         for name in dir(base):
@@ -2952,10 +2949,21 @@ def test_no_widget_may_shadow_a_textual_dom_attribute():
                "border_subtitle", "auto_refresh", "styles"}
     reserved = (reserved_on(Screen) | reserved_on(Widget)) - allowed
 
-    from zcli_vsphere.tui import deploy, widgets
+    # Every module in the package, walked rather than listed. The hand-written list is
+    # what let this through a third time: `nics.py` was written months after the guard and
+    # nobody thought to add it, so `self.query = ""` shadowed the DOM lookup again and the
+    # traceback pointed inside Textual's compose. A guard that has to be remembered is a
+    # guard that is not enforcing anything.
+    import importlib
+    import pkgutil
 
-    for module in (detail, app_module, envs, panes, services, settings, templates,
-                   deploy, widgets):
+    import zcli_vsphere.tui as tui_package
+
+    modules = [importlib.import_module(f"zcli_vsphere.tui.{info.name}")
+               for info in pkgutil.iter_modules(tui_package.__path__)]
+    assert len(modules) > 10, f"only {len(modules)} TUI modules found — is the walk working?"
+
+    for module in modules:
         for name in dir(module):
             obj = getattr(module, name)
             if not isinstance(obj, type) or not issubclass(obj, (Screen, Widget)):
@@ -6134,6 +6142,7 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
         )
         from zcli_vsphere.tui.help import HelpScreen
         from zcli_vsphere.tui.logs import LogScreen
+        from zcli_vsphere.tui.nics import NicScreen
         from zcli_vsphere.tui.settings import SettingsScreen
         from zcli_vsphere.tui.xvmotion import XvMotionWizard
 
@@ -6153,6 +6162,7 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
                 "copy": CopyScreen("x", [("a", "b")]),
                 "picker": ChildPicker("x", [("vm", [row])]),
                 "events": EventScreen(app.session, vcenter_row(app.session)),
+                "nics": NicScreen(app.session, {**row, "obj": None}),
                 "xvmotion": XvMotionWizard(app.session, {**row, "obj": None}),
                 # The one pane where the footer is the only way to submit, and the one it
                 # went missing from: it declared its own box and let the body grow until
@@ -8485,3 +8495,178 @@ def test_the_page_size_is_a_setting():
     # the setting on exactly the number that was reported.
     assert Settings(event_page=40).event_page == EVENT_PAGE_MIN
     assert Settings(event_page=250).event_page == 250, "a larger choice is still a choice"
+
+
+def _nic_pane(keys=(), *, networks=("VM Network", "zpod-mgmt", "zpod-trunk"),
+              on="VM Network"):
+    """The NIC pane over a stub VM, and what it asked the vCenter to do."""
+    import asyncio
+
+    import pytest
+
+    from zcli_vsphere import ops, pageview
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.nics import NicScreen
+
+    applied: list[tuple[str, str]] = []
+
+    def set_network(_session, _vm, nic, network_obj, connect=None):
+        applied.append((nic, network_obj["name"]))
+        return {"nic": nic, "network": network_obj["name"]}
+
+    cards = [pageview.Nic(label="nic0", mac="00:50:56:98:0a:82", network=on,
+                          kind="dvpg", connected=True),
+             pageview.Nic(label="nic1", mac="00:50:56:98:0a:83", network="zpod-mgmt",
+                          kind="std", connected=False)]
+    targets = [{"name": name, "moref": f"pg-{i}", "obj": {"name": name},
+                "_kind": "dvpg", "_vlan": "0", "_switch": "DSwitch"}
+               for i, name in enumerate(networks)]
+
+    async def run():
+        monkeypatch = pytest.MonkeyPatch()
+        monkeypatch.setattr(pageview, "vm_nics", lambda session, vm: list(cards))
+        monkeypatch.setattr(pageview, "reachable_networks", lambda session, row: list(targets))
+        monkeypatch.setattr(ops, "set_network", set_network)
+        try:
+            app = ZcliApp(DemoSession())
+            async with app.run_test(size=(120, 30)) as pilot:
+                # A row with a live object on it: the pane refuses to reconfigure a VM
+                # assembled from the cache alone, which is right and would make this test
+                # pass for the wrong reason.
+                row = {**rows_for(app.session, "vm")[0], "obj": object()}
+                screen = NicScreen(app.session, row)
+                app.push_screen(screen)
+                for _ in range(12):
+                    await pilot.pause()
+                for key in keys:
+                    await pilot.press(key)
+                    for _ in range(8):
+                        await pilot.pause()
+                # Everything read from the live app is read *here*: outside this block
+                # the screen is no longer composed and `query_one` finds nothing, which
+                # reads as a missing widget rather than as a closed app.
+                box = screen.query_one("#nics-filter")
+                return {"applied": applied, "screen": screen,
+                        "body": screen._body().plain,
+                        "title": screen._title(),
+                        "filter_shown": box.display,
+                        "filter_focused": app.focused is box,
+                        "notes": [str(n.message) for n in app._notifications]}
+        finally:
+            monkeypatch.undo()
+
+    return asyncio.run(run())
+
+
+def test_the_nic_pane_lists_every_adapter_with_its_mac_and_network():
+    """Asked for: a pane on `x` showing every NIC with its MAC and the portgroup it is on.
+
+    The MAC is on the row because it is what the other end of the problem is named by — a
+    DHCP lease, a firewall rule and a switch port all know the NIC by its MAC and none of
+    them know it as `nic0`.
+    """
+    state = _nic_pane()
+
+    assert "nic0" in state["body"] and "nic1" in state["body"]
+    assert "00:50:56:98:0a:82" in state["body"], "the MAC is not on the row"
+    assert "VM Network" in state["body"] and "zpod-mgmt" in state["body"]
+    # Connected or not is part of "what is this leg doing", and it differs per NIC here.
+    assert "connected" in state["body"] and "disconnected" in state["body"]
+    assert state["applied"] == [], "listing the NICs reconfigured something"
+
+
+def test_the_nic_pane_offers_the_networks_the_host_can_see_and_applies_one():
+    """The second half of the same sentence: this NIC goes on that portgroup.
+
+    Enter chooses in both halves — on a NIC it opens the portgroups, on a portgroup it
+    applies — because the same key doing the same thing at each step is what makes a
+    two-stage pane read as one decision.
+    """
+    listing = _nic_pane(["enter"])
+    assert "connect to" in listing["title"], listing["title"]
+    for name in ("VM Network", "zpod-mgmt", "zpod-trunk"):
+        assert name in listing["body"], f"{name} is not offered"
+    # Which one it is on now is marked rather than described: a sentence at the end of a
+    # row of facts is read as another fact.
+    from zcli_vsphere import theme
+
+    marked = [line for line in listing["body"].splitlines() if theme.ON in line]
+    assert len(marked) == 1 and "VM Network" in marked[0], listing["body"]
+    assert "on this one now" not in listing["body"]
+
+    # The cursor starts on the current network, so `down` is the first different one.
+    moved = _nic_pane(["enter", "down", "enter"])
+    assert moved["applied"] == [("nic0", "zpod-mgmt")], moved["applied"]
+
+
+def test_moving_a_nic_to_the_network_it_is_already_on_does_nothing():
+    """A reconfigure that changes nothing still takes a task, a lock and a line in the
+    vCenter's event log — and tells the operator something happened when nothing did."""
+    same = _nic_pane(["enter", "enter"])
+
+    assert same["applied"] == [], "it reconfigured the VM onto the network it was on"
+    assert any("already on" in note for note in same["notes"]), same["notes"]
+
+
+def test_the_nic_pane_offers_no_portgroup_the_host_cannot_reach():
+    """The list is the host's, not the vCenter's. A portgroup on a switch this host is not
+    attached to is accepted by `ReconfigVM_Task` and then leaves the guest on a network
+    with no uplink — and an uplink portgroup is worse, since it is on every host's list
+    and is never somewhere a VM goes.
+    """
+    import inspect
+
+    from zcli_vsphere import pageview
+
+    source = inspect.getsource(pageview.reachable_networks)
+    assert "_uplink" in source, "uplink portgroups are still offered"
+    assert 'rows_for(session, "h")' in source, "the list is not scoped to the VM's host"
+
+    empty = _nic_pane(["enter"], networks=())
+    assert "no portgroup" in empty["body"], empty["body"]
+
+
+def test_the_portgroup_list_is_something_you_type_at():
+    """Asked for: the portgroup list should be a filterable list, open by default, so the
+    name can just be typed.
+
+    A host with forty portgroups is the normal case and the name is the thing already
+    known, so arrowing through them is the wrong gesture. The box opens focused with the
+    list; typing narrows it, the cursor lands on the first match, and Enter takes it.
+    """
+    opened = _nic_pane(["enter"], networks=("VM Network", "zpod-mgmt", "zpod-trunk"))
+    assert opened["filter_shown"], "the filter box is not shown with the list"
+    assert opened["filter_focused"], "typing would not reach the filter"
+
+    # And it is not in the way when the pane is showing the NICs.
+    shut = _nic_pane()
+    assert not shut["filter_shown"]
+
+    typed = _nic_pane(["enter", *"trunk"])
+    assert "zpod-trunk" in typed["body"]
+    assert "VM Network" not in typed["body"], "the filter kept something it should not"
+    # What was hidden, not only what is left.
+    assert "1 of 3" in typed["title"], typed["title"]
+
+    # Enter takes the first match, which is where the cursor went when the list narrowed.
+    chosen = _nic_pane(["enter", *"trunk", "enter"])
+    assert chosen["applied"] == [("nic0", "zpod-trunk")], chosen["applied"]
+
+    # The cursor has to *move* when the list narrows, not merely be in range by luck: the
+    # pane opens on the network the NIC is already on — the third row here — and a filter
+    # matching only the first would otherwise index past the end of what is on screen.
+    narrowed = _nic_pane(["enter", *"network", "enter"], on="zpod-trunk")
+    assert narrowed["applied"] == [("nic0", "VM Network")], narrowed["applied"]
+
+    # A filter matching nothing says so rather than showing an empty pane.
+    nothing = _nic_pane(["enter", *"zzz"])
+    assert "nothing matches" in nothing["body"]
+
+    # And escape steps back to the NICs rather than closing the pane: with the box
+    # focused there is no bare letter to spare, and stepping back is what the key means
+    # in every other two-stage thing here.
+    back = _nic_pane(["enter", "escape"])
+    assert back["screen"].picking is None
+    assert "network adapters" in back["title"], back["title"]

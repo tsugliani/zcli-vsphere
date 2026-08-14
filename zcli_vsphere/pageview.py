@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 import textwrap
+from dataclasses import dataclass
 
 from rich.text import Text
 
@@ -377,3 +378,68 @@ def event_lines(items: list[dict], width: int, query: str = "") -> Text:
     if query:
         out.highlight_words([query], theme.MATCH, case_sensitive=False)
     return out
+
+
+@dataclass(frozen=True)
+class Nic:
+    """One virtual NIC, as both surfaces describe it."""
+
+    label: str          # nic0, nic1 — what every command here calls it
+    mac: str
+    network: str        # the portgroup it is on now
+    kind: str           # std | dvpg | other
+    connected: bool
+    device: object = None
+
+
+def vm_nics(session, vm) -> list[Nic]:
+    """The VM's NICs, resolved to names rather than backing objects.
+
+    Shared because both surfaces answer the same question — which network is this leg on —
+    and a NIC list that disagreed between the pane and the command line would be worse
+    than either of them alone.
+    """
+    if vm is None:
+        return []
+    out = []
+    for device in ops.nics(vm):
+        connectable = getattr(device, "connectable", None)
+        out.append(Nic(
+            label=ops.nic_label(device),
+            mac=device.macAddress or "—",
+            network=ops.network_name(session, device),
+            kind=ops.backing_kind(device),
+            connected=bool(connectable and connectable.connected),
+            device=device,
+        ))
+    return out
+
+
+def reachable_networks(session, row: dict) -> list[dict]:
+    """The portgroups this VM could be moved onto: the ones its host can see.
+
+    Not every network in the vCenter. A portgroup on a switch this host is not attached to
+    is accepted by `ReconfigVM_Task` and then does nothing useful — the VM ends up on a
+    network with no uplink — so the list an operator picks from is the host's own, which
+    is the same list vCenter would validate against.
+    """
+    host = row.get("runtime.host")
+    if host is None:
+        return []
+    try:
+        hosts = {r["moref"]: r for r in inventory.rows_for(session, "h")}
+    except Exception:  # noqa: BLE001
+        return []
+    entry = hosts.get(getattr(host, "_moId", ""))
+    refs = {getattr(ref, "_moId", None) for ref in (entry.get("network") if entry else []) or []}
+    refs.discard(None)
+    if not refs:
+        return []
+    try:
+        # Uplink portgroups are on every host's network list and are never somewhere a VM
+        # goes: they carry the switch's own uplinks. vCenter accepts the reconfigure and
+        # the guest ends up on a network that cannot reach anything.
+        return _named([net for net in inventory.rows_for(session, "pg")
+                       if net["moref"] in refs and not net.get("_uplink")])
+    except Exception:  # noqa: BLE001
+        return []

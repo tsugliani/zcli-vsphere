@@ -3653,6 +3653,41 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=253, area="Network", title="Which portgroup is this leg on, and put it on that one instead",
+   symptom="<em>Add a \"Modify NIC connection\" action on `x`: a pane showing every NIC "
+           "with its MAC and current portgroup, the portgroups available from the VM\'s "
+           "location, and apply.</em> Then, on seeing it: <em>a green indicator rather "
+           "than \"on this one now\", a filterable list open by default so I can type the "
+           "portgroup name, and call it \"connect to\" rather than \"move to\".</em>",
+   cause="The operation existed on both surfaces — <code>vm net set</code> and "
+         "<code>ops.set_network</code> — and neither surface would tell you what to pass "
+         "it. Which portgroups a VM may use is a question about its <em>host</em>, and "
+         "answering it meant reading a network list and knowing which entries were "
+         "uplinks.",
+   fix="<kbd>x</kbd> <kbd>w</kbd>: the NICs with MAC, portgroup, backing kind and "
+       "connected state, then the portgroups that VM\'s host can see — filtered as you "
+       "type, with a green dot on the one the NIC is on now. <code>vm net targets</code> "
+       "prints the same list from the same function.",
+   why="The list is the host\'s, not the vCenter\'s: a portgroup on a switch this host is "
+       "not attached to is accepted by <code>ReconfigVM_Task</code> and then leaves the "
+       "guest on a network with no uplink. Uplink portgroups are excluded for a sharper "
+       "version of the same reason — they are on every host\'s list and are never "
+       "somewhere a VM goes.<br><br>"
+       "The key is <kbd>w</kbd>, not the obvious <kbd>n</kbd>. <kbd>n</kbd> was <em>new "
+       "snapshot</em> before snapshots were taken off this surface, and two tests exist "
+       "to keep that association dead; both fired, which is exactly what they are for. "
+       "Moving a NIC to the portgroup it is already on is a no-op with a notification "
+       "rather than a reconfigure — the task, the lock and the event-log line cost "
+       "something and buy nothing.<br><br>"
+       "Two guards earned their keep. The live test skipped on a lab with one portgroup, "
+       "so it now creates a second — run-prefixed, removed in a <code>finally</code>, and "
+       "asserted gone — which caught its own teardown moving the NIC back to the wrong "
+       "list and leaving a portgroup behind. And <code>self.query = \"\"</code> shadowed "
+       "Textual\'s DOM lookup for the third time: the guard against exactly that reads a "
+       "hand-written list of modules, and this pane was written after it. It walks the "
+       "package now.",
+   tag="reported"),
+
  dict(n=252, area="Events", title="Forty events, and no way to ask for the forty-first",
    symptom="<em>How do I increase the pagination for the `v` events pane? I see 40 by "
            "default and would like a way to increase it in the TUI dynamically. Suggest a "
@@ -4934,9 +4969,9 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 763, "no network, no config, no vCenter", "the default run"),
+ ("unit", 769, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 12, "a real vCenter, double opt-in", "1.2 s"),
- ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
+ ("live mutating", 17, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
 
 GUARDS = [

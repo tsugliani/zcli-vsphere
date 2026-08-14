@@ -2135,3 +2135,46 @@ def test_a_search_finds_a_vm_by_address_or_mac_in_either_environment():
             assert "1 match in 1 group" in result.output, result.output
     finally:
         monkeypatch.undo()
+
+
+def test_the_cli_lists_the_same_portgroups_the_nic_pane_offers(monkeypatch):
+    """The parity rule, on the feature that prompted the pane: the TUI's `x` `n` pane
+    offers the portgroups a VM's host can see, and `vm net targets` prints the same list
+    from the same function.
+
+    Not every network in the vCenter, and never an uplink portgroup: both are accepted by
+    `ReconfigVM_Task` and leave the guest on a network that reaches nothing.
+    """
+    import json
+
+    from zcli_vsphere import pageview
+
+    host = N(_moId="host-1")
+    vm_row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
+              "obj": None, "runtime.powerState": "poweredOn", "runtime.host": host}
+    networks = [
+        {"name": "VM Network", "moref": "pg-1", "tag": "pg", "_kind": "dvpg",
+         "_vlan": "0", "_switch": "DSwitch"},
+        {"name": "DSwitch-DVUplinks-20", "moref": "pg-2", "tag": "pg", "_kind": "dvpg",
+         "_uplink": True, "_switch": "DSwitch"},
+        {"name": "somewhere-else", "moref": "pg-9", "tag": "pg", "_kind": "dvpg",
+         "_switch": "OtherSwitch"},
+    ]
+    hosts = [{"name": "esxi01", "moref": "host-1", "tag": "h",
+              "network": [N(_moId="pg-1"), N(_moId="pg-2")]}]
+
+    monkeypatch.setattr(pageview, "vm_nics", lambda session, vm: [])
+    # Through the harness's own `tag_rows`, which is what stubs `rows_for` for the run —
+    # setting it here directly is overwritten the moment the command starts.
+    by_tag = {"h": hosts, "pg": networks}
+
+    out, _ = run(monkeypatch, ["vm", "net", "targets", "zbox-01"], rows=[vm_row],
+                 tag_rows=by_tag)
+    assert out.exit_code == 0, out.output
+    assert "VM Network" in out.output
+    assert "DSwitch-DVUplinks" not in out.output, "an uplink portgroup was offered"
+    assert "somewhere-else" not in out.output, "a portgroup this host cannot see was offered"
+
+    payload, _ = run(monkeypatch, ["--json", "vm", "net", "targets", "zbox-01"],
+                     rows=[vm_row], tag_rows=by_tag)
+    assert [net["name"] for net in json.loads(payload.output)] == ["VM Network"]

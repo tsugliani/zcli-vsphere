@@ -737,6 +737,18 @@ ConsoleScreen {
 /* An event message is a sentence, not a cell: this pane is for reading, so it takes the
    width it can get and wraps rather than cutting. Without a width of its own it sized
    itself to whatever its longest line happened to be. */
+/* Two columns of names and a MAC each, so it is wider than a chooser and shorter than a
+   list: the number of NICs a VM has is small, and the portgroups a host sees rarely fill
+   a screen. */
+#nics {
+    width: 96;
+    max-height: 80%;
+}
+
+#nics-body {
+    height: 1fr;
+}
+
 /* The one pane whose content is prose: forty wrapped messages, and the reason to open it
    is usually the long one. It takes the screen — nothing behind it is being read — and it
    is the pane that says why it needs a different ceiling than `.pane-modal` sets. The 96

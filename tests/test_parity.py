@@ -257,6 +257,9 @@ ACTION_TO_COMMAND = {
     ("vm", "destroy"): "vm rm",
     ("h", "Available Updates"): "updates",
     ("vc", "Available Updates"): "updates",
+    # The pane chooses; `vm net set --nic --to` is the same reconfigure, and
+    # `vm net targets` prints the list the pane offers.
+    ("vm", "modify NIC connection"): "vm net",
     ("vm", "vMotion"): "vm move",            # `vm move --host`, the same migration
     ("vm", "xvMotion"): "vm xvmotion",
     ("tpl", "deploy from this"): "vm deploy",

@@ -545,12 +545,34 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
              each action keeps its letter, so <kbd>x</kbd> <kbd>p</kbd> powers on.""",
              [],
              """<div class="cmds"><table><tbody>
-             <tr><td>VM</td><td>power on · shutdown guest · restart guest · power off · reset · send keys · screenshot · console links · grow disk · destroy</td></tr>
+             <tr><td>VM</td><td>power on · shutdown guest · restart guest · power off · reset · send keys · screenshot · console links · vMotion · xvMotion · modify NIC connection · grow disk · destroy</td></tr>
              <tr><td>Host</td><td>enter maintenance · exit maintenance · services</td></tr>
              <tr><td>vApp</td><td>power on · shutdown · power off · suspend</td></tr>
              <tr><td>Template</td><td>deploy from this · delete template</td></tr>
              <tr><td>Alarm</td><td>acknowledge · clear alarms of this kind</td></tr>
              </tbody></table></div>"""),
+
+            ("op-nics", "Which network each leg is on",
+             """<kbd>x</kbd> <kbd>w</kbd> on a VM: every adapter with its MAC, the portgroup
+             it is on, its backing type and whether it is connected — then the portgroups
+             that VM's <em>host</em> can see, as a list you type at rather than arrow
+             through, with a green dot on the one it is on now.<br><br>
+             The host's list, not the vCenter's: a portgroup on a switch this host is not
+             attached to is accepted by <code>ReconfigVM_Task</code> and then leaves the
+             guest on a network with no uplink. Uplink portgroups are excluded for a
+             sharper version of the same reason. Choosing the portgroup a NIC is already on
+             is a no-op with a note rather than a reconfigure.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e lab-a vm net targets demo.timetest.zpod.io
+
+  CustomerPrivate         <span class="m">std   vlan 674    vSwitch0</span>
+  DPortGroup              <span class="m">dvpg  vlan 0      vcsa-lab-a_DC4438-vrack</span>
+  Trunk                   <span class="m">dvpg  vlan 0-4094 vcsa-lab-a_DC4438-vrack</span>
+  zpod-timetest-segment   <span class="m">dvpg  vlan 0      vcsa-lab-a_DC4438       </span><span class="g">a NIC is on this one</span>
+
+  <span class="m">31 reachable from this VM\'s host</span>
+
+$ zcli-vsphere -e lab-a vm net set demo.timetest.zpod.io --nic nic0 --network VLAN10</pre>"""),
 
             ("op-power", "Power and guest operations",
              """Guest operations refuse without VMware Tools rather than silently falling

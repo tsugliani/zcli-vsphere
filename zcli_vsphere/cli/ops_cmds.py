@@ -199,6 +199,63 @@ def register(vm_app: typer.Typer) -> None:
     net_app = typer.Typer(no_args_is_help=True)
     vm_app.add_typer(net_app, name="net", help="VM network adapters.")
 
+    @net_app.command("targets")
+    def net_targets(ctx: typer.Context, ref: str) -> None:
+        """Which portgroups this VM could be moved onto.
+
+        The ones its *host* can see, not every network in the vCenter: a portgroup on a
+        switch this host is not attached to is accepted by `ReconfigVM_Task` and then
+        leaves the guest on a network with no uplink. Uplink portgroups are left out for
+        the same reason — vCenter takes them and nothing works afterwards.
+
+        The same list the TUI's `x` `n` pane offers, from the same function, so the two
+        cannot come to disagree about where a VM may go.
+        """
+        from .. import pageview
+        from . import state_of
+
+        state = state_of(ctx)
+        session = state.session()
+        row = inventory.resolve_one(session, ref, "vm")
+        targets = pageview.reachable_networks(session, row)
+        current = {nic.network for nic in pageview.vm_nics(session, row.get("obj"))}
+
+        if state.as_json:
+            render.print_json([
+                {"name": net.get("name"), "moref": net.get("moref"),
+                 "kind": net.get("_kind", "std"), "vlan": net.get("_vlan"),
+                 "switch": net.get("_switch"), "current": net.get("name") in current}
+                for net in targets
+            ])
+            return
+
+        out = render.console()
+        out.print()
+        if not targets:
+            out.print(Padding(Text("no portgroup on this VM's host is available",
+                                   style="muted"), (0, 0, 1, 2)))
+            return
+        width = min(max(len(net.get("name", "")) for net in targets) + 2, 40)
+        # Measured, not guessed: a trunk reads `vlan 0-4094`, which is eleven characters
+        # and ran straight into the switch name at a guessed ten.
+        vlan_w = max([6] + [len(f"vlan {net['_vlan']}") for net in targets
+                            if net.get("_vlan")]) + 1
+        # The switch names are the longest thing here — `vcsa-lab-a_DC4438-vrack`
+        # is 31 — and a guessed 24 ran the note after it straight into the name.
+        switch_w = max([6] + [len(str(net.get("_switch", ""))) for net in targets]) + 2
+        for net in targets:
+            line = Text("  ")
+            line.append(f"{net.get('name', '?')[:width - 1]:<{width}}", style="ink")
+            line.append(f"{net.get('_kind', 'std'):<6}", style="muted")
+            vlan = net.get("_vlan")
+            line.append(f"{('vlan ' + str(vlan)) if vlan else '':<{vlan_w}}", style="muted")
+            line.append(f"{net.get('_switch', ''):<{switch_w}}", style="muted")
+            if net.get("name") in current:
+                line.append("a NIC is on this one", style="ok")
+            out.print(line)
+        out.print(Padding(Text(f"{len(targets)} reachable from this VM's host",
+                               style="muted"), (1, 0, 1, 2)))
+
     @net_app.command("list")
     def net_list(ctx: typer.Context, ref: str) -> None:
         """List a VM's NICs, with the backing type each one uses."""
