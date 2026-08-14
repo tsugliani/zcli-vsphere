@@ -33,6 +33,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   `env add --insecure` is a property of the environment being saved, not a request to skip
   verification once.
 
+- **`--show` takes a list like its neighbours** — `--show a,b`, `--show "a b"` and
+  `--show a --show b` are one request, the same as `--fields` and `--section`.
+
 - **`updates` answers for several environments.** It took `--all-envs`, ignored it and
   printed a confident table for one vCenter; `-e a,b` was refused outright. Both work, with
   the environment column the other multi-environment listings have.

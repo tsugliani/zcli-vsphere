@@ -95,6 +95,18 @@ SHOW_COLUMNS = {
 }
 
 
+def listed(values) -> list[str]:
+    """`a,b`, `"a b"` and `-x a -x b` are the same request.
+
+    One splitter for `--show`, `--section` and anything else that takes a set: a comma is
+    what anybody types first, and a flag that refuses it teaches nothing — it means
+    retyping the line with more flags in it. `--fields` already worked this way, which is
+    what made the other two look broken rather than different.
+    """
+    return [part.strip() for value in (values or [])
+            for part in str(value).replace(" ", ",").split(",") if part.strip()]
+
+
 def _check_show(show: list[str] | None) -> None:
     """Answer `--show ?`, and refuse what is not on offer.
 
@@ -104,7 +116,7 @@ def _check_show(show: list[str] | None) -> None:
     """
     from ..errors import UsageError
 
-    asked = [value.strip() for value in (show or [])]
+    asked = listed(show)
     if "?" in asked:
         out = render.console()
         out.print()
@@ -151,7 +163,7 @@ def _scoped(session, spec_tag, pattern, filter_, tag, show):
             if all(t.id in attached.get(r["moref"], []) for t in wanted)
         ]
 
-    if show and "tags" in show or tag:
+    if "tags" in listed(show) or tag:
         from .. import rest
 
         client = rest.client_for(session)
@@ -409,11 +421,7 @@ def _pick_sections(blocks, wanted: list[str] | None):
     names = _section_names(blocks)
     if not wanted:
         return blocks
-    # One flag or several, and commas inside either: `-s a,b`, `-s "a, b"` and `-s a -s b`
-    # are the same request. The comma is what anybody types first, and refusing it teaches
-    # nothing — it just means retyping the line with more flags in it.
-    wanted = [part for item in wanted for part in str(item).replace(" ", ",").split(",")
-              if part.strip()]
+    wanted = listed(wanted)
     if any(item.strip() in ("?", "list") for item in wanted):
         raise UsageError("sections on this object: " + ", ".join(names))
     chosen: list[str] = []

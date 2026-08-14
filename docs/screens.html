@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 248 problems the build actually hit — including one where my own safety guard
+      records the 249 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 754 unit &middot; 12 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 758 unit &middot; 12 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (248)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (249)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3725,6 +3725,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-250">
+        <header>
+          <span class="num">250</span>
+          <div>
+            <h3>One flag took a comma, its neighbour refused it, and the website showed neither</h3>
+            <p class="area">CLI &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>Add tests with variations of fields and sections, and add many more CLI examples to the website.</em></dd>
+          <dt>Cause</dt><dd>Three flags take a set of values — <code>--fields</code>, <code>--section</code> and <code>--show</code> — and each had learned to parse one separately. <code>--fields</code> took <code>a,b</code> from the start, <code>--section</code> was taught it two issues ago, and <code>--show</code> still answered <em>--show does not offer: tags,ip</em>, which reads as broken rather than as different. And the website documented almost none of it: no <code>--fields</code>, no <code>--show</code>, no multi-environment example, no activity, no inspect.</dd>
+          <dt>Fix</dt><dd>One <code>listed()</code> splitter behind all three, and five worked example blocks on the site — shaping a listing, shaping a search into a table, several vCenters in one answer, what happened to an object, and the raw object.</dd>
+          <dt>Why this way</dt><dd class="why">The tests are the substance here, and they are written as <em>variations</em> rather than as one happy path each: every type is asked what sections it has and then asked for each of them in turn, since the list is generated per object and a section that only exists on a powered-on VM is exactly where a per-type difference hides. The same for the set-flags: <code>a,b</code>, <code>"a b"</code> and <code>-x a -x b</code> are asserted to be one request on all three, the question-mark listing is asserted on each, and an unknown value mixed into a good list is asserted to fail rather than to be dropped — a table that succeeded with a column missing is read as an answer.<br><br>Every example on the page is a real capture, and the documentation test from the previous issue holds them to it: the command must parse against the real tree and every <code>jq</code> field must exist in the real payload. Writing them found one of its own — the unknown-field error lists thirty-four available fields, not the one-line hint the first draft of the example invented.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-249">
         <header>
           <span class="num">249</span>
@@ -4247,7 +4263,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">754</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">758</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">12</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

@@ -3653,6 +3653,36 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=250, area="CLI", title="One flag took a comma, its neighbour refused it, and the website showed neither",
+   symptom="<em>Add tests with variations of fields and sections, and add many more CLI "
+           "examples to the website.</em>",
+   cause="Three flags take a set of values — <code>--fields</code>, <code>--section</code> "
+         "and <code>--show</code> — and each had learned to parse one separately. "
+         "<code>--fields</code> took <code>a,b</code> from the start, <code>--section</code> "
+         "was taught it two issues ago, and <code>--show</code> still answered "
+         "<em>--show does not offer: tags,ip</em>, which reads as broken rather than as "
+         "different. And the website documented almost none of it: no "
+         "<code>--fields</code>, no <code>--show</code>, no multi-environment example, no "
+         "activity, no inspect.",
+   fix="One <code>listed()</code> splitter behind all three, and five worked example "
+       "blocks on the site — shaping a listing, shaping a search into a table, several "
+       "vCenters in one answer, what happened to an object, and the raw object.",
+   why="The tests are the substance here, and they are written as <em>variations</em> "
+       "rather than as one happy path each: every type is asked what sections it has and "
+       "then asked for each of them in turn, since the list is generated per object and a "
+       "section that only exists on a powered-on VM is exactly where a per-type "
+       "difference hides. The same for the set-flags: <code>a,b</code>, <code>\"a b\"</code> "
+       "and <code>-x a -x b</code> are asserted to be one request on all three, the "
+       "question-mark listing is asserted on each, and an unknown value mixed into a good "
+       "list is asserted to fail rather than to be dropped — a table that succeeded with a "
+       "column missing is read as an answer.<br><br>"
+       "Every example on the page is a real capture, and the documentation test from the "
+       "previous issue holds them to it: the command must parse against the real tree and "
+       "every <code>jq</code> field must exist in the real payload. Writing them found one "
+       "of its own — the unknown-field error lists thirty-four available fields, not the "
+       "one-line hint the first draft of the example invented.",
+   tag="reported"),
+
  dict(n=249, area="CLI", title="A flag that was accepted, ignored, and looked like it had worked",
    symptom="<em>`--all-envs updates` answered for one environment and "
            "`-e cloud,vcf910400 updates` was refused. All commands should work with "
@@ -4837,7 +4867,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 754, "no network, no config, no vCenter", "the default run"),
+ ("unit", 758, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 12, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

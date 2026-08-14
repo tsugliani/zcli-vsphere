@@ -835,6 +835,114 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
         an operation that wants a form and a confirm is a different thing from a flag on a
         command you already run in a loop.</p>""",
         [
+            ("auto-shape", "Shaping what comes back",
+             """Three controls, and the same three wherever they appear. <code>--filter</code>
+             matches a substring against the fields that type is searchable by — a VM's name,
+             address, guest hostname and MAC, never its inventory path. <code>--show</code>
+             adds an optional column and says what it costs. <code>--sort</code> and
+             <code>--limit</code> do what they say. Every one of them takes
+             <code>?</code> to list what it offers, and refuses what it does not know rather
+             than quietly dropping the column — a table that succeeded with a column missing
+             is read as an answer.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e cloud vm list --sort name --limit 4
+  <span class="m">NAME     PWR    GUEST                  CPU      MEM  IP ADDRESS       TOOLS</span>
+  aaaa     <span class="g">● on</span>   Debian GNU/Linux 10…     2     4 GB  10.60.60.54      running
+  azerty   <span class="g">● on</span>   Debian GNU/Linux 10…     2     4 GB  10.10.10.42      running
+  nsx      <span class="g">● on</span>   Ubuntu Linux (64)        6    24 GB  10.60.60.20      running
+  ploooup  <span class="g">● on</span>   Debian GNU/Linux 10…     2     4 GB  192.168.42.42    running
+
+$ zcli-vsphere -e cloud vm list --filter zbox
+  <span class="m">…</span>
+  <span class="m">5 of 14 virtual machines · filter: zbox</span>
+  <span class="m"># matched on the guest hostname, which is `zbox` on all five — the path is
+  # never searched, because a folder name is not the object you are looking for</span>
+
+$ zcli-vsphere -e cloud vm list --show ?
+  <span class="y">tags</span>  <span class="m">vSphere tag labels attached to each object · one extra REST call</span></pre>"""),
+
+            ("auto-fields", "A table you shape, from the search",
+             """<code>find --type</code> turns the grouped listing into a table:
+             <code>--fields</code> chooses the columns, <code>--sort</code> orders them, and
+             a leading <code>-</code> reverses — which is the only way to ask for the
+             busiest of something. <code>--fields ?</code> lists what that type offers,
+             which is more than its list columns: any property the collector fetched can be
+             a column.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e cloud find esxi --type h --fields "name,ver,cpu,mem" --sort -cpu
+
+  <span class="m">NAME                  VER      CPU              MEM</span>
+  esxi12.cloud.zpod.io  8.0.3 <span class="y">↑</span>  ███░░░░░░░  32%  █████░░░░░  56%
+  esxi11.cloud.zpod.io  8.0.3 <span class="y">↑</span>  █░░░░░░░░░   8%  ███████░░░  76%
+  esxi13.cloud.zpod.io  8.0.3 <span class="y">↑</span>  █░░░░░░░░░   8%  █████░░░░░  52%
+
+  <span class="m">3 objects</span>
+
+$ zcli-vsphere -e cloud find vcsa --type vm --fields name,nope
+  <span class="r">✗ usage</span>  unknown field: nope
+           <span class="m">available: ENV, NAME, PATH, MOREF, PWR, GUEST, CPU, MEM, IP ADDRESS, TOOLS,
+           runtime.powerState, config.template, config.uuid, … 22 more</span></pre>"""),
+
+            ("auto-envs", "Several vCenters in one answer",
+             """<code>-e a,b</code> names a subset and <code>--all-envs</code> takes every
+             registered one; both work before or after the command, and every reading
+             command takes them — a test enumerates the command tree and runs each one
+             against two vCenters to make sure. Rows carry the environment they came from,
+             because three VMs called <code>vcsa</code> on three unlabelled lines is a
+             riddle. A vCenter that will not answer is a warning beside the table, on
+             stderr, never instead of it.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e "cloud,vcf910400" updates
+
+  <span class="y">cloud</span>      vcsa.cloud.zpod.io        vCenter  8.0.3    25413364   <span class="g">✓ newest on its line</span>
+  <span class="y">cloud</span>      esxi11.cloud.zpod.io      ESXi     8.0.3    24414501   <span class="g">↑ ESXi 8.0 Update 3j</span>  <span class="m">build 25429389   (13 behind)</span>
+  <span class="y">vcf910400</span>  vcsa.vcf910400.zpod.io    vCenter  9.1.0    25573614   <span class="g">✓ newest on its line</span>
+  <span class="y">vcf910400</span>  esxi11.vcf910400.zpod.io  ESXi     9.1.0    25370933   <span class="g">✓ newest on its line</span>
+
+$ zcli-vsphere --all-envs find vcsa
+
+  <span class="y">cloud</span>      vm   vcsa                    <span class="g">●</span> /Datacenter/vm/Discovered virtual machine/vcsa
+  <span class="y">timetest</span>   vm   vcsa                    <span class="g">●</span> /Datacenter/vm/Discovered virtual machine/vcsa
+  <span class="y">vcf910400</span>  vm   vcsa                    <span class="g">●</span> /mgmt-domain-dc01/vm/Discovered virtual machine/vcsa
+  <span class="m">! lab-a unreachable — searched its index instead</span></pre>"""),
+
+            ("auto-activity", "What happened to this object",
+             """<code>events</code> and <code>tasks</code> take the same object references
+             everything else does. Long messages wrap to the terminal rather than being cut
+             — a login event names the account, the source address and the API it came in
+             on, in that order, and a fixed cut loses exactly the part worth reading.
+             <code>-n</code> takes more than vCenter will return in one read; that is a
+             paged read, not an error.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e cloud events esxi11.cloud.zpod.io -n 4
+
+  <span class="m">07-15 00:07:35</span>  User root@127.0.0.1 logged out (login time: Wednesday, 15 July, 2026 12:07:35 AM,
+                  number of API invocations: 1, user agent: VMware-client/8.0.3)
+  <span class="m">07-15 00:07:35</span>  User root@127.0.0.1 logged in as VMware-client/8.0.3
+
+$ zcli-vsphere -e cloud vm tasks vcsa
+  <span class="g">✓</span> <span class="m">11:03</span>  ExecuteVMotionLRO             vcsa                     <span class="m">48s  system</span>
+  <span class="g">✓</span> <span class="m">12:22</span>  ExecuteVMotionLRO             vcsa                     <span class="m">48s  system</span></pre>"""),
+
+            ("auto-inspect", "The raw object, when the shaped views are not enough",
+             """<code>inspect</code> is <code>govc object.collect</code> with the VMODL type
+             information kept: every property with its declared type and live value,
+             <code>--methods</code> for signatures and the privilege each needs, and
+             <code>--path</code> to descend into one. The TUI opens the same thing on
+             <kbd>x</kbd> <kbd>i</kbd> as a tree you can re-root.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e cloud inspect esxi11.cloud.zpod.io
+
+  ╭─ esxi11.cloud.zpod.io ──────────────────────────────────────────────────────╮
+  │ vim.HostSystem  host-15   <span class="m">← ManagedEntity ← ExtensibleManagedObject ← ManagedObject</span> │
+  ╰─────────────────────────────────────────────────────────────────────────────╯
+
+  alarmActionsEnabled(bool?)                            true
+  availableField(vim.CustomFieldsManager.FieldDef[]?)   <span class="m">[1] CustomFieldDef  ›</span>
+  capability(HostCapability?)                           <span class="m">HostCapability · 145 set  ›</span>
+
+$ zcli-vsphere -e cloud inspect esxi11.cloud.zpod.io --path config.storageDevice</pre>"""),
+
             ("auto-json", "--json, everywhere",
              """Machine values, never display text: <code>poweredOn</code>, not a glyph.
              Every payload carries both identifiers, because a name is not unique in vSphere

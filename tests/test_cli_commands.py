@@ -1953,3 +1953,138 @@ def _resolved(path: list[str]):
     for name in path:
         command = command.commands[name]
     return command
+
+
+def test_a_set_of_values_is_written_the_same_way_on_every_flag(monkeypatch):
+    """Asked for after `--section` learned commas: the same spelling everywhere.
+
+    `--fields` took `a,b` from the start, `--section` learned it, and `--show` refused it
+    — which reads as broken rather than as different, because there is no reason for one
+    flag to be stricter than its neighbour. One splitter behind all three.
+    """
+    from zcli_vsphere.cli.inv_cmds import listed
+
+    assert listed(["a,b"]) == listed(["a b"]) == listed(["a", "b"]) == ["a", "b"]
+    assert listed(["a, b ,"]) == ["a", "b"], "spacing and a trailing comma are not values"
+    assert listed(None) == [] and listed([]) == []
+
+    # The tags column is the one thing `--show` offers, and it reads the REST API — which
+    # is the network, and the network is what a unit test does not have.
+    from zcli_vsphere import rest
+
+    monkeypatch.setattr(rest, "client_for", lambda session: N(
+        find_tag=lambda label: N(id=label), attached_map=lambda morefs: {},
+        tags=lambda: {}))
+
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
+           "obj": None, "runtime.powerState": "poweredOn", "_tags": "env:prod"}
+    out, _ = run(monkeypatch, ["vm", "list", "--show", "tags"], rows=[row])
+    assert "TAGS" in out.output
+    # And the comma form reaches the same place rather than being read as one odd value.
+    same, _ = run(monkeypatch, ["vm", "list", "--show", "tags,tags"], rows=[row])
+    assert "TAGS" in same.output, same.output
+
+
+def test_show_says_what_it_offers_and_refuses_what_it_does_not(monkeypatch):
+    """`--show ?` is the idiom `--fields ?` established. Ignoring an unknown value is the
+    worst option: the command succeeds, the column is absent, and nothing says why."""
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
+           "obj": None, "runtime.powerState": "poweredOn"}
+
+    listed_out, _ = run(monkeypatch, ["vm", "list", "--show", "?"], rows=[row])
+    assert "tags" in listed_out.output
+
+    unknown, _ = run(monkeypatch, ["vm", "list", "--show", "widgets"], rows=[row])
+    assert unknown.exit_code == 2
+    assert "widgets" in unknown.output and "tags" in unknown.output, unknown.output
+
+    # One bad value in a list is still one bad value, not a silently dropped column.
+    mixed, _ = run(monkeypatch, ["vm", "list", "--show", "tags,widgets"], rows=[row])
+    assert mixed.exit_code == 2 and "widgets" in mixed.output
+
+
+def test_find_shapes_its_table_with_fields_and_sort(monkeypatch):
+    """`--fields` chooses the columns and `--sort` orders them — the two controls the
+    TUI's search view offers, on the surface you can pipe.
+
+    The refusals matter as much as the shaping: fields belong to a type, so `--fields`
+    without `--type` cannot mean anything, and an unknown field is an error rather than a
+    column quietly missing from a table somebody is about to read as complete.
+    """
+    from zcli_vsphere import inventory
+
+    rows = [
+        {"name": "b-vm", "moref": "vm-2", "tag": "vm", "path": "/dc/vm/b-vm",
+         "runtime.powerState": "poweredOn", "config.hardware.numCPU": 8},
+        {"name": "a-vm", "moref": "vm-1", "tag": "vm", "path": "/dc/vm/a-vm",
+         "runtime.powerState": "poweredOff", "config.hardware.numCPU": 2},
+    ]
+    monkeypatch.setattr(inventory, "search", lambda s, pattern, tags=None: {"vm": rows})
+
+    shaped, _ = run(monkeypatch, ["find", "vm", "--type", "vm", "--fields", "name,cpu"])
+    assert shaped.exit_code == 0, shaped.output
+    body = [line for line in shaped.output.splitlines() if "-vm" in line]
+    assert len(body) == 2 and "NAME" in shaped.output and "CPU" in shaped.output
+    # Sorted by the first field by default: `a-vm` before `b-vm`.
+    assert body[0].index("a-vm") >= 0 and "b-vm" in body[1]
+
+    # `-` reverses, which is the only way to ask for the biggest of something.
+    reversed_out, _ = run(monkeypatch, ["find", "vm", "--type", "vm",
+                                        "--fields", "name,cpu", "--sort", "-name"])
+    body = [line for line in reversed_out.output.splitlines() if "-vm" in line]
+    assert "b-vm" in body[0], reversed_out.output
+
+    listed_fields, _ = run(monkeypatch, ["find", "vm", "--type", "vm", "--fields", "?"])
+    assert "NAME" in listed_fields.output.upper()
+
+    no_type, _ = run(monkeypatch, ["find", "vm", "--fields", "name"])
+    assert no_type.exit_code == 2 and "--type" in no_type.output
+
+    unknown, _ = run(monkeypatch, ["find", "vm", "--type", "vm", "--fields", "name,nope"])
+    assert unknown.exit_code == 2 and "nope" in unknown.output
+
+
+def test_every_type_can_be_asked_for_each_of_its_sections(monkeypatch):
+    """The variation this needed: not one section on one type, but every section on every
+    type that has an `info`.
+
+    A section list is generated per object — the headings carry counts, some sections only
+    exist when the object has the thing they describe — so the names are only as good as
+    the object they came from. This asks each type what it has and then asks for each of
+    them in turn.
+    """
+    import re
+
+    tags = {"vm": "vm", "host": "h", "cluster": "cl", "net": "pg", "ds": "ds",
+            "vapp": "va", "pool": "rp"}
+    for group, tag in tags.items():
+        row = {"name": "thing", "moref": f"{tag}-1", "path": f"/dc/{tag}/thing",
+               "tag": tag, "obj": None, "runtime.connectionState": "connected",
+               "runtime.powerState": "poweredOn"}
+        listing, _ = run(monkeypatch, [group, "info", "thing", "-s", "?"], rows=[row])
+        assert listing.exit_code == 2, f"{group}: --section ? did not list"
+        # The message is printed once as an error and once by the log sink; the second
+        # copy starts with the marker, so the names are what lies between.
+        listed_names = listing.output.split("this object:")[1].split("✗")[0]
+        names = [word for word in re.findall(r"[a-z][a-z-]+", listed_names.split("exit")[0])
+                 if word not in ("usage", "sections")]
+        assert names, f"{group}: no sections listed"
+
+        for name in names:
+            one, _ = run(monkeypatch, [group, "info", "thing", "-s", name], rows=[row])
+            assert one.exit_code == 0, f"{group} -s {name}: {one.output}"
+            assert name.replace("-", " ").upper() in one.output, (
+                f"{group} -s {name} printed no such heading:\n{one.output}")
+            # And a section asked for by name prints even when it has nothing in it —
+            # silence in answer to a direct question reads as a broken command.
+            assert one.output.strip(), f"{group} -s {name} printed nothing at all"
+
+        # A prefix that matches one section is that section; one that matches two is
+        # refused rather than guessed.
+        first = names[0]
+        prefix, _ = run(monkeypatch, [group, "info", "thing", "-s", first[:3]], rows=[row])
+        ambiguous = sum(1 for name in names if name.startswith(first[:3]))
+        if ambiguous == 1:
+            assert prefix.exit_code == 0, f"{group} -s {first[:3]}: {prefix.output}"
+        else:
+            assert prefix.exit_code == 2 and "say which" in prefix.output
