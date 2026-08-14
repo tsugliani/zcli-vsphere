@@ -294,14 +294,12 @@ def test_a_storage_device_says_what_it_is_and_what_it_is_on():
     and the one question a storage section exists to answer, which controller a disk is
     on, was not answered at all.
     """
-    from zcli_vsphere.tui.detail import _lun_line, _widths
+    from zcli_vsphere.tui.detail import _lun_line, lun_widths
 
     luns = [_lun(tags=("vsan",)),
             _lun(name="t10.ATA_x", vendor="ATA", model="Micron_5400_MTFD",
                  gb=894.0, adapter="vmhba1", firmware="D1MU020")]
-    widths = _widths(luns, lambda x: f"{x.gb:.0f}", gap=0) + _widths(
-        luns, lambda x: f"{x.vendor} {x.model}", lambda x: f"fw {x.firmware}",
-        lambda x: " ".join(f"[{t}]" for t in x.tags))
+    widths = lun_widths(luns)
 
     drawn = _lun_line(luns[0], widths)
     line = drawn.plain
@@ -384,12 +382,10 @@ def test_an_unclaimed_device_says_so_rather_than_leaving_a_gap():
     others so the column reads as one thing, in the muted grey because an empty disk is
     not news until you are looking for one.
     """
-    from zcli_vsphere.tui.detail import _lun_line, _widths
+    from zcli_vsphere.tui.detail import _lun_line, lun_widths
 
     luns = [_lun(tags=("vsan",)), _lun(name="naa.spare", tags=())]
-    widths = _widths(luns, lambda x: f"{x.gb:.0f}", gap=0) + _widths(
-        luns, lambda x: f"{x.vendor} {x.model}", lambda x: f"fw {x.firmware}",
-        lambda x: "".join(f" {t}  " for t in (x.tags or ("none",))))
+    widths = lun_widths(luns)
 
     claimed = _lun_line(luns[0], widths)
     free = _lun_line(luns[1], widths)
@@ -461,7 +457,7 @@ def test_a_version_is_a_value_and_is_coloured_like_one():
     from zcli_vsphere import theme
     from zcli_vsphere.hostinfo import Pnic
     from zcli_vsphere.tui import detail
-    from zcli_vsphere.tui.detail import _lun_line, _pnic_line, _widths
+    from zcli_vsphere.tui.detail import _lun_line, _pnic_line, _widths, lun_widths
 
     def colour_of(drawn, needle):
         return {str(span.style) for span in drawn.spans
@@ -477,9 +473,7 @@ def test_a_version_is_a_value_and_is_coloured_like_one():
     assert colour_of(drawn, "fw") == {theme.MUTED}
 
     luns = [_lun(tags=("vsan",))]
-    widths = _widths(luns, lambda x: f"{x.gb:.0f}", gap=0) + _widths(
-        luns, lambda x: f"{x.vendor} {x.model}", lambda x: f"fw {x.firmware}",
-        lambda x: "".join(f" {t}  " for t in (x.tags or ("none",))))
+    widths = lun_widths(luns)
     disk = _lun_line(luns[0], widths)
     assert colour_of(disk, luns[0].firmware) == {theme.VERSION}
     assert colour_of(disk, "fw") == {theme.MUTED}
@@ -509,7 +503,7 @@ def test_a_storage_tag_is_drawn_in_the_same_shape_as_the_vmkernel_tag():
 
     from zcli_vsphere.hostinfo import Vmknic
     from zcli_vsphere.tui import detail
-    from zcli_vsphere.tui.detail import _lun_line, _vmk_line, _widths
+    from zcli_vsphere.tui.detail import _lun_line, _vmk_line, _widths, lun_widths
 
     def style_of(drawn, needle):
         return next(str(span.style) for span in drawn.spans
@@ -521,9 +515,7 @@ def test_a_storage_tag_is_drawn_in_the_same_shape_as_the_vmkernel_tag():
                                   lambda v: f"mtu {v.mtu}"))
 
     luns = [_lun(tags=("vsan",))]
-    widths = _widths(luns, lambda x: f"{x.gb:.0f}", gap=0) + _widths(
-        luns, lambda x: f"{x.vendor} {x.model}", lambda x: f"fw {x.firmware}",
-        lambda x: "".join(f" {t}  " for t in (x.tags or ("none",))))
+    widths = lun_widths(luns)
     disk = _lun_line(luns[0], widths)
 
     assert style_of(disk, " vsan ") == style_of(port, " vsan ")
@@ -675,22 +667,36 @@ def test_a_disk_with_an_unmounted_vmfs_partition_does_not_read_as_free():
     assert tags["t10.blank"] == ("partitioned",)
     assert tags["t10.mounted"] == ("vmfs6",)
 
-    # The expensive question is asked only about the devices that had no answer — it is
-    # 1.45 s for a 26-device host and 0.17 s for the one device that needed it.
-    assert asked == [["/vmfs/devices/disks/t10.detached", "/vmfs/devices/disks/t10.blank"]]
+    # One call for the whole host, not one per device: it is ~55 ms a device, and
+    # twenty-six serial round trips would be a page nobody waits for.
+    assert asked == [["/vmfs/devices/disks/t10.mounted",
+                      "/vmfs/devices/disks/t10.detached",
+                      "/vmfs/devices/disks/t10.blank"]]
 
 
-def test_a_host_where_everything_is_accounted_for_asks_nothing_extra():
-    """The corollary, and the reason the call is placed where it is: a healthy host pays
-    nothing for this. Worth its own test — a fallback that quietly runs every time is a
-    latency regression on every host page in the estate.
+def test_a_device_reports_how_many_partitions_it_carries():
+    """Asked for: show the partition count on each device, in parentheses.
+
+    It is on nothing vCenter holds — not the LUN, not the filesystem list, not any
+    datastore — so it comes from the same partition table the unmounted check reads, which
+    is why that call now covers every device rather than only the unexplained ones. A disk
+    with no partitions carries no count: the `none` tag is already that answer, and
+    "(0 partitions)" beside it is the same sentence twice.
+
+    When the host will not answer at all the count is `None` rather than 0 — one is
+    unknown and the other is empty, and a section that draws them the same way is lying
+    about one of them.
     """
     from types import SimpleNamespace as NS
 
     from zcli_vsphere import hostinfo
+    from zcli_vsphere.tui.detail import _lun_line, lun_widths
 
-    def refuse(devicePath):
-        raise AssertionError(f"asked about {devicePath} with nothing unclaimed")
+    def lun(name):
+        return NS(key=f"key-{name}", deviceName=f"/vmfs/devices/disks/{name}",
+                  displayName=name, capacity=NS(block=2, blockSize=512), ssd=True,
+                  vendor="ATA", model="INTEL", localDisk=True, canonicalName=name,
+                  revision="D1MU020")
 
     class _Config:
         network = NS(pnic=(), vnic=(), portgroup=(), vswitch=(), proxySwitch=())
@@ -699,14 +705,9 @@ def test_a_host_where_everything_is_accounted_for_asks_nothing_extra():
         fileSystemVolume = NS(mountInfo=[
             NS(volume=vim.host.VmfsVolume(name="datastore1", type="VMFS", majorVersion=6,
                                           extent=[vim.host.ScsiDisk.Partition(
-                                              diskName="t10.mounted", partition=8)]))])
-        storageDevice = NS(
-            scsiTopology=NS(adapter=[]),
-            hostBusAdapter=[],
-            scsiLun=[NS(key="k", deviceName="/vmfs/devices/disks/t10.mounted",
-                        displayName="d", capacity=None, ssd=True, vendor="", model="",
-                        localDisk=True, canonicalName="t10.mounted", revision="")],
-        )
+                                              diskName="t10.system", partition=8)]))])
+        storageDevice = NS(scsiTopology=NS(adapter=[]), hostBusAdapter=[],
+                           scsiLun=[lun("t10.system"), lun("t10.spare")])
 
     class _Session:
         def cached(self, _tag, builder):
@@ -715,6 +716,40 @@ def test_a_host_where_everything_is_accounted_for_asks_nothing_extra():
         def collect(self, *_a, **_kw):
             return []
 
+    def partitions(devicePath):
+        return [NS(deviceName=path,
+                   spec=NS(partition=[NS(type=kind) for kind in
+                                      (("0xee", "0xee", "0xee", "0xee", "vmfs")
+                                       if "system" in path else ())]))
+                for path in devicePath]
+
+    host = NS(config=_Config(),
+              configManager=NS(storageSystem=NS(RetrieveDiskPartitionInfo=partitions)))
+    drives = {drive.name: drive for drive in hostinfo.gather(_Session(), host).luns}
+
+    assert (drives["t10.system"].partitions, drives["t10.system"].tags) == (5, ("vmfs6",))
+    # An empty disk: a count of zero, which the renderer draws as nothing at all.
+    assert (drives["t10.spare"].partitions, drives["t10.spare"].tags) == (0, ())
+
+    widths = lun_widths(list(drives.values()))
+    assert "(5 partitions)" in _lun_line(drives["t10.system"], widths).plain
+    assert "partition" not in _lun_line(drives["t10.spare"], widths).plain
+    # Singular for one, because a section that says "1 partitions" was written by nobody.
+    from dataclasses import replace
+
+    assert "(1 partition)" in _lun_line(
+        replace(drives["t10.system"], partitions=1), widths).plain
+
+    # A host that refuses the call keeps its storage section, and says nothing rather
+    # than saying zero.
+    def refuse(devicePath):
+        raise vim.fault.NotSupported()
+
     host = NS(config=_Config(),
               configManager=NS(storageSystem=NS(RetrieveDiskPartitionInfo=refuse)))
-    assert hostinfo.gather(_Session(), host).luns[0].tags == ("vmfs6",)
+    drives = {drive.name: drive for drive in hostinfo.gather(_Session(), host).luns}
+    assert [drive.partitions for drive in drives.values()] == [None, None]
+    assert drives["t10.spare"].tags == (), "an unreadable table must not invent a claim"
+    # The claims that never needed the table are unaffected: the section is still drawn.
+    assert drives["t10.system"].tags == ("vmfs6",)
+    assert "partition" not in _lun_line(drives["t10.system"], widths).plain

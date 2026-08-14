@@ -342,6 +342,34 @@ def _hba_line(hba, widths: list[int]) -> Text:
     return out
 
 
+def lun_widths(luns) -> list[int]:
+    """The device section's column widths, measured across every row.
+
+    Five columns measured in one place because every row in a column has to agree about
+    its width or they do not line up at all — and because four tests were each rebuilding
+    this list by hand, which is three more chances to measure it differently from the
+    screen.
+    """
+    return _widths(luns, lambda lun: f"{lun.gb:.0f}", gap=0) + _widths(
+        luns,
+        lambda lun: " ".join(p for p in (lun.vendor, lun.model) if p) or lun.display,
+        lambda lun: ("fw " + lun.firmware) if lun.firmware else "",
+        # The tag column, measured across the section so the identifiers after it stay in
+        # one column — a host with a vSAN disk group and one without must not read as two
+        # differently-shaped tables. Measured as the chips render: two spaces of padding
+        # each, one between.
+        lambda lun: "".join(f" {tag}  " for tag in (lun.tags or ("none",))),
+        _partition_count)
+
+
+def _partition_count(lun) -> str:
+    """`(5 partitions)`, or nothing when there are none or the table could not be read."""
+    count = getattr(lun, "partitions", None)
+    if not count:
+        return ""
+    return f"({count} partition{'s' if count != 1 else ''})"
+
+
 def _lun_line(lun, widths: list[int]) -> Text:
     """Size, media, what the drive is, and which adapter it hangs off.
 
@@ -352,7 +380,7 @@ def _lun_line(lun, widths: list[int]) -> Text:
     to right — and where the one question a storage section exists to answer, which
     controller a disk is on, was not answered at all.
     """
-    size_w, model_w, firmware_w, tag_w = widths
+    size_w, model_w, firmware_w, tag_w, parts_w = widths
     out = Text()
     out.append(f"{lun.gb:>{size_w}.0f} GB  ", style=theme.INK)
     kind = "SSD" if lun.ssd else "HDD" if lun.ssd is False else theme.DASH
@@ -378,6 +406,11 @@ def _lun_line(lun, widths: list[int]) -> Text:
                   solid=True)
     out.append_text(marks)
     out.append(" " * max(0, tag_w - marks.cell_len))
+    # How many partitions are on it, after what claimed it — the claim is the answer, this
+    # is the detail behind it. A disk with none carries no count: the `none` chip is
+    # already that answer, and "(0 partitions)" beside it is the same sentence twice. An
+    # unreadable partition table is blank too, and says so by having no claim either.
+    out.append(f"{_partition_count(lun):<{parts_w}}", style=theme.MUTED)
     # The identifier last and in full. It is the longest thing on the line by three times
     # and the least read — a section that leads with seventy-four characters of hex is a
     # section nobody reads to the end of — but it is also the string that goes into
@@ -2261,16 +2294,7 @@ class DetailScreen(DeployRunner, Screen):
                         lambda v: v.mtu)
         hba_w = _widths(detail.hbas, lambda h: h.model, lambda h: h.driver or theme.DASH,
                         lambda h: h.protocol or theme.DASH)
-        lun_w = _widths(detail.luns, lambda lun: f"{lun.gb:.0f}", gap=0) + _widths(
-            detail.luns,
-            lambda lun: " ".join(p for p in (lun.vendor, lun.model) if p) or lun.display,
-            lambda lun: ("fw " + lun.firmware) if lun.firmware else "",
-            # The tag column, measured across the section so the identifiers after it stay
-            # in one column — a host with a vSAN disk group and one without must not read
-            # as two differently-shaped tables.
-            # Measured as the chips render — two spaces of padding each, one between —
-            # so the identifiers after them stay in one column.
-            lambda lun: "".join(f" {tag}  " for tag in (lun.tags or ("none",))))
+        lun_w = lun_widths(detail.luns)
 
         blocks.append(
             (

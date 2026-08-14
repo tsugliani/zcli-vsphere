@@ -11,6 +11,12 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Changed
 
+- **Each storage device says how many partitions it carries** — `(5 partitions)`, after
+  the tags. A disk with none says nothing, since the `none` tag is already that answer.
+  The count comes from the host's partition table, which is now read for every device
+  rather than only the unexplained ones: one call, in the page's slow pass, about 0.8 s
+  more on a 26-drive host.
+
 - **ESXi's own system partition is tagged `esx-osdata`**, not `vmfs-l`, and wears a light
   orange — a shade from the dark orange `unmounted`, since both are facts about a partition
   you did not put there, one harmless and one a warning.

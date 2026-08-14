@@ -160,7 +160,7 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 242 problems the build actually hit — including one where my own safety guard
+      records the 243 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
       <span><b>tests</b> 735 unit &middot; 11 live read-only &middot; 16 live mutating</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (242)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (243)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3722,6 +3722,22 @@
           <dt>Cause</dt><dd>Nothing structural — <code>-e</code> resolved to exactly one environment and every listing asked the context for <em>the</em> session. The TUI has held several sessions since the explorer grew a root per environment.</dd>
           <dt>Fix</dt><dd><code>-e cloud,timetest</code> on any list view, and <code>--all-envs</code> for all of them, live. An <code>ENV</code> column comes first — it is what makes two identically named objects different, and reading it after the name is reading it too late — and <code>--json</code> payloads carry an <code>env</code> field, because a moref is unique within one vCenter and not across four. An environment that will not answer is a warning beside the table; all of them failing is an error, because an empty table and exit 0 tells a script the inventory is empty.</dd>
           <dt>Why this way</dt><dd class="why">Reported the moment it shipped: <em>I couldn't find the --all-envs</em>. It was there, and only after the subcommand — while <code>-e</code>, the flag it belongs beside, is global. Typing it where <code>-e</code> goes failed with <em>no such option</em>, which reads as a missing feature rather than a misplaced word. It is accepted in both positions now, which is the same lesson the keymap rules make for the TUI: a thing that works in one place and not the obvious neighbouring one is a defect, not a preference.<br><br>The listing body was lifted out of the command and run once per environment, rather than written a second time — four environments run the same filtering the one always did.<br><br>Three decisions are safety rather than feature. <code>-e a,b</code> on a command that <em>acts</em> is refused outright: <code>vm rm -e cloud,timetest zbox-01</code> has no sensible meaning and quietly taking the first is how the wrong vCenter gets changed. An unknown name is a usage error before anything connects, not an "unreachable" that sends the operator to inspect a vCenter that was never the problem. And the warning prints to stderr, because under <code>--json</code> stdout is a payload someone is piping into jq.<br><br>Two tests were wrong first. The refusal test passed against a harness that had stubbed <code>Ctx.session</code> — the very method holding the refusal — so the harness now stubs the network and nothing else. And the unreachable-environment test passed with the warning deleted, because the log line says "b unreachable" too; it asserts on the printed line now.</dd>
+        </dl>
+      </article>
+
+      <article class="issue" id="issue-244">
+        <header>
+          <span class="num">244</span>
+          <div>
+            <h3>A partition count, and the round trip it costs</h3>
+            <p class="area">Storage &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>Show the partition count on each device in parentheses.</em></dd>
+          <dt>Cause</dt><dd>Nothing vCenter holds carries it — not the LUN, not the filesystem list, not any datastore. The only source is the host's own partition table, which this page had started reading one issue earlier, but deliberately only for the devices no mounted volume accounted for.</dd>
+          <dt>Fix</dt><dd>The same call, now covering every device, and a <em>(5 partitions)</em> column after the tags. A disk with none carries no count — the <em>none</em> tag is already that answer, and "(0 partitions)" beside it is the same sentence twice.</dd>
+          <dt>Why this way</dt><dd class="why">Worth being straight about the cost, because it reverses a decision made two issues earlier for good reasons: asking about every device rather than the unexplained ones takes the 26-drive host's configuration read from 0.8 s to about 1.6 s. It is one call rather than twenty-six, it is in the page's slow pass after the screen has drawn, and there is no cheaper source — a count that is only on some rows is not a column.<br><br>An unreadable partition table leaves the count <code>None</code> and the row blank rather than showing zero: one is unknown and the other is empty, and a section that draws them the same way is lying about one of them. It also must not invent a claim — a host that refuses the call keeps every tag that never needed it, and that has its own assertion.<br><br>The five column widths moved into one <code>lun_widths()</code> while this landed: four tests were each rebuilding that list by hand, which is three more chances to measure a column differently from the screen that draws it.</dd>
         </dl>
       </article>
 

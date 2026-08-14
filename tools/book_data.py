@@ -3653,6 +3653,31 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=244, area="Storage", title="A partition count, and the round trip it costs",
+   symptom="<em>Show the partition count on each device in parentheses.</em>",
+   cause="Nothing vCenter holds carries it — not the LUN, not the filesystem list, not "
+         "any datastore. The only source is the host\'s own partition table, which this "
+         "page had started reading one issue earlier, but deliberately only for the "
+         "devices no mounted volume accounted for.",
+   fix="The same call, now covering every device, and a <em>(5 partitions)</em> column "
+       "after the tags. A disk with none carries no count — the <em>none</em> tag is "
+       "already that answer, and \"(0 partitions)\" beside it is the same sentence twice.",
+   why="Worth being straight about the cost, because it reverses a decision made two "
+       "issues earlier for good reasons: asking about every device rather than the "
+       "unexplained ones takes the 26-drive host\'s configuration read from 0.8 s to about "
+       "1.6 s. It is one call rather than twenty-six, it is in the page\'s slow pass after "
+       "the screen has drawn, and there is no cheaper source — a count that is only on "
+       "some rows is not a column.<br><br>"
+       "An unreadable partition table leaves the count <code>None</code> and the row blank "
+       "rather than showing zero: one is unknown and the other is empty, and a section "
+       "that draws them the same way is lying about one of them. It also must not invent "
+       "a claim — a host that refuses the call keeps every tag that never needed it, and "
+       "that has its own assertion.<br><br>"
+       "The five column widths moved into one <code>lun_widths()</code> while this landed: "
+       "four tests were each rebuilding that list by hand, which is three more chances to "
+       "measure a column differently from the screen that draws it.",
+   tag="reported"),
+
  dict(n=243, area="Storage", title="Naming ESXi\'s own partition after the filesystem nobody mounts",
    symptom="<em>Change vmfs-l to esx-osdata and use another colour, light orange — keep "
            "unmounted as dark orange.</em>",

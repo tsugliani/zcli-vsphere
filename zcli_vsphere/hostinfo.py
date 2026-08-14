@@ -84,6 +84,10 @@ class Lun:
     model: str = ""
     local: bool | None = None
     adapter: str = ""
+    # How many partitions the device carries. `None` means the partition table could not
+    # be read, which is not the same as a disk with none — one is unknown, the other is
+    # empty, and a section that prints them the same way is lying about one of them.
+    partitions: int | None = None
     # The drive's own firmware, which the API calls `revision`. It is what a vendor asks
     # for first when a disk starts logging errors.
     firmware: str = ""
@@ -183,51 +187,56 @@ log = mod("hostinfo")
 _SYSTEM_PARTITIONS = {"0xee", "0xfa", "0xf9", "0xfc", "vmkdiagnostic", "fat16"}
 
 
-def _unmounted_claims(host, unclaimed: dict[str, str]) -> dict[str, list[str]]:
-    """What is on a device that no *mounted* volume accounts for.
+def _partition_tables(host, devices: dict[str, str]) -> dict[str, list[str]]:
+    """Every device's partition table: canonical name -> the type of each partition.
 
-    Reported against a real host: a disk showing `none` that has a VMFS partition on it.
-    The mounted-volume list cannot see it — the volume is not mounted here, and no
-    datastore in this vCenter has it as an extent either, so vCenter genuinely does not
-    know. The only thing that does is the host's own partition table.
+    The host's own answer, and for two questions the only one there is. How many
+    partitions a device carries is not on the LUN, in the filesystem list, or on any
+    datastore. And a disk whose volume nothing has mounted — reported against a real host,
+    tagged `none` while carrying a VMFS partition — is invisible to the mounted-volume
+    list and to vCenter's datastore list alike, because the volume is detached.
 
-    That is a separate call and it is not cheap: 1.45 s for a 26-device host. It is asked
-    only about the devices that came back with no claim at all — one call, and on a host
-    where everything is accounted for, no call. On the reported host that is one device
-    out of twenty-six and 0.17 s, paid only where the alternative is a wrong answer.
-
-    `unclaimed` maps device path -> canonical name; the result is keyed by canonical name
-    like `_device_claims`, so the two merge.
+    One call for every device, which is what showing a count on every row requires: about
+    55 ms per device, so 1.4 s on the 26-drive host that prompted both features. It is
+    paid in the page's slow pass, after the screen has drawn, and a failure costs the two
+    columns rather than the page.
     """
-    if not unclaimed:
+    if not devices:
         return {}
     try:
         with telemetry.span("hostinfo.host.partitions"):
             system = host.configManager.storageSystem
-            layouts = system.RetrieveDiskPartitionInfo(devicePath=list(unclaimed)) or []
+            layouts = system.RetrieveDiskPartitionInfo(devicePath=list(devices)) or []
     except Exception as exc:  # noqa: BLE001 - a missing answer is not worth a blank page
-        log.debug("partition info unavailable: %s", exc)
+        log.debug("partition info unavailable: {}", exc)
         return {}
 
     found: dict[str, list[str]] = {}
     for layout in layouts:
-        name = unclaimed.get(getattr(layout, "deviceName", ""), "")
-        types = [(getattr(part, "type", "") or "").lower()
-                 for part in (getattr(getattr(layout, "spec", None), "partition", None) or [])]
-        real = [kind for kind in types if kind not in _SYSTEM_PARTITIONS]
-        if not name or not types:
+        name = devices.get(getattr(layout, "deviceName", ""), "")
+        if not name:
             continue
-        # Named for what is true: there is a VMFS partition here and nothing has mounted
-        # it. "vmfs6" would claim a version the partition table does not carry, and
-        # `none` — which is what it said — claims the disk is free, which is how somebody
-        # ends up formatting a datastore that was only detached.
-        if "vmfs" in real:
-            found[name] = ["vmfs", "unmounted"]
-        elif real:
-            found[name] = [real[0]]
-        else:
-            found[name] = ["partitioned"]
+        found[name] = [
+            (getattr(part, "type", "") or "").lower()
+            for part in (getattr(getattr(layout, "spec", None), "partition", None) or [])
+        ]
     return found
+
+
+def _unmounted_claim(types: list[str]) -> tuple[str, ...]:
+    """What to call a device that no mounted volume accounts for, given its partitions."""
+    real = [kind for kind in types if kind not in _SYSTEM_PARTITIONS]
+    if not types:
+        return ()
+    # Named for what is true: there is a VMFS partition here and nothing has mounted it.
+    # "vmfs6" would claim a version the partition table does not carry, and `none` — which
+    # is what it said — claims the disk is free, which is how somebody ends up formatting
+    # a datastore that was only detached.
+    if "vmfs" in real:
+        return ("vmfs", "unmounted")
+    if real:
+        return (real[0],)
+    return ("partitioned",)
 
 
 def adapter_key(name: str) -> tuple[int, str, int]:
@@ -417,8 +426,12 @@ def gather(session, host) -> HostDetail:
                     protocol=(getattr(hba, "storageProtocol", "") or "").strip(),
                     devices=behind.get(hba.device, 0))
             )
+        paths: dict[str, str] = {}
         for lun in storage.scsiLun or []:
             capacity = getattr(lun, "capacity", None)
+            # The path the partition call wants, taken from the object rather than
+            # rebuilt from the identifier.
+            paths[lun.deviceName] = (lun.deviceName or "").rsplit("/", 1)[-1]
             gb = (capacity.block * capacity.blockSize / GB) if capacity else 0.0
             detail.luns.append(
                 Lun(
@@ -437,16 +450,17 @@ def gather(session, host) -> HostDetail:
                 )
             )
 
-        # Devices nothing mounted accounts for get the one extra question asked about
-        # them, and only them.
-        blank = {lun.name: lun.name for lun in detail.luns if not lun.tags}
-        if blank:
-            paths = {f"/vmfs/devices/disks/{name}": name for name in blank}
-            extra = _unmounted_claims(host, paths)
-            detail.luns = [
-                replace(lun, tags=tuple(extra[lun.name])) if lun.name in extra else lun
-                for lun in detail.luns
-            ]
+        # The partition table, for the count on every row and for the devices no mounted
+        # volume accounts for. One call; a host that answers nothing keeps the rest of the
+        # section.
+        tables = _partition_tables(host, paths)
+        detail.luns = [
+            replace(lun,
+                    partitions=len(tables[lun.name]),
+                    tags=lun.tags or _unmounted_claim(tables[lun.name]))
+            if lun.name in tables else lun
+            for lun in detail.luns
+        ]
 
     # Both storage sections in adapter order. Sorted on the data rather than in a
     # renderer: two lists that are meant to line up should not be able to disagree
