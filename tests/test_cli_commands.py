@@ -2088,3 +2088,50 @@ def test_every_type_can_be_asked_for_each_of_its_sections(monkeypatch):
             assert prefix.exit_code == 0, f"{group} -s {first[:3]}: {prefix.output}"
         else:
             assert prefix.exit_code == 2 and "say which" in prefix.output
+
+
+def test_a_search_finds_a_vm_by_address_or_mac_in_either_environment():
+    """The samples the website now shows, as a test: an address off a firewall log and a
+    MAC off a switch port are what you have in your hand when you go looking, and neither
+    is the name of anything.
+
+    Across environments in one command, because that is how the question is actually
+    asked — "which of these four vCenters has this" — and the answer has to say which.
+    """
+    import pytest
+
+    from zcli_vsphere import inventory
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        rows = {
+            "a": [{"name": "in-a", "moref": "vm-1", "tag": "vm", "path": "/a/vm/in-a",
+                   "guest.ipAddress": "10.60.60.54", "runtime.powerState": "poweredOn"}],
+            "b": [{"name": "in-b", "moref": "vm-2", "tag": "vm", "path": "/b/vm/in-b",
+                   "guest.ipAddress": "10.10.10.42", "runtime.powerState": "poweredOn"}],
+        }
+        macs = {"vm-1": ["00:50:56:98:0a:82"], "vm-2": ["00:50:56:11:22:33"]}
+        monkeypatch.setattr(inventory, "macs", lambda session: macs)
+        monkeypatch.setattr(inventory, "rows_for",
+                            lambda session, tag: rows[session.env.name] if tag == "vm" else [])
+        monkeypatch.setattr(
+            inventory, "search",
+            lambda session, pattern, tags=None: {
+                "vm": [row for row in rows[session.env.name]
+                       if inventory.matches(session, row, pattern.lower())]})
+
+        for needle, expected in (("10.60.60.54", "in-a"),
+                                 ("10.10.10.42", "in-b"),
+                                 ("00:50:56:98:0a:82", "in-a"),
+                                 # The last three octets are what a switch port shows.
+                                 ("98:0a:82", "in-a")):
+            result = _multi(monkeypatch, ["-e", "a,b", "find", needle],
+                            envs=["a", "b"], rows_by_env=rows)
+            assert result.exit_code == 0, f"{needle}: {result.output}"
+            assert expected in result.output, f"{needle} did not find {expected}"
+            other = "in-b" if expected == "in-a" else "in-a"
+            assert other not in result.output, f"{needle} matched {other} as well"
+            # And the row says which vCenter it was found in.
+            assert "1 match in 1 group" in result.output, result.output
+    finally:
+        monkeypatch.undo()

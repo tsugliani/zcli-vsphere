@@ -906,6 +906,53 @@ $ zcli-vsphere --all-envs find vcsa
   <span class="y">vcf910400</span>  vm   vcsa                    <span class="g">●</span> /mgmt-domain-dc01/vm/Discovered virtual machine/vcsa
   <span class="m">! lab-a unreachable — searched its index instead</span></pre>"""),
 
+            ("auto-across", "Two vCenters, one question",
+             """The shape most of these take in practice: name the environments once and
+             ask the estate rather than a box. Every reading command takes the list —
+             <code>-e "cloud, timetest"</code> with or without the space, or
+             <code>--all-envs</code> for all of them — and every row says where it came
+             from. A search matches what that type is searchable by, so the same command
+             answers for a name, an address or a MAC without being told which you typed.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e "cloud, timetest" updates
+
+  <span class="y">cloud</span>     vcsa.cloud.zpod.io        vCenter  8.0.3    25413364   <span class="g">✓ newest on its line</span>
+  <span class="y">cloud</span>     esxi11.cloud.zpod.io      ESXi     8.0.3    24414501   <span class="g">↑ ESXi 8.0 Update 3j</span>  <span class="m">build 25429389   (13 behind)</span>
+  <span class="y">cloud</span>     esxi12.cloud.zpod.io      ESXi     8.0.3    24414501   <span class="g">↑ ESXi 8.0 Update 3j</span>  <span class="m">build 25429389   (13 behind)</span>
+  <span class="y">timetest</span>  vcsa.timetest.zpod.io     vCenter  8.0.3    25197330   <span class="g">↑ vCenter Server 8.0 U3j</span>  <span class="m">build 25413364</span>
+  <span class="y">timetest</span>  esxi11.timetest.zpod.io   ESXi     8.0.3    24414501   <span class="g">↑ ESXi 8.0 Update 3j</span>  <span class="m">build 25429389   (13 behind)</span>
+
+  <span class="y">6 behind</span>   <span class="m">·   release data 36m ago   ·   virten.net</span>
+
+<span class="m"># the VM, wherever it lives</span>
+$ zcli-vsphere -e "cloud, timetest" vm list --filter zbox
+
+  <span class="m">ENV    NAME       PWR    GUEST                  CPU      MEM  IP ADDRESS       TOOLS</span>
+  <span class="y">cloud</span>  aaaa       <span class="g">● on</span>   Debian GNU/Linux 10…     2     4 GB  10.60.60.54      running
+  <span class="y">cloud</span>  azerty     <span class="g">● on</span>   Debian GNU/Linux 10…     2     4 GB  10.10.10.42      running
+  <span class="y">cloud</span>  ploooup    <span class="g">● on</span>   Debian GNU/Linux 10…     2     4 GB  192.168.42.42    running
+
+  <span class="m">5 of 20 virtual machines · filter: zbox · 2 environments: cloud, timetest</span>
+
+<span class="m"># an address off a firewall log — the guest hostname and the address are both searched,
+# the inventory path never is</span>
+$ zcli-vsphere -e "cloud, timetest" find 10.60.60.54
+
+  <span class="y">cloud</span>  vm   aaaa                        <span class="g">●</span> /Datacenter/vm/zcli-templates/aaaa
+
+  <span class="m">1 match in 1 group</span>
+
+<span class="m"># a MAC off a switch port, in full or the last three octets of it</span>
+$ zcli-vsphere -e "cloud, timetest" find 00:50:56:98:0a:82
+$ zcli-vsphere -e "cloud, timetest" find 98:0a:82
+
+  <span class="y">cloud</span>  vm   aaaa                        <span class="g">●</span> /Datacenter/vm/zcli-templates/aaaa
+
+  <span class="m">1 match in 1 group</span>
+
+<span class="m"># and then the object itself, one section at a time</span>
+$ zcli-vsphere -e cloud vm info aaaa -s "identity, vmware-tools"</pre>"""),
+
             ("auto-activity", "What happened to this object",
              """<code>events</code> and <code>tasks</code> take the same object references
              everything else does. Long messages wrap to the terminal rather than being cut

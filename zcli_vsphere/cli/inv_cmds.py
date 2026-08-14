@@ -1238,11 +1238,13 @@ def _find_grouped(state, grouped: dict, *, envs: bool = False) -> None:
             if row.get("_indexed"):
                 line.append(f"   from its index, {row['_indexed']}", style="warn")
             out.print(line)
-    out.print(
-        Padding(
-            Text(f"{total} matches in {len(grouped)} groups", style="muted"), (1, 0, 1, 2)
-        )
-    )
+    # "1 matches in 1 groups" is what a format string writes and nobody says. The count
+    # is the last thing read on the screen and it should not be the one thing on it that
+    # looks unfinished.
+    groups = len(grouped)
+    summary = (f"{total} match{'es' if total != 1 else ''} "
+               f"in {groups} group{'s' if groups != 1 else ''}")
+    out.print(Padding(Text(summary, style="muted"), (1, 0, 1, 2)))
 
 
 # ── host services ────────────────────────────────────────────────────────────

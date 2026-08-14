@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 249 problems the build actually hit — including one where my own safety guard
+      records the 250 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 758 unit &middot; 12 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 759 unit &middot; 12 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (249)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (250)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3725,6 +3725,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-251">
+        <header>
+          <span class="num">251</span>
+          <div>
+            <h3>The question is asked of the estate, not of a box</h3>
+            <p class="area">CLI &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>Add many CLI samples with `-e "cloud, timetest"` to the website — checking updates on vCenter and ESXi, checking a VM, an IP, a MAC address.</em></dd>
+          <dt>Cause</dt><dd>The multi-environment work had landed but the page still showed every example against one vCenter, which is not how any of these questions get asked. Nobody wonders whether <em>this</em> box has the VM; they wonder which of the four does.</dd>
+          <dt>Fix</dt><dd>A worked block of four: the update check across two vCenters at once, the VM by name, the same lookup by address, and by MAC — in full or by the last three octets, which is what a switch port shows you.</dd>
+          <dt>Why this way</dt><dd class="why">Writing them was worth more than the samples. The summary line under a search read <em>1 matches in 1 groups</em>: what a format string writes and nobody says, on the last line the reader looks at. Fixed, and asserted.<br><br>The samples are a test as well as a page. An address off a firewall log and a MAC off a switch port are what an operator has in their hand when they go looking, and neither is the name of anything — so the test asks for both across two environments and checks the <em>other</em> environment's VM is not in the answer, since a search that matches everything looks exactly like a search that works.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-250">
         <header>
           <span class="num">250</span>
@@ -4263,7 +4279,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">758</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">759</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">12</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

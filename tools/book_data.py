@@ -3653,6 +3653,26 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=251, area="CLI", title="The question is asked of the estate, not of a box",
+   symptom="<em>Add many CLI samples with `-e \"cloud, timetest\"` to the website — "
+           "checking updates on vCenter and ESXi, checking a VM, an IP, a MAC address.</em>",
+   cause="The multi-environment work had landed but the page still showed every example "
+         "against one vCenter, which is not how any of these questions get asked. Nobody "
+         "wonders whether <em>this</em> box has the VM; they wonder which of the four "
+         "does.",
+   fix="A worked block of four: the update check across two vCenters at once, the VM by "
+       "name, the same lookup by address, and by MAC — in full or by the last three "
+       "octets, which is what a switch port shows you.",
+   why="Writing them was worth more than the samples. The summary line under a search "
+       "read <em>1 matches in 1 groups</em>: what a format string writes and nobody says, "
+       "on the last line the reader looks at. Fixed, and asserted.<br><br>"
+       "The samples are a test as well as a page. An address off a firewall log and a MAC "
+       "off a switch port are what an operator has in their hand when they go looking, "
+       "and neither is the name of anything — so the test asks for both across two "
+       "environments and checks the <em>other</em> environment's VM is not in the answer, "
+       "since a search that matches everything looks exactly like a search that works.",
+   tag="reported"),
+
  dict(n=250, area="CLI", title="One flag took a comma, its neighbour refused it, and the website showed neither",
    symptom="<em>Add tests with variations of fields and sections, and add many more CLI "
            "examples to the website.</em>",
@@ -4867,7 +4887,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 758, "no network, no config, no vCenter", "the default run"),
+ ("unit", 759, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 12, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

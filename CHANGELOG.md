@@ -33,6 +33,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   `env add --insecure` is a property of the environment being saved, not a request to skip
   verification once.
 
+- **A search summary counts in English** — `1 match in 1 group`, not `1 matches in 1
+  groups`.
+
 - **`--show` takes a list like its neighbours** — `--show a,b`, `--show "a b"` and
   `--show a --show b` are one request, the same as `--fields` and `--section`.
 
