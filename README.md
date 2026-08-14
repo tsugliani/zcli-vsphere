@@ -200,6 +200,18 @@ zcli-vsphere --json host info esxi11 | jq .sections.vmkernel-ports
 An ambiguous prefix is refused rather than guessed — a host has both `storage-adapters` and `storage-devices`. A
 test compares each detail page against its `info` command and fails when the page knows something the CLI does not.
 
+**How it compares, honestly.** PowerCLI, `govc` and a drawer of pyVmomi scripts are not going away, and this does not
+replace them: `govc` has 400+ commands across ~35 namespaces (roles, SSO, KMS, content library, `host.esxcli`
+passthrough) where this covers perhaps a third of that surface deliberately, and PowerCLI is twenty years of ecosystem,
+vendor support and pipelines into a spreadsheet. What this is for is the first ten minutes of a problem — *find it, see
+everything about it, see what happened to it, change one thing safely* — across several vCenters at once: `find` by
+name, address or MAC answers in about a second, `-e "cloud, timetest"` asks the estate rather than a box, and a host's
+nine sections are one page rather than four cmdlets joined by hand. It also draws: load as bars rather than numbers you
+compare by arithmetic, memory as consumed *and* active because the gap is the reclaimable part, a host's switches as a
+topology, a migration as a progress bar. And it should feel familiar — the explorer carries vSphere's own four
+hierarchies, with vSphere's own object types, icons and vocabulary, so the only new thing to learn is that `x` opens the
+actions.
+
 **Keystroke injection.** `vm keys` types directly into a VM's virtual keyboard via `PutUsbScanCodes` — no console
 session, and your own terminal, browser and keymap are all out of the path. What you write is what the guest gets.
 Items are an ordered sequence of literal strings and `@key` tokens, so a whole interaction is one command and one

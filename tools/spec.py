@@ -178,6 +178,50 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s s
     "version": "ESXi 8.0.3 build 24414501" <span class="m">}</span></pre>""",
     ),
     (
+        "compare", "How it compares", "Honestly: what it is faster at, and what it is not",
+        """The three tools an operator already has are PowerCLI, <code>govc</code> and a
+        drawer of pyVmomi scripts, and none of them is going away. What this one is for is
+        the first ten minutes of a problem — <em>find it, see everything about it, see what
+        happened to it, change one thing safely</em> — across several vCenters at once.
+        The timings below are measured against a real vCenter on a warm session; a cold
+        login adds about a second.<br><br>
+        <strong>It will feel familiar.</strong> The explorer carries vSphere's own four
+        hierarchies, the object types are vSphere's own with vSphere's own icons and
+        vocabulary, and the actions are named what the client names them. Nobody has to
+        learn a model — a vSphere administrator opening this knows where things are, and
+        the only new thing to learn is that <kbd>x</kbd> opens the actions.<br><br>
+        <strong>And it draws.</strong> Load is a bar, not a number you compare by
+        arithmetic; memory carries <em>consumed</em> and <em>active</em> side by side
+        because the gap between them is the reclaimable memory; a host's switches are a
+        topology with the uplinks joined to their portgroups; a datastore decomposes into
+        where the space actually went; a migration is a progress bar with both ends named.
+        <code>--svg</code> exports any run as a picture, drawn at the width the output
+        needs, which is usually the fastest way to put a terminal into a ticket.""",
+        """<div class="cmds"><table><tbody>
+        <tr><td><strong>Task</strong></td><td><strong>Elsewhere → here</strong></td></tr>
+        <tr><td>VM by IP or MAC</td><td><code>Get-VM * | Where-Object {$_.Guest.IPAddress -match …}</code> enumerates every VM client-side; <code>govc vm.info -vm.ip</code> is exact-match and single-target → <code>find 10.60.60.55</code>, <strong>0.9 s</strong>, name · address · guest hostname · MAC, whole or partial.</td></tr>
+        <tr><td>The same across four vCenters</td><td>A loop with a <code>Connect-VIServer</code> in it → <code>-e "cloud, timetest"</code> or <code>--all-envs</code>, <strong>2.4 s live for three</strong>, every row labelled. One that will not answer falls back to its cached index with the age on the row.</td></tr>
+        <tr><td>Host health at a glance</td><td>Three or four cmdlets joined by hand → one page: state, hardware, load, evacuation pre-flight, topology, NICs, VMkernel ports, adapters, devices.</td></tr>
+        <tr><td>Which disks are vSAN, which are free</td><td><code>esxcli storage core device list</code> per host and cross-reference → tags per device, including a <em>detached</em> VMFS the mounted-volume list cannot see.</td></tr>
+        <tr><td>What is behind on patches</td><td>Community scripts → <code>updates</code>, every vCenter and host on <em>its own</em> release line.</td></tr>
+        <tr><td>Move a NIC to another portgroup</td><td>You supply the portgroup name and hope the host can reach it → the pane offers the portgroups that host actually sees, uplinks excluded.</td></tr>
+        <tr><td>Feed a script</td><td><code>Export-Csv</code> · <code>-json</code> per command → <code>--json</code> on everything, sections included, both identifiers always.</td></tr>
+        </tbody></table></div>
+        <p class="aside"><strong>Where it is not better, plainly.</strong>
+        <code>govc</code> has 400+ commands across ~35 namespaces — roles, permissions, SSO,
+        KMS, licences, content library, storage policies, <code>host.esxcli</code>
+        passthrough, datastore upload and download. This covers perhaps a third of that
+        surface, deliberately. PowerCLI is twenty years of ecosystem, vendor support and
+        object pipelines into a spreadsheet; for scheduled reporting it wins outright. A
+        single static Go binary beats a Python application in a CI container. Snapshots
+        can be read here and not changed, on purpose; there are no host or network
+        configuration writes; commands that act refuse several environments at once. And
+        this is one codebase built against one set of labs, Linux and macOS, with Windows
+        untested — not a supported product. For bulk automation and the long tail of the
+        vSphere API, reach for PowerCLI or <code>govc</code>, and that is the right
+        call.</p>""",
+    ),
+    (
         "keymap", "Keymap", "What the TUI answers to",
         """Every footer names the keys that screen actually binds — checked by a test, after
         three separate occasions where a footer advertised something nothing had
