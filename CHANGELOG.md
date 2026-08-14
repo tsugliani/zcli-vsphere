@@ -11,6 +11,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Changed
 
+- **The events pane takes the screen and gives the width to the messages.** 95% wide, 90%
+  tall, and no account column: a service account named `vpxd-extension-3f2b1c9a-…` was
+  taking a third of the pane from every message in the set, to repeat what vCenter already
+  writes into the message. The filter still matches on the account.
+
 - **vSAN ESA hosts tag their disks `vsan`.** The tag came from the disk-group config, and
   ESA has no disk groups — the field is empty on every ESA host — so those disks showed no
   vSAN tag at all. vSAN's partition types are recognised now. The `partitioned` tag, which

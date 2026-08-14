@@ -4973,6 +4973,35 @@ def test_event_messages_wrap_rather_than_being_cut():
     assert all(len(line) <= 100 for line in lines), "wrapped past the width it was given"
 
 
+def test_a_service_account_name_costs_the_messages_nothing():
+    """Asked for: drop the user column — a name like `vpxd-extension-3f2b1c9a` eats the
+    pane, and the message names the account anyway.
+
+    The column was sized to the accounts present, so a single service account in a set of
+    forty events narrowed every message in the set. This asserts the shape rather than the
+    absence: the same events wrap into the same number of lines whoever recorded them.
+    """
+    from zcli_vsphere.tui.detail import EVENT_INDENT_TIME, event_lines
+
+    message = "Task: Reconfigure virtual machine " + "detail " * 20
+
+    def drawn(user):
+        return event_lines([{"time": None, "user": user, "type": "", "message": message}],
+                           width=100).plain.rstrip("\n").split("\n")
+
+    plain = drawn("administrator@vsphere.local")
+    service = drawn("vpxd-extension-3f2b1c9a-7d41-4e52-9b60-1c8ea45d0f37")
+
+    assert len(plain) == len(service), "the account still changes the wrapping"
+    assert "vpxd-extension" not in " ".join(service), "the account is still drawn"
+    # The message starts where the timestamp column ends — there is nothing between them.
+    assert all(line.index("Task:" if "Task:" in line else "detail") == EVENT_INDENT_TIME
+               for line in service[:1])
+    # And it uses the pane: a 100-cell pane wraps at ~98, not at ~60 as it did with a long
+    # account in the column.
+    assert max(len(line) for line in service) > 90
+
+
 def test_event_wrapping_follows_the_pane_width():
     """The old cut was a constant. A wider terminal has to mean fewer lines, or the number
     is still arbitrary — just arbitrary somewhere else."""
@@ -4982,6 +5011,47 @@ def test_event_wrapping_follows_the_pane_width():
     narrow = event_lines(item, width=80).plain.count("\n")
     wide = event_lines(item, width=200).plain.count("\n")
     assert wide < narrow
+
+
+def test_the_events_pane_takes_the_screen():
+    """Asked for: make the events pane about 90% of the available space.
+
+    It is the one pane holding prose rather than fields, and the reason to open it is
+    usually the long line — so it is also the one that overrides `.pane-modal`\'s 96-cell
+    ceiling, which exists to stop a *form* becoming ultrawide. Driven rather than read off
+    the stylesheet: a rule that loses to a more specific one is still in the file.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen, EventScreen
+
+    async def measured(width: int, height: int) -> tuple[int, int, int, int]:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(width, height)) as pilot:
+            app.push_screen(DetailScreen(vcenter_row(app.session)))
+            for _ in range(6):
+                await pilot.pause()
+            await pilot.press("v")
+            for _ in range(8):
+                await pilot.pause()
+            assert isinstance(app.screen, EventScreen)
+            pane = app.screen.query_one("#events")
+            return pane.size.width, pane.size.height, app.screen.size.width, app.screen.size.height
+
+    for terminal in ((140, 45), (200, 60)):
+        pane_w, pane_h, screen_w, screen_h = asyncio.run(measured(*terminal))
+        # Against the area a percentage is actually of: the screen less the one-cell
+        # border the modal draws on each side.
+        assert pane_w >= int((screen_w - 2) * 0.95), f"{pane_w} of {screen_w}"
+        assert pane_h >= int((screen_h - 2) * 0.9), f"{pane_h} of {screen_h}"
+
+    # The wide terminal is the point of the override: under the shared ceiling this pane
+    # stopped at 96 cells however much room it was given.
+    wide, _, _, _ = asyncio.run(measured(200, 60))
+    assert wide > 96, "the pane is still capped at the form-sized ceiling"
 
 
 def test_the_vcenter_can_show_its_events():
@@ -5202,7 +5272,10 @@ def _events_pane(keys=()):
 
     async def run():
         app = ZcliApp(DemoSession())
-        async with app.run_test(size=(120, 20)) as pilot:
+        # Short on purpose. The pane is 90% of the terminal and the messages now have the
+        # width the account column used to take, so on a tall terminal the fixture fits
+        # and a scrolling test proves nothing.
+        async with app.run_test(size=(120, 12)) as pilot:
             app.push_screen(EventScreen(app.session, vcenter_row(app.session)))
             for _ in range(8):
                 await pilot.pause()
@@ -5363,10 +5436,11 @@ def test_the_filter_marks_what_it_matched():
                 for span in text.spans if span.style == theme.MATCH]
 
     assert marked("zbox") == ["zbox"]
-    # Every hit, not the first — including the one in the account column, because the
-    # filter matches on the account and a mark that appeared in only one of the two
-    # places it matched would be read as "it is not in the other one".
-    assert marked("cloud") == ["cloud", "cloud"]
+    # Every hit in the message, not the first. There is no account column to mark since
+    # the pane gave that width back to the messages; vCenter writes the account into the
+    # text it formats, which is where a search for one now lands.
+    assert marked("cloud") == ["cloud"]
+    assert marked("esxi11") == ["esxi11"]
     assert marked("ZBOX") == ["zbox"], "the filter is case-insensitive; the mark must be too"
     assert marked("") == [], "an empty filter marks nothing"
     # A query is a string typed by a person, not a pattern.
@@ -6121,8 +6195,17 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
     assert not off_skeleton, f"these popups are not built from the skeleton: {off_skeleton}"
 
     # None of them takes the terminal. 200 columns is the test; the ceiling is well under.
-    greedy = {name: got["width"] for name, got in measured.items() if got["width"] > 130}
+    # One exception, asked for and reasoned: the events pane is the only one holding
+    # prose rather than fields, and the whole reason to open it is the long message. A
+    # ceiling that is right for a form is wrong for a paragraph. Everything else still
+    # obeys, and the exception is named here rather than being a number that quietly
+    # drifted upwards.
+    prose = {"events"}
+    greedy = {name: got["width"] for name, got in measured.items()
+              if got["width"] > 130 and name not in prose}
     assert not greedy, f"popups that filled a 200-column terminal: {greedy}"
+    assert measured["events"]["width"] > 130, (
+        "the events pane is meant to be the wide one and is not")
 
     # The footer sits on the bottom border, in every pane. A pane that fixes its height
     # has to give its body the slack or the shortcut bar floats under the last line of

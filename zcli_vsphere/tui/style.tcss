@@ -737,9 +737,16 @@ ConsoleScreen {
 /* An event message is a sentence, not a cell: this pane is for reading, so it takes the
    width it can get and wraps rather than cutting. Without a width of its own it sized
    itself to whatever its longest line happened to be. */
+/* The one pane whose content is prose: forty wrapped messages, and the reason to open it
+   is usually the long one. It takes the screen — nothing behind it is being read — and it
+   is the pane that says why it needs a different ceiling than `.pane-modal` sets. The 96
+   there keeps popups from becoming ultrawide, which is right for a form or a chooser and
+   wrong for the one pane whose value is how much of a sentence fits on a line. */
 #events {
-    width: 92%;
-    height: 80%;
+    width: 95%;
+    max-width: 95%;
+    height: 90%;
+    max-height: 90%;
 }
 
 #events-list {

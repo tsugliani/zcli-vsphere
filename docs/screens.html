@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 244 problems the build actually hit — including one where my own safety guard
+      records the 245 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 736 unit &middot; 11 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 738 unit &middot; 11 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (244)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (245)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3725,6 +3725,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-246">
+        <header>
+          <span class="num">246</span>
+          <div>
+            <h3>A third of the events pane spent repeating the message</h3>
+            <p class="area">Events &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>Make the events pane about 90% of the available space. There is a huge loss from long user names like vpxd-extension-xxxx — the message should take the most space. Remove the user column, the user is in the message anyway.</em></dd>
+          <dt>Cause</dt><dd>The account column was sized to the accounts actually present, which was the right fix for a different problem — a fixed 18 had been cutting <code>administrator@…</code> to nothing. But vCenter's own service accounts are named <code>vpxd-extension-3f2b1c9a-…</code>, and one of those in a set of forty events took a third of the pane away from every message in it, to repeat what vCenter has already written into the text it formats.</dd>
+          <dt>Fix</dt><dd>No account column, and the pane takes 95% of the width and 90% of the height.</dd>
+          <dt>Why this way</dt><dd class="why">This is the one pane that overrides <code>.pane-modal</code>'s 96-cell ceiling, and the override is the interesting part. That ceiling exists so a popup on an ultrawide terminal is not an ultrawide popup — right for a form or a chooser, whose content is fields. The events pane holds prose, and the reason to open it is usually the long line. So it is exempt, by name, in the guard that enforces the rule: an exception with a reason beside it, rather than a threshold quietly raised until nothing fails.<br><br>The filter still matches the account even though the column is gone — finding an event by who caused it is worth keeping, and the account is in the message text where the highlight lands. Two tests had been quietly relying on the column: one expected two highlights for a word appearing in both the account and the message, and the scroll test had a fixture that no longer overflows a pane this tall, so it now runs on a deliberately short terminal.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-245">
         <header>
           <span class="num">245</span>
@@ -4183,7 +4199,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">736</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">738</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">11</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

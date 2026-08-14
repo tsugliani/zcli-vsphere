@@ -3653,6 +3653,32 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=246, area="Events", title="A third of the events pane spent repeating the message",
+   symptom="<em>Make the events pane about 90% of the available space. There is a huge "
+           "loss from long user names like vpxd-extension-xxxx — the message should take "
+           "the most space. Remove the user column, the user is in the message anyway.</em>",
+   cause="The account column was sized to the accounts actually present, which was the "
+         "right fix for a different problem — a fixed 18 had been cutting "
+         "<code>administrator@…</code> to nothing. But vCenter\'s own service accounts are "
+         "named <code>vpxd-extension-3f2b1c9a-…</code>, and one of those in a set of forty "
+         "events took a third of the pane away from every message in it, to repeat what "
+         "vCenter has already written into the text it formats.",
+   fix="No account column, and the pane takes 95% of the width and 90% of the height.",
+   why="This is the one pane that overrides <code>.pane-modal</code>\'s 96-cell ceiling, "
+       "and the override is the interesting part. That ceiling exists so a popup on an "
+       "ultrawide terminal is not an ultrawide popup — right for a form or a chooser, "
+       "whose content is fields. The events pane holds prose, and the reason to open it "
+       "is usually the long line. So it is exempt, by name, in the guard that enforces the "
+       "rule: an exception with a reason beside it, rather than a threshold quietly "
+       "raised until nothing fails.<br><br>"
+       "The filter still matches the account even though the column is gone — finding an "
+       "event by who caused it is worth keeping, and the account is in the message text "
+       "where the highlight lands. Two tests had been quietly relying on the column: one "
+       "expected two highlights for a word appearing in both the account and the message, "
+       "and the scroll test had a fixture that no longer overflows a pane this tall, so "
+       "it now runs on a deliberately short terminal.",
+   tag="reported"),
+
  dict(n=245, area="Storage", title="A word that named nothing, standing where the vSAN tag should have been",
    symptom="<em>Do not show a tag with \"partitioned\" — keep the other tags. On "
            "vcf910400 the hosts do not show the vSAN tags any more, which is wrong.</em>",
@@ -4689,7 +4715,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 736, "no network, no config, no vCenter", "the default run"),
+ ("unit", 738, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 11, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

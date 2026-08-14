@@ -977,20 +977,16 @@ def event_lines(items: list[dict], width: int, query: str = "") -> Text:
         out.append(" nothing recorded for this object\n", style=theme.MUTED)
         return out
 
-    # The user column is sized to the users actually present rather than to a constant.
-    # A fixed 18 cut `administrator@cloud.zpod.io` — the account most events are recorded
-    # against — down to `administrator@clo…`, which distinguishes it from nothing. The
-    # cap is a third of the pane, so one service account with a very long name cannot
-    # squeeze the messages off the screen.
-    users = [(item.get("user") or "").split("\\")[-1] for item in items]
-    stall = max(8, min(max((len(u) for u in users), default=8), width // 3))
-    indent = EVENT_INDENT_TIME + stall + 1
+    # No user column. It was sized to the accounts present, and vCenter's own service
+    # accounts are named `vpxd-extension-3f2b1c9a-…` — one of those in a set of forty
+    # events took a third of the pane away from every message in it, to repeat something
+    # the message says anyway: vCenter writes the account into the text it formats.
+    indent = EVENT_INDENT_TIME
     room = max(24, width - indent - 2)
-    for item, user in zip(items, users, strict=True):
+    for item in items:
         when = item.get("time")
         out.append(f" {when:%m-%d %H:%M:%S}  " if when else " " * EVENT_INDENT_TIME,
                    style=theme.MUTED)
-        out.append(f"{theme.elide(user, stall):<{stall + 1}}", style=theme.MAC)
 
         message = " ".join((item.get("message") or "").split())
         # An error event is the one you opened this pane for.
