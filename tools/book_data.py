@@ -3653,6 +3653,35 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=252, area="Events", title="Forty events, and no way to ask for the forty-first",
+   symptom="<em>How do I increase the pagination for the `v` events pane? I see 40 by "
+           "default and would like a way to increase it in the TUI dynamically. Suggest a "
+           "proper way of handling this.</em>",
+   cause="The pane read a fixed forty and said nothing about it, which is the part that "
+         "makes it a problem rather than a default: a list that stops at forty with no "
+         "count and no marker is indistinguishable from an object that stopped happening "
+         "forty events ago.",
+   fix="Three ways to get more, in the order somebody reaches for them. Scrolling to the "
+       "bottom loads the next page by itself; <kbd>+</kbd> and <kbd>-</kbd> step a ladder "
+       "of round numbers — 40, 100, 250, 500, 1000, 2000, 5000 — and the size it starts "
+       "at is a setting on <kbd>F10</kbd>. The title says <em>40 read · + for more</em>, "
+       "or <em>all 20</em> when that is the whole history.",
+   why="The keys were not a free choice: <kbd>+</kbd> and <kbd>-</kbd> already adjust the "
+       "amount of what you are looking at in the log viewer and in Settings, so here they "
+       "adjust events. A new key for the same idea is how a keymap becomes a list of "
+       "special cases.<br><br>"
+       "A ladder rather than doubling because the number is read off a footer and picked: "
+       "<em>500</em> is a decision where <em>640</em> is arithmetic. <kbd>-</kbd> narrows "
+       "without a round trip — the events are already in hand, and going back to the "
+       "vCenter to show fewer of them would be a round trip for nothing.<br><br>"
+       "The end of the history is the case worth getting right. A read that comes back "
+       "shorter than it asked for is the end, and without noticing that the footer offers "
+       "more forever and every arrival at the bottom re-reads a bottom that cannot move — "
+       "so the key goes inert and the title switches to <em>all n</em>. Five mutations "
+       "were tried against this, including deleting the scroll-to-bottom handler and "
+       "making <kbd>-</kbd> re-read; all five were caught.",
+   tag="reported"),
+
  dict(n=251, area="CLI", title="The question is asked of the estate, not of a box",
    symptom="<em>Add many CLI samples with `-e \"cloud, timetest\"` to the website — "
            "checking updates on vCenter and ESXi, checking a VM, an IP, a MAC address.</em>",
@@ -4898,7 +4927,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 759, "no network, no config, no vCenter", "the default run"),
+ ("unit", 763, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 12, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

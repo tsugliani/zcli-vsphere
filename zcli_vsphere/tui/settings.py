@@ -130,6 +130,14 @@ OPTIONS: list[Option] = [
     ),
     *_tree_options(),
     Option(
+        "event_page",
+        "Events pane: how many to read at a time  [v]",
+        "+ and - step through the pages; scrolling to the bottom loads the next",
+        lo=10,
+        hi=1000,
+        section="DATA",
+    ),
+    Option(
         "index_ttl_minutes",
         "Cross-environment index: minutes before stale",
         "an older answer is still shown, with its age — this is where stale starts",

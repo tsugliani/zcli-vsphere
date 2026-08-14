@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 250 problems the build actually hit — including one where my own safety guard
+      records the 251 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 759 unit &middot; 12 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 763 unit &middot; 12 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (250)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (251)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3726,6 +3726,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-252">
+        <header>
+          <span class="num">252</span>
+          <div>
+            <h3>Forty events, and no way to ask for the forty-first</h3>
+            <p class="area">Events &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>How do I increase the pagination for the `v` events pane? I see 40 by default and would like a way to increase it in the TUI dynamically. Suggest a proper way of handling this.</em></dd>
+          <dt>Cause</dt><dd>The pane read a fixed forty and said nothing about it, which is the part that makes it a problem rather than a default: a list that stops at forty with no count and no marker is indistinguishable from an object that stopped happening forty events ago.</dd>
+          <dt>Fix</dt><dd>Three ways to get more, in the order somebody reaches for them. Scrolling to the bottom loads the next page by itself; <kbd>+</kbd> and <kbd>-</kbd> step a ladder of round numbers — 40, 100, 250, 500, 1000, 2000, 5000 — and the size it starts at is a setting on <kbd>F10</kbd>. The title says <em>40 read · + for more</em>, or <em>all 20</em> when that is the whole history.</dd>
+          <dt>Why this way</dt><dd class="why">The keys were not a free choice: <kbd>+</kbd> and <kbd>-</kbd> already adjust the amount of what you are looking at in the log viewer and in Settings, so here they adjust events. A new key for the same idea is how a keymap becomes a list of special cases.<br><br>A ladder rather than doubling because the number is read off a footer and picked: <em>500</em> is a decision where <em>640</em> is arithmetic. <kbd>-</kbd> narrows without a round trip — the events are already in hand, and going back to the vCenter to show fewer of them would be a round trip for nothing.<br><br>The end of the history is the case worth getting right. A read that comes back shorter than it asked for is the end, and without noticing that the footer offers more forever and every arrival at the bottom re-reads a bottom that cannot move — so the key goes inert and the title switches to <em>all n</em>. Five mutations were tried against this, including deleting the scroll-to-bottom handler and making <kbd>-</kbd> re-read; all five were caught.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-251">
         <header>
           <span class="num">251</span>
@@ -4280,7 +4296,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">759</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">763</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">12</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

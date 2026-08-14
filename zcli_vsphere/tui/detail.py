@@ -19,6 +19,7 @@ from textual import events, work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.message import Message
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, Static
 
@@ -746,6 +747,24 @@ class ActionScreen(ModalScreen[object]):
 
 # Where the message column starts: a timestamp and a user, both fixed width.
 # " MM-DD HH:MM:SS  " — one leading space, the stamp, two trailing.
+class EventBody(VerticalScroll):
+    """The events list, which says when it has been read to the end.
+
+    A pane that pages has to know when the reader reached the bottom, and Textual gives no
+    message for it — so this watches its own offset. The message is posted once per
+    arrival rather than on every line of the last screenful, or a slow read would be asked
+    for four times before it answered.
+    """
+
+    class AtBottom(Message):
+        """The reader has scrolled to the end of what has been read so far."""
+
+    def watch_scroll_y(self, old: float, new: float) -> None:
+        super().watch_scroll_y(old, new)
+        if new >= self.max_scroll_y and new > old:
+            self.post_message(self.AtBottom())
+
+
 class EventScreen(ModalScreen[None]):
     """What vCenter has recorded about this object lately.
 
@@ -753,6 +772,13 @@ class EventScreen(ModalScreen[None]):
     answer was on the CLI only. Read-only, newest first, and scoped to the object itself
     rather than its children: a cluster's own events are about the cluster, and mixing in
     four hundred VM power-ons buries them.
+
+    It reads a page at a time. Forty is what it arrives with — a screenful and a half, and
+    an object with thousands of events answers "what happened lately" in its first ten —
+    and there are three ways to get more, in the order somebody actually reaches for them:
+    scrolling to the bottom loads the next page by itself, `+` and `-` step the page size
+    the way they step a value everywhere else in this app, and the size it starts at is a
+    setting on F10 for anybody who always wants more than forty.
     """
 
     BINDINGS = [
@@ -762,14 +788,29 @@ class EventScreen(ModalScreen[None]):
         # exactly where "the one about that VM" is worth finding without reading past the
         # others, and it should not be a different keystroke here.
         Binding("ctrl+f,slash", "focus_filter", "filter", show=False),
+        # `+` and `-` adjust the amount of what you are looking at in the log viewer and
+        # in Settings; here that amount is events. One idea, one pair of keys.
+        Binding("plus,equals_sign", "more", "more events", show=False),
+        Binding("minus", "less", "fewer events", show=False),
     ]
 
-    def __init__(self, session, row: dict, limit: int = 40):
+    # The ladder `+` climbs. Round numbers rather than doubling, because the reader picks
+    # one off a footer and "500" is a decision where "640" is arithmetic. vCenter caps a
+    # single read at a thousand; past that `ops.recent_events` pages, so the ladder can go
+    # where the history goes.
+    STEPS = (40, 100, 250, 500, 1000, 2000, 5000)
+
+    def __init__(self, session, row: dict, limit: int | None = None):
         super().__init__()
         self.session = session
         self.row = row
-        self.limit = limit
+        self.limit = limit or 40
         self._items: list[dict] = []
+        # Set when a read comes back short: the object has no more history, so `+` and the
+        # scroll-to-bottom both stop asking. Without it the footer would offer more
+        # forever and the pane would re-read on every scroll to a bottom it cannot move.
+        self._all = False
+        self._reading = False
 
     def compose(self) -> ComposeResult:
         with Vertical(id="events", classes="pane-modal"):
@@ -781,17 +822,44 @@ class EventScreen(ModalScreen[None]):
             # Focusable, deliberately. It was not, and a pane you scroll with no cursor in
             # it has nothing else to give the page keys to — so PageUp and PageDown did
             # nothing at all on the one screen most likely to run past a screenful.
-            yield VerticalScroll(Static(id="events-list"), id="events-body",
-                                 classes="pane-body")
-            yield PaneBar(pane_hints(("^F", "filter"), ("PgUp/PgDn", "scroll"),
-                                    ("r", "refresh"), ("esc", "close")),
-                         classes="pane-hints")
+            yield EventBody(Static(id="events-list"), id="events-body",
+                            classes="pane-body")
+            yield PaneBar(pane_hints(("^F", "filter"), ("+ -", "how many"),
+                                     ("PgUp/PgDn", "scroll"), ("r", "refresh"),
+                                     ("esc", "close")),
+                          classes="pane-hints")
 
     def on_mount(self) -> None:
+        # The saved page size, unless this screen was opened with one of its own.
+        settings = getattr(self.app, "settings", None)
+        if settings is not None:
+            self.limit = max(self.limit, getattr(settings, "event_page", 40))
         self.query_one("#events-list", Static).update(
             Text(" reading…", style=theme.MUTED))
-        self.query_one("#events-body", VerticalScroll).focus()
+        self.query_one("#events-body", EventBody).focus()
         self._fetch()
+
+    def action_more(self) -> None:
+        """The next rung of the ladder, or the next page if the ladder has run out."""
+        if self._all or self._reading:
+            return
+        larger = next((step for step in self.STEPS if step > self.limit), None)
+        self.limit = larger if larger is not None else self.limit * 2
+        self._fetch()
+
+    def action_less(self) -> None:
+        smaller = [step for step in self.STEPS if step < self.limit]
+        if not smaller:
+            return
+        self.limit = smaller[-1]
+        # Already read: no round trip to show fewer of what is in hand.
+        self._all = False
+        self._paint(self._items[-self.limit:])
+
+    def on_event_body_at_bottom(self, _message) -> None:
+        """Reading to the end is the request. It is the gesture somebody makes anyway,
+        and it costs one keystroke less than the key that does the same thing."""
+        self.action_more()
 
     def action_reload(self) -> None:
         self._fetch()
@@ -799,15 +867,21 @@ class EventScreen(ModalScreen[None]):
     @work(thread=True, exclusive=True, group="events")
     @guarded
     def _fetch(self) -> None:
+        asked = self.limit
+        self._reading = True
         try:
-            items = ops.recent_events(self.session, self.row.get("obj"), self.limit)
+            items = ops.recent_events(self.session, self.row.get("obj"), asked)
         except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
             items = [{"time": None, "user": "", "type": "",
                       "message": f"events unavailable: {fault_text(exc)}"}]
-        self.app.call_from_thread(self._paint, items)
+            asked = 0
+        # Short of what was asked for means there is no more history to ask for.
+        self.app.call_from_thread(self._paint, items, len(items) < asked)
 
-    def _paint(self, items: list[dict]) -> None:
+    def _paint(self, items: list[dict], complete: bool = False) -> None:
         self._items = items
+        self._all = complete
+        self._reading = False
         self._repaint()
 
     def _repaint(self) -> None:
@@ -825,6 +899,14 @@ class EventScreen(ModalScreen[None]):
             # What was hidden, not just what is left: a filtered pane that says only its
             # own count reads as an object with very little history.
             title.append(f"   {len(shown)} of {len(self._items)}", style=theme.MUTED)
+        # How much of the history is in hand, and whether there is more. A pane that pages
+        # and does not say so is indistinguishable from an object that stopped happening
+        # forty events ago — which is exactly how the fixed forty read.
+        elif self._all:
+            title.append(f"   all {len(self._items)}", style=theme.MUTED)
+        else:
+            title.append(f"   {len(self._items)} read", style=theme.MUTED)
+            title.append("   + for more", style=theme.AMBER)
         self.query_one("#events-title", Static).update(title)
 
     def on_input_changed(self, _event) -> None:

@@ -8342,3 +8342,130 @@ def test_the_events_pane_shows_each_event_once():
     assert len(got) == len(EVENTS), f"{len(got)} events from a fixture holding {len(EVENTS)}"
     messages = [item["message"] for item in got]
     assert len(set(messages)) == len(messages), "an event is listed more than once"
+
+
+def _paged_events(keys=(), *, history=500, size=(120, 24)):
+    """The events pane over a fixture with more history than one page."""
+    import asyncio
+
+    from textual.widgets import Static
+
+    from zcli_vsphere import ops
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import EventScreen
+
+    asked: list[int] = []
+
+    def events(_session, _entity, limit):
+        asked.append(limit)
+        return [{"time": None, "user": "root", "type": "Info",
+                 "message": f"event {n}"} for n in range(min(limit, history))]
+
+    async def run():
+        import pytest
+
+        monkeypatch = pytest.MonkeyPatch()
+        monkeypatch.setattr(ops, "recent_events", events)
+        try:
+            app = ZcliApp(DemoSession())
+            async with app.run_test(size=size) as pilot:
+                screen = EventScreen(app.session, vcenter_row(app.session))
+                app.push_screen(screen)
+                for _ in range(12):
+                    await pilot.pause()
+                for key in keys:
+                    await pilot.press(key)
+                    for _ in range(10):
+                        await pilot.pause()
+                return {
+                    "asked": asked,
+                    "limit": screen.limit,
+                    "items": len(screen._items),
+                    "title": app.screen.query_one("#events-title", Static).render().plain,
+                    "body": app.screen.query_one("#events-body"),
+                    "screen": screen,
+                }
+        finally:
+            monkeypatch.undo()
+
+    return asyncio.run(run())
+
+
+def test_the_events_pane_reads_another_page_on_demand():
+    """Asked for: a way to raise the events pane's forty from inside the TUI.
+
+    `+` and `-` step the amount of what you are looking at in the log viewer and in
+    Settings; here that amount is events, so they are the same two keys. A ladder of round
+    numbers rather than doubling, because the number is read off a footer and picked —
+    `500` is a decision where `640` is arithmetic.
+    """
+    from zcli_vsphere.tui.detail import EventScreen
+
+    first = _paged_events()
+    assert first["limit"] == 40 and first["items"] == 40
+    assert first["asked"] == [40], first["asked"]
+    # The pane says what it has and that there is more — a pane that pages silently is
+    # indistinguishable from an object that stopped happening forty events ago.
+    assert "40 read" in first["title"] and "+ for more" in first["title"]
+
+    more = _paged_events(["plus", "plus"])
+    assert more["limit"] == EventScreen.STEPS[2], more["limit"]
+    assert more["items"] == EventScreen.STEPS[2]
+    assert more["asked"] == [40, 100, 250], more["asked"]
+
+    # `-` narrows what is shown without going back to the vCenter: the events are already
+    # in hand, and a round trip to show fewer of them would be a round trip for nothing.
+    fewer = _paged_events(["plus", "minus"])
+    assert fewer["limit"] == 40 and fewer["items"] == 40
+    assert fewer["asked"] == [40, 100], f"showing fewer cost a read: {fewer['asked']}"
+
+
+def test_an_object_with_little_history_says_so_rather_than_offering_more():
+    """A read that comes back short is the end of the history. Without noticing that, the
+    footer offers more forever and every scroll to the bottom re-reads a bottom that
+    cannot move."""
+    little = _paged_events(history=12)
+
+    assert little["items"] == 12
+    assert "all 12" in little["title"], little["title"]
+    assert "+ for more" not in little["title"]
+
+    # And the key is inert rather than merely fruitless: no second read at all.
+    pressed = _paged_events(["plus", "plus"], history=12)
+    assert pressed["asked"] == [40], f"it kept asking a vCenter with nothing left: {pressed['asked']}"
+
+
+def test_scrolling_to_the_bottom_loads_the_next_page():
+    """The gesture somebody makes anyway, doing what the key does — which is the whole
+    point of the request: pagination you do not have to know a keystroke for.
+
+    Driven by scrolling the real container rather than by calling the handler, because the
+    thing worth testing is that Textual tells us at all.
+    """
+    # `end` is the scroll container's own key for "take me to the bottom", so this is a
+    # reader scrolling rather than a handler being called.
+    state = _paged_events(["end"])
+    assert state["body"].max_scroll_y > 0, "the fixture fits on one screen — proves nothing"
+    assert len(state["asked"]) > 1, (
+        f"scrolling to the end asked for nothing more: {state['asked']}")
+    assert state["limit"] > 40, state["limit"]
+
+    # An object whose history is exhausted does not re-read on every arrival at a bottom
+    # that cannot move.
+    quiet = _paged_events(["end", "end"], history=12)
+    assert quiet["asked"] == [40], quiet["asked"]
+
+
+def test_the_page_size_is_a_setting():
+    """For anybody who always wants more than forty: set it once rather than pressing a
+    key every time the pane opens. F10, with the rest of the preferences."""
+    from zcli_vsphere.config import Settings
+    from zcli_vsphere.tui.settings import OPTIONS
+
+    assert Settings().event_page == 40
+    entry = next((o for o in OPTIONS if o.attr == "event_page"), None)
+    assert entry is not None, "the page size is not in the settings pane"
+    assert entry.lo <= 40 <= entry.hi
+    assert "[v]" in entry.label, "the setting does not say which pane it governs"

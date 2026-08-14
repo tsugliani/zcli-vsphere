@@ -162,6 +162,13 @@ class Settings(BaseModel):
     auto_bars: bool = True
     bar_width: int = 10
 
+    # How many events the `v` pane reads to begin with, and how big each further page is.
+    # Forty is a screenful and a half on a normal terminal, which is the right amount to
+    # arrive at: the pane exists to answer "what happened to this lately", and an object
+    # with thousands of events answers that in its first ten. Anybody who routinely wants
+    # more sets it here rather than pressing a key every time.
+    event_page: int = 40
+
     # How long a cross-environment index is trusted before the tool says it is stale. It
     # never expires — a stale answer to "where is this VM" is still an answer, and the age
     # is shown beside it — this is only where "stale" starts. Fifteen minutes suits an
