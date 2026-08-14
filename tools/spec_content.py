@@ -561,7 +561,11 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
              attached to is accepted by <code>ReconfigVM_Task</code> and then leaves the
              guest on a network with no uplink. Uplink portgroups are excluded for a
              sharper version of the same reason. Choosing the portgroup a NIC is already on
-             is a no-op with a note rather than a reconfigure.""",
+             is a no-op with a note rather than a reconfigure.<br><br>
+             Verified on a real vCenter: a NIC moved from a distributed portgroup to a
+             standard one and back through this pane, read off vCenter after each step
+             rather than out of the pane — which is the case the backing code exists for,
+             since building the wrong backing object is accepted and then does nothing.""",
              [],
              """<pre class="term">$ zcli-vsphere -e lab-a vm net targets demo.timetest.zpod.io
 

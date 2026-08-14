@@ -3685,7 +3685,19 @@ ISSUES = [
        "list and leaving a portgroup behind. And <code>self.query = \"\"</code> shadowed "
        "Textual\'s DOM lookup for the third time: the guard against exactly that reads a "
        "hand-written list of modules, and this pane was written after it. It walks the "
-       "package now.",
+       "package now.<br><br>"
+       "<strong>Verified by hand on a real vCenter, on a scratch VM:</strong> nic0 moved "
+       "<em>VM&nbsp;Network&nbsp;(dvpg) → a standard portgroup → back</em>, each step "
+       "driven through the pane — Enter, four typed letters, Enter — and each result read "
+       "back from vCenter rather than from the pane\'s own copy. That crossed backing "
+       "types in both directions, which is the case <code>set_network</code> exists for: "
+       "build the wrong backing object and vCenter accepts the reconfigure and does "
+       "nothing. The VM came back on the same MAC with its address intact, and the "
+       "temporary portgroup was removed.<br><br>"
+       "Both labs have exactly one portgroup per host, which is why there was a temporary "
+       "one to make at all — and why the automated live test creates its own rather than "
+       "skipping. A pane that lists the right things and applies nothing looks identical "
+       "in a screenshot.",
    tag="reported"),
 
  dict(n=252, area="Events", title="Forty events, and no way to ask for the forty-first",
@@ -4869,6 +4881,11 @@ FEATURES = [
  ("Operations", [
   ("Power and guest", "on / off / shutdown / restart / reset / suspend. Guest operations <em>refuse</em> "
    "without Tools rather than quietly pulling the cord."),
+  ("Network adapters", "<kbd>x</kbd> <kbd>w</kbd> on a VM, or <code>vm net set</code>: every NIC with its "
+   "MAC and portgroup, then the portgroups that VM\'s <em>host</em> can see — typed at, not arrowed "
+   "through. <code>vm net targets</code> prints the same list. <strong>Verified: a NIC moved from a "
+   "distributed portgroup to a standard one and back, through the pane, read back from vCenter each "
+   "time.</strong>"),
   ("Snapshots", "REMOVED — see issue 58. Reverting or deleting a snapshot destroys state nothing else "
    "recovers, and the operator judged the risk of exposing it at all to outweigh the convenience. "
    "Formerly: create / tree / revert / rm / rm-all, with the current marker, chain-depth warning and "
