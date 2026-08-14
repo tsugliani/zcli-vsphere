@@ -33,10 +33,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   `env add --insecure` is a property of the environment being saved, not a request to skip
   verification once.
 
-- **The events pane pages.** It read a fixed forty and said nothing about it. Scrolling to
-  the bottom loads the next page, `+` and `-` step a ladder of round numbers, and the
-  starting size is a setting on `F10`. The title says `40 read · + for more`, or `all 20`
-  when that is the whole history.
+- **The events pane pages.** It read a fixed forty and said nothing about it. It reads 100
+  now — the default and the floor, with a saved 40 raised on load — scrolling to the bottom
+  loads the next page, `+` and `-` step a ladder of round numbers, and the starting size is
+  a setting on `F10`. The title says `100 read · + for more`, or `all 20` when that is the
+  whole history.
 
 - **A search summary counts in English** — `1 match in 1 group`, not `1 matches in 1
   groups`.

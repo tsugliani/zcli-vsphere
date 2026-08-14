@@ -8401,31 +8401,38 @@ def test_the_events_pane_reads_another_page_on_demand():
     numbers rather than doubling, because the number is read off a footer and picked —
     `500` is a decision where `640` is arithmetic.
     """
+    from zcli_vsphere.config import EVENT_PAGE_MIN
     from zcli_vsphere.tui.detail import EventScreen
 
-    first = _paged_events()
-    assert first["limit"] == 40 and first["items"] == 40
-    assert first["asked"] == [40], first["asked"]
+    first = _paged_events(history=5000)
+    assert first["limit"] == EVENT_PAGE_MIN and first["items"] == EVENT_PAGE_MIN
+    assert first["asked"] == [EVENT_PAGE_MIN], first["asked"]
     # The pane says what it has and that there is more — a pane that pages silently is
-    # indistinguishable from an object that stopped happening forty events ago.
-    assert "40 read" in first["title"] and "+ for more" in first["title"]
+    # indistinguishable from an object that stopped happening a hundred events ago.
+    assert f"{EVENT_PAGE_MIN} read" in first["title"] and "+ for more" in first["title"]
 
-    more = _paged_events(["plus", "plus"])
+    more = _paged_events(["plus", "plus"], history=5000)
     assert more["limit"] == EventScreen.STEPS[2], more["limit"]
     assert more["items"] == EventScreen.STEPS[2]
-    assert more["asked"] == [40, 100, 250], more["asked"]
+    assert more["asked"] == [100, 250, 500], more["asked"]
 
     # `-` narrows what is shown without going back to the vCenter: the events are already
     # in hand, and a round trip to show fewer of them would be a round trip for nothing.
-    fewer = _paged_events(["plus", "minus"])
-    assert fewer["limit"] == 40 and fewer["items"] == 40
-    assert fewer["asked"] == [40, 100], f"showing fewer cost a read: {fewer['asked']}"
+    fewer = _paged_events(["plus", "minus"], history=5000)
+    assert fewer["limit"] == EVENT_PAGE_MIN and fewer["items"] == EVENT_PAGE_MIN
+    assert fewer["asked"] == [100, 250], f"showing fewer cost a read: {fewer['asked']}"
+    # And it stops at the floor rather than stepping below it: a hundred is the smallest
+    # page this pane offers, not merely the one it starts on.
+    floor = _paged_events(["minus", "minus"], history=5000)
+    assert floor["limit"] == EVENT_PAGE_MIN and floor["asked"] == [EVENT_PAGE_MIN]
 
 
 def test_an_object_with_little_history_says_so_rather_than_offering_more():
     """A read that comes back short is the end of the history. Without noticing that, the
     footer offers more forever and every scroll to the bottom re-reads a bottom that
     cannot move."""
+    from zcli_vsphere.config import EVENT_PAGE_MIN
+
     little = _paged_events(history=12)
 
     assert little["items"] == 12
@@ -8434,7 +8441,8 @@ def test_an_object_with_little_history_says_so_rather_than_offering_more():
 
     # And the key is inert rather than merely fruitless: no second read at all.
     pressed = _paged_events(["plus", "plus"], history=12)
-    assert pressed["asked"] == [40], f"it kept asking a vCenter with nothing left: {pressed['asked']}"
+    assert pressed["asked"] == [EVENT_PAGE_MIN], (
+        f"it kept asking a vCenter with nothing left: {pressed['asked']}")
 
 
 def test_scrolling_to_the_bottom_loads_the_next_page():
@@ -8446,26 +8454,34 @@ def test_scrolling_to_the_bottom_loads_the_next_page():
     """
     # `end` is the scroll container's own key for "take me to the bottom", so this is a
     # reader scrolling rather than a handler being called.
-    state = _paged_events(["end"])
+    from zcli_vsphere.config import EVENT_PAGE_MIN
+
+    state = _paged_events(["end"], history=5000)
     assert state["body"].max_scroll_y > 0, "the fixture fits on one screen — proves nothing"
     assert len(state["asked"]) > 1, (
         f"scrolling to the end asked for nothing more: {state['asked']}")
-    assert state["limit"] > 40, state["limit"]
+    assert state["limit"] > EVENT_PAGE_MIN, state["limit"]
 
     # An object whose history is exhausted does not re-read on every arrival at a bottom
     # that cannot move.
     quiet = _paged_events(["end", "end"], history=12)
-    assert quiet["asked"] == [40], quiet["asked"]
+    assert quiet["asked"] == [EVENT_PAGE_MIN], quiet["asked"]
 
 
 def test_the_page_size_is_a_setting():
     """For anybody who always wants more than forty: set it once rather than pressing a
     key every time the pane opens. F10, with the rest of the preferences."""
-    from zcli_vsphere.config import Settings
+    from zcli_vsphere.config import EVENT_PAGE_MIN, Settings
     from zcli_vsphere.tui.settings import OPTIONS
 
-    assert Settings().event_page == 40
+    assert Settings().event_page == EVENT_PAGE_MIN == 100
     entry = next((o for o in OPTIONS if o.attr == "event_page"), None)
     assert entry is not None, "the page size is not in the settings pane"
-    assert entry.lo <= 40 <= entry.hi
+    assert entry.lo == EVENT_PAGE_MIN, "the pane offers a page smaller than the floor"
     assert "[v]" in entry.label, "the setting does not say which pane it governs"
+
+    # Reported: forty is too small to be a choice. A config written before the floor
+    # existed still says 40, and honouring it would leave the people who never touched
+    # the setting on exactly the number that was reported.
+    assert Settings(event_page=40).event_page == EVENT_PAGE_MIN
+    assert Settings(event_page=250).event_page == 250, "a larger choice is still a choice"

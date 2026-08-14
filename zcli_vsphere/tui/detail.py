@@ -798,13 +798,13 @@ class EventScreen(ModalScreen[None]):
     # one off a footer and "500" is a decision where "640" is arithmetic. vCenter caps a
     # single read at a thousand; past that `ops.recent_events` pages, so the ladder can go
     # where the history goes.
-    STEPS = (40, 100, 250, 500, 1000, 2000, 5000)
+    STEPS = (100, 250, 500, 1000, 2000, 5000)
 
     def __init__(self, session, row: dict, limit: int | None = None):
         super().__init__()
         self.session = session
         self.row = row
-        self.limit = limit or 40
+        self.limit = limit or config.EVENT_PAGE_MIN
         self._items: list[dict] = []
         # Set when a read comes back short: the object has no more history, so `+` and the
         # scroll-to-bottom both stop asking. Without it the footer would offer more
@@ -833,7 +833,8 @@ class EventScreen(ModalScreen[None]):
         # The saved page size, unless this screen was opened with one of its own.
         settings = getattr(self.app, "settings", None)
         if settings is not None:
-            self.limit = max(self.limit, getattr(settings, "event_page", 40))
+            self.limit = max(self.limit, getattr(settings, "event_page",
+                                                  config.EVENT_PAGE_MIN))
         self.query_one("#events-list", Static).update(
             Text(" reading…", style=theme.MUTED))
         self.query_one("#events-body", EventBody).focus()

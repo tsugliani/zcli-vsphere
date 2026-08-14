@@ -3664,7 +3664,7 @@ ISSUES = [
    fix="Three ways to get more, in the order somebody reaches for them. Scrolling to the "
        "bottom loads the next page by itself; <kbd>+</kbd> and <kbd>-</kbd> step a ladder "
        "of round numbers — 40, 100, 250, 500, 1000, 2000, 5000 — and the size it starts "
-       "at is a setting on <kbd>F10</kbd>. The title says <em>40 read · + for more</em>, "
+       "at is a setting on <kbd>F10</kbd>. The title says <em>100 read · + for more</em>, "
        "or <em>all 20</em> when that is the whole history.",
    why="The keys were not a free choice: <kbd>+</kbd> and <kbd>-</kbd> already adjust the "
        "amount of what you are looking at in the log viewer and in Settings, so here they "
@@ -3679,7 +3679,14 @@ ISSUES = [
        "more forever and every arrival at the bottom re-reads a bottom that cannot move — "
        "so the key goes inert and the title switches to <em>all n</em>. Five mutations "
        "were tried against this, including deleting the scroll-to-bottom handler and "
-       "making <kbd>-</kbd> re-read; all five were caught.",
+       "making <kbd>-</kbd> re-read; all five were caught.<br><br>"
+       "The first version started at forty and was told, correctly, that forty is not a "
+       "number worth offering: a login and its logout are two events, so an hour of "
+       "somebody working through the client is gone before anything interesting is on "
+       "screen. A hundred is the default <em>and</em> the floor — the settings pane will "
+       "not go below it, and a config saved with the old forty is raised on load rather "
+       "than honoured, since the people who never touched the setting are exactly the "
+       "ones who would be left on it.",
    tag="reported"),
 
  dict(n=251, area="CLI", title="The question is asked of the estate, not of a box",

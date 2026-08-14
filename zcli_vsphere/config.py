@@ -97,6 +97,12 @@ class Macro(BaseModel):
     description: str = ""
 
 
+# The smallest events page worth offering. Named here because the model, the settings
+# pane and the pane itself all have to agree about it, and three copies of a floor is two
+# too many.
+EVENT_PAGE_MIN = 100
+
+
 class Settings(BaseModel):
     """How the TUI looks and what it hides. Reachable on F10.
 
@@ -162,12 +168,23 @@ class Settings(BaseModel):
     auto_bars: bool = True
     bar_width: int = 10
 
-    # How many events the `v` pane reads to begin with, and how big each further page is.
-    # Forty is a screenful and a half on a normal terminal, which is the right amount to
-    # arrive at: the pane exists to answer "what happened to this lately", and an object
-    # with thousands of events answers that in its first ten. Anybody who routinely wants
-    # more sets it here rather than pressing a key every time.
-    event_page: int = 40
+    # How many events the `v` pane reads to begin with. A hundred is the floor as well as
+    # the default: forty was a screenful and a half, which sounds like enough and is not —
+    # a login and its logout are two events, so an hour of somebody working through the
+    # client is gone before anything interesting is on the screen. Smaller than this is
+    # not a preference worth offering, so it is clamped rather than validated.
+    event_page: int = EVENT_PAGE_MIN
+
+    @field_validator("event_page")
+    @classmethod
+    def _at_least_a_hundred(cls, value: int) -> int:
+        """Raise a saved forty rather than honour it.
+
+        A config written before the floor existed still says 40, and silently keeping it
+        would leave exactly the people who never touched the setting on the number that
+        was reported as too small.
+        """
+        return max(EVENT_PAGE_MIN, int(value))
 
     # How long a cross-environment index is trusted before the tool says it is stale. It
     # never expires — a stale answer to "where is this VM" is still an answer, and the age

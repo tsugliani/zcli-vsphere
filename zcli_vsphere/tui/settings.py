@@ -21,6 +21,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from .. import config, log, theme
+from ..config import EVENT_PAGE_MIN
 from .widgets import PaneBar, pane_hints, type_marker
 
 
@@ -133,7 +134,7 @@ OPTIONS: list[Option] = [
         "event_page",
         "Events pane: how many to read at a time  [v]",
         "+ and - step through the pages; scrolling to the bottom loads the next",
-        lo=10,
+        lo=EVENT_PAGE_MIN,
         hi=1000,
         section="DATA",
     ),
