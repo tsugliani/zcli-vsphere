@@ -3653,6 +3653,36 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=249, area="CLI", title="A flag that was accepted, ignored, and looked like it had worked",
+   symptom="<em>`--all-envs updates` answered for one environment and "
+           "`-e cloud,vcf910400 updates` was refused. All commands should work with "
+           "`-e env1,env2` and `--all-envs`, and there seem to be a lot of missing tests "
+           "to verify those work in CLI mode.</em> Separately: <em>the event lines are "
+           "completely truncated in CLI mode, this should never happen.</em>",
+   cause="The fan-out across environments was written for the list views and lived in "
+         "their module, so every command written afterwards either reimplemented it or "
+         "quietly did not have it. `updates` took `--all-envs`, ignored it, and printed a "
+         "confident table for one vCenter — the worst of the three possible behaviours, "
+         "because it looked like an answer. And the events listing cut each message at "
+         "eighty-eight characters, a number with no relation to the terminal it prints "
+         "on; the detail pane had been fixed of exactly this and the two surfaces had "
+         "drifted into disagreeing about what an event says.",
+   fix="The fan-out moved to <code>cli/across.py</code> and <code>updates</code> uses it, "
+       "with the environment column every other multi-environment listing has. "
+       "<code>Ctx.env_names()</code> resolves both spellings in one place. Events and "
+       "task errors wrap instead of being cut, through the same renderer the pane uses.",
+   why="The test is the point of this one. It enumerates the command tree and runs every "
+       "reading command against two stub environments in both spellings, asserting each "
+       "answers for both and labels its rows — the flag <em>existing</em> proves nothing, "
+       "which is precisely how this shipped. A command added tomorrow fails it until it "
+       "is classified as reading or acting, and the acting half has its own test: "
+       "<code>vm off -e a,b</code> must refuse rather than pick one, because \"power this "
+       "off in both vCenters\" is not something to resolve by guessing.<br><br>"
+       "The wrapping fix found a second thing: the demo fixture's event collector "
+       "returned its first page on every read, which is indistinguishable from a real "
+       "collector until something reads twice.",
+   tag="reported"),
+
  dict(n=248, area="CLI", title="Four reports from one page of examples, and none of the examples ran",
    symptom="<em>`events -n 4000` crashed. `vm list --json` — copied from the website — "
            "said \"No such option: --json\". `-e a,b,c find vcsa` was refused. "
@@ -4807,7 +4837,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 752, "no network, no config, no vCenter", "the default run"),
+ ("unit", 754, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 12, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

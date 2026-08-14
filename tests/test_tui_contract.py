@@ -4952,7 +4952,7 @@ def test_event_messages_wrap_rather_than_being_cut():
     informative ones: a login records the account, the source address and the API it came
     in in that order, and everything past the account was gone.
     """
-    from zcli_vsphere.tui.detail import event_lines
+    from zcli_vsphere.pageview import event_lines
 
     message = (
         "User administrator@vsphere.local@10.60.10.44 logged in as VMware vim-java "
@@ -4981,7 +4981,7 @@ def test_a_service_account_name_costs_the_messages_nothing():
     forty events narrowed every message in the set. This asserts the shape rather than the
     absence: the same events wrap into the same number of lines whoever recorded them.
     """
-    from zcli_vsphere.tui.detail import EVENT_INDENT_TIME, event_lines
+    from zcli_vsphere.pageview import EVENT_INDENT_TIME, event_lines
 
     message = "Task: Reconfigure virtual machine " + "detail " * 20
 
@@ -5005,7 +5005,7 @@ def test_a_service_account_name_costs_the_messages_nothing():
 def test_event_wrapping_follows_the_pane_width():
     """The old cut was a constant. A wider terminal has to mean fewer lines, or the number
     is still arbitrary — just arbitrary somewhere else."""
-    from zcli_vsphere.tui.detail import event_lines
+    from zcli_vsphere.pageview import event_lines
 
     item = [{"time": None, "user": "u", "type": "", "message": "word " * 60}]
     narrow = event_lines(item, width=80).plain.count("\n")
@@ -5425,7 +5425,7 @@ def test_the_filter_marks_what_it_matched():
     was supposed to save.
     """
     from zcli_vsphere import theme
-    from zcli_vsphere.tui.detail import event_lines
+    from zcli_vsphere.pageview import event_lines
 
     items = [{"time": None, "user": "administrator@cloud.zpod.io", "type": "VmPoweredOnEvent",
               "message": "zbox-01 on esxi11.cloud.zpod.io in zpod-dc01 is powered on"}]
@@ -5452,7 +5452,7 @@ def test_the_mark_does_not_repaint_the_message():
     mark reverses onto the accent rather than recolouring the text, so a matched error is
     still visibly an error."""
     from zcli_vsphere import theme
-    from zcli_vsphere.tui.detail import event_lines
+    from zcli_vsphere.pageview import event_lines
 
     items = [{"time": None, "user": "system", "type": "VmFailedToPowerOnEvent",
               "message": "zbox-01 failed to power on: insufficient memory"}]

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import textwrap
 
 from pyVmomi import vim
 from rich.text import Text
@@ -747,66 +746,6 @@ class ActionScreen(ModalScreen[object]):
 
 # Where the message column starts: a timestamp and a user, both fixed width.
 # " MM-DD HH:MM:SS  " — one leading space, the stamp, two trailing.
-EVENT_INDENT_TIME = 16
-
-
-def _event_matches(item: dict, query: str) -> bool:
-    """Filter on what is on screen: the message, who did it, and what kind it was."""
-    if not query:
-        return True
-    haystack = " ".join(str(item.get(key) or "") for key in ("message", "user", "type"))
-    return query in haystack.lower()
-
-
-def event_lines(items: list[dict], width: int, query: str = "") -> Text:
-    """The events, wrapped rather than cut.
-
-    At module level so it can be checked without a running app, like every other renderer
-    here. The message used to be truncated at ninety characters — a number with no
-    relation to the pane it was drawn in — which cut exactly the vCenter events that are
-    worth reading, since those are the long ones: a login records the account, the source
-    address and the API it came in on, and all three were past the cut.
-
-    `query` marks what the filter matched. Marked after the block is built rather than
-    while it is: a match is found wherever it lands — in the message, in the account, in
-    both — without every append site having to know about it. A match broken across a wrap
-    is marked on the fragments that survive the break; textwrap breaks on whitespace, so
-    that only happens to a query containing a space.
-    """
-    out = Text()
-    if not items:
-        out.append(" nothing recorded for this object\n", style=theme.MUTED)
-        return out
-
-    # No user column. It was sized to the accounts present, and vCenter's own service
-    # accounts are named `vpxd-extension-3f2b1c9a-…` — one of those in a set of forty
-    # events took a third of the pane away from every message in it, to repeat something
-    # the message says anyway: vCenter writes the account into the text it formats.
-    indent = EVENT_INDENT_TIME
-    room = max(24, width - indent - 2)
-    for item in items:
-        when = item.get("time")
-        out.append(f" {when:%m-%d %H:%M:%S}  " if when else " " * EVENT_INDENT_TIME,
-                   style=theme.MUTED)
-
-        message = " ".join((item.get("message") or "").split())
-        # An error event is the one you opened this pane for.
-        error = "error" in (item.get("type") or "").lower() or "fail" in message.lower()
-        style = theme.RED if error else theme.INK
-        wrapped = textwrap.wrap(message, room) or [""]
-        out.append(f"{wrapped[0]}\n", style=style)
-        for line in wrapped[1:]:
-            # Continuations line up under the message, not under the timestamp: the left
-            # two columns are the index and a wrapped line that starts in them reads as a
-            # new event with no time and no user.
-            out.append(" " * indent, style=theme.MUTED)
-            out.append(f"{line}\n", style=style)
-
-    if query:
-        out.highlight_words([query], theme.MATCH, case_sensitive=False)
-    return out
-
-
 class EventScreen(ModalScreen[None]):
     """What vCenter has recorded about this object lately.
 
@@ -873,13 +812,13 @@ class EventScreen(ModalScreen[None]):
 
     def _repaint(self) -> None:
         query = self.query_one("#events-filter", Input).value.strip().lower()
-        shown = [item for item in self._items if _event_matches(item, query)]
+        shown = [item for item in self._items if pageview.event_matches(item, query)]
 
         # Measured, not assumed. The widget knows how wide it is by the time anything is
         # painted into it; the app size is the fallback for the first paint.
         body = self.query_one("#events-list", Static)
         width = body.size.width or int(self.app.size.width * 0.9)
-        body.update(event_lines(shown, width, query))
+        body.update(pageview.event_lines(shown, width, query))
 
         title = Text(f" {self.row.get('name', '?')} · events", style=f"bold {theme.INK}")
         if query:

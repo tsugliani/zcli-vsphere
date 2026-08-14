@@ -160,10 +160,10 @@
     <div class="eyebrow">Build book &middot; written while building</div>
     <h1>zcli&#8209;vsphere <span class="dim">— what was built, what broke, and why it was fixed that way</span></h1>
     <p class="lede">A CLI and TUI for vSphere, built and verified against a live vCenter&nbsp;8.0.3. This
-      records the 247 problems the build actually hit — including one where my own safety guard
+      records the 248 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 752 unit &middot; 12 live read-only &middot; 16 live mutating</span>
+      <span><b>tests</b> 754 unit &middot; 12 live read-only &middot; 16 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -176,7 +176,7 @@
     <p>Contents</p>
     <ol>
       <li><a href="#features">What was built</a></li>
-      <li><a href="#issues">Issues &amp; fixes (247)</a></li>
+      <li><a href="#issues">Issues &amp; fixes (248)</a></li>
       <li><a href="#tests">How it is tested</a></li>
       <li><a href="#screens">The screens</a></li>
     </ol>
@@ -3725,6 +3725,22 @@
         </dl>
       </article>
 
+      <article class="issue" id="issue-249">
+        <header>
+          <span class="num">249</span>
+          <div>
+            <h3>A flag that was accepted, ignored, and looked like it had worked</h3>
+            <p class="area">CLI &middot; <span class="tag t-reported">reported</span></p>
+          </div>
+        </header>
+        <dl>
+          <dt>Symptom</dt><dd><em>`--all-envs updates` answered for one environment and `-e cloud,vcf910400 updates` was refused. All commands should work with `-e env1,env2` and `--all-envs`, and there seem to be a lot of missing tests to verify those work in CLI mode.</em> Separately: <em>the event lines are completely truncated in CLI mode, this should never happen.</em></dd>
+          <dt>Cause</dt><dd>The fan-out across environments was written for the list views and lived in their module, so every command written afterwards either reimplemented it or quietly did not have it. `updates` took `--all-envs`, ignored it, and printed a confident table for one vCenter — the worst of the three possible behaviours, because it looked like an answer. And the events listing cut each message at eighty-eight characters, a number with no relation to the terminal it prints on; the detail pane had been fixed of exactly this and the two surfaces had drifted into disagreeing about what an event says.</dd>
+          <dt>Fix</dt><dd>The fan-out moved to <code>cli/across.py</code> and <code>updates</code> uses it, with the environment column every other multi-environment listing has. <code>Ctx.env_names()</code> resolves both spellings in one place. Events and task errors wrap instead of being cut, through the same renderer the pane uses.</dd>
+          <dt>Why this way</dt><dd class="why">The test is the point of this one. It enumerates the command tree and runs every reading command against two stub environments in both spellings, asserting each answers for both and labels its rows — the flag <em>existing</em> proves nothing, which is precisely how this shipped. A command added tomorrow fails it until it is classified as reading or acting, and the acting half has its own test: <code>vm off -e a,b</code> must refuse rather than pick one, because "power this off in both vCenters" is not something to resolve by guessing.<br><br>The wrapping fix found a second thing: the demo fixture's event collector returned its first page on every read, which is indistinguishable from a real collector until something reads twice.</dd>
+        </dl>
+      </article>
+
       <article class="issue" id="issue-248">
         <header>
           <span class="num">248</span>
@@ -4231,7 +4247,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">752</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">754</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">12</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">16</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

@@ -7,8 +7,10 @@ from rich.padding import Padding
 from rich.table import Table
 from rich.text import Text
 
-from .. import inventory, log, objects, render, theme
+from .. import inventory, objects, render, theme
 from ..objects import TYPES, human_bytes
+from .across import across as _across
+from .across import report_unreachable as _report_unreachable
 
 SECTION_HELP = "Only these sections, repeatable. `--section ?` lists them."
 
@@ -159,67 +161,6 @@ def _scoped(session, spec_tag, pattern, filter_, tag, show):
             labels = [known[i].label for i in attached.get(row["moref"], []) if i in known]
             row["_tags"] = " ".join(sorted(labels))
     return rows, total
-
-
-def _across(state, names: list[str], gather):
-    """Run one environment's listing against each of several, and say which refused.
-
-    A single environment keeps the behaviour it has always had, exceptions included: a
-    vCenter that is down is the answer to `host list`, and swallowing it into a warning
-    under an empty table would be worse than the error. Across several it is a warning,
-    because three environments answering is a useful listing and the fourth being down is
-    a fact to state beside it rather than instead of it.
-    """
-    if len(names) < 2:
-        # No names is the ordinary run: one environment, resolved as it always was.
-        rows, total = gather(state.session(names[0]) if names else state.session())
-        return rows, total, []
-
-    collected: list[dict] = []
-    total = 0
-    unreachable: list[tuple[str, str]] = []
-    for name in names:
-        try:
-            rows, seen = gather(state.session(name))
-        except Exception as exc:  # noqa: BLE001 - one environment must not end the run
-            from ..errors import ZcliError
-
-            log.mod("cli").warning(f"{name} unreachable: {exc}")
-            unreachable.append((name, exc.message if isinstance(exc, ZcliError) else str(exc)))
-            continue
-        for row in rows:
-            # Under a name that no column can collide with, the same way tags travel.
-            row["_env"] = name
-        collected += rows
-        total += seen
-
-    if unreachable and not collected:
-        from ..errors import ConnectionFailed
-
-        raise ConnectionFailed(
-            "no environment answered",
-            detail=" · ".join(f"{name}: {why}" for name, why in unreachable),
-            hint="zcli-vsphere env list",
-        )
-    return collected, total, unreachable
-
-
-def _report_unreachable(unreachable: list[tuple[str, str]]) -> None:
-    """Named beside the table, not swallowed: a listing missing an environment looks
-    complete, and the operator has to be told which one is absent from it.
-
-    On stderr, because under `--json` stdout is a payload someone is piping into jq and a
-    warning printed into it turns a partial answer into an unparseable one.
-    """
-    if not unreachable:
-        return
-    out = render.err_console()
-    for name, why in unreachable:
-        line = Text("  ! ", style="warn")
-        line.append(f"{name} ", style="bold")
-        line.append(f"unreachable · {why}", style="muted")
-        out.print(line)
-    out.print()
 
 
 def _summary(spec_tag: str, rows, total: int, filters, pattern, tags=None,

@@ -941,6 +941,10 @@ def task_duration(item: dict) -> str:
 
 
 def _print_activity(state, items: list[dict], *, kind: str) -> None:
+    import textwrap
+
+    from .. import pageview
+
     if state.as_json:
         render.print_json(items)
         return
@@ -964,12 +968,32 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
             # one surface and not the other is the drift the parity rules exist to stop.
             line.append(f"{task_duration(item):>8}  ", style="muted")
             if item["error"]:
-                line.append(item["error"][:40], style="crit")
+                # Wrapped onto continuation lines rather than cut at forty characters.
+                # The fault message is the reason anybody looks at a failed task, and
+                # `Cannot complete the operation because the file or folder …` is past
+                # forty before it has said anything.
+                room = max(24, out.width - line.cell_len - 2)
+                first, *more = textwrap.wrap(item["error"], room) or [""]
+                line.append(first, style="crit")
+                for extra in more:
+                    line.append("\n" + " " * (line.cell_len - len(first)) + extra,
+                                style="crit")
             else:
                 line.append(item["user"], style="muted")
         else:
-            line.append(f"{item['time']:%H:%M}  ", style="muted")
-            line.append(f"{item['message'][:88]}", style="ink")
+            # Wrapped, not cut. This was `message[:88]` — a number with no relation to
+            # the terminal it prints on, which lost exactly the events worth reading,
+            # since the informative ones are the long ones: a login records the account,
+            # the source address and the API it came in on, in that order. The page fixed
+            # this a while ago; the command line kept the cut, so the two surfaces
+            # disagreed about what an event says. One renderer now.
+            drawn = pageview.event_lines([item], out.width - 3)
+            drawn.rstrip()
+            # One more space than the renderer's own, so events line up with everything
+            # else this command prints. And the Text itself rather than its plain form:
+            # an error event is red, and that is the colour somebody is scanning for.
+            out.print(Padding(drawn, (0, 0, 0, 1)))
+            continue
         out.print(line)
     out.print(Padding(Text(f"{len(items)} {kind}s", style="muted"), (1, 0, 1, 2)))
 

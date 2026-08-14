@@ -14,6 +14,7 @@ and a terminal that wraps do not want the same columns. Nothing here imports Tex
 from __future__ import annotations
 
 import re
+import textwrap
 
 from rich.text import Text
 
@@ -316,3 +317,63 @@ def tools_rows(row: dict, vm, *, continued: str = " ") -> list:
             tools_block.insert(3, ("family", guest.guestFamily, None))
     return tools_block
 
+
+
+EVENT_INDENT_TIME = 16
+
+
+def event_matches(item: dict, query: str) -> bool:
+    """Filter on what is on screen: the message, who did it, and what kind it was."""
+    if not query:
+        return True
+    haystack = " ".join(str(item.get(key) or "") for key in ("message", "user", "type"))
+    return query in haystack.lower()
+
+
+def event_lines(items: list[dict], width: int, query: str = "") -> Text:
+    """The events, wrapped rather than cut.
+
+    At module level so it can be checked without a running app, like every other renderer
+    here. The message used to be truncated at ninety characters — a number with no
+    relation to the pane it was drawn in — which cut exactly the vCenter events that are
+    worth reading, since those are the long ones: a login records the account, the source
+    address and the API it came in on, and all three were past the cut.
+
+    `query` marks what the filter matched. Marked after the block is built rather than
+    while it is: a match is found wherever it lands — in the message, in the account, in
+    both — without every append site having to know about it. A match broken across a wrap
+    is marked on the fragments that survive the break; textwrap breaks on whitespace, so
+    that only happens to a query containing a space.
+    """
+    out = Text()
+    if not items:
+        out.append(" nothing recorded for this object\n", style=theme.MUTED)
+        return out
+
+    # No user column. It was sized to the accounts present, and vCenter's own service
+    # accounts are named `vpxd-extension-3f2b1c9a-…` — one of those in a set of forty
+    # events took a third of the pane away from every message in it, to repeat something
+    # the message says anyway: vCenter writes the account into the text it formats.
+    indent = EVENT_INDENT_TIME
+    room = max(24, width - indent - 2)
+    for item in items:
+        when = item.get("time")
+        out.append(f" {when:%m-%d %H:%M:%S}  " if when else " " * EVENT_INDENT_TIME,
+                   style=theme.MUTED)
+
+        message = " ".join((item.get("message") or "").split())
+        # An error event is the one you opened this pane for.
+        error = "error" in (item.get("type") or "").lower() or "fail" in message.lower()
+        style = theme.RED if error else theme.INK
+        wrapped = textwrap.wrap(message, room) or [""]
+        out.append(f"{wrapped[0]}\n", style=style)
+        for line in wrapped[1:]:
+            # Continuations line up under the message, not under the timestamp: the left
+            # two columns are the index and a wrapped line that starts in them reads as a
+            # new event with no time and no user.
+            out.append(" " * indent, style=theme.MUTED)
+            out.append(f"{line}\n", style=style)
+
+    if query:
+        out.highlight_words([query], theme.MATCH, case_sensitive=False)
+    return out

@@ -24,6 +24,10 @@ def updates_cmd(
         False, "--behind", help="Only what has a newer build available."),
     notes: bool = typer.Option(
         False, "--notes", help="Print where to read about each available build."),
+    everywhere: bool = typer.Option(
+        False, "--all-envs",
+        help="Every registered environment, live. -e a,b names a subset instead. "
+             "Also accepted before the command."),
 ) -> None:
     """What newer builds exist for this vCenter and its hosts, within their release lines.
 
@@ -41,22 +45,31 @@ def updates_cmd(
             lifecycle.refresh_all()
 
     feeds = {product: lifecycle.load(product) for product in lifecycle.FEEDS}
-    session = state.session()
-
-    rows = []
-    about = lifecycle.about_of(session)
-    if about is not None:
-        rows.append(_row("vCenter", session.env.host,
-                         getattr(about, "version", ""), getattr(about, "build", ""),
-                         lifecycle.for_session(feeds["vcenter"], session)))
 
     from .. import inventory
+    from .across import across, report_unreachable
 
-    for host in inventory.rows_for(session, "h"):
-        rows.append(_row("ESXi", host.get("name", "?"),
-                         host.get("config.product.version", ""),
-                         host.get("config.product.build", ""),
-                         lifecycle.for_host(feeds["esxi"], host)))
+    def gather(session):
+        """One environment's vCenter and hosts, against the release lines they are on."""
+        found = []
+        about = lifecycle.about_of(session)
+        if about is not None:
+            found.append(_row("vCenter", session.env.host,
+                              getattr(about, "version", ""), getattr(about, "build", ""),
+                              lifecycle.for_session(feeds["vcenter"], session)))
+        for host in inventory.rows_for(session, "h"):
+            found.append(_row("ESXi", host.get("name", "?"),
+                              host.get("config.product.version", ""),
+                              host.get("config.product.build", ""),
+                              lifecycle.for_host(feeds["esxi"], host)))
+        return found, len(found)
+
+    # `-e a,b` and `--all-envs` mean here what they mean on every listing. This command
+    # answered for one environment whichever was asked for, which is the worst of the
+    # three possible behaviours: it looked like it had answered.
+    names = state.env_names(everywhere)
+    rows, _total, unreachable = across(state, names, gather)
+    envs = len(names) > 1
 
     if behind_only:
         rows = [r for r in rows if r["available"]]
@@ -73,8 +86,11 @@ def updates_cmd(
         return
 
     out.print()
+    width = max([3, *(len(row.get("_env", "")) for row in rows)]) if envs else 0
     for row in rows:
         line = Text("  ")
+        if envs:
+            line.append(f"{row.get('_env', ''):<{width + 2}}", style="accent")
         line.append(f"{row['name']:<26.26}", style="ink")
         line.append(f"{row['kind']:<9}", style="muted")
         line.append(f"{row['version']:<9}{row['build']:<11}", style="muted")
@@ -107,6 +123,7 @@ def updates_cmd(
                 style="muted")
     out.print()
     out.print(Padding(note, (0, 0, 1, 2)))
+    report_unreachable(unreachable)
 
 
 def _row(kind: str, name: str, version: str, build, update) -> dict:

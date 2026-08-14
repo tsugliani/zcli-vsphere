@@ -68,6 +68,19 @@ class Ctx:
                              hint="zcli-vsphere env list")
         return names
 
+    def env_names(self, everywhere: bool = False) -> list[str]:
+        """Which environments this run covers: all of them, the ones `-e` named, or none.
+
+        None means "the one, resolved lazily when it connects" — the ordinary single
+        environment run, which must not depend on a resolvable configuration before it has
+        asked for anything. Every command that reads rather than acts takes both spellings
+        through here, so `--all-envs` and `-e a,b` cannot mean one thing on the listings
+        and another on the next command somebody writes.
+        """
+        if everywhere or self.all_envs:
+            return list(self.cfg.environments)
+        return self.env_list()
+
     def session(self, name: str | None = None) -> Session:
         """Connect, or hand back the connection already made for this environment.
 

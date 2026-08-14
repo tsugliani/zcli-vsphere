@@ -33,6 +33,14 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   `env add --insecure` is a property of the environment being saved, not a request to skip
   verification once.
 
+- **`updates` answers for several environments.** It took `--all-envs`, ignored it and
+  printed a confident table for one vCenter; `-e a,b` was refused outright. Both work, with
+  the environment column the other multi-environment listings have.
+
+- **Events and task errors wrap instead of being cut.** The events listing cut each message
+  at 88 characters — a number with no relation to the terminal — and a failed task's fault
+  message at 40. Both surfaces share the pane's renderer now.
+
 - **`find` searches several environments.** `-e a,b,c find vcsa` was refused outright and
   `--all-envs find vcsa` searched one; both work, results carry an environment column, and
   an environment that will not answer falls back to its cached index with the age shown.

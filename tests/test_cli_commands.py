@@ -519,7 +519,8 @@ def _multi(monkeypatch, argv, *, envs, rows_by_env, broken=()):
                       for name in envs},
     ))
 
-    sessions = {name: N(env=N(name=name), datacenter_name=lambda: "dc",
+    sessions = {name: N(env=N(name=name, host=f"{name}.invalid"),
+                        datacenter_name=lambda: "dc",
                         content=N(about=N(instanceUuid=name))) for name in envs}
 
     # The network is stubbed and nothing else is: `Ctx.session` runs for real, so its
@@ -1807,3 +1808,148 @@ def test_a_search_falls_back_to_the_index_of_an_environment_that_will_not_answer
         assert "2 days old" in result.output, "a cached answer must not read as a live one"
     finally:
         monkeypatch.undo()
+
+
+def test_the_cli_never_cuts_an_event_or_a_task_error(monkeypatch):
+    """Reported: `events … -n 4000` printed lines cut off mid-sentence.
+
+    It was `message[:88]` — a number with no relation to the terminal it prints on, which
+    loses exactly the events worth reading, since the informative ones are the long ones.
+    The detail pane had already been fixed the same way and the two surfaces had drifted
+    into disagreeing about what an event says; they share one renderer now.
+
+    The task listing had the same cut on the one field a failed task is opened for.
+    """
+    from datetime import datetime
+
+    long_event = (
+        "User administrator@vsphere.local@10.60.10.44 logged in as VMware vim-java 1.0; "
+        "session 52a1c0de-9f3b-4a7c-8e21-6d5f0b2c9a11 established over the vSphere API")
+    long_error = (
+        "Cannot complete the operation because the file or folder "
+        "[NFS-01] zbox-01/zbox-01.vmdk already exists on the destination datastore")
+
+    from zcli_vsphere import ops
+
+    monkeypatch.setattr(ops, "recent_events", lambda *a, **kw: [
+        {"time": datetime(2026, 7, 15, 0, 12, 36), "user": "root", "type": "UserLogin",
+         "message": long_event}])
+    monkeypatch.setattr(ops, "recent_tasks", lambda *a, **kw: [
+        {"state": "error", "start": datetime(2026, 7, 15, 0, 12, 36), "queued": None,
+         "name": "RelocateVM_Task", "target": "zbox-01", "user": "administrator",
+         "error": long_error, "end": datetime(2026, 7, 15, 0, 12, 40)}])
+
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
+           "obj": None, "runtime.powerState": "poweredOn"}
+
+    def flat(output: str) -> str:
+        # Wrapped onto continuation lines: joined back up, every word must survive.
+        return " ".join(output.split())
+
+    events, _ = run(monkeypatch, ["vm", "events", "zbox-01"], rows=[row])
+    assert events.exit_code == 0, events.output
+    for word in ("52a1c0de-9f3b-4a7c-8e21-6d5f0b2c9a11", "established", "vSphere", "API"):
+        assert word in flat(events.output), f"{word!r} was cut from the event"
+
+    tasks, _ = run(monkeypatch, ["vm", "tasks", "zbox-01"], rows=[row])
+    assert tasks.exit_code == 0, tasks.output
+    for word in ("zbox-01/zbox-01.vmdk", "destination", "datastore"):
+        assert word in flat(tasks.output), f"{word!r} was cut from the task error"
+
+
+def _every_command() -> list[list[str]]:
+    """Every leaf command in the tree, as an argv path."""
+    import typer.main
+
+    from zcli_vsphere.cli import app as cli_app
+
+    def walk(cmd, path=()):
+        subs = getattr(cmd, "commands", None)
+        if subs:
+            for name, sub in subs.items():
+                yield from walk(sub, (*path, name))
+            return
+        yield list(path)
+
+    return list(walk(typer.main.get_command(cli_app)))
+
+
+# Commands that read and must therefore answer for several environments at once. Anything
+# not here either acts on objects — where `-e a,b` has to be refused, since "power this
+# off in both" is not a thing to guess at — or does not touch a vCenter at all.
+MULTI_ENV = {
+    ("vm", "list"), ("vm", "templates"), ("host", "list"), ("cluster", "list"),
+    ("ds", "list"), ("net", "list"), ("vapp", "list"), ("pool", "list"),
+    ("find",), ("updates",),
+}
+
+
+def test_every_reading_command_answers_for_every_environment_named():
+    """Asked for after `updates --all-envs` answered for one environment and
+    `-e cloud,vcf910400 updates` was refused outright: every command should work with both
+    spellings, and there was nothing testing that any of them did.
+
+    Enumerated from the command tree rather than from a list somebody keeps by hand, and
+    each one is *run* against two stub environments — the flag existing proves nothing,
+    since `updates` had `--all-envs` on it and searched one vCenter all the same. A
+    command added tomorrow fails here until it is classified.
+    """
+    import pytest
+
+    from zcli_vsphere import inventory, lifecycle
+
+    known = {tuple(path) for path in _every_command()}
+    for path in MULTI_ENV:
+        assert path in known, f"{' '.join(path)} is not a command any more"
+
+    for path in sorted(MULTI_ENV):
+        command = _resolved(list(path))
+        opts = {opt for param in command.params for opt in getattr(param, "opts", [])}
+        assert "--all-envs" in opts, f"{' '.join(path)} does not offer --all-envs"
+
+        monkeypatch = pytest.MonkeyPatch()
+        try:
+            row = {"name": "thing", "moref": "vm-1", "tag": "vm", "path": "/dc/vm/thing",
+                   "runtime.powerState": "poweredOn"}
+            monkeypatch.setattr(
+                inventory, "search",
+                lambda session, pattern, tags=None, _row=row: {
+                    "vm": [{**_row, "path": f"/{session.env.name}/vm/thing"}]})
+            # `updates` reads the release feeds rather than the inventory: without these
+            # it prints "no release data cached" and this proves nothing.
+            monkeypatch.setattr(lifecycle, "load", lambda product: type(
+                "F", (), {"age": 0, "age_text": lambda self: "just now",
+                          "fresh": lambda self: True, "__bool__": lambda self: True})())
+            monkeypatch.setattr(lifecycle, "about_of",
+                                lambda session: type("A", (), {"version": "8.0.3",
+                                                               "build": "1"})())
+            monkeypatch.setattr(lifecycle, "for_session", lambda feed, session: None)
+            monkeypatch.setattr(lifecycle, "for_host", lambda feed, host: None)
+
+            for argv in ([*path, "-e", "a,b"], ["--all-envs", *path]):
+                result = _multi(monkeypatch, argv, envs=["a", "b"],
+                                rows_by_env={"a": [{**row, "name": "in-a"}],
+                                             "b": [{**row, "name": "in-b"}]})
+                assert result.exit_code == 0, f"{argv}: {result.output}"
+                # Every row says which environment it came from, in a column of its own.
+                # Matching the *name* anywhere on the line would pass on `a.invalid`,
+                # which is the vCenter's hostname and not an answer to "which of these
+                # four am I looking at".
+                labelled = {line.strip().split()[0] for line in result.output.splitlines()
+                            if line.strip()}
+                for env in ("a", "b"):
+                    assert env in labelled, (
+                        f"`{' '.join(argv)}` has no row labelled {env}:\n{result.output}")
+        finally:
+            monkeypatch.undo()
+
+
+def _resolved(path: list[str]):
+    import typer.main
+
+    from zcli_vsphere.cli import app as cli_app
+
+    command = typer.main.get_command(cli_app)
+    for name in path:
+        command = command.commands[name]
+    return command
