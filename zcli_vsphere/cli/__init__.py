@@ -249,6 +249,73 @@ doctor_cmds.register(app)
 app.command("tui")(tui_cmds.tui_cmd)
 
 
+# Global options that may be written after the subcommand as well as before it. Value is
+# whether the flag takes one. `--dry-run` is deliberately absent: it reads as global but is
+# a per-command flag on sync and deploy, and hoisting it would move it away from the
+# command that declares it.
+GLOBAL_FLAGS = {
+    "-e": True, "--env": True, "--json": False, "-v": False, "--verbose": False,
+    "-q": False, "--quiet": False, "-y": False, "--yes": False,
+    "--non-interactive": False, "-l": False, "--long": False, "-i": False,
+    "--moref": False, "--insecure": False, "--log-file": True, "--svg": True,
+    "--all-envs": False, "--no-color": False, "--version": False,
+}
+
+
+def _own_options(argv: list[str]) -> set[str]:
+    """The option names the command in `argv` declares for itself.
+
+    Some commands deliberately declare an option that is also global, and mean something
+    else by it: `env add --insecure` records that *this environment* has a self-signed
+    certificate, where the global means "skip verification for this run". Hoisting that
+    one would quietly store the wrong environment and turn verification off besides.
+    """
+    import typer.main
+
+    command = typer.main.get_command(app)
+    for token in argv:
+        if token.startswith("-"):
+            continue
+        subs = getattr(command, "commands", None)
+        if not subs or token not in subs:
+            break
+        command = subs[token]
+    return {opt for param in getattr(command, "params", []) for opt in
+            getattr(param, "opts", [])}
+
+
+def hoist_globals(argv: list[str]) -> list[str]:
+    """Move the global options in front of the subcommand, wherever they were typed.
+
+    Reported against `vm list --json`: Click binds an option to the command it precedes,
+    so a global written after the subcommand is "No such option" — which is true and
+    useless, since there is exactly one `--json` in this tool and it is unambiguous
+    wherever it appears. `--all-envs` had already been fixed by declaring it twice, once
+    per list command; this does it once for all of them.
+
+    A flag the target command declares itself is left where it was: it is that command's
+    option, not this one's, whatever it is called. Everything after a literal `--` is left
+    alone too — past that point a token is an argument even when it looks like a flag.
+    """
+    local = _own_options(argv)
+    head, rest = [], []
+    tokens = list(argv)
+    while tokens:
+        token = tokens.pop(0)
+        if token == "--":
+            rest += [token, *tokens]
+            break
+        name = token.split("=", 1)[0]
+        if name in GLOBAL_FLAGS and name not in local:
+            head.append(token)
+            # `-e cloud` is two tokens; `-e=cloud` and `--env=cloud` are one.
+            if GLOBAL_FLAGS[name] and "=" not in token and tokens:
+                head.append(tokens.pop(0))
+            continue
+        rest.append(token)
+    return head + rest
+
+
 def main() -> None:
     """Console-script entry point.
 
@@ -256,10 +323,30 @@ def main() -> None:
     written after `app()` would ever run — and because the runs worth exporting are as
     often the ones that failed as the ones that worked.
     """
+    sys.argv[1:] = hoist_globals(sys.argv[1:])
     try:
         _run()
     finally:
         _write_svg()
+
+
+def _unwrapped(exc: BaseException) -> BaseException:
+    """The exception Typer was trying to annotate when it failed to.
+
+    Typer tags every escaping exception with `__typer_developer_exception__`. A pyVmomi
+    fault is a `DataObject`, which refuses attributes it does not declare — so the tagging
+    raises `AttributeError` and *that* is what arrives here, with the fault it was tagging
+    hidden one level down in `__context__`.
+
+    Reported as `unhandled AttributeError: __typer_developer_exception__` where the real
+    answer was `A specified parameter was not correct: maxCount`. The handler below was
+    written for exactly this case and was being handed the wrong exception.
+    """
+    while (isinstance(exc, AttributeError)
+           and str(exc) == "__typer_developer_exception__"
+           and exc.__context__ is not None):
+        exc = exc.__context__
+    return exc
 
 
 def _run() -> None:
@@ -286,6 +373,8 @@ def _run() -> None:
         # to tag them with an attribute and gets AttributeError, hiding the real cause.
         # Convert here so the operator sees the fault instead of a pyvmomi traceback.
         from ..errors import TaskFailed
+
+        exc = _unwrapped(exc)
 
         log.mod("cli").exception(f"exit 5 · unhandled {type(exc).__name__}: {exc}")
         if "-v" in sys.argv or "-vv" in sys.argv:

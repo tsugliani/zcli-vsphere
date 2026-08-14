@@ -1556,3 +1556,254 @@ def test_every_command_that_takes_sections_takes_them_the_same_way(monkeypatch):
         for name in pair:
             assert name.replace("-", " ").upper() in together.output, (
                 f"{path}: asked for {name} in a list and it is not in the output")
+
+
+def test_more_events_than_one_read_allows_are_paged():
+    """Reported: `events <host> -n 4000` died with `InvalidArgument: maxCount`.
+
+    vCenter's `ReadNextEvents` takes at most a thousand and does not clamp a larger
+    request — it refuses it. The collector keeps its position between reads, so a bigger
+    number is a paged read rather than an unsupported one, and that host had 26,552 events
+    to give.
+    """
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import ops
+
+    asked: list[int] = []
+    supply = [N(createdTime=None, userName="root", fullFormattedMessage=f"event {n}")
+              for n in range(2500)]
+
+    class _Collector:
+        def __init__(self):
+            self.at = 0
+
+        def RewindCollector(self):
+            self.at = 0
+
+        def ReadNextEvents(self, maxCount):
+            asked.append(maxCount)
+            assert maxCount <= 1000, f"vCenter refuses maxCount={maxCount}"
+            page = supply[self.at:self.at + maxCount]
+            self.at += len(page)
+            return page
+
+        def DestroyCollector(self):
+            pass
+
+    session = N(content=N(eventManager=N(
+        CreateCollectorForEvents=lambda spec: _Collector())))
+
+    got = ops.recent_events(session, entity=None, limit=2200)
+    assert len(got) == 2200, f"asked for 2200 and got {len(got)}"
+    assert asked == [1000, 1000, 200], asked
+    # Oldest first, as the single-read version returned them: paging must not reverse
+    # only the last page.
+    assert got[0]["message"] == "event 2199" and got[-1]["message"] == "event 0"
+
+
+def test_an_object_with_less_history_than_asked_for_stops_reading():
+    """The other half: an empty page means the object has no more history, and asking
+    again returns the same empty answer forever. Without this the loop never ends — which
+    is a worse bug than the one being fixed."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import ops
+
+    reads = []
+
+    class _Collector:
+        def RewindCollector(self):
+            pass
+
+        def ReadNextEvents(self, maxCount):
+            reads.append(maxCount)
+            return [N(createdTime=None, userName="u", fullFormattedMessage="one")] if len(
+                reads) == 1 else []
+
+        def DestroyCollector(self):
+            pass
+
+    session = N(content=N(eventManager=N(
+        CreateCollectorForEvents=lambda spec: _Collector())))
+
+    assert len(ops.recent_events(session, entity=None, limit=4000)) == 1
+    assert len(reads) == 2, f"it kept asking: {len(reads)} reads"
+
+
+def test_a_fault_typer_could_not_tag_is_still_reported_as_itself():
+    """Reported: `unhandled AttributeError: __typer_developer_exception__`, where the real
+    answer was `A specified parameter was not correct: maxCount`.
+
+    Typer tags every escaping exception with that attribute. A pyVmomi fault is a
+    `DataObject`, which refuses attributes it does not declare — so the tagging raises, and
+    the handler written for exactly this case was handed the AttributeError instead of the
+    fault it replaced.
+    """
+    from zcli_vsphere.cli import _unwrapped
+
+    class _Fault(Exception):
+        """Stands in for a pyVmomi fault: it refuses unknown attributes, as they do."""
+
+        msg = "A specified parameter was not correct: maxCount"
+
+        def __setattr__(self, name, value):
+            raise AttributeError(name)
+
+    real = _Fault(_Fault.msg)
+    try:
+        try:
+            raise real
+        except Exception:
+            # What Typer does, and what it raises when the fault will not take the tag.
+            raise AttributeError("__typer_developer_exception__") from None
+    except AttributeError as tagged:
+        # `from None` clears __cause__, not __context__ — which is why the fault is
+        # findable at all.
+        assert _unwrapped(tagged) is real
+
+    # An AttributeError that is genuinely the failure is not unwrapped into whatever
+    # happened to be in flight when it was raised.
+    ordinary = AttributeError("no attribute 'nope'")
+    assert _unwrapped(ordinary) is ordinary
+
+
+def test_a_global_option_works_on_either_side_of_the_command(monkeypatch):
+    """Reported: `zcli-vsphere -e cloud vm list --json | jq …`, copied from the website,
+    failed with `No such option: --json`.
+
+    Click binds an option to the command it precedes, so a global written after the
+    subcommand is genuinely not that command's option — which is true and useless, since
+    there is one `--json` in this tool and it means the same thing wherever it is typed.
+    `--all-envs` had already been fixed by declaring it twice, once per list command; this
+    does it once, for all of them.
+    """
+    from zcli_vsphere.cli import GLOBAL_FLAGS, hoist_globals
+
+    assert hoist_globals(["vm", "list", "--json"]) == ["--json", "vm", "list"]
+    # A value follows its flag rather than being left behind as a stray argument.
+    assert hoist_globals(["vm", "list", "-e", "cloud"]) == ["-e", "cloud", "vm", "list"]
+    assert hoist_globals(["vm", "list", "--env=cloud"]) == ["--env=cloud", "vm", "list"]
+    # Already in front: unchanged, and not reordered among themselves.
+    assert hoist_globals(["-e", "cloud", "--json", "vm", "list"]) == [
+        "-e", "cloud", "--json", "vm", "list"]
+    # Past `--` a token is an argument even when it looks like a flag.
+    assert hoist_globals(["vm", "keys", "--", "--json"]) == ["vm", "keys", "--", "--json"]
+    # `--dry-run` reads like a global and is not one: it belongs to sync and deploy, and
+    # hoisting it would move it away from the command that declares it.
+    assert "--dry-run" not in GLOBAL_FLAGS
+
+    # And end to end, which is what was reported: the flag after the subcommand produces
+    # JSON rather than a usage error.
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
+           "obj": None, "runtime.powerState": "poweredOff"}
+    result, _ = run(monkeypatch, ["vm", "list", "--json"], rows=[row])
+    assert result.exit_code == 0, result.output
+    assert '"moref": "vm-1"' in result.output
+
+
+def test_a_command_keeps_an_option_it_declares_itself(monkeypatch):
+    """The risk the hoisting creates, tested rather than assumed.
+
+    Several commands declare an option that is also global, and one of them means
+    something else by it: `env add --insecure` records that *this environment* has a
+    self-signed certificate, where the global means "skip verification for this run".
+    Hoisting that would store the wrong environment and turn verification off besides —
+    so a flag the target command declares stays where it was typed.
+    """
+    import typer.main
+
+    from zcli_vsphere.cli import GLOBAL_FLAGS
+    from zcli_vsphere.cli import app as cli_app
+
+    def walk(cmd, path=()):
+        subs = getattr(cmd, "commands", None)
+        if subs:
+            for name, sub in subs.items():
+                yield from walk(sub, (*path, name))
+            return
+        yield path, {opt for param in cmd.params for opt in getattr(param, "opts", [])}
+
+    from zcli_vsphere.cli import hoist_globals
+
+    shadowed = [(path, name) for path, opts in walk(typer.main.get_command(cli_app))
+                for name in sorted(opts & set(GLOBAL_FLAGS))]
+    assert shadowed, "no command shadows a global any more — this test is now vacuous"
+
+    for path, name in shadowed:
+        argv = [*path, name]
+        assert hoist_globals(argv) == argv, (
+            f"`{' '.join(path)}` declares {name} and the hoisting moved it anyway")
+
+    # The security-relevant one, spelled out: `env add --insecure` is a property of the
+    # environment being saved, not a request to skip verification once.
+    assert hoist_globals(["env", "add", "lab", "--insecure"]) == [
+        "env", "add", "lab", "--insecure"]
+    # While a genuine global on the same command still moves.
+    assert hoist_globals(["env", "add", "lab", "--json"]) == [
+        "--json", "env", "add", "lab"]
+
+
+def test_search_answers_across_several_environments():
+    """Reported: `-e cloud,vcf910400,timetest find vcsa` was refused, and `--all-envs find
+    vcsa` searched one environment and found two things.
+
+    Two separate faults. `find` never took a comma list at all — the multi-environment
+    path was built for the list views and search was left behind, though it is the command
+    most worth pointing at four vCenters. And `find` declares its own `--all-envs`, so the
+    flag written in the *global* position set the global and left the command's own copy
+    false: it searched the current environment and said nothing about it.
+
+    Every environment named gets its own row now, labelled — three VMs called `vcsa` on
+    three unlabelled lines is a riddle, not a search result.
+    """
+    import pytest
+
+    from zcli_vsphere import inventory
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        monkeypatch.setattr(inventory, "search", lambda session, pattern, tags=None: {
+            "vm": [{"name": "vcsa", "moref": "vm-1", "tag": "vm",
+                    "path": f"/{session.env.name}/vm/vcsa"}]})
+        for argv in (["-e", "a,b", "find", "vcsa"],
+                     ["--all-envs", "find", "vcsa"],
+                     ["find", "vcsa", "--all-envs"]):
+            result = _multi(monkeypatch, argv, envs=["a", "b"],
+                            rows_by_env={"a": [], "b": []})
+            assert result.exit_code == 0, f"{argv}: {result.output}"
+            assert "/a/vm/vcsa" in result.output and "/b/vm/vcsa" in result.output, (
+                f"{argv} searched only one environment:\n{result.output}")
+            # Labelled, or the two hits are indistinguishable.
+            assert "a  " in result.output and "b  " in result.output, result.output
+    finally:
+        monkeypatch.undo()
+
+
+def test_a_search_falls_back_to_the_index_of_an_environment_that_will_not_answer():
+    """The reason the indexes exist. A vCenter that is down used to remove itself from the
+    answer silently; the photograph on disk is worth more than the silence, as long as
+    nobody reads it as live — so the row says which index it came from and how old it is.
+    """
+    import pytest
+
+    from zcli_vsphere import index as index_mod
+    from zcli_vsphere import inventory
+
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        monkeypatch.setattr(inventory, "search", lambda session, pattern, tags=None: {
+            "vm": [{"name": "vcsa", "moref": "vm-1", "tag": "vm", "path": "/a/vm/vcsa"}]})
+        monkeypatch.setattr(index_mod, "everywhere", lambda needle, only=None, **kw: (
+            [{"name": "vcsa", "moref": "vm-9", "tag": "vm", "path": "/b/vm/vcsa",
+              "_age": "2 days old"}] if only == ["b"] else [], []))
+
+        result = _multi(monkeypatch, ["-e", "a,b", "find", "vcsa"], envs=["a", "b"],
+                        rows_by_env={"a": [], "b": []}, broken=["b"])
+
+        assert result.exit_code == 0, result.output
+        assert "/a/vm/vcsa" in result.output, "the environment that answered is missing"
+        assert "/b/vm/vcsa" in result.output, "the index of the one that did not was not read"
+        assert "2 days old" in result.output, "a cached answer must not read as a live one"
+    finally:
+        monkeypatch.undo()

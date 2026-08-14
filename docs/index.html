@@ -9008,13 +9008,12 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              Every payload carries both identifiers, because a name is not unique in vSphere
              and a script should store the moref. The TUI emits the same shape rather than
              one that resembles it: <kbd>Ctrl+Y</kbd> then <kbd>J</kbd> puts the object on
-             the clipboard exactly as this prints it.</p><pre class="term">$ zcli-vsphere -e cloud vm list --json | jq -r '.[] | select(.power=="poweredOff") | .moref'
-vm-4471
-vm-9902
+             the clipboard exactly as this prints it.</p><pre class="term">$ zcli-vsphere -e cloud vm list --json | jq -r '.[] | select(.pwr=="poweredOff") | .moref'
+vm-1039
 
 $ zcli-vsphere -e cloud find --type ds --fields name,capacity,free --json | jq .
 [
-  { "name": "NFS-01", "capacity": "1006.9 GB", "free": "824.0 GB" }
+  { "name": "NFS-01", "capacity": "1006.9 GB", "free": "771.8 GB" }
 ]</pre></div></div><div class="sub" id="auto-logs"><div class="col"><h3>The log, for when it went wrong on somebody else's machine</h3><p>Always on, always at <code>DEBUG</code>, whatever the console flags say —
              <code>-v</code> and <code>-q</code> change what <em>you</em> see, not what is
              recorded. Someone who has already hit a problem does not have to reproduce it
@@ -9289,22 +9288,36 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
         terminal, so every <code>info</code> takes <code>--section</code>: repeatable, in
         page order whatever order you type, comma- or space-separated inside one flag or
         spread across several, and <code>--section ?</code> lists what this object has. <code>--json</code> carries the same sections as data — the point is
-        that it be queryable, not only printable.</p><pre class="term">$ zcli-vsphere host info esxi11 <span class="y">--section ?</span>
+        that it be queryable, not only printable.</p><pre class="term">$ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io <span class="y">--section ?</span>
   <span class="r">✗ usage</span>  sections on this object: state, hardware, load, evacuation,
            network-topology, physical-nics, vmkernel-ports,
            storage-adapters, storage-devices, ids
 
-$ zcli-vsphere host info esxi11 <span class="y">-s "hardware, physical-nics, storage-devices"</span>
+$ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io <span class="y">-s "vmkernel-ports, storage-devices"</span>
+
+  <span class="g">VMKERNEL PORTS</span>
+    <span class="m">vmk0    </span>      10.60.60.11  VM Network  <span class="m">mtu 1500</span>   management   vmotion   vsan
+    <span class="m">vmk10   </span>      172.16.20.2  <span class="m">—           mtu 1700</span>
+    <span class="m">vmk50   </span>      169.254.1.1  <span class="m">—           mtu 1700</span>
+
   <span class="g">STORAGE DEVICES</span>
-    <span class="m"> 894 GB  SSD  ATA Micron_5300  fw U001  vmhba1  local </span> vmfs6  esx-osdata <span class="m"> (5 partitions)</span>
-    <span class="m">1788 GB  SSD  NVMe Micron_7450 fw E2MU110 vmhba2 local </span> vsan <span class="m">             (2 partitions)</span>
+     8 GB  SSD  <span class="m">VMware Virtual disk        fw 2.0   vmhba0   local</span>    none
+    <span class="m">naa.6000c290dcd6e1d37d4069d247427c90</span>
+    16 GB  HDD  <span class="m">VMware Virtual disk        fw 2.0   vmhba0   local</span>    esx-osdata    <span class="m">(5 partitions)</span>
+    <span class="m">naa.6000c2966aa5c0a37554ae6dbf258e7e</span>
 
-$ zcli-vsphere host info esxi11 <span class="y">-s storage</span>
-  <span class="r">✗ usage</span>  'storage' matches storage-adapters and storage-devices — say which
+$ zcli-vsphere -e vcf910400 ds info mgmt-domain-cl01-ds-vsan01 <span class="y">-s vsan</span>
 
-$ zcli-vsphere <span class="y">--json</span> host info esxi11 -s state | jq .sections.state
+  <span class="g">VSAN</span>
+    <span class="m">architecture</span>  ESA (express storage)
+    <span class="m">nodes       </span>  3   <span class="g">all healthy</span>
+    <span class="m">partition   </span>  <span class="g">✓</span> every node sees all 3
+    <span class="m">resyncing   </span>  <span class="g">✓</span> nothing — safe to take a host out
+    <span class="m">raw capacity</span>  ███░░░░░░░ 873.6 GB of 2.5 TB  35%
+
+$ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s state | jq .sections.state
   <span class="m">{</span> "connection": "connected", "maintenance": "no",
-    "version": "ESXi 8.0.3 build 24859861" <span class="m">}</span></pre></div></section>
+    "version": "ESXi 8.0.3 build 24414501" <span class="m">}</span></pre></div></section>
 <section id="keymap"><div class="col"><div class="eyebrow">Keymap</div><h2>What the TUI answers to</h2><p>Every footer names the keys that screen actually binds — checked by a test, after
         three separate occasions where a footer advertised something nothing had
         implemented.</p><div class="keys">
@@ -9385,7 +9398,7 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11 -s state | jq .sec
         an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.</p><div class="cmds"><table><tbody>
-        <tr><td>unit</td><td>742 tests, including 49 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
+        <tr><td>unit</td><td>752 tests, including 49 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
         <tr><td>live read-only</td><td>Inventory, batching bounds, descriptor parsing against real hardware.</td></tr>
         <tr><td>live mutating</td><td>Behind a second flag. Creates and destroys only its own prefixed objects.</td></tr>
         </tbody></table></div></div></section></main>
@@ -9395,7 +9408,7 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11 -s state | jq .sec
   Every screenshot on this page is an SVG export of the real TUI, rendered against a
   fixture inventory shaped after a service-provider vCenter — nested folders, a datastore
   cluster, distributed switches, vApps holding their VMs. Every terminal example is copied
-  from a real run against a lab vCenter. 742 unit tests including 49 screen
+  from a real run against a lab vCenter. 752 unit tests including 49 screen
   snapshots, plus a live tier run against real hardware.
 </footer>
 </div>

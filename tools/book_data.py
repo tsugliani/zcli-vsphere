@@ -3653,6 +3653,49 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=248, area="CLI", title="Four reports from one page of examples, and none of the examples ran",
+   symptom="<em>`events -n 4000` crashed. `vm list --json` — copied from the website — "
+           "said \"No such option: --json\". `-e a,b,c find vcsa` was refused. "
+           "`--all-envs find vcsa` searched one vCenter. Things on the website should "
+           "reflect current commands and should all be working.</em>",
+   cause="Four faults with one thing in common: nothing ever ran the documented lines. "
+         "<code>ReadNextEvents</code> takes at most a thousand and <em>refuses</em> a "
+         "larger request rather than clamping it. Click binds an option to the command it "
+         "precedes, so a global written after the subcommand is genuinely not that "
+         "command's. <code>find</code> never took a comma list — the multi-environment "
+         "path was built for the list views and search, the command most worth pointing "
+         "at four vCenters, was left behind. And <code>find</code> declares its own "
+         "<code>--all-envs</code>, so the flag in the global position set the global and "
+         "left the command's copy false.",
+   fix="A paged read; global options hoisted to the front wherever they are typed; "
+       "<code>find</code> on the same multi-environment path as the listings, with an "
+       "environment column; and both spellings of <code>--all-envs</code> meaning one "
+       "thing. Two tests now walk every documented command line in the README and both "
+       "generated pages against the real command tree, and every documented "
+       "<code>jq</code> filter against the real payload.",
+   why="The hoisting has a trap in it worth naming: several commands declare an option "
+       "that is also global, and one of them means something else by it — "
+       "<code>env add --insecure</code> records that <em>that environment</em> has a "
+       "self-signed certificate, where the global means \"skip verification this run\". "
+       "Hoisting it would have stored the wrong environment and turned verification off "
+       "besides. So a flag the target command declares stays exactly where it was typed, "
+       "and a test drives every such pair.<br><br>"
+       "The documentation tests found what the report implied: the jq filter named "
+       "<code>.power</code> and the field is <code>pwr</code>, the README described "
+       "<code>vapp vm list</code> and <code>vapp order set</code> where the commands are "
+       "<code>vapp order</code> and <code>vapp order-set</code>. A filter that matches "
+       "nothing and a command that runs look identical in a pipeline — exit 0, no "
+       "output.<br><br>"
+       "The paged read also caught a fixture lying: the demo's event collector returned "
+       "the first page every time it was asked, which is indistinguishable from a real "
+       "one until something reads twice. The snapshot suite noticed the events pane "
+       "listing everything twice.<br><br>"
+       "Search across environments answers live now, and an environment that will not "
+       "answer falls back to its cached index rather than dropping out of the result "
+       "silently — with the age on the row, because a photograph is worth having and "
+       "worth knowing about.",
+   tag="reported"),
+
  dict(n=247, area="Parity", title="The page knew nine things about a host and the command line knew four",
    symptom="<em>host info on the CLI doesn\'t show much compared to the TUI. They should "
            "show the same — the TUI is the source of truth for how much information "
@@ -4764,7 +4807,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 742, "no network, no config, no vCenter", "the default run"),
+ ("unit", 752, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 12, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

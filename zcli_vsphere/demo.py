@@ -678,12 +678,23 @@ class _Collector:
 
     def __init__(self, events):
         self._events = events
+        self._at = 0
 
     def RewindCollector(self) -> None:  # noqa: N802 - pyVmomi's own spelling
-        pass
+        self._at = 0
 
     def ReadNextEvents(self, limit: int):  # noqa: N802
-        return list(self._events[:limit])
+        """Advance, as a real collector does.
+
+        This used to return the first `limit` events every time it was asked, which is
+        only indistinguishable from the real thing while nobody reads twice. vCenter caps
+        one read at a thousand, so a bigger request is a paged read — and against this
+        fixture the second page repeated the first, which is how the events pane came to
+        show every event twice.
+        """
+        page = list(self._events[self._at:self._at + limit])
+        self._at += len(page)
+        return page
 
     def DestroyCollector(self) -> None:  # noqa: N802
         pass

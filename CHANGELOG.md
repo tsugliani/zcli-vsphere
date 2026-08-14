@@ -21,6 +21,27 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   flag, with `--section ?` listing what an object has and an ambiguous prefix refused rather
   than guessed. `--json` carries the same sections as data.
 
+### Fixed
+
+- **`events -n 4000` no longer fails.** vCenter refuses a `ReadNextEvents` larger than a
+  thousand rather than clamping it, so more than that is a paged read. A pyVmomi fault that
+  Typer cannot annotate is reported as itself now, instead of as
+  `unhandled AttributeError: __typer_developer_exception__`.
+
+- **Global options work on either side of the command** — `vm list --json` as well as
+  `--json vm list`. A flag the command declares itself stays where it was typed:
+  `env add --insecure` is a property of the environment being saved, not a request to skip
+  verification once.
+
+- **`find` searches several environments.** `-e a,b,c find vcsa` was refused outright and
+  `--all-envs find vcsa` searched one; both work, results carry an environment column, and
+  an environment that will not answer falls back to its cached index with the age shown.
+
+- **Documented commands are tested.** Every `zcli-vsphere …` line in the README and both
+  generated pages is checked against the real command tree, and every documented `jq`
+  filter against the real payload — which found `.power` (the field is `pwr`) and two vApp
+  commands that had been renamed.
+
 ### Changed
 
 - **The events pane takes the screen and gives the width to the messages.** 95% wide, 90%

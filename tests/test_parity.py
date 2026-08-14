@@ -416,3 +416,199 @@ def test_the_cli_shows_every_section_the_tui_does():
             missing[tag] = gap
     assert not missing, (
         "these sections are on the detail page and not in `info`: " + repr(missing))
+
+
+def _documented_commands() -> list[tuple[str, str]]:
+    """(source, command line) for every `zcli-vsphere …` example in the docs.
+
+    The README and both generated pages, because all three are read as instructions and
+    all three were written by hand. Scanned token by token rather than to the end of the
+    line: these files also *mention* the tool in prose, and "zcli-vsphere reads these
+    files" is a sentence, not a command.
+    """
+    import html as html_mod
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    token = re.compile(r"^(?:[A-Za-z0-9$_.,@:/*+-]|\[|\])+$")
+    found: list[tuple[str, str]] = []
+    for name in ("README.md", "tools/spec.py", "tools/spec_content.py"):
+        text = html_mod.unescape((root / name).read_text())
+        for line in text.splitlines():
+            if "zcli-vsphere " not in line:
+                continue
+            words = line[line.index("zcli-vsphere "):].split()
+            command = ["zcli-vsphere"]
+            for word in words[1:]:
+                # A pipe, a redirect or a comment ends this command; what follows is
+                # somebody else's — jq, sed, xargs — and is checked separately.
+                if word in ("|", ">", ">>", "#", "&&", ";", "\\") or word.startswith("#"):
+                    break
+                if not token.match(word):
+                    break
+                command.append(word)
+            if len(command) > 1:
+                found.append((name, " ".join(command)))
+    return found
+
+
+def test_every_documented_command_line_is_one_the_cli_accepts():
+    """Reported: `zcli-vsphere -e cloud vm list --json | jq …` — copied from the website —
+    failed with `No such option: --json`.
+
+    Two faults in one line, and both are the kind a page of hand-written examples grows:
+    the flag was written after the subcommand, where Click could not bind it, and the jq
+    filter named a field the JSON does not have. Nothing checked either, because an
+    example is prose until something runs it.
+
+    This walks the real command tree for every documented line: the subcommand must
+    exist and every option on it must be one that command or the global callback takes.
+    """
+    import shlex
+
+    import typer.main
+
+    from zcli_vsphere.cli import GLOBAL_FLAGS, hoist_globals
+    from zcli_vsphere.cli import app as cli_app
+
+    root = typer.main.get_command(cli_app)
+    broken: list[str] = []
+
+    for source, line in _documented_commands():
+        try:
+            argv = hoist_globals(shlex.split(line)[1:])
+        except ValueError:
+            continue  # an example with unbalanced quotes is prose, not a command
+
+        # Skip each global flag and, where it takes one, its value: `-e cloud` puts a
+        # word in front of the subcommand that is not a subcommand.
+        rest, skip = [], False
+        for token in argv:
+            if skip:
+                skip = False
+                continue
+            name = token.split("=", 1)[0]
+            if name in GLOBAL_FLAGS:
+                skip = GLOBAL_FLAGS[name] and "=" not in token
+                continue
+            rest.append(token)
+
+        command, path, unknown_command = root, [], False
+        for token in rest:
+            if token.startswith("-"):
+                continue
+            subs = getattr(command, "commands", None)
+            if not subs:
+                break  # the rest are arguments to a leaf command
+            if token not in subs:
+                # At the top level an unknown word means this was prose that happened to
+                # name the tool — "zcli-vsphere reads these files" — and the scanner
+                # cannot tell that apart from a typo. Below the top level it is a real
+                # command line with a real mistake in it.
+                if path:
+                    broken.append(f"{source}: `{line}` — no `{token}` under "
+                                  f"`{' '.join(path)}`")
+                unknown_command = True
+                break
+            command = subs[token]
+            path.append(token)
+        if unknown_command:
+            continue
+
+        known = {opt for param in command.params for opt in getattr(param, "opts", [])}
+        known |= set(GLOBAL_FLAGS) | {"--help", "-h"}
+        for token in argv:
+            name = token.split("=", 1)[0]
+            # A negative sort key — `--sort -summary.hardware.memorySize` — is a value
+            # that starts with a dash, not a flag.
+            if not name.startswith("-") or name in known or name in ("--", "-"):
+                continue
+            if len(name) > 2 and not name.startswith("--"):
+                continue
+            broken.append(f"{source}: `{line}` — `{name}` is not an option of "
+                          f"`{' '.join(path) or 'zcli-vsphere'}`")
+
+    assert not broken, "documented commands the CLI would refuse:\n  " + "\n  ".join(broken)
+
+
+def test_every_documented_json_field_exists():
+    """The other half of the same report: the jq filter named `.power`, and the field is
+    `pwr`. A command that runs and a filter that matches nothing look identical in a
+    pipeline — the exit status is 0 and the output is empty.
+
+    The keys come from the same descriptor the payload is built from, so this cannot drift
+    from what `--json` actually emits.
+    """
+    import re
+
+    from zcli_vsphere import hostinfo, hostview
+    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.cli.inv_cmds import _section_names
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.objects import TYPES
+
+    session = DemoSession()
+    builders = {"vm": inv_cmds._vm_blocks, "h": inv_cmds._host_blocks,
+                "cl": inv_cmds._cluster_blocks, "ds": inv_cmds._ds_blocks,
+                "pg": inv_cmds._net_blocks, "va": inv_cmds._vapp_blocks,
+                "rp": inv_cmds._pool_blocks}
+
+    def keys_for(tag: str) -> set[str]:
+        spec = TYPES[tag]
+        out = {"name", "type", "moref", "path", "tags", "env", "sections",
+               "uuid", "instanceUuid", "annotation"}
+        out |= {column.header.lower().replace(" ", "_") for column in spec.columns}
+        return out
+
+    def sections_for(tag: str) -> set[str]:
+        """Every section name `--json` can carry for this type.
+
+        From the builders themselves, plus the host's configuration sections — those need
+        a live host to have any *rows*, but their names are fixed, so an empty detail
+        object is enough to know what they are called.
+        """
+        rows = rows_for(session, tag)
+        names = set(_section_names(builders[tag](rows[0], session))) if rows else set()
+        if tag == "h":
+            names |= set(_section_names(hostview.config_blocks(hostinfo.HostDetail())))
+        return names
+
+    # The types a documented `--json` pipeline reads, by the command that produces them.
+    by_command = {"vm": "vm", "host": "h", "cluster": "cl", "ds": "ds", "net": "pg",
+                  "vapp": "va", "pool": "rp", "template": "tpl"}
+
+    # The whole documented line this time, pipe and all — `_documented_commands` stops at
+    # the pipe, which is where the filter starts, and a first version of this test passed
+    # because it was reading nothing at all.
+    import html as html_mod
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    lines = [(name, text)
+             for name in ("README.md", "tools/spec.py", "tools/spec_content.py")
+             for text in html_mod.unescape((root / name).read_text()).splitlines()]
+
+    broken = []
+    checked = 0
+    for source, line in lines:
+        if "zcli-vsphere" not in line or "--json" not in line or "jq" not in line:
+            continue
+        group = line[line.index("zcli-vsphere"):].split()[1:]
+        tag = next((by_command[word] for word in group if word in by_command), None)
+        if tag is None:
+            continue
+        known = keys_for(tag) | {f"sections.{name}" for name in sections_for(tag)}
+        # `.foo`, `.foo.bar`, `select(.foo=="x")` — every field the filter names, dotted
+        # pairs included so a section name is checked and not only the word `sections`.
+        filters = line.split("jq", 1)[1]
+        fields = re.findall(r"\.([a-z_][a-z0-9_-]*(?:\.[a-z_][a-z0-9_-]*)?)", filters)
+        for field in fields:
+            checked += 1
+            if field not in known:
+                broken.append(f"{source}: `{line.strip()}` — `.{field}` is not in the "
+                              f"{tag} payload: {', '.join(sorted(known))}")
+
+    assert not broken, "documented jq filters that match nothing:\n  " + "\n  ".join(broken)
+    assert checked >= 3, f"only {checked} documented fields were checked — is the scan working?"

@@ -8324,3 +8324,21 @@ def test_the_global_keys_work_from_every_screen():
 
     wrong = asyncio.run(reachable())
     assert not wrong, f"the global keys did not work: {wrong}"
+
+
+def test_the_events_pane_shows_each_event_once():
+    """Guards the class of bug the paged read introduced.
+
+    Reading more events than one call allows means several calls, and a collector that
+    does not advance answers the second with the first page again. The real one advances;
+    the demo's did not, and the pane quietly listed everything twice — which a reader has
+    no way to distinguish from a vCenter that logged it twice.
+    """
+    from zcli_vsphere import ops
+    from zcli_vsphere.demo import EVENTS, DemoSession
+
+    got = ops.recent_events(DemoSession(), entity=None, limit=len(EVENTS) * 3)
+
+    assert len(got) == len(EVENTS), f"{len(got)} events from a fixture holding {len(EVENTS)}"
+    messages = [item["message"] for item in got]
+    assert len(set(messages)) == len(messages), "an event is listed more than once"

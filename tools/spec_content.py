@@ -842,13 +842,12 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              one that resembles it: <kbd>Ctrl+Y</kbd> then <kbd>J</kbd> puts the object on
              the clipboard exactly as this prints it.""",
              [],
-             """<pre class="term">$ zcli-vsphere -e cloud vm list --json | jq -r '.[] | select(.power=="poweredOff") | .moref'
-vm-4471
-vm-9902
+             """<pre class="term">$ zcli-vsphere -e cloud vm list --json | jq -r '.[] | select(.pwr=="poweredOff") | .moref'
+vm-1039
 
 $ zcli-vsphere -e cloud find --type ds --fields name,capacity,free --json | jq .
 [
-  { "name": "NFS-01", "capacity": "1006.9 GB", "free": "824.0 GB" }
+  { "name": "NFS-01", "capacity": "1006.9 GB", "free": "771.8 GB" }
 ]</pre>"""),
 
             ("auto-logs", "The log, for when it went wrong on somebody else's machine",

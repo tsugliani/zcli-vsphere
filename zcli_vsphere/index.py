@@ -153,18 +153,22 @@ def search(index: Index, needle: str, tags=None) -> list[dict]:
     return out
 
 
-def everywhere(needle: str, *, exclude: str = "", tags=None) -> tuple[list, list[str]]:
+def everywhere(needle: str, *, exclude: str = "", tags=None,
+               only: list[str] | None = None) -> tuple[list, list[str]]:
     """``(hits, environments with no index)`` across every registered environment.
 
     Hits carry the environment they came from and how old that index is, because an answer
     from a two-day-old index is worth having and worth knowing about.
+
+    `only` narrows it to named environments — what the CLI's search falls back to for the
+    ones that would not answer live, where the rest have already been searched properly.
     """
     from .config import load as load_config
 
     hits: list[dict] = []
     unindexed: list[str] = []
     for name in load_config().environments:
-        if name == exclude:
+        if name == exclude or (only is not None and name not in only):
             continue
         index = load(name)
         if not index.written:

@@ -711,6 +711,13 @@ def recent_tasks(session, entity=None, limit: int = 20) -> list[dict]:
         collector.DestroyCollector()
 
 
+# vCenter's ceiling for one ReadNextEvents call. Asking for more is not clamped by the
+# server — it is refused outright, with `InvalidArgument: maxCount`, which is how
+# `events -n 4000` died. The collector keeps its position between reads, so more than a
+# thousand is a paged read rather than an unsupported one.
+EVENT_PAGE = 1000
+
+
 def recent_events(session, entity=None, limit: int = 20) -> list[dict]:
     manager = session.content.eventManager
     spec = vim.event.EventFilterSpec()
@@ -724,7 +731,14 @@ def recent_events(session, entity=None, limit: int = 20) -> list[dict]:
     collector = manager.CreateCollectorForEvents(spec)
     try:
         collector.RewindCollector()
-        events = collector.ReadNextEvents(limit) or []
+        events = []
+        while len(events) < limit:
+            page = collector.ReadNextEvents(min(EVENT_PAGE, limit - len(events))) or []
+            if not page:
+                # The object has no more history. Asking again returns the same empty
+                # answer forever, so this is the end of the loop and not a retry.
+                break
+            events.extend(page)
         out = [
             {
                 "type": type(event).__name__,

@@ -229,10 +229,10 @@ order — with the start/stop order table front and centre:
 ```sh
 zcli-vsphere vapp list
 zcli-vsphere vapp info zpod-vapp-01          # resources, order table, IP policy, properties
-zcli-vsphere vapp vm list zpod-vapp-01       # members, grouped by start order
+zcli-vsphere vapp order zpod-vapp-01         # members, grouped by start order
 zcli-vsphere vapp on zpod-vapp-01            # ordered power-on, reported group by group
 zcli-vsphere vapp shutdown zpod-vapp-01      # reverse order, honours per-VM stop actions
-zcli-vsphere vapp order set zpod-vapp-01 --vm zpod-vcsa --group 2 --wait-for-tools
+zcli-vsphere vapp order-set zpod-vapp-01 --vm zpod-vcsa --group 2 --wait-for-tools
 ```
 
 Note that `vapp` (the container) and `vm props` (vApp *properties* on a VM) are different things wearing the same
@@ -268,7 +268,7 @@ This closes a useful loop: build a nested lab by hand once → `vapp export` →
 | `vm disk` | `list` · `grow` · `add` |
 | `vm` (other) | `hw set` · `iso mount|eject` · `props list|set` · `guest info` · `console` · `keys` · `screenshot` · `export` · `tag add|rm|list` · `tasks` · `events` |
 | `snap` | `create` · `tree` · `revert` · `rm` · `rm-all` |
-| `vapp` | `list` · `info` · `vm list` · `on` · `shutdown` · `off` · `suspend` · `restart` · `create` · `add` · `remove` · `order [set]` · `props list|set` · `ip` · `clone` · `export` · `move` · `rm` |
+| `vapp` | `list` · `info` · `on` · `shutdown` · `off` · `suspend` · `restart` · `create` · `add` · `remove` · `order` · `order-set` · `props list|set` · `ip` · `clone` · `export` · `rm` |
 | `host` | `list` · `info` · `vms` · `maint enter|exit` |
 | `cluster` | `list` · `info` · `pools` |
 | `net` | `list` · `info` · `vms` |

@@ -1148,7 +1148,9 @@ def find_cmd(
     sort: str = typer.Option(None, "--sort", help="Field to sort by. Prefix with - to reverse."),
     everywhere: bool = typer.Option(
         False, "--all-envs",
-        help="Also search every other registered environment, from its cached index.",
+        help="Every registered environment, live. -e a,b names a subset instead. "
+             "Also accepted before the command. An environment that will not answer "
+             "falls back to its cached index.",
     ),
 ) -> None:
     """Search every object type, grouped by type.
@@ -1161,10 +1163,26 @@ def find_cmd(
     from . import state_of
 
     state = state_of(ctx)
-    session = state.session()
     tags = (type_,) if type_ else None
-    grouped = inventory.search(session, pattern, tags)
-    rows = [row for rows in grouped.values() for row in rows]
+    # Either position means the same thing, as on the list views: `--all-envs find vcsa`
+    # and `find vcsa --all-envs` are one request, and `find` declaring its own copy is
+    # what made the first of those silently search one environment.
+    names = (list(state.cfg.environments) if everywhere or state.all_envs
+             else state.env_list())
+
+    def gather(session):
+        found = inventory.search(session, pattern, tags)
+        flat = [row for rows in found.values() for row in rows]
+        return flat, len(flat)
+
+    rows, _total, unreachable = _across(state, names, gather)
+    # An environment that would not answer still has its index on disk, and a photograph
+    # of it is worth more than a silence: the age travels with every row so nobody reads
+    # a two-day-old answer as a live one.
+    rows += _from_indexes([name for name, _why in unreachable], pattern, type_)
+    grouped: dict[str, list[dict]] = {}
+    for row in rows:
+        grouped.setdefault(row.get("tag", "?"), []).append(row)
 
     if fields_ and not type_:
         raise UsageError("--fields needs --type: objects of different types share no fields")
@@ -1177,9 +1195,9 @@ def find_cmd(
 
     # Without --fields this is the flat grouped listing it has always been.
     if not fields_ and not sort:
-        _find_grouped(state, grouped)
-        if everywhere:
-            _find_elsewhere(state, pattern, type_)
+        _find_grouped(state, grouped, envs=len(names) > 1)
+        _report_unreachable([(name, f"{why} — searched its index instead")
+                             for name, why in unreachable])
         return
 
     keys = field_table.parse_keys(fields_, type_ or "", rows) if fields_ \
@@ -1212,12 +1230,33 @@ def find_cmd(
     out.print(Padding(Text(f"{len(rows)} {noun}", style="muted"), (1, 0, 1, 2)))
 
 
-def _find_grouped(state, grouped: dict) -> None:
+def _from_indexes(names: list[str], pattern: str, type_: str | None) -> list[dict]:
+    """The cached index of each named environment, as rows the listing can print.
+
+    Read from disk, never from the network — which is the point: this is what is left when
+    a vCenter will not answer. An index is a photograph, and one taken two days ago is
+    worth having and worth knowing about, so the age comes with it.
+    """
+    if not names:
+        return []
+    from .. import index as index_mod
+
+    out = []
+    for name in names:
+        hits, _unindexed = index_mod.everywhere(
+            pattern, only=[name], tags=(type_,) if type_ else None)
+        for row in hits:
+            out.append({**row, "_env": name, "_indexed": row.get("_age", "")})
+    return out
+
+
+def _find_grouped(state, grouped: dict, *, envs: bool = False) -> None:
     """The default listing: every type, grouped, one line each."""
     if state.as_json:
         render.print_json(
             [
-                {"tag": t, "name": r.get("name"), "path": r["path"], "moref": r["moref"]}
+                {"tag": t, "name": r.get("name"), "path": r["path"], "moref": r["moref"],
+                 **({"env": r["_env"]} if r.get("_env") else {})}
                 for t, rows in grouped.items()
                 for r in rows
             ]
@@ -1227,10 +1266,17 @@ def _find_grouped(state, grouped: dict) -> None:
     out = render.console()
     out.print()
     total = 0
+    # Which vCenter a hit came from, when there is more than one to have come from. Three
+    # VMs called `vcsa` on three lines with no environment on them is not a search result,
+    # it is a riddle.
+    width = max([4, *(len(row.get("_env", "")) for rows in grouped.values()
+                      for row in rows)]) if envs else 0
     for tag, rows in grouped.items():
         total += len(rows)
         for row in rows:
             line = Text("  ")
+            if envs:
+                line.append(f"{row.get('_env', ''):<{width + 2}}", style="accent")
             line.append(f"{tag:<5}", style="head")
             # Truncate one cell shorter than the field is wide, so a full-length name
             # keeps a gutter instead of touching the power glyph beside it.
@@ -1239,6 +1285,9 @@ def _find_grouped(state, grouped: dict) -> None:
                 glyph, style = theme.power_glyph(row["runtime.powerState"])
                 line.append(f"{glyph} ", style=style)
             line.append(row["path"], style="muted")
+            # An answer that came from a photograph says so, and says how old it is.
+            if row.get("_indexed"):
+                line.append(f"   from its index, {row['_indexed']}", style="warn")
             out.print(line)
     out.print(
         Padding(
