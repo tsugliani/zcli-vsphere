@@ -338,3 +338,81 @@ def test_resource_pools_are_reachable_from_the_cli_too():
     assert "pool" in commands, "resource pools need a CLI group"
     assert {"list", "info"} <= set(commands["pool"].commands)
     assert "rp" in TYPES
+
+
+def _tui_sections(session, row: dict) -> list[str]:
+    """The section headings the detail page draws for this object."""
+    import asyncio
+
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run():
+        app = ZcliApp(session)
+        async with app.run_test(size=(160, 48)) as pilot:
+            for _ in range(8):
+                await pilot.pause()
+            screen = DetailScreen(row)
+            app.push_screen(screen)
+            for _ in range(30):
+                await pilot.pause()
+            titles = []
+            for title, _rows in screen._blocks():
+                text = title.plain if hasattr(title, "plain") else str(title)
+                # A heading may carry a hint for the key that expands it; the hint is not
+                # part of what the section *is*.
+                titles.append(text.split("[")[0].split("(")[0].strip().lower())
+            return [t for t in titles if t]
+
+    return asyncio.run(run())
+
+
+def _cli_sections(session, row: dict, builder) -> list[str]:
+    """The same, from the CLI's block builder for that type."""
+    from zcli_vsphere.cli.inv_cmds import _section_names
+
+    return [name.replace("-", " ") for name in _section_names(builder(row, session))]
+
+
+def test_the_cli_shows_every_section_the_tui_does():
+    """Reported: `host info` shows four short blocks where the host page shows nine — the
+    topology, the NICs, the VMkernel ports and both storage sections were on the screen
+    only.
+
+    The rule this enforces is the one that was asked for afterwards: the TUI is the source
+    of truth for how much is known about an object, and the CLI — the surface you would
+    use to compare two hosts or feed a script — must carry all of it. So this compares the
+    two rather than checking that a particular section exists: a section added to a page
+    tomorrow fails here until it reaches the command line.
+
+    Runs against the demo fixture, which is why it covers the types the fixture has real
+    objects for; the host's configuration sections need a real host and are checked live.
+    """
+    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+
+    builders = {
+        "vm": inv_cmds._vm_blocks,
+        "h": inv_cmds._host_blocks,
+        "ds": inv_cmds._ds_blocks,
+        "pg": inv_cmds._net_blocks,
+        "cl": inv_cmds._cluster_blocks,
+        "va": inv_cmds._vapp_blocks,
+        "rp": inv_cmds._pool_blocks,
+    }
+
+    session = DemoSession()
+    missing: dict[str, list[str]] = {}
+    for tag, builder in builders.items():
+        rows = rows_for(session, tag)
+        if not rows:
+            continue
+        row = rows[0]
+        on_screen = _tui_sections(session, row)
+        on_cli = _cli_sections(session, row, builder)
+        gap = [name for name in on_screen if name not in on_cli]
+        if gap:
+            missing[tag] = gap
+    assert not missing, (
+        "these sections are on the detail page and not in `info`: " + repr(missing))

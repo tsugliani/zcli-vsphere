@@ -1,0 +1,318 @@
+"""Which objects belong on an object's page — for both surfaces.
+
+The detail page and `… info` answer the same questions about an object, and the first of
+them is always *what is in here*: the VMs on a datastore, the pools inside a pool, the
+members of a vApp, the VMs in a cluster. That selection is data, not layout, and it was
+written twice — which is how the CLI came to show four sections where the page showed
+nine, and how the two could have disagreed about which VMs a network carries without
+anybody noticing.
+
+Selection lives here; each surface still draws it its own way, because a pane that scrolls
+and a terminal that wraps do not want the same columns. Nothing here imports Textual.
+"""
+
+from __future__ import annotations
+
+import re
+
+from rich.text import Text
+
+from . import inventory, ops, theme
+from .objects import is_agent
+
+
+def _spaced(name: str) -> str:
+    """`VmToHostAntiAffinityRuleViolation` -> `Vm To Host Anti Affinity Rule Violation`."""
+    return re.sub(r"(?<!^)(?=[A-Z])", " ", name)
+
+
+def address_silence(vm, guest, tools_running: bool) -> tuple[str, str | None]:
+    """Why there are no addresses to show, in the terms the operator can act on.
+
+    Three different situations that look identical as a blank line: nobody to ask, nobody
+    listening, and nothing to say. The last one is the interesting case — a VM with a
+    connected adapter whose guest reports no interface at all is a guest whose networking
+    did not come up, and that is worth seeing on the page rather than discovering later.
+    """
+    if not tools_running:
+        return "unknown — VMware Tools is not running", theme.MUTED
+    try:
+        adapters = list(ops.nics(vm))
+    except Exception:  # noqa: BLE001 - the page must not die for a device list
+        adapters = []
+    if not adapters:
+        return "none — this VM has no network adapter", theme.MUTED
+    if not any(bool(d.connectable and d.connectable.connected) for d in adapters):
+        return "none — every adapter is disconnected", theme.ORANGE
+    return "none reported by the guest — interface down, or waiting on DHCP", theme.ORANGE
+
+
+def guest_addresses(guest) -> list[tuple[str, str]]:
+    """Every address VMware Tools reports, with the interface it is on.
+
+    Two sources, because guests differ: `ipConfig` carries the prefix length and the
+    state, and is what a modern open-vm-tools fills in — but a guest that reports only
+    the flat `ipAddress` list had nothing on screen at all, which is the report this
+    exists for. The flat list is read as a fallback per NIC rather than as a replacement,
+    so nothing is shown twice.
+
+    `guest.ipAddress` is appended last when it is in neither: vCenter picks a primary from
+    what Tools sent, and an address it knows about that no NIC claimed is worth showing
+    rather than dropping on a technicality.
+    """
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+
+    for nic in (getattr(guest, "net", None) or []):
+        where = nic.network or nic.macAddress or ""
+        configured = [(f"{a.ipAddress}/{a.prefixLength}", a.ipAddress)
+                      for a in (nic.ipConfig.ipAddress if nic.ipConfig else [])]
+        if not configured:
+            configured = [(address, address) for address in (nic.ipAddress or [])]
+        for shown, bare in configured:
+            if bare in seen:
+                continue
+            seen.add(bare)
+            out.append((shown, where))
+
+    primary = getattr(guest, "ipAddress", None)
+    if primary and primary not in seen:
+        out.append((primary, ""))
+    return out
+
+
+def _named(rows: list[dict]) -> list[dict]:
+    return sorted(rows, key=lambda r: r.get("name", "").lower())
+
+
+def attached_vms(session, row: dict) -> list[dict]:
+    """The VMs and templates a datastore or network carries.
+
+    Resolved through the inventory cache rather than by touching each reference: the row
+    already holds the morefs, and the cache already holds the rows.
+    """
+    refs = {getattr(ref, "_moId", None) for ref in (row.get("vm") or [])}
+    refs.discard(None)
+    if not refs:
+        return []
+    try:
+        rows = [r for r in inventory.rows_for(session, "vm") if r["moref"] in refs]
+        rows += [r for r in inventory.rows_for(session, "tpl") if r["moref"] in refs]
+    except Exception:  # noqa: BLE001 - the rest of the page is still worth showing
+        return []
+    return _named(rows)
+
+
+def children_of(session, row: dict, tag: str) -> list[dict]:
+    """Objects of one type whose parent is this one."""
+    me = row.get("moref")
+    try:
+        rows = inventory.rows_for(session, tag)
+    except Exception:  # noqa: BLE001
+        return []
+    return _named([child for child in rows
+                   if getattr(child.get("parent"), "_moId", None) == me])
+
+
+def cluster_vms(session, row: dict) -> tuple[list[dict], int]:
+    """Every VM in a cluster, and how many agent VMs were left out.
+
+    Hidden but not silently: the count goes in the heading, because "5 VMs" under a
+    vCenter that says 7 is a discrepancy the reader has to explain to themselves.
+    """
+    prefix = row.get("path", "").rstrip("/") + "/"
+    try:
+        hosts = {r["moref"] for r in inventory.rows_for(session, "h")
+                 if r.get("path", "").startswith(prefix)}
+        everything = [r for r in inventory.rows_for(session, "vm")
+                      if r.get("runtime.host") is not None
+                      and r["runtime.host"]._moId in hosts]
+    except Exception:  # noqa: BLE001
+        return [], 0
+    rows = [r for r in everything if not is_agent(r)]
+    return _named(rows), len(everything) - len(rows)
+
+
+def cluster_hosts(session, row: dict) -> list[dict]:
+    """The hosts in a cluster, by path rather than by a live read."""
+    prefix = row.get("path", "").rstrip("/") + "/"
+    try:
+        return _named([r for r in inventory.rows_for(session, "h")
+                       if r.get("path", "").startswith(prefix)])
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def drs_rows(obj):
+    """DRS configuration as vCenter stores it, decoded."""
+    config = getattr(obj, "configurationEx", None)
+    drs = getattr(config, "drsConfig", None)
+    if drs is None:
+        return [("", Text("not available", style=theme.MUTED), None)]
+
+    enabled = bool(drs.enabled)
+    rows = [
+        ("enabled", "yes" if enabled else "no", theme.state_colour(enabled)),
+    ]
+    if enabled:
+        behaviour = str(drs.defaultVmBehavior or "")
+        rows += [
+            ("automation", behaviour, theme.GREEN if behaviour == "fullyAutomated"
+             else theme.ORANGE),
+            # 1 is most conservative, 5 most aggressive — the number alone means little.
+            ("migration threshold", f"{drs.vmotionRate} of 5 "
+             f"({'conservative' if drs.vmotionRate <= 2 else 'aggressive' if drs.vmotionRate >= 4 else 'moderate'})",
+             None),
+            ("vm overrides", str(len(getattr(config, "drsVmConfig", None) or [])), None),
+            ("rules", str(len(getattr(config, "rule", None) or [])), None),
+        ]
+        proactive = getattr(config, "proactiveDrsConfig", None)
+        if proactive is not None:
+            rows.append(("predictive drs", "yes" if proactive.enabled else "no",
+                         theme.state_colour(proactive.enabled)))
+        rows += drs_faults(obj)
+    return rows
+
+
+def drs_faults(obj):
+    """VMs DRS wanted to move and could not, and moves it is waiting to be told to make.
+
+    The reason is a fault class name — `VmToHostAntiAffinityRuleViolation` — which is
+    unreadable and precise, so it is spaced into words rather than translated into
+    something friendlier and wronger.
+    """
+    rows = []
+    for fault in (getattr(obj, "drsFault", None) or []):
+        for entry in (fault.faultsByVm or []):
+            name = getattr(entry.vm, "name", None) or "?"
+            reasons = ", ".join(_spaced(type(f).__name__) for f in (entry.fault or []))
+            line = Text(f"{name}  ", style=theme.INK)
+            line.append(reasons or "no reason given", style=theme.ORANGE)
+            rows.append(("cannot move", line, None))
+
+    pending = getattr(obj, "recommendation", None) or []
+    if pending:
+        # Fully automated DRS applies these itself, so a standing recommendation means
+        # somebody has to press something.
+        first = pending[0]
+        line = Text(f"{len(pending)} waiting", style=theme.AMBER)
+        line.append(f"   {getattr(first, 'reasonText', '') or first.type}",
+                    style=theme.MUTED)
+        rows.append(("recommendations", line, None))
+    return rows
+
+
+def ha_rows(obj):
+    """HA configuration, including the admission-control policy in words.
+
+    Reads the same `configurationEx` the DRS block does, and through the same cache:
+    two blocks asking one cluster for one property cost one round trip, not two.
+    """
+    config = getattr(obj, "configurationEx", None)
+    das = getattr(config, "dasConfig", None)
+    if das is None:
+        return [("", Text("not available", style=theme.MUTED), None)]
+
+    enabled = bool(das.enabled)
+    rows = [("enabled", "yes" if enabled else "no", theme.state_colour(enabled))]
+    if not enabled:
+        return rows
+
+    rows += [
+        ("host monitoring", str(das.hostMonitoring or "?"),
+         theme.state_colour(str(das.hostMonitoring or "").replace("Enabled", "enabled"))),
+        ("vm monitoring", str(das.vmMonitoring or "?"), None),
+        ("admission control", "enabled" if das.admissionControlEnabled else "disabled",
+         theme.state_colour(bool(das.admissionControlEnabled))),
+    ]
+
+    policy = das.admissionControlPolicy
+    if policy is not None:
+        name = type(policy).__name__.replace("ClusterFailures", "").replace("AdmissionControlPolicy", "")
+        detail = ""
+        if hasattr(policy, "failoverLevel"):
+            detail = f"tolerate {policy.failoverLevel} host failure(s)"
+        elif hasattr(policy, "cpuFailoverResourcesPercent"):
+            detail = (f"reserve {policy.cpuFailoverResourcesPercent}% cpu / "
+                      f"{policy.memoryFailoverResourcesPercent}% memory")
+        rows.append(("policy", f"{name}  {detail}".strip(), None))
+
+    defaults = das.defaultVmSettings
+    if defaults is not None:
+        rows += [
+            ("isolation response", str(defaults.isolationResponse or "none"), None),
+            ("restart priority", str(defaults.restartPriority or "none"), None),
+        ]
+    rows.append(("heartbeat datastores",
+                 str(das.hBDatastoreCandidatePolicy or "?"), None))
+    return rows
+
+
+def tools_rows(row: dict, vm, *, continued: str = " ") -> list:
+    """What VMware Tools reports, as its own block.
+
+    Three separate facts — is it running, which build, is that build current — that an
+    operator reads before deciding whether a guest shutdown or a keystroke injection will
+    work at all, plus every address the guest admits to. Shared, because a CLI that
+    decoded `guestToolsSupportedOld` differently from the page would be worse than one
+    that did not decode it.
+
+    `continued` is what labels a wrapped address row: the page uses a space, the command
+    line has its own continuation convention.
+    """
+    tools = row.get("guest.toolsRunningStatus", "")
+    # VMware Tools deserves its own block: three separate facts (is it running, which
+    # build, is that build current) that an operator reads before deciding whether a
+    # guest shutdown or a keystroke injection will work at all.
+    running = {
+        "guestToolsRunning": ("running", theme.GREEN),
+        "guestToolsNotRunning": ("not running", theme.ORANGE),
+        "guestToolsExecutingScripts": ("executing scripts", theme.CYAN),
+    }.get(tools, (tools or "unknown", theme.MUTED))
+
+    currency = {
+        "guestToolsCurrent": ("current", theme.GREEN),
+        "guestToolsNeedUpgrade": ("upgrade available", theme.ORANGE),
+        "guestToolsSupportedOld": ("old but supported", theme.ORANGE),
+        "guestToolsSupportedNew": ("newer than the host", theme.CYAN),
+        "guestToolsTooOld": ("unsupported — too old", theme.RED),
+        "guestToolsTooNew": ("unsupported — too new", theme.RED),
+        "guestToolsBlacklisted": ("blacklisted", theme.RED),
+        "guestToolsUnmanaged": ("unmanaged (open-vm-tools)", theme.MUTED),
+        "guestToolsNotInstalled": ("not installed", theme.ORANGE),
+    }.get(row.get("guest.toolsVersionStatus2") or "", (theme.DASH, theme.MUTED))
+
+    version = row.get("guest.toolsVersion")
+    tools_block = [
+        ("status", running[0], running[1]),
+        ("version", str(version) if version else theme.DASH, None),
+        ("currency", currency[0], currency[1]),
+        (
+            "guest ops",
+            "available" if tools == "guestToolsRunning" else "unavailable",
+            theme.GREEN if tools == "guestToolsRunning" else theme.MUTED,
+        ),
+    ]
+    if vm is not None:
+        guest = vm.guest
+        found = guest_addresses(guest)
+        if not found:
+            # An empty section reads as a fault in this tool — it was reported as
+            # one. Silence is never the answer: either the guest cannot be asked, or
+            # it was asked and had nothing to say, and those are different problems.
+            why, colour = address_silence(vm, guest, tools == "guestToolsRunning")
+            tools_block.append(("addresses", why, colour))
+        for index, (address, where) in enumerate(found):
+            line = Text(address, style=theme.IP)
+            if where:
+                # Which NIC it is on, in the muted grey: on a VM with two legs the
+                # addresses are the answer and the interface is what makes them
+                # actionable — which one to ssh to, which one the firewall sees.
+                line.append(f"   {where}", style=theme.MUTED)
+            tools_block.append(
+                ("addresses" if index == 0 else continued, line, None)
+            )
+        if guest.guestFamily:
+            tools_block.insert(3, ("family", guest.guestFamily, None))
+    return tools_block
+

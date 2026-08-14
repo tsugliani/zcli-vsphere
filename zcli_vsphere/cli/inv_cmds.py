@@ -10,6 +10,8 @@ from rich.text import Text
 from .. import inventory, log, objects, render, theme
 from ..objects import TYPES, human_bytes
 
+SECTION_HELP = "Only these sections, repeatable. `--section ?` lists them."
+
 vm_app = typer.Typer(no_args_is_help=True)
 host_app = typer.Typer(no_args_is_help=True)
 cluster_app = typer.Typer(no_args_is_help=True)
@@ -261,7 +263,11 @@ def _identity(session, row: dict) -> list[tuple[str, Text]]:
 
 
 @vm_app.command("info")
-def vm_info(ctx: typer.Context, ref: str) -> None:
+def vm_info(
+    ctx: typer.Context,
+    ref: str,
+    section: list[str] = typer.Option(None, "--section", "-s", help=SECTION_HELP),
+) -> None:
     """Everything about one VM, in fixed sections."""
     from . import state_of
 
@@ -269,12 +275,14 @@ def vm_info(ctx: typer.Context, ref: str) -> None:
     session = state.session()
     row = inventory.resolve_one(session, ref, "vm")
     spec = TYPES["vm"]
+    blocks = _pick_sections(_vm_blocks(row, session), section)
 
     if state.as_json:
         payload = render.json_row(spec, row)
         payload["uuid"] = row.get("config.uuid")
         payload["instanceUuid"] = row.get("config.instanceUuid")
         payload["annotation"] = row.get("config.annotation")
+        payload["sections"] = _sections_json(blocks)
         render.print_json(payload)
         return
 
@@ -284,103 +292,252 @@ def vm_info(ctx: typer.Context, ref: str) -> None:
         "poweredOff": "powered off",
         "suspended": "suspended",
     }.get(row.get("runtime.powerState", ""), "unknown")
-    host = row.get("runtime.host")
-    host_name = session.path(host._moId).rsplit("/", 1)[-1] if host else theme.DASH
 
     out = render.console()
     subtitle = Text(f"{glyph} {state_text}", style=style)
     subtitle.append(f"        {row.get('path', '')}", style="muted")
     out.print()
     out.print(Padding(render.panel(row.get("name", "?"), subtitle), (0, 0, 0, 2)))
+    render.sections(blocks)
 
+
+def _vm_blocks(row: dict, session) -> list:
+    """Every section the VM page has, in the page's order.
+
+    Reported as a rule after the host: the page is the source of truth for how much is
+    known about an object and the CLI has to carry all of it, because the CLI is the
+    surface you can diff between two VMs and feed to something else.
+    """
+    from .. import pageview
+
+    vm = row.get("obj")
     cpu = row.get("config.hardware.numCPU", 0)
     cores = row.get("config.hardware.numCoresPerSocket", 1)
     memory_mb = row.get("config.hardware.memoryMB", 0)
     cpu_used = row.get("summary.quickStats.overallCpuUsage", 0)
     mem_used = row.get("summary.quickStats.guestMemoryUsage", 0)
+    host = row.get("runtime.host")
+    host_name = session.path(host._moId).rsplit("/", 1)[-1] if host else theme.DASH
 
-    tools = row.get("guest.toolsRunningStatus", "")
-    tools_text = Text(
-        "running" if tools == "guestToolsRunning" else "not running",
-        style="ok" if tools == "guestToolsRunning" else "muted",
-    )
-    if row.get("guest.toolsVersion"):
-        tools_text.append(f" · {row['guest.toolsVersion']}", style="muted")
+    return [
+        (
+            "IDENTITY",
+            _vm_flag_rows(session, row) + [
+                render.kv("guest os", row.get("config.guestFullName", theme.DASH)),
+                render.kv("hostname", row.get("guest.hostName", theme.DASH)),
+                render.kv("ip", row.get("guest.ipAddress", theme.DASH)),
+                render.kv(
+                    "firmware",
+                    f"{row.get('config.firmware', '?')} · hardware {row.get('config.version', '?')}",
+                ),
+                render.kv("annotation", (row.get("config.annotation") or "").split("\n")[0]),
+            ],
+        ),
+        ("UTILISATION", _vm_utilisation_rows(session, row)),
+        ("VMWARE TOOLS", [(label or None, _as_cli_text(value, style))
+                          for label, value, style in pageview.tools_rows(row, vm)]),
+        (
+            "PLACEMENT",
+            [
+                render.kv("host", host_name),
+                render.kv("folder", row.get("path", "").rsplit("/", 1)[0]),
+            ],
+        ),
+        (
+            "RESOURCES",
+            [
+                (
+                    "cpu",
+                    Text(f"{cpu} vCPU · {cores} core/socket".ljust(26))
+                    + Text(theme.bar(_pct(cpu_used, cpu * 2000)), style="ok")
+                    + Text(f"  {_pct(cpu_used, cpu * 2000):>3.0f}%  {cpu_used} MHz", style="muted"),
+                ),
+                (
+                    "memory",
+                    Text(f"{memory_mb / 1024:.0f} GB".ljust(26))
+                    + Text(theme.bar(_pct(mem_used, memory_mb)), style="ok")
+                    + Text(f"  {_pct(mem_used, memory_mb):>3.0f}%  {mem_used} MB active", style="muted"),
+                ),
+                render.kv(
+                    "hot-add",
+                    f"cpu {'enabled' if row.get('config.cpuHotAddEnabled') else 'disabled'}"
+                    f" · memory {'enabled' if row.get('config.memoryHotAddEnabled') else 'disabled'}",
+                ),
+            ],
+        ),
+        ("NETWORK", _vm_nic_rows(session, vm)),
+        ("STORAGE", _vm_storage_rows(session, row) + _vm_cdrom_rows(row)),
+        ("GUEST FILESYSTEMS", _vm_mount_rows(session, row)),
+        ("OVF PROPERTIES", _vm_property_rows(vm)),
+        ("IDS", _identity(session, row) + [render.kv("uuid", row.get("config.uuid", theme.DASH))]),
+    ]
 
-    render.sections(
-        [
-            (
-                "IDENTITY",
-                _vm_flag_rows(session, row) + [
-                    render.kv("guest os", row.get("config.guestFullName", theme.DASH)),
-                    render.kv("hostname", row.get("guest.hostName", theme.DASH)),
-                    ("tools", tools_text),
-                    render.kv(
-                        "firmware",
-                        f"{row.get('config.firmware', '?')} · hardware {row.get('config.version', '?')}",
-                    ),
-                    render.kv("annotation", (row.get("config.annotation") or "").split("\n")[0]),
-                ],
-            ),
-            (
-                "PLACEMENT",
-                [
-                    render.kv("host", host_name),
-                    render.kv("folder", row.get("path", "").rsplit("/", 1)[0]),
-                ],
-            ),
-            (
-                "RESOURCES",
-                [
-                    (
-                        "cpu",
-                        Text(f"{cpu} vCPU · {cores} core/socket".ljust(26))
-                        + Text(theme.bar(_pct(cpu_used, cpu * 2000)), style="ok")
-                        + Text(f"  {_pct(cpu_used, cpu * 2000):>3.0f}%  {cpu_used} MHz", style="muted"),
-                    ),
-                    (
-                        "memory",
-                        Text(f"{memory_mb / 1024:.0f} GB".ljust(26))
-                        + Text(theme.bar(_pct(mem_used, memory_mb)), style="ok")
-                        + Text(f"  {_pct(mem_used, memory_mb):>3.0f}%  {mem_used} MB active", style="muted"),
-                    ),
-                    render.kv(
-                        "hot-add",
-                        f"cpu {'enabled' if row.get('config.cpuHotAddEnabled') else 'disabled'}"
-                        f" · memory {'enabled' if row.get('config.memoryHotAddEnabled') else 'disabled'}",
-                    ),
-                ],
-            ),
-            (
-                "NETWORK",
-                [render.kv("ip", row.get("guest.ipAddress", theme.DASH))],
-            ),
-            ("STORAGE", _vm_storage_rows(session, row) + _vm_cdrom_rows(row)),
-            ("GUEST FILESYSTEMS", _vm_mount_rows(session, row)),
-            ("IDS", _identity(session, row) + [render.kv("uuid", row.get("config.uuid", theme.DASH))]),
-        ]
-    )
+
+def _vm_utilisation_rows(session, row: dict) -> list:
+    """Live counters for one VM, as percentages of its own allocation.
+
+    A powered-off VM reports zeroes, and a row of empty bars reads as idle rather than
+    off — so it says nothing at all, exactly as the page does.
+    """
+    from .. import metrics
+    from ..errors import fault_text
+
+    vm = row.get("obj")
+    if vm is None or row.get("runtime.powerState") != "poweredOn":
+        return []
+    try:
+        live = metrics.vm_metrics(session, vm)
+    except Exception as exc:  # noqa: BLE001 - counters must never break a page
+        return [render.kv("counters", f"unavailable: {fault_text(exc)}", "muted")]
+
+    cells = _cli_bar_cells(30)
+
+    def bar(pct, detail, flat=False):
+        return (Text(f"{theme.bar_pct(pct, cells)}  ",
+                     style=theme.CYAN if flat else theme.gradient(pct))
+                + Text(detail, style="muted"))
+
+    return [
+        ("cpu", bar(live.cpu_pct,
+                    f"{live.cpu_mhz / 1000:.2f} / {live.cpu_max_mhz / 1000:.2f} GHz")),
+        ("mem active", bar(live.active_pct,
+                           f"{live.active_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB")),
+        ("mem consumed", bar(live.consumed_pct,
+                             f"{live.consumed_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB"
+                             " on the host", flat=True)),
+    ]
+
+
+def _vm_nic_rows(session, vm) -> list:
+    """The VM's network cards, the way the page lists them: where, how, and connected."""
+    from .. import ops
+
+    if vm is None:
+        return []
+    try:
+        cards = list(ops.nics(vm))
+    except Exception as exc:  # noqa: BLE001
+        return [render.kv("error", str(exc), "crit")]
+    width = min(max((len(ops.network_name(session, d)) for d in cards), default=18) + 2, 34)
+    out = []
+    for device in cards:
+        connected = bool(device.connectable and device.connectable.connected)
+        line = Text(f"{ops.network_name(session, device):<{width}}", style=theme.INK)
+        line.append(f"{ops.backing_kind(device):<6}", style="muted")
+        line.append(f"{device.macAddress or theme.DASH:<19}", style=theme.MAC)
+        line.append("connected" if connected else "disconnected",
+                    style="ok" if connected else "warn")
+        out.append((ops.nic_label(device), line))
+    return out
+
+
+def _vm_property_rows(vm) -> list:
+    """The OVF properties a VM was deployed with. A password is never printed."""
+    from .. import ops
+
+    if vm is None:
+        return []
+    try:
+        properties = ops.vapp_properties(vm)
+    except Exception:  # noqa: BLE001
+        return []
+    return [render.kv(key, "(withheld)" if "password" in key.lower() else (value or theme.DASH))
+            for key, value, _label in properties]
 
 
 def _pct(used, total) -> float:
     return (used / total * 100) if total else 0.0
 
 
+def _section_names(blocks) -> list[str]:
+    """A section's name for the command line: its heading, as something typeable.
+
+    `VIRTUAL MACHINES (44)` becomes `virtual-machines` — the count is a fact about today,
+    not part of a name. Not the first word either: a host has both `STORAGE ADAPTERS` and
+    `STORAGE DEVICES`, and two sections answering to `storage` is a filter that cannot be
+    used for the one thing anybody would filter a host's storage for.
+    """
+    return [str(title).split("(")[0].strip().lower().replace(" ", "-")
+            for title, _ in blocks]
+
+
+def _pick_sections(blocks, wanted: list[str] | None):
+    """Filter the blocks to what was asked for, or explain what there was to ask for."""
+    from ..errors import UsageError
+
+    names = _section_names(blocks)
+    if not wanted:
+        return blocks
+    if any(item.strip() in ("?", "list") for item in wanted):
+        raise UsageError("sections on this object: " + ", ".join(names))
+    chosen: list[str] = []
+    for item in wanted:
+        key = item.strip().lower().replace(" ", "-")
+        if key in names:
+            chosen.append(key)
+            continue
+        # An unambiguous prefix is the name: `-s vmk` is not worth refusing, and `-s
+        # storage` on a host is worth refusing rather than guessing which of the two.
+        near = [name for name in names if name.startswith(key)]
+        if len(near) == 1:
+            chosen.append(near[0])
+        elif near:
+            raise UsageError(f"{item!r} matches {' and '.join(near)} — say which")
+        else:
+            raise UsageError(
+                f"no section {item!r} on this object — there is: " + ", ".join(names))
+    return [block for block, name in zip(blocks, names, strict=True) if name in chosen]
+
+
+def _sections_json(blocks) -> dict:
+    """The same sections, as data.
+
+    A screen is not a scripting interface: the reason the CLI carries everything the page
+    does is so it can be diffed between two hosts and grepped in a pipeline. Labelled rows
+    become an object; the rows that carry their own identifier — a storage device, a line
+    of switch topology — become a list under `lines`, because inventing a key for them
+    would be inventing a field vCenter does not have.
+    """
+    out: dict = {}
+    for title, rows in blocks:
+        fields: dict = {}
+        lines: list[str] = []
+        for row in rows:
+            label, value = row[0], row[1]
+            text = value.plain if hasattr(value, "plain") else str(value)
+            if label is not None and str(label).strip():
+                fields[str(label).strip()] = text.strip()
+            else:
+                lines.append(text.rstrip())
+        entry: dict = dict(fields)
+        if lines:
+            entry["lines"] = lines
+        out[str(title).split("(")[0].strip().lower().replace(" ", "-")] = entry
+    return out
+
+
 def _info_for(tag: str, blocks):
-    def command(ctx: typer.Context, ref: str) -> None:
+    def command(
+        ctx: typer.Context,
+        ref: str,
+        section: list[str] = typer.Option(None, "--section", "-s", help=SECTION_HELP),
+    ) -> None:
         from . import state_of
 
         state = state_of(ctx)
         session = state.session()
         row = inventory.resolve_one(session, ref, tag)
         spec = TYPES[tag]
+        built = _pick_sections(blocks(row, session) + [("IDS", _identity(session, row))],
+                               section)
         if state.as_json:
-            render.print_json(render.json_row(spec, row))
+            render.print_json({**render.json_row(spec, row),
+                               "sections": _sections_json(built)})
             return
         out = render.console()
         out.print()
         out.print(Padding(render.panel(row.get("name", "?"), row.get("path", "")), (0, 0, 0, 2)))
-        render.sections(blocks(row, session) + [("IDS", _identity(session, row))])
+        render.sections(built)
 
     return command
 
@@ -458,7 +615,32 @@ def _host_blocks(row: dict, session):
             ],
         ),
         ("EVACUATION", _evacuation_rows(session, row)),
+        *_host_config_blocks(session, row),
     ]
+
+
+def _host_config_blocks(session, row: dict) -> list:
+    """Network and storage, from the same function the host page draws.
+
+    Reported: `host info` showed four short blocks where the page shows nine. The page had
+    the topology, the physical NICs, the VMkernel ports and both storage sections; the CLI
+    — the surface you would actually use to compare two hosts — had none of them.
+    """
+    from .. import hostinfo, hostview
+    from ..errors import fault_text
+
+    obj = row.get("obj")
+    if obj is None:
+        return []
+    try:
+        detail = hostinfo.gather(session, obj)
+    except Exception as exc:  # noqa: BLE001 - a partial page beats no page
+        return [("CONFIGURATION", [render.kv("error", fault_text(exc), "crit")])]
+    # An empty label means the line carries its own identifier; `None` tells the printer
+    # to put it flush against the section rather than under the label column, which is
+    # eighteen cells a storage device has better uses for.
+    return [(title, [(label or None, text) for label, text, _ in rows])
+            for title, rows in hostview.config_blocks(detail)]
 
 
 def _breakdown_rows(session, row: dict) -> list:
@@ -541,6 +723,31 @@ def _vsan_rows(session, row: dict) -> list:
     return rows
 
 
+def _vm_list_rows(rows: list[dict]) -> list:
+    """A list of VMs, the way both surfaces list them: power, name, address, size.
+
+    The page draws these with bars where it has room; on a terminal the same facts are the
+    figures themselves. What matters for the two to agree is that the *set* is the same
+    and every VM carries the same fields, which is what the parity test checks.
+    """
+    if not rows:
+        return []
+    width = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 44)
+    out = []
+    for vm in rows:
+        glyph, style = theme.power_glyph(vm.get("runtime.powerState", ""))
+        line = Text(f"{glyph} ", style=theme.hexed(style))
+        line.append(f"{vm.get('name', '')[:width]:<{width}}", style=theme.INK)
+        address = vm.get("guest.ipAddress")
+        line.append(f"{address or theme.DASH:<16}",
+                    style=theme.IP if address else theme.MUTED)
+        line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ", style=theme.MUTED)
+        memory = vm.get("config.hardware.memoryMB") or 0
+        line.append(f"{memory / 1024:>5.0f} GB", style=theme.MUTED)
+        out.append((None, line))
+    return out
+
+
 def _ds_blocks(row: dict, session):
     capacity = row.get("summary.capacity", 0)
     free = row.get("summary.freeSpace", 0)
@@ -574,7 +781,23 @@ def _ds_blocks(row: dict, session):
         ),
         ("WHERE THE SPACE WENT", _breakdown_rows(session, row)),
         ("VSAN", _vsan_rows(session, row)),
+        *_attached_vm_block(session, row),
     ]
+
+
+def _attached_vm_block(session, row: dict) -> list:
+    """The VMs a datastore or network carries, by name — the page's last section.
+
+    "31 VMs" answers nothing useful; which thirty-one is the actual question, and it was
+    the question only the page could answer.
+    """
+    from .. import pageview
+
+    vms = pageview.attached_vms(session, row)
+    # The same words the page uses when there are none: two surfaces describing the same
+    # emptiness differently is the small end of the same problem.
+    rows = _vm_list_rows(vms) or [(None, Text("nothing attached", style="muted"))]
+    return [(f"VIRTUAL MACHINES ({len(vms)})", rows)]
 
 
 def _net_blocks(row: dict, session):
@@ -595,7 +818,79 @@ def _net_blocks(row: dict, session):
                 render.kv("hosts", str(len(row.get("host") or []))),
             ],
         ),
+        *_attached_vm_block(session, row),
     ]
+
+
+def _cluster_live_blocks(row: dict, session) -> list:
+    """Utilisation, the per-host table, the VMs, and the DRS and HA configuration.
+
+    Everything the cluster page shows and `cluster info` did not. The metrics come from
+    the same roll-up the page uses and the DRS and HA rows from the same decoder, so the
+    two surfaces cannot drift into disagreeing about what a cluster is set to.
+    """
+    from .. import metrics, pageview
+
+    blocks: list = []
+    try:
+        live = metrics.cluster_metrics(session, row)
+    except Exception as exc:  # noqa: BLE001
+        blocks.append(("UTILISATION", [render.kv("error", str(exc), "crit")]))
+        live = None
+
+    if live is not None and live.total_mem_gb:
+        cells = _cli_bar_cells(24)
+        blocks.append((
+            "UTILISATION",
+            [
+                ("cpu", Text(f"{theme.bar_pct(live.cpu_pct, cells)}  ",
+                             style=theme.gradient(live.cpu_pct))
+                 + Text(f"{live.used_cpu_mhz / 1000:.1f} / {live.total_cpu_mhz / 1000:.0f} GHz",
+                        style="muted")),
+                ("mem consumed", Text(f"{theme.bar_pct(live.consumed_pct, cells)}  ",
+                                      style=theme.gradient(live.consumed_pct))
+                 + Text(f"{live.consumed_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
+                        style="muted")),
+                ("mem active", Text(f"{theme.bar_pct(live.active_pct, cells)}  ",
+                                    style=theme.gradient(live.active_pct))
+                 + Text(f"{live.active_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
+                        style="muted")),
+                render.kv("network", f"{live.net_kbps / 1024:.1f} MB/s across the cluster"),
+            ],
+        ))
+        width = max([8] + [len(name) for name, *_ in live.hosts])
+        blocks.append((
+            "PER HOST",
+            [(None,
+              Text(f"{name[:width]:<{width + 2}}", style=theme.INK)
+              + Text(f"{sample.cpu_pct:>3.0f}% cpu   ", style=theme.gradient(sample.cpu_pct))
+              + Text(f"{sample.mem_consumed_gb:>5.0f} GB consumed   ", style="muted")
+              + Text(f"{sample.mem_active_gb:>5.0f} GB active", style="muted"))
+             for name, sample, _capacity, _memory_gb in live.hosts],
+        ))
+
+    vms, agents = pageview.cluster_vms(session, row)
+    heading = f"VIRTUAL MACHINES ({len(vms)})"
+    if agents:
+        heading += f"   {agents} agent VMs hidden"
+    blocks.append((heading, _vm_list_rows(vms)))
+
+    obj = row.get("obj")
+    if obj is not None:
+        blocks.append(("DRS", [(label or None, _as_cli_text(value, style))
+                               for label, value, style in pageview.drs_rows(obj)]))
+        blocks.append(("HIGH AVAILABILITY",
+                       [(label or None, _as_cli_text(value, style))
+                        for label, value, style in pageview.ha_rows(obj)]))
+    return blocks
+
+
+def _as_cli_text(value, style) -> Text:
+    """A page row's value, as text the CLI can print. The page's colours are hex and Rich
+    takes them as readily as it takes this console's named styles."""
+    if isinstance(value, Text):
+        return value
+    return Text(str(value), style=style or "")
 
 
 def _cluster_blocks(row: dict, session):
@@ -621,6 +916,7 @@ def _cluster_blocks(row: dict, session):
                 render.kv("evc", row.get("summary.currentEVCModeKey") or theme.DASH),
             ],
         ),
+        *_cluster_live_blocks(row, session),
     ]
 
 
@@ -711,9 +1007,14 @@ def _vapp_blocks(row: dict, session):
         )
         for i, e in enumerate(order)
     ]
+    from .. import pageview
+
+    vms = pageview.attached_vms(session, row)
     return [
-        ("MEMBERS", [render.kv("vms", str(len(row.get("vm") or [])))]
-         + _vapp_member_rows(row, session) + rows),
+        ("STATE", [render.kv("power", row.get("_state", "?"))]),
+        (f"VIRTUAL MACHINES ({len(vms)})",
+         _vapp_member_rows(row, session) or _vm_list_rows(vms)),
+        ("START ORDER", rows),
         (
             "PROPERTIES",
             [render.kv("count", str(len(row.get("vAppConfig.property") or [])))],
@@ -1053,6 +1354,26 @@ maint_app.command("enter")(_maint_op(
 maint_app.command("exit")(_maint_op(False, "Leave maintenance mode."))
 
 
+def _pool_children_blocks(session, row: dict) -> list:
+    """What sits inside a pool: the nested pools and vApps, then the VMs.
+
+    A pool is its two allocations *and* what is drawn against them; the CLI had only the
+    allocations, which is the half you cannot act on.
+    """
+    from .. import pageview
+
+    pools = (pageview.children_of(session, row, "rp")
+             + pageview.children_of(session, row, "va"))
+    vms = pageview.children_of(session, row, "vm")
+    blocks = []
+    if pools:
+        blocks.append((f"POOLS AND VAPPS ({len(pools)})",
+                       [(None, Text(child.get("name", "?"), style=theme.INK))
+                        for child in pools]))
+    blocks.append((f"VIRTUAL MACHINES ({len(vms)})", _vm_list_rows(vms)))
+    return blocks
+
+
 def _pool_blocks(row: dict, session) -> list:
     """A resource pool's two allocations, and what is drawn against them.
 
@@ -1124,7 +1445,7 @@ def _pool_blocks(row: dict, session) -> list:
             if parts:
                 rows.append(render.kv("pressure", "   ".join(parts)))
         blocks.append((name, rows))
-    return blocks
+    return blocks + _pool_children_blocks(session, row)
 
 
 pool_app.command("info")(_info_for("rp", _pool_blocks))

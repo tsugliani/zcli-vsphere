@@ -646,3 +646,81 @@ def test_the_host_page_lists_its_storage_in_adapter_order(live_session):
     listed = [device for device, _, _ in adapters]
     assert listed == sorted(listed, key=hostinfo.adapter_key), listed
     assert set(seen) <= set(listed), "a device on an adapter the section does not list"
+
+
+def test_both_surfaces_carry_the_same_sections(live_session):
+    """Asked for as a standing rule: what the TUI shows, the CLI must show — and it is on
+    a real vCenter that the difference appears, because the demo fixture has no host
+    configuration and a host's five configuration sections only exist against a live one.
+
+    Compares the pages against the `info` commands for every type that has both, and
+    checks the content lines up rather than only the headings: the VMs a cluster lists
+    have to be the same VMs.
+    """
+    import asyncio
+    import io
+    from contextlib import redirect_stdout
+
+    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    builders = {
+        "vm": inv_cmds._vm_blocks,
+        "h": inv_cmds._host_blocks,
+        "cl": inv_cmds._cluster_blocks,
+        "ds": inv_cmds._ds_blocks,
+        "pg": inv_cmds._net_blocks,
+        "rp": inv_cmds._pool_blocks,
+    }
+
+    def named(title) -> str:
+        text = title.plain if hasattr(title, "plain") else str(title)
+        return text.split("[")[0].split("(")[0].strip().lower()
+
+    async def page(row):
+        app = ZcliApp(live_session)
+        async with app.run_test(size=(160, 48)) as pilot:
+            for _ in range(10):
+                await pilot.pause()
+            screen = DetailScreen(row)
+            app.push_screen(screen)
+            for _ in range(50):
+                await pilot.pause()
+            return {named(title): rows for title, rows in screen._blocks() if named(title)}
+
+    missing: dict[str, list[str]] = {}
+    for tag, builder in builders.items():
+        rows = inventory.rows_for(live_session, tag)
+        if not rows:
+            continue
+        row = rows[0]
+        on_screen = asyncio.run(page(row))
+        with redirect_stdout(io.StringIO()):
+            on_cli = {named(title): rows for title, rows in builder(row, live_session)}
+        gap = [name for name in on_screen if name not in on_cli]
+        if gap:
+            missing[tag] = gap
+
+        # Not only the headings: where both surfaces list objects, they must list the
+        # same ones. A section that exists and is empty is the failure this catches.
+        if "virtual machines" in on_screen and "virtual machines" in on_cli:
+            def names(rows):
+                found = set()
+                for entry in rows:
+                    text = entry[1]
+                    plain = text.plain if hasattr(text, "plain") else str(text)
+                    # Both surfaces put a glyph in front of a VM — power state on one,
+                    # an expand marker on the other — and the name is what is compared.
+                    word = plain.strip().lstrip("●○◐■□▸▾▪· ").split()
+                    if word and word[0] != "nothing":
+                        found.add(word[0])
+                return found
+
+            page_vms, cli_vms = names(on_screen["virtual machines"]), names(
+                on_cli["virtual machines"])
+            assert page_vms == cli_vms, (
+                f"{tag}: the page lists {sorted(page_vms - cli_vms)[:4]} and `info` does not")
+
+    assert not missing, (
+        "these sections are on the detail page and not in `info`: " + repr(missing))

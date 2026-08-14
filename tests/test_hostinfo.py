@@ -294,7 +294,7 @@ def test_a_storage_device_says_what_it_is_and_what_it_is_on():
     and the one question a storage section exists to answer, which controller a disk is
     on, was not answered at all.
     """
-    from zcli_vsphere.tui.detail import _lun_line, lun_widths
+    from zcli_vsphere.hostview import _lun_line, lun_widths
 
     luns = [_lun(tags=("vsan",)),
             _lun(name="t10.ATA_x", vendor="ATA", model="Micron_5400_MTFD",
@@ -326,7 +326,7 @@ def test_an_adapter_status_of_unknown_is_not_reported_as_a_status():
     status, it is a rumour.
     """
     from zcli_vsphere.hostinfo import Hba
-    from zcli_vsphere.tui.detail import _hba_line, _widths
+    from zcli_vsphere.hostview import _hba_line, _widths
 
     def render(hba):
         widths = _widths([hba], lambda h: h.model, lambda h: h.driver, lambda h: h.protocol)
@@ -357,7 +357,7 @@ def test_a_nic_reports_its_driver_and_firmware_versions():
     invisible before.
     """
     from zcli_vsphere.hostinfo import Pnic
-    from zcli_vsphere.tui.detail import _pnic_line, _widths
+    from zcli_vsphere.hostview import _pnic_line, _widths
 
     nics = [Pnic(device="vmnic0", mac="b8:ce:f6:9a:07:56", speed_mb=50000,
                  driver="nmlx5_core", uplink_for="dvs01",
@@ -382,7 +382,7 @@ def test_an_unclaimed_device_says_so_rather_than_leaving_a_gap():
     others so the column reads as one thing, in the muted grey because an empty disk is
     not news until you are looking for one.
     """
-    from zcli_vsphere.tui.detail import _lun_line, lun_widths
+    from zcli_vsphere.hostview import _lun_line, lun_widths
 
     luns = [_lun(tags=("vsan",)), _lun(name="naa.spare", tags=())]
     widths = lun_widths(luns)
@@ -435,9 +435,9 @@ def test_a_storage_tag_wears_the_colour_its_subsystem_wears_everywhere_else():
     # The table is the reference: the renderer reads it rather than repeating it.
     import inspect
 
-    from zcli_vsphere.tui import detail
+    from zcli_vsphere import hostview
 
-    source = inspect.getsource(detail._lun_line)
+    source = inspect.getsource(hostview._lun_line)
     assert "claim_colour" in source
     assert theme.AMBER not in source, "a colour decided in the renderer will drift"
 
@@ -454,10 +454,9 @@ def test_a_version_is_a_value_and_is_coloured_like_one():
     """
     import inspect
 
-    from zcli_vsphere import theme
+    from zcli_vsphere import hostview, theme
     from zcli_vsphere.hostinfo import Pnic
-    from zcli_vsphere.tui import detail
-    from zcli_vsphere.tui.detail import _lun_line, _pnic_line, _widths, lun_widths
+    from zcli_vsphere.hostview import _lun_line, _pnic_line, _widths, lun_widths
 
     def colour_of(drawn, needle):
         return {str(span.style) for span in drawn.spans
@@ -485,7 +484,7 @@ def test_a_version_is_a_value_and_is_coloured_like_one():
 
     # One hue, named once. A hex typed into a renderer is how the page ends up with two
     # slightly different violets and nobody able to say which is right.
-    for fn in (detail._pnic_line, detail._lun_line):
+    for fn in (hostview._pnic_line, hostview._lun_line):
         assert theme.VERSION not in inspect.getsource(fn)
 
 
@@ -501,9 +500,9 @@ def test_a_storage_tag_is_drawn_in_the_same_shape_as_the_vmkernel_tag():
     """
     import inspect
 
+    from zcli_vsphere import hostview
     from zcli_vsphere.hostinfo import Vmknic
-    from zcli_vsphere.tui import detail
-    from zcli_vsphere.tui.detail import _lun_line, _vmk_line, _widths, lun_widths
+    from zcli_vsphere.hostview import _lun_line, _vmk_line, _widths, lun_widths
 
     def style_of(drawn, needle):
         return next(str(span.style) for span in drawn.spans
@@ -526,7 +525,7 @@ def test_a_storage_tag_is_drawn_in_the_same_shape_as_the_vmkernel_tag():
 
     # One definition, called twice. Two renderers each writing their own f-string is how
     # they came to differ in the first place.
-    for fn in (detail._vmk_line, detail._lun_line):
+    for fn in (hostview._vmk_line, hostview._lun_line):
         assert "solid_chip" in inspect.getsource(fn) or "solid=True" in inspect.getsource(fn)
         assert " on {" not in inspect.getsource(fn), "a chip drawn by hand will drift again"
 
@@ -691,7 +690,7 @@ def test_a_device_reports_how_many_partitions_it_carries():
     from types import SimpleNamespace as NS
 
     from zcli_vsphere import hostinfo
-    from zcli_vsphere.tui.detail import _lun_line, lun_widths
+    from zcli_vsphere.hostview import _lun_line, lun_widths
 
     def lun(name):
         return NS(key=f"key-{name}", deviceName=f"/vmfs/devices/disks/{name}",

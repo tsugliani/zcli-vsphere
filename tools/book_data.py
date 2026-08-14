@@ -3653,6 +3653,45 @@ ISSUES = [
        "\"b unreachable\" too; it asserts on the printed line now.",
    tag="reported"),
 
+ dict(n=247, area="Parity", title="The page knew nine things about a host and the command line knew four",
+   symptom="<em>host info on the CLI doesn\'t show much compared to the TUI. They should "
+           "show the same — the TUI is the source of truth for how much information "
+           "should be displayed. And it should be possible to filter by section.</em> "
+           "Followed by the standing rule: <em>when I ask for something in the TUI, it "
+           "should be obvious to add it to the CLI with an unattended way to query it.</em>",
+   cause="Two block builders per type, written independently. The page grew network "
+         "topology, physical NICs, VMkernel ports and both storage sections; "
+         "<code>host info</code> stopped at four. Measured across every type: the cluster "
+         "was missing utilisation, the per-host table, its VMs, DRS and HA; the VM was "
+         "missing utilisation, the VMware Tools block, its NICs and its OVF properties; "
+         "the datastore, network and pool were each missing the list of what is in them.",
+   fix="What is <em>selected</em> and what is <em>decoded</em> now live in two shared "
+       "modules — <code>hostview</code> for the host\'s per-device lines and "
+       "<code>pageview</code> for object selection, the VMware Tools block and the DRS "
+       "and HA decoding — and both surfaces call them. Every <code>info</code> command "
+       "takes <code>--section</code>, repeatable, with <code>--section ?</code> listing "
+       "what there is, and <code>--json</code> now carries the sections as data.",
+   why="The interesting part is what the two surfaces should share, and it is not "
+       "layout. A pane that scrolls and a terminal that wraps do not want the same "
+       "columns, so each still draws its own. What they must not each own is the "
+       "<em>selection</em> — which VMs a network carries — and the <em>decoding</em> — "
+       "what <code>guestToolsSupportedOld</code> means. Those are facts about vSphere, "
+       "and two copies of a fact is how the surfaces come to disagree without anybody "
+       "noticing.<br><br>"
+       "Sections are named for what they are rather than by position: "
+       "<code>storage-adapters</code> and <code>storage-devices</code>, not "
+       "<code>storage</code>, and a prefix matching both is refused rather than guessed. "
+       "The label column now sizes itself, because <code>migration threshold</code> ran "
+       "straight into its value at the fourteen cells that were right when every label "
+       "was one word.<br><br>"
+       "Two tests hold the rule rather than the instance: one compares the page against "
+       "<code>info</code> for every type the demo fixture covers, and a live one does the "
+       "same against a real vCenter — where it also checks that the VMs listed by both "
+       "are the <em>same</em> VMs, since a section that exists and is empty would "
+       "otherwise pass. A section added to a page tomorrow fails them until it reaches "
+       "the command line.",
+   tag="reported"),
+
  dict(n=246, area="Events", title="A third of the events pane spent repeating the message",
    symptom="<em>Make the events pane about 90% of the available space. There is a huge "
            "loss from long user names like vpxd-extension-xxxx — the message should take "
@@ -4715,8 +4754,8 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 738, "no network, no config, no vCenter", "the default run"),
- ("live read-only", 11, "a real vCenter, double opt-in", "1.2 s"),
+ ("unit", 741, "no network, no config, no vCenter", "the default run"),
+ ("live read-only", 12, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
 

@@ -23,9 +23,23 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, Static
 
-from .. import config, hostinfo, inventory, metrics, ops, render, telemetry, theme
+from .. import (
+    config,
+    hostinfo,
+    hostview,
+    inventory,
+    metrics,
+    ops,
+    pageview,
+    render,
+    telemetry,
+    theme,
+)
 from .. import storage as storage_mod
 from ..errors import fault_text
+from ..hostview import (
+    chips,
+)
 from ..log import mod
 from ..objects import FIT_MAX as NAME_MAX
 from ..objects import (
@@ -44,11 +58,9 @@ from .widgets import (
     KeyHints,
     PaneBar,
     checkbox,
-    chips,
     key_hint,
     pane_hints,
     pane_title,
-    solid_chip,
     type_marker,
 )
 
@@ -166,61 +178,6 @@ def _gauge(label: str, pct: float, suffix: str = "", width: int = 6) -> Text:
     return out
 
 
-def address_silence(vm, guest, tools_running: bool) -> tuple[str, str | None]:
-    """Why there are no addresses to show, in the terms the operator can act on.
-
-    Three different situations that look identical as a blank line: nobody to ask, nobody
-    listening, and nothing to say. The last one is the interesting case — a VM with a
-    connected adapter whose guest reports no interface at all is a guest whose networking
-    did not come up, and that is worth seeing on the page rather than discovering later.
-    """
-    if not tools_running:
-        return "unknown — VMware Tools is not running", theme.MUTED
-    try:
-        adapters = list(ops.nics(vm))
-    except Exception:  # noqa: BLE001 - the page must not die for a device list
-        adapters = []
-    if not adapters:
-        return "none — this VM has no network adapter", theme.MUTED
-    if not any(bool(d.connectable and d.connectable.connected) for d in adapters):
-        return "none — every adapter is disconnected", theme.ORANGE
-    return "none reported by the guest — interface down, or waiting on DHCP", theme.ORANGE
-
-
-def guest_addresses(guest) -> list[tuple[str, str]]:
-    """Every address VMware Tools reports, with the interface it is on.
-
-    Two sources, because guests differ: `ipConfig` carries the prefix length and the
-    state, and is what a modern open-vm-tools fills in — but a guest that reports only
-    the flat `ipAddress` list had nothing on screen at all, which is the report this
-    exists for. The flat list is read as a fallback per NIC rather than as a replacement,
-    so nothing is shown twice.
-
-    `guest.ipAddress` is appended last when it is in neither: vCenter picks a primary from
-    what Tools sent, and an address it knows about that no NIC claimed is worth showing
-    rather than dropping on a technicality.
-    """
-    out: list[tuple[str, str]] = []
-    seen: set[str] = set()
-
-    for nic in (getattr(guest, "net", None) or []):
-        where = nic.network or nic.macAddress or ""
-        configured = [(f"{a.ipAddress}/{a.prefixLength}", a.ipAddress)
-                      for a in (nic.ipConfig.ipAddress if nic.ipConfig else [])]
-        if not configured:
-            configured = [(address, address) for address in (nic.ipAddress or [])]
-        for shown, bare in configured:
-            if bare in seen:
-                continue
-            seen.add(bare)
-            out.append((shown, where))
-
-    primary = getattr(guest, "ipAddress", None)
-    if primary and primary not in seen:
-        out.append((primary, ""))
-    return out
-
-
 def _action_note(action, usable: bool, limit: int = 0) -> tuple[str, str]:
     """What follows an action's name: why it cannot run, or what running it means.
 
@@ -261,162 +218,6 @@ def _spaced(name: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", " ", name)
 
 
-def _widths(items, *getters, gap: int = 2) -> list[int]:
-    """Column widths measured across the rows, each with a guaranteed gap after it.
-
-    A hardcoded width is a guess about somebody else's naming, and it is wrong the moment
-    a real estate is pointed at it: a driver called `nvmxnet3_ens` in a twelve-cell column
-    and a portgroup called `mgmt-domain-cl01-vds01-pg-vsan` in an eighteen-cell one both
-    ran straight into the next column with no space at all — `nvmxnet3_ensuplink for …`,
-    which reads as one word that exists nowhere.
-
-    Measured, the column fits whatever is in it, and the gap is what guarantees the space
-    rather than the estimate having slack in it.
-    """
-    return [max((len(str(get(item))) for item in items), default=0) + gap
-            for get in getters]
-
-
-def _pnic_line(nic, widths: list[int]) -> Text:
-    """Address, link, driver and the two versions a firmware advisory is written against.
-
-    `nmlx5_core 4.23.6.5 · fw 16.34.1002` is the line an operator otherwise opens an ssh
-    session to get, and it is on the object the page has already fetched.
-    """
-    mac_w, speed_w, driver_w, version_w = widths
-    out = Text()
-    out.append(f"{nic.mac:<{mac_w}}", style=theme.MAC)
-    out.append(f"{nic.speed:<{speed_w}}",
-               style=theme.state_colour("up" if nic.speed_mb else "down"))
-    # The driver's *name* stays quiet — it is the same string on every row of a matched
-    # set — while the two versions are lit: they are what a vendor advisory is written
-    # against, and what anybody comparing two hosts is actually comparing.
-    out.append(f"{nic.driver:<{driver_w}}", style=theme.MUTED)
-    out.append(f"{nic.driver_version or theme.DASH:<{version_w}}", style=theme.VERSION)
-    if nic.firmware:
-        out.append("fw ", style=theme.MUTED)
-        out.append(f"{nic.firmware:<12}", style=theme.VERSION)
-    if nic.uplink_for:
-        out.append(f"uplink for {nic.uplink_for}", style=theme.INK)
-    else:
-        out.append("unused", style=theme.MUTED)
-    return out
-
-
-def _vmk_line(vmk, widths: list[int]) -> Text:
-    address_w, portgroup_w, mtu_w = widths
-    out = Text()
-    out.append(f"{vmk.address:<{address_w}}", style=theme.IP)
-    out.append(f"{vmk.portgroup:<{portgroup_w}}", style=theme.INK)
-    out.append(f"mtu {vmk.mtu:<{mtu_w}}", style=theme.MUTED)
-    for index, service in enumerate(vmk.services):
-        if index:
-            out.append(" ", style=theme.MUTED)
-        # Each service in its own colour: a glance at a host says which port carries what.
-        out.append_text(solid_chip(service, theme.service_colour(service)))
-    if vmk.dhcp:
-        out.append("  dhcp", style=theme.MUTED)
-    return out
-
-
-def _hba_line(hba, widths: list[int]) -> Text:
-    """Driver, model, and how many devices are behind it.
-
-    Not the status. Every adapter on every host of two independent production estates
-    reports `unknown` — SATA, PCIe and parallel SCSI alike — because vSphere only fills
-    that field in for adapter classes with a link to have a state: Fibre Channel and
-    iSCSI. A column reading "unknown" twenty-six times on a healthy host is not a status,
-    it is a rumour, and it is shown now only when the adapter actually reports one.
-    """
-    model_w, driver_w, protocol_w = widths
-    out = Text()
-    out.append(f"{hba.driver or theme.DASH:<{driver_w}}", style=theme.MUTED)
-    out.append(f"{hba.protocol or theme.DASH:<{protocol_w}}", style=theme.CYAN)
-    out.append(f"{hba.model:<{model_w}}", style=theme.INK)
-    if hba.devices:
-        out.append(f"{hba.devices} device{'s' if hba.devices != 1 else ''}", style=theme.CYAN)
-    else:
-        out.append("no devices", style=theme.MUTED)
-    if hba.status and hba.status not in ("unknown", "—"):
-        out.append(f"   {hba.status}", style=theme.state_colour(hba.status))
-    return out
-
-
-def lun_widths(luns) -> list[int]:
-    """The device section's column widths, measured across every row.
-
-    Five columns measured in one place because every row in a column has to agree about
-    its width or they do not line up at all — and because four tests were each rebuilding
-    this list by hand, which is three more chances to measure it differently from the
-    screen.
-    """
-    return _widths(luns, lambda lun: f"{lun.gb:.0f}", gap=0) + _widths(
-        luns,
-        lambda lun: " ".join(p for p in (lun.vendor, lun.model) if p) or lun.display,
-        lambda lun: ("fw " + lun.firmware) if lun.firmware else "",
-        # The tag column, measured across the section so the identifiers after it stay in
-        # one column — a host with a vSAN disk group and one without must not read as two
-        # differently-shaped tables. Measured as the chips render: two spaces of padding
-        # each, one between.
-        lambda lun: "".join(f" {tag}  " for tag in (lun.tags or ("none",))),
-        _partition_count)
-
-
-def _partition_count(lun) -> str:
-    """`(5 partitions)`, or nothing when there are none or the table could not be read."""
-    count = getattr(lun, "partitions", None)
-    if not count:
-        return ""
-    return f"({count} partition{'s' if count != 1 else ''})"
-
-
-def _lun_line(lun, widths: list[int]) -> Text:
-    """Size, media, what the drive is, and which adapter it hangs off.
-
-    The display name used to be the whole line: `Local NVMe Disk (eui.3634…004)`, whose
-    bracketed half repeats the identifier the row is already labelled with and whose other
-    half is three words for what the media, the locality and the adapter say precisely. It
-    made a section where twenty-six rows differed only in a hex string nobody reads left
-    to right — and where the one question a storage section exists to answer, which
-    controller a disk is on, was not answered at all.
-    """
-    size_w, model_w, firmware_w, tag_w, parts_w = widths
-    out = Text()
-    out.append(f"{lun.gb:>{size_w}.0f} GB  ", style=theme.INK)
-    kind = "SSD" if lun.ssd else "HDD" if lun.ssd is False else theme.DASH
-    out.append(f"{kind:<5}", style=theme.CYAN if lun.ssd else theme.MUTED)
-
-    what = " ".join(part for part in (lun.vendor, lun.model) if part) or lun.display
-    out.append(f"{what:<{model_w}}", style=theme.INK)
-    if lun.firmware:
-        out.append("fw ", style=theme.MUTED)
-        out.append(f"{lun.firmware:<{firmware_w - 3}}", style=theme.VERSION)
-    else:
-        out.append(" " * firmware_w)
-    out.append(f"{lun.adapter or theme.DASH:<9}", style=theme.MAC)
-    out.append(f"{'local' if lun.local else 'shared' if lun.local is False else '':<8}",
-               style=theme.MUTED)
-    # What has claimed the device, as chips — the same lit tag the VMkernel ports and the
-    # storage policies use, because they are read the same way: at a glance, as a set.
-    # An unclaimed device is chipped too: on a host of identical drives, which ones are
-    # free is the question, and a blank space is not an answer. `none` rather than a
-    # sentence — it sits in a column of `vsan` and `vmfs6`, where it can only mean one
-    # thing, and a column sized to a sentence pushes every identifier to the right.
-    marks = chips([(tag, theme.claim_colour(tag)) for tag in (lun.tags or ("none",))],
-                  solid=True)
-    out.append_text(marks)
-    out.append(" " * max(0, tag_w - marks.cell_len))
-    # How many partitions are on it, after what claimed it — the claim is the answer, this
-    # is the detail behind it. A disk with none carries no count: the `none` chip is
-    # already that answer, and "(0 partitions)" beside it is the same sentence twice. An
-    # unreadable partition table is blank too, and says so by having no claim either.
-    out.append(f"{_partition_count(lun):<{parts_w}}", style=theme.MUTED)
-    # The identifier last and in full. It is the longest thing on the line by three times
-    # and the least read — a section that leads with seventy-four characters of hex is a
-    # section nobody reads to the end of — but it is also the string that goes into
-    # `esxcli storage core device list -d`, so it is never shortened.
-    out.append(lun.name, style=theme.MUTED)
-    return out
 
 
 class PromptScreen(ModalScreen[str]):
@@ -1778,7 +1579,6 @@ class DetailScreen(DeployRunner, Screen):
         # has every collected property, so show those rather than failing outright.
         vm = self.live()
         glyph, style = theme.power_glyph(row.get("runtime.powerState", ""))
-        tools = row.get("guest.toolsRunningStatus", "")
 
         identity = [
             ("state", f"{glyph} {row.get('runtime.powerState', '?')}", theme.hexed(style)),
@@ -1789,59 +1589,7 @@ class DetailScreen(DeployRunner, Screen):
             ("hardware", f"{row.get('config.version', '?')} · {row.get('config.firmware', '?')}", None),
         ]
 
-        # VMware Tools deserves its own block: three separate facts (is it running, which
-        # build, is that build current) that an operator reads before deciding whether a
-        # guest shutdown or a keystroke injection will work at all.
-        running = {
-            "guestToolsRunning": ("running", theme.GREEN),
-            "guestToolsNotRunning": ("not running", theme.ORANGE),
-            "guestToolsExecutingScripts": ("executing scripts", theme.CYAN),
-        }.get(tools, (tools or "unknown", theme.MUTED))
-
-        currency = {
-            "guestToolsCurrent": ("current", theme.GREEN),
-            "guestToolsNeedUpgrade": ("upgrade available", theme.ORANGE),
-            "guestToolsSupportedOld": ("old but supported", theme.ORANGE),
-            "guestToolsSupportedNew": ("newer than the host", theme.CYAN),
-            "guestToolsTooOld": ("unsupported — too old", theme.RED),
-            "guestToolsTooNew": ("unsupported — too new", theme.RED),
-            "guestToolsBlacklisted": ("blacklisted", theme.RED),
-            "guestToolsUnmanaged": ("unmanaged (open-vm-tools)", theme.MUTED),
-            "guestToolsNotInstalled": ("not installed", theme.ORANGE),
-        }.get(row.get("guest.toolsVersionStatus2") or "", (theme.DASH, theme.MUTED))
-
-        version = row.get("guest.toolsVersion")
-        tools_block = [
-            ("status", running[0], running[1]),
-            ("version", str(version) if version else theme.DASH, None),
-            ("currency", currency[0], currency[1]),
-            (
-                "guest ops",
-                "available" if tools == "guestToolsRunning" else "unavailable",
-                theme.GREEN if tools == "guestToolsRunning" else theme.MUTED,
-            ),
-        ]
-        if vm is not None:
-            guest = vm.guest
-            found = guest_addresses(guest)
-            if not found:
-                # An empty section reads as a fault in this tool — it was reported as
-                # one. Silence is never the answer: either the guest cannot be asked, or
-                # it was asked and had nothing to say, and those are different problems.
-                why, colour = address_silence(vm, guest, tools == "guestToolsRunning")
-                tools_block.append(("addresses", why, colour))
-            for index, (address, where) in enumerate(found):
-                line = Text(address, style=theme.IP)
-                if where:
-                    # Which NIC it is on, in the muted grey: on a VM with two legs the
-                    # addresses are the answer and the interface is what makes them
-                    # actionable — which one to ssh to, which one the firewall sees.
-                    line.append(f"   {where}", style=theme.MUTED)
-                tools_block.append(
-                    ("addresses" if index == 0 else CONTINUED, line, None)
-                )
-            if guest.guestFamily:
-                tools_block.insert(3, ("family", guest.guestFamily, None))
+        tools_block = pageview.tools_rows(row, vm, continued=CONTINUED)
 
         cpu = row.get("config.hardware.numCPU", 0)
         memory = row.get("config.hardware.memoryMB", 0)
@@ -2282,51 +2030,9 @@ class DetailScreen(DeployRunner, Screen):
         except Exception as exc:  # noqa: BLE001 - a partial view beats an empty screen
             return [*blocks, ("CONFIGURATION", [("error", str(exc), theme.RED)])]
 
-        # Measured once per block rather than per row: every row in a column has to agree
-        # about its width or they do not line up at all.
-        pnic_w = _widths(detail.pnics, lambda n: n.mac, lambda n: n.speed,
-                         lambda n: n.driver, lambda n: n.driver_version or theme.DASH)
-        vmk_w = _widths(detail.vmknics, lambda v: v.address, lambda v: v.portgroup,
-                        lambda v: v.mtu)
-        hba_w = _widths(detail.hbas, lambda h: h.model, lambda h: h.driver or theme.DASH,
-                        lambda h: h.protocol or theme.DASH)
-        lun_w = lun_widths(detail.luns)
-
-        blocks.append(
-            (
-                "NETWORK TOPOLOGY",
-                [("", text, theme.CYAN if hint == "head" else
-                  theme.MUTED if hint == "muted" else theme.INK)
-                 for text, hint in hostinfo.topology(detail.switches)],
-            )
-        )
-        blocks.append(
-            (
-                "PHYSICAL NICS",
-                [(nic.device, _pnic_line(nic, pnic_w), None) for nic in detail.pnics],
-            )
-        )
-        blocks.append(
-            (
-                "VMKERNEL PORTS",
-                [(vmk.device, _vmk_line(vmk, vmk_w), None) for vmk in detail.vmknics],
-            )
-        )
-        blocks.append(
-            (
-                "STORAGE ADAPTERS",
-                [(hba.device, _hba_line(hba, hba_w), None) for hba in detail.hbas],
-            )
-        )
-        blocks.append(
-            (
-                "STORAGE DEVICES",
-                # No label: the identifier is on the line itself, at the end. As a label
-                # it set the section's whole column width to its own length and pushed
-                # every readable column off the right of the pane.
-                [("", _lun_line(lun, lun_w), None) for lun in detail.luns],
-            )
-        )
+        # Both surfaces build these from one function: the CLI prints the same five
+        # sections, and a second copy of them is how the two came to disagree.
+        blocks.extend(hostview.config_blocks(detail))
         return blocks
 
     def _evacuation_rows(self, row):
@@ -2447,17 +2153,7 @@ class DetailScreen(DeployRunner, Screen):
 
     def _attached_rows(self):
         """The VMs this network or datastore carries, resolved through the cache."""
-        from .. import inventory
-
-        refs = {ref._moId for ref in (self.row.get("vm") or [])}
-        if not refs:
-            return []
-        try:
-            rows = [r for r in inventory.rows_for(self.app.session, "vm") if r["moref"] in refs]
-            rows += [r for r in inventory.rows_for(self.app.session, "tpl") if r["moref"] in refs]
-        except Exception:  # noqa: BLE001
-            return []
-        return sorted(rows, key=lambda r: r.get("name", "").lower())
+        return pageview.attached_vms(self.app.session, self.row)
 
     def _load_devices(self, rows) -> None:
         """Read every listed VM's hardware in one call, not one call per VM.
@@ -3249,21 +2945,7 @@ class DetailScreen(DeployRunner, Screen):
 
     def _cluster_vms_rows(self):
         """(VM rows, hidden agent count) — shared by the page and the open-child picker."""
-        from .. import inventory
-        from ..objects import is_agent
-
-        prefix = self.row.get("path", "").rstrip("/") + "/"
-        try:
-            hosts = {r["moref"] for r in inventory.rows_for(self.app.session, "h")
-                     if r.get("path", "").startswith(prefix)}
-            everything = [
-                r for r in inventory.rows_for(self.app.session, "vm")
-                if r.get("runtime.host") is not None and r["runtime.host"]._moId in hosts
-            ]
-        except Exception:  # noqa: BLE001
-            return [], 0
-        rows = [r for r in everything if not is_agent(r)]
-        return sorted(rows, key=lambda r: r.get("name", "").lower()), len(everything) - len(rows)
+        return pageview.cluster_vms(self.app.session, self.row)
 
     def _cluster_vms(self):
         """Every VM in the cluster, by name, with the host it is running on.
@@ -3363,62 +3045,8 @@ class DetailScreen(DeployRunner, Screen):
         return rows
 
     def _drs_rows(self):
-        """DRS configuration as vCenter stores it, decoded."""
-        obj = self.live()
-        config = getattr(obj, "configurationEx", None)
-        drs = getattr(config, "drsConfig", None)
-        if drs is None:
-            return [("", Text("not available", style=theme.MUTED), None)]
-
-        enabled = bool(drs.enabled)
-        rows = [
-            ("enabled", "yes" if enabled else "no", theme.state_colour(enabled)),
-        ]
-        if enabled:
-            behaviour = str(drs.defaultVmBehavior or "")
-            rows += [
-                ("automation", behaviour, theme.GREEN if behaviour == "fullyAutomated"
-                 else theme.ORANGE),
-                # 1 is most conservative, 5 most aggressive — the number alone means little.
-                ("migration threshold", f"{drs.vmotionRate} of 5 "
-                 f"({'conservative' if drs.vmotionRate <= 2 else 'aggressive' if drs.vmotionRate >= 4 else 'moderate'})",
-                 None),
-                ("vm overrides", str(len(getattr(config, "drsVmConfig", None) or [])), None),
-                ("rules", str(len(getattr(config, "rule", None) or [])), None),
-            ]
-            proactive = getattr(config, "proactiveDrsConfig", None)
-            if proactive is not None:
-                rows.append(("predictive drs", "yes" if proactive.enabled else "no",
-                             theme.state_colour(proactive.enabled)))
-            rows += self._drs_faults(obj)
-        return rows
-
-    def _drs_faults(self, obj):
-        """VMs DRS wanted to move and could not, and moves it is waiting to be told to make.
-
-        The reason is a fault class name — `VmToHostAntiAffinityRuleViolation` — which is
-        unreadable and precise, so it is spaced into words rather than translated into
-        something friendlier and wronger.
-        """
-        rows = []
-        for fault in (getattr(obj, "drsFault", None) or []):
-            for entry in (fault.faultsByVm or []):
-                name = getattr(entry.vm, "name", None) or "?"
-                reasons = ", ".join(_spaced(type(f).__name__) for f in (entry.fault or []))
-                line = Text(f"{name}  ", style=theme.INK)
-                line.append(reasons or "no reason given", style=theme.ORANGE)
-                rows.append(("cannot move", line, None))
-
-        pending = getattr(obj, "recommendation", None) or []
-        if pending:
-            # Fully automated DRS applies these itself, so a standing recommendation means
-            # somebody has to press something.
-            first = pending[0]
-            line = Text(f"{len(pending)} waiting", style=theme.AMBER)
-            line.append(f"   {getattr(first, 'reasonText', '') or first.type}",
-                        style=theme.MUTED)
-            rows.append(("recommendations", line, None))
-        return rows
+        """DRS configuration as vCenter stores it, decoded — shared with `cluster info`."""
+        return pageview.drs_rows(self.live())
 
     def _ha_rows(self):
         """HA configuration, including the admission-control policy in words.
@@ -3426,45 +3054,7 @@ class DetailScreen(DeployRunner, Screen):
         Reads the same `configurationEx` the DRS block does, and through the same cache:
         two blocks asking one cluster for one property cost one round trip, not two.
         """
-        obj = self.live()
-        config = getattr(obj, "configurationEx", None)
-        das = getattr(config, "dasConfig", None)
-        if das is None:
-            return [("", Text("not available", style=theme.MUTED), None)]
-
-        enabled = bool(das.enabled)
-        rows = [("enabled", "yes" if enabled else "no", theme.state_colour(enabled))]
-        if not enabled:
-            return rows
-
-        rows += [
-            ("host monitoring", str(das.hostMonitoring or "?"),
-             theme.state_colour(str(das.hostMonitoring or "").replace("Enabled", "enabled"))),
-            ("vm monitoring", str(das.vmMonitoring or "?"), None),
-            ("admission control", "enabled" if das.admissionControlEnabled else "disabled",
-             theme.state_colour(bool(das.admissionControlEnabled))),
-        ]
-
-        policy = das.admissionControlPolicy
-        if policy is not None:
-            name = type(policy).__name__.replace("ClusterFailures", "").replace("AdmissionControlPolicy", "")
-            detail = ""
-            if hasattr(policy, "failoverLevel"):
-                detail = f"tolerate {policy.failoverLevel} host failure(s)"
-            elif hasattr(policy, "cpuFailoverResourcesPercent"):
-                detail = (f"reserve {policy.cpuFailoverResourcesPercent}% cpu / "
-                          f"{policy.memoryFailoverResourcesPercent}% memory")
-            rows.append(("policy", f"{name}  {detail}".strip(), None))
-
-        defaults = das.defaultVmSettings
-        if defaults is not None:
-            rows += [
-                ("isolation response", str(defaults.isolationResponse or "none"), None),
-                ("restart priority", str(defaults.restartPriority or "none"), None),
-            ]
-        rows.append(("heartbeat datastores",
-                     str(das.hBDatastoreCandidatePolicy or "?"), None))
-        return rows
+        return pageview.ha_rows(self.live())
 
     def _allocation_rows(self, allocation, usage, *, cpu: bool, stats=None,
                          configured_mb: int | None = None):
@@ -3585,18 +3175,8 @@ class DetailScreen(DeployRunner, Screen):
 
     def _children_rows(self, tag: str):
         """Objects of one type whose parent is this one, as detail rows."""
-        from .. import inventory
-
-        me = self.row["moref"]
-        try:
-            rows = inventory.rows_for(self.app.session, tag)
-        except Exception:  # noqa: BLE001
-            return []
         out = []
-        for child in sorted(rows, key=lambda r: r.get("name", "").lower()):
-            parent = child.get("parent")
-            if getattr(parent, "_moId", None) != me:
-                continue
+        for child in pageview.children_of(self.app.session, self.row, tag):
             line = Text()
             state = child.get("runtime.powerState")
             if state:

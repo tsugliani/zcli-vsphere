@@ -323,13 +323,27 @@ def sections(blocks: list[tuple[str, list[tuple[str, Any]]]], *, width: int = 14
 
     Uppercase cyan heading, then aligned ``label  value`` pairs. Values may be a Rich
     renderable, which is how usage bars and nested tables get in.
+
+    The label column is the given width or the longest label, whichever is wider: fourteen
+    was chosen when every label was one word, and `migration threshold` ran straight into
+    its value. Capped, because one long label should not indent every other line on the
+    page past reading.
     """
+    labels = [len(str(label)) for _heading, entries in blocks for label, *_ in entries
+              if label]
+    width = min(max([width, *(size + 2 for size in labels)]), 26)
     out = console()
     for heading, entries in blocks:
         if not entries:
             continue
         out.print(Padding(Text(heading, style="sect"), (1, 0, 0, 2)))
         for label, value in entries:
+            if label is None:
+                # No label at all: the line carries its own identifier and wants the
+                # width. A storage device line is 110 cells before the label column is
+                # even considered.
+                out.print(Padding(_as_text(value), (0, 0, 0, 4)))
+                continue
             if label == "":
                 # Continuation line: keeps a multi-line value aligned under its label.
                 out.print(Padding(_as_text(value), (0, 0, 0, 4 + width)))

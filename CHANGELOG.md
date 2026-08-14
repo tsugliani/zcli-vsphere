@@ -9,6 +9,18 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`info` carries everything the detail page shows, on every type** — a host's network
+  topology, physical NICs, VMkernel ports, storage adapters and storage devices; a
+  cluster's utilisation, per-host table, VMs, DRS and HA; a VM's utilisation, VMware Tools
+  block, network cards and OVF properties; the VMs on a datastore, a network and a pool.
+  The selection and the decoding are shared with the TUI now, so the two cannot drift.
+
+- **`--section` on every `info` command**, repeatable, with `--section ?` listing what an
+  object has and an ambiguous prefix refused rather than guessed. `--json` carries the same
+  sections as data.
+
 ### Changed
 
 - **The events pane takes the screen and gives the width to the messages.** 95% wide, 90%

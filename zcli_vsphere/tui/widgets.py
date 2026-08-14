@@ -355,44 +355,6 @@ def checkbox(label: str, value: bool) -> Text:
     return out
 
 
-def chip(label: str, colour: str = theme.CYAN) -> Text:
-    """A short fact as a lit tag rather than as part of a sentence.
-
-    The same device the view bar uses for the current view: a background rather than a
-    colour on the text, because at a glance a chip is one shape and a phrase is not. For
-    facts that are read as a set — a storage policy's rules, a network's properties —
-    where a comma-separated line makes the reader parse before they can scan.
-    """
-    return Text(f" {label} ", style=f"{colour} on {theme.LINE}")
-
-
-def solid_chip(label: str, colour: str = theme.CYAN) -> Text:
-    """A chip whose *background* is the colour, with the label knocked out of it.
-
-    The VMkernel service tags have always been drawn this way and they are the loudest,
-    most legible thing on the host page, so this is the shape anything naming a subsystem
-    takes. `chip()` above — colour on the panel line — is the quieter form, for facts read
-    as a set rather than as a status.
-
-    The two were written separately and diverged: the storage claims arrived as `chip()`
-    and read as grey beside the amber VMkernel tag they were meant to match, which is the
-    exact failure the shared colour table was added to prevent. One definition now, used
-    by both.
-    """
-    return Text(f" {label} ", style=f"bold {theme.BAR} on {colour}")
-
-
-def chips(items: list[tuple[str, str]], solid: bool = False) -> Text:
-    """A row of chips, one space apart. `items` is (label, colour)."""
-    out = Text()
-    draw = solid_chip if solid else chip
-    for index, (label, colour) in enumerate(items):
-        if index:
-            out.append(" ")
-        out.append_text(draw(label, colour))
-    return out
-
-
 def pane_title(text: str) -> Text:
     """The header line every popup carries."""
     return Text(f" {text}", style=f"bold {theme.INK}")

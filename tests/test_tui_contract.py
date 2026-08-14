@@ -5475,7 +5475,7 @@ def test_host_table_columns_keep_their_gap_whatever_the_names_are():
     """
     from types import SimpleNamespace as N
 
-    from zcli_vsphere.tui.detail import _pnic_line, _vmk_line, _widths
+    from zcli_vsphere.hostview import _pnic_line, _vmk_line, _widths
 
     pnics = [N(mac="00:50:56:91:af:a8", speed="10 Gb", speed_mb=10000,
                driver="nvmxnet3_ens", uplink_for="mgmt-domain-cl01-vds01",

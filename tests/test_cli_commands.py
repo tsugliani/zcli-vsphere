@@ -1279,7 +1279,7 @@ def test_every_address_vmware_tools_reports_is_shown_with_its_interface():
     """
     from types import SimpleNamespace as N
 
-    from zcli_vsphere.tui.detail import guest_addresses
+    from zcli_vsphere.pageview import guest_addresses
 
     def nic(network, mac, configured=(), flat=()):
         return N(network=network, macAddress=mac, ipAddress=list(flat),
@@ -1326,7 +1326,7 @@ def test_a_vm_with_no_addresses_says_why_rather_than_showing_a_blank():
     from types import SimpleNamespace as N
 
     from zcli_vsphere import theme
-    from zcli_vsphere.tui.detail import address_silence
+    from zcli_vsphere.pageview import address_silence
 
     def adapter(connected=True):
         return N(connectable=N(connected=connected))
@@ -1434,3 +1434,65 @@ def test_a_device_claimed_twice_is_tagged_once_per_claim():
     ))
 
     assert claims["naa.boot"] == ["vmfs6", "esx-osdata"], claims
+
+
+def test_info_can_be_asked_for_one_section(monkeypatch):
+    """Asked for with the parity rule: the CLI carries everything the page shows, so it
+    also has to be filterable — a host page's worth of output in a terminal is only
+    useful if you can ask it for the part you came for.
+
+    `--section ?` lists what there is, an unknown name says what there was, and a prefix
+    that matches two sections is refused rather than guessed: a host has both
+    `STORAGE ADAPTERS` and `STORAGE DEVICES`.
+    """
+    row = {"name": "esxi01", "moref": "host-1", "path": "/dc/host/esxi01", "tag": "h",
+           "obj": None, "runtime.connectionState": "connected",
+           "config.product.version": "8.0.3", "config.product.build": "24859861",
+           "summary.hardware.model": "PowerEdge", "summary.hardware.vendor": "Dell",
+           "summary.hardware.numCpuCores": 40, "summary.hardware.numCpuPkgs": 2,
+           "summary.hardware.cpuMhz": 3093, "summary.hardware.memorySize": 800 * 1024**3,
+           "summary.hardware.cpuModel": "Xeon Gold"}
+
+    out, _ = run(monkeypatch, ["host", "info", "esxi01", "-s", "hardware"], rows=[row])
+    assert "HARDWARE" in out.output and "PowerEdge" in out.output
+    assert "STATE" not in out.output, "asked for one section and got the others too"
+
+    listed, _ = run(monkeypatch, ["host", "info", "esxi01", "-s", "?"], rows=[row])
+    assert listed.exit_code == 2
+    for name in ("state", "hardware", "evacuation"):
+        assert name in listed.output
+
+    unknown, _ = run(monkeypatch, ["host", "info", "esxi01", "-s", "widgets"], rows=[row])
+    assert unknown.exit_code == 2 and "widgets" in unknown.output and "hardware" in unknown.output
+
+    # Repeatable, and in the page's order rather than the order they were typed: the
+    # order is what makes two hosts comparable side by side.
+    both, _ = run(monkeypatch, ["host", "info", "esxi01", "-s", "load", "-s", "state"],
+                  rows=[row])
+    assert both.output.index("STATE") < both.output.index("LOAD")
+
+
+def test_info_json_carries_the_sections(monkeypatch):
+    """The point of the parity rule: what the page shows has to be *queryable*, not only
+    printable. A screen is not a scripting interface, and the CLI is the surface that gets
+    diffed between two hosts and piped into something else.
+    """
+    import json
+
+    row = {"name": "esxi01", "moref": "host-1", "path": "/dc/host/esxi01", "tag": "h",
+           "obj": None, "runtime.connectionState": "connected",
+           "runtime.inMaintenanceMode": False,
+           "config.product.version": "8.0.3", "config.product.build": "24859861",
+           "summary.hardware.model": "PowerEdge", "summary.hardware.vendor": "Dell",
+           "summary.hardware.numCpuCores": 40, "summary.hardware.numCpuPkgs": 2,
+           "summary.hardware.cpuMhz": 3093, "summary.hardware.memorySize": 800 * 1024**3,
+           "summary.hardware.cpuModel": "Xeon Gold"}
+
+    out, _ = run(monkeypatch, ["--json", "host", "info", "esxi01", "-s", "state"],
+                 rows=[row])
+    payload = json.loads(out.output)
+    assert payload["sections"]["state"]["connection"] == "connected"
+    assert payload["sections"]["state"]["maintenance"] == "no"
+    # Identity is still there: a section filter narrows the sections, not the object.
+    assert payload["moref"] == "host-1" and payload["name"] == "esxi01"
+    assert "hardware" not in payload["sections"]
