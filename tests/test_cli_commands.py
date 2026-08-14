@@ -1471,6 +1471,14 @@ def test_info_can_be_asked_for_one_section(monkeypatch):
                   rows=[row])
     assert both.output.index("STATE") < both.output.index("LOAD")
 
+    # And a list in one flag, commas or spaces, because that is what anybody types first
+    # and refusing it teaches nothing — it means retyping the line with more flags in it.
+    for spelling in ("load,state", "load, state", "load state"):
+        listed_together, _ = run(monkeypatch, ["host", "info", "esxi01", "-s", spelling],
+                                 rows=[row])
+        assert "STATE" in listed_together.output and "LOAD" in listed_together.output, spelling
+        assert "HARDWARE" not in listed_together.output, spelling
+
 
 def test_info_json_carries_the_sections(monkeypatch):
     """The point of the parity rule: what the page shows has to be *queryable*, not only
@@ -1496,3 +1504,55 @@ def test_info_json_carries_the_sections(monkeypatch):
     # Identity is still there: a section filter narrows the sections, not the object.
     assert payload["moref"] == "host-1" and payload["name"] == "esxi01"
     assert "hardware" not in payload["sections"]
+
+
+def test_every_command_that_takes_sections_takes_them_the_same_way(monkeypatch):
+    """Asked for after the comma landed on `host info`: make it work everywhere it is
+    offered.
+
+    Walks the command tree rather than naming the seven commands, so a type that grows an
+    `info` tomorrow is covered without anybody remembering this test. Each one is asked
+    what sections it has, then asked for two of them in a single comma-separated flag —
+    which is the whole contract: one parser behind every `--section`.
+    """
+    import typer.main
+
+    from zcli_vsphere.cli import app as cli_app
+
+    def commands(cmd, path=()):
+        subs = getattr(cmd, "commands", None)
+        if subs:
+            for name, sub in subs.items():
+                yield from commands(sub, (*path, name))
+            return
+        if "--section" in [o for p in cmd.params for o in getattr(p, "opts", [])]:
+            yield list(path)
+
+    found = list(commands(typer.main.get_command(cli_app)))
+    assert len(found) >= 7, f"only {len(found)} commands take --section: {found}"
+
+    for path in found:
+        tag = {"vm": "vm", "host": "h", "cluster": "cl", "net": "pg", "ds": "ds",
+               "vapp": "va", "pool": "rp"}[path[0]]
+        row = {"name": "thing", "moref": f"{tag}-1", "path": f"/dc/{tag}/thing",
+               "tag": tag, "obj": None, "runtime.connectionState": "connected"}
+
+        listed, _ = run(monkeypatch, [*path, "thing", "-s", "?"], rows=[row])
+        assert listed.exit_code == 2, f"{path}: --section ? did not list"
+        # The message is printed once as an error and once by the log sink, and the
+        # rendered one wraps — so this takes the words that look like section names
+        # rather than trusting where the line breaks fall.
+        import re
+
+        listing = listed.output.split("sections on this object:")[1]
+        names = [word for word in re.findall(r"[a-z][a-z-]+", listing.split("exit")[0])
+                 if word != "usage"]
+        assert len(names) >= 2, f"{path}: only {names}"
+
+        pair = names[:2]
+        together, _ = run(monkeypatch, [*path, "thing", "-s", ", ".join(pair)], rows=[row])
+        assert together.exit_code == 0, f"{path}: -s '{', '.join(pair)}' failed"
+        # Names are lowercase on the command line and uppercase as headings.
+        for name in pair:
+            assert name.replace("-", " ").upper() in together.output, (
+                f"{path}: asked for {name} in a list and it is not in the output")

@@ -136,6 +136,34 @@ REFERENCE: list[tuple] = [
   <span class="m">use a path or a moref · exit 4</span></pre>""",
     ),
     (
+        "sections", "Reading one object", "Everything the page shows, one section at a time",
+        """<code>… info</code> carries every section its detail page draws — a host's network
+        topology, NICs, VMkernel ports and both storage sections; a cluster's utilisation,
+        per-host table, VMs, DRS and HA; a VM's counters, Tools block, cards and OVF
+        properties. The <em>selection</em> and the <em>decoding</em> are shared code, so the
+        two surfaces cannot come to know different things. That is a page of output in a
+        terminal, so every <code>info</code> takes <code>--section</code>: repeatable, in
+        page order whatever order you type, comma- or space-separated inside one flag or
+        spread across several, and <code>--section ?</code> lists what this object has. <code>--json</code> carries the same sections as data — the point is
+        that it be queryable, not only printable.""",
+        """<pre class="term">$ zcli-vsphere host info esxi11 <span class="y">--section ?</span>
+  <span class="r">✗ usage</span>  sections on this object: state, hardware, load, evacuation,
+           network-topology, physical-nics, vmkernel-ports,
+           storage-adapters, storage-devices, ids
+
+$ zcli-vsphere host info esxi11 <span class="y">-s "hardware, physical-nics, storage-devices"</span>
+  <span class="g">STORAGE DEVICES</span>
+    <span class="m"> 894 GB  SSD  ATA Micron_5300  fw U001  vmhba1  local </span> vmfs6  esx-osdata <span class="m"> (5 partitions)</span>
+    <span class="m">1788 GB  SSD  NVMe Micron_7450 fw E2MU110 vmhba2 local </span> vsan <span class="m">             (2 partitions)</span>
+
+$ zcli-vsphere host info esxi11 <span class="y">-s storage</span>
+  <span class="r">✗ usage</span>  'storage' matches storage-adapters and storage-devices — say which
+
+$ zcli-vsphere <span class="y">--json</span> host info esxi11 -s state | jq .sections.state
+  <span class="m">{</span> "connection": "connected", "maintenance": "no",
+    "version": "ESXi 8.0.3 build 24859861" <span class="m">}</span></pre>""",
+    ),
+    (
         "keymap", "Keymap", "What the TUI answers to",
         """Every footer names the keys that screen actually binds — checked by a test, after
         three separate occasions where a footer advertised something nothing had

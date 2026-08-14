@@ -17,9 +17,9 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   block, network cards and OVF properties; the VMs on a datastore, a network and a pool.
   The selection and the decoding are shared with the TUI now, so the two cannot drift.
 
-- **`--section` on every `info` command**, repeatable, with `--section ?` listing what an
-  object has and an ambiguous prefix refused rather than guessed. `--json` carries the same
-  sections as data.
+- **`--section` on every `info` command** — repeatable, comma- or space-separated inside one
+  flag, with `--section ?` listing what an object has and an ambiguous prefix refused rather
+  than guessed. `--json` carries the same sections as data.
 
 ### Changed
 

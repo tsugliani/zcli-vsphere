@@ -231,6 +231,7 @@ section[id], .sub[id] { scroll-margin-top:104px; }
 <a data-nav="install" href="#install">Running it</a>
 <a data-nav="conventions" href="#conventions">Conventions</a>
 <a data-nav="identity" href="#identity">Identity</a>
+<a data-nav="sections" href="#sections">Reading one object</a>
 <a data-nav="keymap" href="#keymap">Keymap</a>
 <a data-nav="errors" href="#errors">When it goes wrong</a>
 <a data-nav="objects" href="#objects">Object model</a>
@@ -298,6 +299,7 @@ section[id], .sub[id] { scroll-margin-top:104px; }
 <nav class="subs" data-subs="install" hidden><a href="#install">Running it</a>
 <a href="#conventions">Conventions</a>
 <a href="#identity">Identity</a>
+<a href="#sections">Reading one object</a>
 <a href="#keymap">Keymap</a>
 <a href="#errors">When it goes wrong</a>
 <a href="#objects">Object model</a>
@@ -305,6 +307,7 @@ section[id], .sub[id] { scroll-margin-top:104px; }
 <nav class="subs" data-subs="conventions" hidden><a href="#install">Running it</a>
 <a href="#conventions">Conventions</a>
 <a href="#identity">Identity</a>
+<a href="#sections">Reading one object</a>
 <a href="#keymap">Keymap</a>
 <a href="#errors">When it goes wrong</a>
 <a href="#objects">Object model</a>
@@ -312,6 +315,15 @@ section[id], .sub[id] { scroll-margin-top:104px; }
 <nav class="subs" data-subs="identity" hidden><a href="#install">Running it</a>
 <a href="#conventions">Conventions</a>
 <a href="#identity">Identity</a>
+<a href="#sections">Reading one object</a>
+<a href="#keymap">Keymap</a>
+<a href="#errors">When it goes wrong</a>
+<a href="#objects">Object model</a>
+<a href="#testing">Verification</a></nav>
+<nav class="subs" data-subs="sections" hidden><a href="#install">Running it</a>
+<a href="#conventions">Conventions</a>
+<a href="#identity">Identity</a>
+<a href="#sections">Reading one object</a>
 <a href="#keymap">Keymap</a>
 <a href="#errors">When it goes wrong</a>
 <a href="#objects">Object model</a>
@@ -319,6 +331,7 @@ section[id], .sub[id] { scroll-margin-top:104px; }
 <nav class="subs" data-subs="keymap" hidden><a href="#install">Running it</a>
 <a href="#conventions">Conventions</a>
 <a href="#identity">Identity</a>
+<a href="#sections">Reading one object</a>
 <a href="#keymap">Keymap</a>
 <a href="#errors">When it goes wrong</a>
 <a href="#objects">Object model</a>
@@ -326,6 +339,7 @@ section[id], .sub[id] { scroll-margin-top:104px; }
 <nav class="subs" data-subs="errors" hidden><a href="#install">Running it</a>
 <a href="#conventions">Conventions</a>
 <a href="#identity">Identity</a>
+<a href="#sections">Reading one object</a>
 <a href="#keymap">Keymap</a>
 <a href="#errors">When it goes wrong</a>
 <a href="#objects">Object model</a>
@@ -333,6 +347,7 @@ section[id], .sub[id] { scroll-margin-top:104px; }
 <nav class="subs" data-subs="objects" hidden><a href="#install">Running it</a>
 <a href="#conventions">Conventions</a>
 <a href="#identity">Identity</a>
+<a href="#sections">Reading one object</a>
 <a href="#keymap">Keymap</a>
 <a href="#errors">When it goes wrong</a>
 <a href="#objects">Object model</a>
@@ -340,6 +355,7 @@ section[id], .sub[id] { scroll-margin-top:104px; }
 <nav class="subs" data-subs="testing" hidden><a href="#install">Running it</a>
 <a href="#conventions">Conventions</a>
 <a href="#identity">Identity</a>
+<a href="#sections">Reading one object</a>
 <a href="#keymap">Keymap</a>
 <a href="#errors">When it goes wrong</a>
 <a href="#objects">Object model</a>
@@ -9265,6 +9281,30 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
       vm-4471  /zpod-dc01/vm/Workloads/zpod-dns        <span class="m">○ off</span>
       vm-9902  /zpod-dc01/vm/Templates/zpod-dns        <span class="m">○ off</span>
   <span class="m">use a path or a moref · exit 4</span></pre></div></section>
+<section id="sections"><div class="col"><div class="eyebrow">Reading one object</div><h2>Everything the page shows, one section at a time</h2><p><code>… info</code> carries every section its detail page draws — a host's network
+        topology, NICs, VMkernel ports and both storage sections; a cluster's utilisation,
+        per-host table, VMs, DRS and HA; a VM's counters, Tools block, cards and OVF
+        properties. The <em>selection</em> and the <em>decoding</em> are shared code, so the
+        two surfaces cannot come to know different things. That is a page of output in a
+        terminal, so every <code>info</code> takes <code>--section</code>: repeatable, in
+        page order whatever order you type, comma- or space-separated inside one flag or
+        spread across several, and <code>--section ?</code> lists what this object has. <code>--json</code> carries the same sections as data — the point is
+        that it be queryable, not only printable.</p><pre class="term">$ zcli-vsphere host info esxi11 <span class="y">--section ?</span>
+  <span class="r">✗ usage</span>  sections on this object: state, hardware, load, evacuation,
+           network-topology, physical-nics, vmkernel-ports,
+           storage-adapters, storage-devices, ids
+
+$ zcli-vsphere host info esxi11 <span class="y">-s "hardware, physical-nics, storage-devices"</span>
+  <span class="g">STORAGE DEVICES</span>
+    <span class="m"> 894 GB  SSD  ATA Micron_5300  fw U001  vmhba1  local </span> vmfs6  esx-osdata <span class="m"> (5 partitions)</span>
+    <span class="m">1788 GB  SSD  NVMe Micron_7450 fw E2MU110 vmhba2 local </span> vsan <span class="m">             (2 partitions)</span>
+
+$ zcli-vsphere host info esxi11 <span class="y">-s storage</span>
+  <span class="r">✗ usage</span>  'storage' matches storage-adapters and storage-devices — say which
+
+$ zcli-vsphere <span class="y">--json</span> host info esxi11 -s state | jq .sections.state
+  <span class="m">{</span> "connection": "connected", "maintenance": "no",
+    "version": "ESXi 8.0.3 build 24859861" <span class="m">}</span></pre></div></section>
 <section id="keymap"><div class="col"><div class="eyebrow">Keymap</div><h2>What the TUI answers to</h2><p>Every footer names the keys that screen actually binds — checked by a test, after
         three separate occasions where a footer advertised something nothing had
         implemented.</p><div class="keys">
@@ -9345,7 +9385,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
         an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.</p><div class="cmds"><table><tbody>
-        <tr><td>unit</td><td>741 tests, including 49 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
+        <tr><td>unit</td><td>742 tests, including 49 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
         <tr><td>live read-only</td><td>Inventory, batching bounds, descriptor parsing against real hardware.</td></tr>
         <tr><td>live mutating</td><td>Behind a second flag. Creates and destroys only its own prefixed objects.</td></tr>
         </tbody></table></div></div></section></main>
@@ -9355,7 +9395,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
   Every screenshot on this page is an SVG export of the real TUI, rendered against a
   fixture inventory shaped after a service-provider vCenter — nested folders, a datastore
   cluster, distributed switches, vApps holding their VMs. Every terminal example is copied
-  from a real run against a lab vCenter. 741 unit tests including 49 screen
+  from a real run against a lab vCenter. 742 unit tests including 49 screen
   snapshots, plus a live tier run against real hardware.
 </footer>
 </div>

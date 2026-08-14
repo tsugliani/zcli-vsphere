@@ -3678,6 +3678,16 @@ ISSUES = [
        "what <code>guestToolsSupportedOld</code> means. Those are facts about vSphere, "
        "and two copies of a fact is how the surfaces come to disagree without anybody "
        "noticing.<br><br>"
+       "A list goes in one flag or several — <code>-s \"hardware, physical-nics\"</code> "
+       "and <code>-s hardware -s physical-nics</code> are the same request. The comma is "
+       "what anybody types first, and refusing it teaches nothing: it just means retyping "
+       "the line with more flags in it. It works on all seven commands that offer "
+       "<code>--section</code> because there is one parser behind the flag, and the test "
+       "walks the command tree rather than naming them — a type that grows an "
+       "<code>info</code> tomorrow is covered without anybody remembering to add it. A "
+       "section asked for <em>by name</em> also prints when it is empty, which sections "
+       "nobody asked for do not: silence in answer to a direct question cannot be told "
+       "apart from a command that did not run.<br><br>"
        "Sections are named for what they are rather than by position: "
        "<code>storage-adapters</code> and <code>storage-devices</code>, not "
        "<code>storage</code>, and a prefix matching both is refused rather than guessed. "
@@ -4754,7 +4764,7 @@ FEATURES = [
 ]
 
 TESTS = [
- ("unit", 741, "no network, no config, no vCenter", "the default run"),
+ ("unit", 742, "no network, no config, no vCenter", "the default run"),
  ("live read-only", 12, "a real vCenter, double opt-in", "1.2 s"),
  ("live mutating", 16, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]

@@ -187,6 +187,19 @@ operations; snapshot trees; portgroup switching; disk growth; CPU/RAM changes; t
 pane listing everything that can be done to the object in front of you, with the unavailable ones saying what they
 need.
 
+**One object, in as much detail as the screen shows.** `info` carries every section its detail page draws — and
+because that is a page of output in a terminal, every `info` takes `--section`:
+
+```sh
+zcli-vsphere host info esxi11 --section ?          # what sections this object has
+zcli-vsphere host info esxi11 -s storage-devices   # just the disks, with their claims and partition counts
+zcli-vsphere host info esxi11 -s "state, load"     # a list in one flag, or -s state -s load
+zcli-vsphere --json host info esxi11 | jq .sections.vmkernel-ports
+```
+
+An ambiguous prefix is refused rather than guessed — a host has both `storage-adapters` and `storage-devices`. A
+test compares each detail page against its `info` command and fails when the page knows something the CLI does not.
+
 **Keystroke injection.** `vm keys` types directly into a VM's virtual keyboard via `PutUsbScanCodes` — no console
 session, and your own terminal, browser and keymap are all out of the path. What you write is what the guest gets.
 Items are an ordered sequence of literal strings and `@key` tokens, so a whole interaction is one command and one

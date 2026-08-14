@@ -468,6 +468,11 @@ def _pick_sections(blocks, wanted: list[str] | None):
     names = _section_names(blocks)
     if not wanted:
         return blocks
+    # One flag or several, and commas inside either: `-s a,b`, `-s "a, b"` and `-s a -s b`
+    # are the same request. The comma is what anybody types first, and refusing it teaches
+    # nothing — it just means retyping the line with more flags in it.
+    wanted = [part for item in wanted for part in str(item).replace(" ", ",").split(",")
+              if part.strip()]
     if any(item.strip() in ("?", "list") for item in wanted):
         raise UsageError("sections on this object: " + ", ".join(names))
     chosen: list[str] = []
@@ -486,7 +491,13 @@ def _pick_sections(blocks, wanted: list[str] | None):
         else:
             raise UsageError(
                 f"no section {item!r} on this object — there is: " + ", ".join(names))
-    return [block for block, name in zip(blocks, names, strict=True) if name in chosen]
+    picked = [block for block, name in zip(blocks, names, strict=True) if name in chosen]
+    # A section that was asked for by name prints even when it is empty. Unasked-for empty
+    # sections are dropped — a host with no vApps should not have a heading about them —
+    # but silence in answer to a direct question is indistinguishable from a command that
+    # did not work, and the reader has no way to tell which they got.
+    return [(title, rows or [(None, Text("nothing to report", style="muted"))])
+            for title, rows in picked]
 
 
 def _sections_json(blocks) -> dict:
