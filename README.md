@@ -364,10 +364,34 @@ declared type and current value, `--methods` for the signatures and the privileg
 config.hardware` to descend. The TUI has the same thing on `i` inside the actions pane. The whole object arrives in one
 batched read, so descending costs nothing more, and a property vCenter refuses is shown as refused rather than blank.
 
-`-e cloud,timetest` runs a list view against several environments at once, and `--all-envs` (accepted either before
-or after the command) against every registered one — live, with an `ENV` column first and an `env` field in `--json`, because a moref is unique within one vCenter and
-not across four. An environment that will not answer is a warning beside the table rather than a failed command.
-Commands that *act* refuse a comma list: `vm rm -e cloud,timetest` has no sensible meaning.
+**Ask the estate, not a box.** `-e "cloud, timetest"` runs *any* reading command against several environments at
+once, and `--all-envs` (accepted either before or after the command) against every registered one — live, with an `ENV`
+column first and an `env` field in `--json`, because a moref is unique within one vCenter and not across four:
+
+```sh
+# what is behind, on every vCenter and every host of two labs
+zcli-vsphere -e "cloud, timetest" updates
+
+# the VM, wherever it lives
+zcli-vsphere -e "cloud, timetest" vm list --filter zbox
+
+# an address off a firewall log — the name, the address and the guest hostname are searched,
+# the inventory path never is
+zcli-vsphere -e "cloud, timetest" find 10.60.60.54
+
+# a MAC off a switch port, in full or by the last three octets
+zcli-vsphere -e "cloud, timetest" find 00:50:56:98:0a:82
+zcli-vsphere -e "cloud, timetest" find 98:0a:82
+
+# then the object itself, one section at a time
+zcli-vsphere -e cloud vm info aaaa -s "identity, vmware-tools"
+```
+
+An environment that will not answer is a warning beside the table rather than a failed command — and a search falls
+back to that environment's cached index, with the age on the row so nobody reads it as live. A test enumerates the
+command tree and runs every reading command against two vCenters in both spellings, so a command added later cannot
+quietly accept the flag and answer for one. Commands that *act* refuse a comma list: `vm rm -e cloud,timetest` has no
+sensible meaning.
 
 `--log-file PATH` writes an *additional* copy of one run to a path you choose; the always-on log keeps its own.
 

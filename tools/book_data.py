@@ -4764,8 +4764,19 @@ FEATURES = [
  ("Read-only surface", [
   ("Inventory", "<code>vm</code> <code>host</code> <code>cluster</code> <code>net</code> <code>ds</code> "
    "<code>vapp</code> — <code>list</code> and <code>info</code>, with <code>--filter</code> "
-   "<code>--sort</code> <code>--limit</code> <code>--tag</code> <code>-l</code> <code>-i</code> "
-   "<code>--json</code>."),
+   "<code>--sort</code> <code>--limit</code> <code>--tag</code> <code>--show</code> <code>-l</code> "
+   "<code>-i</code> <code>--json</code>. <code>info</code> carries every section its detail page draws "
+   "and <code>--section</code> picks from them; <code>--section&nbsp;?</code> lists what an object has."),
+  ("Asked of the estate", "Every reading command takes <code>-e \"cloud, timetest\"</code> or "
+   "<code>--all-envs</code>, before or after the command, and answers for all of them at once with an "
+   "<code>ENV</code> column:<br>"
+   "<code>zcli-vsphere -e \"cloud, timetest\" updates</code> — what is behind on every vCenter and host<br>"
+   "<code>zcli-vsphere -e \"cloud, timetest\" vm list --filter zbox</code> — the VM, wherever it lives<br>"
+   "<code>zcli-vsphere -e \"cloud, timetest\" find 10.60.60.54</code> — an address off a firewall log<br>"
+   "<code>zcli-vsphere -e \"cloud, timetest\" find 98:0a:82</code> — a MAC off a switch port, or the last "
+   "three octets of one<br>"
+   "An environment that will not answer is a warning beside the table, and a search falls back to its "
+   "cached index with the age on the row. Commands that <em>act</em> refuse a list — see issue&nbsp;249."),
   ("Navigation", "<code>ls</code> walks one path level govc-style; <code>find</code> searches every type "
    "grouped by type."),
   ("Structured info", "<code>vm info</code> in fixed sections with aligned label columns and real tables for "
