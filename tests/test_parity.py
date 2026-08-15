@@ -628,7 +628,12 @@ def test_the_website_only_shows_pictures_that_exist():
     for page in PAGES:
         for case in page.cases:
             assert case.tui or case.cli, f"{page.slug}/{case.slug} shows nothing"
-            assert case.prose.strip(), f"{page.slug}/{case.slug} says nothing"
+            # A case on a guide page carries the pictures for prose that is already above
+            # it; requiring it to repeat that prose would be requiring a caption nobody
+            # needs. What it must not be is a page with neither words nor pictures, which
+            # is what the page-level check above covers.
+            assert case.prose.strip() or page.intro.strip(), (
+                f"{page.slug}/{case.slug} says nothing and neither does its page")
 
 
 def test_a_use_case_that_names_a_command_names_one_that_exists():
@@ -683,3 +688,53 @@ def test_a_use_case_that_names_a_command_names_one_that_exists():
                     broken.append(f"{page.slug}/{case.slug}: `{name}` is not an option of "
                                   f"`{' '.join(path) or 'zcli-vsphere'}`")
     assert not broken, "the website shows commands the CLI would refuse:\n  " + "\n  ".join(broken)
+
+
+# Pages that legitimately show one surface. Each says why, because "this one is special"
+# is how a rule becomes a suggestion — and four of these are about what *cannot* be
+# captured rather than about what nobody got round to.
+ONE_SURFACE_ONLY = {
+    "op-console": "a console URL carries a one-shot ticket and is never captured",
+    "auto-json": "`--svg` is refused alongside `--json`: machine output never reaches the "
+                 "recorder, so the picture would be blank",
+    "auto-playbooks": "shell snippets somebody would copy, not a command with output",
+    "look-icons": "the icon fallback is a property of the TUI's own drawing",
+    "lifecycle": "a topic landing page, whose children carry both",
+}
+
+
+def test_every_page_of_the_website_shows_both_surfaces():
+    """Asked for: every page should show the CLI and the TUI in context.
+
+    Thirty-five of seventy pages had no picture at all — the writing had been carried over
+    from the old page and the screenshots had not. This holds the rule: a page shows both,
+    or it is named above with the reason it cannot.
+    """
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    from build_site import page_html
+    from site_data import PAGES
+
+    bare, single = [], []
+    for page in PAGES:
+        body = page_html(page)
+        has_tui = 'data-surface="tui"' in body or 'class="shots one"' in body
+        has_cli = 'data-surface="cli"' in body
+        if not (has_tui or has_cli):
+            bare.append(page.slug)
+        elif not (has_tui and has_cli) and page.slug not in ONE_SURFACE_ONLY:
+            single.append(page.slug)
+
+    assert not bare, "these pages show nothing at all: " + ", ".join(bare)
+    assert not single, (
+        "these pages show one surface and are not in ONE_SURFACE_ONLY: "
+        + ", ".join(single))
+
+    # And the exceptions are real pages, so the list cannot rot into a set of names that
+    # stopped existing and silently stopped excusing anything.
+    slugs = {page.slug for page in PAGES}
+    stale = sorted(set(ONE_SURFACE_ONLY) - slugs)
+    assert not stale, f"ONE_SURFACE_ONLY names pages that are gone: {stale}"

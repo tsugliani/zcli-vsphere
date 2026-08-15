@@ -45,6 +45,119 @@ class Page:
     parent: str = ""
 
 
+# What each guide page shows on each surface: `(tui snapshot, cli capture, the command)`.
+# The subsections carried over from the old page already name a TUI screenshot where one
+# existed; this fills the gaps on both sides. Where a page genuinely has no counterpart —
+# the settings pane is not a command — the entry says so with an empty string rather than
+# being left out, so the guard can tell "nothing to show" from "nobody looked".
+PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
+    "find-explorer": ("explorer_hosts_and_clusters", "ls", "zcli-vsphere ls /"),
+    "find-lenses": ("explorer_storage", "ds-list", "zcli-vsphere ds list"),
+    "find-lists": ("network_list", "net-list", "zcli-vsphere net list"),
+    "find-palette": ("palette_groups_every_type", "find", "zcli-vsphere find vcsa"),
+    "find-address": ("palette_finds_an_ip_address", "find", "zcli-vsphere find 10.60.60.54"),
+    "find-nothing": ("palette_no_matches", "refused",
+                     "zcli-vsphere vm info vcsa --section nope"),
+    "find-advanced": ("search_view_options", "find-fields",
+                      'zcli-vsphere find esxi --type h --fields "name,ver,cpu,mem"'),
+    "find-across": ("explorer_with_two_vcenters", "find-all-envs",
+                    "zcli-vsphere --all-envs find vcsa"),
+    "find-cli": ("search_pane", "find-sections",
+                 "zcli-vsphere host info esxi11 --section ?"),
+    "read-detail": ("detail_screen_vm", "vm-info", "zcli-vsphere vm info vcsa"),
+    "read-live": ("detail_screen_vm", "vm-utilisation",
+                  'zcli-vsphere vm info vcsa -s "utilisation, resources"'),
+    "read-host": ("vcenter_detail", "host-info", "zcli-vsphere host info esxi11"),
+    "read-cluster": ("host_list_marks_what_is_behind", "cluster-info",
+                     'zcli-vsphere cluster info Cluster -s "capacity, utilisation"'),
+    "read-related": ("related_picker", "related", "zcli-vsphere related esxi11"),
+    "read-copy": ("every_pane_has_a_picture[detail.CopyScreen]", "vm-info",
+                  "zcli-vsphere vm info vcsa"),
+    "read-events": ("events_pane_filtered", "events", "zcli-vsphere events esxi11 -n 8"),
+    "read-alarms": ("alarm_pane", "tasks", "zcli-vsphere vm tasks"),
+    "storage-vm": ("detail_screen_vm", "vm-storage",
+                   'zcli-vsphere vm info vcsa -s "storage, guest-filesystems"'),
+    "storage-datastore": ("detail_screen_datastore", "ds-info",
+                          "zcli-vsphere ds info NFS-01"),
+    "storage-vsan": ("detail_screen_datastore", "ds-vsan",
+                     "zcli-vsphere ds info mgmt-domain-cl01-ds-vsan01 -s vsan"),
+    "storage-policy": ("detail_screen_vm", "vm-storage",
+                       "zcli-vsphere vm info vcsa -s storage"),
+    "storage-snapshots": ("detail_screen_vm", "vm-storage",
+                          "zcli-vsphere vm info vcsa -s storage"),
+    "storage-balance": ("datastore_list", "ds-list", "zcli-vsphere ds list"),
+    "storage-host": ("vcenter_detail", "host-storage",
+                     "zcli-vsphere host info esxi11 -s storage-devices"),
+    "net-standard": ("network_list", "net-list", "zcli-vsphere net list"),
+    "net-topology": ("vcenter_detail", "host-network",
+                     'zcli-vsphere host info esxi11 -s "network-topology, vmkernel-ports"'),
+    "net-vm": ("every_pane_has_a_picture[nics.NicScreen]", "vm-network",
+               "zcli-vsphere vm info vcsa -s network"),
+    "op-actions": ("every_pane_has_a_picture[detail.ActionScreen]", "vm-info",
+                   "zcli-vsphere vm info vcsa"),
+    "op-nics": ("every_pane_has_a_picture[nics.NicScreen]", "nic-targets",
+                "zcli-vsphere vm net targets vcsa"),
+    "op-power": ("every_pane_has_a_picture[detail.ConfirmActionScreen]", "vm-list",
+                 "zcli-vsphere vm list --limit 8"),
+    "op-maint": ("every_pane_has_a_picture[vmotion.VMotionScreen]", "host-evacuation",
+                 "zcli-vsphere host info esxi11 -s evacuation"),
+    "op-console": ("every_pane_has_a_picture[detail.ConsoleScreen]", "", ""),
+    "op-tasks": ("task_pane", "tasks", "zcli-vsphere vm tasks"),
+    "op-xvmotion": ("every_pane_has_a_picture[xvmotion.XvMotionWizard]", "host-list",
+                    "zcli-vsphere host list"),
+    "deploy-catalog": ("template_manager", "template-list", "zcli-vsphere template list"),
+    "deploy-sync": ("sync_in_progress", "template-list", "zcli-vsphere template list"),
+    "deploy-deploy": ("deploy_wizard", "vm-list", "zcli-vsphere vm list --limit 8"),
+    "deploy-placement": ("compute_picker", "ds-list", "zcli-vsphere ds list"),
+    "deploy-properties": ("template_property_sheet", "vm-info",
+                          "zcli-vsphere vm info vcsa"),
+    "lifecycle-updates": ("host_detail_update_block", "updates", "zcli-vsphere updates"),
+    "lifecycle-releases": ("release_pane", "updates", "zcli-vsphere updates"),
+    "lifecycle-none": ("detail_says_when_no_release_data_was_fetched", "updates",
+                       "zcli-vsphere updates"),
+    "auto-shape": ("every_pane_has_a_picture[app.FilterScreen]", "vm-list",
+                   "zcli-vsphere vm list --limit 8"),
+    "auto-fields": ("search_view_options", "find-fields",
+                    'zcli-vsphere find esxi --type h --fields "name,ver,cpu,mem" --sort -cpu'),
+    "auto-envs": ("explorer_with_two_vcenters", "find-all-envs",
+                  "zcli-vsphere --all-envs find vcsa"),
+    "auto-across": ("explorer_with_two_vcenters", "updates",
+                    'zcli-vsphere -e "cloud, timetest" updates'),
+    "auto-activity": ("task_pane", "events", "zcli-vsphere events esxi11 -n 8"),
+    "auto-inspect": ("every_pane_has_a_picture[inspector.InspectorScreen]", "inspect",
+                     "zcli-vsphere inspect esxi11"),
+    "auto-json": ("every_pane_has_a_picture[detail.CopyScreen]", "", ""),
+    "auto-logs": ("log_viewer", "index", "zcli-vsphere index --show"),
+    "auto-exit": ("every_pane_has_a_picture[detail.ConfirmActionScreen]", "refused",
+                  "zcli-vsphere vm info vcsa --section nope"),
+    "auto-playbooks": ("", "find-all-envs", "zcli-vsphere --all-envs find vcsa"),
+    "connect-manage": ("env_manager", "env-list", "zcli-vsphere env list"),
+    "connect-add": ("every_pane_has_a_picture[envs.EnvFormScreen]", "env-list",
+                    "zcli-vsphere env list"),
+    "connect-probe": ("env_probe", "env-list", "zcli-vsphere env list"),
+    "connect-first": ("env_manager_first_run", "env-list", "zcli-vsphere env list"),
+    "connect-session": ("env_manager_shows_what_is_in_the_tree", "index",
+                        "zcli-vsphere index --show"),
+    "look-icons": ("explorer_without_icons", "", ""),
+    "look-settings": ("settings_screen", "", ""),
+    "look-tree": ("explorer_vms_and_folders", "ls", "zcli-vsphere ls /"),
+    "look-bars": ("host_list_marks_what_is_behind", "host-list", "zcli-vsphere host list"),
+    # The rest of the pages that had a screen and no command.
+    "read-vm": ("detail_screen_vm", "vm-info", "zcli-vsphere vm info vcsa"),
+    "read-datastore": ("detail_screen_datastore", "ds-info", "zcli-vsphere ds info NFS-01"),
+    "read-vapp": ("detail_screen_vapp", "vapp-info", "zcli-vsphere vapp list"),
+    "net-list": ("network_list", "net-info", "zcli-vsphere net info 'VM Network'"),
+    "op-alarms": ("alarm_pane", "alarms", "zcli-vsphere alarm list"),
+    "deploy-add": ("template_add_form", "template-list", "zcli-vsphere template list"),
+    "deploy-wizard": ("deploy_wizard", "vm-list", "zcli-vsphere vm list --limit 8"),
+    "lifecycle-rule": ("host_detail_update_block", "updates", "zcli-vsphere updates"),
+    "lifecycle-arrow": ("host_list_marks_what_is_behind", "host-list",
+                        "zcli-vsphere host list"),
+    "lifecycle-data": ("release_pane", "updates", "zcli-vsphere updates"),
+    "look-help": ("help_overlay", "doctor", "zcli-vsphere doctor"),
+}
+
+
 def guide_pages(anchor: str) -> list[Page]:
     """One page per subsection of a topic, instead of one long page for the topic.
 
@@ -65,12 +178,19 @@ def guide_pages(anchor: str) -> list[Page]:
             continue
         pages = []
         for sub_id, sub_title, sub_prose, shots, extra in subsections:
-            pictures = "".join(
-                f'<div class="shots one">{tui_shot(name, f"g-{sub_id}-{index}")}</div>'
-                for index, name in enumerate(shots))
+            tui, cli, command = PAGE_SHOTS.get(sub_id, ("", "", ""))
+            # The subsection's own screenshots come first — they were chosen for the words
+            # around them — and the mapping above fills in whichever surface is missing.
+            tui = shots[0] if shots else tui
             pages.append(Page(
                 slug=sub_id, title=sub_title, blurb="", parent=anchor,
-                extra=f'<div class="prose wide-prose">{sub_prose}</div>{extra}{pictures}'))
+                intro=f'<div class="prose wide-prose">{sub_prose}</div>{extra}',
+                cases=(Case(slug=f"{sub_id}-shot", title=sub_title, prose="",
+                            tui=tui, cli=cli, command=command),) if (tui or cli) else (),
+                extra="".join(
+                    f'<div class="shots one">{tui_shot(name, f"g-{sub_id}-{index}")}</div>'
+                    for index, name in enumerate(shots[1:], start=1)),
+            ))
         return pages
     raise KeyError(f"no section named {anchor!r}")
 
@@ -383,11 +503,48 @@ TOPICS: tuple[Page, ...] = (
         command prints has a machine-readable form. What follows is how to shape it, how
         to branch on it, and what to send when it went wrong on somebody else's
         machine.</p>""",
+        cases=(
+            Case(
+                slug="shape",
+                title="Shape it, then pipe it",
+                prose="""The same three controls wherever they appear —
+                <code>--filter</code>, <code>--sort</code>, <code>--limit</code> — and
+                <code>--json</code> on everything, carrying both identifiers because a
+                name is not unique in vSphere.""",
+                tui="every_pane_has_a_picture[app.FilterScreen]",
+                cli="vm-list",
+                keys="/",
+                command="zcli-vsphere vm list --limit 8",
+            ),
+            Case(
+                slug="refuse",
+                title="And when it cannot answer",
+                prose="""An unknown value is refused with what was on offer rather than
+                dropped: a table that succeeded with a column missing is read as an
+                answer. Exit 2 is usage, and a script can branch on it.""",
+                tui="every_pane_has_a_picture[detail.ConfirmActionScreen]",
+                cli="refused",
+                command="zcli-vsphere vm info vcsa --section nope",
+            ),
+        ),
     ),
     Page(
         slug="reference",
         title="Reference",
         blurb="Conventions, the keymap, exit codes and the object model",
+        cases=(
+            Case(
+                slug="keys",
+                title="What each surface answers to",
+                prose="""<kbd>?</kbd> opens the help overlay, grouped by task and generated
+                from the application's own bindings. The command line answers
+                <code>doctor</code> with everything a bug report needs.""",
+                tui="help_overlay",
+                cli="doctor",
+                keys="?",
+                command="zcli-vsphere doctor",
+            ),
+        ),
         intro="""<p>The parts that are the same everywhere: the global options and how a
         value resolves, how an ambiguous name is refused, what the TUI answers to, what a
         script can branch on, and how the whole thing is put together.</p>""",
@@ -399,12 +556,38 @@ TOPICS: tuple[Page, ...] = (
         slug="compare",
         title="How it compares",
         blurb="Honestly: what it is faster at, and what it is not",
+        cases=(
+            Case(
+                slug="one-question",
+                title="The same question, both ways",
+                prose="""What the comparison below is about: an address off a firewall log,
+                answered in a pane you can walk and in a line you can pipe — across every
+                registered vCenter in one command.""",
+                tui="palette_finds_an_ip_address",
+                cli="find-all-envs",
+                keys="Ctrl+K",
+                command="zcli-vsphere --all-envs find vcsa",
+            ),
+        ),
         extra=_reference("compare"),
     ),
     Page(
         slug="verification",
         title="Verification",
         blurb="Three tiers, and four guards on the live one",
+        cases=(
+            Case(
+                slug="what-a-report-needs",
+                title="What a bug report needs",
+                prose="""<code>doctor</code> prints the versions, the paths and the state
+                of every registered environment, so a report starts with the facts. The log
+                viewer is the same information as it happened.""",
+                tui="log_viewer",
+                cli="doctor",
+                keys="F12",
+                command="zcli-vsphere doctor",
+            ),
+        ),
         extra=_reference("testing"),
     ),
 )

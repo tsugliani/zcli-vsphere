@@ -26,9 +26,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "website" / "assets" / "cli"
 
-# (name, [command], width) — the width is what the terminal would have been, because the
-# CLI draws to the space it is given and a 200-column capture is unreadable on a phone.
-SHOTS: list[tuple[str, list[str], int]] = [
+# (name, [command], width, expected exit, environment) — the width is what the terminal
+# would have been, because the CLI draws to the space it is given and a 200-column capture
+# is unreadable on a phone.
+#
+# The exit code is part of the shot. A `--section ?` listing and a refused value both exit
+# 2 *by design*, and they are two of the outputs most worth showing: what this tool does
+# when you ask it something it cannot answer is a feature, not a failure to screenshot.
+SHOTS: list[tuple] = [
     ("vm-list", ["vm", "list", "--limit", "8"], 120),
     ("vm-info", ["vm", "info", "vcsa", "-s", "identity, utilisation, vmware-tools"], 120),
     ("host-info", ["host", "info", "esxi11.cloud.zpod.io",
@@ -43,10 +48,46 @@ SHOTS: list[tuple[str, list[str], int]] = [
     ("tasks", ["vm", "tasks"], 120),
     ("nic-targets", ["vm", "net", "targets", "vcsa"], 110),
     ("inspect", ["inspect", "esxi11.cloud.zpod.io"], 120),
+    # One per page that had no picture. Read-only every one of them: a screenshot is not
+    # worth changing an estate for, and a console URL is never captured at all because it
+    # carries a one-shot ticket.
+    ("find-all-envs", ["--all-envs", "find", "vcsa"], 120),
+    ("find-fields", ["find", "esxi", "--type", "h",
+                     "--fields", "name,ver,cpu,mem", "--sort", "-cpu"], 110),
+    ("find-sections", ["host", "info", "esxi11.cloud.zpod.io", "--section", "?"], 110, 2),
+    ("vm-utilisation", ["vm", "info", "vcsa", "-s", "utilisation, resources"], 110),
+    ("vm-storage", ["vm", "info", "vcsa", "-s", "storage, guest-filesystems"], 120),
+    ("vm-network", ["vm", "info", "vcsa", "-s", "network"], 110),
+    ("cluster-info", ["cluster", "info", "Cluster", "-s", "capacity, utilisation, per-host"], 120),
+    ("cluster-drs", ["cluster", "info", "Cluster", "-s", "drs, high-availability"], 110),
+    # The only lab with vSAN, so this one names its own environment.
+    ("ds-vsan", ["ds", "info", "mgmt-domain-cl01-ds-vsan01", "-s", "vsan"], 110, 0,
+     "vcf910400"),
+    ("ds-list", ["ds", "list"], 110),
+    ("net-list", ["net", "list"], 110),
+    ("host-list", ["host", "list"], 120),
+    ("host-evacuation", ["host", "info", "esxi11.cloud.zpod.io", "-s", "evacuation"], 110),
+    ("template-list", ["template", "list"], 120),
+    ("env-list", ["env", "list"], 100),
+    # No `--json` shot: the tool refuses `--svg` alongside it, because machine output goes
+    # straight to stdout and never reaches the recorder — the picture would be blank. The
+    # website shows that payload as text, which is what it is.
+    ("refused", ["vm", "info", "vcsa", "--section", "nope"], 110, 2),
+    ("related", ["related", "esxi11.cloud.zpod.io"], 110),
+    ("ls", ["ls", "/"], 110),
+    ("index", ["index", "--show"], 110),
+    ("alarms", ["alarm", "list"], 110),
+    ("vapp-info", ["vapp", "list"], 110),
+    ("net-info", ["net", "info", "VM Network"], 110),
+    ("pool-info", ["pool", "list"], 110),
+    # No `--help` shot: Click prints it straight to stdout without going through the
+    # console this records, so the picture would be blank. The keymap page shows the TUI's
+    # help overlay instead, which is the same question answered by the other surface.
+    ("doctor", ["doctor"], 110),
 ]
 
 
-def capture(env: str, name: str, argv: list[str], width: int) -> bool:
+def capture(env: str, name: str, argv: list[str], width: int, expect: int = 0) -> bool:
     OUT.mkdir(parents=True, exist_ok=True)
     target = OUT / f"{name}.svg"
     result = subprocess.run(
@@ -55,7 +96,7 @@ def capture(env: str, name: str, argv: list[str], width: int) -> bool:
         # The CLI draws to the terminal width it is told about; a capture has no terminal.
         env={**dict(**__import__("os").environ), "COLUMNS": str(width)},
     )
-    if result.returncode != 0 or not target.exists():
+    if result.returncode != expect or not target.exists():
         print(f"  ! {name}: exit {result.returncode} {result.stderr.strip()[:120]}")
         return False
     print(f"  ✓ {name}  ({target.stat().st_size // 1024} KB)")
@@ -68,12 +109,19 @@ def main() -> None:
     parser.add_argument("--only", help="one shot by name")
     args = parser.parse_args()
 
-    wanted = [s for s in SHOTS if not args.only or s[0] == args.only]
+    wanted = [shot for shot in SHOTS if not args.only or shot[0] == args.only]
     if not wanted:
-        sys.exit(f"no shot named {args.only!r} — have: " + ", ".join(n for n, _, _ in SHOTS))
+        sys.exit(f"no shot named {args.only!r} — have: "
+                 + ", ".join(shot[0] for shot in SHOTS))
 
     print(f"capturing {len(wanted)} CLI shots against {args.env}")
-    failed = [name for name, argv, width in wanted if not capture(args.env, name, argv, width)]
+    failed = []
+    for shot in wanted:
+        name, argv, width = shot[0], shot[1], shot[2]
+        expect = shot[3] if len(shot) > 3 else 0
+        env = shot[4] if len(shot) > 4 else args.env
+        if not capture(env, name, argv, width, expect):
+            failed.append(name)
     if failed:
         sys.exit(f"{len(failed)} failed: {', '.join(failed)}")
 
