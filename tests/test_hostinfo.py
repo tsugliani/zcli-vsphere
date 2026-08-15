@@ -821,3 +821,106 @@ def test_a_vsan_esa_disk_is_tagged_from_its_partitions():
                   for tag in hostinfo._unmounted_claim([k.lower() for k in types])}
     assert "partitioned" not in vocabulary, vocabulary
     assert "partitioned" not in theme.CLAIM_COLOURS
+
+
+def test_no_row_is_cut_or_run_together_by_the_data_it_is_given():
+    """Three alignment bugs landed in one week, all the same fault: a fixed width against
+    data that comes from vCenter.
+
+    `vlan 0-4094` is eleven characters where ten were assumed and ran into the switch name;
+    a 31-character switch name ran into the note after it; `migration threshold` ran into
+    its value in a fourteen-cell label column. Each was found by looking at a screenshot,
+    which is not a method.
+
+    So every row builder is given the worst values a real estate produces — a 74-character
+    LUN identifier, a trunk, a fully-qualified switch name, a 40-character portgroup — and
+    the rows have to stay readable: nothing cut, and never two values touching.
+    """
+    from zcli_vsphere.hostinfo import Hba, Lun, Pnic, Vmknic
+    from zcli_vsphere.hostview import _hba_line, _lun_line, _pnic_line, _vmk_line, _widths
+
+    long_id = "t10.NVMe____Micron_7450_MTFDKCC1T9TFR_______________6D66573A0275A000"
+    long_switch = "vcsa-lab-a_DC4438-vrack"
+
+    nics = [Pnic(device="vmnic0", mac="b8:ce:f6:ff:cd:78", speed_mb=50000,
+                 driver="nmlx5_core", driver_version="4.23.6.5.0-1vmw.803.0.0",
+                 firmware="16.35.2000", uplink_for=long_switch),
+            Pnic(device="vmnic1", mac="—", speed_mb=None, driver="i")]
+    vmks = [Vmknic(device="vmk0", address="2001:db8:1234:5678::1", prefix="64",
+                   mac="00:50:56:98:9c:0e", mtu=9000, dhcp=True, portgroup=long_switch,
+                   services=["management", "vmotion", "vsan", "faultToleranceLogging"]),
+            Vmknic(device="vmk50", address="169.254.1.1", prefix="16", mac="—", mtu=1500,
+                   dhcp=False)]
+    hbas = [Hba(device="vmhba64", model="QLogic 2690 Series 16Gb Fibre Channel Adapter",
+                status="online", driver="qlnativefc", protocol="fc", devices=128),
+            Hba(device="vmhba0", model="", status="", driver="", protocol="", devices=0)]
+    luns = [Lun(name=long_id, display=f"Local NVMe Disk ({long_id})", gb=15258.0, ssd=True,
+                vendor="NVMe", model="Micron_7450_MTFDKCC1T9TFR", local=True,
+                adapter="vmhba25", tags=("vsan cache", "vmfs6", "esx-osdata"),
+                firmware="E2MU110", partitions=5),
+            Lun(name="mpx.vmhba0:C0:T0:L0", display="CD/DVD", gb=0.0, ssd=None,
+                vendor="NECVMWar", model="VMware IDE CDR00", local=None, adapter="",
+                tags=(), firmware="", partitions=None)]
+
+    def check(line, what, values):
+        """Every value present, whole, and with whitespace on both sides of it.
+
+        Not a search for the three bugs already found — a statement of what a row *is*.
+        A value that ran into its neighbour has no space beside it; a value that was cut
+        is not there at all, which is why absence is a failure rather than a skip: the
+        first version of this let `model[:20]` through by treating the truncated model as
+        "a field this row does not have".
+        """
+        plain = line.plain if hasattr(line, "plain") else str(line)
+        assert "…" not in plain, f"{what} cut a value: {plain!r}"
+        padded = f" {plain} "
+        for value in values:
+            assert value, "the fixture gave this row an empty value to look for"
+            assert value in padded, f"{what} lost {value!r}: {plain!r}"
+            if True:
+                # Every occurrence, not the first: `fc` is also inside `qlnativefc`, and
+                # a check that stopped at the first hit reported the driver name as a
+                # collision with the protocol column.
+                spaced = False
+                start = padded.find(value)
+                while start != -1:
+                    if (padded[start - 1].isspace()
+                            and padded[start + len(value)].isspace()):
+                        spaced = True
+                        break
+                    start = padded.find(value, start + 1)
+                assert spaced, f"{what} ran {value!r} into its neighbour: {plain!r}"
+
+    pnic_w = _widths(nics, lambda n: n.mac, lambda n: n.speed, lambda n: n.driver,
+                     lambda n: n.driver_version or "—")
+    check(_pnic_line(nics[0], pnic_w), "the physical NIC row",
+          [nics[0].mac, nics[0].driver, nics[0].driver_version, nics[0].firmware,
+           long_switch])
+    # The row for a NIC that reports almost nothing: the driver is all it has.
+    check(_pnic_line(nics[1], pnic_w), "the sparse physical NIC row", ["i"])
+
+    vmk_w = _widths(vmks, lambda v: v.address, lambda v: v.portgroup, lambda v: v.mtu)
+    check(_vmk_line(vmks[0], vmk_w), "the VMkernel row",
+          [vmks[0].address, vmks[0].portgroup, "9000", "management", "vsan"])
+    check(_vmk_line(vmks[1], vmk_w), "the sparse VMkernel row", ["169.254.1.1", "1500"])
+
+    hba_w = _widths(hbas, lambda h: h.model, lambda h: h.driver or "—",
+                    lambda h: h.protocol or "—")
+    check(_hba_line(hbas[0], hba_w), "the storage adapter row",
+          [hbas[0].model, hbas[0].driver, hbas[0].protocol, "online"])
+
+    from zcli_vsphere.hostview import lun_widths
+
+    lun_w = lun_widths(luns)
+    drawn = [_lun_line(lun, lun_w) for lun in luns]
+    check(drawn[0], "the storage device row",
+          [long_id, "Micron_7450_MTFDKCC1T9TFR", "E2MU110", "vmhba25", "vsan cache",
+           "esx-osdata", "(5 partitions)"])
+    check(drawn[1], "the sparse storage device row",
+          ["mpx.vmhba0:C0:T0:L0", "VMware IDE CDR00", "none"])
+    # The identifier is the last column and is never shortened — it is what goes into
+    # `esxcli storage core device list -d`.
+    assert long_id in drawn[0].plain
+    # And every row puts it in the same column, whatever the tags before it are.
+    starts = [line.plain.index(lun.name) for line, lun in zip(drawn, luns, strict=True)]
+    assert len(set(starts)) == 1, f"the identifier column moves between rows: {starts}"

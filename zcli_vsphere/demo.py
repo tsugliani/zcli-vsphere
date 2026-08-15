@@ -680,18 +680,26 @@ class _Collector:
         self._events = events
         self._at = 0
 
-    def RewindCollector(self) -> None:  # noqa: N802 - pyVmomi's own spelling
+    def ResetCollector(self) -> None:  # noqa: N802 - pyVmomi's own spelling
+        """To the newest end, which is where the real one goes and where reading starts."""
+        self._at = len(self._events)
+
+    def RewindCollector(self) -> None:  # noqa: N802
         self._at = 0
 
-    def ReadNextEvents(self, limit: int):  # noqa: N802
-        """Advance, as a real collector does.
+    def ReadPreviousEvents(self, limit: int):  # noqa: N802
+        """Backwards from the newest, as a real collector does.
 
-        This used to return the first `limit` events every time it was asked, which is
-        only indistinguishable from the real thing while nobody reads twice. vCenter caps
-        one read at a thousand, so a bigger request is a paged read — and against this
-        fixture the second page repeated the first, which is how the events pane came to
-        show every event twice.
+        Two things this fixture got wrong in turn, each of which made a real bug
+        invisible: it returned the first `limit` events on every call, which hid a paged
+        read repeating its first page; and it only knew how to read *forwards*, which is
+        the call that returns an object's oldest history rather than its newest.
         """
+        page = list(self._events[max(0, self._at - limit):self._at])
+        self._at -= len(page)
+        return page
+
+    def ReadNextEvents(self, limit: int):  # noqa: N802
         page = list(self._events[self._at:self._at + limit])
         self._at += len(page)
         return page

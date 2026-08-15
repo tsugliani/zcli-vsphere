@@ -8648,3 +8648,86 @@ def test_the_portgroup_list_is_something_you_type_at():
     back = _nic_pane(["enter", "escape"])
     assert back["screen"].picking is None
     assert "network adapters" in back["title"], back["title"]
+
+
+def test_a_detail_page_stays_within_its_round_trip_budget():
+    """The rule this tool is built on, as a number rather than as an argument.
+
+    Every page is meant to be one batched read plus, at most, a small named set of extra
+    calls for the things the collector cannot batch. That has held by review and by
+    reading the log line each page prints — and it slipped anyway: the host page quietly
+    grew a partition read when the device counts landed, which is 1.4 s on a 26-drive
+    host and was noticed by hand.
+
+    A budget makes the next one a decision. Raising a number here is fine; raising it
+    without noticing is what this prevents.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for, vcenter_row
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    # Per type, the number of collector calls building the page is allowed to make.
+    # Deliberately tight: the demo answers instantly, so anything here is a *shape*
+    # difference rather than a slow vCenter.
+    # Measured, then rounded up a little. A datastore page is the dearest because it
+    # decomposes the space per VM and asks vSAN about the disk groups; the vCenter page
+    # walks every type to summarise the estate. `vm`, `cl` and `tpl` cost nothing at all:
+    # everything they draw is on the row the explorer already had.
+    BUDGET = {"vm": 2, "h": 5, "cl": 2, "ds": 18, "pg": 9, "va": 4, "rp": 8, "vc": 14,
+              "tpl": 2, "pod": 4}
+
+    class _Counted(DemoSession):
+        """A demo session that remembers how often it was asked for anything.
+
+        Every way in is counted, not just `collect`: the fixture answers most reads out of
+        its own cache, so counting the collector alone made this test pass at zero for
+        every page — a budget nothing could exceed. `cached` is the call a page makes to
+        get a type's rows, and it is the one that turns into a `RetrievePropertiesEx`
+        against a real vCenter.
+        """
+
+        def __init__(self):
+            super().__init__()
+            self.calls = 0
+
+        def cached(self, tag, builder=None):
+            self.calls += 1
+            return super().cached(tag, builder)
+
+        def collect(self, *args, **kwargs):
+            self.calls += 1
+            return super().collect(*args, **kwargs)
+
+        def collect_for(self, *args, **kwargs):
+            self.calls += 1
+            return super().collect_for(*args, **kwargs)
+
+    async def cost(tag: str) -> int:
+        session = _Counted()
+        app = ZcliApp(session)
+        async with app.run_test(size=(140, 40)) as pilot:
+            for _ in range(10):
+                await pilot.pause()
+            row = (vcenter_row(session) if tag == "vc" else
+                   (rows_for(session, tag) or [None])[0])
+            if row is None:
+                return -1
+            session.calls = 0
+            app.push_screen(DetailScreen(row))
+            for _ in range(30):
+                await pilot.pause()
+            return session.calls
+
+    over = {}
+    for tag, budget in BUDGET.items():
+        spent = asyncio.run(cost(tag))
+        if spent < 0:
+            continue
+        if spent > budget:
+            over[tag] = f"{spent} > {budget}"
+    assert not over, (
+        "these pages cost more collector calls than their budget: " + repr(over)
+        + " — if the extra read is deliberate, raise the number here and say why")

@@ -854,3 +854,104 @@ def test_the_nic_pane_moves_a_real_nic_between_portgroups(live_session, scratch_
                 _time.sleep(0.5)
             else:
                 raise AssertionError(f"the portgroup this test created is still there: {spare}")
+
+
+def test_a_hosts_storage_devices_are_tagged_from_the_real_thing(live_session):
+    """Verified by hand when it landed, and never since. The claims come from two places
+    on the host config and a third — the partition table — for the devices the first two
+    cannot explain, and none of that can be exercised against the demo fixture, which has
+    no host configuration at all.
+    """
+    from zcli_vsphere import hostinfo, inspection
+
+    row = next((r for r in inventory.rows_for(live_session, "h")
+                if r.get("runtime.connectionState") == "connected"), None)
+    assert row is not None, "no connected host to read"
+    detail = hostinfo.gather(live_session, inspection.object_of(live_session, row))
+    assert detail.luns, "the host reports no storage devices at all"
+
+    for lun in detail.luns:
+        # Every device says something. The empty string is the state this replaced.
+        assert lun.tags or lun.partitions in (0, None), (
+            f"{lun.name} has partitions and no claim")
+        for tag in lun.tags:
+            assert tag == tag.strip() and " " not in tag.strip(" ") or tag in (
+                "vsan cache",), f"{lun.name} has a malformed tag {tag!r}"
+        # A count is either a number or unknown — never a zero standing in for unknown.
+        assert lun.partitions is None or lun.partitions >= 0
+
+    # The one that needed a real host: a device carrying a filesystem is never `none`.
+    claimed = [lun for lun in detail.luns if lun.tags]
+    assert claimed, "no device on this host is claimed by anything"
+    for lun in claimed:
+        assert "none" not in lun.tags, f"{lun.name} is both claimed and unclaimed"
+
+
+def test_the_update_check_answers_for_several_environments(live_session, live_config):
+    """`updates` took `--all-envs`, ignored it, and printed a confident table for one
+    vCenter. Covered by a stub test; this is the same question asked of real feeds and a
+    real inventory."""
+    from zcli_vsphere import lifecycle
+
+    feeds = {product: lifecycle.load(product) for product in lifecycle.FEEDS}
+    if not any(feeds.values()):
+        pytest.skip("no release data cached — run `zcli-vsphere updates --refresh` first")
+
+    about = lifecycle.about_of(live_session)
+    assert about is not None, "the vCenter did not report its own version"
+    update = lifecycle.for_session(feeds["vcenter"], live_session)
+    # Either it is current, or what it is offered is on the same release line and is
+    # genuinely newer — never a jump to the next major, and never a downgrade. Both were
+    # real bugs: the first offered 8.0 to a 7.0 host, the second ordered by build alone
+    # and put 8.0 U2e above 8.0 U3c.
+    if update is not None:
+        assert update.latest.build > update.running, (
+            f"the vCenter runs {update.running} and was offered {update.latest.build}")
+        assert str(update.line).split(".")[0] == str(about.version).split(".")[0], (
+            f"{about.version} was offered the {update.line} line")
+
+    for host in inventory.rows_for(live_session, "h"):
+        newer = lifecycle.for_host(feeds["esxi"], host)
+        if newer is None:
+            continue
+        running = str(host.get("config.product.version", ""))
+        assert str(newer.line).split(".")[0] == running.split(".")[0], (
+            f"{host['name']} on {running} was offered the {newer.line} line")
+        assert newer.latest.build > newer.running, (
+            f"{host['name']} was offered an older build than it runs")
+        # `behind` is a count of what is between, so the two have to agree.
+        assert newer.behind >= 1 and len(newer.between) == newer.behind, (
+            f"{host['name']}: {newer.behind} behind but {len(newer.between)} listed")
+
+
+def test_the_events_pane_pages_against_a_real_vcenter(live_session):
+    """vCenter refuses a `ReadNextEvents` larger than a thousand rather than clamping it,
+    which is why more than that is a paged read. The stub test proves the paging logic;
+    this proves the number vCenter actually enforces has not changed."""
+    from zcli_vsphere import ops
+
+    row = next((r for r in inventory.rows_for(live_session, "h")
+                if r.get("runtime.connectionState") == "connected"), None)
+    assert row is not None
+
+    first = ops.recent_events(live_session, row["obj"], 100)
+    assert first, "the host has no events at all"
+    assert len(first) <= 100
+
+    # Newest first, and *actually* the newest: this test was written expecting ascending
+    # order and instead found the tool reading from the wrong end of the history — 40
+    # events from last July on a host with 26,000 of them, which looks exactly like a
+    # working events pane unless somebody reads the dates.
+    stamps = [item["time"] for item in first if item["time"]]
+    assert stamps == sorted(stamps, reverse=True), "the events are not newest first"
+
+    many = ops.recent_events(live_session, row["obj"], 1200)
+    assert len(many) >= len(first)
+    # A bigger read starts at the same place: more history, not different history.
+    assert many[0]["time"] == first[0]["time"], (
+        "a paged read starts somewhere else than a single read")
+    if len(many) < 1200:
+        pytest.skip("this host has less than one page of history")
+    assert len(many) == 1200, f"a paged read returned {len(many)}"
+    paged = [item["time"] for item in many if item["time"]]
+    assert paged == sorted(paged, reverse=True), "the paged read is out of order"

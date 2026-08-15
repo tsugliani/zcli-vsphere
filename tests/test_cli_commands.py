@@ -1558,26 +1558,42 @@ def test_more_events_than_one_read_allows_are_paged():
     number is a paged read rather than an unsupported one, and that host had 26,552 events
     to give.
     """
+    from datetime import datetime, timedelta
     from types import SimpleNamespace as N
 
     from zcli_vsphere import ops
 
     asked: list[int] = []
-    supply = [N(createdTime=None, userName="root", fullFormattedMessage=f"event {n}")
+    # Oldest first, as vCenter's own history is: `event 0` is the oldest thing that ever
+    # happened to this object and `event 2499` is what happened a moment ago.
+    start = datetime(2026, 1, 1)
+    supply = [N(createdTime=start + timedelta(minutes=n), userName="root",
+                fullFormattedMessage=f"event {n}")
               for n in range(2500)]
 
     class _Collector:
+        """The scrolling collector vCenter gives, from its newest end.
+
+        `ResetCollector` moves to the *latest* page and `ReadPreviousEvents` walks
+        backwards from there, which is how the newest events are read. The tool used to
+        call `RewindCollector` and `ReadNextEvents`, which walks forward from the oldest —
+        so it answered "what happened to this last July" and nothing noticed.
+        """
+
         def __init__(self):
-            self.at = 0
+            self.at = len(supply)
+
+        def ResetCollector(self):
+            self.at = len(supply)
 
         def RewindCollector(self):
-            self.at = 0
+            raise AssertionError("reading from the oldest end returns the wrong events")
 
-        def ReadNextEvents(self, maxCount):
+        def ReadPreviousEvents(self, maxCount):
             asked.append(maxCount)
             assert maxCount <= 1000, f"vCenter refuses maxCount={maxCount}"
-            page = supply[self.at:self.at + maxCount]
-            self.at += len(page)
+            page = supply[max(0, self.at - maxCount):self.at]
+            self.at -= len(page)
             return page
 
         def DestroyCollector(self):
@@ -1589,9 +1605,13 @@ def test_more_events_than_one_read_allows_are_paged():
     got = ops.recent_events(session, entity=None, limit=2200)
     assert len(got) == 2200, f"asked for 2200 and got {len(got)}"
     assert asked == [1000, 1000, 200], asked
-    # Oldest first, as the single-read version returned them: paging must not reverse
-    # only the last page.
-    assert got[0]["message"] == "event 2199" and got[-1]["message"] == "event 0"
+    # The *newest* 2200, newest first. Both halves matter: reading from the wrong end
+    # returns real events that are simply the wrong ones, which is indistinguishable from
+    # working unless something checks the dates.
+    assert got[0]["message"] == "event 2499", "the newest event is not first"
+    assert got[-1]["message"] == "event 300", "it did not read from the newest end"
+    stamps = [item["time"] for item in got]
+    assert stamps == sorted(stamps, reverse=True), "the paged read is out of order"
 
 
 def test_an_object_with_less_history_than_asked_for_stops_reading():
@@ -1605,10 +1625,10 @@ def test_an_object_with_less_history_than_asked_for_stops_reading():
     reads = []
 
     class _Collector:
-        def RewindCollector(self):
+        def ResetCollector(self):
             pass
 
-        def ReadNextEvents(self, maxCount):
+        def ReadPreviousEvents(self, maxCount):
             reads.append(maxCount)
             return [N(createdTime=None, userName="u", fullFormattedMessage="one")] if len(
                 reads) == 1 else []

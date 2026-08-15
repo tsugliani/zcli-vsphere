@@ -56,22 +56,42 @@ One parameterised snapshot over the pane registry: 22 pictures, including the NI
 that had none. The log viewer's is seeded with fixed lines — it drew whatever the suite
 had logged, so it passed alone and failed in a full run.
 
-## 4. Layout: measure, never guess — pending
+## 4. Layout: measure, never guess — **done** (`ced6ccb`…)
 
-Three alignment bugs in one session, all fixed widths against data from vCenter. Plan:
-render every row-builder against pathological values and assert the columns still line up.
+Every host row builder is rendered against the worst values a real estate produces — a
+74-character LUN identifier, a trunk VLAN, a fully-qualified switch name, four VMkernel
+services — and each value has to be present, whole, and with whitespace on both sides.
 
-## 5. Live tests that provision what they need — pending
+**Found by doing it:** the first version of the check skipped a value it could not find,
+which let a truncating column through by treating the cut value as "a field this row does
+not have". Absence is a failure now. Four mutations tried, four caught.
 
-The NIC live test skipped on a one-portgroup lab until it created its own. Plan: audit the
-skips, and add live coverage for what has only been verified by hand — storage claims
-including the unmounted VMFS, `updates` across environments, host `info` parity, event
+## 5. Live tests that provision what they need — **done**
+
+Audited the skips: every one is the deliberate `--live-mutating` gate, not a lab shape
+quietly hiding a test. Added live coverage for three things that had only ever been
+verified by hand: storage device claims, the update check's release-line logic, and event
 paging.
 
-## 6. Round-trip budgets per detail page — pending
+**Found by doing it — the biggest defect of the run.** The events feature was reading from
+the *wrong end of the history*. `RewindCollector` positions at the start of an object's
+events and `ReadNextEvents` walks forward, so `events -n 40` on a host with 26,000 events
+was answering "what happened to this last July". It looks exactly like a working events
+pane unless somebody reads the dates — and nothing did, on either surface, for months. It
+uses `ResetCollector` + `ReadPreviousEvents` now, and sorts rather than assuming either
+ordering. The demo fixture had made this invisible twice over: it could only read forwards,
+and before that it returned its first page on every call.
 
-The host page quietly grew a partition read (~1.4 s on a 26-drive host). A budget per type
-makes the next such addition a decision rather than a discovery.
+## 6. Round-trip budgets per detail page — **done**
+
+A budget per object type, measured and then rounded up: a datastore page is the dearest
+(it decomposes the space per VM and asks vSAN about the disk groups), a VM page costs
+nothing at all.
+
+**Found by doing it:** counting only `collect` made the test vacuous — the fixture answers
+almost everything from its own cache, so every page scored zero against a budget nothing
+could exceed. It counts every way into the session now, and a mutation that reads a type
+per row fails it.
 
 ## 7. Stop hand-editing the test count — **done** (`ced6ccb`)
 

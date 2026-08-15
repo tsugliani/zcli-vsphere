@@ -730,10 +730,16 @@ def recent_events(session, entity=None, limit: int = 20) -> list[dict]:
         )
     collector = manager.CreateCollectorForEvents(spec)
     try:
-        collector.RewindCollector()
+        # `ResetCollector` + `ReadPreviousEvents`, not `RewindCollector` + `ReadNext`.
+        # Rewind moves to the *start* of the history and reads forward, so this returned
+        # the object's oldest events — on a host with 26,000 of them, `events -n 40` was
+        # answering "what happened to this last July". Found by a live test written
+        # months after the feature, which is the whole argument for having them: the shape
+        # was right, the data was right, and the answer was to a different question.
+        collector.ResetCollector()
         events = []
         while len(events) < limit:
-            page = collector.ReadNextEvents(min(EVENT_PAGE, limit - len(events))) or []
+            page = collector.ReadPreviousEvents(min(EVENT_PAGE, limit - len(events))) or []
             if not page:
                 # The object has no more history. Asking again returns the same empty
                 # answer forever, so this is the end of the loop and not a retry.
@@ -748,7 +754,11 @@ def recent_events(session, entity=None, limit: int = 20) -> list[dict]:
             }
             for event in events
         ]
-        out.reverse()
+        # Newest first, sorted rather than assumed. A page arrives oldest-first and the
+        # pages themselves walk backwards, so no single reverse puts the whole set in
+        # order — and relying on either ordering is relying on something the API does not
+        # promise.
+        out.sort(key=lambda item: (item["time"] is not None, item["time"]), reverse=True)
         return out
     finally:
         collector.DestroyCollector()
