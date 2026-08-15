@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests import panes
 from zcli_vsphere.demo import DemoSession
 from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
 
@@ -716,3 +717,31 @@ def test_release_pane(snap_compare):
 
     assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
+
+
+@pytest.mark.parametrize(
+    "pane", sorted(name for name, build in panes.FACTORIES.items() if build is not None))
+def test_every_pane_has_a_picture(snap_compare, pane):
+    """One snapshot per pane, derived from the registry rather than written per pane.
+
+    The scenario snapshots above test flows — press this, then that — and they are worth
+    keeping, but they cover panes by accident: whichever ones the flow happens to open.
+    The NIC pane shipped with no picture at all because nobody thought to add one, which
+    is the same failure as the guards that read hand-written lists.
+
+    A pane added tomorrow arrives here with no stored snapshot and fails until somebody
+    looks at what it draws.
+    """
+
+    # The log viewer draws whatever the process has logged, which in a full run is
+    # whatever the tests before it happened to say — it passed alone and failed in the
+    # suite. Seeded with the same fixed lines the dedicated log snapshots use.
+    _seed_log()
+
+    async def run(pilot):
+        screen = panes.openable(pilot.app)[pane]
+        pilot.app.push_screen(screen)
+        for _ in range(12):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(120, 32), run_before=run)

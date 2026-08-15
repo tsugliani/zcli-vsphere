@@ -44,6 +44,8 @@ from .widgets import (
     PaneBar,
     ViewBar,
     key_hint,
+    pane_hints,
+    pane_title,
     spinner_frame,
     type_marker,
 )
@@ -396,13 +398,27 @@ class ListScreen(Screen):
 class FilterScreen(ModalScreen[str]):
     """A one-line filter prompt, opened by ``/``."""
 
-    def __init__(self, initial: str = ""):
+    def __init__(self, initial: str = "", tag: str = ""):
         super().__init__()
         self.initial = initial
+        self.tag = tag
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="palette", classes="pane-modal"):
-            yield Input(value=self.initial, placeholder="filter…", id="palette-input")
+        # Header, body, footer — the skeleton every other popup uses. This one was a bare
+        # input in a box, which is a different kind of thing to look at for no reason: a
+        # one-field pane is still a pane.
+        with Vertical(id="filter", classes="pane-modal"):
+            yield PaneBar(pane_title(f"filter {self.tag_label()}"), classes="pane-title")
+            with Vertical(id="filter-body", classes="pane-body"):
+                yield Input(value=self.initial, placeholder="filter…", id="palette-input")
+            yield PaneBar(pane_hints(("⏎", "apply"), ("esc", "cancel")),
+                          classes="pane-hints")
+
+    def tag_label(self) -> str:
+        from ..objects import TYPES
+
+        spec = TYPES.get(getattr(self, "tag", "") or "")
+        return spec.plural.lower() if spec is not None else "list"
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()
@@ -1163,6 +1179,7 @@ class PaletteScreen(ModalScreen[dict]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="palette", classes="pane-modal"):
+            yield PaneBar(pane_title("search everything"), classes="pane-title")
             yield Input(placeholder="search everything…   @ for the other environments", id="palette-input")
             results = VerticalScroll(Static(id="results"), id="palette-results", classes="pane-body")
             # A scrollable container takes focus when clicked, and then owns the keyboard:

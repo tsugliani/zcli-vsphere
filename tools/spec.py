@@ -234,12 +234,13 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s s
         and the command that would fix it — and passwords, session tokens and NFC tickets are
         redacted at every log sink.""",
         """<div class="cmds"><table><tbody>
-        <tr><td>0</td><td>Success.</td></tr>
+        <tr><td>0</td><td>Success, or a dry run that resolved cleanly.</td></tr>
+        <tr><td>1</td><td>An unexpected internal error — worth a bug report.</td></tr>
         <tr><td>2</td><td>Usage: a flag, a value or a precondition the command can see is wrong.</td></tr>
-        <tr><td>3</td><td>Not found — with the nearest names offered.</td></tr>
-        <tr><td>4</td><td>Ambiguous: several objects match, nothing was done.</td></tr>
+        <tr><td>3</td><td>Connection, TLS, authentication or privilege.</td></tr>
+        <tr><td>4</td><td>Not found, or ambiguous: several objects match and nothing was done.</td></tr>
         <tr><td>5</td><td>The vCenter refused, or a task failed. Carries the fault message.</td></tr>
-        <tr><td>6</td><td>Cannot connect, or the certificate was rejected.</td></tr>
+        <tr><td>6</td><td>Aborted: Ctrl+C, or a prompt with nobody to answer it.</td></tr>
         <tr><td>7</td><td>Partial: some objects succeeded and some did not. Every one was attempted.</td></tr>
         </tbody></table></div>""",
     ),

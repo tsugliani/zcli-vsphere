@@ -128,113 +128,47 @@ def test_no_cli_group_advertises_a_feature_that_was_removed():
             assert subcommands, f"{name} is registered with no commands"
 
 
-def test_the_build_book_states_the_real_test_counts():
-    """The counts in the book are hand-written, so they drift the moment a test is added.
+def test_the_published_pages_state_the_real_test_counts():
+    """The book prints how many tests there are, beside an argument that everything here
+    is tested — so a stale number there is worse than no number.
 
-    They are also a claim the book makes about this project, printed beside an argument that
-    every feature is tested — a stale number there is worse than no number. Counted the same
-    way pytest selects: a module-level `pytestmark`, or a marker on the function.
+    It used to be typed into `book_data.py` and this test compared it to the suite, which
+    meant the suite failed on a *number* on almost every change. The number is counted at
+    build time now, and what is checked here is that the built page was rebuilt after the
+    last test was added: a published page quoting last week's figure is the actual defect,
+    and the one nobody would otherwise notice.
     """
-    import ast
+    import re
+    import sys
     from pathlib import Path
 
-    here = Path(__file__).parent
-    # Parsed, not imported: importing it needs a sys.path hack, and a module edited twice
-    # inside one second is served from a stale .pyc, which had this test reading a number
-    # that was no longer in the file.
-    book = ast.parse((here.parent / "tools" / "book_data.py").read_text())
-    tests_table = next(
-        node.value
-        for node in book.body
-        if isinstance(node, ast.Assign)
-        and any(getattr(t, "id", "") == "TESTS" for t in node.targets)
-    )
-    claimed = {
-        row.elts[0].value: row.elts[1].value
-        for row in tests_table.elts
-    }
-    counted: dict[str, int] = {}
-    for path in sorted(here.glob("test_*.py")):
-        tree = ast.parse(path.read_text())
-        known = ("unit", "live", "mutating", "vcsim")
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    from testcount import counts
 
-        # Module-level tuples, so `params=ALL` can be resolved to its length.
-        constants = {
-            target.id: len(node.value.elts)
-            for node in tree.body
-            if isinstance(node, ast.Assign) and isinstance(node.value, (ast.Tuple, ast.List))
-            for target in node.targets
-            if isinstance(target, ast.Name)
-        }
-        # A parametrised fixture multiplies every test that asks for it: four captured
-        # environments turn six functions into twenty-four collected tests.
-        fixture_params: dict[str, int] = {}
-        for node in tree.body:
-            if not isinstance(node, ast.FunctionDef):
-                continue
-            for deco in node.decorator_list:
-                if "fixture" not in ast.dump(deco):
-                    continue
-                for kw in getattr(deco, "keywords", []):
-                    if kw.arg != "params":
-                        continue
-                    if isinstance(kw.value, (ast.Tuple, ast.List)):
-                        fixture_params[node.name] = len(kw.value.elts)
-                    elif isinstance(kw.value, ast.Name):
-                        fixture_params[node.name] = constants.get(kw.value.id, 1)
-        module_marks = {
-            name
-            for node in tree.body
-            if isinstance(node, ast.Assign)
-            and any(getattr(t, "id", "") == "pytestmark" for t in node.targets)
-            for name in ast.dump(node.value).split("'")
-            if name in known
-        }
-        # Markers are also applied through module-level aliases — `mutating =
-        # pytest.mark.mutating`, then `@mutating` — which reach a decorator as a bare Name.
-        aliases = {
-            target.id: name
-            for node in tree.body
-            if isinstance(node, ast.Assign)
-            for target in node.targets
-            if isinstance(target, ast.Name)
-            for name in ast.dump(node.value).split("'")
-            if name in known and "mark" in ast.dump(node.value)
-        }
-        for node in tree.body:
-            if not isinstance(node, ast.FunctionDef) or not node.name.startswith("test_"):
-                continue
-            own = {
-                attr.attr
-                for deco in node.decorator_list
-                for attr in ast.walk(deco)
-                if isinstance(attr, ast.Attribute)
-            } | {
-                aliases[named.id]
-                for deco in node.decorator_list
-                for named in ast.walk(deco)
-                if isinstance(named, ast.Name) and named.id in aliases
-            }
-            marks = module_marks | own
-            tier = ("live mutating" if {"live", "mutating"} <= marks
-                    else "live read-only" if "live" in marks else "unit")
-            # One parametrised function is one test to read and N tests to pytest, and the
-            # book quotes what a run prints.
-            cases = 1
-            for deco in node.decorator_list:
-                if "parametrize" not in ast.dump(deco):
-                    continue
-                values = [a for a in getattr(deco, "args", []) if isinstance(a, ast.List)]
-                if values:
-                    cases = max(cases, len(values[-1].elts))
-            for argument in node.args.args:
-                cases *= fixture_params.get(argument.arg, 1)
-            counted[tier] = counted.get(tier, 0) + cases
+    now = counts()
+    page = (root / "docs" / "screens.html").read_text()
+    # The row the book renders for each tier, matched as a row rather than as a number
+    # loose in a megabyte of HTML — `772` appears in a build number, a moref and a
+    # timestamp, and matching those is how this test passed with the page falsified.
+    for tier, number in now.items():
+        # `772 unit`, `12 live read-only` — the shape the book's header renders, matched
+        # as "a number immediately before this tier's name". A bare number search passes
+        # on a build number or a moref, which is how the first version of this test
+        # passed against a page somebody had falsified.
+        stated_here = re.search(rf"([0-9]+)\s+{re.escape(tier)}\b", page)
+        assert stated_here, f"the built book does not state a {tier} count"
+        assert int(stated_here.group(1)) == number, (
+            f"the built book states {stated_here.group(1)} {tier} tests and there are "
+            f"{number} — rebuild it with `uv run python tools/gallery.py`")
 
-    for tier, number in claimed.items():
-        assert counted.get(tier) == number, (
-            f"the book claims {number} {tier} tests, there are {counted.get(tier)}"
-        )
+    # The spec quotes the unit count in its verification section, in a sentence.
+    spec = (root / "docs" / "index.html").read_text()
+    stated = re.search(r"<td>unit</td><td>([0-9]+) tests", spec)
+    assert stated, "the built website has no unit-test row"
+    assert int(stated.group(1)) == now["unit"], (
+        f"the built website states {stated.group(1)} unit tests and there are "
+        f"{now['unit']} — rebuild it with `uv run python tools/spec.py`")
 
 
 # Every TUI action, and the CLI command that does the same thing. Written out rather than
@@ -615,3 +549,51 @@ def test_every_documented_json_field_exists():
 
     assert not broken, "documented jq filters that match nothing:\n  " + "\n  ".join(broken)
     assert checked >= 3, f"only {checked} documented fields were checked — is the scan working?"
+
+
+def test_the_documented_exit_codes_are_the_ones_the_code_uses():
+    """The README, the website and `errors.py` each had a table, and they disagreed.
+
+    The site said 3 was *not found* and 6 was *cannot connect*; the code says 3 is the
+    connection family and 6 is aborted. A script branching on the published table would
+    have retried the wrong failures. So the tables are checked against the classes rather
+    than against each other — and the check is here, where the other "the page says what
+    the code does" tests live.
+    """
+    import re
+    from pathlib import Path
+
+    from zcli_vsphere import errors
+
+    codes: dict[int, set[str]] = {}
+    for name in dir(errors):
+        obj = getattr(errors, name)
+        if isinstance(obj, type) and issubclass(obj, errors.ZcliError):
+            codes.setdefault(obj.exit_code, set()).add(name)
+    # Aborting is not an exception class the CLI raises — it is what the handler does with
+    # an interrupt — so it is asserted directly against the handler's source.
+    handler = Path("zcli_vsphere/cli/__init__.py").read_text()
+    assert "SystemExit(6)" in handler and "KeyboardInterrupt" in handler, (
+        "the interrupt no longer exits with the code errors.Aborted carries")
+    assert errors.Aborted.exit_code == 6
+
+    root = Path(__file__).resolve().parent.parent
+    documented = {}
+    for line in (root / "README.md").read_text().splitlines():
+        match = re.match(r"\|\s*(\d)\s*\|\s*(.+?)\s*\|$", line.strip())
+        if match:
+            documented[int(match.group(1))] = match.group(2)
+    assert documented, "no exit-code table found in the README"
+
+    for code in sorted(codes):
+        assert code in documented, (
+            f"exit {code} ({', '.join(sorted(codes[code]))}) is not in the README's table")
+    for code in documented:
+        assert code in codes or code == 0, (
+            f"the README documents exit {code}, which no error class carries")
+
+    # And the generated page carries the same list, in the same order.
+    page = (root / "tools/spec.py").read_text()
+    table = page[page.index('"errors", "When it goes wrong"'):][:2000]
+    for code in sorted(documented):
+        assert f"<td>{code}</td>" in table, f"the website's table has no exit {code}"

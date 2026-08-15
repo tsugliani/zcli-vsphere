@@ -22,7 +22,15 @@ from textual.widgets import DataTable, Input, Static
 
 from .. import config, probe, theme
 from ..vsphere import connect
-from .widgets import HeaderBar, KeyHints, Toggle, size_columns
+from .widgets import (
+    HeaderBar,
+    KeyHints,
+    PaneBar,
+    Toggle,
+    pane_hints,
+    pane_title,
+    size_columns,
+)
 
 FIELDS = [
     ("name", "Environment name", ""),
@@ -67,40 +75,38 @@ class EnvFormScreen(ModalScreen[config.Environment | None]):
         self.original = env
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="form"):
-            yield Static(
-                Text(
-                    " Edit environment" if self.original else " Add vSphere environment",
-                    style=f"bold {theme.INK}",
-                ),
-                id="form-title",
+        with Vertical(id="form", classes="pane-modal"):
+            yield PaneBar(
+                pane_title("Edit environment" if self.original
+                           else "Add vSphere environment"),
+                id="form-title", classes="pane-title",
             )
-            for key, label, fallback in FIELDS:
-                value = fallback
-                if self.original is not None:
-                    raw = getattr(self.original, key, "") or ""
-                    value = str(raw) if raw else fallback
+            with Vertical(id="form-body", classes="pane-body"):
+                for key, label, fallback in FIELDS:
+                    value = fallback
+                    if self.original is not None:
+                        raw = getattr(self.original, key, "") or ""
+                        value = str(raw) if raw else fallback
+                    with Horizontal(classes="field"):
+                        yield Static(Text(f" {label}", style=theme.MUTED), classes="flabel")
+                        yield Input(
+                            value=value,
+                            password=key == "password",
+                            id=f"f-{key}",
+                            classes="finput",
+                        )
                 with Horizontal(classes="field"):
-                    yield Static(Text(f" {label}", style=theme.MUTED), classes="flabel")
-                    yield Input(
-                        value=value,
-                        password=key == "password",
-                        id=f"f-{key}",
-                        classes="finput",
+                    yield Static(Text(" TLS", style=theme.MUTED), classes="flabel")
+                    yield Toggle(
+                        "verify certificate",
+                        value=not (self.original.insecure if self.original else False),
+                        id="f-verify",
                     )
-            with Horizontal(classes="field"):
-                yield Static(Text(" TLS", style=theme.MUTED), classes="flabel")
-                yield Toggle(
-                    "verify certificate",
-                    value=not (self.original.insecure if self.original else False),
-                    id="f-verify",
-                )
-            with Horizontal(classes="field"):
-                yield Static(Text(" Default", style=theme.MUTED), classes="flabel")
-                yield Toggle("use as default environment", value=True, id="f-default")
-            yield Static(
-                Text(" enter test & save   esc cancel", style=theme.MUTED), id="form-hint"
-            )
+                with Horizontal(classes="field"):
+                    yield Static(Text(" Default", style=theme.MUTED), classes="flabel")
+                    yield Toggle("use as default environment", value=True, id="f-default")
+            yield PaneBar(pane_hints(("⏎", "test & save"), ("esc", "cancel")),
+                          id="form-hint", classes="pane-hints")
 
     def on_mount(self) -> None:
         first = "host" if self.original else "name"
@@ -160,15 +166,16 @@ class ConfirmScreen(ModalScreen[bool]):
         self.detail = detail
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="confirm"):
-            body = Text(f" {self.question}\n", style=f"bold {theme.INK}")
-            if self.detail:
-                body.append(f" {self.detail}\n", style=theme.MUTED)
-            body.append("\n y", style=theme.AMBER)
-            body.append(" yes    ", style=theme.MUTED)
-            body.append("n", style=theme.AMBER)
-            body.append(" no", style=theme.MUTED)
-            yield Static(body)
+        # The same skeleton the action confirmation uses — this is the same question asked
+        # about a different kind of object, and the two looked nothing alike.
+        with Vertical(id="confirm", classes="pane-modal"):
+            yield PaneBar(pane_title(self.question), id="confirm-title",
+                          classes="pane-title")
+            with Vertical(id="confirm-body", classes="pane-body"):
+                yield Static(Text(f" {self.detail}" if self.detail else "",
+                                  style=theme.MUTED))
+            yield PaneBar(pane_hints(("y", "yes"), ("n / esc", "no")),
+                          classes="pane-hints")
 
     def action_yes(self) -> None:
         self.dismiss(True)

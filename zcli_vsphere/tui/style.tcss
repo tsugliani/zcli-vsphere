@@ -204,12 +204,12 @@ PaletteScreen {
     background: #171C24 60%;
 }
 
+/* Width and where it sits. The border and background come from `.pane-modal`, which this
+   pane declared its own copy of. */
 #palette {
     width: 86;
     max-height: 80%;
     margin-top: 2;
-    border: solid #2B333F;
-    background: #171C24;
 }
 
 #picker-input {
@@ -258,16 +258,13 @@ PaletteScreen {
 #palette-results {
     height: auto;
     max-height: 100%;
-    padding: 0;
-    background: #171C24;
 }
 
+/* Two lines rather than one — it previews the highlighted result — but spaced like every
+   other footer. It used to set its own padding, background and colour, which is three
+   copies of what `.pane-hints` already says. */
 #palette-preview {
     height: 2;
-    padding: 0 1;
-    background: #171C24;
-    color: #737E8C;
-    border-top: solid #2B333F;
 }
 
 /* Textual's Input shows a placeholder in a dimmer shade; keep it readable but quiet. */
@@ -355,7 +352,7 @@ Toggle:focus {
 /* Narrower than the ceiling: a confirmation is a sentence and a list of consequences,
    and a wide one makes both harder to read. The amber is on the title bar rather than on
    the border — the warning is in the colour, the shape is everybody's. */
-#confirm {
+#confirm, #filter {
     max-width: 76;
 }
 
@@ -450,34 +447,14 @@ ConsoleScreen {
     background: #171C24 75%;
 }
 
+/* Width only. The border, the background, the title bar and the footer all come from
+   `.pane-modal` now — this pane used to declare its own copy of every one of them. */
 #console {
     width: 92;
-    height: auto;
-    max-height: 80%;
-    border: solid #2B333F;
-    background: #171C24;
-    padding: 0;
-}
-
-#console-title {
-    height: 1;
-    background: #10141B;
-    color: #CED6E0;
-    padding: 0;
 }
 
 #console-body {
-    height: auto;
     max-height: 20;
-    padding: 0;
-    background: #171C24;
-}
-
-#console-hint {
-    height: 1;
-    color: #737E8C;
-    padding: 0;
-    border-top: solid #2B333F;
 }
 
 #copy {

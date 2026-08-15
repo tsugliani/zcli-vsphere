@@ -1054,15 +1054,19 @@ class ConsoleScreen(ModalScreen[None]):
         self.urls = urls
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="console"):
-            yield Static(Text(f" Console · {self.vm_name}", style=f"bold {theme.INK}"),
-                         id="console-title")
-            with VerticalScroll(id="console-body"):
+        # The shared skeleton, like every other popup. This one drew its own box — its own
+        # border, its own title bar, its own footer text — and nothing noticed because the
+        # guard that checks the skeleton was reading a hand-written list of panes that
+        # this one was not on.
+        with Vertical(id="console", classes="pane-modal"):
+            yield PaneBar(pane_title(f"Console · {self.vm_name}"), id="console-title",
+                          classes="pane-title")
+            with VerticalScroll(id="console-body", classes="pane-body"):
                 yield Static(self._body())
-            yield Static(
-                Text(" ^y copy…   y web url   v vmrc url   o open in browser   esc close",
-                     style=theme.MUTED),
-                id="console-hint",
+            yield PaneBar(
+                pane_hints(("^Y", "copy…"), ("y", "web url"), ("v", "vmrc url"),
+                           ("o", "open in browser"), ("esc", "close")),
+                id="console-hint", classes="pane-hints",
             )
 
     def _body(self) -> Text:

@@ -6128,23 +6128,16 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
     import asyncio
 
     from zcli_vsphere.demo import DemoSession
-    from zcli_vsphere.inventory import rows_for, vcenter_row
     from zcli_vsphere.tui.app import ZcliApp
 
     async def measure():
-        from zcli_vsphere.tui.deploy import DeployForm
-        from zcli_vsphere.tui.detail import (
-            ChildPicker,
-            ConfirmActionScreen,
-            CopyScreen,
-            EventScreen,
-            PromptScreen,
-        )
-        from zcli_vsphere.tui.help import HelpScreen
-        from zcli_vsphere.tui.logs import LogScreen
-        from zcli_vsphere.tui.nics import NicScreen
-        from zcli_vsphere.tui.settings import SettingsScreen
-        from zcli_vsphere.tui.xvmotion import XvMotionWizard
+        from tests.panes import missing_factories, openable
+
+        # Every pane in the package, built from the shared registry rather than from a
+        # list kept here. The list is what let the NIC pane ship untested by this guard:
+        # three separate files each had their own copy and one of them was forgotten.
+        assert not missing_factories(), (
+            "these panes have no test factory: " + ", ".join(missing_factories()))
 
         app = ZcliApp(DemoSession())
         # Deliberately wide: the fault being tested only shows on a terminal big enough
@@ -6152,23 +6145,7 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
         async with app.run_test(size=(200, 44)) as pilot:
             for _ in range(14):
                 await pilot.pause()
-            row = rows_for(app.session, "vm")[0]
-            panes = {
-                "help": HelpScreen(),
-                "settings": SettingsScreen(),
-                "logs": LogScreen(),
-                "confirm": ConfirmActionScreen("do the thing", "it cannot be undone"),
-                "prompt": PromptScreen("how many?"),
-                "copy": CopyScreen("x", [("a", "b")]),
-                "picker": ChildPicker("x", [("vm", [row])]),
-                "events": EventScreen(app.session, vcenter_row(app.session)),
-                "nics": NicScreen(app.session, {**row, "obj": None}),
-                "xvmotion": XvMotionWizard(app.session, {**row, "obj": None}),
-                # The one pane where the footer is the only way to submit, and the one it
-                # went missing from: it declared its own box and let the body grow until
-                # the shortcut bar was pushed off the bottom.
-                "deploy": DeployForm(app.session, {**row, "tag": "tpl", "obj": None}),
-            }
+            panes = openable(app)
             out = {}
             for name, screen in panes.items():
                 app.push_screen(screen)
@@ -6210,11 +6187,11 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
     # ceiling that is right for a form is wrong for a paragraph. Everything else still
     # obeys, and the exception is named here rather than being a number that quietly
     # drifted upwards.
-    prose = {"events"}
+    prose = {"detail.EventScreen"}
     greedy = {name: got["width"] for name, got in measured.items()
               if got["width"] > 130 and name not in prose}
     assert not greedy, f"popups that filled a 200-column terminal: {greedy}"
-    assert measured["events"]["width"] > 130, (
+    assert measured["detail.EventScreen"]["width"] > 130, (
         "the events pane is meant to be the wide one and is not")
 
     # The footer sits on the bottom border, in every pane. A pane that fixes its height
@@ -6229,13 +6206,14 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
     # And a pane with no fixed height still shrinks to its content: a confirmation is four
     # lines, not a third of the screen. Putting `1fr` in the skeleton instead of on the
     # fixed-height panes made every one of these fill the terminal.
-    for name in ("confirm", "prompt", "copy"):
+    for name in ("detail.ConfirmActionScreen", "detail.PromptScreen",
+                 "detail.CopyScreen"):
         assert measured[name]["height"] < 20, (
             f"{name} grew to {measured[name]['height']} rows — it should fit its content")
 
     # And every part is spaced the same way in every pane. One reference, so this says
     # "they agree" rather than restating the stylesheet.
-    reference = measured["help"]
+    reference = measured["help.HelpScreen"]
     for name, got in measured.items():
         for part in ("title", "body", "hints"):
             assert got[part] == reference[part], (

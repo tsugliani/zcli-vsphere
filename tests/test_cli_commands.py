@@ -1516,20 +1516,11 @@ def test_every_command_that_takes_sections_takes_them_the_same_way(monkeypatch):
     what sections it has, then asked for two of them in a single comma-separated flag —
     which is the whole contract: one parser behind every `--section`.
     """
-    import typer.main
+    from tests.commands import leaf_commands
 
-    from zcli_vsphere.cli import app as cli_app
-
-    def commands(cmd, path=()):
-        subs = getattr(cmd, "commands", None)
-        if subs:
-            for name, sub in subs.items():
-                yield from commands(sub, (*path, name))
-            return
-        if "--section" in [o for p in cmd.params for o in getattr(p, "opts", [])]:
-            yield list(path)
-
-    found = list(commands(typer.main.get_command(cli_app)))
+    found = [path for path, command in leaf_commands()
+             if "--section" in {opt for param in command.params
+                                for opt in getattr(param, "opts", [])}]
     assert len(found) >= 7, f"only {len(found)} commands take --section: {found}"
 
     for path in found:
@@ -1857,33 +1848,6 @@ def test_the_cli_never_cuts_an_event_or_a_task_error(monkeypatch):
         assert word in flat(tasks.output), f"{word!r} was cut from the task error"
 
 
-def _every_command() -> list[list[str]]:
-    """Every leaf command in the tree, as an argv path."""
-    import typer.main
-
-    from zcli_vsphere.cli import app as cli_app
-
-    def walk(cmd, path=()):
-        subs = getattr(cmd, "commands", None)
-        if subs:
-            for name, sub in subs.items():
-                yield from walk(sub, (*path, name))
-            return
-        yield list(path)
-
-    return list(walk(typer.main.get_command(cli_app)))
-
-
-# Commands that read and must therefore answer for several environments at once. Anything
-# not here either acts on objects — where `-e a,b` has to be refused, since "power this
-# off in both" is not a thing to guess at — or does not touch a vCenter at all.
-MULTI_ENV = {
-    ("vm", "list"), ("vm", "templates"), ("host", "list"), ("cluster", "list"),
-    ("ds", "list"), ("net", "list"), ("vapp", "list"), ("pool", "list"),
-    ("find",), ("updates",),
-}
-
-
 def test_every_reading_command_answers_for_every_environment_named():
     """Asked for after `updates --all-envs` answered for one environment and
     `-e cloud,vcf910400 updates` was refused outright: every command should work with both
@@ -1896,17 +1860,18 @@ def test_every_reading_command_answers_for_every_environment_named():
     """
     import pytest
 
+    # Which commands these are is read off the tree: a command that offers `--all-envs`
+    # is claiming to answer for several environments, and this makes it prove it. The
+    # list this used to keep meant a new command was covered only if somebody remembered
+    # to add it — the failure mode `updates` shipped with.
+    from tests.commands import leaf_commands, takes_all_envs
     from zcli_vsphere import inventory, lifecycle
 
-    known = {tuple(path) for path in _every_command()}
-    for path in MULTI_ENV:
-        assert path in known, f"{' '.join(path)} is not a command any more"
+    multi = sorted(tuple(path) for path, command in leaf_commands()
+                   if takes_all_envs(command))
+    assert len(multi) >= 10, f"only {len(multi)} commands offer --all-envs: {multi}"
 
-    for path in sorted(MULTI_ENV):
-        command = _resolved(list(path))
-        opts = {opt for param in command.params for opt in getattr(param, "opts", [])}
-        assert "--all-envs" in opts, f"{' '.join(path)} does not offer --all-envs"
-
+    for path in multi:
         monkeypatch = pytest.MonkeyPatch()
         try:
             row = {"name": "thing", "moref": "vm-1", "tag": "vm", "path": "/dc/vm/thing",
@@ -1942,17 +1907,6 @@ def test_every_reading_command_answers_for_every_environment_named():
                         f"`{' '.join(argv)}` has no row labelled {env}:\n{result.output}")
         finally:
             monkeypatch.undo()
-
-
-def _resolved(path: list[str]):
-    import typer.main
-
-    from zcli_vsphere.cli import app as cli_app
-
-    command = typer.main.get_command(cli_app)
-    for name in path:
-        command = command.commands[name]
-    return command
 
 
 def test_a_set_of_values_is_written_the_same_way_on_every_flag(monkeypatch):
@@ -2178,3 +2132,73 @@ def test_the_cli_lists_the_same_portgroups_the_nic_pane_offers(monkeypatch):
     payload, _ = run(monkeypatch, ["--json", "vm", "net", "targets", "zbox-01"],
                      rows=[vm_row], tag_rows=by_tag)
     assert [net["name"] for net in json.loads(payload.output)] == ["VM Network"]
+
+
+def test_no_command_dies_with_an_unhandled_exception(monkeypatch):
+    """Every command in the tree, against a vCenter that fails at everything.
+
+    Reported as `unhandled AttributeError: __typer_developer_exception__` on
+    `events -n 4000`, where the real answer was `A specified parameter was not correct`.
+    That was fixed, and then nothing checked the other hundred commands.
+
+    A pyVmomi fault is not an ordinary exception — it is a `DataObject` that refuses
+    attributes it does not declare — so anything that lets one escape produces a
+    traceback pointing inside Typer. This drives each command with a session whose every
+    property raises one, and requires an exit code from our own family and no traceback.
+    """
+    import typer
+    from pyVmomi import vmodl
+    from typer.testing import CliRunner
+
+    from tests.commands import argv_for, leaf_commands
+    from zcli_vsphere import inventory
+    from zcli_vsphere.cli import Ctx
+
+    def fault(*_args, **_kw):
+        raise vmodl.fault.InvalidArgument(msg="A specified parameter was not correct: x")
+
+    class _Angry:
+        """Every attribute read and every call raises the fault vCenter would."""
+
+        def __getattr__(self, name):
+            if name.startswith("_"):
+                raise AttributeError(name)
+            fault()
+
+        def __call__(self, *_a, **_kw):
+            fault()
+
+    angry = _Angry()
+    monkeypatch.setattr(Ctx, "session", lambda self, name=None: angry)
+    monkeypatch.setattr(inventory, "rows_for", fault)
+    monkeypatch.setattr(inventory, "resolve", fault)
+    monkeypatch.setattr(inventory, "resolve_one", fault)
+    monkeypatch.setattr(typer, "confirm", lambda *a, **kw: True)
+
+    ours = {0, 2, 3, 4, 5, 6, 7}
+    crashed = []
+    for path, command in leaf_commands():
+        argv = argv_for(path, command)
+        monkeypatch.setattr("sys.argv", ["zcli-vsphere", *argv])
+
+        wrapper = typer.Typer(add_completion=False)
+
+        @wrapper.command()
+        def _entry() -> None:
+            from zcli_vsphere.cli import main
+
+            main()
+
+        result = CliRunner().invoke(wrapper, [])
+        code = result.exit_code
+        output = result.output
+        if code not in ours:
+            crashed.append(f"`{' '.join(argv)}` exited {code}")
+        elif "Traceback (most recent call last)" in output:
+            crashed.append(f"`{' '.join(argv)}` printed a traceback")
+        elif "unhandled" in output and "AttributeError" in output:
+            crashed.append(f"`{' '.join(argv)}` reported the wrong exception")
+
+    assert not crashed, (
+        f"{len(crashed)} of {len(leaf_commands())} commands mishandled a vCenter fault:\n  "
+        + "\n  ".join(crashed[:20]))

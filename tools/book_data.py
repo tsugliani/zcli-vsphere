@@ -1,5 +1,7 @@
 """The build book's content, kept as data so gallery.py can render it."""
 
+from testcount import counts as _test_counts
+
 # Every issue found during the build, with diagnosis and the reasoning behind the fix.
 ISSUES = [
  dict(n=1, area="Textual", title="A method name silently hijacked the framework",
@@ -4985,10 +4987,17 @@ FEATURES = [
  ]),
 ]
 
+# Counted, not typed. These three numbers were hand-written and went stale on almost
+# every change — the suite then failed on the *number* rather than on the code, which
+# teaches people to ignore a red test. `tools/testcount.py` reads the suite the way pytest
+# selects it.
+_COUNTS = _test_counts()
+
 TESTS = [
- ("unit", 769, "no network, no config, no vCenter", "the default run"),
- ("live read-only", 12, "a real vCenter, double opt-in", "1.2 s"),
- ("live mutating", 17, "+ <code>--live-mutating</code>", "creates and destroys only <code>zcli-vsphere-test-*</code>"),
+ ("unit", _COUNTS["unit"], "no network, no config, no vCenter", "the default run"),
+ ("live read-only", _COUNTS["live read-only"], "a real vCenter, double opt-in", "1.2 s"),
+ ("live mutating", _COUNTS["live mutating"], "+ <code>--live-mutating</code>",
+  "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
 
 GUARDS = [

@@ -349,16 +349,25 @@ def _unwrapped(exc: BaseException) -> BaseException:
     Typer tags every escaping exception with `__typer_developer_exception__`. A pyVmomi
     fault is a `DataObject`, which refuses attributes it does not declare — so the tagging
     raises `AttributeError` and *that* is what arrives here, with the fault it was tagging
-    hidden one level down in `__context__`.
+    further down the `__context__` chain.
 
     Reported as `unhandled AttributeError: __typer_developer_exception__` where the real
-    answer was `A specified parameter was not correct: maxCount`. The handler below was
-    written for exactly this case and was being handed the wrong exception.
+    answer was `A specified parameter was not correct: maxCount`. The first fix matched
+    that one message, and a sweep over every command then found the *other* spelling —
+    pyVmomi's own machinery raises `AttributeError: type object 'object' has no attribute
+    '_propInfo'` on the way, so the chain ends in an AttributeError that says nothing at
+    all. So this looks for the fault rather than for a particular wrapper: the deepest
+    link that carries a vSphere fault message is the answer, and if there is none the
+    exception is returned as it came.
     """
-    while (isinstance(exc, AttributeError)
-           and str(exc) == "__typer_developer_exception__"
-           and exc.__context__ is not None):
-        exc = exc.__context__
+    seen: list[BaseException] = []
+    current: BaseException | None = exc
+    while current is not None and len(seen) < 20:
+        seen.append(current)
+        current = current.__context__
+    for candidate in reversed(seen):
+        if getattr(candidate, "msg", None):
+            return candidate
     return exc
 
 
@@ -377,7 +386,11 @@ def _run() -> None:
         if verbose:
             raise
         raise SystemExit(exc.exit_code) from None
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, typer.Abort):
+        # 6, the code `errors.Aborted` carries: stopping a command is one event whether it
+        # was stopped with Ctrl+C or by a prompt with nobody to answer it. Typer's own
+        # `Abort` is caught here as well as the interrupt, because Click exits 1 for it
+        # otherwise and the operator did the same thing either way.
         log.mod("cli").warning("exit 6 · interrupted by the operator")
         render.console().print("\n  aborted\n", style="warn")
         raise SystemExit(6) from None
@@ -389,7 +402,12 @@ def _run() -> None:
 
         exc = _unwrapped(exc)
 
-        log.mod("cli").exception(f"exit 5 · unhandled {type(exc).__name__}: {exc}")
+        # The traceback goes to the file, which always records DEBUG, and not to the
+        # console: "no tracebacks unless -v" is a promise this handler was breaking, and
+        # a page of pyVmomi frames is not what somebody staring at a failed command needs.
+        cli = log.mod("cli")
+        cli.error(f"exit 5 · unhandled {type(exc).__name__}: {exc}")
+        cli.opt(exception=True).debug("the traceback for the line above")
         if "-v" in sys.argv or "-vv" in sys.argv:
             raise
         render.print_error(
