@@ -45,7 +45,8 @@ SHOTS: list[tuple] = [
     ("find", ["find", "vcsa"], 110),
     ("updates", ["updates"], 120),
     ("events", ["events", "esxi11.cloud.zpod.io", "-n", "8"], 120),
-    ("tasks", ["vm", "tasks"], 120),
+    # The top-level twin of `events`, which is where this question now lives.
+    ("tasks", ["tasks", "-n", "8"], 120),
     ("nic-targets", ["vm", "net", "targets", "vcsa"], 110),
     ("inspect", ["inspect", "esxi11.cloud.zpod.io"], 120),
     # One per page that had no picture. Read-only every one of them: a screenshot is not
@@ -87,12 +88,31 @@ SHOTS: list[tuple] = [
     # console this records, so the picture would be blank. The keymap page shows the TUI's
     # help overlay instead, which is the same question answered by the other surface.
     ("doctor", ["doctor"], 110),
+    # The power section: what the guest-operation refusal looks like, which is the
+    # sentence that section is about. Read-only — it refuses before doing anything.
+    ("shutdown-refused", ["vm", "shutdown", "vcsa", "-y"], 110, 5),
+    # No `config path` shot: it prints the operator's home directory, and a published
+    # screenshot is not the place for one. `doctor` is the same information redacted.
 ]
 
 
 def capture(env: str, name: str, argv: list[str], width: int, expect: int = 0) -> bool:
+    """Take one shot. A run that does not end as expected leaves the old shot in place.
+
+    `--svg` writes on every exit path — deliberately, because the reason to want a picture
+    of a terminal is usually that something went wrong in it. That makes it exactly the
+    wrong thing to point straight at a committed screenshot: a lab that went unreachable
+    mid-refresh replaced a good capture with a picture of a connection error, and the
+    website showed it. The shot is written beside the target and moved over it only when
+    the run ended the way the shot says it should.
+    """
+    import shutil
+    import tempfile
+
     OUT.mkdir(parents=True, exist_ok=True)
-    target = OUT / f"{name}.svg"
+    final = OUT / f"{name}.svg"
+    staging = Path(tempfile.mkdtemp(prefix="zcli-shot-"))
+    target = staging / f"{name}.svg"
     # `-e cloud --all-envs find vcsa` is a contradiction on the face of it: it names one
     # environment and then asks for all of them. The picture carries the command now, so
     # a shot that says which environments it wants does not get the default prefixed to
@@ -106,9 +126,14 @@ def capture(env: str, name: str, argv: list[str], width: int, expect: int = 0) -
         env={**dict(**__import__("os").environ), "COLUMNS": str(width)},
     )
     if result.returncode != expect or not target.exists():
-        print(f"  ! {name}: exit {result.returncode} {result.stderr.strip()[:120]}")
+        shutil.rmtree(staging, ignore_errors=True)
+        kept = " (kept the previous one)" if final.exists() else ""
+        print(f"  ! {name}: exit {result.returncode}{kept} "
+              f"{result.stderr.strip()[:110]}")
         return False
-    print(f"  ✓ {name}  ({target.stat().st_size // 1024} KB)")
+    shutil.move(str(target), final)
+    shutil.rmtree(staging, ignore_errors=True)
+    print(f"  ✓ {name}  ({final.stat().st_size // 1024} KB)")
     return True
 
 

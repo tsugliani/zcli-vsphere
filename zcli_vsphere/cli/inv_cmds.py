@@ -1792,6 +1792,31 @@ def events_cmd(
     _print_activity(state, ops.recent_events(session, entity, limit), kind="event")
 
 
+def tasks_cmd(
+    ctx: typer.Context,
+    ref: str = typer.Argument(None, help="Any object: VM, host, cluster, datastore…"),
+    type_: str = typer.Option(None, "--type", help="Restrict the lookup to one type tag."),
+    limit: int = typer.Option(20, "-n", "--limit"),
+) -> None:
+    """What vCenter has been doing lately, for one object or the whole environment.
+
+    The twin of `events`, and it was not one: tasks lived under `vm` while events lived at
+    the top level, so the same question — *what happened to this* — was asked two
+    different ways depending on which half of the answer you wanted. `vm tasks` still
+    works and runs this same code.
+    """
+    from .. import ops
+    from . import state_of
+    from .ops_cmds import _print_activity
+
+    state = state_of(ctx)
+    session = state.session()
+    entity = None
+    if ref:
+        entity = inventory.resolve_one(session, ref, type_)["obj"]
+    _print_activity(state, ops.recent_tasks(session, entity, limit), kind="task")
+
+
 def _ssh_cmd(tag: str):
     def command(ctx: typer.Context,
                 ref: str = typer.Argument(..., help="Name, path or moref."),

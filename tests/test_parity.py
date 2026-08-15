@@ -770,3 +770,104 @@ def test_no_captured_command_contradicts_itself():
 
     assert not contradictions, "captured commands that contradict themselves:\n  " + \
         "\n  ".join(contradictions)
+
+
+def test_the_two_activity_questions_are_asked_the_same_way():
+    """`events` was a top-level command and `tasks` was not — it lived under `vm`.
+
+    They are the same question about the same object: what happened to this lately, and
+    what is vCenter doing about it. Asking one at the top level and the other inside a
+    type's group meant the answer you wanted decided where you typed it.
+
+    Same place, same arguments, same options.
+    """
+    from tests.commands import leaf_commands
+
+    by_path = {" ".join(path): command for path, command in leaf_commands()}
+    assert "events" in by_path and "tasks" in by_path, (
+        "one of the pair is missing from the top level: "
+        + ", ".join(sorted(name for name in by_path if name in ("events", "tasks"))))
+
+    def shape(command):
+        options = {opt for param in command.params for opt in getattr(param, "opts", [])}
+        arguments = [param.name for param in command.params
+                     if getattr(param, "param_type_name", "") == "argument"]
+        return options, arguments
+
+    assert shape(by_path["events"]) == shape(by_path["tasks"]), (
+        "the twins take different arguments")
+
+    # And the per-type spelling still exists, running the same code rather than a second
+    # implementation that agrees with it today.
+    assert "vm tasks" in by_path
+
+
+def test_a_page_shows_the_command_it_says_it_shows():
+    """The picture carries the command on its first line, and the page states one beside
+    it. Nothing checked they were the same command.
+
+    They drifted immediately: pointing a page at the new top-level `tasks` while its
+    capture still said `vm tasks` was invisible, because the two live in different files.
+    """
+    import re
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    from site_data import PAGES
+
+    shots = root / "docs/website/assets/cli"
+    wrong = []
+    for page in PAGES:
+        for case in page.cases:
+            if not (case.cli and case.command):
+                continue
+            svg = (shots / f"{case.cli}.svg").read_text()
+            # The export clips each line to its own path, so the first line is the text
+            # elements pointing at `line-0` — reading the first N elements instead drags
+            # the output in with it.
+            first = "".join(re.findall(
+                r'clip-path="url\(#[^"]*-line-0\)">([^<>]*)</text>', svg))
+            line = first.replace("&#160;", " ").replace("&#x27;", "'").strip()
+            if not line.startswith("$"):
+                continue
+
+            def shape(text: str) -> list[str]:
+                """The command, minus what differs legitimately between a page and a run.
+
+                A capture is a real invocation — it names the environment it ran against
+                and the object by its full name — where the page states the shape. What
+                has to agree is *which command*: `tasks` and `vm tasks` are two different
+                answers to the same question, and pointing a page at one while showing the
+                other is the drift this catches.
+                """
+                tokens = text.replace('"', "'").split()
+                out = []
+                skip = False
+                for token in tokens:
+                    if skip:
+                        skip = False
+                        continue
+                    if token in ("$", "zcli-vsphere"):
+                        continue
+                    if token in ("-e", "--env"):
+                        skip = True
+                        continue
+                    if out == [] and token.endswith(",") or token.endswith("',"):
+                        # The second half of a quoted environment list — `-e 'cloud,
+                        # timetest'` arrives as two tokens once the line is read back out
+                        # of the picture.
+                        continue
+                    if token.startswith("-"):
+                        break
+                    out.append(token.split(".")[0].strip("'"))
+                return out
+
+            captured, stated = shape(line), shape(case.command)
+            if captured[:2] != stated[:2]:
+                wrong.append(
+                    f"{page.slug}: page says `{' '.join(stated[:3])}` · "
+                    f"picture says `{' '.join(captured[:3])}`")
+    assert not wrong, "the command a page states is not the one in its picture:\n  " + \
+        "\n  ".join(wrong)

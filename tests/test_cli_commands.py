@@ -2314,3 +2314,31 @@ def test_a_picture_is_drawn_in_this_tool_s_own_colours(monkeypatch, tmp_path):
     used = {value.lower() for value in re.findall(r"fill: (#[0-9a-f]{6})", drawn)}
     stray = used - known
     assert not stray, f"the picture uses colours this app does not have: {sorted(stray)}"
+
+
+def test_doctor_does_not_print_whose_laptop_it_is(monkeypatch):
+    """`doctor` exists to be pasted into a bug report, and it printed the operator's home
+    directory four times — which is their name, most of the time.
+
+    Found taking a screenshot of it for the website: the capture could not be published.
+    The log sink already redacts secrets before anything is written; printing the owner
+    undoes part of that for no diagnostic gain, because what matters is *which* file.
+    """
+    from pathlib import Path
+
+    from zcli_vsphere.cli.doctor_cmds import _tilde
+
+    home = Path.home()
+    assert _tilde(home / ".config/zcli-vsphere/config.enc") == (
+        "~/.config/zcli-vsphere/config.enc")
+    # A path outside the home directory is left exactly as it is: abbreviating it would
+    # be inventing a prefix that means nothing.
+    assert _tilde(Path("/var/lib/zcli/config.enc")) == "/var/lib/zcli/config.enc"
+
+    result, _ = run(monkeypatch, ["doctor"])
+    assert str(home) not in result.output, "doctor printed the home directory"
+    # The parts a report needs are still there. (The harness points the config at a
+    # temporary directory, which is why this does not look for `~` in the output.)
+    assert "PATHS" in result.output
+    for wanted in ("config", "key", "log"):
+        assert wanted in result.output

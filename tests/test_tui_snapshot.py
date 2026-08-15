@@ -745,3 +745,37 @@ def test_every_pane_has_a_picture(snap_compare, pane):
             await pilot.pause()
 
     assert snap_compare(_app(), terminal_size=(120, 32), run_before=run)
+
+
+def test_detail_screen_cluster(snap_compare):
+    """The cluster page, which the website described and could not show.
+
+    Aggregate capacity, utilisation with consumed and active memory as two bars, the
+    per-host table, the VMs and the DRS and HA configuration — the page the *Reading a
+    cluster* section is about. It was illustrated with a screenshot of the host *list*,
+    which is a different question with a similar shape.
+    """
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        cluster = pilot.app.session.cached("cl")[0]
+        pilot.app.push_screen(DetailScreen(cluster))
+        for _ in range(10):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(120, 36), run_before=run)
+
+
+def test_detail_screen_host_maintenance(snap_compare):
+    """A host page with its evacuation pre-flight, which is what the maintenance-mode
+    section is about — it was illustrated with the vMotion chooser, a neighbouring pane
+    that answers a different question."""
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        host = pilot.app.session.cached("h")[0]
+        pilot.app.push_screen(DetailScreen(host))
+        for _ in range(10):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=(120, 36), run_before=run)

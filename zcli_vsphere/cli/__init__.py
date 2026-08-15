@@ -280,6 +280,9 @@ app.command("find")(inv_cmds.find_cmd)
 app.command("related")(inv_cmds.related_cmd)
 app.command("inspect")(inv_cmds.inspect_cmd)
 app.command("events")(inv_cmds.events_cmd)
+# The twin, at the same level. `vm tasks` remains the per-group spelling and runs the
+# same code — what was inconsistent was having only one of the pair at the top.
+app.command("tasks")(inv_cmds.tasks_cmd)
 app.command("index")(inv_cmds.index_cmd)
 lifecycle_cmds.register(app)
 doctor_cmds.register(app)

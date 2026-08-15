@@ -38,6 +38,21 @@ def _dep_versions() -> list[tuple[str, str]]:
     return out
 
 
+def _tilde(path) -> str:
+    """`/Users/somebody/.config/zcli-vsphere/config.enc` -> `~/.config/…`.
+
+    This command exists to be pasted into a bug report, and a home directory is a person's
+    name most of the time. The log sink already redacts secrets before anything is written;
+    printing whose laptop it was undoes some of that for no diagnostic gain — the part that
+    matters is *which* file, not who owns it.
+    """
+    from pathlib import Path
+
+    text = str(path)
+    home = str(Path.home())
+    return "~" + text[len(home):] if text.startswith(home) else text
+
+
 def doctor_cmd(
     ctx: typer.Context,
     connect: bool = typer.Option(
@@ -73,10 +88,10 @@ def doctor_cmd(
             *(_dep_versions()),
         ]),
         ("PATHS", [
-            ("config", str(config.config_path())),
-            ("key", str(config.key_path())),
-            ("cache", str(config.cache_dir())),
-            ("log", str(log.log_path())),
+            ("config", _tilde(config.config_path())),
+            ("key", _tilde(config.key_path())),
+            ("cache", _tilde(config.cache_dir())),
+            ("log", _tilde(log.log_path())),
         ]),
         ("CONFIG", _config_rows(cfg)),
         ("RELEASE DATA", feeds),
