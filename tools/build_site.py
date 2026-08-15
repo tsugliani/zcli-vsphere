@@ -76,11 +76,9 @@ def case_html(page: Page, case: Case) -> str:
         selected = "false" if tui else "true"
         tabs.append(
             f'<button class="tab" data-surface="cli" aria-selected="{selected}">CLI</button>')
-        panels.append(
-            f'<div class="shot" data-surface="cli"{"" if tui else ""}>'
-            + (f'<div class="cmdline">$ {html_mod.escape(case.command)}</div>'
-               if case.command else "")
-            + f"{cli}</div>")
+        # No command line above the picture: the capture carries `$ …` on its first line
+        # now, and printing it twice reads as two different things.
+        panels.append(f'<div class="shot" data-surface="cli">{cli}</div>')
 
     controls = ""
     if tabs:

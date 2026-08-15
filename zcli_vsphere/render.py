@@ -107,7 +107,7 @@ def _svg_console(width: int) -> Console:
                    soft_wrap=False, width=width, record=True, file=io.StringIO())
 
 
-def write_svg(title: str) -> str | None:
+def write_svg(command: str) -> str | None:
     """Write the run as a picture, and say where. `None` when `--svg` was not given.
 
     Written whatever the outcome, including a failure: the reason to want an SVG of a
@@ -123,9 +123,14 @@ def write_svg(title: str) -> str | None:
         return None
 
     out = _svg_console(_needed_width(console()))
+    # The command goes *inside* the picture, on the line above its own output, because
+    # that is what a terminal looks like and what makes a screenshot answer "what did you
+    # type". It used to be in the title bar only — along with the `--svg` flag that took
+    # the picture — and anybody reusing the image had to caption it themselves.
+    out.print(Text("$ ", style="bold #61BC8D") + Text(command, style="#CED6E0"))
     for args, kwargs in _printed:
         out.print(*args, **kwargs)
-    pathlib.Path(_svg_path).write_text(out.export_svg(title=title))
+    pathlib.Path(_svg_path).write_text(out.export_svg(title=command[:70]))
     return _svg_path
 
 

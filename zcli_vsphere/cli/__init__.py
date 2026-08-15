@@ -7,6 +7,7 @@ carrying its own exit code — tracebacks only appear under ``-v``.
 
 from __future__ import annotations
 
+import shlex
 import sys
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
@@ -126,9 +127,32 @@ def _write_svg() -> None:
     is usually that something went wrong in it, and an exporter that only fires on success
     would miss every run worth exporting.
     """
-    written = render.write_svg(title=f"zcli-vsphere {' '.join(sys.argv[1:])}"[:70])
+    written = render.write_svg(command=command_line())
     if written:
         render.err_console().print(f"  wrote {written}", style="muted")
+
+
+def command_line(argv: list[str] | None = None) -> str:
+    """What was run, as somebody would type it — and as the picture should say it was.
+
+    The export used to be titled with the raw argument list, which meant every screenshot
+    carried `--svg /Users/somebody/some/path/out.svg` across its title bar: the one part
+    of the line that is about *taking the picture* rather than about the command. It is
+    dropped here, along with its value.
+    """
+    tokens = list(argv if argv is not None else sys.argv[1:])
+    out: list[str] = []
+    skip = False
+    for token in tokens:
+        if skip:
+            skip = False
+            continue
+        name = token.split("=", 1)[0]
+        if name == "--svg":
+            skip = "=" not in token
+            continue
+        out.append(shlex.quote(token) if " " in token else token)
+    return "zcli-vsphere " + " ".join(out)
 
 
 @app.callback(invoke_without_command=True)

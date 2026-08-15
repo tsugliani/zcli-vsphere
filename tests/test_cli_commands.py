@@ -2231,3 +2231,37 @@ def test_no_command_dies_with_an_unhandled_exception(monkeypatch):
     assert not crashed, (
         f"{len(crashed)} of {len(leaf_commands())} commands mishandled a vCenter fault:\n  "
         + "\n  ".join(crashed[:20]))
+
+
+def test_a_picture_of_a_run_says_what_was_run(monkeypatch, tmp_path):
+    """Reported off the website's screenshots: the title bar read
+    `zcli-vsphere -e cloud --svg /Users/somebody/git/…/docs/web` — the one part of the
+    line that is about *taking the picture* rather than about the command, truncated
+    across the title, with somebody's home directory in it.
+
+    And the command was nowhere in the image. A screenshot of a terminal that does not
+    show what was typed is half a screenshot: whoever reuses it has to caption it.
+    """
+    from zcli_vsphere.cli import command_line
+
+    assert command_line(["-e", "cloud", "find", "vcsa", "--svg", "/tmp/out.svg"]) == (
+        "zcli-vsphere -e cloud find vcsa")
+    assert command_line(["vm", "list", "--svg=/tmp/out.svg", "--json"]) == (
+        "zcli-vsphere vm list --json")
+    # A value that needs quoting keeps them, because the line is meant to be re-typed.
+    assert command_line(["-e", "cloud, timetest", "find", "x"]) == (
+        "zcli-vsphere -e 'cloud, timetest' find x")
+
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
+           "obj": None, "runtime.powerState": "poweredOn"}
+    target = tmp_path / "shot.svg"
+    result, _ = run(monkeypatch, ["vm", "list", "--svg", str(target)], rows=[row])
+    assert result.exit_code == 0, result.output
+    assert target.exists(), "no picture was written"
+
+    drawn = target.read_text()
+    assert "--svg" not in drawn, "the flag that took the picture is in the picture"
+    assert str(tmp_path) not in drawn, "the output path is in the picture"
+    # The command is *in* the terminal, on the line above its own output.
+    flat = drawn.replace("&#160;", " ")
+    assert "$ " in flat and "zcli-vsphere vm list" in flat

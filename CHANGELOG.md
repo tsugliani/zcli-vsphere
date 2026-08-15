@@ -9,7 +9,13 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ## [Unreleased]
 
-Nothing yet.
+### Fixed
+
+- **`--svg` puts the command in the picture, and keeps its own flag out of it.** The title
+  bar carried `--svg /Users/somebody/…/out.svg` — the one part of the line that is about
+  taking the screenshot rather than about the command — and the command itself was nowhere
+  in the image. It now reads `$ zcli-vsphere -e cloud find vcsa` on the line above its own
+  output, as a terminal does.
 
 ## [0.2.0] — 2026-08-15
 
