@@ -99,6 +99,26 @@ per row fails it.
 numbers from that. The test now checks the *published pages* are not stale, which is the
 defect that actually matters — the suite used to fail on a number rather than on the code.
 
-## 8. Cut 0.2.0 — pending
+## 8. Cut 0.2.0 — **done**
 
-One `Unreleased` section has swallowed everything since 0.1.0.
+`__version__` is 0.2.0; the changelog's single accumulated `Unreleased` block became one
+`0.2.0` section with the repeated Added / Changed / Fixed groups merged, a summary at the
+top saying what the release is *about*, and a fresh empty `Unreleased` above it.
+
+---
+
+## What this run cost and found
+
+Seven guards and 26 tests added; 795 unit tests, 12 live read-only, 18 live mutating.
+
+The three findings worth remembering, all of them invisible to review and found by
+mechanising something that had been done by eye:
+
+1. **Events were read from the wrong end of history** — months old, on both surfaces.
+2. **87 of 113 commands reported the wrong exception** on a vCenter fault, and printed a
+   traceback while doing it.
+3. **The published exit-code table contradicted the code**, so a script branching on it
+   would have retried the wrong failures.
+
+And two guards that were not guarding: the pane-skeleton check and the attribute-shadowing
+check both read hand-written lists, and three panes had never been on either list.

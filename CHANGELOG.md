@@ -9,6 +9,20 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.0] — 2026-08-15
+
+The release where the two surfaces became one tool. `info` now carries every section its
+detail page draws, on every type, and `--section` picks from them; every reading command
+answers for several vCenters at once; and the parity is held by tests that compare the two
+rather than by anybody remembering.
+
+It closes with a quality pass whose findings are the best argument for it: the events
+feature had been reading from the *wrong end* of vCenter's history on both surfaces, and
+87 of 113 commands reported the wrong exception when a vCenter failed. Both are fixed, and
+both now have a test that would have caught them on the day.
+
 ### Added
 
 - **`info` carries everything the detail page shows, on every type** — a host's network
@@ -21,97 +35,6 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   flag, with `--section ?` listing what an object has and an ambiguous prefix refused rather
   than guessed. `--json` carries the same sections as data.
 
-### Fixed
-
-- **`events -n 4000` no longer fails.** vCenter refuses a `ReadNextEvents` larger than a
-  thousand rather than clamping it, so more than that is a paged read. A pyVmomi fault that
-  Typer cannot annotate is reported as itself now, instead of as
-  `unhandled AttributeError: __typer_developer_exception__`.
-
-- **Global options work on either side of the command** — `vm list --json` as well as
-  `--json vm list`. A flag the command declares itself stays where it was typed:
-  `env add --insecure` is a property of the environment being saved, not a request to skip
-  verification once.
-
-- **Modify a VM's NIC connections, on `x` then `w`.** Every adapter with its MAC, current
-  portgroup, backing kind and connected state; then the portgroups that VM's *host* can
-  see — typed at rather than arrowed through, with a green dot on the one it is on now.
-  `vm net targets` prints the same list on the command line. Uplink portgroups and
-  portgroups the host cannot reach are left out of both: vCenter accepts them and the
-  guest ends up on a network with no uplink.
-
-- **The events pane pages.** It read a fixed forty and said nothing about it. It reads 100
-  now — the default and the floor, with a saved 40 raised on load — scrolling to the bottom
-  loads the next page, `+` and `-` step a ladder of round numbers, and the starting size is
-  a setting on `F10`. The title says `100 read · + for more`, or `all 20` when that is the
-  whole history.
-
-- **A search summary counts in English** — `1 match in 1 group`, not `1 matches in 1
-  groups`.
-
-- **`--show` takes a list like its neighbours** — `--show a,b`, `--show "a b"` and
-  `--show a --show b` are one request, the same as `--fields` and `--section`.
-
-- **`updates` answers for several environments.** It took `--all-envs`, ignored it and
-  printed a confident table for one vCenter; `-e a,b` was refused outright. Both work, with
-  the environment column the other multi-environment listings have.
-
-- **Events and task errors wrap instead of being cut.** The events listing cut each message
-  at 88 characters — a number with no relation to the terminal — and a failed task's fault
-  message at 40. Both surfaces share the pane's renderer now.
-
-- **`find` searches several environments.** `-e a,b,c find vcsa` was refused outright and
-  `--all-envs find vcsa` searched one; both work, results carry an environment column, and
-  an environment that will not answer falls back to its cached index with the age shown.
-
-- **Documented commands are tested.** Every `zcli-vsphere …` line in the README and both
-  generated pages is checked against the real command tree, and every documented `jq`
-  filter against the real payload — which found `.power` (the field is `pwr`) and two vApp
-  commands that had been renamed.
-
-### Changed
-
-- **The events pane takes the screen and gives the width to the messages.** 95% wide, 90%
-  tall, and no account column: a service account named `vpxd-extension-3f2b1c9a-…` was
-  taking a third of the pane from every message in the set, to repeat what vCenter already
-  writes into the message. The filter still matches on the account.
-
-- **vSAN ESA hosts tag their disks `vsan`.** The tag came from the disk-group config, and
-  ESA has no disk groups — the field is empty on every ESA host — so those disks showed no
-  vSAN tag at all. vSAN's partition types are recognised now. The `partitioned` tag, which
-  had been standing in for the missing answer, is gone: it named nothing, since every disk
-  in the section has partitions.
-
-- **Each storage device says how many partitions it carries** — `(5 partitions)`, after
-  the tags. A disk with none says nothing, since the `none` tag is already that answer.
-  The count comes from the host's partition table, which is now read for every device
-  rather than only the unexplained ones: one call, in the page's slow pass, about 0.8 s
-  more on a 26-drive host.
-
-- **ESXi's own system partition is tagged `esx-osdata`**, not `vmfs-l`, and wears a light
-  orange — a shade from the dark orange `unmounted`, since both are facts about a partition
-  you did not put there, one harmless and one a warning.
-
-- **A storage device with an unmounted VMFS partition no longer reads as free.** It said
-  `none`, which is what somebody reads before reformatting a disk; a detached datastore is
-  invisible to the mounted-volume list and to vCenter alike, so the host's partition table
-  is consulted — only for devices nothing else accounted for — and the device is tagged
-  `vmfs` `unmounted` in orange.
-
-- **A host's storage devices are listed in adapter order**, like the adapters above them —
-  `vmhba2` before `vmhba11`, ties broken by the device identifier. vCenter returns them in
-  the order the LUN list came back in, which on a 26-drive host is no order at all.
-
-- **Firmware and driver versions are lit rather than muted.** A NIC's driver version and
-  firmware, and a storage device's firmware, were printed in the same grey as the word
-  `fw` beside them; the label stays quiet and the value now carries its own colour, named
-  once in the theme.
-
-- **The storage claim chips are drawn in the shape the VMkernel tags use** — the colour as
-  the background, the label knocked out of it — rather than in the quieter chip, which
-  read as grey whatever hue it was given. One definition, called by both.
-
-### Added
 
 - **A host's storage devices say what has claimed them** — `vsan`, `vsan cache`, `vmfs6`,
   or `none` — as chips, in the column before the device identifier. Both answers
@@ -163,85 +86,6 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   manager in the system. Each row reads `rootFolder(Folder)` — the declared type beside the
   name rather than in a column of its own, so the values get the width.
 
-### Fixed
-
-- **`Ctrl+E`, `Ctrl+T` and `Ctrl+K` work from every screen.** They were bound on the app,
-  which is only reached when nothing above wants the key — so every modal swallowed them,
-  and the Search view's filter box took `Ctrl+E` for itself.
-
-- **A VM being cloned appears in the explorer, marked.** It was in the inventory within
-  seconds but had no host yet, and the Hosts lens drops a VM it cannot place — so it only
-  turned up when the clone finished. Unplaceable rows are carried up to the datacenter,
-  the tree re-reads while any task is running, and a VM vCenter has registered but not
-  finished shows a turning spinner and *creating*, drawn in the cluster it is being made
-  in rather than beside the datacenter. Anything with a task running on it is marked
-  too, with the operation and its progress.
-
-- **The deploy form opens on the template's own placement** — its host, its datastore, its
-  folder and its networks — rather than a dash in every field. And "N to choose from" no
-  longer counts the blank *leave it alone* entry, which made a vCenter with one datastore
-  claim two.
-
-- **The explorer no longer collapses itself when the inventory changes.** The push-based
-  refresh was working — a new VM did arrive within a second — but every rebuild reset the
-  branches to their defaults and the cursor to the first row, so the object that caused
-  the rebuild was hidden inside a branch that had just closed. What you opened and closed
-  is kept, and the cursor stays on the object it was on.
-
-- **Every address VMware Tools reports is shown**, each with the interface it is on. Only
-  `ipConfig` was read, so a guest reporting the flat `ipAddress` list showed nothing — and
-  where there are genuinely none, the page says which of the reasons applies rather than
-  leaving a blank that reads as a fault.
-
-- **`D` on a template opens the deploy wizard.** It asked for a VM name and nothing else,
-  then failed with `VirtualMachine.clone parameter invalid` — a clone needs a folder, a
-  pool, a datastore, its NIC map and its OVF answers. It is the same form the Template
-  Manager uses — and that form keeps its footer, which is where `Ctrl+S` lives: it was an
-  auto-height pane whose body grew until the shortcut bar was pushed off the bottom.
-
-- **One scrollbar width everywhere.** The thin scrollbar was declared per widget, so every
-  pane added since got Textual's two-cell default. It is one rule now.
-
-- **A cluster's related view reaches its datastores and its portgroups.** They were never
-  collected on the cluster row, so `g` on a cluster listed hosts and VMs and no storage —
-  on the production cluster, 12 datastores and 39 networks that were reachable from every
-  host in it and from the cluster itself not at all.
-
-- **Actions the current state forbids are greyed out *and* inert.** Enter, the accelerator
-  letter and a double click all refuse them; the key is still swallowed so it does not
-  fall through. A host already in maintenance is
-  not offered maintenance mode again, and one that is not in it is not offered the exit;
-  each says which. The same widening fixed the reverse case on VMs — a *suspended* VM can
-  now be resumed and powered off from the pane, which `needs: poweredOn` had refused.
-
-- **A host in maintenance carries one mark, not two.** It was drawing the green power
-  circle *and* the orange half circle; it now shows the half circle and the words
-  `(Maintenance Mode)`.
-
-- **`st mnt` and `ver 8.0.3` in the explorer's preview** read as `state · Maintenance Mode`
-  and `version · ESXi 8.0 Update 3c` — the name people actually use, not the version and
-  the build and the name. A four-cell heading belongs above a four-cell column, not beside
-  a value.
-
-- **A patch to an older update train is no longer offered as an upgrade.** Build numbers
-  rise with time, not with version: ESXi 8.0 U2e carries a higher build than 8.0 U3c and
-  shipped months later, and going from U3c to U2e is a downgrade. Releases are ordered by
-  update train first and build second — which also corrects the *behind* count on the host
-  and vCenter pages.
-
-- **The Tasks view's `TOOK` column is now `DURATION`** — it holds running time on a task
-  still going and total time on one that has finished, and the past tense described only
-  half of that. A saved column choice is carried across the rename.
-
-- **The spinner beside a running task turns.** It was a fixed braille glyph; it is now
-  Rich's `Spinner`, shared across the app, and the template catalogue uses it for
-  *planning* — the transfer state with nothing to measure.
-
-- **Every popup title and footer now fills the width of its pane.** Twenty-two of the
-  thirty-five bars in the app were still plain `Static`s whose background stopped where
-  the text did — the actions pane among them.
-
-### Added
 
 - **List views run across several environments.** `-e cloud,timetest vm list` names a
   subset, `--all-envs` takes every registered one, both live. `--all-envs` is accepted on either
@@ -327,6 +171,47 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   expands by default. Changes apply to the view behind the pane as you make them.
 
 ### Changed
+
+- **The events pane takes the screen and gives the width to the messages.** 95% wide, 90%
+  tall, and no account column: a service account named `vpxd-extension-3f2b1c9a-…` was
+  taking a third of the pane from every message in the set, to repeat what vCenter already
+  writes into the message. The filter still matches on the account.
+
+- **vSAN ESA hosts tag their disks `vsan`.** The tag came from the disk-group config, and
+  ESA has no disk groups — the field is empty on every ESA host — so those disks showed no
+  vSAN tag at all. vSAN's partition types are recognised now. The `partitioned` tag, which
+  had been standing in for the missing answer, is gone: it named nothing, since every disk
+  in the section has partitions.
+
+- **Each storage device says how many partitions it carries** — `(5 partitions)`, after
+  the tags. A disk with none says nothing, since the `none` tag is already that answer.
+  The count comes from the host's partition table, which is now read for every device
+  rather than only the unexplained ones: one call, in the page's slow pass, about 0.8 s
+  more on a 26-drive host.
+
+- **ESXi's own system partition is tagged `esx-osdata`**, not `vmfs-l`, and wears a light
+  orange — a shade from the dark orange `unmounted`, since both are facts about a partition
+  you did not put there, one harmless and one a warning.
+
+- **A storage device with an unmounted VMFS partition no longer reads as free.** It said
+  `none`, which is what somebody reads before reformatting a disk; a detached datastore is
+  invisible to the mounted-volume list and to vCenter alike, so the host's partition table
+  is consulted — only for devices nothing else accounted for — and the device is tagged
+  `vmfs` `unmounted` in orange.
+
+- **A host's storage devices are listed in adapter order**, like the adapters above them —
+  `vmhba2` before `vmhba11`, ties broken by the device identifier. vCenter returns them in
+  the order the LUN list came back in, which on a 26-drive host is no order at all.
+
+- **Firmware and driver versions are lit rather than muted.** A NIC's driver version and
+  firmware, and a storage device's firmware, were printed in the same grey as the word
+  `fw` beside them; the label stays quiet and the value now carries its own colour, named
+  once in the theme.
+
+- **The storage claim chips are drawn in the shape the VMkernel tags use** — the colour as
+  the background, the label knocked out of it — rather than in the quieter chip, which
+  read as grey whatever hue it was given. One definition, called by both.
+
 
 - **Every popup is built from one skeleton.** Title, body and footer share the same padding
   and the same border; a pane sizes itself between a floor and a ceiling rather than filling
@@ -417,6 +302,130 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   into the next column with no space at all.
 
 ### Fixed
+
+- **`events -n 4000` no longer fails.** vCenter refuses a `ReadNextEvents` larger than a
+  thousand rather than clamping it, so more than that is a paged read. A pyVmomi fault that
+  Typer cannot annotate is reported as itself now, instead of as
+  `unhandled AttributeError: __typer_developer_exception__`.
+
+- **Global options work on either side of the command** — `vm list --json` as well as
+  `--json vm list`. A flag the command declares itself stays where it was typed:
+  `env add --insecure` is a property of the environment being saved, not a request to skip
+  verification once.
+
+- **Modify a VM's NIC connections, on `x` then `w`.** Every adapter with its MAC, current
+  portgroup, backing kind and connected state; then the portgroups that VM's *host* can
+  see — typed at rather than arrowed through, with a green dot on the one it is on now.
+  `vm net targets` prints the same list on the command line. Uplink portgroups and
+  portgroups the host cannot reach are left out of both: vCenter accepts them and the
+  guest ends up on a network with no uplink.
+
+- **The events pane pages.** It read a fixed forty and said nothing about it. It reads 100
+  now — the default and the floor, with a saved 40 raised on load — scrolling to the bottom
+  loads the next page, `+` and `-` step a ladder of round numbers, and the starting size is
+  a setting on `F10`. The title says `100 read · + for more`, or `all 20` when that is the
+  whole history.
+
+- **A search summary counts in English** — `1 match in 1 group`, not `1 matches in 1
+  groups`.
+
+- **`--show` takes a list like its neighbours** — `--show a,b`, `--show "a b"` and
+  `--show a --show b` are one request, the same as `--fields` and `--section`.
+
+- **`updates` answers for several environments.** It took `--all-envs`, ignored it and
+  printed a confident table for one vCenter; `-e a,b` was refused outright. Both work, with
+  the environment column the other multi-environment listings have.
+
+- **Events and task errors wrap instead of being cut.** The events listing cut each message
+  at 88 characters — a number with no relation to the terminal — and a failed task's fault
+  message at 40. Both surfaces share the pane's renderer now.
+
+- **`find` searches several environments.** `-e a,b,c find vcsa` was refused outright and
+  `--all-envs find vcsa` searched one; both work, results carry an environment column, and
+  an environment that will not answer falls back to its cached index with the age shown.
+
+- **Documented commands are tested.** Every `zcli-vsphere …` line in the README and both
+  generated pages is checked against the real command tree, and every documented `jq`
+  filter against the real payload — which found `.power` (the field is `pwr`) and two vApp
+  commands that had been renamed.
+
+
+- **`Ctrl+E`, `Ctrl+T` and `Ctrl+K` work from every screen.** They were bound on the app,
+  which is only reached when nothing above wants the key — so every modal swallowed them,
+  and the Search view's filter box took `Ctrl+E` for itself.
+
+- **A VM being cloned appears in the explorer, marked.** It was in the inventory within
+  seconds but had no host yet, and the Hosts lens drops a VM it cannot place — so it only
+  turned up when the clone finished. Unplaceable rows are carried up to the datacenter,
+  the tree re-reads while any task is running, and a VM vCenter has registered but not
+  finished shows a turning spinner and *creating*, drawn in the cluster it is being made
+  in rather than beside the datacenter. Anything with a task running on it is marked
+  too, with the operation and its progress.
+
+- **The deploy form opens on the template's own placement** — its host, its datastore, its
+  folder and its networks — rather than a dash in every field. And "N to choose from" no
+  longer counts the blank *leave it alone* entry, which made a vCenter with one datastore
+  claim two.
+
+- **The explorer no longer collapses itself when the inventory changes.** The push-based
+  refresh was working — a new VM did arrive within a second — but every rebuild reset the
+  branches to their defaults and the cursor to the first row, so the object that caused
+  the rebuild was hidden inside a branch that had just closed. What you opened and closed
+  is kept, and the cursor stays on the object it was on.
+
+- **Every address VMware Tools reports is shown**, each with the interface it is on. Only
+  `ipConfig` was read, so a guest reporting the flat `ipAddress` list showed nothing — and
+  where there are genuinely none, the page says which of the reasons applies rather than
+  leaving a blank that reads as a fault.
+
+- **`D` on a template opens the deploy wizard.** It asked for a VM name and nothing else,
+  then failed with `VirtualMachine.clone parameter invalid` — a clone needs a folder, a
+  pool, a datastore, its NIC map and its OVF answers. It is the same form the Template
+  Manager uses — and that form keeps its footer, which is where `Ctrl+S` lives: it was an
+  auto-height pane whose body grew until the shortcut bar was pushed off the bottom.
+
+- **One scrollbar width everywhere.** The thin scrollbar was declared per widget, so every
+  pane added since got Textual's two-cell default. It is one rule now.
+
+- **A cluster's related view reaches its datastores and its portgroups.** They were never
+  collected on the cluster row, so `g` on a cluster listed hosts and VMs and no storage —
+  on the production cluster, 12 datastores and 39 networks that were reachable from every
+  host in it and from the cluster itself not at all.
+
+- **Actions the current state forbids are greyed out *and* inert.** Enter, the accelerator
+  letter and a double click all refuse them; the key is still swallowed so it does not
+  fall through. A host already in maintenance is
+  not offered maintenance mode again, and one that is not in it is not offered the exit;
+  each says which. The same widening fixed the reverse case on VMs — a *suspended* VM can
+  now be resumed and powered off from the pane, which `needs: poweredOn` had refused.
+
+- **A host in maintenance carries one mark, not two.** It was drawing the green power
+  circle *and* the orange half circle; it now shows the half circle and the words
+  `(Maintenance Mode)`.
+
+- **`st mnt` and `ver 8.0.3` in the explorer's preview** read as `state · Maintenance Mode`
+  and `version · ESXi 8.0 Update 3c` — the name people actually use, not the version and
+  the build and the name. A four-cell heading belongs above a four-cell column, not beside
+  a value.
+
+- **A patch to an older update train is no longer offered as an upgrade.** Build numbers
+  rise with time, not with version: ESXi 8.0 U2e carries a higher build than 8.0 U3c and
+  shipped months later, and going from U3c to U2e is a downgrade. Releases are ordered by
+  update train first and build second — which also corrects the *behind* count on the host
+  and vCenter pages.
+
+- **The Tasks view's `TOOK` column is now `DURATION`** — it holds running time on a task
+  still going and total time on one that has finished, and the past tense described only
+  half of that. A saved column choice is carried across the rename.
+
+- **The spinner beside a running task turns.** It was a fixed braille glyph; it is now
+  Rich's `Spinner`, shared across the app, and the template catalogue uses it for
+  *planning* — the transfer state with nothing to measure.
+
+- **Every popup title and footer now fills the width of its pane.** Twenty-two of the
+  thirty-five bars in the app were still plain `Static`s whose background stopped where
+  the text did — the actions pane among them.
+
 
 - **`Ctrl+E`, `Ctrl+T` and `Ctrl+K` work from every screen.** They were bound on the app,
   which is only reached when nothing above wants the key — so every modal swallowed them,

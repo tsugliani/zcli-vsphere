@@ -421,7 +421,7 @@ because call sites forget — so `-vv` output and the log file are both safe to 
 $ zcli-vsphere doctor
 
   VERSION
-    zcli-vsphere  0.1.0
+    zcli-vsphere  0.2.0
     python        3.13.14 (CPython)
     platform      Darwin 25.5.0 · arm64
     tested on     Linux and macOS · Windows is untested
