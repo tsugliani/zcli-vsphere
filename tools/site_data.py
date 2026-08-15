@@ -319,29 +319,6 @@ PAGES: tuple[Page, ...] = (
         extra=_guide("operate"),
     ),
     Page(
-        slug="reference",
-        title="Reference",
-        blurb="Conventions, the keymap, exit codes and the object model",
-        intro="""<p>The parts that are the same everywhere: the global options and how a
-        value resolves, how an ambiguous name is refused, what the TUI answers to, what a
-        script can branch on, and how the whole thing is put together.</p>""",
-        extra=("".join(_reference(name) for name in
-                       ("install", "conventions", "identity", "sections", "keymap",
-                        "errors", "objects"))),
-    ),
-    Page(
-        slug="compare",
-        title="How it compares",
-        blurb="Honestly: what it is faster at, and what it is not",
-        extra=_reference("compare"),
-    ),
-    Page(
-        slug="verification",
-        title="Verification",
-        blurb="Three tiers, and four guards on the live one",
-        extra=_reference("testing"),
-    ),
-    Page(
         slug="lifecycle",
         title="Templates and deployment",
         blurb="A catalogue of OVAs, synced and deployed with the answers filled in",
@@ -369,5 +346,28 @@ PAGES: tuple[Page, ...] = (
             ),
         ),
         extra=_guide("deploy") + _guide("lifecycle"),
+    ),
+    Page(
+        slug="reference",
+        title="Reference",
+        blurb="Conventions, the keymap, exit codes and the object model",
+        intro="""<p>The parts that are the same everywhere: the global options and how a
+        value resolves, how an ambiguous name is refused, what the TUI answers to, what a
+        script can branch on, and how the whole thing is put together.</p>""",
+        extra=("".join(_reference(name) for name in
+                       ("install", "conventions", "identity", "sections", "keymap",
+                        "errors", "objects"))),
+    ),
+    Page(
+        slug="compare",
+        title="How it compares",
+        blurb="Honestly: what it is faster at, and what it is not",
+        extra=_reference("compare"),
+    ),
+    Page(
+        slug="verification",
+        title="Verification",
+        blurb="Three tiers, and four guards on the live one",
+        extra=_reference("testing"),
     ),
 )
