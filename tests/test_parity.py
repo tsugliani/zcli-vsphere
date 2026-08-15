@@ -162,13 +162,13 @@ def test_the_published_pages_state_the_real_test_counts():
             f"the built book states {stated_here.group(1)} {tier} tests and there are "
             f"{number} — rebuild it with `uv run python tools/gallery.py`")
 
-    # The spec quotes the unit count in its verification section, in a sentence.
-    spec = (root / "docs" / "index.html").read_text()
-    stated = re.search(r"<td>unit</td><td>([0-9]+) tests", spec)
-    assert stated, "the built website has no unit-test row"
+    # The website states it in its nav rail, on every page.
+    site = (root / "docs" / "index.html").read_text()
+    stated = re.search(r"([0-9]+) unit tests", site)
+    assert stated, "the built website does not state a unit-test count"
     assert int(stated.group(1)) == now["unit"], (
         f"the built website states {stated.group(1)} unit tests and there are "
-        f"{now['unit']} — rebuild it with `uv run python tools/spec.py`")
+        f"{now['unit']} — rebuild it with `uv run python tools/build_site.py`")
 
 
 # Every TUI action, and the CLI command that does the same thing. Written out rather than
@@ -370,7 +370,8 @@ def _documented_commands() -> list[tuple[str, str]]:
     root = Path(__file__).resolve().parent.parent
     token = re.compile(r"^(?:[A-Za-z0-9$_.,@:/*+-]|\[|\])+$")
     found: list[tuple[str, str]] = []
-    for name in ("README.md", "tools/spec.py", "tools/spec_content.py"):
+    for name in ("README.md", "tools/spec.py", "tools/spec_content.py",
+                 "tools/site_data.py"):
         text = html_mod.unescape((root / name).read_text())
         for line in text.splitlines():
             if "zcli-vsphere " not in line:
@@ -524,7 +525,8 @@ def test_every_documented_json_field_exists():
 
     root = Path(__file__).resolve().parent.parent
     lines = [(name, text)
-             for name in ("README.md", "tools/spec.py", "tools/spec_content.py")
+             for name in ("README.md", "tools/spec.py", "tools/spec_content.py",
+                          "tools/site_data.py")
              for text in html_mod.unescape((root / name).read_text()).splitlines()]
 
     broken = []
@@ -597,3 +599,87 @@ def test_the_documented_exit_codes_are_the_ones_the_code_uses():
     table = page[page.index('"errors", "When it goes wrong"'):][:2000]
     for code in sorted(documented):
         assert f"<td>{code}</td>" in table, f"the website's table has no exit {code}"
+
+
+def test_the_website_only_shows_pictures_that_exist():
+    """The rule the old page had and the new one has to keep: a screen cannot appear on
+    the website unless something produced it.
+
+    The TUI's pictures come from the snapshot suite, so a screen shown here is a screen a
+    test renders. The CLI's come from `tools/cli_shots.py`, captured against a real
+    vCenter and committed — so a use case naming a capture nobody took is a broken page,
+    and this fails rather than the build quietly writing an empty box.
+    """
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    from build_site import missing
+    from site_data import PAGES
+
+    gaps = missing()
+    assert not gaps, "the site names shots that do not exist:\n  " + "\n  ".join(gaps)
+
+    # Every page reachable, every slug unique, and every case on a page has something to
+    # show — a case with neither surface is a heading with nothing under it.
+    slugs = [page.slug for page in PAGES]
+    assert len(slugs) == len(set(slugs)), f"duplicate page slugs: {slugs}"
+    for page in PAGES:
+        for case in page.cases:
+            assert case.tui or case.cli, f"{page.slug}/{case.slug} shows nothing"
+            assert case.prose.strip(), f"{page.slug}/{case.slug} says nothing"
+
+
+def test_a_use_case_that_names_a_command_names_one_that_exists():
+    """The command under a CLI tab is the one a reader will copy. It goes through the same
+    check every other documented command line does — the page had `.power` where the field
+    is `pwr` for weeks, on the strength of nobody running it."""
+    import shlex
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    import typer.main
+    from site_data import PAGES
+
+    from zcli_vsphere.cli import GLOBAL_FLAGS, hoist_globals
+    from zcli_vsphere.cli import app as cli_app
+
+    tree = typer.main.get_command(cli_app)
+    broken = []
+    for page in PAGES:
+        for case in page.cases:
+            line = case.command
+            if not line.startswith("zcli-vsphere") or "·" in line:
+                continue  # a list of commands rather than one to run
+            argv = hoist_globals(shlex.split(line)[1:])
+            command, path, skip = tree, [], False
+            for token in argv:
+                if skip:
+                    skip = False
+                    continue
+                name = token.split("=", 1)[0]
+                if name in GLOBAL_FLAGS:
+                    skip = GLOBAL_FLAGS[name] and "=" not in token
+                    continue
+                if token.startswith("-"):
+                    continue
+                subs = getattr(command, "commands", None)
+                if not subs:
+                    break
+                if token not in subs:
+                    if path:
+                        broken.append(f"{page.slug}/{case.slug}: no `{token}` under "
+                                      f"`{' '.join(path)}`")
+                    break
+                command, _ = subs[token], path.append(token)
+            known = {opt for param in command.params for opt in getattr(param, "opts", [])}
+            known |= set(GLOBAL_FLAGS)
+            for token in argv:
+                name = token.split("=", 1)[0]
+                if name.startswith("--") and name not in known:
+                    broken.append(f"{page.slug}/{case.slug}: `{name}` is not an option of "
+                                  f"`{' '.join(path) or 'zcli-vsphere'}`")
+    assert not broken, "the website shows commands the CLI would refuse:\n  " + "\n  ".join(broken)

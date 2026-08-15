@@ -1701,6 +1701,15 @@ def test_a_global_option_works_on_either_side_of_the_command(monkeypatch):
         "-e", "cloud", "--json", "vm", "list"]
     # Past `--` a token is an argument even when it looks like a flag.
     assert hoist_globals(["vm", "keys", "--", "--json"]) == ["vm", "keys", "--", "--json"]
+    # A global's *value* is not a subcommand. Reading `cloud` as one ended the search for
+    # the target command at the root group — whose parameters are the globals — so every
+    # global then looked like the command's own option and was left where it was. That is
+    # `zcli-vsphere -e cloud find vcsa --svg out.svg` failing with "No such option",
+    # which is the exact failure this hoisting exists to prevent.
+    assert hoist_globals(["-e", "cloud", "find", "x", "--svg", "out.svg"]) == [
+        "-e", "cloud", "--svg", "out.svg", "find", "x"]
+    assert hoist_globals(["--env=cloud", "vm", "list", "--json"]) == [
+        "--env=cloud", "--json", "vm", "list"]
     # `--dry-run` reads like a global and is not one: it belongs to sync and deploy, and
     # hoisting it would move it away from the command that declares it.
     assert "--dry-run" not in GLOBAL_FLAGS

@@ -1,4 +1,14 @@
-"""Build docs/index.html — what zcli-vsphere is, section by section.
+"""The reference cards, the keymap, and the single page they used to be built into.
+
+Running this writes nothing any more: `tools/build_site.py` produces the sectioned site to
+the same path, and regenerating the old page over it would be a silent regression. What
+this module is *for* now is content — `REFERENCE` and `keymap_html`, which `site_data.py`
+imports — and the layout below, kept because it is the record of how the single page was
+put together.
+
+Original header follows.
+
+Build docs/index.html — what zcli-vsphere is, section by section.
 
 Every screenshot is a real SVG export of the real TUI running against the fixture
 inventory in ``zcli_vsphere.demo``, which is shaped after a service-provider vCenter:
@@ -887,4 +897,11 @@ def build(out: Path | None = None) -> None:
 if __name__ == "__main__":
     import sys as _sys
 
-    build(Path(_sys.argv[1]) if len(_sys.argv) > 1 else None)
+    # The single-page site this used to write is gone: `tools/build_site.py` produces the
+    # sectioned one now, and it writes to the same path. Running this by muscle memory
+    # would replace the new site with the old one, which is worse than an error message.
+    # What is left in this module is content — the reference cards, the keymap — which
+    # `site_data.py` imports.
+    print("tools/spec.py is content now — build the site with tools/build_site.py",
+          file=_sys.stderr)
+    _sys.exit(2)

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reference · zcli-vsphere</title>
+<link rel="stylesheet" href="assets/site.css">
+</head><body>
+<div class="layout">
+  <nav class="rail">
+    <div class="brand"><b>zcli-vsphere</b>
+      <span>776 unit tests · 32 live</span></div>
+    <a data-page="index" href="index.html"><span>Overview</span><em>What this is, and what it is for</em></a>
+<a data-page="find" href="find.html"><span>Finding</span><em>By name, address, MAC or guest hostname — across every vCenter</em></a>
+<a data-page="objects" href="objects.html"><span>Reading an object</span><em>Everything the page shows, one section at a time</em></a>
+<a data-page="history" href="history.html"><span>What happened</span><em>Events and tasks, on the object or on the whole vCenter</em></a>
+<a data-page="operate" href="operate.html"><span>Operating</span><em>Power, maintenance, migration and network changes</em></a>
+<a data-page="reference" href="reference.html" class="active"><span>Reference</span><em>Conventions, the keymap, exit codes and the object model</em></a>
+<a data-page="compare" href="compare.html"><span>How it compares</span><em>Honestly: what it is faster at, and what it is not</em></a>
+<a data-page="verification" href="verification.html"><span>Verification</span><em>Three tiers, and four guards on the live one</em></a>
+<a data-page="lifecycle" href="lifecycle.html"><span>Templates and deployment</span><em>A catalogue of OVAs, synced and deployed with the answers filled in</em></a>
+  </nav>
+  <main><div class="wrap"><header class="page-head">
+      <p class="eyebrow">Conventions, the keymap, exit codes and the object model</p>
+      <h1>Reference</h1>
+      <p>The parts that are the same everywhere: the global options and how a
+        value resolves, how an ambiguous name is refused, what the TUI answers to, what a
+        script can branch on, and how the whole thing is put together.</p>
+    </header>
+    
+    <section class="ref" id="install"><h3>Running it</h3><p class="eyebrow">Five ways in, one codebase</p><div class="prose">A real package with a console script, plus a PEP 723 shim so a clone runs with
+        nothing installed at all. A test parses both dependency lists and fails the build
+        if they drift apart — it is the only thing keeping the two entry points honest.</div><div class="cmds"><table><tbody>
+        <tr><td>uvx zcli-vsphere</td><td>From PyPI, nothing installed.</td></tr>
+        <tr><td>uvx --from git+… zcli-vsphere</td><td>Straight from a checkout URL.</td></tr>
+        <tr><td>uv tool install zcli-vsphere</td><td>On the PATH permanently. <code>pipx</code> works the same way.</td></tr>
+        <tr><td>uvx --from . zcli-vsphere</td><td>From a clone you are editing.</td></tr>
+        <tr><td>./zcli-vsphere.py</td><td>PEP 723 inline deps — a clone and uv, nothing else.</td></tr>
+        </tbody></table></div></section><section class="ref" id="conventions"><h3>Conventions</h3><p class="eyebrow">Global options, precedence, and output modes</p><div class="prose">Every command takes the same globals, and every value resolves the same way:
+        <strong>flag &gt; environment variable &gt; config</strong>. <code>--json</code> is
+        available everywhere and always carries both identifiers, because a name is not
+        unique in vSphere and a script should store the moref.</div><div class="cmds"><table><tbody>
+        <tr><td>-e · --env <span class="df">NAME</span></td><td>Which environment. <code>ZCLI_VSPHERE_ENV</code> overrides the saved default. List views also take <code>-e a,b</code>; commands that act refuse it.</td></tr>
+        <tr><td>updates <span class="df">--notes</span></td><td>Newer builds per host and vCenter, with where to read about each. <kbd>x</kbd> <kbd>u</kbd> in the TUI opens the full release line.</td></tr>
+        <tr><td>vm move <span class="df">REF</span> --host <span class="df">NAME</span></td><td>vMotion within the vCenter. <code>--check</code> lists every candidate host, the VM's own cluster first, with vCenter's verdict. <kbd>V</kbd> in the TUI's actions pane.</td></tr>
+        <tr><td>inspect <span class="df">REF</span></td><td>The raw managed object: VMODL type, properties with live values, <code>--methods</code> for signatures and privileges, <code>--path</code> to descend. <kbd>i</kbd> in the TUI's actions pane.</td></tr>
+        <tr><td>--all-envs</td><td>On the list views: every registered environment, live, with an <code>ENV</code> column. Accepted on either side of the command. One that will not answer is a warning, not a failure.</td></tr>
+        <tr><td>--json</td><td>Machine values, never display text: <code>poweredOn</code>, not a glyph.</td></tr>
+        <tr><td>-v · -q</td><td>Console log level only — the file sink records DEBUG either way.</td></tr>
+        <tr><td>--log-file <span class="df">PATH</span></td><td>An <em>additional</em> copy of this run. The always-on log keeps its own.</td></tr>
+        <tr><td>--svg <span class="df">PATH</span></td><td>This run's output as a picture, drawn at the width the output needs rather than the terminal's. Written whether it worked or failed; not with <code>--json</code>.</td></tr>
+        <tr><td>-y · --yes</td><td>Skip confirmations. Never skips the linked-clone refusal.</td></tr>
+        <tr><td>--insecure</td><td>Accept a self-signed certificate for this invocation.</td></tr>
+        <tr><td>--dry-run</td><td>On sync and deploy: print the fully resolved plan and stop.</td></tr>
+        </tbody></table></div></section><section class="ref" id="identity"><h3>Identity</h3><p class="eyebrow">Names are not unique, so the resolver refuses to guess</p><div class="prose">Two VMs can share a name across folders, certainly across datacenters. Anything
+        that takes an object accepts a name, an inventory path, a glob or a moref — and on
+        an ambiguous name it prints every candidate with its path and power state, does
+        nothing, and exits 4. Silently taking the first match is how the wrong VM gets
+        destroyed.</div><pre class="term">$ zcli-vsphere vm info zpod-dns
+  <span class="r">✗ ambiguous</span>  3 objects are called zpod-dns
+      vm-2110  /zpod-dc01/vm/Infrastructure/zpod-dns   <span class="g">● on</span>
+      vm-4471  /zpod-dc01/vm/Workloads/zpod-dns        <span class="m">○ off</span>
+      vm-9902  /zpod-dc01/vm/Templates/zpod-dns        <span class="m">○ off</span>
+  <span class="m">use a path or a moref · exit 4</span></pre></section><section class="ref" id="sections"><h3>Reading one object</h3><p class="eyebrow">Everything the page shows, one section at a time</p><div class="prose"><code>… info</code> carries every section its detail page draws — a host's network
+        topology, NICs, VMkernel ports and both storage sections; a cluster's utilisation,
+        per-host table, VMs, DRS and HA; a VM's counters, Tools block, cards and OVF
+        properties. The <em>selection</em> and the <em>decoding</em> are shared code, so the
+        two surfaces cannot come to know different things. That is a page of output in a
+        terminal, so every <code>info</code> takes <code>--section</code>: repeatable, in
+        page order whatever order you type, comma- or space-separated inside one flag or
+        spread across several, and <code>--section ?</code> lists what this object has. <code>--json</code> carries the same sections as data — the point is
+        that it be queryable, not only printable.</div><pre class="term">$ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io <span class="y">--section ?</span>
+  <span class="r">✗ usage</span>  sections on this object: state, hardware, load, evacuation,
+           network-topology, physical-nics, vmkernel-ports,
+           storage-adapters, storage-devices, ids
+
+$ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io <span class="y">-s "vmkernel-ports, storage-devices"</span>
+
+  <span class="g">VMKERNEL PORTS</span>
+    <span class="m">vmk0    </span>      10.60.60.11  VM Network  <span class="m">mtu 1500</span>   management   vmotion   vsan
+    <span class="m">vmk10   </span>      172.16.20.2  <span class="m">—           mtu 1700</span>
+    <span class="m">vmk50   </span>      169.254.1.1  <span class="m">—           mtu 1700</span>
+
+  <span class="g">STORAGE DEVICES</span>
+     8 GB  SSD  <span class="m">VMware Virtual disk        fw 2.0   vmhba0   local</span>    none
+    <span class="m">naa.6000c290dcd6e1d37d4069d247427c90</span>
+    16 GB  HDD  <span class="m">VMware Virtual disk        fw 2.0   vmhba0   local</span>    esx-osdata    <span class="m">(5 partitions)</span>
+    <span class="m">naa.6000c2966aa5c0a37554ae6dbf258e7e</span>
+
+$ zcli-vsphere -e vcf910400 ds info mgmt-domain-cl01-ds-vsan01 <span class="y">-s vsan</span>
+
+  <span class="g">VSAN</span>
+    <span class="m">architecture</span>  ESA (express storage)
+    <span class="m">nodes       </span>  3   <span class="g">all healthy</span>
+    <span class="m">partition   </span>  <span class="g">✓</span> every node sees all 3
+    <span class="m">resyncing   </span>  <span class="g">✓</span> nothing — safe to take a host out
+    <span class="m">raw capacity</span>  ███░░░░░░░ 873.6 GB of 2.5 TB  35%
+
+$ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s state | jq .sections.state
+  <span class="m">{</span> "connection": "connected", "maintenance": "no",
+    "version": "ESXi 8.0.3 build 24414501" <span class="m">}</span></pre></section><section class="ref" id="keymap"><h3>Keymap</h3><p class="eyebrow">What the TUI answers to</p><div class="prose">Every footer names the keys that screen actually binds — checked by a test, after
+        three separate occasions where a footer advertised something nothing had
+        implemented.</div><div class="keys">
+        <div class="keys-head">Getting somewhere</div>
+        <div><kbd>Ctrl+K</kbd><span>search everything, grouped by object type</span></div>
+        <div><span class="keys-note">@ widens it to every other environment, from their cached indexes</span></div>
+        <div><kbd>Ctrl+E</kbd><span>Connection manager — add / edit / test / switch envs</span></div>
+        <div><span class="keys-note">inside it: enter connect · a add · e edit · t test · d delete · s default</span></div>
+        <div><span class="keys-note">c adds a vCenter to the explorer tree without switching to it —</span></div>
+        <div><span class="keys-note">several at once, each a root of its own; c again drops one</span></div>
+        <div><kbd>Ctrl+T</kbd><span>Template manager — OVA catalog and its defaults</span></div>
+        <div><kbd>1</kbd><span>Explorer — one tree, four hierarchies</span></div>
+        <div><kbd>2 3</kbd><span>Networks · Storage</span></div>
+        <div><kbd>4</kbd><span>Alarms — everything triggered, worst first</span></div>
+        <div><kbd>5</kbd><span>Recent tasks — pushed live by vCenter, with progress</span></div>
+        <div><kbd>6</kbd><span>Advanced search — every object, in columns you choose (F9)</span></div>
+        <div class="keys-head">Working with an object</div>
+        <div><kbd>Enter</kbd><span>open the full view: details AND actions</span></div>
+        <div><kbd>x</kbd><span>actions — everything you can do to this object</span></div>
+        <div><kbd>v</kbd><span>events — what vCenter has recorded about it lately</span></div>
+        <div><kbd>h</kbd><span>ssh — hands the terminal over, and takes it back</span></div>
+        <div><kbd>g</kbd><span>go to a related object</span></div>
+        <div><kbd>→ ←</kbd><span>expand / collapse — right also descends, left also ascends</span></div>
+        <div><kbd>Space</kbd><span>toggle expansion (tree) · select a template (Ctrl+T)</span></div>
+        <div><kbd>^F</kbd><span>filter the current list — / works too where the layout allows</span></div>
+        <div><kbd>Ctrl+Y</kbd><span>copy… — pick an IP, MAC, hostname, uuid, moref or path from a list, or J for the whole object as JSON</span></div>
+        <div><kbd>r</kbd><span>refresh</span></div>
+        <div><kbd>x</kbd> <kbd>u</kbd><span>available updates for a vCenter or a host — ⏎ opens the notes</span></div>
+        <div class="keys-head">Inside the actions pane</div>
+        <div><span class="keys-note">nothing that changes a vSphere object has a key of its own — power,</span></div>
+        <div><span class="keys-note">maintenance mode, deploy and destroy all live behind x, two keystrokes</span></div>
+        <div><span class="keys-note">rather than one and none of them reachable by reflex</span></div>
+        <div><kbd>p</kbd> <kbd>o</kbd> <kbd>s</kbd><span>power on · power off · shutdown guest</span></div>
+        <div><kbd>k</kbd><span>send keystrokes to the console</span></div>
+        <div><kbd>c</kbd> <kbd>l</kbd><span>screenshot · console links (^y copies them)</span></div>
+        <div><kbd>m</kbd><span>enter maintenance mode (hosts)</span></div>
+        <div><kbd>D</kbd><span>deploy from this template</span></div>
+        <div><kbd>V</kbd> <kbd>X</kbd><span>vMotion (another host here) · xvMotion (another vCenter)</span></div>
+        <div><kbd>i</kbd><span>Object Inspector — the VMODL tree (→ expands, ⏎ focuses on a branch)</span></div>
+        <div><kbd>Esc</kbd><span>close the pane</span></div>
+        <div class="keys-head">Explorer hierarchies</div>
+        <div><kbd>Tab</kbd><span>cycle the four hierarchies</span></div>
+        <div><kbd>H</kbd><span>Hosts &amp; Clusters — VMs appear under their host</span></div>
+        <div><kbd>V</kbd><span>VMs &amp; Folders — VMs appear under their folder</span></div>
+        <div><kbd>S</kbd><span>Storage</span></div>
+        <div><kbd>N</kbd><span>Networks</span></div>
+        <div class="keys-head">Elsewhere</div>
+        <div><kbd>F10</kbd><span>settings — icons, bar widths, and the log level below</span></div>
+        <div><kbd>F12</kbd><span>logs — what the app has been doing, at the level F10 sets</span></div>
+        <div><span class="keys-note">+ and - change the level; the file always records everything</span></div>
+        <div><kbd>?</kbd><span>this help</span></div>
+        <div><kbd>q</kbd><span>back — or quit, when already at the top</span></div>
+        </div></section><section class="ref" id="errors"><h3>When it goes wrong</h3><p class="eyebrow">Exit codes a script can branch on</p><div class="prose">No tracebacks unless <code>-v</code>. Every error names what failed, what it knows,
+        and the command that would fix it — and passwords, session tokens and NFC tickets are
+        redacted at every log sink.</div><div class="cmds"><table><tbody>
+        <tr><td>0</td><td>Success, or a dry run that resolved cleanly.</td></tr>
+        <tr><td>1</td><td>An unexpected internal error — worth a bug report.</td></tr>
+        <tr><td>2</td><td>Usage: a flag, a value or a precondition the command can see is wrong.</td></tr>
+        <tr><td>3</td><td>Connection, TLS, authentication or privilege.</td></tr>
+        <tr><td>4</td><td>Not found, or ambiguous: several objects match and nothing was done.</td></tr>
+        <tr><td>5</td><td>The vCenter refused, or a task failed. Carries the fault message.</td></tr>
+        <tr><td>6</td><td>Aborted: Ctrl+C, or a prompt with nobody to answer it.</td></tr>
+        <tr><td>7</td><td>Partial: some objects succeeded and some did not. Every one was attempted.</td></tr>
+        </tbody></table></div></section><section class="ref" id="objects"><h3>Object model</h3><p class="eyebrow">One descriptor per type, everything else is data</p><div class="prose">Twelve object types × six surfaces is seventy-two places to forget something, so
+        each type is described <em>once</em> as a frozen dataclass: the properties the
+        collector fetches, the columns, the search fields, the icon and its colour, and how
+        the explorer nests it. The palette searches every type because it iterates the
+        registry; the flat views and the advanced search are one widget parameterised by a
+        type, not a screen each.</div><p class="aside">The rule the descriptor exists to enforce: <strong>no surface may
+        touch a managed object attribute directly.</strong> A bare <code>vm.name</code> is a
+        SOAP round trip; five attributes over two hundred VMs is a thousand of them. Every
+        read goes through one batched <code>RetrievePropertiesEx</code> — and a detail page
+        that needs more asks for exactly the objects it is showing, which took one page from
+        two seconds to one tenth.</p></section></div></main>
+</div>
+<script src="assets/site.js"></script>
+</body></html>

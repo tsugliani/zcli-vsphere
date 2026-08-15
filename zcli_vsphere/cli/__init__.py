@@ -286,13 +286,31 @@ def _own_options(argv: list[str]) -> set[str]:
     import typer.main
 
     command = typer.main.get_command(app)
+    root = command
+    skip = False
     for token in argv:
+        if skip:
+            # The value of a global option — `cloud` in `-e cloud` — is not a subcommand,
+            # and reading it as one ended the walk at the root group, whose params are
+            # every global. `--svg` then looked like the command's own option and was left
+            # where it was, which is exactly the "No such option" this function exists to
+            # prevent. Found capturing the website's CLI screenshots.
+            skip = False
+            continue
+        name = token.split("=", 1)[0]
+        if name in GLOBAL_FLAGS:
+            skip = GLOBAL_FLAGS[name] and "=" not in token
+            continue
         if token.startswith("-"):
             continue
         subs = getattr(command, "commands", None)
         if not subs or token not in subs:
             break
         command = subs[token]
+    if command is root:
+        # Nothing was found to descend into: there is no command to own an option yet, and
+        # the root's own params are the globals themselves.
+        return set()
     return {opt for param in getattr(command, "params", []) for opt in
             getattr(param, "opts", [])}
 

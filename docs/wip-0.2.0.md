@@ -122,3 +122,30 @@ mechanising something that had been done by eye:
 
 And two guards that were not guarding: the pane-skeleton check and the attribute-shadowing
 check both read hand-written lists, and three panes had never been on either list.
+
+
+---
+
+## After 0.2.0 — the website rebuild
+
+The single scrolling page became a set of pages under `docs/website/`, one per topic, with
+every use case carrying **both** surfaces as two tabs over the same question — TUI first,
+because that is what somebody opens.
+
+- `tools/cli_shots.py` captures the CLI's own `--svg` output against a real vCenter, so the
+  CLI tab shows the command's real output rather than an example somebody typed.
+- `tools/site_data.py` is the structure: pages, and the use cases on them, each naming one
+  snapshot and one capture.
+- `tools/build_site.py` writes both builds — the multi-page site, and a single-file bundle
+  with hash routing for publishing, since an artifact is one document and a link to a
+  sibling page would not resolve.
+- `tools/webcheck.py` drives every page in headless Chrome at 1440, 1024 and 390 px and
+  fails on a script error, a case showing two screenshots or none, a tab that does not
+  switch, or a page that scrolls sideways.
+- Width is the reader's: a control on each case steps comfortable → wide → full-bleed.
+
+**Found by doing it:** the option hoisting added earlier had a bug — a global's *value*
+(`cloud` in `-e cloud`) was read as a subcommand, so the walk never found the real command
+and treated every global as local. `zcli-vsphere -e cloud find vcsa --svg out.svg` failed
+with "No such option", which is exactly what the hoisting exists to prevent. Found while
+capturing the screenshots.
