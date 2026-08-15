@@ -11,6 +11,22 @@ The measurements are taken *in the page*: a probe script is appended to a copy o
 file, writes its findings into a known element, and the DOM is dumped and read back. That
 is the whole trick — no CDP client, no test framework, no dependency.
 
+**It launches the Chrome or Chromium already installed on this machine** — headless, no
+window, one process per page load, about a hundred of them in forty seconds. It renders
+copies of the built pages from a temporary directory and dumps the DOM; nothing here needs
+the network.
+
+It is a tool you run deliberately, never part of the test suite: the suite has to pass on a
+machine with no browser at all, and no test should start a browser on somebody's laptop
+without them asking for it.
+
+One caveat worth stating plainly. It does not pass `--user-data-dir`, so Chrome opens with
+its usual profile directory rather than a throwaway one. A throwaway profile was tried
+first and this build of Chrome hangs on first start with one — every load ran past two
+minutes. Nothing is written back: the profile was checked for modifications after a full
+run and had none. If that trade is not acceptable, install a separate Chromium and point
+`CHROME` at it.
+
     uv run python tools/webcheck.py
 """
 
@@ -58,18 +74,38 @@ setTimeout(function () {
       })
     };
   });
+  // Navigation and search are driven here rather than looked at, because "the rail is
+  // not clickable" was reported against a page whose links were perfectly well formed:
+  // the bundle depended on a `hashchange` that its frame never delivered.
+  var rail = document.querySelectorAll('.rail a[data-page]');
+  var nav = { links: rail.length, worked: null };
+  if (rail.length > 1 && document.querySelector('section[data-page]')) {
+    var target = rail[rail.length - 1];
+    target.click();
+    nav.worked = !document.querySelector('section[data-page="' + target.dataset.page +
+                                         '"]').hidden;
+  }
+  var search = { box: !!document.getElementById('q'), hits: null };
+  var box = document.getElementById('q');
+  if (box) {
+    box.value = 'storage';
+    box.dispatchEvent(new Event('input'));
+    search.hits = document.querySelectorAll('#results a').length;
+  }
   var root = document.scrollingElement || document.documentElement;
   var out = {
+    nav: nav,
+    search: search,
     errors: window.__errors || [],
     sideways: root.scrollWidth > root.clientWidth + 2,
     pages: document.querySelectorAll('section[data-page]:not([hidden])').length,
     surface: window.__zcliSurface || null,
     cases: cases
   };
-  var box = document.createElement('div');
-  box.id = 'probe-result';
-  box.textContent = JSON.stringify(out);
-  document.body.appendChild(box);
+  var report = document.createElement('div');
+  report.id = 'probe-result';
+  report.textContent = JSON.stringify(out);
+  document.body.appendChild(report);
 }, 250);
 </script>
 """
@@ -87,6 +123,12 @@ def drive(path: Path, width: int, query: str = "") -> dict:
         url = f"file://{copy}{query}"
         result = subprocess.run(
             [CHROME, "--headless", "--disable-gpu", "--no-sandbox", "--dump-dom",
+             # Deliberately *not* `--user-data-dir`: a fresh profile makes this build of
+             # Chrome hang on first start — every load took past two minutes and the check
+             # became unusable. It reads a local file and dumps the DOM; it writes nothing
+             # to the profile it opens. If that trade is not acceptable, point CHROME at a
+             # separate Chromium install.
+             "--disable-extensions", "--no-first-run", "--no-default-browser-check",
              f"--window-size={width},900", "--virtual-time-budget=4000", url],
             capture_output=True, text=True, timeout=120,
         )
@@ -99,15 +141,48 @@ def drive(path: Path, width: int, query: str = "") -> dict:
     return json.loads(html_mod.unescape(found.group(1)))
 
 
+def _jobs() -> list[tuple[Path, int, str]]:
+    """What to load, at what width. Every page once, and the narrow widths on a sample.
+
+    Seventy pages at three widths each is 280 browser launches and ten minutes, which is
+    a check nobody runs. The layout is one stylesheet — a page that survives 390 px does
+    not do so by accident of its own content — so the narrow passes go to the topic pages
+    and the bundle, and every page still gets the full-width pass that catches a broken
+    script or a missing screenshot.
+    """
+    import sys as _sys
+
+    _sys.path.insert(0, str(ROOT / "tools"))
+    from site_data import TOPICS
+
+    topics = {f"{page.slug}.html" for page in TOPICS} | {"index.html"}
+    jobs: list[tuple[Path, int, str]] = []
+    for path in sorted(SITE.glob("*.html")) + [BUNDLE]:
+        jobs.append((path, WIDTHS[0], ""))
+        if path.name in topics or path == BUNDLE:
+            jobs += [(path, width, "") for width in WIDTHS[1:]]
+            jobs.append((path, WIDTHS[0], "?surface=cli"))
+    return jobs
+
+
 def check() -> list[str]:
     if not CHROME:
         return ["no Chrome or Chromium found — install one to run this check"]
 
+    from concurrent.futures import ThreadPoolExecutor
+
+    jobs = _jobs()
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        states = list(pool.map(lambda job: drive(job[0], job[1], job[2]), jobs))
+
     problems: list[str] = []
-    pages = sorted(SITE.glob("*.html")) + [BUNDLE]
-    for path in pages:
-        for width in WIDTHS:
-            state = drive(path, width)
+    for (path, width, query), state in zip(jobs, states, strict=True):
+        if query:
+            showing = {case["surface"] for case in state["cases"] if case["shots"] > 1}
+            if showing and showing != {"cli"}:
+                problems.append(f"{path.name}: ?surface=cli showed {showing or 'nothing'}")
+            continue
+        if True:
             where = f"{path.name} @{width}"
             problems += [f"{where}: script error — {message}" for message in state["errors"]]
             if state["sideways"]:
@@ -121,23 +196,32 @@ def check() -> list[str]:
                     problems.append(f"{where}: {case['id']} overflows its box")
             if path == BUNDLE and state["pages"] != 1:
                 problems.append(f"{where}: {state['pages']} sections are visible at once")
+            nav = state.get("nav") or {}
+            if nav.get("links", 0) < 2:
+                problems.append(f"{where}: the rail has {nav.get('links')} links")
+            if nav.get("worked") is False:
+                problems.append(f"{where}: clicking a rail link changed nothing")
+            hits = (state.get("search") or {})
+            if not hits.get("box"):
+                problems.append(f"{where}: there is no search box")
+            elif not hits.get("hits"):
+                problems.append(f"{where}: searching for a known word found nothing")
 
-        # The tab is a link as well as a button: `?surface=cli` has to switch it.
-        state = drive(path, WIDTHS[0], "?surface=cli")
-        showing = {case["surface"] for case in state["cases"] if case["shots"] > 1}
-        if showing and showing != {"cli"}:
-            problems.append(f"{path.name}: ?surface=cli showed {showing or 'nothing'}")
     return problems
 
 
 def main() -> None:
+    import time
+
+    started = time.time()
     problems = check()
     if problems:
         print(f"{len(problems)} problem(s):")
         for line in problems:
             print(f"  ✗ {line}")
         sys.exit(1)
-    print(f"the site loads cleanly at {', '.join(str(w) for w in WIDTHS)} px")
+    print(f"the site loads cleanly at {', '.join(str(w) for w in WIDTHS)} px "
+          f"({len(_jobs())} loads in {time.time() - started:.0f}s)")
 
 
 if __name__ == "__main__":

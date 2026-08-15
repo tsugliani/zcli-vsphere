@@ -83,6 +83,32 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 .keys-note{color:var(--muted);font-size:.86rem;}
 .df{color:var(--muted);}
 
+/* Two-level rail. The children of the topic being read are shown and the rest folded —
+   seventy entries at once is the wall this rebuild exists to knock down. */
+.rail a.topic{padding:9px 22px;}
+.rail a.child{display:block;padding:5px 22px 5px 36px;color:var(--muted);
+  font-size:.86rem;border-left:2px solid transparent;}
+.rail a.child:hover{background:#161D26;color:var(--ink);text-decoration:none;}
+.rail a.child.active{color:var(--accent);border-left-color:var(--accent);background:#171F29;}
+.kids{padding-bottom:6px;}
+
+/* Search. `/` focuses it, the arrows walk the results, Enter opens one. */
+.search{padding:0 16px 14px;position:relative;}
+.search input{width:100%;background:#0F141B;border:1px solid var(--line);border-radius:8px;
+  color:var(--ink);padding:7px 10px;font:inherit;font-size:.86rem;}
+.search input:focus{outline:none;border-color:var(--accent);}
+#results{position:absolute;left:16px;right:16px;top:40px;z-index:20;background:#0F141B;
+  border:1px solid var(--accent);border-radius:8px;max-height:60vh;overflow-y:auto;
+  box-shadow:0 12px 30px rgba(0,0,0,.5);}
+#results a{display:block;padding:7px 12px;border-bottom:1px solid var(--line);}
+#results a:last-child{border-bottom:none;}
+#results a b{display:block;color:var(--ink);font-weight:600;font-size:.88rem;}
+#results a em{display:block;color:var(--muted);font-style:normal;font-size:.78rem;}
+#results a.on{background:#1A212B;}
+#results a.on b{color:var(--accent);}
+.hit{color:var(--accent);}
+.empty{padding:10px 12px;color:var(--muted);font-size:.85rem;}
+
 .topbar{display:none;}
 @media (max-width:900px){
   .layout{grid-template-columns:1fr;}

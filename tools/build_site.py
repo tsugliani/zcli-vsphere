@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import base64
 import html as html_mod
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -114,17 +115,72 @@ def page_html(page: Page) -> str:
     {page.extra}"""
 
 
+def _href(slug: str, *, bundle: bool) -> str:
+    if bundle:
+        return f"#{slug}"
+    return "index.html" if slug == "index" else f"{slug}.html"
+
+
 def nav_html(current: str, *, bundle: bool) -> str:
-    out = []
+    """Two levels: the topic, and the pages under it.
+
+    A flat list of seventy entries is the same problem as one page of seventy sections.
+    The children of the topic being read are shown; the rest stay folded, so the rail is
+    a map rather than a wall.
+    """
+    here = next((page for page in PAGES if page.slug == current), None)
+    open_topic = (here.parent or here.slug) if here else "index"
+
+    out = ['<div class="search"><input id="q" type="search" placeholder="Search  /"'
+           ' autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>']
     for page in PAGES:
-        href = f"#{page.slug}" if bundle else (
-            "index.html" if page.slug == "index" else f"{page.slug}.html")
-        active = ' class="active"' if page.slug == current else ""
+        if page.parent:
+            continue
+        active = " active" if page.slug == current else ""
         out.append(
-            f'<a data-page="{page.slug}" href="{href}"{active}>'
+            f'<a class="topic{active}" data-page="{page.slug}" '
+            f'href="{_href(page.slug, bundle=bundle)}">'
             f'<span>{html_mod.escape(page.title)}</span>'
-            f'<em>{html_mod.escape(page.blurb)}</em></a>')
+            + (f'<em>{html_mod.escape(page.blurb)}</em>' if page.blurb else "")
+            + "</a>")
+        children = [child for child in PAGES if child.parent == page.slug]
+        if not children:
+            continue
+        shown = "" if page.slug == open_topic else " hidden"
+        kids = "".join(
+            f'<a class="child{" active" if child.slug == current else ""}" '
+            f'data-page="{child.slug}" href="{_href(child.slug, bundle=bundle)}">'
+            f"{html_mod.escape(child.title)}</a>"
+            for child in children)
+        out.append(f'<div class="kids" data-of="{page.slug}"{shown}>{kids}</div>')
     return "\n".join(out)
+
+
+def search_index() -> str:
+    """Every page's title, topic and text, as one array the page can search.
+
+    Built here rather than fetched, because the published artifact is one file and cannot
+    ask for anything. Tags and entities are stripped: what a reader types is words.
+    """
+    import json
+
+    entries = []
+    for page in PAGES:
+        body = page_html(page)
+        text = re.sub(r"<[^>]+>", " ", body)
+        text = html_mod.unescape(text)
+        text = re.sub(r"\s+", " ", text).strip()
+        topic = next((p.title for p in PAGES if p.slug == page.parent), "")
+        entries.append({
+            "slug": page.slug,
+            "title": page.title,
+            "topic": topic,
+            "blurb": page.blurb,
+            # Enough to match on and to show a line of context, not the whole page: the
+            # index is inlined and a megabyte of prose in a script tag helps nobody.
+            "text": text[:1400],
+        })
+    return json.dumps(entries, separators=(",", ":"))
 
 
 CSS = """
@@ -212,6 +268,32 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 .keys-note{color:var(--muted);font-size:.86rem;}
 .df{color:var(--muted);}
 
+/* Two-level rail. The children of the topic being read are shown and the rest folded —
+   seventy entries at once is the wall this rebuild exists to knock down. */
+.rail a.topic{padding:9px 22px;}
+.rail a.child{display:block;padding:5px 22px 5px 36px;color:var(--muted);
+  font-size:.86rem;border-left:2px solid transparent;}
+.rail a.child:hover{background:#161D26;color:var(--ink);text-decoration:none;}
+.rail a.child.active{color:var(--accent);border-left-color:var(--accent);background:#171F29;}
+.kids{padding-bottom:6px;}
+
+/* Search. `/` focuses it, the arrows walk the results, Enter opens one. */
+.search{padding:0 16px 14px;position:relative;}
+.search input{width:100%;background:#0F141B;border:1px solid var(--line);border-radius:8px;
+  color:var(--ink);padding:7px 10px;font:inherit;font-size:.86rem;}
+.search input:focus{outline:none;border-color:var(--accent);}
+#results{position:absolute;left:16px;right:16px;top:40px;z-index:20;background:#0F141B;
+  border:1px solid var(--accent);border-radius:8px;max-height:60vh;overflow-y:auto;
+  box-shadow:0 12px 30px rgba(0,0,0,.5);}
+#results a{display:block;padding:7px 12px;border-bottom:1px solid var(--line);}
+#results a:last-child{border-bottom:none;}
+#results a b{display:block;color:var(--ink);font-weight:600;font-size:.88rem;}
+#results a em{display:block;color:var(--muted);font-style:normal;font-size:.78rem;}
+#results a.on{background:#1A212B;}
+#results a.on b{color:var(--accent);}
+.hit{color:var(--accent);}
+.empty{padding:10px 12px;color:var(--muted);font-size:.85rem;}
+
 .topbar{display:none;}
 @media (max-width:900px){
   .layout{grid-template-columns:1fr;}
@@ -221,6 +303,83 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 """
 
 JS = """
+(function () {
+  // ── search ────────────────────────────────────────────────────────────────
+  // Over titles first and text second, because somebody typing "mac" wants the page
+  // about finding by MAC before every page that mentions one.
+  var INDEX = window.__zcliIndex || [];
+  var box = document.getElementById('q');
+  var results = document.getElementById('results');
+  var cursor = 0, shown = [];
+
+  function score(entry, needle) {
+    var title = entry.title.toLowerCase(), text = entry.text.toLowerCase();
+    if (title === needle) return 100;
+    if (title.indexOf(needle) === 0) return 80;
+    if (title.indexOf(needle) !== -1) return 60;
+    if ((entry.blurb || '').toLowerCase().indexOf(needle) !== -1) return 40;
+    if (text.indexOf(needle) !== -1) return 20;
+    return 0;
+  }
+  function context(entry, needle) {
+    var at = entry.text.toLowerCase().indexOf(needle);
+    if (at === -1) return entry.topic || entry.blurb || '';
+    var from = Math.max(0, at - 40);
+    return (from ? '…' : '') + entry.text.slice(from, at + needle.length + 60) + '…';
+  }
+  function draw() {
+    if (!shown.length) {
+      results.innerHTML = '<div class="empty">nothing matches</div>';
+      results.hidden = false;
+      return;
+    }
+    results.innerHTML = shown.map(function (item, index) {
+      return '<a href="' + item.href + '" data-page="' + item.slug + '"' +
+        (index === cursor ? ' class="on"' : '') + '><b>' + item.title + '</b>' +
+        '<em>' + (item.topic ? item.topic + ' · ' : '') + item.context + '</em></a>';
+    }).join('');
+    results.hidden = false;
+  }
+  function search(text) {
+    var needle = text.trim().toLowerCase();
+    if (needle.length < 2) { results.hidden = true; shown = []; return; }
+    shown = INDEX.map(function (entry) {
+      return {
+        slug: entry.slug, title: entry.title, topic: entry.topic,
+        href: window.__zcliBundle ? '#' + entry.slug :
+          (entry.slug === 'index' ? 'index.html' : entry.slug + '.html'),
+        rank: score(entry, needle), context: context(entry, needle)
+      };
+    }).filter(function (item) { return item.rank > 0; })
+      .sort(function (a, b) { return b.rank - a.rank; }).slice(0, 12);
+    cursor = 0;
+    draw();
+  }
+  if (box) {
+    box.addEventListener('input', function () { search(box.value); });
+    box.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') { results.hidden = true; box.blur(); }
+      if (!shown.length) return;
+      if (event.key === 'ArrowDown') { cursor = (cursor + 1) % shown.length; draw(); event.preventDefault(); }
+      if (event.key === 'ArrowUp') { cursor = (cursor - 1 + shown.length) % shown.length; draw(); event.preventDefault(); }
+      if (event.key === 'Enter') {
+        var pick = results.querySelectorAll('a')[cursor];
+        if (pick) pick.click();
+        event.preventDefault();
+      }
+    });
+    document.addEventListener('keydown', function (event) {
+      var typing = /^(INPUT|TEXTAREA)$/.test((event.target.tagName || ''));
+      if (!typing && (event.key === '/' || (event.key === 'k' && (event.metaKey || event.ctrlKey)))) {
+        box.focus(); box.select(); event.preventDefault();
+      }
+    });
+    document.addEventListener('click', function (event) {
+      if (!event.target.closest('.search')) results.hidden = true;
+    });
+  }
+})();
+
 (function () {
   // Two tabs over one question. The TUI is selected first because it is what somebody
   // opens; the choice is remembered, because a reader comparing four use cases wants the
@@ -294,6 +453,17 @@ ROUTER = """
     // land on the TUI tab.
     if (window.__zcliApply) window.__zcliApply(document, window.__zcliSurface || 'tui');
   }
+  // Clicks are handled directly rather than through the hash. In the artifact viewer the
+  // page runs inside a sandboxed frame where a `hashchange` may never arrive, and the
+  // whole rail then looks dead — which is exactly how this was reported. The hash is
+  // still updated, best effort, so a link to a page keeps working.
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('.rail a[data-page]');
+    if (!link) return;
+    event.preventDefault();
+    show(link.dataset.page);
+    try { history.replaceState(null, '', '#' + link.dataset.page); } catch (e) {}
+  });
   window.addEventListener('hashchange', function () {
     show((location.hash || '#index').slice(1));
   });
@@ -312,8 +482,12 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
     """One page. `standalone` writes the CSS and JS inline, for the bundle."""
     head = (f"<style>{font_face()}{CSS}</style>" if standalone else
             '<link rel="stylesheet" href="assets/site.css">')
-    tail = (f"<script>{JS}{extra_js}</script>" if standalone else
-            '<script src="assets/site.js"></script>')
+    # The index is written into the page rather than fetched: a published artifact is one
+    # file and cannot ask for a second.
+    boot = (f'<script>window.__zcliIndex={search_index()};'
+            f"window.__zcliBundle={'true' if standalone else 'false'};</script>")
+    tail = boot + (f"<script>{JS}{extra_js}</script>" if standalone else
+                   '<script src="assets/site.js"></script>')
     tests = counts()
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">

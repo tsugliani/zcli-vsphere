@@ -37,10 +37,42 @@ class Case:
 class Page:
     slug: str
     title: str
-    blurb: str
+    blurb: str = ""
     intro: str = ""
     cases: tuple[Case, ...] = field(default_factory=tuple)
     extra: str = ""        # raw HTML appended after the cases
+    # The topic this page sits under in the rail. Empty for a topic page itself.
+    parent: str = ""
+
+
+def guide_pages(anchor: str) -> list[Page]:
+    """One page per subsection of a topic, instead of one long page for the topic.
+
+    Reported on the first rebuild: the pages were still long. They were — a topic page
+    carried its use cases *and* the whole of the old page's writing about that topic, which
+    is four screens of scrolling in a site whose point was to stop scrolling. Each
+    subsection is a page now, and the rail nests them under their topic.
+    """
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from shots import tui as tui_shot
+    from spec_content import SECTIONS
+
+    for slug, _title, _blurb, _prose, subsections in SECTIONS:
+        if slug != anchor:
+            continue
+        pages = []
+        for sub_id, sub_title, sub_prose, shots, extra in subsections:
+            pictures = "".join(
+                f'<div class="shots one">{tui_shot(name, f"g-{sub_id}-{index}")}</div>'
+                for index, name in enumerate(shots))
+            pages.append(Page(
+                slug=sub_id, title=sub_title, blurb="", parent=anchor,
+                extra=f'<div class="prose wide-prose">{sub_prose}</div>{extra}{pictures}'))
+        return pages
+    raise KeyError(f"no section named {anchor!r}")
 
 
 def _guide(anchor: str) -> str:
@@ -97,7 +129,7 @@ def _reference(anchor: str) -> str:
     raise KeyError(f"no reference card named {anchor!r}")
 
 
-PAGES: tuple[Page, ...] = (
+TOPICS: tuple[Page, ...] = (
     Page(
         slug="index",
         title="Overview",
@@ -158,7 +190,6 @@ PAGES: tuple[Page, ...] = (
                 index, with the age on the row.""",
             ),
         ),
-        extra=_guide("find"),
     ),
     Page(
         slug="objects",
@@ -234,7 +265,6 @@ PAGES: tuple[Page, ...] = (
                 command="zcli-vsphere inspect esxi11",
             ),
         ),
-        extra=_guide("read") + _guide("storage") + _guide("network"),
     ),
     Page(
         slug="history",
@@ -316,7 +346,6 @@ PAGES: tuple[Page, ...] = (
                 command='zcli-vsphere -e "cloud, timetest" updates',
             ),
         ),
-        extra=_guide("operate"),
     ),
     Page(
         slug="lifecycle",
@@ -345,7 +374,15 @@ PAGES: tuple[Page, ...] = (
                 command="zcli-vsphere vm deploy zbox --name lab-01 --wait-for-ip",
             ),
         ),
-        extra=_guide("deploy") + _guide("lifecycle"),
+    ),
+    Page(
+        slug="automate",
+        title="Automating",
+        blurb="--json everywhere, exit codes that mean something, and the log",
+        intro="""<p>Everything the TUI does has a command behind it, and everything a
+        command prints has a machine-readable form. What follows is how to shape it, how
+        to branch on it, and what to send when it went wrong on somebody else's
+        machine.</p>""",
     ),
     Page(
         slug="reference",
@@ -371,3 +408,36 @@ PAGES: tuple[Page, ...] = (
         extra=_reference("testing"),
     ),
 )
+
+
+# The topic pages carry the use cases; the writing that used to sit under them is now one
+# page per subsection, nested in the rail. Long pages were the thing being fixed.
+CHILDREN: dict[str, tuple[str, ...]] = {
+    "find": ("find",),
+    "objects": ("read", "storage", "network"),
+    "operate": ("operate",),
+    "lifecycle": ("deploy", "lifecycle"),
+    "reference": ("connect", "appearance"),
+    "history": (),
+    "automate": ("automate",),
+    "index": (),
+}
+
+
+def _all_pages() -> tuple[Page, ...]:
+    """Topics, each followed by its children — and a child's `parent` is the *topic*.
+
+    `guide_pages` sets it to the section it came from, which is a detail of where the
+    writing lives rather than of where the reader finds it.
+    """
+    from dataclasses import replace
+
+    out: list[Page] = []
+    for page in TOPICS:
+        out.append(page)
+        for anchor in CHILDREN.get(page.slug, ()):
+            out.extend(replace(child, parent=page.slug) for child in guide_pages(anchor))
+    return tuple(out)
+
+
+PAGES: tuple[Page, ...] = _all_pages()

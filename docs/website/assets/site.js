@@ -1,5 +1,82 @@
 
 (function () {
+  // ── search ────────────────────────────────────────────────────────────────
+  // Over titles first and text second, because somebody typing "mac" wants the page
+  // about finding by MAC before every page that mentions one.
+  var INDEX = window.__zcliIndex || [];
+  var box = document.getElementById('q');
+  var results = document.getElementById('results');
+  var cursor = 0, shown = [];
+
+  function score(entry, needle) {
+    var title = entry.title.toLowerCase(), text = entry.text.toLowerCase();
+    if (title === needle) return 100;
+    if (title.indexOf(needle) === 0) return 80;
+    if (title.indexOf(needle) !== -1) return 60;
+    if ((entry.blurb || '').toLowerCase().indexOf(needle) !== -1) return 40;
+    if (text.indexOf(needle) !== -1) return 20;
+    return 0;
+  }
+  function context(entry, needle) {
+    var at = entry.text.toLowerCase().indexOf(needle);
+    if (at === -1) return entry.topic || entry.blurb || '';
+    var from = Math.max(0, at - 40);
+    return (from ? '…' : '') + entry.text.slice(from, at + needle.length + 60) + '…';
+  }
+  function draw() {
+    if (!shown.length) {
+      results.innerHTML = '<div class="empty">nothing matches</div>';
+      results.hidden = false;
+      return;
+    }
+    results.innerHTML = shown.map(function (item, index) {
+      return '<a href="' + item.href + '" data-page="' + item.slug + '"' +
+        (index === cursor ? ' class="on"' : '') + '><b>' + item.title + '</b>' +
+        '<em>' + (item.topic ? item.topic + ' · ' : '') + item.context + '</em></a>';
+    }).join('');
+    results.hidden = false;
+  }
+  function search(text) {
+    var needle = text.trim().toLowerCase();
+    if (needle.length < 2) { results.hidden = true; shown = []; return; }
+    shown = INDEX.map(function (entry) {
+      return {
+        slug: entry.slug, title: entry.title, topic: entry.topic,
+        href: window.__zcliBundle ? '#' + entry.slug :
+          (entry.slug === 'index' ? 'index.html' : entry.slug + '.html'),
+        rank: score(entry, needle), context: context(entry, needle)
+      };
+    }).filter(function (item) { return item.rank > 0; })
+      .sort(function (a, b) { return b.rank - a.rank; }).slice(0, 12);
+    cursor = 0;
+    draw();
+  }
+  if (box) {
+    box.addEventListener('input', function () { search(box.value); });
+    box.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') { results.hidden = true; box.blur(); }
+      if (!shown.length) return;
+      if (event.key === 'ArrowDown') { cursor = (cursor + 1) % shown.length; draw(); event.preventDefault(); }
+      if (event.key === 'ArrowUp') { cursor = (cursor - 1 + shown.length) % shown.length; draw(); event.preventDefault(); }
+      if (event.key === 'Enter') {
+        var pick = results.querySelectorAll('a')[cursor];
+        if (pick) pick.click();
+        event.preventDefault();
+      }
+    });
+    document.addEventListener('keydown', function (event) {
+      var typing = /^(INPUT|TEXTAREA)$/.test((event.target.tagName || ''));
+      if (!typing && (event.key === '/' || (event.key === 'k' && (event.metaKey || event.ctrlKey)))) {
+        box.focus(); box.select(); event.preventDefault();
+      }
+    });
+    document.addEventListener('click', function (event) {
+      if (!event.target.closest('.search')) results.hidden = true;
+    });
+  }
+})();
+
+(function () {
   // Two tabs over one question. The TUI is selected first because it is what somebody
   // opens; the choice is remembered, because a reader comparing four use cases wants the
   // same surface on each rather than clicking twice per case.
