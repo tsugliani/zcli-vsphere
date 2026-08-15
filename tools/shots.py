@@ -27,6 +27,10 @@ def clean(text: str, prefix: str) -> str:
     body = body.replace('font-family: "Fira Code";', "font-family: 'zmono', monospace;")
     body = body.replace("font-family: Fira Code, monospace;",
                         "font-family: 'zmono', monospace;")
+    # Both exporters frame their picture in Rich's grey, which is nobody's terminal and
+    # certainly not this one's. The frame becomes the same colour the app paints its body,
+    # so a TUI capture and a CLI capture on one page are two pictures of one program.
+    body = body.replace('fill="#292929"', 'fill="#171C24"')
     body = re.sub(r'<svg([^>]*?)\swidth="[\d.]+"', r"<svg\1", body, count=1)
     return re.sub(r'<svg([^>]*?)\sheight="[\d.]+"', r"<svg\1", body, count=1)
 

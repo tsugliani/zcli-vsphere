@@ -130,7 +130,18 @@ def write_svg(command: str) -> str | None:
     out.print(Text("$ ", style="bold #61BC8D") + Text(command, style="#CED6E0"))
     for args, kwargs in _printed:
         out.print(*args, **kwargs)
-    pathlib.Path(_svg_path).write_text(out.export_svg(title=command[:70]))
+    # No title: the window bar is chrome — three dots and nothing else — because the
+    # command is inside the terminal where it belongs, and a title repeating it is the
+    # same line twice in one picture.
+    #
+    # And this app's own palette, not Rich's. An export used to come out on Rich's grey
+    # with Rich's reds and greens, so a picture of a command sitting beside a picture of
+    # the TUI read as two different programs — which is exactly what a tool arguing that
+    # its two surfaces are one thing must not do.
+    from . import theme as _theme
+
+    pathlib.Path(_svg_path).write_text(
+        out.export_svg(title="", theme=_theme.svg_theme()))
     return _svg_path
 
 

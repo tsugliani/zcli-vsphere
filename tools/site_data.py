@@ -121,7 +121,7 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
                     'zcli-vsphere find esxi --type h --fields "name,ver,cpu,mem" --sort -cpu'),
     "auto-envs": ("explorer_with_two_vcenters", "find-all-envs",
                   "zcli-vsphere --all-envs find vcsa"),
-    "auto-across": ("explorer_with_two_vcenters", "updates",
+    "auto-across": ("explorer_with_two_vcenters", "updates-two",
                     'zcli-vsphere -e "cloud, timetest" updates'),
     "auto-activity": ("task_pane", "events", "zcli-vsphere events esxi11 -n 8"),
     "auto-inspect": ("every_pane_has_a_picture[inspector.InspectorScreen]", "inspect",
@@ -302,9 +302,9 @@ TOPICS: tuple[Page, ...] = (
                 prose="""A partial MAC works — the last three octets are what a switch port
                 shows you — and so does a partial address.""",
                 tui="palette_finds_a_mac_address",
-                cli="find",
+                cli="find-all-envs",
                 keys="Ctrl+K",
-                command='zcli-vsphere -e "cloud, timetest" find 98:0a:82',
+                command="zcli-vsphere --all-envs find vcsa",
                 note="""The command takes a list of environments, and every row says which
                 vCenter it came from. One that will not answer falls back to its cached
                 index, with the age on the row.""",

@@ -11,6 +11,11 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ### Fixed
 
+- **`--svg` draws in this tool's own colours.** An export came out on Rich's grey with
+  Rich's reds and greens, so a picture of a command beside a picture of the TUI read as two
+  different programs. The window carries no title now either — the command is inside the
+  terminal, and a title repeating it is the same line twice in one picture.
+
 - **`--svg` puts the command in the picture, and keeps its own flag out of it.** The title
   bar carried `--svg /Users/somebody/…/out.svg` — the one part of the line that is about
   taking the screenshot rather than about the command — and the command itself was nowhere

@@ -738,3 +738,35 @@ def test_every_page_of_the_website_shows_both_surfaces():
     slugs = {page.slug for page in PAGES}
     stale = sorted(set(ONE_SURFACE_ONLY) - slugs)
     assert not stale, f"ONE_SURFACE_ONLY names pages that are gone: {stale}"
+
+
+def test_no_captured_command_contradicts_itself():
+    """Reported off a screenshot: `zcli-vsphere -e cloud --all-envs find vcsa` — one
+    environment named, and then all of them asked for.
+
+    It came from the capture tool, which prefixed the environment it was pointed at onto
+    every shot including the ones that say for themselves which vCenters they want. The
+    command is inside the picture now, so it has to be a line somebody would type.
+    """
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    shots = sorted((root / "docs/website/assets/cli").glob("*.svg"))
+    assert shots, "no CLI captures to check"
+
+    contradictions = []
+    for path in shots:
+        svg = path.read_text()
+        first = "".join(re.findall(r">([^<>]{1,120})</text>", svg)[:4])
+        line = first.replace("&#160;", " ").replace("&#x27;", "'").strip()
+        if not line.startswith("$"):
+            continue
+        if "--all-envs" in line and re.search(r"(^|\s)(-e|--env)(\s|=)", line):
+            contradictions.append(f"{path.name}: {line[:80]}")
+        # A capture that names an environment twice is the same fault wearing a hat.
+        if len(re.findall(r"(^|\s)-e\s", line)) > 1:
+            contradictions.append(f"{path.name}: names -e twice — {line[:80]}")
+
+    assert not contradictions, "captured commands that contradict themselves:\n  " + \
+        "\n  ".join(contradictions)

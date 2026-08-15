@@ -2265,3 +2265,52 @@ def test_a_picture_of_a_run_says_what_was_run(monkeypatch, tmp_path):
     # The command is *in* the terminal, on the line above its own output.
     flat = drawn.replace("&#160;", " ")
     assert "$ " in flat and "zcli-vsphere vm list" in flat
+    # And the window bar carries no text at all — the chrome is three dots. A title
+    # repeating the command is the same line twice in one picture, and a title carrying
+    # anything else is a caption nobody wrote.
+    import re as _re
+
+    # Rich namespaces the class per export — `terminal-1450105092-title` — so the class
+    # name is matched loosely and what is asserted is that no text element in the window
+    # bar has anything in it. The first version of this looked for `terminal-title`
+    # exactly, matched nothing, and passed with a title restored.
+    assert not _re.search(r"<text[^>]*-title\"[^>]*>[^<]", drawn), (
+        "the window bar has a title in it")
+    assert drawn.count("<circle") == 3, "the window chrome lost its dots"
+
+
+def test_a_picture_is_drawn_in_this_tool_s_own_colours(monkeypatch, tmp_path):
+    """Reported: a CLI capture beside a TUI capture looked like two different programs.
+
+    Rich exports on its own theme — a grey window, its own reds and greens — so the
+    palette in the picture had nothing to do with the palette on the screen. A tool whose
+    argument is that its two surfaces know the same things cannot have them *look* like
+    two tools.
+    """
+    from zcli_vsphere import theme
+
+    palette = theme.svg_theme()
+    assert palette.background_color.hex.lower() == theme.PANEL.lower(), (
+        "the picture's background is not what the TUI paints its body on")
+    assert palette.foreground_color.hex.lower() == theme.INK.lower()
+
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
+           "obj": None, "runtime.powerState": "poweredOn"}
+    target = tmp_path / "shot.svg"
+    result, _ = run(monkeypatch, ["vm", "list", "--svg", str(target)], rows=[row])
+    assert result.exit_code == 0, result.output
+
+    import re
+
+    drawn = target.read_text()
+    # The window frame, and every colour the text is drawn in, come from the palette.
+    frame = re.search(r'<rect fill="(#[0-9a-fA-F]{6})"[^>]*stroke="rgba', drawn)
+    assert frame and frame.group(1).lower() == theme.PANEL.lower(), (
+        f"the window is {frame and frame.group(1)}, not the app's own background")
+
+    known = {value.lower() for name, value in vars(theme).items()
+             if isinstance(value, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", value)
+             and name.isupper()}
+    used = {value.lower() for value in re.findall(r"fill: (#[0-9a-f]{6})", drawn)}
+    stray = used - known
+    assert not stray, f"the picture uses colours this app does not have: {sorted(stray)}"

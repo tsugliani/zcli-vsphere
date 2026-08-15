@@ -52,6 +52,9 @@ SHOTS: list[tuple] = [
     # worth changing an estate for, and a console URL is never captured at all because it
     # carries a one-shot ticket.
     ("find-all-envs", ["--all-envs", "find", "vcsa"], 120),
+    # Two named environments, which is the other half of the same idea and the one the
+    # "two vCenters, one question" page is about.
+    ("updates-two", ["-e", "cloud, timetest", "updates"], 120),
     ("find-fields", ["find", "esxi", "--type", "h",
                      "--fields", "name,ver,cpu,mem", "--sort", "-cpu"], 110),
     ("find-sections", ["host", "info", "esxi11.cloud.zpod.io", "--section", "?"], 110, 2),
@@ -90,8 +93,14 @@ SHOTS: list[tuple] = [
 def capture(env: str, name: str, argv: list[str], width: int, expect: int = 0) -> bool:
     OUT.mkdir(parents=True, exist_ok=True)
     target = OUT / f"{name}.svg"
+    # `-e cloud --all-envs find vcsa` is a contradiction on the face of it: it names one
+    # environment and then asks for all of them. The picture carries the command now, so
+    # a shot that says which environments it wants does not get the default prefixed to
+    # it — what is in the image has to be a line somebody would actually type.
+    names_its_own = "--all-envs" in argv or "-e" in argv or "--env" in argv
+    prefix = [] if names_its_own else ["-e", env]
     result = subprocess.run(
-        ["uv", "run", "zcli-vsphere", "-e", env, *argv, "--svg", str(target)],
+        ["uv", "run", "zcli-vsphere", *prefix, *argv, "--svg", str(target)],
         cwd=ROOT, capture_output=True, text=True,
         # The CLI draws to the terminal width it is told about; a capture has no terminal.
         env={**dict(**__import__("os").environ), "COLUMNS": str(width)},

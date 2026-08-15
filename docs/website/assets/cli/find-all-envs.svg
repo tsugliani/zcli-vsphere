@@ -19,85 +19,85 @@
         font-weight: 700;
     }
 
-    .terminal-870173993-matrix {
+    .terminal-767015761-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-870173993-title {
+    .terminal-767015761-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-870173993-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-870173993-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-870173993-r3 { fill: #c5c8c6 }
-.terminal-870173993-r4 { fill: #f0c24b }
-.terminal-870173993-r5 { fill: #5fb6b6 }
-.terminal-870173993-r6 { fill: #61bc8d }
-.terminal-870173993-r7 { fill: #737e8c }
+    .terminal-767015761-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-767015761-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-767015761-r3 { fill: #ced6e0 }
+.terminal-767015761-r4 { fill: #f0c24b }
+.terminal-767015761-r5 { fill: #5fb6b6 }
+.terminal-767015761-r6 { fill: #61bc8d }
+.terminal-767015761-r7 { fill: #737e8c }
     </style>
 
     <defs>
-    <clipPath id="terminal-870173993-clip-terminal">
+    <clipPath id="terminal-767015761-clip-terminal">
       <rect x="0" y="0" width="1219.0" height="267.4" />
     </clipPath>
-    <clipPath id="terminal-870173993-line-0">
+    <clipPath id="terminal-767015761-line-0">
     <rect x="0" y="1.5" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-870173993-line-1">
+<clipPath id="terminal-767015761-line-1">
     <rect x="0" y="25.9" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-870173993-line-2">
+<clipPath id="terminal-767015761-line-2">
     <rect x="0" y="50.3" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-870173993-line-3">
+<clipPath id="terminal-767015761-line-3">
     <rect x="0" y="74.7" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-870173993-line-4">
+<clipPath id="terminal-767015761-line-4">
     <rect x="0" y="99.1" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-870173993-line-5">
+<clipPath id="terminal-767015761-line-5">
     <rect x="0" y="123.5" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-870173993-line-6">
+<clipPath id="terminal-767015761-line-6">
     <rect x="0" y="147.9" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-870173993-line-7">
+<clipPath id="terminal-767015761-line-7">
     <rect x="0" y="172.3" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-870173993-line-8">
+<clipPath id="terminal-767015761-line-8">
     <rect x="0" y="196.7" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-870173993-line-9">
+<clipPath id="terminal-767015761-line-9">
     <rect x="0" y="221.1" width="1220" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#292929" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1236" height="316.4" rx="8"/><text class="terminal-870173993-title" fill="#c5c8c6" text-anchor="middle" x="618" y="27">zcli-vsphere&#160;-e&#160;cloud&#160;--all-envs&#160;find&#160;vcsa</text>
+    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1236" height="316.4" rx="8"/>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-870173993-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-767015761-clip-terminal)">
     
-    <g class="terminal-870173993-matrix">
-    <text class="terminal-870173993-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-870173993-line-0)">$&#160;</text><text class="terminal-870173993-r2" x="24.4" y="20" textLength="512.4" clip-path="url(#terminal-870173993-line-0)">zcli-vsphere&#160;-e&#160;cloud&#160;--all-envs&#160;find&#160;vcsa</text><text class="terminal-870173993-r3" x="1220" y="20" textLength="12.2" clip-path="url(#terminal-870173993-line-0)">
-</text><text class="terminal-870173993-r3" x="1220" y="44.4" textLength="12.2" clip-path="url(#terminal-870173993-line-1)">
-</text><text class="terminal-870173993-r4" x="24.4" y="68.8" textLength="134.2" clip-path="url(#terminal-870173993-line-2)">cloud&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-870173993-r5" x="158.6" y="68.8" textLength="61" clip-path="url(#terminal-870173993-line-2)">vm&#160;&#160;&#160;</text><text class="terminal-870173993-r3" x="219.6" y="68.8" textLength="341.6" clip-path="url(#terminal-870173993-line-2)">vcsa&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-870173993-r6" x="561.2" y="68.8" textLength="24.4" clip-path="url(#terminal-870173993-line-2)">●&#160;</text><text class="terminal-870173993-r7" x="585.6" y="68.8" textLength="561.2" clip-path="url(#terminal-870173993-line-2)">/Datacenter/vm/Discovered&#160;virtual&#160;machine/vcsa</text><text class="terminal-870173993-r3" x="1220" y="68.8" textLength="12.2" clip-path="url(#terminal-870173993-line-2)">
-</text><text class="terminal-870173993-r4" x="24.4" y="93.2" textLength="134.2" clip-path="url(#terminal-870173993-line-3)">timetest&#160;&#160;&#160;</text><text class="terminal-870173993-r5" x="158.6" y="93.2" textLength="61" clip-path="url(#terminal-870173993-line-3)">vm&#160;&#160;&#160;</text><text class="terminal-870173993-r3" x="219.6" y="93.2" textLength="341.6" clip-path="url(#terminal-870173993-line-3)">vcsa&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-870173993-r6" x="561.2" y="93.2" textLength="24.4" clip-path="url(#terminal-870173993-line-3)">●&#160;</text><text class="terminal-870173993-r7" x="585.6" y="93.2" textLength="561.2" clip-path="url(#terminal-870173993-line-3)">/Datacenter/vm/Discovered&#160;virtual&#160;machine/vcsa</text><text class="terminal-870173993-r3" x="1220" y="93.2" textLength="12.2" clip-path="url(#terminal-870173993-line-3)">
-</text><text class="terminal-870173993-r4" x="24.4" y="117.6" textLength="134.2" clip-path="url(#terminal-870173993-line-4)">vcf910400&#160;&#160;</text><text class="terminal-870173993-r5" x="158.6" y="117.6" textLength="61" clip-path="url(#terminal-870173993-line-4)">vm&#160;&#160;&#160;</text><text class="terminal-870173993-r3" x="219.6" y="117.6" textLength="341.6" clip-path="url(#terminal-870173993-line-4)">vcsa&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-870173993-r6" x="561.2" y="117.6" textLength="24.4" clip-path="url(#terminal-870173993-line-4)">●&#160;</text><text class="terminal-870173993-r7" x="585.6" y="117.6" textLength="634.4" clip-path="url(#terminal-870173993-line-4)">/mgmt-domain-dc01/vm/Discovered&#160;virtual&#160;machine/vcsa</text><text class="terminal-870173993-r3" x="1220" y="117.6" textLength="12.2" clip-path="url(#terminal-870173993-line-4)">
-</text><text class="terminal-870173993-r4" x="24.4" y="142" textLength="134.2" clip-path="url(#terminal-870173993-line-5)">cloud&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-870173993-r5" x="158.6" y="142" textLength="61" clip-path="url(#terminal-870173993-line-5)">vc&#160;&#160;&#160;</text><text class="terminal-870173993-r3" x="219.6" y="142" textLength="341.6" clip-path="url(#terminal-870173993-line-5)">vcsa.cloud.zpod.io&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-870173993-r7" x="561.2" y="142" textLength="12.2" clip-path="url(#terminal-870173993-line-5)">/</text><text class="terminal-870173993-r3" x="1220" y="142" textLength="12.2" clip-path="url(#terminal-870173993-line-5)">
-</text><text class="terminal-870173993-r4" x="24.4" y="166.4" textLength="134.2" clip-path="url(#terminal-870173993-line-6)">timetest&#160;&#160;&#160;</text><text class="terminal-870173993-r5" x="158.6" y="166.4" textLength="61" clip-path="url(#terminal-870173993-line-6)">vc&#160;&#160;&#160;</text><text class="terminal-870173993-r3" x="219.6" y="166.4" textLength="341.6" clip-path="url(#terminal-870173993-line-6)">vcsa.timetest.zpod.io&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-870173993-r7" x="561.2" y="166.4" textLength="12.2" clip-path="url(#terminal-870173993-line-6)">/</text><text class="terminal-870173993-r3" x="1220" y="166.4" textLength="12.2" clip-path="url(#terminal-870173993-line-6)">
-</text><text class="terminal-870173993-r4" x="24.4" y="190.8" textLength="134.2" clip-path="url(#terminal-870173993-line-7)">vcf910400&#160;&#160;</text><text class="terminal-870173993-r5" x="158.6" y="190.8" textLength="61" clip-path="url(#terminal-870173993-line-7)">vc&#160;&#160;&#160;</text><text class="terminal-870173993-r3" x="219.6" y="190.8" textLength="341.6" clip-path="url(#terminal-870173993-line-7)">vcsa.vcf910400.zpod.io&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-870173993-r7" x="561.2" y="190.8" textLength="12.2" clip-path="url(#terminal-870173993-line-7)">/</text><text class="terminal-870173993-r3" x="1220" y="190.8" textLength="12.2" clip-path="url(#terminal-870173993-line-7)">
-</text><text class="terminal-870173993-r3" x="1220" y="215.2" textLength="12.2" clip-path="url(#terminal-870173993-line-8)">
-</text><text class="terminal-870173993-r7" x="24.4" y="239.6" textLength="256.2" clip-path="url(#terminal-870173993-line-9)">6&#160;matches&#160;in&#160;2&#160;groups</text><text class="terminal-870173993-r3" x="1220" y="239.6" textLength="12.2" clip-path="url(#terminal-870173993-line-9)">
-</text><text class="terminal-870173993-r3" x="1220" y="264" textLength="12.2" clip-path="url(#terminal-870173993-line-10)">
+    <g class="terminal-767015761-matrix">
+    <text class="terminal-767015761-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-767015761-line-0)">$&#160;</text><text class="terminal-767015761-r2" x="24.4" y="20" textLength="402.6" clip-path="url(#terminal-767015761-line-0)">zcli-vsphere&#160;--all-envs&#160;find&#160;vcsa</text><text class="terminal-767015761-r3" x="1220" y="20" textLength="12.2" clip-path="url(#terminal-767015761-line-0)">
+</text><text class="terminal-767015761-r3" x="1220" y="44.4" textLength="12.2" clip-path="url(#terminal-767015761-line-1)">
+</text><text class="terminal-767015761-r4" x="24.4" y="68.8" textLength="134.2" clip-path="url(#terminal-767015761-line-2)">cloud&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-767015761-r5" x="158.6" y="68.8" textLength="61" clip-path="url(#terminal-767015761-line-2)">vm&#160;&#160;&#160;</text><text class="terminal-767015761-r3" x="219.6" y="68.8" textLength="341.6" clip-path="url(#terminal-767015761-line-2)">vcsa&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-767015761-r6" x="561.2" y="68.8" textLength="24.4" clip-path="url(#terminal-767015761-line-2)">●&#160;</text><text class="terminal-767015761-r7" x="585.6" y="68.8" textLength="561.2" clip-path="url(#terminal-767015761-line-2)">/Datacenter/vm/Discovered&#160;virtual&#160;machine/vcsa</text><text class="terminal-767015761-r3" x="1220" y="68.8" textLength="12.2" clip-path="url(#terminal-767015761-line-2)">
+</text><text class="terminal-767015761-r4" x="24.4" y="93.2" textLength="134.2" clip-path="url(#terminal-767015761-line-3)">timetest&#160;&#160;&#160;</text><text class="terminal-767015761-r5" x="158.6" y="93.2" textLength="61" clip-path="url(#terminal-767015761-line-3)">vm&#160;&#160;&#160;</text><text class="terminal-767015761-r3" x="219.6" y="93.2" textLength="341.6" clip-path="url(#terminal-767015761-line-3)">vcsa&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-767015761-r6" x="561.2" y="93.2" textLength="24.4" clip-path="url(#terminal-767015761-line-3)">●&#160;</text><text class="terminal-767015761-r7" x="585.6" y="93.2" textLength="561.2" clip-path="url(#terminal-767015761-line-3)">/Datacenter/vm/Discovered&#160;virtual&#160;machine/vcsa</text><text class="terminal-767015761-r3" x="1220" y="93.2" textLength="12.2" clip-path="url(#terminal-767015761-line-3)">
+</text><text class="terminal-767015761-r4" x="24.4" y="117.6" textLength="134.2" clip-path="url(#terminal-767015761-line-4)">vcf910400&#160;&#160;</text><text class="terminal-767015761-r5" x="158.6" y="117.6" textLength="61" clip-path="url(#terminal-767015761-line-4)">vm&#160;&#160;&#160;</text><text class="terminal-767015761-r3" x="219.6" y="117.6" textLength="341.6" clip-path="url(#terminal-767015761-line-4)">vcsa&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-767015761-r6" x="561.2" y="117.6" textLength="24.4" clip-path="url(#terminal-767015761-line-4)">●&#160;</text><text class="terminal-767015761-r7" x="585.6" y="117.6" textLength="634.4" clip-path="url(#terminal-767015761-line-4)">/mgmt-domain-dc01/vm/Discovered&#160;virtual&#160;machine/vcsa</text><text class="terminal-767015761-r3" x="1220" y="117.6" textLength="12.2" clip-path="url(#terminal-767015761-line-4)">
+</text><text class="terminal-767015761-r4" x="24.4" y="142" textLength="134.2" clip-path="url(#terminal-767015761-line-5)">cloud&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-767015761-r5" x="158.6" y="142" textLength="61" clip-path="url(#terminal-767015761-line-5)">vc&#160;&#160;&#160;</text><text class="terminal-767015761-r3" x="219.6" y="142" textLength="341.6" clip-path="url(#terminal-767015761-line-5)">vcsa.cloud.zpod.io&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-767015761-r7" x="561.2" y="142" textLength="12.2" clip-path="url(#terminal-767015761-line-5)">/</text><text class="terminal-767015761-r3" x="1220" y="142" textLength="12.2" clip-path="url(#terminal-767015761-line-5)">
+</text><text class="terminal-767015761-r4" x="24.4" y="166.4" textLength="134.2" clip-path="url(#terminal-767015761-line-6)">timetest&#160;&#160;&#160;</text><text class="terminal-767015761-r5" x="158.6" y="166.4" textLength="61" clip-path="url(#terminal-767015761-line-6)">vc&#160;&#160;&#160;</text><text class="terminal-767015761-r3" x="219.6" y="166.4" textLength="341.6" clip-path="url(#terminal-767015761-line-6)">vcsa.timetest.zpod.io&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-767015761-r7" x="561.2" y="166.4" textLength="12.2" clip-path="url(#terminal-767015761-line-6)">/</text><text class="terminal-767015761-r3" x="1220" y="166.4" textLength="12.2" clip-path="url(#terminal-767015761-line-6)">
+</text><text class="terminal-767015761-r4" x="24.4" y="190.8" textLength="134.2" clip-path="url(#terminal-767015761-line-7)">vcf910400&#160;&#160;</text><text class="terminal-767015761-r5" x="158.6" y="190.8" textLength="61" clip-path="url(#terminal-767015761-line-7)">vc&#160;&#160;&#160;</text><text class="terminal-767015761-r3" x="219.6" y="190.8" textLength="341.6" clip-path="url(#terminal-767015761-line-7)">vcsa.vcf910400.zpod.io&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-767015761-r7" x="561.2" y="190.8" textLength="12.2" clip-path="url(#terminal-767015761-line-7)">/</text><text class="terminal-767015761-r3" x="1220" y="190.8" textLength="12.2" clip-path="url(#terminal-767015761-line-7)">
+</text><text class="terminal-767015761-r3" x="1220" y="215.2" textLength="12.2" clip-path="url(#terminal-767015761-line-8)">
+</text><text class="terminal-767015761-r7" x="24.4" y="239.6" textLength="256.2" clip-path="url(#terminal-767015761-line-9)">6&#160;matches&#160;in&#160;2&#160;groups</text><text class="terminal-767015761-r3" x="1220" y="239.6" textLength="12.2" clip-path="url(#terminal-767015761-line-9)">
+</text><text class="terminal-767015761-r3" x="1220" y="264" textLength="12.2" clip-path="url(#terminal-767015761-line-10)">
 </text>
     </g>
     </g>

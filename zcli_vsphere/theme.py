@@ -14,6 +14,10 @@ from rich.theme import Theme
 # ── Palette ──────────────────────────────────────────────────────────────────
 
 BAR = "#10141B"
+# What the TUI paints its body on, and therefore what a picture of either surface should
+# have behind it. Named here because `--svg` needs it and a hex in the exporter is how the
+# two surfaces drift apart.
+PANEL = "#171C24"
 LINE = "#2B333F"
 INK = "#CED6E0"
 MUTED = "#737E8C"
@@ -406,3 +410,24 @@ def power_glyph(state: str) -> tuple[str, str]:
     if state == "suspended":
         return PARTIAL, "warn"
     return OFF, "muted"
+
+
+def svg_theme():
+    """This palette as a Rich terminal theme, for `--svg`.
+
+    An exported picture used to come out on Rich's own grey — a different background,
+    different reds and a different green from everything the tool draws — so a CLI capture
+    beside a TUI capture read as two different programs. The terminal in the picture is
+    the terminal this tool paints.
+    """
+    from rich.terminal_theme import TerminalTheme
+
+    def rgb(value: str) -> tuple[int, int, int]:
+        value = value.lstrip("#")
+        return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))  # type: ignore[return-value]
+
+    # The eight ANSI slots, in their conventional order, filled from the palette this app
+    # already uses — so a red in a picture is the red on the screen.
+    normal = [rgb(c) for c in (BAR, RED, GREEN, AMBER, BLUE, VIOLET, CYAN, INK)]
+    bright = [rgb(c) for c in (MUTED, RED, GREEN, AMBER, BLUE, VIOLET, TEAL, "#FFFFFF")]
+    return TerminalTheme(rgb(PANEL), rgb(INK), normal, bright)
