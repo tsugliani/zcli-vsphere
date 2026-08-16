@@ -6,6 +6,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The macOS half of the matrix runs here rather than on every push — see below.
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 
 jobs:
   test:
@@ -18,7 +22,16 @@ jobs:
         # see the note in the README: it is untested, not unsupported-by-design, and
         # claiming it here without running it would be the same kind of lie the
         # classifiers used to tell.
-        os: [ubuntu-latest, macos-latest]
+        #
+        # macOS is billed at ten times the minutes of Linux on a private repository, and
+        # this suite takes five minutes: the full six-way matrix costs around two hundred
+        # billed minutes *per push* — a month of the free quota in ten commits, and this
+        # repository gets a commit per task. The platform difference worth catching — path
+        # handling, terminal width, the snapshot renderer — does not change between one
+        # push and the next, so macOS runs weekly and on demand instead of on every push.
+        os: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+                && fromJSON('["ubuntu-latest", "macos-latest"]')
+                || fromJSON('["ubuntu-latest"]') }}
         python: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
