@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.13"
 # dependencies = ["textual", "rich", "pyvmomi", "pydantic", "loguru", "cryptography", "httpx", "platformdirs", "pyyaml", "typer"]
 # ///
 """Capture TUI screens and print the rendered text, for comparing with the mockups.

@@ -7,7 +7,7 @@ name = "zcli-vsphere"
 dynamic = ["version"]
 description = "A fast CLI and TUI for everyday vSphere operations"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 license = "MIT"
 authors = [{ name = "Timo Sugliani" }]
 keywords = ["vsphere", "vmware", "vcenter", "esxi", "cli", "tui", "pyvmomi", "ova", "ovf"]
@@ -16,8 +16,6 @@ classifiers = [
   "Environment :: Console",
   "Intended Audience :: System Administrators",
   "License :: OSI Approved :: MIT License",
-  "Programming Language :: Python :: 3.11",
-  "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
   "Topic :: System :: Systems Administration",
@@ -48,7 +46,11 @@ zcli-vsphere = "zcli_vsphere.cli:main"
 
 [dependency-groups]
 dev = [
-  "pytest>=8.3",
+  # 9.0.3 is the fix for GHSA-6w46-j5rx-g56g: pytest ≤ 9.0.2 puts its temporary
+  # directories at the predictable `/tmp/pytest-of-$USER`, which another local user on
+  # the same machine can get in front of. Development-only, and this suite barely uses
+  # tmpdir — but a shared build host is exactly where it would matter.
+  "pytest>=9.0.3",
   # Only for tools/subset_font.py and the test that checks its output.
   "fonttools>=4.55",
   "brotli>=1.1",
@@ -57,6 +59,21 @@ dev = [
   "respx>=0.21",
   "ruff>=0.8",
 ]
+
+[tool.uv]
+# Closing GHSA-6w46-j5rx-g56g needs pytest ≥ 9.0.3, and nothing here objects to it — but
+# `syrupy` 4.8.0 declares `pytest<9.0.0`, and `pytest-textual-snapshot` 1.1.0 (its latest
+# release, January 2025) pins `syrupy==4.8.0` exactly. Two pins, and only one of them is
+# real: the whole suite including all 73 screen snapshots passes on pytest 9.1 with syrupy
+# 4.8, so syrupy's *cap* is overridden here.
+#
+# Not the other direction. Taking syrupy 5 instead was tried first and is what actually
+# breaks: its snapshot machinery stops recognising the plugin's `.svg` files, deletes them
+# as an unknown collection and writes `.raw` in their place — which would take the
+# screenshots the website and the build book are made of with it.
+#
+# Revisit when pytest-textual-snapshot releases again.
+override-dependencies = ["pytest>=9.0.3"]
 
 [tool.hatch.version]
 path = "zcli_vsphere/__init__.py"
@@ -79,7 +96,7 @@ markers = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RET"]
