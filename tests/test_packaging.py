@@ -137,3 +137,57 @@ def test_every_glyph_the_app_draws_is_in_the_embedded_font():
         f"type icons missing from the embedded font: {missing} — "
         "run tools/subset_font.py, then rebuild the pages"
     )
+
+
+def test_the_python_versions_are_claimed_in_one_voice():
+    """Three places say which Pythons this runs on, and they were free to disagree.
+
+    `requires-python` is what a resolver enforces, the classifiers are what PyPI shows,
+    and the CI matrix is the only one of the three that is *tested*. A classifier for a
+    version nothing runs is the same kind of claim the Windows classifier used to make.
+    """
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
+
+    claimed = {line.rsplit(" :: ", 1)[1] for line in project["classifiers"]
+               if line.startswith("Programming Language :: Python :: 3.")}
+    workflow = (root / ".github/workflows/ci.yml").read_text()
+    matrix = re.search(r'^\s*python:\s*\[(.*?)\]', workflow, re.M)
+    assert matrix, "the CI matrix no longer lists its Python versions where this can read them"
+    tested = {value.strip().strip('"\'') for value in matrix.group(1).split(",")}
+
+    assert claimed == tested, (
+        f"the classifiers claim {sorted(claimed)} and CI runs {sorted(tested)}")
+
+    floor = project["requires-python"].lstrip(">=~ ")
+    assert floor in tested, f"requires-python is {floor}, which nothing in CI runs"
+    assert floor == min(tested, key=lambda v: [int(part) for part in v.split(".")]), \
+        f"CI runs {sorted(tested)}, so requires-python should be the lowest of them"
+
+
+def test_the_readme_badge_states_the_real_test_count():
+    """A badge is a claim with a number in it, and this one was two hundred tests stale.
+
+    The pages that state counts are generated from `tools/testcount.py`; the badge was
+    typed once and then left, which is exactly the failure mode counting them was meant
+    to end.
+    """
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    from testcount import counts
+
+    badge = re.search(r"tests-(\d+)%20unit%20%C2%B7%20(\d+)%20screens",
+                      (root / "README.md").read_text())
+    assert badge, "the README no longer carries a test badge in the shape this reads"
+
+    snapshots = len(list((root / "tests/__snapshots__/test_tui_snapshot").glob("*.svg")))
+    assert int(badge.group(1)) == counts()["unit"], (
+        f"the badge says {badge.group(1)} unit tests, there are {counts()['unit']}")
+    assert int(badge.group(2)) == snapshots, (
+        f"the badge says {badge.group(2)} screens, there are {snapshots}")

@@ -132,7 +132,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere</b>
-      <span>790 unit tests · 32 live</span></div>
+      <span>792 unit tests · 32 live</span></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
 <a class="topic active" data-page="index" href="#index"><span>Overview</span><em>What this is, and what it is for</em></a>
 <a class="topic" data-page="find" href="#find"><span>Finding</span><em>By name, address, MAC or guest hostname — across every vCenter</em></a>
@@ -28768,7 +28768,7 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s s
         an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.</div><div class="cmds"><table><tbody>
-        <tr><td>unit</td><td>790 tests, including 73 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
+        <tr><td>unit</td><td>792 tests, including 73 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
         <tr><td>live read-only</td><td>Inventory, batching bounds, descriptor parsing against real hardware.</td></tr>
         <tr><td>live mutating</td><td>Behind a second flag. Creates and destroys only its own prefixed objects.</td></tr>
         <tr><td>the pictures</td><td>Every TUI screenshot on this site is a test's own snapshot, so a screen cannot be shown unless something renders it. Every CLI capture is one live run exported twice — <code>--svg</code> for the picture, <code>--html</code> for the same output as selectable text — and a test fails if the two halves disagree about what was run.</td></tr>

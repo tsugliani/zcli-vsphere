@@ -8,10 +8,10 @@
 
 <p align="center">
   <a href="https://github.com/tsugliani/zcli-vsphere/actions"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/tsugliani/zcli-vsphere/ci.yml?branch=main&label=ci&style=flat-square"></a>
-  <img alt="python" src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue?style=flat-square">
+  <img alt="python" src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-517%20unit%20%C2%B7%2047%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-792%20unit%20%C2%B7%2073%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -90,7 +90,7 @@ uvx --from . zcli-vsphere
 
 Requires Python ≥ 3.11 — and `uv` will fetch a suitable interpreter itself if you do not have one.
 
-**Python 3.11, 3.12 and 3.13** are each run in CI on Linux and macOS, on every push. The whole suite needs no
+**Python 3.11, 3.12, 3.13 and 3.14** are each run in CI on Linux on every push, and on macOS weekly (a macOS runner is billed at ten times a Linux one, and what it catches does not change push to push). The whole suite needs no
 vCenter and no network, so there is nothing gated behind a lab.
 
 **Platforms.** Developed and tested on **Linux and macOS**. **Windows is untested** — not unsupported by design,
