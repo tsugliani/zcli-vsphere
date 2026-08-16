@@ -35,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from shots import CLI_SHOTS, SNAPS  # noqa: E402
+from shots import CLI_SHOTS, SNAPS, cli_text  # noqa: E402
 from shots import cli as cli_shot  # noqa: E402
 from shots import tui as tui_shot  # noqa: E402
 from site_data import PAGES, Case, Page  # noqa: E402
@@ -64,6 +64,11 @@ def case_html(page: Page, case: Case) -> str:
     """One use case: the question, and both answers behind two tabs."""
     prefix = f"{page.slug}-{case.slug}"
     tui, cli = tui_shot(case.tui, f"{prefix}-t"), cli_shot(case.cli, f"{prefix}-c")
+    # The CLI answer twice over, from one capture: as text and as the picture of it. The
+    # text leads — it can be selected, copied, searched with the browser's own find and
+    # re-wrapped on a phone, none of which a picture does — and the picture is a click
+    # away for when exact layout is the point.
+    text = cli_text(case.cli) if case.cli else ""
     tabs, panels = [], []
 
     if tui:
@@ -78,13 +83,17 @@ def case_html(page: Page, case: Case) -> str:
             f'<button class="tab" data-surface="cli" aria-selected="{selected}">CLI</button>')
         # No command line above the picture: the capture carries `$ …` on its first line
         # now, and printing it twice reads as two different things.
-        panels.append(f'<div class="shot" data-surface="cli">{cli}</div>')
+        views = (f'<div class="cliview text on">{text}</div>'
+                 f'<div class="cliview pic">{cli}</div>') if text else cli
+        panels.append(f'<div class="shot" data-surface="cli">{views}</div>')
 
     controls = ""
     if tabs:
+        swap = ('<button class="asimg" data-view="pic" aria-pressed="false" '
+                'title="The same capture as a picture">picture</button>') if text else ""
         controls = (
             '<div class="surfaces" role="tablist">' + "".join(tabs)
-            + '<span class="grow"></span>'
+            + '<span class="grow"></span>' + swap
             + '<button class="wide" title="Wider view">⤢</button>'
             + "</div>")
 
@@ -92,7 +101,9 @@ def case_html(page: Page, case: Case) -> str:
     if case.command and not cli:
         command = f'<div class="cmdline standalone">$ {html_mod.escape(case.command)}</div>'
 
-    return f"""<article class="case" id="{case.slug}">
+    # The surface is on the article so the stylesheet can hide the text/picture swap while
+    # the TUI tab is showing, where it would mean nothing.
+    return f"""<article class="case" id="{case.slug}" data-surface="{'tui' if tui else 'cli'}">
       <h3>{html_mod.escape(case.title)}</h3>
       <div class="prose">{case.prose}</div>
       {command}
@@ -237,6 +248,14 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .shots{border:1px solid var(--line);border-radius:0 10px 10px 10px;background:#0F141B;
   padding:14px;overflow-x:auto;}
 .shot{display:none;} .shot.on{display:block;}
+.cliview{display:none;} .cliview.on{display:block;}
+/* Inside the shot box the text needs no frame of its own: the box already is one. */
+.shot pre.term{border:none;background:none;border-radius:0;padding:0;margin:0;}
+.asimg{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);
+  cursor:pointer;padding:5px 10px;font:inherit;font-size:.8rem;}
+.asimg:hover{color:var(--accent);border-color:var(--accent);}
+.asimg[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);}
+.case:not([data-surface="cli"]) .asimg{display:none;}
 .shot svg{width:100%;height:auto;display:block;}
 .cmdline{font-family:'zmono',monospace;font-size:.86rem;color:var(--green);
   padding:0 0 10px;white-space:pre-wrap;word-break:break-word;}
@@ -383,6 +402,18 @@ JS = """
   // opens; the choice is remembered, because a reader comparing four use cases wants the
   // same surface on each rather than clicking twice per case.
   var KEY = 'zcli-surface';
+  var VIEW = 'zcli-cliview';
+  function views(root, pic) {
+    root.querySelectorAll('.case').forEach(function (item) {
+      var button = item.querySelector('.asimg');
+      if (!button) return;
+      button.setAttribute('aria-pressed', String(pic));
+      button.textContent = pic ? 'text' : 'picture';
+      item.querySelectorAll('.cliview').forEach(function (view) {
+        view.classList.toggle('on', view.classList.contains(pic ? 'pic' : 'text'));
+      });
+    });
+  }
   function apply(root, surface) {
     root.querySelectorAll('.case').forEach(function (item) {
       var tabs = item.querySelectorAll('.tab');
@@ -395,6 +426,7 @@ JS = """
       item.querySelectorAll('.shot').forEach(function (shot) {
         shot.classList.toggle('on', shot.dataset.surface === want);
       });
+      item.dataset.surface = want;
     });
   }
   function wire(root) {
@@ -404,6 +436,16 @@ JS = """
         var surface = tab.dataset.surface;
         try { localStorage.setItem(KEY, surface); } catch (e) {}
         apply(document, surface);
+        return;
+      }
+      // The CLI answer as text or as a picture of the same capture. Remembered like the
+      // surface, and applied to every case at once: a reader who wants selectable text
+      // wants it on the next use case too.
+      var swap = event.target.closest('.asimg');
+      if (swap) {
+        var pic = swap.getAttribute('aria-pressed') !== 'true';
+        try { localStorage.setItem(VIEW, pic ? 'pic' : 'text'); } catch (e) {}
+        views(document, pic);
         return;
       }
       var wide = event.target.closest('.wide');
@@ -424,6 +466,11 @@ JS = """
   var saved = asked || 'tui';
   if (!asked) { try { saved = localStorage.getItem(KEY) || 'tui'; } catch (e) {} }
   apply(document, saved);
+  // `?view=pic` for the same reason: a link that says "show me the picture" is a link
+  // somebody will want to send.
+  var view = new URLSearchParams(location.search).get('view');
+  if (!view) { try { view = localStorage.getItem(VIEW) || 'text'; } catch (e) {} }
+  views(document, view === 'pic');
   wire(document);
   window.__zcliApply = apply;
   window.__zcliSurface = saved;

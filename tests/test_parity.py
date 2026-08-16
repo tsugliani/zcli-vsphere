@@ -871,3 +871,71 @@ def test_a_page_shows_the_command_it_says_it_shows():
                     f"picture says `{' '.join(captured[:3])}`")
     assert not wrong, "the command a page states is not the one in its picture:\n  " + \
         "\n  ".join(wrong)
+
+
+def test_no_documented_command_contradicts_itself():
+    """The same check as the captures get, on the examples that were typed by hand.
+
+    A picture is taken by running the command; a `<pre>` block on a page is somebody
+    writing down what they remember running. Both are read the same way by whoever copies
+    the line, so both have to survive the same reading — and it was the hand-written half
+    that still carried `zcli-vsphere -e cloud find esxi11 --all-envs`, one environment
+    named and then all of them asked for, months after the captured half was fixed.
+    """
+    import re
+
+    contradictions = []
+    for source, line in _documented_commands():
+        if "--all-envs" in line and re.search(r"(^|\s)(-e|--env)(\s|=)", line):
+            contradictions.append(f"{source}: {line}")
+        if len(re.findall(r"(^|\s)-e\s", line)) > 1:
+            contradictions.append(f"{source}: names -e twice — {line}")
+
+    assert not contradictions, "documented commands that contradict themselves:\n  " + \
+        "\n  ".join(contradictions)
+
+
+def _capture_lines(svg: str) -> int:
+    """How many rows of text a Rich export drew — one clip path per line."""
+    import re
+
+    return len(re.findall(r'<clipPath id="[^"]*-line-\d+"', svg))
+
+
+def test_the_text_capture_and_the_picture_come_from_one_run():
+    """Each CLI capture exists twice: as a picture, and as text a reader can select.
+
+    They are written by the same invocation, and this is what says so. Two runs a minute
+    apart against a live vCenter agree about the command and disagree about a uptime, a
+    task age or a percentage — so a page showing both would be showing a contradiction
+    that nobody could explain, in the two places it is least expected to matter.
+    """
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    shots = root / "docs/website/assets/cli"
+    pairs = [(path, shots / f"{path.stem}.svg") for path in sorted(shots.glob("*.html"))]
+    assert pairs, "no text captures to check"
+
+    wrong = []
+    for text_path, svg_path in pairs:
+        assert svg_path.exists(), f"{text_path.name} has no picture beside it"
+        svg = svg_path.read_text()
+        picture = "".join(re.findall(r">([^<>]{1,160})</text>", svg)[:4])
+        picture = picture.replace("&#160;", " ").replace("&#x27;", "'").strip()
+
+        text = text_path.read_text()
+        assert text.startswith('<pre class="term">'), \
+            f"{text_path.name} is not a fragment the page can drop in"
+        first = re.sub(r"<[^>]+>", "", text.splitlines()[0]).replace("&#160;", " ").strip()
+
+        if not picture.startswith(first[:60]):
+            wrong.append(f"{text_path.stem}: text says `{first[:60]}`, "
+                         f"picture says `{picture[:60]}`")
+        rows = len(re.sub(r"<[^>]+>", "", text).rstrip().splitlines())
+        if abs(rows - _capture_lines(svg)) > 1:
+            wrong.append(f"{text_path.stem}: {rows} lines of text against "
+                         f"{_capture_lines(svg)} in the picture")
+
+    assert not wrong, "a capture's two halves disagree:\n  " + "\n  ".join(wrong)

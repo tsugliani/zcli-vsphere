@@ -9,6 +9,16 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`--html PATH`: the same capture as text.** `--svg` draws the run; `--html` writes it as
+  one `<pre>` block with the colours inline, ready to drop into a page that has a
+  stylesheet. Give both and the picture and the text come from a single invocation, which
+  is what lets a page show them over one tab without the two disagreeing about a percentage
+  or an age. A picture is exact at any zoom; text can be selected, copied, found with the
+  browser's own search, read aloud, and re-wrapped on a phone — and is a quarter of the
+  bytes. Refused alongside `--json`, for the same reason `--svg` is.
+
 ### Fixed
 
 - **`--svg` draws in this tool's own colours.** An export came out on Rich's grey with

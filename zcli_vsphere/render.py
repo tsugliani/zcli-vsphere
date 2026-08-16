@@ -26,8 +26,11 @@ from .objects import ObjectType
 
 _console: Console | None = None
 
-# Where to write an SVG of this run's output, if `--svg` was given.
+# Where to write this run's output as a picture (`--svg`) and as marked-up text
+# (`--html`). Either one turns the recorder on; both come from the same replay, so a page
+# showing one beside the other is showing one run twice, not two runs that agree.
 _svg_path: str | None = None
+_html_path: str | None = None
 
 # What was printed this run, as the renderables themselves rather than as laid-out text.
 # Rich's own recorder keeps the latter, which is why it cannot be re-flowed: `--svg` wants
@@ -57,18 +60,19 @@ class _Console(Console):
     """
 
     def print(self, *args, **kwargs):
-        if _svg_path is not None:
+        if _svg_path is not None or _html_path is not None:
             _printed.append((args, kwargs))
         return super().print(*args, **kwargs)
 
 
-def record_svg(path: str | None) -> None:
-    """Ask this run to keep what it prints, for `--svg`.
+def record_svg(path: str | None, html: str | None = None) -> None:
+    """Ask this run to keep what it prints, for `--svg` and `--html`.
 
     Called from the main callback before any command runs.
     """
-    global _svg_path, _console
+    global _svg_path, _html_path, _console
     _svg_path = path
+    _html_path = html
     _printed.clear()
     # Also drops any console built earlier in this process, so a second run in the same
     # process — which is what the tests are — measures its own terminal rather than the
@@ -107,6 +111,59 @@ def _svg_console(width: int) -> Console:
                    soft_wrap=False, width=width, record=True, file=io.StringIO())
 
 
+def _replay(command: str) -> Console:
+    """Draw this run again, into a console of its own, and hand it back recorded.
+
+    Shared by both exports so the picture and the text are two renderings of one replay
+    rather than two runs that happen to agree.
+
+    The command goes *inside* the output, on the line above what it printed, because that
+    is what a terminal looks like and what makes a screenshot answer "what did you type".
+    It used to be in the title bar only — along with the `--svg` flag that took the
+    picture — and anybody reusing the image had to caption it themselves.
+    """
+    out = _svg_console(_needed_width(console()))
+    out.print(Text("$ ", style="bold #61BC8D") + Text(command, style="#CED6E0"))
+    for args, kwargs in _printed:
+        out.print(*args, **kwargs)
+    return out
+
+
+def write_html(command: str) -> str | None:
+    """Write the run as marked-up text, and say where. `None` without `--html`.
+
+    The same replay as the picture, exported as a `<pre>` block instead of an `<svg>`.
+    Both exist because they are good at different things: a picture is exact — every glyph
+    where the terminal put it, at any zoom — and a block of text can be selected, copied,
+    searched by the browser's own find, read by a screen reader, and re-wrapped on a phone.
+    A website that shows a command should offer the reader the one they need, and a
+    website that hand-typed its examples instead — which this one did — eventually
+    publishes a command that was never run.
+
+    A fragment, not a document: one `<pre class="term">` with the colours inline, so it
+    drops into a page that already has a stylesheet. `class` rather than inline colour for
+    the background, so it matches the blocks written by hand beside it.
+    """
+    if not _html_path:
+        return None
+
+    out = _replay(command)
+    body = out.export_html(
+        inline_styles=True, code_format='<pre class="term">{code}</pre>')
+    # Rich wraps the whole block in a `<code>` and pads it with a trailing newline; the
+    # page's own `pre` styling handles both, and the extra element only gets in the way of
+    # selecting the text.
+    body = body.replace("<code>", "").replace("</code>", "").strip()
+    # Rich writes `text-decoration-color` beside every colour, which is a third of the
+    # bytes of a capture and says nothing: where a decoration is drawn at all it is drawn
+    # in the text's own colour, which is what dropping this leaves it as.
+    import re
+
+    body = re.sub(r"text-decoration-color: #[0-9a-fA-F]{6}; ?", "", body)
+    pathlib.Path(_html_path).write_text(body + "\n")
+    return _html_path
+
+
 def write_svg(command: str) -> str | None:
     """Write the run as a picture, and say where. `None` when `--svg` was not given.
 
@@ -122,14 +179,7 @@ def write_svg(command: str) -> str | None:
     if not _svg_path:
         return None
 
-    out = _svg_console(_needed_width(console()))
-    # The command goes *inside* the picture, on the line above its own output, because
-    # that is what a terminal looks like and what makes a screenshot answer "what did you
-    # type". It used to be in the title bar only — along with the `--svg` flag that took
-    # the picture — and anybody reusing the image had to caption it themselves.
-    out.print(Text("$ ", style="bold #61BC8D") + Text(command, style="#CED6E0"))
-    for args, kwargs in _printed:
-        out.print(*args, **kwargs)
+    out = _replay(command)
     # No title: the window bar is chrome — three dots and nothing else — because the
     # command is inside the terminal where it belongs, and a title repeating it is the
     # same line twice in one picture.

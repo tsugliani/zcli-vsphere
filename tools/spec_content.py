@@ -234,7 +234,7 @@ SECTIONS: list[tuple] = [
   <span class="y">vcf910400</span>         33 objects   2h ago
   <span class="y">prod-dc2</span>          <span class="r">never indexed</span>
 
-$ zcli-vsphere -e cloud find esxi11 --all-envs
+$ zcli-vsphere find esxi11 --all-envs
   h     esxi11.cloud.zpod.io    /Datacenter/host/Cluster/esxi11.cloud.zpod.io
   <span class="m">elsewhere</span>
   <span class="y">timetest</span>     h     esxi11.timetest.zpod.io   /Datacenter/host/Cluster/…   2h ago

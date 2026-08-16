@@ -412,6 +412,13 @@ is usually the fastest way to put a terminal into a ticket. It is drawn at the w
 width of your window, so a wide terminal does not export a mostly-empty picture. It is refused alongside `--json`: machine output goes
 straight to stdout and never reaches the recorder, so the picture would be blank.
 
+`--html PATH` writes the same capture as an HTML `<pre>` block instead of a drawing — one fragment, colours inline,
+ready to drop into a page that already has a stylesheet. Both flags can be given at once, and then the picture and the
+text are two renderings of one run rather than two runs that agree. Which you want depends on what the reader has to do
+with it: a picture is exact at any zoom, and text can be selected, copied, searched by the browser's own find, read
+aloud by a screen reader, and re-wrapped on a phone. It is a quarter of the bytes, too. The website shows both, over
+one tab.
+
 Passwords, session tokens and NFC lease tickets are redacted in **every** log sink — at the sink, not the call site,
 because call sites forget — so `-vv` output and the log file are both safe to paste into an issue.
 

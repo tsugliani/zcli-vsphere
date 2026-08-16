@@ -85,6 +85,19 @@ setTimeout(function () {
     nav.worked = !document.querySelector('section[data-page="' + target.dataset.page +
                                          '"]').hidden;
   }
+  // The CLI answer comes in two forms from one capture — selectable text and a picture
+  // of it — and the swap between them is a click, so it is driven rather than looked at.
+  var swap = { buttons: 0, showing: null, afterClick: null };
+  var button = document.querySelector('.case .asimg');
+  if (button) {
+    var box = button.closest('.case');
+    swap.buttons = document.querySelectorAll('.case .asimg').length;
+    swap.showing = box.querySelectorAll('.cliview.on').length;
+    button.click();
+    swap.afterClick = Array.prototype.map.call(
+      box.querySelectorAll('.cliview.on'),
+      function (view) { return view.classList.contains('pic') ? 'pic' : 'text'; }).join();
+  }
   var search = { box: !!document.getElementById('q'), hits: null };
   var box = document.getElementById('q');
   if (box) {
@@ -95,6 +108,7 @@ setTimeout(function () {
   var root = document.scrollingElement || document.documentElement;
   var out = {
     nav: nav,
+    swap: swap,
     search: search,
     errors: window.__errors || [],
     sideways: root.scrollWidth > root.clientWidth + 2,
@@ -201,6 +215,14 @@ def check() -> list[str]:
                 problems.append(f"{where}: the rail has {nav.get('links')} links")
             if nav.get("worked") is False:
                 problems.append(f"{where}: clicking a rail link changed nothing")
+            swap = state.get("swap") or {}
+            if swap.get("buttons"):
+                if swap.get("showing") != 1:
+                    problems.append(
+                        f"{where}: a CLI case shows {swap['showing']} of its two forms")
+                if swap.get("afterClick") != "pic":
+                    problems.append(
+                        f"{where}: clicking `picture` showed {swap.get('afterClick')!r}")
             hits = (state.get("search") or {})
             if not hits.get("box"):
                 problems.append(f"{where}: there is no search box")

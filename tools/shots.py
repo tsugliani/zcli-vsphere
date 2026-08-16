@@ -45,4 +45,14 @@ def cli(name: str, prefix: str) -> str:
     return clean(path.read_text(), prefix) if path.exists() else ""
 
 
-__all__ = ["CLI_SHOTS", "SNAPS", "clean", "cli", "tui"]
+def cli_text(name: str) -> str:
+    """The same capture as text: one `<pre class="term">` block, colours inline.
+
+    Written by the same run that took the picture, so the two cannot drift. Empty when a
+    capture predates this — the page then shows the picture alone rather than nothing.
+    """
+    path = CLI_SHOTS / f"{name}.html"
+    return path.read_text().strip() if path.exists() else ""
+
+
+__all__ = ["CLI_SHOTS", "SNAPS", "clean", "cli", "cli_text", "tui"]

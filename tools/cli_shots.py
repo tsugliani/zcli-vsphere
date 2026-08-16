@@ -97,7 +97,8 @@ SHOTS: list[tuple] = [
 
 
 def capture(env: str, name: str, argv: list[str], width: int, expect: int = 0) -> bool:
-    """Take one shot. A run that does not end as expected leaves the old shot in place.
+    """Take one shot, as a picture and as text. A run that does not end as expected
+    leaves both old shots in place.
 
     `--svg` writes on every exit path — deliberately, because the reason to want a picture
     of a terminal is usually that something went wrong in it. That makes it exactly the
@@ -110,9 +111,13 @@ def capture(env: str, name: str, argv: list[str], width: int, expect: int = 0) -
     import tempfile
 
     OUT.mkdir(parents=True, exist_ok=True)
-    final = OUT / f"{name}.svg"
     staging = Path(tempfile.mkdtemp(prefix="zcli-shot-"))
-    target = staging / f"{name}.svg"
+    # Two files, one run: the picture and the same output as text. They have to come from
+    # the same invocation or the website ends up showing a command's output beside the
+    # output of running it again a minute later, which is where "the numbers disagree"
+    # bug reports come from.
+    finals = {suffix: OUT / f"{name}.{suffix}" for suffix in ("svg", "html")}
+    targets = {suffix: staging / f"{name}.{suffix}" for suffix in ("svg", "html")}
     # `-e cloud --all-envs find vcsa` is a contradiction on the face of it: it names one
     # environment and then asks for all of them. The picture carries the command now, so
     # a shot that says which environments it wants does not get the default prefixed to
@@ -120,20 +125,23 @@ def capture(env: str, name: str, argv: list[str], width: int, expect: int = 0) -
     names_its_own = "--all-envs" in argv or "-e" in argv or "--env" in argv
     prefix = [] if names_its_own else ["-e", env]
     result = subprocess.run(
-        ["uv", "run", "zcli-vsphere", *prefix, *argv, "--svg", str(target)],
+        ["uv", "run", "zcli-vsphere", *prefix, *argv,
+         "--svg", str(targets["svg"]), "--html", str(targets["html"])],
         cwd=ROOT, capture_output=True, text=True,
         # The CLI draws to the terminal width it is told about; a capture has no terminal.
         env={**dict(**__import__("os").environ), "COLUMNS": str(width)},
     )
-    if result.returncode != expect or not target.exists():
+    if result.returncode != expect or not all(path.exists() for path in targets.values()):
         shutil.rmtree(staging, ignore_errors=True)
-        kept = " (kept the previous one)" if final.exists() else ""
+        kept = " (kept the previous one)" if finals["svg"].exists() else ""
         print(f"  ! {name}: exit {result.returncode}{kept} "
               f"{result.stderr.strip()[:110]}")
         return False
-    shutil.move(str(target), final)
+    for suffix, path in targets.items():
+        shutil.move(str(path), finals[suffix])
     shutil.rmtree(staging, ignore_errors=True)
-    print(f"  ✓ {name}  ({final.stat().st_size // 1024} KB)")
+    sizes = " + ".join(f"{finals[s].stat().st_size // 1024} KB" for s in ("svg", "html"))
+    print(f"  ✓ {name}  ({sizes})")
     return True
 
 

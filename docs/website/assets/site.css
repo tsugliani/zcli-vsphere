@@ -54,6 +54,14 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .shots{border:1px solid var(--line);border-radius:0 10px 10px 10px;background:#0F141B;
   padding:14px;overflow-x:auto;}
 .shot{display:none;} .shot.on{display:block;}
+.cliview{display:none;} .cliview.on{display:block;}
+/* Inside the shot box the text needs no frame of its own: the box already is one. */
+.shot pre.term{border:none;background:none;border-radius:0;padding:0;margin:0;}
+.asimg{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);
+  cursor:pointer;padding:5px 10px;font:inherit;font-size:.8rem;}
+.asimg:hover{color:var(--accent);border-color:var(--accent);}
+.asimg[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);}
+.case:not([data-surface="cli"]) .asimg{display:none;}
 .shot svg{width:100%;height:auto;display:block;}
 .cmdline{font-family:'zmono',monospace;font-size:.86rem;color:var(--green);
   padding:0 0 10px;white-space:pre-wrap;word-break:break-word;}

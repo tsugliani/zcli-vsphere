@@ -2246,6 +2246,9 @@ def test_a_picture_of_a_run_says_what_was_run(monkeypatch, tmp_path):
 
     assert command_line(["-e", "cloud", "find", "vcsa", "--svg", "/tmp/out.svg"]) == (
         "zcli-vsphere -e cloud find vcsa")
+    # `--html` takes the same picture as text and is just as much about the capture.
+    assert command_line(["find", "vcsa", "--html", "/tmp/out.html", "--svg",
+                         "/tmp/out.svg"]) == "zcli-vsphere find vcsa"
     assert command_line(["vm", "list", "--svg=/tmp/out.svg", "--json"]) == (
         "zcli-vsphere vm list --json")
     # A value that needs quoting keeps them, because the line is meant to be re-typed.
@@ -2342,3 +2345,49 @@ def test_doctor_does_not_print_whose_laptop_it_is(monkeypatch):
     assert "PATHS" in result.output
     for wanted in ("config", "key", "log"):
         assert wanted in result.output
+
+
+def test_html_holds_the_same_run_as_the_picture(monkeypatch, tmp_path):
+    """`--html` is the same capture as `--svg`, written as text instead of as a drawing.
+
+    Both from one invocation, deliberately: the website shows a command's output as a
+    picture and as selectable text over the same tab, and two runs a minute apart against
+    a live vCenter agree about the command and disagree about an age or a percentage.
+    """
+    picture, text = tmp_path / "run.svg", tmp_path / "run.html"
+
+    _result, done = run(monkeypatch,
+                        ["--svg", str(picture), "--html", str(text),
+                         "vm", "rm", "zbox-01", "-y"])
+
+    assert done == [1], "the command itself did not run"
+    body = text.read_text()
+    assert body.startswith('<pre class="term">'), body[:80]
+    assert "zbox-01" in body, "the text capture is a picture of nothing"
+    # A fragment for a page that already has a stylesheet — not a document with its own.
+    assert "<html" not in body and "<style" not in body, "it wrote a whole document"
+    assert "$ " in body and "vm rm zbox-01" in body, "the command is not in the capture"
+    assert picture.exists(), "the two exports are not independent"
+
+
+def test_html_is_written_when_the_command_fails(monkeypatch, tmp_path):
+    """Same reason as the picture: the run worth capturing is often the one that failed."""
+    out = tmp_path / "refused.html"
+
+    result, done = run(monkeypatch, ["--html", str(out), "vm", "rm", "zbox-01"],
+                       answers=[False])
+
+    assert result.exit_code != 0 and done == []
+    assert "cancel" in out.read_text().lower(), "the refusal is missing from the capture"
+
+
+def test_html_and_json_are_refused_rather_than_writing_a_blank(monkeypatch, tmp_path):
+    """`--json` bypasses the console the recorder lives in, so there would be nothing to
+    write. Saying no beats writing an empty `<pre>` and calling it a capture."""
+    out = tmp_path / "both.html"
+
+    result, _done = run(monkeypatch, ["--html", str(out), "--json", "vm", "rm", "zbox-01"])
+
+    assert result.exit_code == 2, result.output
+    assert not out.exists(), "it wrote a blank capture anyway"
+    assert "--html" in result.output and "--json" in result.output

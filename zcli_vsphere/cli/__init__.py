@@ -121,15 +121,16 @@ def _version() -> str:
 
 
 def _write_svg() -> None:
-    """Write the `--svg` export, if one was asked for, and say where it went.
+    """Write the `--svg` and `--html` exports, if asked for, and say where they went.
 
     On every exit path including the failures: the reason to want a picture of a terminal
     is usually that something went wrong in it, and an exporter that only fires on success
     would miss every run worth exporting.
     """
-    written = render.write_svg(command=command_line())
-    if written:
-        render.err_console().print(f"  wrote {written}", style="muted")
+    line = command_line()
+    for written in (render.write_svg(command=line), render.write_html(command=line)):
+        if written:
+            render.err_console().print(f"  wrote {written}", style="muted")
 
 
 def command_line(argv: list[str] | None = None) -> str:
@@ -138,7 +139,7 @@ def command_line(argv: list[str] | None = None) -> str:
     The export used to be titled with the raw argument list, which meant every screenshot
     carried `--svg /Users/somebody/some/path/out.svg` across its title bar: the one part
     of the line that is about *taking the picture* rather than about the command. It is
-    dropped here, along with its value.
+    dropped here, along with its value, and so is `--html` for the same reason.
     """
     tokens = list(argv if argv is not None else sys.argv[1:])
     out: list[str] = []
@@ -148,7 +149,7 @@ def command_line(argv: list[str] | None = None) -> str:
             skip = False
             continue
         name = token.split("=", 1)[0]
-        if name == "--svg":
+        if name in ("--svg", "--html"):
             skip = "=" not in token
             continue
         out.append(shlex.quote(token) if " " in token else token)
@@ -179,6 +180,10 @@ def main_callback(
     svg: Path = typer.Option(
         None, "--svg",
         help="Also write this run's output to PATH as an SVG, as the TUI is screenshotted."),
+    as_html: Path = typer.Option(
+        None, "--html",
+        help="Also write this run's output to PATH as an HTML <pre> block: the same "
+             "capture as --svg, but as text a page can select, copy and search."),
     all_envs: bool = typer.Option(
         False, "--all-envs",
         help="List views: every registered environment, live. Accepted after the command "
@@ -193,13 +198,14 @@ def main_callback(
     log.setup(verbose=verbose, quiet=quiet, log_file=log_file)
     # Before the console is built: Rich decides at construction whether to keep a copy of
     # what it prints, and a console already handed out cannot start recording.
-    if svg and as_json:
+    if (svg or as_html) and as_json:
         # `--json` writes straight to stdout rather than through the console, on purpose:
         # a pipe should get the bytes unwrapped. Nothing reaches the recorder, so the SVG
         # would be a blank picture. Say so rather than write one.
-        raise UsageError("--svg captures rendered output, which --json bypasses",
-                         hint="drop one of --svg / --json")
-    render.record_svg(str(svg) if svg else None)
+        taken = "--svg" if svg else "--html"
+        raise UsageError(f"{taken} captures rendered output, which --json bypasses",
+                         hint=f"drop one of {taken} / --json")
+    render.record_svg(str(svg) if svg else None, str(as_html) if as_html else None)
     render.console(no_color=no_color)
 
     # The first line of any report: what was run, and with what. Nothing else in the file
@@ -297,7 +303,7 @@ GLOBAL_FLAGS = {
     "-e": True, "--env": True, "--json": False, "-v": False, "--verbose": False,
     "-q": False, "--quiet": False, "-y": False, "--yes": False,
     "--non-interactive": False, "-l": False, "--long": False, "-i": False,
-    "--moref": False, "--insecure": False, "--log-file": True, "--svg": True,
+    "--moref": False, "--insecure": False, "--log-file": True, "--svg": True, "--html": True,
     "--all-envs": False, "--no-color": False, "--version": False,
 }
 
