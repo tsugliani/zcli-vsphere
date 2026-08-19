@@ -2264,7 +2264,7 @@ def test_a_list_view_measures_every_column_against_its_rows():
 
     from zcli_vsphere.tui.app import ListScreen
 
-    source = inspect.getsource(ListScreen.on_mount)
+    source = inspect.getsource(ListScreen._populate)
     assert "width=objects.column_width(column, rows)" in source
     assert "column.width" not in source, "no column may size itself in the view"
 
@@ -4352,6 +4352,32 @@ def test_ssh_goes_somewhere_defensible_or_says_why_not():
         assert command == "" and why in reason
 
 
+def test_ssh_address_suggests_a_user_rather_than_assuming_one():
+    """The TUI's `h` action asks before connecting — it needs the address and a default to
+    prefill separately, not a finished command, so it can let the operator confirm or
+    change the account rather than sending root, or their own login, unannounced."""
+    from zcli_vsphere import ops
+
+    host = {"tag": "h", "name": "esxi11.cloud.zpod.io"}
+    assert ops.ssh_address(host) == ("esxi11.cloud.zpod.io", "root", "")
+
+    running = {"tag": "vm", "runtime.powerState": "poweredOn", "guest.ipAddress": "10.0.0.5"}
+    assert ops.ssh_address(running) == ("10.0.0.5", "", "")
+
+
+def test_ssh_action_prompts_before_connecting():
+    """A one-key action ran ssh straight off the object's address, which for a VM meant
+    whoever's local account launched this app — never announced, and usually wrong. It
+    must ask first, the same way every other prompting action in this pane does."""
+    import inspect
+
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    source = inspect.getsource(DetailScreen.action_shell)
+    assert "PromptScreen" in source
+    assert "subprocess" not in source
+
+
 def test_the_tui_suspends_rather_than_spawning():
     """ssh inheriting a screen in raw mode is a session you cannot type into. Textual's
     suspend restores the terminal first and takes it back afterwards."""
@@ -4359,12 +4385,33 @@ def test_the_tui_suspends_rather_than_spawning():
 
     from zcli_vsphere.tui.detail import DetailScreen
 
-    source = inspect.getsource(DetailScreen.action_shell)
+    source = inspect.getsource(DetailScreen._run_ssh)
     assert "self.app.suspend()" in source
     assert "subprocess.call" in source
 
     keys = {b.key: b.action for b in DetailScreen.BINDINGS}
     assert keys.get("h") == "shell"
+
+
+def test_the_search_palette_refuses_to_open_without_a_session():
+    """Ctrl+K on a bare first run — nothing configured yet, `self.app.session` still
+    `None` — pushed the palette anyway, which then crashed the worker's first search in
+    `inventory.search`: there was no session to hand it. `action_goto` already refuses
+    every other view under the same condition; `action_palette` must refuse the same way."""
+    import asyncio
+
+    from zcli_vsphere.tui.app import PaletteScreen, ZcliApp
+
+    async def check() -> str:
+        app = ZcliApp(None)
+        async with app.run_test(size=(90, 24)) as pilot:
+            await pilot.pause()
+            app.action_palette()
+            await pilot.pause()
+            return type(app.screen).__name__
+
+    screen_name = asyncio.run(check())
+    assert screen_name != PaletteScreen.__name__, "no session, no palette"
 
 
 def test_the_evacuation_pre_flight_names_what_would_strand_a_vm():

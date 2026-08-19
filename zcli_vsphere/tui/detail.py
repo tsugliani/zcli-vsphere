@@ -435,10 +435,11 @@ class ChildPicker(ModalScreen[dict | None]):
     ]
 
     def __init__(self, title: str, groups: list[tuple[str, list[dict]]],
-                 subtitle: str = "related objects"):
+                 subtitle: str = "related objects", show_path: bool = True):
         super().__init__()
         self.title_text = title
         self.subtitle = subtitle
+        self.show_path = show_path
         self.all_groups = groups
         self.groups = groups
         self.rows = [row for _tag, rows in groups for row in rows]
@@ -559,10 +560,15 @@ class ChildPicker(ModalScreen[dict | None]):
         """Context, so two objects with similar names are told apart.
 
         Where it lives, which is what distinguishes them — vSphere names are unique only
-        within a folder, and a picker offering two identical rows is a coin toss.
+        within a folder, and a picker offering two identical rows is a coin toss. Skipped
+        for a related-objects picker: everything listed there is already placed relative
+        to the object you opened it from (its host, its datastore, ...), so the path is
+        restating what the group heading already said.
         """
         state = row.get("runtime.powerState")
         power = {"poweredOn": "on  ", "poweredOff": "off ", "suspended": "susp"}.get(state, "")
+        if not self.show_path:
+            return power.rstrip()
         where = row.get("path", "").rsplit("/", 1)[0]
         # Marked when it is cut, because a path silently missing its leading slash reads as
         # a relative one — and these get pasted into commands.
@@ -1606,8 +1612,20 @@ class DetailScreen(DeployRunner, Screen):
         vm = self.live()
         glyph, style = theme.power_glyph(row.get("runtime.powerState", ""))
 
+        host_name = ""
+        host_ref = row.get("runtime.host")
+        if host_ref is not None:
+            with contextlib.suppress(Exception):
+                hosts = {r["moref"]: r.get("name", "")
+                         for r in inventory.rows_for(self.app.session, "h")}
+                host_name = short_host(hosts.get(getattr(host_ref, "_moId", None), ""))
+
+        state = f"{glyph} {row.get('runtime.powerState', '?')}"
+        if host_name:
+            state += f" ({host_name})"
+
         identity = [
-            ("state", f"{glyph} {row.get('runtime.powerState', '?')}", theme.hexed(style)),
+            ("state", state, theme.hexed(style)),
             ("guest os", row.get("config.guestFullName") or theme.DASH, None),
             ("hostname", row.get("guest.hostName") or theme.DASH, None),
             ("ip", row.get("guest.ipAddress") or theme.DASH,
@@ -3246,40 +3264,43 @@ class DetailScreen(DeployRunner, Screen):
             return out
 
         out.append("\n")
-        # Measured from the actions this object has, like the pane on `x` — the two are
-        # the same list and were cutting their notes at two different lengths.
-        label_width = max((len(a.label) for a in entries), default=0) + 2
-        # What is left of this column once the key and the widest label have had their
-        # share. Measured off the widget, like every other width in the app.
-        try:
-            column = self.query_one("#actionpane").size.width
-        except Exception:  # noqa: BLE001 - before the first layout there is no width
-            column = 40
-        room = max(8, column - label_width - 7)
+        # The note itself — why an action can't run, or what running it does — only shows
+        # once the `x` pane is open. Some run long, and a column this narrow wrapped or
+        # truncated them into something that read worse than not saying it at all.
         for action in entries:
             usable = action_table.available(action, self.row)
             out.append(f"  {action.key}  ", style=theme.AMBER if usable else theme.LINE)
-            out.append(f"{action.label:<{label_width}}",
-                       style=theme.INK if usable else theme.MUTED)
-            note, colour = _action_note(action, usable, limit=room)
-            out.append(f"{note}\n" if note else "\n", style=colour)
+            out.append(f"{action.label}\n", style=theme.INK if usable else theme.MUTED)
         return out
 
     # ── running an action ────────────────────────────────────────────────────
     def action_shell(self) -> None:
-        """Hand the terminal to ssh, and take it back when the session ends.
+        """Ask who to connect as, then hand the terminal to ssh.
 
-        The tool already knows the address, and retyping it off a screen is where
-        transcription errors come from. Textual's suspend restores the terminal properly
-        first — without it ssh inherits a screen in raw mode and the session is unusable.
+        Sending the command straight to ssh meant a VM went out as whoever launched this
+        app — never who the operator actually wanted, since the guest is somebody else's
+        machine. Asking first, prefilled with root for a host and blank for a VM, costs one
+        keystroke and means the account in the command is always one someone chose.
         """
-        import subprocess
-
-        command, why = ops.ssh_target(self.row)
-        if not command:
+        address, default_user, why = ops.ssh_address(self.row)
+        if not address:
             self._say(why or "nothing to connect to", warn=True)
             return
 
+        self.app.push_screen(
+            PromptScreen("ssh as", default_user),
+            lambda user: self._run_ssh(address, user) if user else None,
+        )
+
+    def _run_ssh(self, address: str, user: str) -> None:
+        """Hand the terminal to ssh, and take it back when the session ends.
+
+        Textual's suspend restores the terminal properly first — without it ssh inherits a
+        screen in raw mode and the session is unusable.
+        """
+        import subprocess
+
+        command = f"ssh {user}@{address}"
         with self.app.suspend():
             print(f"\n{command}\n", flush=True)
             try:
@@ -3480,7 +3501,7 @@ class DetailScreen(DeployRunner, Screen):
             self._say("nothing related to open from here", warn=True)
             return
         self.app.push_screen(
-            ChildPicker(self.row.get("name", "?"), groups),
+            ChildPicker(self.row.get("name", "?"), groups, show_path=False),
             lambda row: self.app.push_screen(DetailScreen(row)) if row else None,
         )
 

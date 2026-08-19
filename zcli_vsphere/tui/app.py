@@ -239,12 +239,29 @@ class ListScreen(Screen):
         # until multi-select was removed: a datastore or a portgroup is not something to
         # act on in bulk, and a checkbox that leads nowhere is an invitation to try.
         table.add_column("", width=2)
+        table.loading = True
+        self._load()
+
+    @work(thread=True, exclusive=True, group="list")
+    @guarded
+    def _load(self) -> None:
+        """Off the UI thread: the first read of a type, or a forced one from `r`, is a
+        round trip — switching to this view must not wait on it."""
         rows = inventory.rows_for(self.app.session, self.tag)
-        for column in self.spec.columns:
-            # Every column is measured against the rows it will show rather than taking the
-            # number in the descriptor — see objects.column_width for what bounds each one.
-            table.add_column(Text(column.header, style=theme.MUTED),
-                             width=objects.column_width(column, rows))
+        self.app.call_from_thread(self._populate, rows)
+
+    def _populate(self, rows: list[dict]) -> None:
+        if not self.is_mounted:
+            return  # the view changed while the worker was in flight
+        table = self.query_one("#rows", DataTable)
+        if len(table.columns) <= 1:
+            # First arrival only: every column is measured against the rows it is about
+            # to show — see objects.column_width — so it waits for them rather than the
+            # mount that requested them.
+            for column in self.spec.columns:
+                table.add_column(Text(column.header, style=theme.MUTED),
+                                 width=objects.column_width(column, rows))
+        table.loading = False
         self.reload()
 
     def reload(self) -> None:
@@ -336,7 +353,8 @@ class ListScreen(Screen):
 
     def action_refresh_view(self) -> None:
         self.app.session.invalidate(self.tag)
-        self.reload()
+        self.query_one("#rows", DataTable).loading = True
+        self._load()
 
     def action_identifiers(self) -> None:
         """Everything a script or a support ticket needs about this object, in one place.
@@ -377,7 +395,7 @@ class ListScreen(Screen):
             self.notify("nothing related to open from here", severity="warning")
             return
         self.app.push_screen(
-            ChildPicker(row.get("name", "?"), groups),
+            ChildPicker(row.get("name", "?"), groups, show_path=False),
             lambda chosen: self.app.push_screen(DetailScreen(chosen)) if chosen else None,
         )
 
@@ -1122,7 +1140,7 @@ class ExplorerScreen(Screen):
             self.notify("nothing related to open from here", severity="warning")
             return
         self.app.push_screen(
-            ChildPicker(row.get("name", "?"), groups),
+            ChildPicker(row.get("name", "?"), groups, show_path=False),
             lambda chosen: self.app.push_screen(DetailScreen(chosen)) if chosen else None,
         )
 
@@ -1176,6 +1194,10 @@ class PaletteScreen(ModalScreen[dict]):
         self._query = ""
         self._searched: str | None = None
         self._groups: list[tuple[str, list[dict]]] = []
+        # Set once `_load`'s worker has warmed every type's cache. Typing before then just
+        # waits — see `on_input_changed` — because `_repaint` calling `_search` itself
+        # would be the same round trip on the UI thread this pane opened to avoid.
+        self._loaded = False
 
     def compose(self) -> ComposeResult:
         with Vertical(id="palette", classes="pane-modal"):
@@ -1191,9 +1213,32 @@ class PaletteScreen(ModalScreen[dict]):
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()
-        self._repaint("")
+        self.query_one("#palette-results", VerticalScroll).loading = True
+        self._load()
+
+    @work(thread=True, exclusive=True, group="palette")
+    @guarded
+    def _load(self) -> None:
+        """Off the UI thread: an unfiltered search reads every object type, and any not
+        already warmed by another screen is a round trip — this pane must not wait on it
+        with an empty query box already sitting on screen."""
+        groups = self._search("")
+        self.app.call_from_thread(self._loaded_cb, groups)
+
+    def _loaded_cb(self, groups: list[tuple[str, list[dict]]]) -> None:
+        if not self.is_mounted:
+            return  # the pane was closed while the worker was in flight
+        self._groups = groups
+        self._searched = ""
+        self._loaded = True
+        self.query_one("#palette-results", VerticalScroll).loading = False
+        # Reads the input fresh rather than trusting a value captured at mount: the
+        # operator may already have typed while this was loading.
+        self._repaint(self.query_one(Input).value)
 
     def on_input_changed(self, event: Input.Changed) -> None:
+        if not self._loaded:
+            return  # `_loaded_cb` repaints with whatever is in the box the moment it lands
         # A new query is a new result set: keeping the old index would leave the cursor on
         # an unrelated object, which is worse than starting at the top.
         self._repaint(event.value)
@@ -1264,6 +1309,11 @@ class PaletteScreen(ModalScreen[dict]):
         return groups
 
     def _repaint(self, query: str, *, keep_cursor: bool = False) -> None:
+        if not self._loaded:
+            # Nothing is cached yet to search — every caller reaching here before
+            # `_loaded_cb` fires (an arrow key, ^O) would otherwise run the same
+            # blocking search this pane's own load is a worker to avoid.
+            return
         self._query = query
         plan = self._plan(query)
 
@@ -1711,6 +1761,11 @@ class ZcliApp(App):
             self.switch_screen(ListScreen(target))
 
     def action_palette(self) -> None:
+        # Same rule as `action_goto`: there is nothing to search until something is
+        # connected, and the palette's own worker has no session to hand `inventory.search`.
+        if self.session is None:
+            log.debug("palette refused: no session yet")
+            return
         self.push_screen(PaletteScreen(), self._jump)
 
     def _jump(self, row: dict | None) -> None:

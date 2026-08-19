@@ -9,17 +9,39 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
 
 ## [Unreleased]
 
-### Added
+## [0.2.1] — 2026-08-19
 
-- **`--html PATH`: the same capture as text.** `--svg` draws the run; `--html` writes it as
-  one `<pre>` block with the colours inline, ready to drop into a page that has a
-  stylesheet. Give both and the picture and the text come from a single invocation, which
-  is what lets a page show them over one tab without the two disagreeing about a percentage
-  or an age. A picture is exact at any zoom; text can be selected, copied, found with the
-  browser's own search, read aloud, and re-wrapped on a phone — and is a quarter of the
-  bytes. Refused alongside `--json`, for the same reason `--svg` is.
+### Changed
+
+- **Switching panels is instant now; the data behind it loads under a spinner.** Explorer,
+  network, storage, alarms, tasks, advanced search, and Ctrl+K's palette all fetched from
+  vCenter before showing anything, so every switch paused on a round trip the explorer view
+  had already stopped needing. Each now mounts empty, shows the loading state, and paints
+  once its worker lands — typing or moving the cursor before that just waits, rather than
+  triggering the same blocking fetch a keystroke early.
+
+- **VM and host actions drop their description until the `x` pane opens.** The one-line
+  list beside the tree named the shortcut and the action; a darker-grey note sat under each
+  one whether or not the pane was open, and some ran long enough to wrap or crowd the
+  column. The note still shows in full once `x` opens it.
+
+- **The Detail pane sizes to what it's actually showing.** A two-line vCenter row and a
+  ten-field VM both claimed the same fixed 54 cells, most of it empty next to a tree that
+  could have used it. It now fits its longest label/value pair, capped at the original 54
+  so one long path can't push the tree off a narrow terminal.
 
 ### Fixed
+
+- **Ctrl+K no longer crashes on a bare first run.** With nothing configured yet,
+  `session` is legitimately still empty, and the palette opened anyway — its first
+  search then had no session to hand `inventory.search` and crashed. It now refuses to
+  open until something is connected, the same rule the view bar's number keys already
+  follow.
+
+- **`h` (ssh) asks who to connect as, instead of assuming.** It sent the command straight
+  to `ssh` as whoever launched this app — never who the operator actually meant, since the
+  guest or the host is somebody else's machine. It now prompts first, prefilled with `root`
+  for a host and left blank for a VM, and only runs once that's confirmed.
 
 - **`--svg` draws in this tool's own colours.** An export came out on Rich's grey with
   Rich's reds and greens, so a picture of a command beside a picture of the TUI read as two
@@ -31,6 +53,16 @@ generated from the same repository: [docs/screens.html](docs/screens.html).
   taking the screenshot rather than about the command — and the command itself was nowhere
   in the image. It now reads `$ zcli-vsphere -e cloud find vcsa` on the line above its own
   output, as a terminal does.
+
+### Added
+
+- **`--html PATH`: the same capture as text.** `--svg` draws the run; `--html` writes it as
+  one `<pre>` block with the colours inline, ready to drop into a page that has a
+  stylesheet. Give both and the picture and the text come from a single invocation, which
+  is what lets a page show them over one tab without the two disagreeing about a percentage
+  or an age. A picture is exact at any zoom; text can be selected, copied, found with the
+  browser's own search, read aloud, and re-wrapped on a phone — and is a quarter of the
+  bytes. Refused alongside `--json`, for the same reason `--svg` is.
 
 ## [0.2.0] — 2026-08-15
 

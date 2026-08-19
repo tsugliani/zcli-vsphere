@@ -11,7 +11,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-792%20unit%20%C2%B7%2073%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-795%20unit%20%C2%B7%2073%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -428,7 +428,7 @@ because call sites forget — so `-vv` output and the log file are both safe to 
 $ zcli-vsphere doctor
 
   VERSION
-    zcli-vsphere  0.2.0
+    zcli-vsphere  0.2.1
     python        3.13.14 (CPython)
     platform      Darwin 25.5.0 · arm64
     tested on     Linux and macOS · Windows is untested

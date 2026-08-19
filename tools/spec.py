@@ -283,6 +283,26 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s s
         <tr><td>the pictures</td><td>Every TUI screenshot on this site is a test's own snapshot, so a screen cannot be shown unless something renders it. Every CLI capture is one live run exported twice — <code>--svg</code> for the picture, <code>--html</code> for the same output as selectable text — and a test fails if the two halves disagree about what was run.</td></tr>
         </tbody></table></div>""",
     ),
+    (
+        "colours", "Colours over SSH", "Why the palette can look flatter on a remote session",
+        """The palette in <code>style.tcss</code> is fixed — a specific dark navy, not
+        whatever theme the terminal happens to have. Rendering it exactly needs the terminal
+        to tell Rich it can do 24-bit colour, and that signal is
+        <code>COLORTERM=truecolor</code>, set automatically by the terminal emulator you are
+        sitting in front of. SSH does not forward it: only a small allow-list of environment
+        variables crosses the connection, usually just <code>LANG</code>/<code>LC_*</code>,
+        so a remote shell is typically missing it. Without it, Rich falls back to 256-colour
+        and quantises the navy down to the nearest grey in that palette — which reads as
+        flat black next to the real thing.""",
+        """<div class="cmds"><table><tbody>
+        <tr><td>echo $COLORTERM</td><td><code>truecolor</code> locally, empty over SSH — confirms this is what is happening.</td></tr>
+        <tr><td>export COLORTERM=truecolor</td><td>In the remote shell's <code>~/.bashrc</code> / <code>~/.zshrc</code>, once — the fix that does not depend on remembering it per session.</td></tr>
+        <tr><td>SendEnv / AcceptEnv COLORTERM</td><td>Client <code>~/.ssh/config</code> and server <code>sshd_config</code> — forwards the real value instead of hardcoding one, but needs control of the server.</td></tr>
+        </tbody></table></div>
+        <p class="aside">Not a bug, and not specific to this tool: any terminal application
+        that paints its own colours rather than leaving the background alone hits the same
+        quantisation the moment <code>COLORTERM</code> goes missing.</p>""",
+    ),
 ]
 
 # Kept out of PAGE because PAGE goes through `str.format`, where every brace in a

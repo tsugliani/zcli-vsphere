@@ -185,7 +185,13 @@ Tree > .tree--guides-selected {
 }
 
 #detail {
-    width: 54;
+    /* Fits the label/value pairs it is actually showing rather than claiming the same
+       54 cells for a two-line vCenter row and a ten-field VM — the tree next to it is
+       1fr and takes back whatever this does not need. Capped, like every auto pane
+       here, so one long path does not push the tree off a narrow terminal. */
+    width: auto;
+    min-width: 30;
+    max-width: 54;
     padding: 0 1;
     background: #171C24;
 }

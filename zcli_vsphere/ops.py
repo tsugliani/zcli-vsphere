@@ -1051,13 +1051,14 @@ def clear_alarms(session, alarm) -> str:
 # ── shell hand-off ───────────────────────────────────────────────────────────
 
 
-def ssh_target(row: dict) -> tuple[str, str]:
-    """``(command, why not)`` for an SSH session to this object.
+def ssh_address(row: dict) -> tuple[str, str, str]:
+    """``(address, default user, why not)`` for an SSH session to this object.
 
-    Hosts go as root: ESXi has no other interactive account worth guessing at. A VM goes
-    as whoever the operator's own ssh config says, because the guest is somebody else's
-    machine and inventing a username there is how you get a failed login and a locked
-    account.
+    The default user is a suggestion, not an assumption: root for a host, because ESXi has
+    no other interactive account worth guessing at, and blank for a VM, because the guest
+    is somebody else's machine and inventing a username there is how you get a failed
+    login and a locked account. Either way, the caller is expected to let the operator see
+    and confirm it rather than sending it straight to ssh.
 
     The address comes from the guest tools where they are running and from the object's
     name otherwise — a name that resolves is the common case, and one that does not is a
@@ -1066,12 +1067,24 @@ def ssh_target(row: dict) -> tuple[str, str]:
     tag = row.get("tag")
     if tag == "h":
         name = row.get("name") or ""
-        return (f"ssh root@{name}" if name else ""), "" if name else "this host has no name"
+        return name, "root", "" if name else "this host has no name"
     if tag in ("vm", "tpl"):
         if row.get("runtime.powerState") != "poweredOn":
-            return "", "the VM is not running"
+            return "", "", "the VM is not running"
         target = row.get("guest.ipAddress") or row.get("guest.hostName") or ""
         if not target:
-            return "", "no address — VMware Tools is not reporting one"
-        return f"ssh {target}", ""
-    return "", "only hosts and VMs can be reached over ssh"
+            return "", "", "no address — VMware Tools is not reporting one"
+        return target, "", ""
+    return "", "", "only hosts and VMs can be reached over ssh"
+
+
+def ssh_target(row: dict) -> tuple[str, str]:
+    """``(command, why not)`` for an SSH session to this object.
+
+    A thin wrapper over :func:`ssh_address` for callers — the CLI's ``ssh`` commands —
+    that run straight from a single resolved reference with no chance to ask first.
+    """
+    address, user, why = ssh_address(row)
+    if not address:
+        return "", why
+    return (f"ssh {user}@{address}" if user else f"ssh {address}"), ""

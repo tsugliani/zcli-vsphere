@@ -14,6 +14,7 @@ type filter is applied, and the row says as much rather than the key doing nothi
 from __future__ import annotations
 
 from rich.text import Text
+from textual import work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical, VerticalScroll
@@ -23,6 +24,7 @@ from textual.widgets import DataTable, Input, Static
 from .. import fields as field_table
 from .. import inventory, objects, theme
 from ..objects import PALETTE_ORDER, TYPES
+from .resilient import guarded
 from .widgets import (
     VIEW_BAR,
     HeaderBar,
@@ -323,6 +325,11 @@ class SearchScreen(Screen):
         self.filter_text = ""
         self.rows: list[dict] = []
         self._total = 0
+        # Set once `_load`'s worker has warmed the cache. Typing, sorting or narrowing
+        # the type before then just updates state — `reload` before this is true would be
+        # the same round trip on the UI thread this screen exists to avoid, and `_populate`
+        # reads that state back the moment the first fetch lands.
+        self._loaded = False
 
     # ── layout ───────────────────────────────────────────────────────────────
 
@@ -351,7 +358,24 @@ class SearchScreen(Screen):
 
     def on_mount(self) -> None:
         self.query_one("#searchbox", Input).focus()
-        self.reload()
+        self.query_one("#rows", DataTable).loading = True
+        self._load()
+
+    @work(thread=True, exclusive=True, group="search")
+    @guarded
+    def _load(self) -> None:
+        """Off the UI thread: the first read across every type — and, by default, every
+        other environment's index — is a round trip. `_source` only warms the cache here;
+        `reload`, back on the UI thread, does the actual read, and finds it warm."""
+        self._source()
+        self.app.call_from_thread(self._populate)
+
+    def _populate(self) -> None:
+        if not self.is_mounted:
+            return  # the view changed while the worker was in flight
+        self.query_one("#rows", DataTable).loading = False
+        self._loaded = True
+        self.reload(columns=True)
 
     # ── state the options pane changes ───────────────────────────────────────
 
@@ -453,6 +477,11 @@ class SearchScreen(Screen):
         self.reload(columns=True)
 
     def reload(self, *, columns: bool = False) -> None:
+        if not self._loaded:
+            # State is recorded; `_populate` reads it back once the cache is warm. Reading
+            # `_source` now would be the same blocking round trip this screen exists to
+            # avoid — it would just happen on a keystroke instead of on open.
+            return
         table = self.query_one("#rows", DataTable)
         # A usage bar reads its cell count from a module global, so any table that can show
         # one has to state its own width before rendering a cell — see issue 145, where the

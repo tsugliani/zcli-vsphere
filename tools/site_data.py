@@ -556,7 +556,7 @@ TOPICS: tuple[Page, ...] = (
         script can branch on, and how the whole thing is put together.</p>""",
         extra=("".join(_reference(name) for name in
                        ("install", "conventions", "identity", "sections", "keymap",
-                        "errors", "objects"))),
+                        "errors", "objects", "colours"))),
     ),
     Page(
         slug="compare",
