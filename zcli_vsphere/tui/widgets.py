@@ -326,9 +326,15 @@ class ViewBar(Static):
         super().__init__(**kw)
         self.views = views
         self.current = current
+        # Where each tag ended up, filled in while drawing. Computed here rather than
+        # re-derived in the click handler, because two pieces of arithmetic over the same
+        # labels drift the moment one of them gains a space.
+        self._hit: list[tuple[int, int, str]] = []
 
     def render(self) -> Text:
         out = Text(" ")
+        self._hit = []
+        x = 1
         for target, label in self.views:
             here = target == self.current
             # A lit tag rather than an underline: the terminal is the one place a
@@ -336,7 +342,26 @@ class ViewBar(Static):
             out.append(f" {label} ",
                        style=f"bold {theme.BAR} on {theme.AMBER}" if here else theme.MUTED)
             out.append(" ")
+            self._hit.append((x, x + len(label) + 2, target))
+            x += len(label) + 3
         return out
+
+    def on_click(self, event) -> None:
+        """Click a tag to go there.
+
+        The rows in every view respond to a mouse, so a bar of names that does not is a
+        row of things that look like buttons and are not — which teaches an operator that
+        the mouse does nothing here and costs the keyboard nothing to fix.
+
+        Clicks land on this widget with `event.x` relative to it, and the bar has no
+        padding of its own, so the ranges recorded while drawing are the ranges to test.
+        """
+        for start, end, target in self._hit:
+            if start <= event.x < end:
+                if target != self.current:
+                    self.app.action_goto(target)
+                event.stop()
+                return
 
 
 def checkbox(label: str, value: bool) -> Text:

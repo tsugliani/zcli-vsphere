@@ -277,11 +277,14 @@ class ListScreen(Screen):
         view — Storage, Networks, Hosts, VMs — which are the four places a usage bar *is*
         the column. This read the column's declared width and nothing else.
 
-        Auto keeps that behaviour exactly: the column is as wide as the type declared, and
-        the bar fills it. A width you set is honoured instead, and the column follows it —
-        including upwards, out of the space the table has spare, because a bar that cannot
-        grow past a number chosen for an 80-column terminal is not a setting. Both ends
-        stay clamped by `theme.bar_cells`.
+        Auto means what it means on the command line: as much of the terminal as there is
+        to spend, up to the point where a bar stops being readable. It used to mean the
+        column's declared width — fifteen or sixteen cells, chosen against an 80-column
+        terminal — so a 230-column window drew the same eleven-cell bar it drew on a
+        laptop, with the rest of the row empty beside it. A width you set is honoured
+        instead, and the column follows that. Both ends stay clamped by `theme.bar_cells`:
+        never under six, where an eighth-block is most of the fill, and never over forty,
+        past which it is a ruler and the figure beside it was the answer anyway.
         """
         grow = [column for column in self.spec.columns if column.grow]
         if not grow:
@@ -289,13 +292,15 @@ class ListScreen(Screen):
 
         settings = self.app.settings
         room = min(column.width for column in grow) - objects.USAGE_SUFFIX
-        if not settings.auto_bars and table.columns:
+        if table.columns:
             # Against the terminal, not the table: this runs from `reload`, before layout,
             # where a DataTable still reports a width of zero. `PANE_FRAME` is the border,
             # the padding and the cursor gutter around the columns.
             spare = (self.app.size.width - PANE_FRAME
                      - sum(col.width for col in table.columns.values()))
-            room = max(room, min(settings.bar_width, room + max(0, spare) // len(grow)))
+            room += max(0, spare) // len(grow)
+            if not settings.auto_bars:
+                room = min(room, max(settings.bar_width, objects.USAGE_SUFFIX))
 
         # A usage bar's width is a module-level value on `objects`, because a Column.get
         # takes only a row. Whatever rendered last therefore owns it — including the CLI's

@@ -3186,25 +3186,32 @@ def test_a_cli_render_cannot_change_what_the_tui_draws():
     from zcli_vsphere import inventory, objects, render
     from zcli_vsphere.demo import DemoSession
 
-    async def check():
+    async def check(columns: int):
         from zcli_vsphere.tui.app import ListScreen, ZcliApp
 
         session = DemoSession()
         # A wide CLI table first, which leaves the global at its own width.
         render.table(objects.TYPES["ds"], inventory.rows_for(session, "ds"))
         leaked = objects.bar_cells()
+        # And a value nothing computes, so inheriting is distinguishable from deciding.
+        objects.set_bar_cells(17)
 
         app = ZcliApp(DemoSession())
-        async with app.run_test(size=(100, 30)) as pilot:
+        async with app.run_test(size=(columns, 30)) as pilot:
             await pilot.pause()
             app.push_screen(ListScreen("ds"))
             for _ in range(8):
                 await pilot.pause()
             return leaked, objects.bar_cells()
 
-    leaked, in_tui = asyncio.run(check())
+    leaked, in_tui = asyncio.run(check(100))
     assert leaked > 20, "the CLI table should have widened the global (that is the hazard)"
-    assert in_tui < leaked, "the list view must reset it from its own column widths"
+    assert in_tui != 17, "the list view drew with whatever was left in the global"
+
+    # Decided from its own geometry, which is what makes it a decision rather than a
+    # coincidence: a narrower terminal gives a narrower bar.
+    _leaked, narrower = asyncio.run(check(80))
+    assert narrower < in_tui, (narrower, in_tui)
 
 
 def test_opening_a_page_builds_it_once():
@@ -8869,9 +8876,11 @@ def test_a_list_view_draws_bars_at_the_width_you_set():
     Hosts, VMs — sized its bars from the column's declared width instead, which is the one
     number a setting cannot move. Those four are exactly where a usage bar *is* the column.
 
-    Auto is unchanged: the column stays as wide as the type declared it. A width you set is
-    honoured, and the column follows it out of whatever the table has spare — a bar that
-    cannot grow past a number chosen for an 80-column terminal is not a setting.
+    Auto means what it means on the command line: as much of the terminal as there is to
+    spend, up to the point where a bar stops being readable. It used to mean the column's
+    declared width — fifteen or sixteen cells, chosen against an 80-column terminal — so a
+    230-column window drew the same eleven-cell bar as a laptop with the rest of the row
+    empty beside it, which is what got this reported a second time.
     """
     import asyncio
     import re
@@ -8893,8 +8902,14 @@ def test_a_list_view_draws_bars_at_the_width_you_set():
             return (len(re.sub(r"[^█░]", "", cell)),
                     sum(col.width for col in table.columns.values()))
 
-    auto_cells, _ = asyncio.run(bar_at(100, auto=True, width=10))
-    assert auto_cells > 0, "the Storage view drew no bar at all"
+    from zcli_vsphere.theme import BAR_MAX
+
+    narrow_auto, _ = asyncio.run(bar_at(80, auto=True, width=10))
+    wide_auto, wide_used = asyncio.run(bar_at(230, auto=True, width=10))
+    assert wide_auto > narrow_auto, (
+        f"a 230-column terminal drew the same {wide_auto}-cell bar as an 80-column one")
+    assert wide_auto == BAR_MAX, f"auto stopped at {wide_auto} of a possible {BAR_MAX}"
+    assert wide_used <= 230, "the table was pushed off the terminal"
 
     for columns in (100, 160):
         for wanted in (8, 24):
@@ -8903,9 +8918,52 @@ def test_a_list_view_draws_bars_at_the_width_you_set():
                 f"asked for {wanted} cells at {columns} columns and got {cells}")
             assert used <= columns, "the table was pushed off the terminal to fit the bar"
 
-    # Auto still means what it meant: the column decides, not the setting beside it.
-    assert asyncio.run(bar_at(160, auto=True, width=8))[0] == auto_cells
+    # A number you set is a ceiling as well as a floor: it does not creep upwards with the
+    # terminal the way auto does.
+    assert asyncio.run(bar_at(230, auto=False, width=12))[0] == 12
 
     # And a width the terminal cannot hold shrinks rather than overruns.
-    narrow, used = asyncio.run(bar_at(80, auto=False, width=40))
-    assert narrow < 40 and used <= 80, (narrow, used)
+    squeezed, used = asyncio.run(bar_at(80, auto=False, width=40))
+    assert squeezed < 40 and used <= 80, (squeezed, used)
+
+
+def test_the_view_bar_switches_on_a_click():
+    """Rows respond to a mouse everywhere in this app, so a bar of names that did not was a
+    row of things that look like buttons and are not.
+
+    Every tag, from more than one screen, plus the two cases that must do nothing: the tag
+    you are already on, and the gap between them.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def click(target: str, *, start_on: str = "", gap: bool = False):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 30)) as pilot:
+            await pilot.pause()
+            if start_on:
+                await pilot.press(str([t for t, _l in _VIEWS].index(start_on) + 1))
+                await pilot.pause()
+            bar = app.screen.query_one("#viewbar")
+            start, end, _t = next(hit for hit in bar._hit if hit[2] == target)
+            await pilot.click("#viewbar", offset=(end if gap else start + 1, 0))
+            for _ in range(3):
+                await pilot.pause()
+            return type(app.screen).__name__, getattr(app.screen, "tag", None)
+
+    from zcli_vsphere.tui.widgets import VIEW_BAR as _VIEWS
+
+    assert asyncio.run(click("ds")) == ("ListScreen", "ds")
+    assert asyncio.run(click("pg")) == ("ListScreen", "pg")
+    assert asyncio.run(click("tasks"))[0] == "TaskScreen"
+    assert asyncio.run(click("alarms"))[0] == "AlarmScreen"
+    assert asyncio.run(click("search"))[0] == "SearchScreen"
+    # And back, from a view rather than from the explorer.
+    assert asyncio.run(click("explorer", start_on="ds"))[0] == "ExplorerScreen"
+
+    # The tag you are on: no reload, no flicker, nothing.
+    assert asyncio.run(click("explorer")) == ("ExplorerScreen", None)
+    # The gap after a tag belongs to nobody.
+    assert asyncio.run(click("ds", gap=True))[0] == "ExplorerScreen"

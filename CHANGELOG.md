@@ -33,13 +33,22 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Fixed
 
-- **F10's bar width now reaches the list views.** Storage, Networks, Hosts and VMs sized
-  their usage bars from the column's declared width and nothing else, so the setting worked
-  on the detail pages and on the command line and did nothing in the four views where a
-  usage bar *is* the column. Auto is unchanged — the column stays as wide as the type
-  declared it — and a width you set is honoured, with the column following it out of
-  whatever the table has spare, shrinking again when the terminal cannot hold it. Advanced
+- **Usage bars in the list views use the terminal, and obey F10.** Storage, Networks, Hosts
+  and VMs sized their bars from the column's declared width and nothing else — fifteen or
+  sixteen cells, chosen against an 80-column terminal — so a 230-column window drew the same
+  eleven-cell bar as a laptop with the rest of the row empty beside it, and the bar-width
+  setting did nothing in the four views where a usage bar *is* the column. Auto now means
+  what it already meant on the command line: as much of the terminal as there is to spend,
+  capped at forty cells, past which a bar is a ruler and the figure beside it was the answer
+  anyway. A width you set is honoured exactly, and stays put as the terminal grows. Advanced
   Search follows the setting too, within the column it has.
+
+### Added
+
+- **The view bar switches on a click.** Explorer, Networks, Storage, Alarms, Tasks and
+  Advanced Search respond to the mouse now. Rows are clickable everywhere in this app, so a
+  bar of names that was not made a row of things that look like buttons and are not — which
+  teaches an operator that the mouse does nothing here. The keys are unchanged.
 
 ### Changed
 
