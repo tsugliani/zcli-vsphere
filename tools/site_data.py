@@ -64,6 +64,57 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.2.2",
+        date="2026-08-19",
+        headline="Activity reads like a log — the newest at the bottom, with the day it "
+                 "happened — and every command on this site comes with its output as text.",
+        highlights=(
+            Case(
+                slug="rel-022-tasks",
+                title="Tasks: the recent ones, and which day they happened",
+                prose="""`tasks` answered with the <em>oldest</em> tasks vCenter still
+                remembers — it rewound the history collector and read forward — and printed
+                `19:56` with no date, so four nightly jobs from four different days read as
+                one job printed four times. It also skipped the ten newest of everything:
+                a history collector keeps those in its own `latestPage`, and the scroll
+                position sits below it. Both readers take that page first now, both surfaces
+                carry the date, and the command prints oldest first so the newest row is the
+                one beside your prompt.""",
+                tui="task_pane",
+                cli="tasks",
+                keys="Tab to Tasks",
+                command="zcli-vsphere tasks -n 8",
+                note="""`-n` still means the N most recent, and `--json` still answers
+                newest-first — a pipe has no bottom of the screen.""",
+            ),
+            Case(
+                slug="rel-022-events",
+                title="Events had the same ten-item hole",
+                prose="""The same collector, the same skipped page — a few seconds' worth
+                for events rather than a week's, which is why it went unnoticed for months.
+                Worth stating plainly: this was found while fixing tasks, not by anyone
+                noticing the events were short.""",
+                tui="events_pane_filtered",
+                cli="events",
+                keys="v",
+                command="zcli-vsphere events esxi11 -n 8",
+            ),
+            Case(
+                slug="rel-022-text",
+                title="Every capture on this site is text as well as a picture",
+                prose="""`--html` writes what a run printed as a `&lt;pre&gt;` block from
+                the same replay `--svg` draws, so the two cannot disagree. All thirty-seven
+                CLI captures now carry both: the text leads, and <em>picture</em> beside the
+                tabs shows the drawing. Select it, copy it, search it with the browser's own
+                find — none of which a screenshot does.""",
+                tui="every_pane_has_a_picture[inspector.InspectorScreen]",
+                cli="inspect",
+                keys="i",
+                command="zcli-vsphere inspect esxi11",
+            ),
+        ),
+    ),
+    Release(
         version="0.2.1",
         date="2026-08-19",
         headline="Panels open before their data does, and a captured command is text you "

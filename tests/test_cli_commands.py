@@ -2678,3 +2678,87 @@ def test_the_tui_cannot_do_it_either():
             # The pane hands the row it is sitting on; the object inside it is the same
             # one the command resolves.
             action.run(None, {"obj": _appliance()})
+
+
+def test_a_screenshot_leaves_its_path_on_the_clipboard(monkeypatch, tmp_path):
+    """What you do with a screenshot is put it somewhere else, and what that needs is the
+    path — so selecting it out of a terminal by hand was the whole cost of the feature.
+
+    Absolute, because a bare `vcsa.png` pasted into another application means nothing.
+    """
+    from zcli_vsphere import clipboard, ops
+
+    copied: list[str] = []
+    monkeypatch.setattr(clipboard, "copy", lambda text: copied.append(text) or True)
+    monkeypatch.setattr(ops, "screenshot", lambda session, vm: ("[NFS-01] x/x-1.png", b"PNG"))
+
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
+           "obj": None, "runtime.powerState": "poweredOn"}
+    target = tmp_path / "shot.png"
+
+    result, _ = run(monkeypatch, ["vm", "screenshot", "zbox-01", "-o", str(target)],
+                    rows=[row])
+
+    assert result.exit_code == 0, result.output
+    assert target.read_bytes() == b"PNG"
+    assert copied == [str(target.resolve())], copied
+    assert "clipboard" in result.output
+
+
+def test_machine_output_does_not_touch_the_clipboard(monkeypatch, tmp_path):
+    """`--json` is being read by a program, and a program does not paste. Taking the
+    operator's clipboard in a script is a side effect nobody asked for."""
+    from zcli_vsphere import clipboard, ops
+
+    copied: list[str] = []
+    monkeypatch.setattr(clipboard, "copy", lambda text: copied.append(text) or True)
+    monkeypatch.setattr(ops, "screenshot", lambda session, vm: ("[NFS-01] x/x-1.png", b"PNG"))
+
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
+           "obj": None, "runtime.powerState": "poweredOn"}
+
+    result, _ = run(monkeypatch, ["vm", "screenshot", "zbox-01", "--json",
+                                  "-o", str(tmp_path / "shot.png")], rows=[row])
+
+    assert result.exit_code == 0, result.output
+    assert copied == [], "a scripted run took the clipboard"
+
+
+def test_the_tui_screenshot_copies_the_path_too(monkeypatch, tmp_path):
+    """Same feature, same surface rules. The TUI prefers Textual's own clipboard — OSC 52
+    reaches the machine the *terminal* is on, which is the right one over ssh — and falls
+    back to the local helpers when it is not running under Textual."""
+    from zcli_vsphere import clipboard, ops
+    from zcli_vsphere.tui import actions
+
+    copied: list[str] = []
+    monkeypatch.setattr(clipboard, "copy", lambda text: copied.append(text) or True)
+    monkeypatch.setattr(ops, "screenshot", lambda session, vm: ("[NFS-01] x/x-1.png", b"PNG"))
+    monkeypatch.chdir(tmp_path)
+
+    message = actions._screenshot(None, {"name": "zbox-01", "obj": None})
+
+    assert copied == [str((tmp_path / "zbox-01.png").resolve())], copied
+    assert "path copied" in message and "zbox-01.png" in message
+
+
+def test_a_machine_with_no_clipboard_still_takes_the_screenshot(monkeypatch, tmp_path):
+    """A headless jump host has no `pbcopy` and no X11. The path is printed either way, and
+    the line claiming a copy is simply absent rather than a lie."""
+    from zcli_vsphere import clipboard, ops
+
+    monkeypatch.setattr(clipboard, "copy", lambda text: False)
+    monkeypatch.setattr(ops, "screenshot", lambda session, vm: ("[NFS-01] x/x-1.png", b"PNG"))
+
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
+           "obj": None, "runtime.powerState": "poweredOn"}
+    target = tmp_path / "shot.png"
+
+    result, _ = run(monkeypatch, ["vm", "screenshot", "zbox-01", "-o", str(target)],
+                    rows=[row])
+
+    assert result.exit_code == 0 and target.exists()
+    assert "clipboard" not in result.output
+    # The path is still reported — wrapped across lines by a narrow console, which is why
+    # this looks for the file rather than the whole line.
+    assert "shot.png" in result.output

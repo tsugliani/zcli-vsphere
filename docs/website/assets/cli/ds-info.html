@@ -1,0 +1,47 @@
+<pre class="term"><span style="color: #61bc8d; font-weight: bold">$ </span><span style="color: #ced6e0; font-weight: bold">zcli-vsphere -e cloud ds info NFS-01</span>
+
+  <span style="color: #2b333f; text-decoration-color: #2b333f">╭─</span><span style="color: #2b333f; font-weight: bold"> NFS-01 </span><span style="color: #2b333f; text-decoration-color: #2b333f">─────────────────────────────────────╮</span>
+  <span style="color: #2b333f; text-decoration-color: #2b333f">│</span> <span style="color: #737e8c; text-decoration-color: #737e8c">/Datacenter/datastore/NFS-01</span>                 <span style="color: #2b333f; text-decoration-color: #2b333f">│</span>
+  <span style="color: #2b333f; text-decoration-color: #2b333f">╰──────────────────────────────────────────────╯</span>
+                                                  
+  <span style="color: #5fb6b6; font-weight: bold">CAPACITY</span>                                        
+    <span style="color: #737e8c; text-decoration-color: #737e8c">type           NFS</span>                            
+    <span style="color: #737e8c; text-decoration-color: #737e8c">capacity       1006.9 GB</span>                      
+    <span style="color: #737e8c; text-decoration-color: #737e8c">free           </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">773.9 GB</span>                       
+    <span style="color: #737e8c; text-decoration-color: #737e8c">used           </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">██░░░░░░░░</span><span style="color: #737e8c; text-decoration-color: #737e8c">  23%</span>                
+    <span style="color: #737e8c; text-decoration-color: #737e8c">uncommitted    2.2 TB</span>                         
+                                                  
+  <span style="color: #5fb6b6; font-weight: bold">ATTACHED</span>                                        
+    <span style="color: #737e8c; text-decoration-color: #737e8c">vms            15</span>                             
+    <span style="color: #737e8c; text-decoration-color: #737e8c">hosts          3</span>                              
+    <span style="color: #737e8c; text-decoration-color: #737e8c">accessible     </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">yes</span>                            
+                                                  
+  <span style="color: #5fb6b6; font-weight: bold">WHERE THE SPACE WENT</span>                            
+    <span style="color: #737e8c; text-decoration-color: #737e8c">virtual disks  </span><span style="color: #5fb6b6; text-decoration-color: #5fb6b6">█████████░</span><span style="color: #737e8c; text-decoration-color: #737e8c"> 215.9 GB  93%</span>       
+    <span style="color: #737e8c; text-decoration-color: #737e8c">snapshots      </span><span style="color: #d98ca6; text-decoration-color: #d98ca6">█░░░░░░░░░</span><span style="color: #737e8c; text-decoration-color: #737e8c"> 0 MB  0%</span>            
+    <span style="color: #737e8c; text-decoration-color: #737e8c">swap           </span><span style="color: #a98cd8; text-decoration-color: #a98cd8">█░░░░░░░░░</span><span style="color: #737e8c; text-decoration-color: #737e8c"> 9.7 GB  4%</span>          
+    <span style="color: #737e8c; text-decoration-color: #737e8c">logs, config   </span><span style="color: #8fa3c4; text-decoration-color: #8fa3c4">█░░░░░░░░░</span><span style="color: #737e8c; text-decoration-color: #737e8c"> 51 MB  0%</span>           
+    <span style="color: #737e8c; text-decoration-color: #737e8c">unattributed   </span><span style="color: #8fa3c4; text-decoration-color: #8fa3c4">█░░░░░░░░░</span><span style="color: #737e8c; text-decoration-color: #737e8c"> 7.2 GB  3%</span>          
+                                                  
+  <span style="color: #5fb6b6; font-weight: bold">VIRTUAL MACHINES (15)</span>                           
+    <span style="color: #61bc8d; text-decoration-color: #61bc8d">● </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">aaaa      </span><span style="color: #7fc6e8; text-decoration-color: #7fc6e8">10.60.60.54     </span><span style="color: #737e8c; text-decoration-color: #737e8c">  2 vCPU      4 GB</span>
+    <span style="color: #61bc8d; text-decoration-color: #61bc8d">● </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">azerty    </span><span style="color: #7fc6e8; text-decoration-color: #7fc6e8">10.10.10.42     </span><span style="color: #737e8c; text-decoration-color: #737e8c">  2 vCPU      4 GB</span>
+    <span style="color: #61bc8d; text-decoration-color: #61bc8d">● </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">nsx       </span><span style="color: #7fc6e8; text-decoration-color: #7fc6e8">10.60.60.20     </span><span style="color: #737e8c; text-decoration-color: #737e8c">  6 vCPU     24 GB</span>
+    <span style="color: #61bc8d; text-decoration-color: #61bc8d">● </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">ploooup   </span><span style="color: #7fc6e8; text-decoration-color: #7fc6e8">192.168.42.42   </span><span style="color: #737e8c; text-decoration-color: #737e8c">  2 vCPU      4 GB</span>
+    <span style="color: #61bc8d; text-decoration-color: #61bc8d">● </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">sdfsdfsfd </span><span style="color: #7fc6e8; text-decoration-color: #7fc6e8">10.60.60.52     </span><span style="color: #737e8c; text-decoration-color: #737e8c">  2 vCPU      4 GB</span>
+    <span style="color: #737e8c; text-decoration-color: #737e8c">○ </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">sdfsjdfs  </span><span style="color: #737e8c; text-decoration-color: #737e8c">—                 2 vCPU      4 GB</span>
+    <span style="color: #61bc8d; text-decoration-color: #61bc8d">● </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">testtmp   </span><span style="color: #7fc6e8; text-decoration-color: #7fc6e8">10.60.60.55     </span><span style="color: #737e8c; text-decoration-color: #737e8c">  2 vCPU      4 GB</span>
+    <span style="color: #61bc8d; text-decoration-color: #61bc8d">● </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">vcd       </span><span style="color: #7fc6e8; text-decoration-color: #7fc6e8">10.60.60.40     </span><span style="color: #737e8c; text-decoration-color: #737e8c">  2 vCPU     12 GB</span>
+    <span style="color: #61bc8d; text-decoration-color: #61bc8d">● </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">vcsa      </span><span style="color: #7fc6e8; text-decoration-color: #7fc6e8">10.60.60.10     </span><span style="color: #737e8c; text-decoration-color: #737e8c">  4 vCPU     21 GB</span>
+    <span style="color: #61bc8d; text-decoration-color: #61bc8d">● </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">vrli      </span><span style="color: #7fc6e8; text-decoration-color: #7fc6e8">10.60.60.31     </span><span style="color: #737e8c; text-decoration-color: #737e8c">  4 vCPU      8 GB</span>
+    <span style="color: #61bc8d; text-decoration-color: #61bc8d">● </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">vrops     </span><span style="color: #7fc6e8; text-decoration-color: #7fc6e8">10.60.60.30     </span><span style="color: #737e8c; text-decoration-color: #737e8c">  4 vCPU     16 GB</span>
+    <span style="color: #61bc8d; text-decoration-color: #61bc8d">● </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">xvtest-01 </span><span style="color: #7fc6e8; text-decoration-color: #7fc6e8">10.60.60.50     </span><span style="color: #737e8c; text-decoration-color: #737e8c">  2 vCPU      4 GB</span>
+    <span style="color: #737e8c; text-decoration-color: #737e8c">○ </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">zbox-13.4 </span><span style="color: #737e8c; text-decoration-color: #737e8c">—                 2 vCPU      4 GB</span>
+    <span style="color: #737e8c; text-decoration-color: #737e8c">○ </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">zbox-13.5 </span><span style="color: #737e8c; text-decoration-color: #737e8c">—                 2 vCPU      4 GB</span>
+    <span style="color: #737e8c; text-decoration-color: #737e8c">○ </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">zbox-13.6 </span><span style="color: #737e8c; text-decoration-color: #737e8c">—                 2 vCPU      4 GB</span>
+                                                  
+  <span style="color: #5fb6b6; font-weight: bold">IDS</span>                                             
+    <span style="color: #737e8c; text-decoration-color: #737e8c">path           /Datacenter/datastore/NFS-01</span>   
+    <span style="color: #737e8c; text-decoration-color: #737e8c">moref          datastore-13</span>                   
+
+</pre>

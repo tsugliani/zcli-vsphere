@@ -922,13 +922,21 @@ def test_the_text_capture_and_the_picture_come_from_one_run():
     for text_path, svg_path in pairs:
         assert svg_path.exists(), f"{text_path.name} has no picture beside it"
         svg = svg_path.read_text()
-        picture = "".join(re.findall(r">([^<>]{1,160})</text>", svg)[:4])
-        picture = picture.replace("&#160;", " ").replace("&#x27;", "'").strip()
+        import html as html_mod
+
+        picture = html_mod.unescape(
+            "".join(re.findall(r">([^<>]{1,160})</text>", svg)[:4])).replace("\xa0", " ").strip()
 
         text = text_path.read_text()
         assert text.startswith('<pre class="term">'), \
             f"{text_path.name} is not a fragment the page can drop in"
-        first = re.sub(r"<[^>]+>", "", text.splitlines()[0]).replace("&#160;", " ").strip()
+        # Entities on both sides before comparing: the text half escapes the quotes in
+        # `-s 'drs, high-availability'` and the picture does not, which is a difference in
+        # how each is written down rather than in what was run.
+        import html as html_mod
+
+        first = html_mod.unescape(
+            re.sub(r"<[^>]+>", "", text.splitlines()[0])).replace("\xa0", " ").strip()
 
         if not picture.startswith(first[:60]):
             wrong.append(f"{text_path.stem}: text says `{first[:60]}`, "

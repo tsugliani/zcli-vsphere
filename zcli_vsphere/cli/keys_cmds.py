@@ -9,7 +9,7 @@ from rich.padding import Padding
 from rich.table import Table
 from rich.text import Text
 
-from .. import config, inventory, keystrokes, ops, render, theme
+from .. import clipboard, config, inventory, keystrokes, ops, render, theme
 from ..errors import UsageError
 
 
@@ -123,8 +123,14 @@ def register(vm_app: typer.Typer, config_app: typer.Typer) -> None:
         row = inventory.resolve_one(session, ref, "vm")
 
         ds_path, png = ops.screenshot(session, row["obj"])
-        target = output or Path(f"{row['name']}.png")
+        target = (output or Path(f"{row['name']}.png")).resolve()
         target.write_bytes(png)
+        # The path is what you want next: it goes into a ticket, a chat or an image
+        # viewer, and selecting it out of a terminal by hand is the friction that stops a
+        # feature being used. Absolute, because a bare `vcsa.png` pasted elsewhere means
+        # nothing. Never with `--json`: that output is being read by a program, and a
+        # program does not paste.
+        copied = not state.as_json and clipboard.copy(str(target))
 
         if state.as_json:
             render.print_json({"vm": row["name"], "datastore_path": str(ds_path),
@@ -136,6 +142,8 @@ def register(vm_app: typer.Typer, config_app: typer.Typer) -> None:
         _step(out, "capture", str(ds_path), "CreateScreenshot_Task")
         _step(out, "download", str(target), f"{len(png) / 1024:.0f} KB")
         _step(out, "cleanup", "datastore copy removed", "")
+        if copied:
+            _step(out, "clipboard", "path copied — ready to paste", "")
         out.print()
 
     # ── macros live in the encrypted config alongside environments ────────────
@@ -219,10 +227,17 @@ def register(vm_app: typer.Typer, config_app: typer.Typer) -> None:
 
 
 def _step(out, label: str, text: str, note: str = "") -> None:
+    """One line of a multi-step operation: what was done, to what, and an aside.
+
+    The middle column is padded to line the asides up, but padding is a minimum and not a
+    maximum: `{text:<44}` alone put a 90-character path straight against its own size and
+    printed `…/vcsa.png7 KB`. A path is exactly the value most likely to be long, and the
+    aside beside it is the one worth reading.
+    """
     line = Text("   ")
     line.append(theme.OK, style="ok")
     line.append(" ")
     line.append(f"{label:<10}", style="head")
-    line.append(f"{text:<44}", style="ink")
+    line.append(f"{text:<44}" if len(text) < 44 else f"{text}  ", style="ink")
     line.append(note, style="muted")
     out.print(line)

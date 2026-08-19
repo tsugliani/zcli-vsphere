@@ -227,12 +227,48 @@ def _send_keys(vm, sequence: str) -> str:
 
 
 def _screenshot(session, row) -> str:
+    """Capture the console, and leave the path where it can be pasted.
+
+    The message says where the file went, which is the one thing you then need somewhere
+    else — a ticket, a chat, an image viewer — and selecting it out of a terminal by hand
+    is the sort of small friction that makes a feature not worth using. Absolute, because
+    a bare `vcsa.png` pasted into another application means nothing.
+    """
     from pathlib import Path
 
     _ds_path, png = ops.screenshot(session, row["obj"])
-    target = Path.cwd() / f"{row['name']}.png"
+    target = (Path.cwd() / f"{row['name']}.png").resolve()
     target.write_bytes(png)
+
+    if _to_clipboard(str(target)):
+        return f"wrote {target} · path copied"
     return f"wrote {target}"
+
+
+def _to_clipboard(text: str) -> bool:
+    """Textual's clipboard first, the local helpers second.
+
+    Textual writes OSC 52, which reaches the clipboard of the machine the *terminal* is on
+    — the right one when the app is running over ssh, and the only one reachable then.
+    Called back on the UI thread because this runs in the action worker, and the driver
+    that writes the escape sequence belongs to the app.
+    """
+    from .. import clipboard
+
+    try:
+        from textual.app import active_app
+
+        app = active_app.get()
+    except Exception:  # noqa: BLE001 - not running under Textual: the CLI path
+        app = None
+
+    if app is not None:
+        try:
+            app.call_from_thread(app.copy_to_clipboard, text)
+            return True
+        except Exception:  # noqa: BLE001 - fall through to the local helpers
+            pass
+    return clipboard.copy(text)
 
 
 def _console(session, row) -> str:

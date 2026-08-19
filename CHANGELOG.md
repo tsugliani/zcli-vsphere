@@ -19,6 +19,26 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ## [Unreleased]
 
+### Added
+
+- **`vm screenshot` puts the path on the clipboard.** What you do with a console capture is
+  put it somewhere else — a ticket, a chat, an image viewer — and that needs the path, which
+  meant selecting it out of a terminal by hand. It is copied on both surfaces now, absolute
+  rather than `vcsa.png`, and the line saying so appears only when a clipboard was actually
+  reached: a headless jump host with no `pbcopy` and no X11 still takes the screenshot and
+  simply does not claim a copy. `--json` never touches it — that output is read by a
+  program, and a program does not paste. In the TUI it goes through Textual's own clipboard,
+  which writes OSC 52 and so reaches the machine the *terminal* is on rather than the one
+  the app is running on.
+
+### Fixed
+
+- **A long path no longer collides with the column beside it.** `vm screenshot`'s download
+  line printed `…/vcsa.png7 KB`: the middle column was padded to 44 characters and a path is
+  exactly the value most likely to be longer than that. The padding is a minimum now.
+
+## [0.2.2] — 2026-08-19
+
 ### Fixed
 
 - **Powering off the vCenter you are connected through is refused.** `vm shutdown vcsa`
