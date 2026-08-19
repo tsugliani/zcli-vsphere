@@ -779,3 +779,40 @@ def test_detail_screen_host_maintenance(snap_compare):
             await pilot.pause()
 
     assert snap_compare(_app(), terminal_size=(120, 36), run_before=run)
+
+
+def test_a_view_is_on_screen_before_its_data(snap_compare, monkeypatch):
+    """What 0.2.1 changed, as a picture: the pane exists before the answer does.
+
+    Every list view used to fetch from vCenter and only then draw, so switching views
+    paused on a round trip with nothing on screen to say why. They mount empty now and
+    show this while the worker runs — frame, title, footer and all, so the pane is there
+    to read and to leave.
+
+    The spinner is frozen for the picture, as the task pane's is: it takes its frame from
+    the clock, which is what makes it a spinner rather than a glyph, and a screenshot of
+    one would differ on every run.
+    """
+    from rich.text import Text
+    from textual.widgets import DataTable
+
+    from zcli_vsphere.tui import widgets
+
+    monkeypatch.setattr(widgets.Spinner, "render", lambda self: Text(" ⠋ loading …"))
+
+    async def run_before(pilot):
+        from textual.widgets import Static
+
+        await pilot.press(_view_key("pg"))
+        # The state a switch passes through: the screen is composed, the worker has not
+        # landed. The demo session answers instantly, so the moment has to be held still
+        # rather than waited for — table empty, summary empty, identifier line empty,
+        # exactly as `ListScreen` mounts before `_load` returns.
+        screen = pilot.app.screen
+        screen.query_one("#rows", DataTable).clear()
+        screen.query_one("#summary", Static).update("")
+        screen.query_one("#idline").set_object("", "")
+        screen.query_one("#rows", DataTable).loading = True
+        await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run_before)

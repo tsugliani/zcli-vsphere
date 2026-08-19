@@ -45,6 +45,146 @@ class Page:
     parent: str = ""
 
 
+@dataclass(frozen=True)
+class Release:
+    """One version, and the handful of things in it worth looking at.
+
+    The changelog itself stays in `CHANGELOG.md` and is read from there — a second copy
+    would be a second thing to keep true. What lives here is the part a file of prose
+    cannot carry: which entries are worth a picture, and which picture.
+    """
+
+    version: str
+    date: str
+    headline: str
+    highlights: tuple[Case, ...] = field(default_factory=tuple)
+
+
+# Newest first, as the changelog is. A release with no highlights still gets its section —
+# the entries from CHANGELOG.md are the floor, and the pictures are what is added.
+RELEASES: tuple[Release, ...] = (
+    Release(
+        version="0.2.1",
+        date="2026-08-19",
+        headline="Panels open before their data does, and a captured command is text you "
+                 "can select.",
+        highlights=(
+            Case(
+                slug="rel-021-instant",
+                title="Every panel switch is instant",
+                prose="""Explorer, network, storage, alarms, tasks, advanced search and
+                Ctrl+K each fetched from vCenter <em>before</em> drawing anything, so every
+                switch paused on a round trip. They mount empty now, show the loading state,
+                and paint when the worker lands — and a keystroke that arrives first waits
+                rather than starting the same fetch a moment early.""",
+                tui="a_view_is_on_screen_before_its_data",
+                cli="host-list",
+                keys="1 … 5",
+                command="zcli-vsphere host list",
+                note="""The pane is on screen with its frame, its title and its footer
+                before the answer exists; only the middle is still filling in.""",
+            ),
+            Case(
+                slug="rel-021-html",
+                title="A capture you can select, copy and search",
+                prose="""<code>--html</code> writes what a run printed as one
+                <code>&lt;pre&gt;</code> block with the colours inline, from the same replay
+                <code>--svg</code> draws. Give both and the picture and the text are one run
+                seen twice. Every CLI tab on this site leads with the text now — this page
+                included — with <em>picture</em> beside the tabs for when exact layout is
+                the point.""",
+                tui="task_pane",
+                cli="tasks",
+                keys="Tab to Tasks",
+                command="zcli-vsphere tasks -n 8",
+            ),
+            Case(
+                slug="rel-021-ssh",
+                title="ssh asks who you mean to be",
+                prose="""<kbd>h</kbd> handed the command to <code>ssh</code> as whoever
+                launched the app — which is almost never who was meant, since the host or
+                the guest belongs to somebody else. It prompts first, prefilled with
+                <code>root</code> for a host and left blank for a VM.""",
+                tui="every_pane_has_a_picture[detail.PromptScreen]",
+                cli="host-info",
+                keys="h",
+                command="zcli-vsphere host info esxi11 -s state, hardware, load",
+            ),
+        ),
+    ),
+    Release(
+        version="0.2.0",
+        date="2026-08-15",
+        headline="The release where the two surfaces became one tool.",
+        highlights=(
+            Case(
+                slug="rel-020-sections",
+                title="The CLI shows everything the detail page does",
+                prose="""<code>info</code> carries every section its TUI page draws, on
+                every type, and <code>--section</code> picks from them — repeatable,
+                comma-separated, with <code>--section ?</code> listing what an object has.
+                The selection and the decoding are shared code, so the two surfaces cannot
+                drift.""",
+                tui="detail_screen_vm",
+                cli="find-sections",
+                keys="Enter",
+                command="zcli-vsphere host info esxi11 --section ?",
+            ),
+            Case(
+                slug="rel-020-storage",
+                title="A host's devices say what has claimed them",
+                prose="""<code>vsan</code>, <code>vsan cache</code>, <code>vmfs6</code>,
+                <code>esx-osdata</code> or <code>none</code>, as chips before the device
+                identifier, with the partition count beside it. A disk holding an unmounted
+                VMFS used to read as unclaimed; the partition table is consulted now, and an
+                ESA host keeps its vSAN tags.""",
+                tui="explorer_storage",
+                cli="host-storage",
+                keys="4",
+                command="zcli-vsphere host info esxi11 -s storage-devices",
+            ),
+            Case(
+                slug="rel-020-updates",
+                title="Newer builds, on each thing's own release line",
+                prose="""<kbd>x</kbd> then <kbd>u</kbd> on a vCenter or a host: every
+                release newer than the one it runs, newest first, with the running build as
+                the last row for scale. A 7.0 host is offered 7.0 U3w and never 8.0.
+                Information only — there is no <code>--apply</code>.""",
+                tui="release_pane",
+                cli="updates",
+                keys="x u",
+                command="zcli-vsphere updates",
+            ),
+            Case(
+                slug="rel-020-vmotion",
+                title="vMotion, with vCenter's verdict before you choose",
+                prose="""<kbd>V</kbd> lists every host, the VM's own cluster first, and asks
+                vCenter about each with <code>CheckMigrate_Task</code> before the list
+                settles — so a host that cannot take the VM says so in vCenter's own words
+                rather than by failing four minutes into the task. Each candidate carries CPU
+                and memory bars, because choosing a destination is choosing where the load
+                goes.""",
+                tui="every_pane_has_a_picture[vmotion.VMotionScreen]",
+                cli="host-evacuation",
+                keys="V",
+                command="zcli-vsphere host info esxi11 -s evacuation",
+            ),
+            Case(
+                slug="rel-020-events",
+                title="Events, from the right end of history",
+                prose="""The events pane and <code>events</code> had been reading vCenter's
+                history from the <em>oldest</em> end for months, so "recent" meant whatever
+                happened first. Both now rewind to the newest and read backwards, page by
+                page, and a test that would have caught it on the day sits behind them.""",
+                tui="events_pane_filtered",
+                cli="events",
+                keys="v",
+                command="zcli-vsphere events esxi11 -n 8",
+            ),
+        ),
+    ),
+)
+
 # What each guide page shows on each surface: `(tui snapshot, cli capture, the command)`.
 # The subsections carried over from the old page already name a TUI screenshot where one
 # existed; this fills the gaps on both sides. Where a page genuinely has no counterpart —
@@ -281,6 +421,16 @@ TOPICS: tuple[Page, ...] = (
                 command="zcli-vsphere vm list --limit 8",
             ),
         ),
+    ),
+    Page(
+        slug="changelog",
+        title="What's new",
+        blurb="Every release, and what it looks like",
+        intro="""<div class="prose wide-prose">Each release, newest first: the handful of
+        changes worth looking at, shown on both surfaces, followed by everything else that
+        went into it. The list is read from <code>CHANGELOG.md</code> — the file in the
+        repository is the changelog, and this page is that file with the pictures
+        attached.</div>""",
     ),
     Page(
         slug="find",
@@ -610,6 +760,7 @@ CHILDREN: dict[str, tuple[str, ...]] = {
     "history": (),
     "automate": ("automate",),
     "index": (),
+    "changelog": (),
 }
 
 

@@ -7,6 +7,16 @@ Entries say what changed for the person using the tool. The *reasoning* behind e
 symptom, the wrong diagnosis, the fix that was rejected — lives in the build book, which is
 generated from the same repository: [docs/screens.html](docs/screens.html).
 
+**Cutting a release.** Every change lands under `[Unreleased]` as it is made. When enough
+has accumulated to be worth a version, that heading becomes the new one — bump the patch
+digit unless something changed for a person who has scripts (`0.2.1` → `0.2.2`) — and
+`zcli_vsphere/__init__.py` moves with it. Then pick the two to five entries a reader would
+want to *see* and add them as a `Release` in `tools/site_data.py`, each naming a TUI
+snapshot and a CLI capture; they become the release's section on the website's **What's
+new** page, above the full list read from this file. A test fails if a released version has
+no section, and another if a highlight names a picture that does not exist — so the page
+cannot fall behind the file, and the file is still the only place the changelog is written.
+
 ## [Unreleased]
 
 ## [0.2.1] — 2026-08-19

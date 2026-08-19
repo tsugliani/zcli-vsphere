@@ -38,12 +38,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shots import CLI_SHOTS, SNAPS, cli_text  # noqa: E402
 from shots import cli as cli_shot  # noqa: E402
 from shots import tui as tui_shot  # noqa: E402
-from site_data import PAGES, Case, Page  # noqa: E402
+from site_data import PAGES, RELEASES, Case, Page  # noqa: E402
 from testcount import counts  # noqa: E402
 
 FONT = ROOT / "tools" / "assets" / "mono-nf.woff2"
 OUT = ROOT / "docs" / "website"
 BUNDLE = ROOT / "docs" / "index.html"
+
+
+def _version() -> str:
+    """The version this site describes, from the package rather than from a template.
+
+    One source: `zcli_vsphere.__init__`. A number typed into a page is a number that is
+    right until the next release and wrong afterwards.
+    """
+    import sys as _sys
+
+    _sys.path.insert(0, str(ROOT))
+    from zcli_vsphere import __version__
+
+    return f"v{__version__}"
 
 
 def missing() -> list[str]:
@@ -113,7 +127,60 @@ def case_html(page: Page, case: Case) -> str:
     </article>"""
 
 
+def _changelog_file() -> list[tuple[str, str, str]]:
+    """(version, date, body html) for every section of CHANGELOG.md, newest first.
+
+    Read rather than restated. A changelog that exists twice is one that disagrees with
+    itself by the second release, and the copy people actually edit is the file.
+    """
+    from markdown_it import MarkdownIt
+
+    text = (ROOT / "CHANGELOG.md").read_text()
+    md = MarkdownIt()
+    out = []
+    for block in re.split(r"^## ", text, flags=re.M)[1:]:
+        head, _, body = block.partition("\n")
+        version = re.sub(r"[\[\]]", "", head.split("—")[0]).strip()
+        date = head.split("—", 1)[1].strip() if "—" in head else ""
+        if not body.strip():
+            continue          # an empty [Unreleased] is not news
+        out.append((version, date, md.render(body)))
+    return out
+
+
+def changelog_html() -> str:
+    """The releases page: highlights with pictures, then the release's own entries."""
+    highlights = {release.version: release for release in RELEASES}
+    blocks = []
+    for version, date, body in _changelog_file():
+        release = highlights.get(version)
+        page = Page(slug="changelog", title=version)
+        shown = "".join(case_html(page, case) for case in (release.highlights if release
+                                                           else ()))
+        blocks.append(f"""<section class="release" id="v{version.replace('.', '-')}">
+      <div class="relhead">
+        <h2>{html_mod.escape(version)}</h2>
+        <span class="reldate">{html_mod.escape(date)}</span>
+      </div>
+      {f'<p class="relhead-line">{html_mod.escape(release.headline)}</p>' if release else ''}
+      {shown}
+      <details class="relrest"{' open' if not shown else ''}>
+        <summary>Everything in {html_mod.escape(version)}</summary>
+        <div class="relbody">{body}</div>
+      </details>
+    </section>""")
+    return "\n".join(blocks)
+
+
 def page_html(page: Page) -> str:
+    if page.slug == "changelog":
+        return f"""<header class="page-head">
+      <p class="eyebrow">{html_mod.escape(page.blurb)}</p>
+      <h1>{html_mod.escape(page.title)}</h1>
+      {page.intro}
+    </header>
+    {changelog_html()}"""
+
     cases = "\n".join(case_html(page, case) for case in page.cases)
     return f"""<header class="page-head">
       <p class="eyebrow">{html_mod.escape(page.blurb)}</p>
@@ -261,6 +328,28 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
   padding:0 0 10px;white-space:pre-wrap;word-break:break-word;}
 .cmdline.standalone{padding:10px 14px;background:#0F141B;border:1px solid var(--line);
   border-radius:10px;}
+
+/* The releases page. A release is a heading, the few things worth a picture, and then the
+   whole entry from CHANGELOG.md folded away — the pictures are the news, the list is the
+   record. */
+.release{margin:0 0 46px;}
+.relhead{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);
+  padding-bottom:8px;margin-bottom:6px;}
+.relhead h2{margin:0;font-size:1.5rem;color:var(--accent);}
+.reldate{color:var(--muted);font-size:.84rem;}
+.relhead-line{color:var(--ink);font-size:1.02rem;margin:0 0 22px;max-width:80ch;}
+.relrest{border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  padding:0 22px;margin:8px 0 0;}
+.relrest summary{cursor:pointer;padding:14px 0;color:var(--muted);font-size:.9rem;}
+.relrest summary:hover{color:var(--accent);}
+.relrest[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px;}
+.relbody{padding:0 0 18px;max-width:88ch;}
+.relbody h3{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--accent);margin:20px 0 6px;}
+.relbody ul{margin:0;padding-left:20px;}
+.relbody li{margin:0 0 12px;line-height:1.62;}
+.relbody code{font-family:'zmono',monospace;font-size:.86em;color:var(--accent);}
+.brand em{font-style:normal;color:var(--muted);font-weight:400;font-size:.86rem;}
 
 /* The reference cards come from the old page, where the tables were laid out for one
    fixed column. Here they have to survive a phone: the wrapper scrolls, the table does
@@ -542,7 +631,7 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
 </head><body>
 <div class="layout">
   <nav class="rail">
-    <div class="brand"><b>zcli-vsphere</b>
+    <div class="brand"><b>zcli-vsphere <em>{_version()}</em></b>
       <span>{tests['unit']} unit tests · {tests['live read-only'] + tests['live mutating']} live</span></div>
     {nav}
   </nav>

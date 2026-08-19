@@ -939,3 +939,77 @@ def test_the_text_capture_and_the_picture_come_from_one_run():
                          f"{_capture_lines(svg)} in the picture")
 
     assert not wrong, "a capture's two halves disagree:\n  " + "\n  ".join(wrong)
+
+
+def _site_releases():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    from site_data import RELEASES
+
+    return RELEASES
+
+
+def test_every_released_version_has_a_section_on_the_website():
+    """The changelog page is built from `CHANGELOG.md`, so a release cannot be missing —
+    but a release with no *highlights* is one nobody wrote the interesting part of.
+
+    That is the failure mode worth a test: the file gets its entry because writing it is
+    part of cutting the release, and the page quietly shows a version with nothing to look
+    at. Every released version needs at least one thing worth a picture.
+    """
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    versions = [match.group(1) for match in
+                re.finditer(r"^## \[([0-9][^\]]*)\]", (root / "CHANGELOG.md").read_text(), re.M)]
+    assert versions, "the changelog lists no releases"
+
+    shown = {release.version for release in _site_releases()}
+    missing = [version for version in versions if version not in shown]
+    assert not missing, (
+        "released, but nothing on the What's new page shows what changed: "
+        + ", ".join(missing) + " — add a Release to tools/site_data.py")
+
+
+def test_every_release_highlight_has_its_pictures():
+    """A highlight names a TUI snapshot and a CLI capture, and both have to exist.
+
+    Same rule the guide pages live under, applied to the page a reader lands on *first*
+    after an upgrade: a release note illustrated with nothing is a paragraph.
+    """
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    snaps = root / "tests/__snapshots__/test_tui_snapshot"
+    shots = root / "docs/website/assets/cli"
+
+    gaps = []
+    for release in _site_releases():
+        assert release.highlights, f"{release.version} has no highlights"
+        for case in release.highlights:
+            if not case.tui and not case.cli:
+                gaps.append(f"{release.version}/{case.slug}: no picture at all")
+            if case.tui and not (snaps / f"test_{case.tui}.svg").exists():
+                gaps.append(f"{release.version}/{case.slug}: no snapshot {case.tui!r}")
+            if case.cli and not (shots / f"{case.cli}.svg").exists():
+                gaps.append(f"{release.version}/{case.slug}: no capture {case.cli!r}")
+
+    assert not gaps, "release highlights pointing at pictures that do not exist:\n  " + \
+        "\n  ".join(gaps)
+
+
+def test_the_website_states_the_version_it_was_built_from():
+    """One version number, from the package. A site that says 0.2.0 while the tool says
+    0.2.1 is worse than one that says nothing: it dates the whole page.
+    """
+    from pathlib import Path
+
+    from zcli_vsphere import __version__
+
+    root = Path(__file__).resolve().parent.parent
+    page = (root / "docs/website/index.html").read_text()
+    assert f"v{__version__}" in page, (
+        f"the site does not carry v{__version__} — rebuild it with tools/build_site.py")
