@@ -1017,7 +1017,7 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
             line.append(theme.OK if ok else theme.FAIL if item["state"] == "error" else "·",
                         style="ok" if ok else "crit" if item["state"] == "error" else "muted")
             when = item["start"] or item["queued"]
-            line.append(f" {when:%H:%M}  " if when else "  --:--  ", style="muted")
+            line.append(f" {pageview.stamp(when)}  ", style="muted")
             line.append(f"{item['name']:<30.30}", style="ink")
             line.append(f"{item['target'] or '':<20.20}", style="muted")
             # How long it took, computed from the two timestamps the collector already
@@ -1052,7 +1052,11 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
             out.print(Padding(drawn, (0, 0, 0, 1)))
             continue
         out.print(line)
-    out.print(Padding(Text(f"{len(items)} {kind}s", style="muted"), (1, 0, 1, 2)))
+    # `1 tasks` — the listing every other summary in this tool pluralises properly, and
+    # the one you notice because a single task is what a per-object listing usually has.
+    count = len(items)
+    out.print(Padding(Text(f"{count} {kind}{'s' if count != 1 else ''}", style="muted"),
+                      (1, 0, 1, 2)))
 
 
 def _parse_size(text: str) -> float:

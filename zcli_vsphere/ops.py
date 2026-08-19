@@ -17,6 +17,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from pyVmomi import vim, vmodl
 
@@ -675,6 +676,79 @@ def destroy(vm) -> str:
 
 # ── tasks and events ─────────────────────────────────────────────────────────
 
+# vCenter's ceiling for one ReadNextEvents call. Asking for more is not clamped by the
+# server — it is refused outright, with `InvalidArgument: maxCount`, which is how
+# `events -n 4000` died. The collector keeps its position between reads, so more than a
+# thousand is a paged read rather than an unsupported one.
+EVENT_PAGE = 1000
+
+# The same ceiling applies to `ReadPreviousTasks`.
+TASK_PAGE = EVENT_PAGE
+
+
+def _history(collector, read_previous, limit: int, page_size: int,
+             what: str) -> tuple[list, bool]:
+    """The newest `limit` items a history collector holds, newest first.
+
+    Two sources, and using only the second is the bug this exists to prevent. A collector
+    keeps its most recent items in `latestPage` — newest first, ten of them by default —
+    and the scroll position `ResetCollector` sets is *below* that page, so
+    `ReadPrevious…` returns what came before it and never the page itself.
+
+    For events that gap is a few seconds and nobody noticed for months. For tasks it is
+    however long ten tasks take, which on a vCenter that mostly runs its own scheduled
+    jobs is the better part of a week: `tasks -n 8` answered with four days of nightly
+    HCL validations and signature updates, and the power-ons somebody had just done were
+    not in it. A per-object listing was worse — every task a VM had was inside the page
+    that was being skipped, so `vm tasks <ref>` said "no recent tasks" about a VM that had
+    been vMotioned the day before.
+
+    Both reads are guarded, and not out of superstition. pyVmomi deserialises a page
+    whole, and vCenter puts types in it that pyVmomi has no class for: a vMotion writes
+    `HostVMotionManagerVMotionResult` into the task result, a Content Library sync writes
+    a `ContentLibrary` reference, and either raises `KeyError` from inside the SOAP parser
+    — on the newest pyVmomi there is, so this is not a version to upgrade past. One such
+    item must cost the items around it, not the whole answer.
+    """
+    items: list = []
+    seen: set = set()
+    degraded = False
+
+    def take(candidates) -> None:
+        for item in candidates:
+            if len(items) >= limit:
+                return
+            key = getattr(item, "key", None)
+            if key is not None and key in seen:
+                continue          # the boundary can shift between two calls
+            if key is not None:
+                seen.add(key)
+            items.append(item)
+
+    try:
+        take(list(collector.latestPage or []))
+    except Exception as exc:  # noqa: BLE001 - a page this cannot read must not cost the rest
+        degraded = True
+        log.warning(f"could not read the newest {what}: {exc!r}")
+
+    if len(items) >= limit:
+        return items, degraded
+
+    try:
+        collector.ResetCollector()
+        while len(items) < limit:
+            page = read_previous(min(page_size, limit - len(items))) or []
+            if not page:
+                # No more history. Asking again returns the same empty answer forever, so
+                # this ends the loop rather than retrying it.
+                break
+            take(page)
+    except Exception as exc:  # noqa: BLE001 - same reason, one page down
+        degraded = True
+        log.warning(f"stopped reading {what} after {len(items)}: {exc!r}")
+
+    return items, degraded
+
 
 def recent_tasks(session, entity=None, limit: int = 20) -> list[dict]:
     manager = session.content.taskManager
@@ -687,8 +761,8 @@ def recent_tasks(session, entity=None, limit: int = 20) -> list[dict]:
         )
     collector = manager.CreateCollectorForTasks(spec)
     try:
-        collector.RewindCollector()
-        infos = collector.ReadNextTasks(limit) or []
+        infos, degraded = _history(collector, collector.ReadPreviousTasks, limit,
+                                   TASK_PAGE, "tasks")
         out = []
         for info in infos:
             out.append(
@@ -705,17 +779,77 @@ def recent_tasks(session, entity=None, limit: int = 20) -> list[dict]:
                     "error": getattr(info.error, "msg", None) if info.error else None,
                 }
             )
-        out.reverse()  # newest first
-        return out
+        if degraded:
+            # A page pyVmomi could not read cost whatever was in it, and on a per-object
+            # listing that is often the whole answer: every task `xvtest-02` had sat in
+            # the one page that carried its vMotion result. So the same question is asked
+            # of `taskManager.recentTask` instead, through the property collector with the
+            # fields a row needs named — which is how the TUI's pane has always read tasks
+            # and why it never hit this. Older history stays lost; the warning above says
+            # so, and what is recent comes back.
+            out.extend(_recent_task_rows(session, entity, limit))
+        seen: set = set()
+        unique = []
+        for item in out:
+            key = (item["name"], item["target"], _task_when(item))
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(item)
+        # Newest first, sorted rather than assumed: the latest page and the pages behind
+        # it each carry their own order, and a paged read of either is not promised to
+        # arrive in one.
+        unique.sort(key=lambda item: _task_when(item) or _EPOCH, reverse=True)
+        return unique[:limit]
     finally:
         collector.DestroyCollector()
 
 
-# vCenter's ceiling for one ReadNextEvents call. Asking for more is not clamped by the
-# server — it is refused outright, with `InvalidArgument: maxCount`, which is how
-# `events -n 4000` died. The collector keeps its position between reads, so more than a
-# thousand is a paged read rather than an unsupported one.
-EVENT_PAGE = 1000
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def _recent_task_rows(session, entity, limit: int) -> list[dict]:
+    """`taskManager.recentTask`, as `recent_tasks` shapes its rows.
+
+    The fallback for a history page that cannot be deserialised. Scoped to the object when
+    one was named — by entity *name*, because the row deliberately carries no moref: asking
+    the collector for `info.entity` re-breaks what `info.entityName` exists to avoid.
+    """
+    from . import metrics
+
+    try:
+        rows = metrics.recent_tasks(session, limit=limit)
+    except Exception as exc:  # noqa: BLE001 - the fallback must not raise either
+        log.warning(f"could not read the recent tasks: {exc!r}")
+        return []
+
+    wanted = getattr(entity, "name", None) if entity is not None else None
+    return [
+        {
+            "name": row.name,
+            "target": row.target,
+            "state": row.state,
+            "user": row.user,
+            "queued": row.queued,
+            "start": row.started,
+            "end": row.completed,
+            "error": row.error or None,
+        }
+        for row in rows
+        if wanted is None or row.target == wanted
+    ]
+
+
+def _task_when(item: dict):
+    """When a task happened: it started, or failing that it was queued.
+
+    A task that never started still has a queue time, and dropping it to the bottom of the
+    list would hide exactly the ones worth looking at.
+    """
+    when = item.get("start") or item.get("queued")
+    if when is not None and when.tzinfo is None:
+        return when.replace(tzinfo=UTC)
+    return when
 
 
 def recent_events(session, entity=None, limit: int = 20) -> list[dict]:
@@ -730,21 +864,12 @@ def recent_events(session, entity=None, limit: int = 20) -> list[dict]:
         )
     collector = manager.CreateCollectorForEvents(spec)
     try:
-        # `ResetCollector` + `ReadPreviousEvents`, not `RewindCollector` + `ReadNext`.
-        # Rewind moves to the *start* of the history and reads forward, so this returned
-        # the object's oldest events — on a host with 26,000 of them, `events -n 40` was
-        # answering "what happened to this last July". Found by a live test written
-        # months after the feature, which is the whole argument for having them: the shape
-        # was right, the data was right, and the answer was to a different question.
-        collector.ResetCollector()
-        events = []
-        while len(events) < limit:
-            page = collector.ReadPreviousEvents(min(EVENT_PAGE, limit - len(events))) or []
-            if not page:
-                # The object has no more history. Asking again returns the same empty
-                # answer forever, so this is the end of the loop and not a retry.
-                break
-            events.extend(page)
+        # The newest page first and then backwards — see `_history`. This used to be
+        # `ResetCollector` + `ReadPreviousEvents` alone, which silently dropped the ten
+        # most recent events of every answer; before that it was `RewindCollector` +
+        # `ReadNextEvents`, which read from the oldest end and answered about last July.
+        raw, _degraded = _history(collector, collector.ReadPreviousEvents, limit,
+                                  EVENT_PAGE, "events")
         out = [
             {
                 "type": type(event).__name__,
@@ -752,12 +877,10 @@ def recent_events(session, entity=None, limit: int = 20) -> list[dict]:
                 "user": event.userName or "system",
                 "message": (event.fullFormattedMessage or "").strip(),
             }
-            for event in events
+            for event in raw
         ]
-        # Newest first, sorted rather than assumed. A page arrives oldest-first and the
-        # pages themselves walk backwards, so no single reverse puts the whole set in
-        # order — and relying on either ordering is relying on something the API does not
-        # promise.
+        # Newest first, sorted rather than assumed. A page arrives in its own order and
+        # the pages themselves walk backwards, so no single reverse orders the whole set.
         out.sort(key=lambda item: (item["time"] is not None, item["time"]), reverse=True)
         return out
     finally:

@@ -1581,10 +1581,18 @@ def test_more_events_than_one_read_allows_are_paged():
         """
 
         def __init__(self):
-            self.at = len(supply)
+            # The collector holds its ten newest items itself, newest first, and the
+            # scroll position `ResetCollector` sets is *below* them — which is why the
+            # latest page has to be read separately or those ten are never returned.
+            self.page = list(reversed(supply[-10:]))
+            self.at = len(supply) - 10
+
+        @property
+        def latestPage(self):
+            return self.page
 
         def ResetCollector(self):
-            self.at = len(supply)
+            self.at = len(supply) - 10
 
         def RewindCollector(self):
             raise AssertionError("reading from the oldest end returns the wrong events")
@@ -1604,7 +1612,8 @@ def test_more_events_than_one_read_allows_are_paged():
 
     got = ops.recent_events(session, entity=None, limit=2200)
     assert len(got) == 2200, f"asked for 2200 and got {len(got)}"
-    assert asked == [1000, 1000, 200], asked
+    # Ten came from the latest page, so the paged read asks for ten fewer.
+    assert asked == [1000, 1000, 190], asked
     # The *newest* 2200, newest first. Both halves matter: reading from the wrong end
     # returns real events that are simply the wrong ones, which is indistinguishable from
     # working unless something checks the dates.
@@ -2391,3 +2400,148 @@ def test_html_and_json_are_refused_rather_than_writing_a_blank(monkeypatch, tmp_
     assert result.exit_code == 2, result.output
     assert not out.exists(), "it wrote a blank capture anyway"
     assert "--html" in result.output and "--json" in result.output
+
+
+def test_tasks_are_read_from_the_newest_end_too():
+    """Reported off a live vCenter: `tasks -n 8` printed the same two rows four times —
+    an HCL validation and a signature update, alternating.
+
+    They were eight real tasks: the two scheduled jobs a vCenter runs daily, from four
+    consecutive days. The oldest four days it still remembers, because this reader called
+    `RewindCollector` and read *forward* — the identical defect the events reader was
+    fixed for months earlier, sitting beside it, untested because the TUI's pane reads
+    `recentTask` instead and had always been right.
+    """
+    from datetime import datetime, timedelta
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import ops
+
+    start = datetime(2026, 7, 1)
+    supply = [N(descriptionId=f"vim.Task.n{n}", entityName="Datacenters", state="success",
+                reason=N(), queueTime=start + timedelta(hours=n),
+                startTime=start + timedelta(hours=n), completeTime=None, error=None)
+              for n in range(300)]
+    asked: list[int] = []
+
+    class _Collector:
+        """As vCenter's really behaves: ten newest items in `latestPage`, newest first,
+        and a scroll position that starts *below* them."""
+
+        def __init__(self):
+            self.at = len(supply) - 10
+
+        @property
+        def latestPage(self):
+            return list(reversed(supply[-10:]))
+
+        def ResetCollector(self):
+            self.at = len(supply) - 10
+
+        def RewindCollector(self):
+            raise AssertionError("reading forward from the oldest end answers last month")
+
+        def ReadPreviousTasks(self, maxCount):
+            asked.append(maxCount)
+            assert maxCount <= 1000, f"vCenter refuses maxCount={maxCount}"
+            page = supply[max(0, self.at - maxCount):self.at]
+            self.at -= len(page)
+            return page
+
+        def DestroyCollector(self):
+            pass
+
+    session = N(content=N(taskManager=N(
+        CreateCollectorForTasks=lambda spec: _Collector())))
+
+    got = ops.recent_tasks(session, entity=None, limit=8)
+    assert [item["name"] for item in got] == [f"n{n}" for n in range(299, 291, -1)], \
+        "the eight most recent tasks are not what came back"
+    # All eight came out of the latest page, so the history was never paged at all.
+    assert asked == [], asked
+    when = [item["start"] for item in got]
+    assert when == sorted(when, reverse=True), "newest first"
+
+    # And past the latest page, the two sources join without a gap or a repeat.
+    deeper = ops.recent_tasks(session, entity=None, limit=14)
+    assert [item["name"] for item in deeper] == [f"n{n}" for n in range(299, 285, -1)]
+
+
+def test_a_history_page_that_cannot_be_read_costs_only_that_page():
+    """Live, on a VM that had been vMotioned: `vm tasks xvtest-02` said "no recent tasks".
+
+    pyVmomi deserialises a page whole and has no class for
+    `HostVMotionManagerVMotionResult`, which vCenter writes into a vMotion's task result —
+    on the newest pyVmomi there is, so this is not a version to upgrade past. The page
+    raised, and every task that VM had was in it.
+
+    The listing falls back to `taskManager.recentTask`, read through the property collector
+    with the fields a row needs named, which is how the TUI's pane has always read tasks
+    and why it never hit this.
+    """
+    from datetime import datetime
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import metrics, ops
+
+    class _Collector:
+        @property
+        def latestPage(self):
+            raise KeyError("HostVMotionManagerVMotionResult")
+
+        def ResetCollector(self):
+            pass
+
+        def ReadPreviousTasks(self, maxCount):
+            return []
+
+        def DestroyCollector(self):
+            pass
+
+    started = datetime(2026, 8, 19, 8, 42, 24)
+    session = N(
+        content=N(taskManager=N(CreateCollectorForTasks=lambda spec: _Collector())),
+        tasks=lambda: [metrics.RunningTask(
+            name="powerOff", target="xvtest-02", state="success", progress=100,
+            user="Administrator", queued=started, started=started, completed=started)],
+    )
+
+    got = ops.recent_tasks(session, entity=None, limit=5)
+    assert [item["name"] for item in got] == ["powerOff"], got
+    assert got[0]["start"] == started
+
+    # And the scope still holds. `entity` itself is a managed object pyVmomi type-checks,
+    # so the filter is exercised where it is applied: on the entity *name*, because the
+    # row deliberately carries no moref.
+    assert ops._recent_task_rows(session, N(name="xvtest-02"), 5)[0]["name"] == "powerOff"
+    assert ops._recent_task_rows(session, N(name="plop"), 5) == []
+
+
+def test_a_task_row_says_which_day_it_happened(monkeypatch):
+    """The other half of the same report: with only `19:56` on the row, four days of the
+    same nightly job read as one job printed four times.
+
+    Both surfaces use one format constant, so this cannot come back on one of them.
+    """
+    from datetime import datetime
+
+    from zcli_vsphere import pageview
+    from zcli_vsphere.tui import panes
+
+    rows = [{"name": "SigUpdateTask", "target": "Datacenters", "state": "error",
+             "user": "system", "queued": None, "start": datetime(2026, 7, 4, 19, 56),
+             "end": datetime(2026, 7, 4, 19, 56, 9), "error": "A general system error"},
+            {"name": "SigUpdateTask", "target": "Datacenters", "state": "error",
+             "user": "system", "queued": None, "start": datetime(2026, 7, 3, 19, 56),
+             "end": datetime(2026, 7, 3, 19, 56, 9), "error": "A general system error"}]
+
+    from zcli_vsphere import ops
+
+    monkeypatch.setattr(ops, "recent_tasks", lambda *a, **kw: rows)
+    result, _ = run(monkeypatch, ["tasks"])
+    assert result.exit_code == 0, result.output
+    printed = " ".join(result.output.split())
+    assert "07-04 19:56" in printed and "07-03 19:56" in printed, printed
+    # And the TUI's clock, which is the same moment in the other surface.
+    assert "07-04 19:56:00" in panes._clock(rows[0]["start"]).plain
+    assert pageview.stamp(rows[0]["start"]).startswith("07-04 ")

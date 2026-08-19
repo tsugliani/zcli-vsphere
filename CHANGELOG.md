@@ -19,6 +19,39 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ## [Unreleased]
 
+### Fixed
+
+- **`tasks` was answering with the oldest tasks vCenter still remembers, not the newest.**
+  It called `RewindCollector` and read *forward* — the same defect the events reader was
+  fixed for months earlier, sitting beside it and untested because the TUI's pane reads
+  `recentTask` instead and had always been right. On a vCenter whose history is mostly its
+  own scheduled work, `tasks -n 8` answered with four days of nightly HCL validations and
+  signature updates.
+
+- **The ten newest tasks — and the ten newest events — were skipped entirely.** A history
+  collector holds its most recent items in `latestPage`, and the scroll position
+  `ResetCollector` sets is *below* that page, so `ReadPrevious…` returns what came before
+  it and never the page itself. For events that gap is a few seconds and went unnoticed;
+  for tasks it is however long ten tasks take, which is why a VM powered on minutes ago was
+  not in the list. Both readers take the latest page first now, then walk backwards.
+
+- **`vm tasks <ref>` said "no recent tasks" about objects that had them.** Every task the VM
+  had was inside the page being skipped. Worse on a VM that had been vMotioned: pyVmomi
+  deserialises a page whole and has no class for `HostVMotionManagerVMotionResult`, which
+  vCenter writes into a vMotion's task result, so the page raised `KeyError` — on the newest
+  pyVmomi there is. A page that cannot be read now costs only that page, and the listing
+  falls back to `taskManager.recentTask` read field by field, which is how the TUI's pane
+  has always avoided this.
+
+- **A task row says which day it happened.** It printed `19:56` and nothing else, so four
+  days of the same nightly job read as one job printed four times. Both surfaces use one
+  format now — `08-19 04:30:01`, the same the events pane has always used. In the TUI the
+  ENDED column stays time-only beside a dated STARTED, because repeating the date there
+  pushed the column off a hundred-column terminal.
+
+- **`1 tasks`.** Every other summary in the tool pluralises; this one did not, and a
+  per-object listing is exactly where the count is one.
+
 ## [0.2.1] — 2026-08-19
 
 ### Changed

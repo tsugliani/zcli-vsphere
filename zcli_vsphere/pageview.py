@@ -320,6 +320,27 @@ def tools_rows(row: dict, vm, *, continued: str = " ") -> list:
 
 
 
+# How a moment is written, everywhere either surface writes one: month, day, and the time.
+#
+# Reported against `tasks`, which printed `19:56` and nothing else: a vCenter's history is
+# mostly its own scheduled work, so the answer read as the same two rows over and over —
+# the HCL validation and the signature update, one pair per day. They were four different
+# days, and the column that would have said so was not there.
+STAMP = "%m-%d %H:%M:%S"
+
+
+def stamp(when) -> str:
+    """`08-19 04:30:12`, or blanks of the same width when there is no timestamp.
+
+    Blanks rather than a dash, so a row with no time still lines its columns up with the
+    rows above it — which is the only reason the width is worth pinning.
+    """
+    from datetime import datetime
+
+    width = len(datetime(2000, 12, 31, 23, 59, 59).strftime(STAMP))
+    return f"{when:{STAMP}}" if when else " " * width
+
+
 EVENT_INDENT_TIME = 16
 
 

@@ -69,9 +69,23 @@ def short_user(name: str) -> str:
     return name.rsplit("\\", 1)[-1].rsplit("@", 1)[0]
 
 
-def _clock(when) -> Text:
-    """A timestamp as `14:02:11`, or nothing when there is not one."""
-    return Text(f"{when:%H:%M:%S}" if when else "", style=theme.MUTED)
+def _clock(when, *, date: bool = True) -> Text:
+    """A timestamp as `08-19 14:02:11`, or blanks when there is not one.
+
+    With the date, in the same format the events pane and the CLI use. It read `14:02:11`,
+    which is unambiguous for a task that started while you were watching and useless for
+    one that did not — and it is the same pane either way. Four nightly jobs from four
+    different days read as one job printed four times.
+
+    `date=False` for a column that sits beside a dated one: the ENDED time of a task whose
+    STARTED says the day does not need to repeat it, and at a hundred columns repeating it
+    pushed ENDED off the pane entirely.
+    """
+    from ..pageview import stamp
+
+    if not when:
+        return Text("", style=theme.MUTED)
+    return Text(stamp(when) if date else f"{when:%H:%M:%S}", style=theme.MUTED)
 
 
 def progress_bar(percent: float, width: int = 12) -> Text:
@@ -321,7 +335,7 @@ class TaskScreen(Screen):
          lambda t: Text(t.state, style=TASK_COLOUR.get(t.state, theme.MUTED))),
         ("user", "USER", lambda t: Text(short_user(t.user), style=theme.MUTED)),
         ("started", "STARTED", lambda t: _clock(t.started or t.queued)),
-        ("ended", "ENDED", lambda t: _clock(t.completed)),
+        ("ended", "ENDED", lambda t: _clock(t.completed, date=False)),
         # Computed, because vCenter reports the two timestamps and no duration, and
         # subtracting them in your head is not reading a table. "DURATION" rather than
         # "TOOK": the column is running time on a task still going and total time on one
