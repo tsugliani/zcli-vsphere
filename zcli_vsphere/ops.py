@@ -115,6 +115,73 @@ def _tools_running(vm) -> bool:
     return bool(guest) and guest.toolsRunningStatus == "guestToolsRunning"
 
 
+def _endpoint(obj) -> str:
+    """The host this object's own API calls go to, as pyVmomi's stub records it.
+
+    Read from the object rather than passed in: every power function here takes a managed
+    object and nothing else, and threading a session through all of them to answer one
+    question would be the sort of change that gets reverted for being noisy.
+    """
+    host = getattr(getattr(obj, "_stub", None), "host", "") or ""
+    return host.rsplit(":", 1)[0].strip().lower() if host else ""
+
+
+def serves_this_session(vm) -> bool:
+    """True when this VM *is* the appliance answering the calls being made about it.
+
+    A vCenter appliance is a VM in its own inventory, so `vm shutdown vcsa` is a perfectly
+    well-formed request to end the session making it. It went through: Tools was running,
+    so the guest-shutdown refusal did not apply, `ShutdownGuest()` was dispatched, and the
+    reply never came because the thing that would have sent it was shutting down. What the
+    operator saw was `unhandled RemoteDisconnected`, and what they had was a vCenter that
+    stayed off for three days while its hosts kept answering — which reads as an outage,
+    not as something a command did.
+
+    Matched on evidence rather than on the name: the endpoint the stub is talking to,
+    against the guest hostname and every address Tools reports. A VM merely *called* vcsa
+    is somebody else's vCenter and none of this tool's business.
+    """
+    endpoint = _endpoint(vm)
+    if not endpoint:
+        return False
+
+    known = {endpoint}
+    try:
+        import socket
+
+        known.update(info[4][0] for info in socket.getaddrinfo(endpoint, None))
+    except Exception:  # noqa: BLE001 - no DNS is not evidence either way
+        pass
+
+    guest = getattr(vm, "guest", None)
+    mine = {(getattr(guest, "hostName", "") or "").strip().lower()}
+    mine.add((getattr(guest, "ipAddress", "") or "").strip())
+    for nic in getattr(guest, "net", None) or []:
+        mine.update(address.strip() for address in (nic.ipAddress or []))
+    mine.discard("")
+
+    return bool(known & mine)
+
+
+def _refuse_if_it_is_this_vcenter(vm, what: str) -> None:
+    """The one refusal `-y` cannot skip, because consent is not the problem here.
+
+    There is no safe way to do this *through this session*: the request and the thing that
+    would carry it out are the same appliance. Connecting to the ESXi host underneath is,
+    which is what the hint says.
+    """
+    if not serves_this_session(vm):
+        return
+    endpoint = _endpoint(vm)
+    raise UsageError(
+        f"{vm.name} is the vCenter this session is connected through ({endpoint})",
+        detail=f"a {what} here ends the session carrying it out, and vCenter cannot "
+               "power itself back on afterwards",
+        hint="do it from the ESXi host that runs it — connect to the host with "
+             "`zcli-vsphere env add` and repeat the command there",
+    )
+
+
 def power_on(vm) -> str:
     if vm.runtime.powerState == POWER_ON:
         return "already on"
@@ -124,6 +191,7 @@ def power_on(vm) -> str:
 
 def power_off(vm) -> str:
     """Hard power off — the equivalent of pulling the cord."""
+    _refuse_if_it_is_this_vcenter(vm, "hard power off")
     if vm.runtime.powerState == POWER_OFF:
         return "already off"
     task(vm.PowerOffVM_Task())
@@ -132,6 +200,7 @@ def power_off(vm) -> str:
 
 def shutdown(vm, *, wait: int = 300) -> str:
     """Graceful guest shutdown. Refuses without Tools rather than falling back to hard."""
+    _refuse_if_it_is_this_vcenter(vm, "guest shutdown")
     if vm.runtime.powerState == POWER_OFF:
         return "already off"
     if not _tools_running(vm):
@@ -154,6 +223,7 @@ def shutdown(vm, *, wait: int = 300) -> str:
 
 def restart(vm) -> str:
     """Graceful guest reboot. Same refusal as shutdown."""
+    _refuse_if_it_is_this_vcenter(vm, "guest reboot")
     if vm.runtime.powerState != POWER_ON:
         raise UsageError(f"{vm.name} is not powered on")
     if not _tools_running(vm):
@@ -166,6 +236,7 @@ def restart(vm) -> str:
 
 
 def reset(vm) -> str:
+    _refuse_if_it_is_this_vcenter(vm, "reset")
     if vm.runtime.powerState != POWER_ON:
         raise UsageError(f"{vm.name} is not powered on")
     task(vm.ResetVM_Task())
@@ -669,6 +740,7 @@ def clone(vm, name: str, folder, *, pool=None, datastore=None, host=None,
 
 
 def destroy(vm) -> str:
+    _refuse_if_it_is_this_vcenter(vm, "destroy")
     if vm.runtime.powerState == POWER_ON:
         task(vm.PowerOffVM_Task())
     task(vm.Destroy_Task())

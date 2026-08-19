@@ -2589,3 +2589,92 @@ def test_activity_prints_oldest_first_so_the_newest_is_by_the_prompt(monkeypatch
 
     assert [item["name"] for item in _json.loads(machine.output)] == \
         ["powerOff", "SigUpdateTask"], "the machine order changed under scripts"
+
+
+def _appliance(name="vcsa", endpoint="vcsa.cloud.zpod.io", hostname="vcsa.cloud.zpod.io",
+               address="10.60.60.10"):
+    """A VM that is the vCenter answering the calls made about it."""
+    from types import SimpleNamespace as N
+
+    return N(
+        name=name,
+        _stub=N(host=f"{endpoint}:443"),
+        guest=N(hostName=hostname, ipAddress=address, toolsRunningStatus="guestToolsRunning",
+                net=[N(ipAddress=[address])]),
+        runtime=N(powerState="poweredOn"),
+    )
+
+
+def test_the_vcenter_you_are_connected_through_cannot_be_powered_off():
+    """It happened. `vm shutdown vcsa -y` against the environment `vcsa` serves is a
+    well-formed request to end the session carrying it out: Tools was running so the
+    guest-shutdown refusal did not apply, `ShutdownGuest()` went out, and the reply never
+    came. The operator saw `unhandled RemoteDisconnected` and a vCenter that stayed off for
+    three days while its hosts kept answering — which reads as an outage, not as something
+    a command did.
+
+    Every power operation refuses now, and `-y` is not an escape: consent was never the
+    missing part.
+    """
+    import pytest as _pytest
+
+    from zcli_vsphere import ops
+    from zcli_vsphere.errors import UsageError
+
+    for operation in (ops.shutdown, ops.power_off, ops.restart, ops.reset, ops.destroy):
+        with _pytest.raises(UsageError) as raised:
+            operation(_appliance())
+        message = f"{raised.value}"
+        assert "connected through" in message, (operation.__name__, message)
+        assert "vcsa.cloud.zpod.io" in message, (operation.__name__, message)
+
+
+def test_the_appliance_is_recognised_by_address_when_it_has_no_name():
+    """Tools reports addresses long before it reports a hostname, and an environment is
+    as often registered by IP as by name. Either side of the match is enough."""
+    from zcli_vsphere import ops
+
+    by_address = _appliance(endpoint="10.60.60.10", hostname="", address="10.60.60.10")
+    assert ops.serves_this_session(by_address)
+
+    on_a_second_nic = _appliance(endpoint="10.60.60.10", hostname="", address="")
+    on_a_second_nic.guest.net[0].ipAddress = ["172.16.0.4", "10.60.60.10"]
+    assert ops.serves_this_session(on_a_second_nic)
+
+
+def test_another_vcenter_is_somebody_elses_business():
+    """The refusal is about *this* session's appliance, not about the word vcsa. A VM
+    called `vcsa` in an environment managed from somewhere else is an ordinary VM, and a
+    guard that stopped there would be one people learn to work around."""
+    from zcli_vsphere import ops
+
+    other = _appliance(name="vcsa", endpoint="vcsa.timetest.zpod.io",
+                       hostname="vcsa.cloud.zpod.io", address="10.60.60.10")
+    assert not ops.serves_this_session(other)
+
+    ordinary = _appliance(name="zbox-01", endpoint="vcsa.cloud.zpod.io",
+                          hostname="zbox-01.cloud.zpod.io", address="10.60.60.31")
+    assert not ops.serves_this_session(ordinary)
+    # And it gets past the guard: what stops it now is the fake having no API to call,
+    # which is one line further in than the refusal.
+    import pytest as _pytest
+
+    with _pytest.raises(AttributeError, match="PowerOffVM_Task"):
+        ops.power_off(ordinary)
+
+
+def test_the_tui_cannot_do_it_either():
+    """Same function behind both surfaces, which is the point of the guard living in
+    `ops` rather than in the command."""
+    import pytest as _pytest
+
+    from zcli_vsphere.errors import UsageError
+    from zcli_vsphere.tui import actions
+
+    powered = {action.key: action for action in actions.VM_ACTIONS}
+    for key in ("s", "o", "r", "e"):
+        action = powered[key]
+        with _pytest.raises(UsageError):
+            # The pane hands the row it is sitting on; the object inside it is the same
+            # one the command resolves.
+            action.run(None, {"obj": _appliance()})

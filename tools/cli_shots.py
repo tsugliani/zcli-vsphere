@@ -88,12 +88,45 @@ SHOTS: list[tuple] = [
     # console this records, so the picture would be blank. The keymap page shows the TUI's
     # help overlay instead, which is the same question answered by the other surface.
     ("doctor", ["doctor"], 110),
-    # The power section: what the guest-operation refusal looks like, which is the
-    # sentence that section is about. Read-only — it refuses before doing anything.
-    ("shutdown-refused", ["vm", "shutdown", "vcsa", "-y"], 110, 5),
+    # There was a `vm shutdown vcsa -y` here, captured for the power section on the
+    # grounds that it refuses. It does not: `vcsa` is the appliance the environment is
+    # served by, Tools was running, and the exit 5 in its expectation was the session
+    # dying mid-call. It shut down a vCenter for three days and the picture of it was
+    # published as a feature. The guard in `ops` stops the command; this list stops the
+    # idea — see `REFUSED_VERBS` below.
     # No `config path` shot: it prints the operator's home directory, and a published
     # screenshot is not the place for one. `doctor` is the same information redacted.
 ]
+
+
+# Nothing here may change an estate. A screenshot is not worth a power operation, and the
+# judgement "this one refuses anyway" is exactly the judgement that was wrong: it read the
+# expected exit code as proof of a refusal when it was proof of a disconnect. So the rule
+# is on the verb, checked before anything runs, rather than on a reading of what the verb
+# will do this time.
+REFUSED_VERBS = frozenset({
+    "shutdown", "off", "on", "reset", "restart", "suspend", "resume", "rm", "destroy",
+    "delete", "deploy", "clone", "move", "migrate", "sync", "force-sync", "maintenance",
+    "evacuate", "snapshot", "revert", "add", "edit", "set", "connect", "disconnect",
+    "keys", "acknowledge", "ack", "enter", "exit",
+})
+
+# Group names, not actions. `net list` and `vm net targets` read; `net` is refused only
+# where a mutating leaf follows it, which the words above already catch.
+GROUPS = frozenset({"vm", "host", "cluster", "ds", "net", "pool", "vapp", "template",
+                    "env", "alarm", "config", "index"})
+
+
+def is_read_only(argv: list[str]) -> tuple[bool, str]:
+    """Whether a shot only reads. Returns the offending word when it does not."""
+    for word in argv:
+        if word.startswith("-"):
+            continue
+        if word.lower() in GROUPS:
+            continue
+        if word.lower() in REFUSED_VERBS:
+            return False, word
+    return True, ""
 
 
 def capture(env: str, name: str, argv: list[str], width: int, expect: int = 0) -> bool:
@@ -109,6 +142,12 @@ def capture(env: str, name: str, argv: list[str], width: int, expect: int = 0) -
     """
     import shutil
     import tempfile
+
+    ok, verb = is_read_only(argv)
+    if not ok:
+        print(f"  ! {name}: refused — `{verb}` can change an estate, and a screenshot is "
+              "not a reason to")
+        return False
 
     OUT.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix="zcli-shot-"))

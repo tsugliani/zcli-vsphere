@@ -1013,3 +1013,30 @@ def test_the_website_states_the_version_it_was_built_from():
     page = (root / "docs/website/index.html").read_text()
     assert f"v{__version__}" in page, (
         f"the site does not carry v{__version__} — rebuild it with tools/build_site.py")
+
+
+def test_no_website_capture_can_change_an_estate():
+    """The capture tool ran `vm shutdown vcsa -y` against a live vCenter for a screenshot.
+
+    It was in the list because somebody — me — read its expected exit code as proof that it
+    refuses. It does not refuse: `vcsa` was the appliance serving that environment, Tools
+    was running, and exit 5 was the session dying mid-call. A vCenter stayed off for three
+    days and the picture of it was published captioned as a feature.
+
+    So the rule is on the verb and checked here, where it runs on every commit, rather than
+    in the tool nobody runs on a schedule.
+    """
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    from cli_shots import SHOTS, is_read_only
+
+    offenders = [(shot[0], word) for shot in SHOTS
+                 for ok, word in [is_read_only(shot[1])] if not ok]
+    assert not offenders, "captures that can change an estate: " + str(offenders)
+
+    # And the check itself has teeth.
+    assert is_read_only(["vm", "shutdown", "vcsa", "-y"]) == (False, "shutdown")
+    assert is_read_only(["host", "maintenance", "enter", "esxi11"])[0] is False
+    assert is_read_only(["vm", "net", "targets", "vcsa"]) == (True, "")

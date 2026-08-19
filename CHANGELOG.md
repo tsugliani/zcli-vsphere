@@ -21,6 +21,25 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Fixed
 
+- **Powering off the vCenter you are connected through is refused.** `vm shutdown vcsa`
+  against the environment `vcsa` serves is a well-formed request to end the session
+  carrying it out: Tools is running on an appliance, so the guest-shutdown refusal does not
+  apply, `ShutdownGuest()` goes out, and the reply never comes because the thing that would
+  have sent it is shutting down. What you see is `unhandled RemoteDisconnected` and a
+  vCenter that is off — with no way to start it from the tool that stopped it. `shutdown`,
+  `off`, `restart`, `reset` and `destroy` now refuse when the target is the appliance
+  answering the calls, matched on the endpoint the session is talking to against the guest
+  hostname and every address Tools reports — never on the name, so another vCenter is still
+  somebody else's business. `-y` does not skip it: consent was never the missing part. The
+  refusal names the ESXi host as the place to do it from.
+
+- **No website capture can change an estate.** The picture for the power section was a real
+  `vm shutdown vcsa -y` run against a live vCenter, in the list because its expected exit
+  code was read as proof that it refuses. It was proof of a disconnect. The capture tool
+  refuses mutating verbs outright now, a test in the suite holds the shot list to it, and
+  that page shows the VMware Tools block instead — which is the read that actually answers
+  whether a guest operation can reach a VM.
+
 - **`tasks` was answering with the oldest tasks vCenter still remembers, not the newest.**
   It called `RewindCollector` and read *forward* — the same defect the events reader was
   fixed for months earlier, sitting beside it and untested because the TUI's pane reads

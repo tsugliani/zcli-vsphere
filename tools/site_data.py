@@ -240,8 +240,11 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
                    "zcli-vsphere vm info vcsa"),
     "op-nics": ("every_pane_has_a_picture[nics.NicScreen]", "nic-targets",
                 "zcli-vsphere vm net targets vcsa"),
+    # The CLI half is the Tools block, not a power command: whether a guest operation can
+    # reach this VM at all is what the section is about, and it is the read that answers
+    # it. There was a captured `vm shutdown` here — see the note in tools/cli_shots.py.
     "op-power": ("every_pane_has_a_picture[detail.ConfirmActionScreen]",
-                 "shutdown-refused", "zcli-vsphere vm shutdown vcsa"),
+                 "vm-info", "zcli-vsphere vm info vcsa -s identity, utilisation, vmware-tools"),
     "op-maint": ("detail_screen_host_maintenance", "host-evacuation",
                  "zcli-vsphere host info esxi11 -s evacuation"),
     "op-console": ("every_pane_has_a_picture[detail.ConsoleScreen]", "", ""),
