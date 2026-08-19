@@ -6229,12 +6229,17 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
     assert not off_skeleton, f"these popups are not built from the skeleton: {off_skeleton}"
 
     # None of them takes the terminal. 200 columns is the test; the ceiling is well under.
-    # One exception, asked for and reasoned: the events pane is the only one holding
-    # prose rather than fields, and the whole reason to open it is the long message. A
-    # ceiling that is right for a form is wrong for a paragraph. Everything else still
-    # obeys, and the exception is named here rather than being a number that quietly
-    # drifted upwards.
-    prose = {"detail.EventScreen"}
+    # Two exceptions, each asked for and each reasoned, named here rather than left as a
+    # number that quietly drifted upwards:
+    #
+    # * the events pane is the only one holding prose rather than fields, and the whole
+    #   reason to open it is the long message — a ceiling right for a form is wrong for a
+    #   paragraph;
+    # * the palette is not a popup *over* what you are reading, it is what you are
+    #   reading. It lists inventory paths, as long as somebody's folder structure, and at
+    #   96 columns it truncated the one column worth looking at while leaving half a wide
+    #   terminal empty. Asked for explicitly: 85% of the screen.
+    prose = {"detail.EventScreen", "app.PaletteScreen"}
     greedy = {name: got["width"] for name, got in measured.items()
               if got["width"] > 130 and name not in prose}
     assert not greedy, f"popups that filled a 200-column terminal: {greedy}"
@@ -8825,3 +8830,33 @@ def test_a_page_waiting_on_the_vcenter_spins_rather_than_saying_so_in_prose():
     assert "reading the rest" not in shown, "the sentence is back"
     assert shown.strip(), "the fast half was not painted"
     assert not after, "the spinner outlived the answer"
+
+
+def test_the_palette_takes_most_of_a_wide_terminal():
+    """Asked for: 85% of the available space, whatever that is.
+
+    It was 86 fixed columns, under `.pane-modal`'s shared 96-column ceiling — a rule that
+    is right for a form over a page you are still reading, and wrong for the one pane that
+    *is* the page: it lists inventory paths, and on a wide terminal it truncated them while
+    leaving half the screen empty.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def width_at(columns: int) -> int:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(columns, 30)) as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+k")
+            await pilot.pause()
+            return app.screen.query_one("#palette").size.width
+
+    for columns in (80, 100, 160, 220):
+        got = asyncio.run(width_at(columns))
+        share = got / columns
+        assert 0.78 <= share <= 0.88, f"at {columns} columns the palette took {share:.0%}"
+        # And the point of the change: it keeps growing past where it used to stop.
+        if columns >= 160:
+            assert got > 96, f"still capped at {got} columns on a {columns}-column terminal"

@@ -211,9 +211,20 @@ PaletteScreen {
 }
 
 /* Width and where it sits. The border and background come from `.pane-modal`, which this
-   pane declared its own copy of. */
+   pane declared its own copy of.
+
+   A share of the terminal rather than 86 fixed columns: what this pane shows is paths,
+   and a path is as long as somebody's folder structure. On a wide terminal the fixed
+   width left two thirds of the screen empty while truncating the one column worth
+   reading. */
 #palette {
-    width: 86;
+    width: 85%;
+    /* The one modal that overrides `.pane-modal`'s 96-column ceiling, and the reason that
+       rule asks a pane to say why: this one is not a popup over something you are reading,
+       it is the thing you are reading. It lists inventory *paths* — as long as somebody's
+       folder structure — grouped by type, and at 96 columns on a wide terminal it
+       truncated the only column worth looking at while leaving half the screen empty. */
+    max-width: 85%;
     max-height: 80%;
     margin-top: 2;
 }

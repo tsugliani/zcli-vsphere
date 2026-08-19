@@ -33,6 +33,14 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Changed
 
+- **Ctrl+K takes 85% of the terminal.** It was 86 fixed columns, under the 96-column
+  ceiling every popup shares — a rule that is right for a form over a page you are still
+  reading, and wrong for the one pane that *is* the page. It lists inventory paths, as long
+  as somebody's folder structure, so on a wide terminal it truncated the one column worth
+  looking at while leaving half the screen empty. It grows with the terminal now; the
+  ceiling still holds for every other popup, and the exception is named in the test that
+  enforces it.
+
 - **A page still waiting on the vCenter spins, instead of saying so in prose.** A host page
   paints what it knows without a round trip and fills the rest from a worker; the gap was
   announced with `reading the rest from the vCenter…` in grey — a sentence, in the one place
