@@ -31,6 +31,14 @@ cannot fall behind the file, and the file is still the only place the changelog 
   which writes OSC 52 and so reaches the machine the *terminal* is on rather than the one
   the app is running on.
 
+### Changed
+
+- **A page still waiting on the vCenter spins, instead of saying so in prose.** A host page
+  paints what it knows without a round trip and fills the rest from a worker; the gap was
+  announced with `reading the rest from the vCenter…` in grey — a sentence, in the one place
+  where every other pane in the app shows the same spinner. It is that spinner now, inline,
+  where the next block will appear, and it goes when the answer lands.
+
 ### Fixed
 
 - **A long path no longer collides with the column beside it.** `vm screenshot`'s download

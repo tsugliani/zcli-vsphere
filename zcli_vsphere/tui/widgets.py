@@ -457,6 +457,16 @@ class Spinner(Static):
         content-align: center middle;
         color: $text-muted;
     }
+    /* Under content that is already on screen rather than over an empty pane: one line,
+       where the next block will appear. A page that shows what it knows and spins for the
+       rest was saying `reading the rest from the vCenter…` in grey — prose in the place
+       everything else in the app puts this exact spinner. */
+    Spinner.inline {
+        width: 100%;
+        height: 1;
+        content-align: left middle;
+        padding: 0 0 0 3;
+    }
     """
 
     def __init__(self, text: str = "loading", **kw):

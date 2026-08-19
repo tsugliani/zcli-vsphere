@@ -57,6 +57,7 @@ from .widgets import (
     HeaderBar,
     KeyHints,
     PaneBar,
+    Spinner,
     checkbox,
     key_hint,
     pane_hints,
@@ -1191,6 +1192,12 @@ class DetailScreen(DeployRunner, Screen):
             info.border_title = self._pane_title()
             with info:
                 yield Static(id="info")
+                # Sits under whatever was painted without a round trip, for as long as the
+                # rest is on the wire. Mounted here rather than created per build so the
+                # page never grows a second one.
+                spinner = Spinner(id="stillloading", classes="inline")
+                spinner.display = False
+                yield spinner
             act = VerticalScroll(classes="pane", id="actionpane")
             # The letters in this list run inside the actions pane, not from here — the
             # title has to say so, or it is a footer promising keys that do nothing.
@@ -1344,9 +1351,13 @@ class DetailScreen(DeployRunner, Screen):
         info = self.query_one("#info", Static)
         fast = self._fast_sections()
         if fast.plain.strip():
-            fast.append("\n   reading the rest from the vCenter…\n", style=theme.MUTED)
             info.loading = False
             info.update(fast)
+            # The app's own spinner, in the place the rest will appear — the same one every
+            # other pane shows while it waits. This was a grey sentence saying `reading the
+            # rest from the vCenter…`, which is the one thing in the app that announced
+            # waiting in prose instead.
+            self.query_one("#stillloading", Spinner).display = True
         else:
             # Nothing to show yet — a type whose whole page needs the wire. The spinner is
             # still better than a blank pane.
@@ -1385,6 +1396,7 @@ class DetailScreen(DeployRunner, Screen):
         info = self.query_one("#info", Static)
         info.loading = False
         info.update(sections)
+        self.query_one("#stillloading", Spinner).display = False
 
     def _alarm_block(self):
         """Triggered alarms on this object, worst first."""

@@ -8778,3 +8778,50 @@ def test_a_detail_page_stays_within_its_round_trip_budget():
     assert not over, (
         "these pages cost more collector calls than their budget: " + repr(over)
         + " — if the extra read is deliberate, raise the number here and say why")
+
+
+def test_a_page_waiting_on_the_vcenter_spins_rather_than_saying_so_in_prose():
+    """A host page paints what it knows immediately and fills the rest from a worker. The
+    gap used to be announced with `reading the rest from the vCenter…` in grey — prose, in
+    the one place where every other pane in this app shows the same spinner.
+
+    So: the app's own `Spinner`, inline, where the next block will appear, and gone the
+    moment the worker paints.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+    from zcli_vsphere.tui.widgets import Spinner
+
+    session = DemoSession()
+    row = next(r for r in session.cached("h"))  # `h` is the host tag in this app
+
+    async def drive():
+        app = ZcliApp(session)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            screen = DetailScreen(row)
+            # The fixture answers instantly, so the worker is held back to leave the page
+            # in the state a real vCenter puts it in for a second or two.
+            screen._build = lambda: None
+            app.push_screen(screen)
+            await pilot.pause()
+
+            spinner = screen.query_one("#stillloading", Spinner)
+            painted = screen.query_one("#info").render()
+            waiting = (spinner.display,
+                       painted.plain if hasattr(painted, "plain") else str(painted))
+
+            # And what the worker does when it lands.
+            screen._paint(screen._sections())
+            await pilot.pause()
+            return waiting, spinner.display
+
+    (spinning, shown), after = asyncio.run(drive())
+
+    assert spinning, "nothing said the page was still filling in"
+    assert "reading the rest" not in shown, "the sentence is back"
+    assert shown.strip(), "the fast half was not painted"
+    assert not after, "the spinner outlived the answer"
