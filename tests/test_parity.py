@@ -198,8 +198,8 @@ ACTION_TO_COMMAND = {
     ("vm", "xvMotion"): "vm xvmotion",
     ("tpl", "deploy from this"): "vm deploy",
     ("tpl", "delete template"): "template unsync",
-    ("h", "enter maintenance"): "host maint",
-    ("h", "exit maintenance"): "host maint",
+    ("h", "enter maintenance"): "host maintenance",
+    ("h", "exit maintenance"): "host maintenance",
     ("h", "services"): "host service",
     ("va", "power on"): "vapp on",
     ("va", "shutdown"): "vapp shutdown",
@@ -1048,3 +1048,43 @@ def test_no_website_capture_can_change_an_estate():
     assert is_read_only(["vm", "shutdown", "vcsa", "-y"]) == (False, "shutdown")
     assert is_read_only(["host", "maintenance", "enter", "esxi11"])[0] is False
     assert is_read_only(["vm", "net", "targets", "vcsa"]) == (True, "")
+
+
+def test_no_json_row_carries_a_drawing():
+    """`--json` is read by a program, and a program cannot use `"evc": "—"`.
+
+    Reported across five commands: an em dash where a value is unset, `"hosts": "3"` for a
+    number, `"cpu": "56 GHz"` for a quantity, and block characters where the table draws a
+    bar. Every column now declares a machine value beside its display one, and this walks
+    the descriptors to keep it that way — a column added without one is caught here rather
+    than in somebody's pipeline.
+    """
+    from zcli_vsphere import theme
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.objects import TYPES
+    from zcli_vsphere.render import json_row
+
+    session = DemoSession()
+    drawings = set("█░▁▂▃▄▅▆▇●○✓✗↑—│┤┬─╭╮╰╯")
+
+    naked = [f"{tag}.{column.header}" for tag, spec in TYPES.items()
+             for column in spec.columns if not column.raw and column.header != "NAME"]
+    assert not naked, f"columns with no machine value: {naked}"
+
+    offenders = []
+    for tag, spec in TYPES.items():
+        try:
+            rows = [json_row(spec, row) for row in session.cached(tag)]
+        except Exception:  # noqa: BLE001 - a type the fixture does not carry
+            continue
+        for row in rows:
+            for key, value in row.items():
+                if key in ("name", "path", "type", "moref"):
+                    continue
+                if isinstance(value, str):
+                    if set(value) & drawings:
+                        offenders.append(f"{tag}.{key} = {value!r}")
+                    elif value.isdigit():
+                        offenders.append(f"{tag}.{key} = {value!r} (a number as a string)")
+
+    assert not offenders, "display values in --json:\n  " + "\n  ".join(sorted(offenders))

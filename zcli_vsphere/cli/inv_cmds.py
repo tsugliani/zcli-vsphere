@@ -1334,7 +1334,8 @@ service_app.command("disable")(_service_op(
 # which is the sort of gap the parity rule is for. Both surfaces call ops.maintenance.
 
 maint_app = typer.Typer(no_args_is_help=True)
-host_app.add_typer(maint_app, name="maint", help="Enter or leave maintenance mode.")
+host_app.add_typer(maint_app, name="maintenance",
+                   help="Enter or leave maintenance mode.")
 
 
 def _maint_op(enter: bool, doc: str):

@@ -151,6 +151,24 @@ def mb_limit(allocation) -> str:
     return f"{limit / 1024:.0f} GB" if limit >= 1024 else f"{limit} MB"
 
 
+def _limit_of(allocation) -> int | None:
+    """A resource limit as a number, or `null` for unlimited — never the word."""
+    limit = getattr(allocation, "limit", None) if allocation is not None else None
+    return None if limit is None or limit < 0 else int(limit)
+
+
+def _shares_of(allocation):
+    """`{"level": "normal"}`, or the number when somebody set one themselves."""
+    shares = getattr(allocation, "shares", None) if allocation is not None else None
+    if shares is None:
+        return None
+    level = getattr(shares, "level", "") or ""
+    out = {"level": str(level)}
+    if str(level) == "custom":
+        out["shares"] = getattr(shares, "shares", None)
+    return out
+
+
 def shares_text(allocation) -> str:
     """``normal`` or ``custom 8000`` — the level unless somebody set a number themselves."""
     if allocation is None:
@@ -392,10 +410,13 @@ TEMPLATE = ObjectType(
     props=VM_PROPS,
     columns=(
         Column("NAME", 26, lambda r: _g(r, "name", "?"), fit=True),
-        Column("GUEST", 24, short_guest),
-        Column("CPU", 4, lambda r: str(_g(r, "config.hardware.numCPU", 0)), align="right"),
-        Column("MEM", 7, mem_cell, align="right"),
-        Column("SIZE", 9, lambda r: human_bytes(_g(r, "summary.storage.committed")), align="right"),
+        Column("GUEST", 24, short_guest, raw=lambda r: _g(r, "config.guestFullName")),
+        Column("CPU", 4, lambda r: str(_g(r, "config.hardware.numCPU", 0)), align="right",
+               raw=lambda r: _g(r, "config.hardware.numCPU", 0)),
+        Column("MEM", 7, mem_cell, align="right",
+               raw=lambda r: _g(r, "config.hardware.memoryMB", 0)),
+        Column("SIZE", 9, lambda r: human_bytes(_g(r, "summary.storage.committed")),
+               align="right", raw=lambda r: _g(r, "summary.storage.committed")),
     ),
 )
 
@@ -540,7 +561,8 @@ HOST = ObjectType(
                raw=lambda r: round(_host_cpu_pct(r), 1)),
         Column("MEM", 15, host_mem, grow=True, style=lambda r: theme.gradient(_host_mem_pct(r)),
                raw=lambda r: round(_host_mem_pct(r), 1)),
-        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
+        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "vm", []) or [])),
         Column("VER", 8, host_version, style=host_version_style,
                label="version", long=host_version_long,
                raw=lambda r: _g(r, "config.product.version")),
@@ -598,13 +620,23 @@ CLUSTER = ObjectType(
     container=True,
     columns=(
         Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
-        Column("HOSTS", 6, lambda r: str(_sum(r, "numHosts", 0)), align="right"),
-        Column("CPU", 11, lambda r: f"{_sum(r, 'totalCpu', 0) / 1000:.0f} GHz", align="right"),
-        Column("MEM", 9, lambda r: human_bytes(_sum(r, "totalMemory")), align="right"),
-        Column("DRS", 5, drs_cell, style=lambda r: "ok" if _g(r, "configuration.drsConfig.enabled") else "muted"),
+        Column("HOSTS", 6, lambda r: str(_sum(r, "numHosts", 0)), align="right",
+               raw=lambda r: _sum(r, "numHosts", 0)),
+        Column("CPU", 11, lambda r: f"{_sum(r, 'totalCpu', 0) / 1000:.0f} GHz", align="right",
+               raw=lambda r: _sum(r, "totalCpu", 0)),   # MHz, as vCenter reports it
+        Column("MEM", 9, lambda r: human_bytes(_sum(r, "totalMemory")), align="right",
+               raw=lambda r: _sum(r, "totalMemory", 0)),
+        Column("DRS", 5, drs_cell,
+               style=lambda r: "ok" if _g(r, "configuration.drsConfig.enabled") else "muted",
+               raw=lambda r: _g(r, "configuration.drsConfig.defaultVmBehavior")
+               if _g(r, "configuration.drsConfig.enabled") else None),
         Column("HA", 4, lambda r: "on" if _g(r, "configuration.dasConfig.enabled") else "off",
-               style=lambda r: "ok" if _g(r, "configuration.dasConfig.enabled") else "muted"),
-        Column("EVC", 10, lambda r: _sum(r, "currentEVCModeKey", theme.DASH)),
+               style=lambda r: "ok" if _g(r, "configuration.dasConfig.enabled") else "muted",
+               raw=lambda r: bool(_g(r, "configuration.dasConfig.enabled"))),
+        # `null` rather than the em dash the table draws: a mode that is not set is
+        # absent, and a script testing for it should test for absence.
+        Column("EVC", 10, lambda r: _sum(r, "currentEVCModeKey", theme.DASH),
+               raw=lambda r: _sum(r, "currentEVCModeKey", None)),
     ),
 )
 
@@ -655,13 +687,15 @@ DATASTORE = ObjectType(
     props=DS_PROPS,
     columns=(
         Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
-        Column("TYPE", 7, lambda r: _g(r, "summary.type", theme.DASH)),
+        Column("TYPE", 7, lambda r: _g(r, "summary.type", theme.DASH),
+               raw=lambda r: _g(r, "summary.type")),
         Column("CAPACITY", 10, lambda r: human_bytes(_g(r, "summary.capacity")), align="right",
                raw=lambda r: _g(r, "summary.capacity", 0)),
         Column("FREE", 10, lambda r: human_bytes(_g(r, "summary.freeSpace")), align="right",
                raw=lambda r: _g(r, "summary.freeSpace", 0)),
         Column("USED", 16, ds_used, grow=True, style=ds_used_style, raw=lambda r: round(_ds_pct(r), 1)),
-        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
+        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "vm", []) or [])),
     ),
 )
 
@@ -720,6 +754,19 @@ def pg_vlan(row: dict) -> str:
     return "untagged" if text in ("0", "0-0") else text
 
 
+def pg_vlan_raw(row: dict):
+    """A VLAN id as a number, a trunk as the range vCenter gave, absence as `null`.
+
+    Three answers because vSphere has three: a plain id, a trunk carrying a list or a
+    range, and zero — which is not VLAN zero but "no tagging at all", and a script reading
+    `0` as an id would be reading a value nobody configured.
+    """
+    text = str(_g(row, "_vlan", "") or "").strip()
+    if text in ("", "0", "0-0", theme.DASH):
+        return None
+    return int(text) if text.isdigit() else text
+
+
 def pg_vlan_style(row: dict) -> str:
     text = str(_g(row, "_vlan", ""))
     if text in ("0", "0-0", "", theme.DASH):
@@ -747,14 +794,21 @@ NETWORK = ObjectType(
     props=NET_PROPS,
     columns=(
         Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True, style=pg_name_style),
-        Column("TYPE", 6, pg_kind, style=pg_kind_style),
-        Column("VLAN", 10, pg_vlan, style=pg_vlan_style, raw=lambda r: _g(r, "_vlan")),
-        Column("SWITCH", 18, lambda r: _g(r, "_switch", theme.DASH)),
-        Column("PORTS", 8, lambda r: _g(r, "_ports", theme.DASH), align="right"),
+        Column("TYPE", 6, pg_kind, style=pg_kind_style, raw=pg_kind),
+        Column("VLAN", 10, pg_vlan, style=pg_vlan_style, raw=pg_vlan_raw),
+        Column("SWITCH", 18, lambda r: _g(r, "_switch", theme.DASH),
+               raw=lambda r: _g(r, "_switch")),
+        Column("PORTS", 8, lambda r: _g(r, "_ports", theme.DASH), align="right",
+               # A number where vCenter gave one: an uplink group reports its port count
+               # as a string and a dash where it has none.
+               raw=lambda r: int(_g(r, "_ports")) if str(_g(r, "_ports", "")).isdigit()
+               else None),
         # How many hosts can see it. A portgroup present on three hosts of five is a
         # placement trap, and nothing else in the list would tell you.
-        Column("HOSTS", 5, lambda r: str(len(_g(r, "host", []) or [])), align="right"),
-        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
+        Column("HOSTS", 5, lambda r: str(len(_g(r, "host", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "host", []) or [])),
+        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "vm", []) or [])),
     ),
 )
 
@@ -769,9 +823,11 @@ DVSWITCH = ObjectType(
     container=True,
     columns=(
         Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True),
-        Column("PORTS", 8, lambda r: str(_g(r, "summary.numPorts", 0)), align="right"),
+        Column("PORTS", 8, lambda r: str(_g(r, "summary.numPorts", 0)), align="right",
+               raw=lambda r: _g(r, "summary.numPorts", 0)),
         Column(
-            "HOSTS", 6, lambda r: str(len(_g(r, "summary.hostMember", []) or [])), align="right"
+            "HOSTS", 6, lambda r: str(len(_g(r, "summary.hostMember", []) or [])),
+            align="right", raw=lambda r: len(_g(r, "summary.hostMember", []) or []),
         ),
     ),
 )
@@ -794,10 +850,16 @@ VAPP_PROPS = (
 )
 
 
-def vapp_groups(row: dict) -> str:
+def vapp_group_count(row: dict) -> int | None:
+    """How many start-order groups a vApp has, or `null` when it declares none."""
     entities = _g(row, "vAppConfig.entityConfig", []) or []
     orders = {e.startOrder for e in entities if e.startOrder is not None}
-    return str(len(orders)) if orders else theme.DASH
+    return len(orders) or None
+
+
+def vapp_groups(row: dict) -> str:
+    count = vapp_group_count(row)
+    return str(count) if count else theme.DASH
 
 
 def vapp_state(row: dict) -> str:
@@ -831,9 +893,12 @@ VAPP = ObjectType(
         Column("NAME", 22, lambda r: _g(r, "name", "?"), fit=True),
         Column("STATE", 10, vapp_state, style=vapp_state_style,
                raw=lambda r: _g(r, "_state")),
-        Column("VMS", 5, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
-        Column("GROUPS", 7, vapp_groups, align="right"),
-        Column("PROPS", 6, lambda r: str(len(_g(r, "vAppConfig.property", []) or [])), align="right"),
+        Column("VMS", 5, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "vm", []) or [])),
+        Column("GROUPS", 7, vapp_groups, align="right",
+               raw=vapp_group_count),
+        Column("PROPS", 6, lambda r: str(len(_g(r, "vAppConfig.property", []) or [])),
+               align="right", raw=lambda r: len(_g(r, "vAppConfig.property", []) or [])),
     ),
 )
 
@@ -861,12 +926,17 @@ RESPOOL = ObjectType(
     container=True,
     columns=(
         Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True),
-        Column("VMS", 5, lambda r: str(len(_g(r, "vm", []) or [])), align="right"),
+        Column("VMS", 5, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "vm", []) or [])),
+        # `-1` is vSphere's own word for unlimited and `null` is this format's. Neither is
+        # the string "unlimited", which is what the table prints and a script would have
+        # had to match on.
         Column("CPU LIMIT", 11, lambda r: mhz_limit(_g(r, "config.cpuAllocation")),
-               align="right"),
+               align="right", raw=lambda r: _limit_of(_g(r, "config.cpuAllocation"))),
         Column("MEM LIMIT", 11, lambda r: mb_limit(_g(r, "config.memoryAllocation")),
-               align="right"),
-        Column("SHARES", 8, lambda r: shares_text(_g(r, "config.cpuAllocation"))),
+               align="right", raw=lambda r: _limit_of(_g(r, "config.memoryAllocation"))),
+        Column("SHARES", 8, lambda r: shares_text(_g(r, "config.cpuAllocation")),
+               raw=lambda r: _shares_of(_g(r, "config.cpuAllocation"))),
     ),
 )
 
@@ -881,7 +951,8 @@ FOLDER = ObjectType(
     container=True,
     columns=(
         Column("NAME", 28, lambda r: _g(r, "name", "?"), fit=True),
-        Column("CHILDREN", 9, lambda r: str(len(_g(r, "childEntity", []) or [])), align="right"),
+        Column("CHILDREN", 9, lambda r: str(len(_g(r, "childEntity", []) or [])),
+               align="right", raw=lambda r: len(_g(r, "childEntity", []) or [])),
     ),
 )
 
@@ -932,10 +1003,15 @@ POD_PROPS = (
 )
 
 
-def _pod_used(row) -> str:
+def _pod_pct(row) -> float:
     capacity = _g(row, "summary.capacity", 0) or 0
     free = _g(row, "summary.freeSpace", 0) or 0
-    return f"{(capacity - free) / capacity * 100:.0f}%" if capacity else theme.DASH
+    return (capacity - free) / capacity * 100 if capacity else 0.0
+
+
+def _pod_used(row) -> str:
+    capacity = _g(row, "summary.capacity", 0) or 0
+    return f"{_pod_pct(row):.0f}%" if capacity else theme.DASH
 
 
 POD = ObjectType(
@@ -951,10 +1027,13 @@ POD = ObjectType(
     columns=(
         Column("NAME", 26, lambda r: _g(r, "name", "?"), fit=True),
         Column("DATASTORES", 11, lambda r: str(len(_g(r, "childEntity", []) or [])),
-               align="right"),
-        Column("CAPACITY", 11, lambda r: human_bytes(_g(r, "summary.capacity")), align="right"),
-        Column("FREE", 11, lambda r: human_bytes(_g(r, "summary.freeSpace")), align="right"),
-        Column("USED", 6, _pod_used, align="right"),
+               align="right", raw=lambda r: len(_g(r, "childEntity", []) or [])),
+        Column("CAPACITY", 11, lambda r: human_bytes(_g(r, "summary.capacity")),
+               align="right", raw=lambda r: _g(r, "summary.capacity")),
+        Column("FREE", 11, lambda r: human_bytes(_g(r, "summary.freeSpace")),
+               align="right", raw=lambda r: _g(r, "summary.freeSpace")),
+        Column("USED", 6, _pod_used, align="right",
+               raw=lambda r: round(_pod_pct(r), 1) if _g(r, "summary.capacity") else None),
     ),
 )
 

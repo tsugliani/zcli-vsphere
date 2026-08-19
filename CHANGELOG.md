@@ -21,6 +21,18 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Fixed
 
+- **`--json` list output carries values, not drawings.** `"evc": "—"`, `"hosts": "3"`,
+  `"cpu": "56 GHz"`, `"vlan": "10"`: a program cannot use any of those. Every column on
+  every type now declares a machine value beside its display one — counts as numbers,
+  quantities in the unit vCenter reports (MHz, bytes), an unset EVC mode or resource limit
+  as `null` rather than an em dash or the word "unlimited", a pool's shares as
+  `{"level": "normal"}`, and a VLAN as a number where it is one and the trunk range where
+  it is not. A test walks the descriptors, so a column added without a machine value is
+  caught here rather than in somebody's pipeline.
+
+- **`host maint` is `host maintenance`.** The abbreviation saved five characters in the one
+  place where what you are about to do is worth spelling out.
+
 - **The console pane's `y` and `v` keys do what the footer says.** They were advertised and
   bound to nothing. `y` copies the web console URL; `v` hands `vmrc://` to the platform
   opener, which is what holds the handler registration — `webbrowser` knows http and nothing

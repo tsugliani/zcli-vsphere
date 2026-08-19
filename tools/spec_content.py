@@ -597,8 +597,8 @@ $ zcli-vsphere -e lab-a vm net set demo.timetest.zpod.io --nic nic0 --network VL
              reasons that account for almost all of it are knowable before you start.""",
              [],
              """<div class="cmds"><table><tbody>
-             <tr><td>host maint enter <span class="df">REF</span></td><td>Same <code>ops.maintenance</code> the TUI calls.</td></tr>
-             <tr><td>host maint exit <span class="df">REF</span></td><td></td></tr>
+             <tr><td>host maintenance enter <span class="df">REF</span></td><td>Same <code>ops.maintenance</code> the TUI calls.</td></tr>
+             <tr><td>host maintenance exit <span class="df">REF</span></td><td></td></tr>
              <tr><td>host service <span class="df">REF start|stop|policy</span></td><td>SSH, the shell, ntpd — with boot policy.</td></tr>
              </tbody></table></div>"""),
 
