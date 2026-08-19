@@ -449,6 +449,105 @@ def _pick_sections(blocks, wanted: list[str] | None):
             for title, rows in picked]
 
 
+# ── the machine form of a page ───────────────────────────────────────────────
+#
+# `--json` used to serialise the *printed* sections: the same rows the page draws, with
+# their bars, their box-drawing and their joined strings. `"used": "█░░░░░░░░░  18%"` is a
+# picture of a number, and a program reading it has to parse a drawing.
+#
+# So a type that has been converted builds its payload from the same sources the display
+# rows come from — the collected row, the batched reads, the shared pageview helpers — and
+# never from the text. Types not yet converted fall through to the old behaviour rather
+# than losing their sections; `SECTION_DATA` is the list of the ones that have.
+
+
+def _vm_list_data(vms: list[dict]) -> list[dict]:
+    """The VMs attached to something, as records rather than as a drawn column."""
+    return [
+        {
+            "name": vm.get("name"),
+            "moref": vm.get("moref"),
+            "path": vm.get("path"),
+            "power": vm.get("runtime.powerState"),
+            "ip": vm.get("guest.ipAddress"),
+            "cpu": vm.get("config.hardware.numCPU"),
+            "memory_mb": vm.get("config.hardware.memoryMB"),
+        }
+        for vm in vms
+    ]
+
+
+def _ds_data(session, row: dict) -> dict:
+    """A datastore's sections, in values."""
+    from .. import inventory, pageview
+    from .. import storage as storage_info
+
+    capacity = row.get("summary.capacity") or 0
+    free = row.get("summary.freeSpace") or 0
+    used = capacity - free
+    out: dict = {
+        "capacity": {
+            "type": row.get("summary.type"),
+            "capacity_bytes": capacity or None,
+            "free_bytes": free or None,
+            "used_bytes": used or None,
+            "used_percent": round(used / capacity * 100, 1) if capacity else None,
+            "uncommitted_bytes": row.get("summary.uncommitted"),
+        },
+        "attached": {
+            "vms": len(row.get("vm") or []),
+            "hosts": len(row.get("host") or []),
+            "accessible": bool(row.get("summary.accessible")),
+        },
+    }
+
+    refs = {getattr(v, "_moId", None) for v in (row.get("vm") or [])}
+    if refs:
+        try:
+            vms = [v for v in inventory.rows_for(session, "vm") if v["moref"] in refs]
+            breakdown = storage_info.datastore_breakdown(session, row, vms)
+        except Exception:  # noqa: BLE001 - a section that cannot be read is absent, not fatal
+            breakdown = None
+        if breakdown is not None:
+            out["where-the-space-went"] = {
+                "virtual_disks_bytes": breakdown.disks,
+                "snapshots_bytes": breakdown.snapshots,
+                "swap_bytes": breakdown.swap,
+                "logs_config_bytes": breakdown.other,
+                "unattributed_bytes": max(0, breakdown.used - breakdown.attributed),
+                "used_bytes": breakdown.used,
+                "vms_counted": breakdown.vms,
+            }
+
+    out["virtual-machines"] = _vm_list_data(pageview.attached_vms(session, row))
+    return out
+
+
+# Types whose `--json` sections are built from values. The rest still come from the
+# printed rows, which is what this is replacing, one type at a time.
+SECTION_DATA = {"ds": _ds_data}
+
+
+def _sections_payload(session, row: dict, blocks) -> dict:
+    builder = SECTION_DATA.get(row.get("tag"))
+    if builder is None:
+        return _sections_json(blocks)
+    data = builder(session, row)
+    # `ids` is the same on every type and is the one section that was already values.
+    data["ids"] = {key: row.get(key) for key in ("path", "moref") if row.get(key)}
+    # And `--section` still selects: the blocks that survived the filter say which sections
+    # were asked for, and the payload is cut to them. Without this a converted type
+    # answered `-s capacity --json` with everything it had, which is the one thing
+    # `--section` exists to stop.
+    wanted = [_section_key(title) for title, _rows in blocks]
+    return {key: value for key, value in data.items() if key in wanted} or data
+
+
+def _section_key(title) -> str:
+    """`WHERE THE SPACE WENT` -> `where-the-space-went`, the key both forms use."""
+    return str(title).split("(")[0].strip().lower().replace(" ", "-")
+
+
 def _sections_json(blocks) -> dict:
     """The same sections, as data.
 
@@ -472,7 +571,7 @@ def _sections_json(blocks) -> dict:
         entry: dict = dict(fields)
         if lines:
             entry["lines"] = lines
-        out[str(title).split("(")[0].strip().lower().replace(" ", "-")] = entry
+        out[_section_key(title)] = entry
     return out
 
 
@@ -492,7 +591,7 @@ def _info_for(tag: str, blocks):
                                section)
         if state.as_json:
             render.print_json({**render.json_row(spec, row),
-                               "sections": _sections_json(built)})
+                               "sections": _sections_payload(session, row, built)})
             return
         out = render.console()
         out.print()

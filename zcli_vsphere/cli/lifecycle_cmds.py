@@ -140,22 +140,16 @@ def _running_name(feed, build) -> str:
     """What the build somebody is *on* is called.
 
     `8.0.3 · 24414501` is what vCenter reports and not what anybody says out loud: the
-    answer to "which one am I running" is "8.0 Update 3e". The listing named the release
-    it was offering and left the release you have as a number, so the two ends of the
+    answer to "which one am I running" is "8.0 Update 3e". The listing named the release it
+    was offering and left the release you have as a number, so the two ends of the
     comparison were written in different languages.
+
+    Through `lifecycle.running`, which the host page has used for this since it was
+    written — the name was already being looked up one surface over. Empty for a build the
+    feed has never heard of: a nightly, or newer than the cached data.
     """
-    try:
-        # `getattr`, because a feed that could not be loaded is still a feed as far as this
-        # listing is concerned: the row says what is running either way, and the name is
-        # the part that goes missing.
-        release = (getattr(feed, "releases", None) or {}).get(int(build))
-    except (TypeError, ValueError):
-        return ""
-    if not release:
-        # A build the feed has never heard of: a nightly, or newer than the cached data.
-        # Empty rather than a guess — the row already says how old the data is.
-        return ""
-    return release.name
+    release = lifecycle.running(feed, build)
+    return release.name if release else ""
 
 
 def _without_product(name: str) -> str:

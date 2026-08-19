@@ -1920,9 +1920,15 @@ def test_every_reading_command_answers_for_every_environment_named():
                     "vm": [{**_row, "path": f"/{session.env.name}/vm/thing"}]})
             # `updates` reads the release feeds rather than the inventory: without these
             # it prints "no release data cached" and this proves nothing.
-            monkeypatch.setattr(lifecycle, "load", lambda product: type(
-                "F", (), {"age": 0, "age_text": lambda self: "just now",
-                          "fresh": lambda self: True, "__bool__": lambda self: True})())
+            # A real `Feed`, not a stand-in with three attributes on it: `load` is cached
+            # per product, so a half-built object handed back here outlives the monkeypatch
+            # and turns up in whatever test runs next — which is exactly what happened.
+            import time as _time
+
+            monkeypatch.setattr(lifecycle, "load", lambda product: lifecycle.Feed(
+                product=product, written=_time.time(),
+                releases={1: lifecycle.Release(build=1, line="8.0", name="stand-in",
+                                               version="8.0.3", date="2026-01-01")}))
             monkeypatch.setattr(lifecycle, "about_of",
                                 lambda session: type("A", (), {"version": "8.0.3",
                                                                "build": "1"})())

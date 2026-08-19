@@ -434,18 +434,21 @@ def newer(feed: Feed, version: str, build: int | str | None) -> Update | None:
         running = int(build)
     except (TypeError, ValueError):
         return None
-    if not feed.releases:
+    # `getattr` here too: a feed that failed to load, or a stand-in from a test, answers
+    # "nothing newer" rather than raising into the middle of a listing.
+    releases = getattr(feed, "releases", None) or {}
+    if not releases:
         return None
 
     line = line_of(version)
-    same_line = [r for r in feed.releases.values() if r.line == line]
+    same_line = [r for r in releases.values() if r.line == line]
     if not same_line:
         return None
 
     # Ordered by update train first and build second. A patch to an older train ships
     # after a newer one — ESXi 8.0 U2e is a higher build than 8.0 U3c and going from U3c
     # to U2e is a downgrade — so build alone offers upgrades that move backwards.
-    known = feed.releases.get(running)
+    known = releases.get(running)
     here = (known.update if known else update_of(version), running)
     ahead = [r for r in same_line if (r.update, r.build) > here]
     if not ahead:
@@ -483,7 +486,10 @@ def running(feed: Feed, build) -> Release | None:
     "8.0.3 build 24674346" is not a thing anybody says out loud. Everyone says U3f.
     """
     try:
-        return feed.releases.get(int(build))
+        # `getattr`, because a feed that could not be loaded is still a feed to every
+        # caller here: the row says what is running either way, and the *name* is the part
+        # that goes missing.
+        return (getattr(feed, "releases", None) or {}).get(int(build))
     except (TypeError, ValueError):
         return None
 
