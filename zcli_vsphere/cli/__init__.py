@@ -236,12 +236,14 @@ def main_callback(
     cli.debug(f"env: flag={env or '-'} default={state.cfg.default_env or '-'} "
               f"registered={len(state.cfg.environments)} · json={as_json} dry-run={dry_run}")
 
-    # No subcommand means the TUI, on the default environment. That is the entire mode
-    # selection: bare invocation is interactive, anything else is headless.
+    # No subcommand prints the help. It used to launch the TUI, from back when that was
+    # the only way in and there was no `tui` command; there is one now, and a bare name
+    # typed by somebody meeting the tool should answer "here is what I can do" rather than
+    # taking over their terminal with a full-screen application they then have to work out
+    # how to leave.
     if ctx.invoked_subcommand is None:
-        from ..tui.app import run
-
-        run(state)
+        typer.echo(ctx.get_help())
+        raise typer.Exit()
 
 
 def state_of(ctx: typer.Context) -> Ctx:

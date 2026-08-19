@@ -285,3 +285,50 @@ def test_a_wrong_password_is_never_retried_because_of_where_it_was_raised():
                 "socket died during the relogin")
     except http.client.RemoteDisconnected as exc:
         assert is_transient(exc)
+
+
+@pytest.mark.unit
+def test_listing_a_resource_pool_shows_the_vms_it_holds():
+    """Reported: `ls …/Resources` on a pool holding seventy VMs listed ten child pools and
+    vApps and no VMs at all.
+
+    A VM has one inventory path and it is the folder's — `/dc/vm/…`. Its pool is the other
+    hierarchy entirely, so a walk down the compute path can never reach it. The pool row
+    already carries the list, because the TUI's page for a pool needs it.
+
+    The VMs keep their real paths in the listing: that is where they live, and printing
+    them under the pool would be inventing an inventory path that no other command accepts.
+    """
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+
+    session = DemoSession()
+    pool = next(r for r in inventory.rows_for(session, "rp")
+                if r.get("vm") and r["path"].endswith("/Resources"))
+
+    rows = inventory.ls(session, pool["path"])
+    vms = [r for r in rows if r["tag"] == "vm"]
+
+    assert vms, "a pool with VMs listed none"
+    assert len(vms) == len(pool["vm"]), (len(vms), len(pool["vm"]))
+    assert all("/vm/" in r["path"] for r in vms), \
+        "a VM was given a path under the pool, which nothing else would accept"
+    # The child pools and vApps are still there — this adds, it does not replace.
+    assert any(r["tag"] in ("rp", "va") for r in rows) or len(rows) == len(vms)
+
+
+@pytest.mark.unit
+def test_listing_a_cluster_does_not_repeat_its_pool_vms():
+    """The cluster holds its VMs *through* its root pool, so counting them at both levels
+    would print every VM twice on the way down."""
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+
+    session = DemoSession()
+    cluster = next(r for r in inventory.rows_for(session, "cl"))
+
+    rows = inventory.ls(session, cluster["path"])
+
+    assert not [r for r in rows if r["tag"] == "vm"], \
+        "the cluster listing grew its pool's VMs"
+    assert any(r["tag"] == "rp" for r in rows), "the root pool is missing from the cluster"

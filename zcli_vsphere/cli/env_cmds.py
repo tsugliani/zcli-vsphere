@@ -211,37 +211,49 @@ def _ago(stamp: str | None) -> str:
 def env_test(
     ctx: typer.Context,
     name: str = typer.Argument(None),
-    all_envs: bool = typer.Option(False, "--all"),
+    all_envs: bool = typer.Option(False, "--all",
+                                  help="Every registered environment. `--all-envs` too."),
 ) -> None:
-    """Probe one environment, or every one."""
+    """Probe one environment, several, or every one.
+
+    `-e "cloud, timetest"` and `--all-envs` mean here what they mean on every other reading
+    command. They used to mean nothing: `--all-envs` fell through to the default
+    environment and probed that one, and a comma list was handed to the resolver as if it
+    were a name — a flag accepted and ignored, which is worse than a flag refused.
+    """
     from . import state_of
 
     state = state_of(ctx)
     cfg = state.cfg
     out = render.console()
 
-    if all_envs:
-        good = 0
+    names = [name] if name else state.env_names(everywhere=all_envs)
+    if len(names) <= 1:
+        env = config.resolve_env(cfg, names[0] if names else state.env_name,
+                                 insecure=state.insecure)
+        if not _run_probe(env):
+            raise typer.Exit(3)
         out.print()
-        for env in cfg.environments.values():
-            ok = all(step.ok is not False for step in probe.probe(env))
-            mark = theme.OK if ok else theme.FAIL
-            line = Text("  ")
-            line.append(mark, style="ok" if ok else "crit")
-            line.append(f" {env.name:<9}", style="bold")
-            line.append(env.api_version or "", style="muted")
-            out.print(line)
-            good += ok
-        total = len(cfg.environments)
-        out.print(Padding(Text(f"{good} of {total} reachable", style="muted"), (1, 0, 1, 2)))
-        if good != total:
-            raise typer.Exit(7)
         return
 
-    env = config.resolve_env(cfg, name or state.env_name, insecure=state.insecure)
-    if not _run_probe(env):
-        raise typer.Exit(3)
-    out.print()
+    # Several: the same probe each time, under its environment's name. Not the one-line
+    # summary this used to print for `--all` — "which of my vCenters is unhappy" is
+    # answered by the step that failed, and a tick per environment made you run it again
+    # one at a time to find out.
+    good = 0
+    for position, wanted in enumerate(names):
+        if position:
+            out.print()
+        out.print(Padding(Text(wanted, style="head"), (1, 0, 0, 2)))
+        try:
+            env = config.resolve_env(cfg, wanted, insecure=state.insecure)
+        except Exception as exc:  # noqa: BLE001 - one bad name must not end the run
+            out.print(Padding(Text(f"   {theme.FAIL} {exc}", style="crit"), (0, 0, 0, 2)))
+            continue
+        good += bool(_run_probe(env))
+    out.print(Padding(Text(f"{good} of {len(names)} reachable", style="muted"), (1, 0, 1, 2)))
+    if good != len(names):
+        raise typer.Exit(7)
 
 
 @app.command("use")

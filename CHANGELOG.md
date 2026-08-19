@@ -19,6 +19,39 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The console pane's `y` and `v` keys do what the footer says.** They were advertised and
+  bound to nothing. `y` copies the web console URL; `v` hands `vmrc://` to the platform
+  opener, which is what holds the handler registration — `webbrowser` knows http and nothing
+  else. Over ssh there is no local browser and no local VMRC, so both copy instead, through
+  Textual's clipboard: OSC 52 reaches the machine the terminal is on, which is the one that
+  can open the link.
+
+- **`ls` of a resource pool shows the VMs it holds.** A VM has one inventory path and it is
+  the folder's, so a walk down the compute side reached the child pools and vApps and
+  stopped — on a pool holding seventy VMs, ten entries and no machines. The pool row already
+  carried the list; the VMs keep their real paths, because that is where they live.
+
+- **`env test` and `doctor --connect` probe every environment named.** Both accepted
+  `--all-envs` and `-e "cloud, timetest"` and probed one anyway — whichever was the default,
+  which is rarely the one being asked about. A flag accepted and ignored is worse than one
+  refused. `doctor --json` now carries a probe per environment, keyed by name.
+
+- **`updates` names the build you are on.** It named the release it was *offering* and left
+  the one you have as a bare number, so the two ends of the comparison were written in
+  different languages. Both carry the name now, both drop the product word the row's own
+  column already gives, and `--json` keeps the feed's full names. A hostname of exactly the
+  column width no longer collides with the column beside it — `lab-…examplevCenter` was a
+  real row.
+
+### Changed
+
+- **A bare `zcli-vsphere` prints the help.** It launched the TUI, from when that was the
+  only way in. `zcli-vsphere tui` opens it now, and a bare name typed by somebody meeting
+  the tool answers "here is what I can do" rather than taking over the terminal with a
+  full-screen application they then have to work out how to leave.
+
 ### Added
 
 - **`vm screenshot` puts the path on the clipboard.** What you do with a console capture is
@@ -42,6 +75,31 @@ cannot fall behind the file, and the file is still the only place the changelog 
   capped at forty cells, past which a bar is a ruler and the figure beside it was the answer
   anyway. A width you set is honoured exactly, and stays put as the terminal grows. Advanced
   Search follows the setting too, within the column it has.
+
+### Changed
+
+- **The settings pane (F10) got its keys straightened out.** Tab walks the sections, as it
+  walks the views on the bar behind it — the arrows used to, which cost the pane the one
+  gesture a control drawn `‹ 200 ›` is asking for. The arrows now adjust the value under the
+  cursor, `+`/`-` still do the same, and Enter offers the values worth having as a list:
+  stepping a page size of 100 two events at a time is arithmetic, not a control. It walks
+  those values too, so the events pane goes 100 → 200 → 500 → 1000 rather than 102. Enter no
+  longer means "apply and close", which was only ever a second name for `esc` — everything
+  in here is saved the moment it changes.
+
+- **The appearance preview only appears under the appearance settings.** A row of type icons
+  and a usage bar were drawn under every tab, including the Tasks column list, where they
+  illustrate nothing on screen.
+
+- **The cross-environment index setting says what the index is.** It said when an answer
+  goes stale without ever saying where the answer comes from: Ctrl+K searching the vCenters
+  you are not connected to, from a file on disk written by `zcli-vsphere index`, never
+  fetched behind your back. Long descriptions wrap to the pane now instead of running off
+  the side of it.
+
+- **The events-pane setting no longer advertises `[v]`.** That key opens the events pane
+  from a detail page and does nothing in the settings pane, so it read as a broken shortcut
+  rather than as one belonging somewhere else.
 
 ### Added
 

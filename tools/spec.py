@@ -103,7 +103,7 @@ REFERENCE: list[tuple] = [
         nothing installed at all. A test parses both dependency lists and fails the build
         if they drift apart — it is the only thing keeping the two entry points honest.""",
         """<div class="cmds"><table><tbody>
-        <tr><td>uvx zcli-vsphere</td><td>From PyPI, nothing installed.</td></tr>
+        <tr><td>uvx zcli-vsphere tui</td><td>From PyPI, nothing installed. Without a subcommand you get the help.</td></tr>
         <tr><td>uvx --from git+… zcli-vsphere</td><td>Straight from a checkout URL.</td></tr>
         <tr><td>uv tool install zcli-vsphere</td><td>On the PATH permanently. <code>pipx</code> works the same way.</td></tr>
         <tr><td>uvx --from . zcli-vsphere</td><td>From a clone you are editing.</td></tr>

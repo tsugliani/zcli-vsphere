@@ -2308,7 +2308,9 @@ def test_a_fixed_width_still_yields_to_the_pane():
 
     from zcli_vsphere.tui.settings import SettingsScreen
 
-    assert "will not fit" in inspect.getsource(SettingsScreen._paint)
+    # The note lives with the preview it belongs to, which is drawn under the tab that
+    # owns those settings and nowhere else.
+    assert "will not fit" in inspect.getsource(SettingsScreen._paint_preview)
 
 
 def test_figures_give_way_before_the_bar_does():
@@ -6056,7 +6058,7 @@ def test_the_settings_pane_has_a_tab_per_section():
             seen = [screen.tab]
             shown = [screen.query_one("#settings-text", Static).render().plain]
             for _ in range(len(tabs()) - 1):
-                await pilot.press("right")
+                await pilot.press("tab")
                 for _ in range(4):
                     await pilot.pause()
                 seen.append(screen.tab)
@@ -6065,18 +6067,23 @@ def test_the_settings_pane_has_a_tab_per_section():
 
     seen, shown = asyncio.run(walk())
 
-    assert seen == tabs(), f"the arrows did not walk the sections: {seen}"
+    assert seen == tabs(), f"Tab did not walk the sections: {seen}"
 
-    # Same gesture as the wizard's phases, and it needs `priority` for the same reason:
-    # a scroll container binds the arrows for its own scrolling.
+    # Tab walks the sections, as it walks the views on the bar behind this pane, and it
+    # needs `priority` because a scroll container binds keys for its own scrolling. The
+    # arrows are not here any more: a control drawn as `‹ 200 ›` asks for the keys that
+    # point the same way, and they cannot both step a value and change the section.
     from zcli_vsphere.tui.settings import SettingsScreen
 
-    arrows = {b.key: b for b in SettingsScreen.BINDINGS if b.key in ("left", "right")}
-    assert set(arrows) == {"left", "right"}, "the section arrows are gone"
-    assert all(b.priority for b in arrows.values()), "the body will eat them"
-    # And `left` no longer closes the pane — it would step and close in one keystroke.
+    walkers = {b.key: b for b in SettingsScreen.BINDINGS
+               if b.action in ("forward", "back")}
+    assert "tab" in walkers and "shift+tab" in walkers, walkers
+    assert walkers["tab"].priority, "the body will eat it"
+    assert not any(key.startswith(("left", "right")) for key in walkers), \
+        "an arrow still changes the section"
+    # And `left` no longer closes the pane either — it would adjust and close at once.
     closing = next(b for b in SettingsScreen.BINDINGS if b.action == "close")
-    assert "left" not in closing.key, "left both steps and closes"
+    assert "left" not in closing.key, "left both adjusts and closes"
     # Each tab shows its own settings and nobody else's.
     assert "Nerd Font icons" in shown[0]
     assert "Nerd Font icons" not in shown[-1], "the TASKS tab is showing APPEARANCE"
@@ -8967,3 +8974,177 @@ def test_the_view_bar_switches_on_a_click():
     assert asyncio.run(click("explorer")) == ("ExplorerScreen", None)
     # The gap after a tag belongs to nobody.
     assert asyncio.run(click("ds", gap=True))[0] == "ExplorerScreen"
+
+
+def _settings_text(screen) -> str:
+    from textual.widgets import Static
+
+    return screen.query_one("#settings-text", Static).render().plain
+
+
+def test_the_settings_pane_adjusts_with_the_arrows_and_lists_the_values_on_enter():
+    """Four things asked for at once, all about the same pane.
+
+    The arrows adjust the value under the cursor — a control drawn `‹ 200 ›` says which way
+    it goes, and pointing that way did something else. Stepping walks the values worth
+    having rather than counting by twos: a page size of 100 nudged two events at a time is
+    arithmetic, not a control. Enter offers the same list. And the preview belongs to the
+    settings it previews, instead of drawing type icons and a usage bar under the Tasks
+    column list where they illustrate nothing.
+    """
+    import asyncio
+
+    from textual.widgets import Static
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.settings import SettingsScreen, tabs
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 34)) as pilot:
+            await pilot.pause()
+            app.push_screen(SettingsScreen())
+            await pilot.pause()
+
+            previews = {}
+            for _ in tabs():
+                previews[app.screen.tab] = "preview" in _settings_text(app.screen)
+                await pilot.press("tab")
+                for _ in range(3):
+                    await pilot.pause()
+
+            # DATA, on the events row.
+            while app.screen.tab != "DATA":
+                await pilot.press("tab")
+                for _ in range(3):
+                    await pilot.pause()
+
+            steps = [app.settings.event_page]
+            for key in ("right", "right", "left"):
+                await pilot.press(key)
+                await pilot.pause()
+                steps.append(app.settings.event_page)
+
+            await pilot.press("enter")
+            for _ in range(3):
+                await pilot.pause()
+            offered = _one_line(app.screen.query_one("#values-list", Static).render().plain)
+            await pilot.press("down")
+            await pilot.press("enter")
+            for _ in range(3):
+                await pilot.pause()
+            return previews, steps, offered, app.settings.event_page, type(app.screen).__name__
+
+    previews, steps, offered, chosen, back_on = asyncio.run(drive())
+
+    # The preview is on the tab whose settings it previews, and on no other.
+    assert previews["APPEARANCE"], "the appearance preview is gone"
+    assert not any(shown for tab, shown in previews.items() if tab != "APPEARANCE"), previews
+
+    # Round numbers, not +2: 100 → 200 → 500, and back to 200.
+    assert steps == [100, 200, 500, 200], steps
+    assert "100" in offered and "1000" in offered, offered
+    assert chosen == 500 and back_on == "SettingsScreen", (chosen, back_on)
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
+
+
+def test_the_settings_pane_says_what_the_index_is_and_drops_a_key_that_does_nothing():
+    """Two smaller things in the same pane.
+
+    The events row advertised `[v]` — the key that opens the events pane from a detail
+    page, which does nothing in the settings pane, so it read as a shortcut that is broken
+    rather than as one belonging somewhere else. And "minutes before stale" said when the
+    cross-environment index goes stale without ever saying what it is.
+    """
+    from zcli_vsphere.tui.settings import OPTIONS
+
+    events = next(o for o in OPTIONS if o.attr == "event_page")
+    assert "[v]" not in events.label, events.label
+
+    index = next(o for o in OPTIONS if o.attr == "index_ttl_minutes")
+    for words in ("Ctrl+K", "on disk", "zcli-vsphere index"):
+        assert words in index.why, f"the index description never mentions {words!r}"
+    assert len(index.why) > 200, "still a hint rather than an explanation"
+
+
+def test_the_console_pane_has_the_two_keys_it_advertises():
+    """Reported: `y` and `v` do nothing.
+
+    They were on the footer and bound to nothing — the pane advertised two keys it did not
+    have, which is worse than not offering them. They are the two links it exists to hand
+    over: `y` copies the web console URL, `v` gives `vmrc://` to the desktop, which is a
+    scheme the operating system routes to the VMware Remote Console app.
+
+    Over ssh there is nothing local to route it to, so both fall back to the clipboard —
+    Textual writes OSC 52, which reaches the machine the terminal is on rather than the one
+    the app is running on, and that is the machine with the browser.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import ConsoleScreen
+
+    urls = {"html5": "https://vcsa/ui/webconsole.html?ticket=abc",
+            "vmrc": "vmrc://clone:tkt@vcsa/?moid=vm-1"}
+
+    async def press(key: str, *, over_ssh: bool, monkeypatch) -> tuple[list, list]:
+        import subprocess
+        import webbrowser
+
+        handed: list = []
+        monkeypatch.setattr(subprocess, "run",
+                            lambda argv, **kw: handed.append(argv) or _ok())
+        monkeypatch.setattr(webbrowser, "open",
+                            lambda url: bool(handed.append(["browser", url])))
+        if over_ssh:
+            monkeypatch.setenv("SSH_CONNECTION", "10.0.0.1 22 10.0.0.2 22")
+        else:
+            monkeypatch.delenv("SSH_CONNECTION", raising=False)
+
+        copied: list = []
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 30)) as pilot:
+            app.copy_to_clipboard = copied.append
+            await pilot.pause()
+            app.push_screen(ConsoleScreen("zbox-01", urls))
+            await pilot.pause()
+            await pilot.press(key)
+            for _ in range(3):
+                await pilot.pause()
+        return copied, handed
+
+    from types import SimpleNamespace as N
+
+    def _ok():
+        return N(returncode=0)
+
+    from _pytest.monkeypatch import MonkeyPatch
+
+    patch = MonkeyPatch()
+    try:
+        # `y` copies, ssh or not: it is the key whose whole job is the clipboard.
+        copied, _handed = asyncio.run(press("y", over_ssh=False, monkeypatch=patch))
+        assert copied == [urls["html5"]], copied
+
+        # `v` hands the vmrc scheme to the platform opener, which is what holds the
+        # handler registration — `webbrowser` knows http and nothing else.
+        copied, handed = asyncio.run(press("v", over_ssh=False, monkeypatch=patch))
+        assert copied == [], "it copied instead of opening"
+        assert handed and urls["vmrc"] in handed[0], handed
+
+        # And over ssh, both copy rather than opening something on somebody else's desk.
+        for key in ("v", "o"):
+            copied, handed = asyncio.run(press(key, over_ssh=True, monkeypatch=patch))
+            assert copied, f"{key} over ssh neither opened nor copied"
+            assert not handed, f"{key} tried to open something on the far end: {handed}"
+    finally:
+        patch.undo()
+
+    # And the footer names exactly the keys the pane binds.
+    keys = {binding.key for binding in ConsoleScreen.BINDINGS}
+    assert {"y", "v", "o", "ctrl+y"} <= keys, keys

@@ -11,11 +11,11 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-816%20unit%20%C2%B7%2074%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-824%20unit%20%C2%B7%2074%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
-uvx zcli-vsphere          # the TUI, on your default vCenter
+uvx zcli-vsphere tui      # the TUI, on your default vCenter
 uvx zcli-vsphere vm list  # or any command, headless
 ```
 
@@ -112,7 +112,7 @@ Restart the shell afterwards. `bash`, `zsh`, `fish` and PowerShell are supported
 
 | You are… | Use |
 | --- | --- |
-| trying it out | `uvx zcli-vsphere` |
+| trying it out | `uvx zcli-vsphere tui` |
 | using it daily | `uv tool install zcli-vsphere` |
 | on a locked-down jump host with a git clone | `./zcli-vsphere.py` |
 | hacking on it | `uv run ./zcli-vsphere.py` or `uv sync` then `uv run zcli-vsphere` |
@@ -143,8 +143,9 @@ zcli-vsphere vm deploy --template zBox-13.6 --name zbox-07 \
     --props ipaddress=10.0.0.17 --power-on --wait-for-ip
 ```
 
-Run `zcli-vsphere` with **no arguments** and you get the TUI on your default environment. Any subcommand runs
-headless and exits. That is the whole mode selection.
+`zcli-vsphere tui` opens the TUI on your default environment; any other subcommand runs headless and exits. With
+**no arguments at all** you get this help, because a bare name typed by somebody meeting the tool should answer
+"here is what I can do" rather than taking over the terminal with a full-screen application.
 
 Every flag above is optional — omit them and you are prompted (CLI) or walked through a wizard (TUI). Both paths
 run the same resolution logic.

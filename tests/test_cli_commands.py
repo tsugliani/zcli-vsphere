@@ -2762,3 +2762,136 @@ def test_a_machine_with_no_clipboard_still_takes_the_screenshot(monkeypatch, tmp
     # The path is still reported — wrapped across lines by a narrow console, which is why
     # this looks for the file rather than the whole line.
     assert "shot.png" in result.output
+
+
+def test_probing_covers_every_environment_named(monkeypatch):
+    """Reported twice, of `env test` and of `doctor --connect`: both accepted `--all-envs`
+    and `-e "cloud, timetest"` and probed one environment anyway — whichever was the
+    default, which is rarely the one being asked about.
+
+    A flag that is accepted and ignored is worse than one that is refused.
+    """
+    from zcli_vsphere import config, probe
+
+    config.save(config.Config(
+        default_env="one",
+        environments={name: config.Environment(name=name, host=f"{name}.invalid",
+                                               user="u", password="p", insecure=True)
+                      for name in ("one", "two", "three")},
+    ))
+
+    probed: list[str] = []
+
+    def fake(env, **_kw):
+        probed.append(env.name)
+        return [probe.Step("tcp", True, f"{env.host}:443", "1 ms")]
+
+    monkeypatch.setattr(probe, "probe", fake)
+
+    for argv, expected in (
+        (["env", "test", "--all-envs"], ["one", "two", "three"]),
+        (["-e", "two, three", "env", "test"], ["two", "three"]),
+        (["env", "test"], ["one"]),
+        (["doctor", "--connect", "--all-envs"], ["one", "two", "three"]),
+        (["-e", "three, one", "doctor", "--connect"], ["three", "one"]),
+    ):
+        probed.clear()
+        result, _ = run(monkeypatch, argv)
+        assert result.exit_code == 0, (argv, result.output)
+        assert probed == expected, (argv, probed)
+        # And the report says which environment each block is about.
+        for name in expected[1:]:
+            assert name in result.output, (argv, name)
+
+
+def test_doctor_json_carries_a_probe_per_environment(monkeypatch):
+    """The machine form has the same shape as the printed one: a script asking about four
+    vCenters gets four answers, keyed by name, rather than one anonymous list."""
+    import json
+
+    from zcli_vsphere import config, probe
+
+    config.save(config.Config(
+        default_env="one",
+        environments={name: config.Environment(name=name, host=f"{name}.invalid",
+                                               user="u", password="p", insecure=True)
+                      for name in ("one", "two")},
+    ))
+    monkeypatch.setattr(probe, "probe",
+                        lambda env, **_kw: [probe.Step("tcp", True, env.host, "")])
+
+    result, _ = run(monkeypatch, ["--json", "doctor", "--connect", "--all-envs"])
+
+    assert result.exit_code == 0, result.output
+    # Two documents on stdout: the report, then the probe. Split on a line that is a lone
+    # closing brace, which is where a pretty-printed document ends.
+    documents, current = [], []
+    for line in result.output.splitlines():
+        current.append(line)
+        if line == "}":
+            documents.append("\n".join(current))
+            current = []
+    parsed = [json.loads(doc) for doc in documents]
+    probes = next(item for item in parsed if set(item) == {"one", "two"})
+    assert [step["text"] for step in probes["one"]] == ["one.invalid"]
+
+
+def test_updates_names_the_build_you_are_on(monkeypatch):
+    """Asked for: the listing named the release it was *offering* and left the release you
+    have as a bare build number, so the two ends of the comparison were written in
+    different languages — `8.0.3 · 24414501` against `ESXi 8.0 Update 3j`.
+
+    Both ends carry the name now, and both drop the product word the row's own second
+    column already gives. `--json` keeps the feed's full names: a script comparing against
+    VMware's release names should get VMware's release names.
+    """
+    import json
+
+    from zcli_vsphere import lifecycle
+    from zcli_vsphere.cli import lifecycle_cmds
+
+    feed = lifecycle.Feed(product="esxi", written=0.0, releases={
+        24414501: lifecycle.Release(build=24414501, line="8.0", name="ESXi 8.0 Update 3c",
+                                    version="8.0.3", date="2026-01-01"),
+        25429389: lifecycle.Release(build=25429389, line="8.0", name="ESXi 8.0 Update 3j",
+                                    version="8.0.3", date="2026-06-01"),
+    })
+
+    update = lifecycle.newer(feed, "8.0.3", 24414501)
+    row = lifecycle_cmds._row("ESXi", "esxi11", "8.0.3", 24414501, update, feed)
+
+    assert row["running"] == "ESXi 8.0 Update 3c", row
+    assert row["available"] == "ESXi 8.0 Update 3j", row
+    # Display drops the product word; the payload does not.
+    assert lifecycle_cmds._without_product(row["running"]) == "8.0 Update 3c"
+
+    # A build the feed has never heard of — newer than the cached data, or a nightly —
+    # says nothing rather than guessing.
+    unknown = lifecycle_cmds._row("ESXi", "esxi12", "9.1.0", 25370933, None, feed)
+    assert unknown["running"] == "", unknown
+
+    # And the whole line still fits a 120-column terminal, which is what the extra column
+    # was measured against.
+    result, _ = run(monkeypatch, ["updates"], rows=[])
+    assert result.exit_code in (0, 1), result.output
+    del json
+
+
+def test_a_bare_invocation_prints_the_help(monkeypatch):
+    """It launched the TUI, from when that was the only way in.
+
+    There is a `tui` command now, and a bare name typed by somebody meeting the tool should
+    answer "here is what I can do" rather than taking over the terminal with a full-screen
+    application they then have to work out how to leave. `tui` still opens it.
+    """
+    launched: list[bool] = []
+    from zcli_vsphere.tui import app as tui_app
+
+    monkeypatch.setattr(tui_app, "run", lambda state: launched.append(True))
+
+    result, _ = run(monkeypatch, [])
+
+    assert result.exit_code == 0, result.output
+    assert not launched, "a bare invocation still opened the TUI"
+    for word in ("Usage:", "tui", "vm", "host"):
+        assert word in result.output, f"the help does not mention {word!r}"

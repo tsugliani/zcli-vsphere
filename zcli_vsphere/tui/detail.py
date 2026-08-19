@@ -1053,6 +1053,11 @@ class ConsoleScreen(ModalScreen[None]):
         Binding("escape,q", "close", "close", show=False),
         Binding("ctrl+y", "copy_menu", "identifiers", show=False),
         Binding("o", "open_browser", "open", show=False),
+        # `y` and `v` were on the footer and bound to nothing: two keys this pane
+        # advertised and did not have. They are the two links it exists to hand you, so
+        # they hand them over — `y` copies the web console URL, `v` opens the VMRC one.
+        Binding("y", "copy_web", "web url", show=False),
+        Binding("v", "open_vmrc", "vmrc url", show=False),
     ]
 
     def __init__(self, name: str, urls: dict[str, str]):
@@ -1108,18 +1113,67 @@ class ConsoleScreen(ModalScreen[None]):
             [("web console url", self.urls["html5"]), ("vmrc url", self.urls["vmrc"])],
         ))
 
+    def action_copy_web(self) -> None:
+        """`y`: the web console URL on the clipboard.
+
+        Through Textual, which writes OSC 52 — so over ssh it reaches the clipboard of the
+        machine the terminal is on, which is the one with the browser.
+        """
+        self.app.copy_to_clipboard(self.urls["html5"])
+        self.notify("web console url copied — paste it into a browser")
+
+    def action_open_vmrc(self) -> None:
+        """`v`: hand `vmrc://` to the desktop, or to the clipboard when there is no desktop.
+
+        `vmrc://` is a scheme the operating system routes to the VMware Remote Console app,
+        so the same gesture that opens the web link opens this one. Over ssh there is
+        nothing local to route it to — the far end has no VMRC and no display — so it goes
+        to the clipboard instead of failing quietly, which is what the copy key would have
+        done anyway.
+        """
+        self._hand_over(self.urls["vmrc"], "vmrc", "VMware Remote Console")
+
     def action_open_browser(self) -> None:
+        self._hand_over(self.urls["html5"], "html5", "your browser")
+
+    def _hand_over(self, url: str, kind: str, what: str) -> None:
+        """Open a link locally, or copy it when there is nothing local to open it with.
+
+        Over ssh there is no local browser and no local VMRC: handing the URL to the far
+        end either does nothing or opens a text browser on somebody else's machine. The
+        clipboard is the answer there — Textual writes OSC 52, which reaches the terminal's
+        own machine — and it is what the operator was going to do by hand anyway.
+        """
         import os
+        import subprocess
+        import sys
         import webbrowser
 
-        # Over SSH there is no local browser to hand it to, and webbrowser would silently
-        # succeed by launching a text browser on the far end.
         if os.environ.get("SSH_CONNECTION"):
-            self.notify("no local browser over SSH   [y to copy, then paste it locally]",
-                        severity="warning")
+            self.app.copy_to_clipboard(url)
+            self.notify(f"no local {what} over ssh — url copied, paste it there")
             return
-        webbrowser.open(self.urls["html5"])
-        self.notify("opened in your browser")
+
+        opened = False
+        if kind == "vmrc":
+            # `webbrowser` knows http and nothing else; a custom scheme goes to the
+            # platform opener, which is what has the handler registration.
+            opener = ("open" if sys.platform == "darwin"
+                      else "start" if os.name == "nt" else "xdg-open")
+            try:
+                subprocess.run([opener, url], check=True, timeout=10,
+                               capture_output=True, shell=(opener == "start"))
+                opened = True
+            except Exception as exc:  # noqa: BLE001 - falls back to the clipboard below
+                log.debug(f"{opener} refused the vmrc url: {exc!r}")
+        else:
+            opened = webbrowser.open(url)
+
+        if opened:
+            self.notify(f"handed to {what}")
+            return
+        self.app.copy_to_clipboard(url)
+        self.notify(f"nothing here opens {what} — url copied instead")
 
     def action_close(self) -> None:
         self.dismiss(None)

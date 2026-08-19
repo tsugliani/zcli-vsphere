@@ -155,31 +155,55 @@ def _release_feeds() -> list[tuple[str, str]]:
     return rows
 
 
+def _probe_targets(state) -> list[str]:
+    """Which environments `--connect` covers.
+
+    `-e "cloud, timetest"` and `--all-envs` mean here what they mean everywhere else. They
+    used to mean nothing: a report from somebody with four vCenters probed whichever one
+    was the default, which is rarely the one they are writing about.
+    """
+    names = state.env_names()
+    return names or [state.env_name]
+
+
 def _probe(state, out) -> None:
     from .. import probe
 
-    env = config.resolve_env(state.cfg, state.env_name, insecure=state.insecure)
-    out.print(Padding(Text(f"PROBE {env.name}", style="head"), (0, 0, 0, 2)))
-    for step in probe.probe(env):
-        mark, style = ((theme.OK, "ok") if step.ok is True
-                       else ("!", "warn") if step.ok is None else (theme.FAIL, "crit"))
-        line = Text(f"{mark} ", style=style)
-        line.append(f"{step.name:<8}", style="head")
-        line.append(step.text, style="crit" if step.ok is False else "ink")
-        if step.note:
-            line.append(f"   {step.note}", style="muted")
-        out.print(Padding(line, (0, 0, 0, 4)))
-    out.print()
+    for name in _probe_targets(state):
+        try:
+            env = config.resolve_env(state.cfg, name, insecure=state.insecure)
+        except Exception as exc:  # noqa: BLE001 - a bad name is part of the report
+            out.print(Padding(Text(f"PROBE {name}", style="head"), (0, 0, 0, 2)))
+            out.print(Padding(Text(f"{theme.FAIL} {exc}", style="crit"), (0, 0, 1, 4)))
+            continue
+        out.print(Padding(Text(f"PROBE {env.name}", style="head"), (0, 0, 0, 2)))
+        for step in probe.probe(env):
+            mark, style = ((theme.OK, "ok") if step.ok is True
+                           else ("!", "warn") if step.ok is None else (theme.FAIL, "crit"))
+            line = Text(f"{mark} ", style=style)
+            line.append(f"{step.name:<8}", style="head")
+            line.append(step.text, style="crit" if step.ok is False else "ink")
+            if step.note:
+                line.append(f"   {step.note}", style="muted")
+            out.print(Padding(line, (0, 0, 0, 4)))
+        out.print()
 
 
 def _probe_json(state) -> None:
     from .. import probe
 
-    env = config.resolve_env(state.cfg, state.env_name, insecure=state.insecure)
-    render.print_json([
-        {"step": step.name, "ok": step.ok, "text": step.text, "note": step.note}
-        for step in probe.probe(env)
-    ])
+    out = {}
+    for name in _probe_targets(state):
+        try:
+            env = config.resolve_env(state.cfg, name, insecure=state.insecure)
+        except Exception as exc:  # noqa: BLE001 - reported as the environment's answer
+            out[name] = [{"step": "resolve", "ok": False, "text": str(exc), "note": ""}]
+            continue
+        out[env.name] = [
+            {"step": step.name, "ok": step.ok, "text": step.text, "note": step.note}
+            for step in probe.probe(env)
+        ]
+    render.print_json(out)
 
 
 def register(parent: typer.Typer) -> None:

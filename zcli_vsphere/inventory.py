@@ -337,7 +337,35 @@ def ls(session, path: str) -> list[dict]:
         for p, r in by_path.items()
         if p.startswith(prefix) and p.count("/") == depth and p != wanted
     ]
+    out += _held_by(session, by_path.get(wanted), {r["moref"] for r in out})
     out.sort(key=lambda r: (not TYPES[r["tag"]].container, r.get("name", "").lower()))
+    return out
+
+
+def _held_by(session, row: dict | None, already: set[str]) -> list[dict]:
+    """The VMs a resource pool or vApp holds, which no path walk can find.
+
+    A VM has one inventory path and it is the folder's — `/dc/vm/…`. Its pool is the other
+    hierarchy, so `ls` of a resource pool listed the child pools and vApps underneath it and
+    stopped, on a pool holding seventy VMs. The pool row already carries them: `vm` is one
+    of the properties collected for it, because the TUI's page needs the same list.
+
+    Only pools and vApps. A cluster holds its VMs through its root pool, and listing them
+    against the cluster as well would print every VM twice on the way down.
+    """
+    if row is None or row.get("tag") not in ("rp", "va"):
+        return []
+    held = {getattr(ref, "_moId", None) for ref in (row.get("vm") or [])}
+    held.discard(None)
+    if not held:
+        return []
+    out = []
+    for tag in ("vm", "tpl"):
+        try:
+            out += [r for r in rows_for(session, tag)
+                    if r["moref"] in held and r["moref"] not in already]
+        except Exception:  # noqa: BLE001 - a listing must survive one type failing
+            continue
     return out
 
 

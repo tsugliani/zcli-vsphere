@@ -11,6 +11,7 @@ you can lose changes in.
 
 from __future__ import annotations
 
+import textwrap
 from dataclasses import dataclass
 
 from rich.text import Text
@@ -42,6 +43,10 @@ class Option:
     # A fixed set of values, stepped with the same keys a number is. Third and last kind
     # of control here — anything needing a fourth belongs on a screen of its own.
     choices: tuple[str, ...] = ()
+    # The values worth having, for a number whose useful range is not a smooth one. Enter
+    # offers them as a list, and `+`/`-`/`←`/`→` walk them instead of counting by twos:
+    # stepping a page size of 100 two events at a time is a control that technically works.
+    presets: tuple[int, ...] = ()
     # Attribute that, when on, makes this one inert — shown, but greyed and explained
     # rather than hidden, so nobody hunts for a setting that is only temporarily moot.
     inert_when: str = ""
@@ -120,6 +125,7 @@ OPTIONS: list[Option] = [
         "used when auto-size is off, so the picture is identical on every terminal",
         lo=theme.BAR_MIN,
         hi=theme.BAR_MAX,
+        presets=(6, 8, 10, 12, 16, 20, 24, 32, 40),
         inert_when="auto_bars",
         section="APPEARANCE",
     ),
@@ -132,18 +138,23 @@ OPTIONS: list[Option] = [
     *_tree_options(),
     Option(
         "event_page",
-        "Events pane: how many to read at a time  [v]",
-        "+ and - step through the pages; scrolling to the bottom loads the next",
+        "Events pane: how many to read at a time",
+        "one read per page; scrolling to the bottom fetches the next",
         lo=EVENT_PAGE_MIN,
         hi=1000,
+        presets=(100, 200, 500, 1000),
         section="DATA",
     ),
     Option(
         "index_ttl_minutes",
         "Cross-environment index: minutes before stale",
-        "an older answer is still shown, with its age — this is where stale starts",
+        "Ctrl+K searches the vCenters you are not connected to from a file on disk — "
+        "names, paths, morefs and addresses, written by `zcli-vsphere index`, never "
+        "fetched behind your back. Past this age an answer from it is still shown and "
+        "still labelled with how old it is; this is only where it starts saying so.",
         lo=1,
         hi=1440,
+        presets=(5, 15, 30, 60, 120, 360, 720, 1440),
         section="DATA",
     ),
     Option(
@@ -177,6 +188,70 @@ def tab_of(option: Option) -> str:
     return option.section.split("·")[0].strip() or "GENERAL"
 
 
+class ValueScreen(ModalScreen[object]):
+    """The values worth having for one setting, as a list.
+
+    Counting to a thousand in twos is a control that technically works: `+` on a page size
+    is correct arithmetic and useless, because the answers anybody wants are a handful of
+    round numbers. Enter offers those instead, and the stepper still walks the same list
+    for the times a nudge is what you meant.
+
+    Same skeleton as every other pane in this app — title bar, body, footer naming its own
+    keys — because a chooser that looks slightly different from its neighbours reads as a
+    different kind of thing.
+    """
+
+    BINDINGS = [
+        Binding("escape,q", "close", "close", show=False),
+        Binding("enter", "pick", "choose", show=False),
+        Binding("down,j", "next", "next", show=False),
+        Binding("up,k", "prev", "previous", show=False),
+    ]
+
+    def __init__(self, title: str, values: list, current: object, note: str = ""):
+        super().__init__()
+        self.title_text = title
+        self.values = values
+        self.note = note
+        self.cursor = values.index(current) if current in values else 0
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="values", classes="pane-modal"):
+            yield PaneBar(Text(f" {self.title_text}", style=f"bold {theme.INK}"),
+                          classes="pane-title")
+            with Vertical(classes="pane-body"):
+                yield Static(id="values-list")
+            yield PaneBar(pane_hints(("↑↓", "move"), ("enter", "choose"), ("esc", "close")),
+                          classes="pane-hints")
+
+    def on_mount(self) -> None:
+        self._paint()
+
+    def _paint(self) -> None:
+        out = Text()
+        for index, value in enumerate(self.values):
+            selected = index == self.cursor
+            out.append(f" {theme.CURSOR if selected else ' '} ", style=theme.AMBER)
+            out.append(f"{value}\n", style=theme.INK if selected else theme.MUTED)
+        if self.note:
+            out.append(f"\n  {self.note}", style=theme.MUTED)
+        self.query_one("#values-list", Static).update(out)
+
+    def action_next(self) -> None:
+        self.cursor = (self.cursor + 1) % len(self.values)
+        self._paint()
+
+    def action_prev(self) -> None:
+        self.cursor = (self.cursor - 1) % len(self.values)
+        self._paint()
+
+    def action_pick(self) -> None:
+        self.dismiss(self.values[self.cursor])
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+
 class SettingsScreen(ModalScreen[None]):
     BINDINGS = [
         # `left` is back, the same as on a detail page and in every tree. Enter is *not*
@@ -188,23 +263,28 @@ class SettingsScreen(ModalScreen[None]):
         # "the part before this one", wherever a pane has parts.
         Binding("escape,q,f10", "close", "close", show=False),
         Binding("space", "toggle", "toggle", show=False),
-        # Enter submits, as it submits every other form in this app — the environment
-        # form, the template form and the property sheet all apply and close on it. This
-        # pane is a form; `space` ticks a row and Enter is done with the whole thing.
-        Binding("enter", "submit", "apply and close", show=False),
-        # The arrows step through the sections, as they step through the wizard's phases.
-        # `priority` for the same reason it is needed there: a scroll container binds them
-        # for its own scrolling, and a pane whose body swallows its navigation keys is a
-        # pane whose tabs quietly do nothing.
-        Binding("right", "forward", "next section", show=False, priority=True),
-        Binding("left", "back", "previous section", show=False, priority=True),
-        # Aliases, costless, for a terminal that does something of its own with the arrows.
+        # Tab walks the sections, as it walks the views on the bar behind this pane. It
+        # was the arrows, which cost this pane the one gesture a `‹ value ›` control asks
+        # for — the row says which way it goes and the arrows did something else.
+        Binding("tab", "forward", "next section", show=False, priority=True),
+        Binding("shift+tab", "back", "previous section", show=False, priority=True),
+        # Aliases, costless, for a terminal that eats Tab.
         Binding("greater_than_sign", "forward", "next section", show=False),
         Binding("less_than_sign", "back", "previous section", show=False),
         Binding("down,j", "next", "next", show=False),
         Binding("up,k", "prev", "previous", show=False),
-        Binding("minus", "less", "narrower", show=False),
-        Binding("plus,equals_sign", "more", "wider", show=False),
+        # The arrows adjust the value under the cursor: a control drawn as `‹ 200 ›` is
+        # asking to be walked with the keys that point the same way. `priority` because a
+        # scroll container binds them for its own scrolling.
+        Binding("right,l", "more", "increase", show=False, priority=True),
+        Binding("left,h", "less", "decrease", show=False, priority=True),
+        Binding("minus", "less", "decrease", show=False),
+        Binding("plus,equals_sign", "more", "increase", show=False),
+        # Enter acts on the selection, as it does everywhere else in this app: a list of
+        # the values worth having for a number, and a tick for a checkbox. It used to
+        # apply-and-close, which was a second name for `esc` — everything here is saved
+        # the moment it changes.
+        Binding("enter", "choose", "values", show=False),
     ]
 
     def __init__(self, tab: str | None = None):
@@ -233,8 +313,8 @@ class SettingsScreen(ModalScreen[None]):
             with body:
                 yield Static(id="settings-text")
             yield PaneBar(
-                pane_hints(("→←", "section"), ("space", "toggle"), ("+ -", "adjust"),
-                           ("↑↓", "move"), ("enter", "apply & close"), ("esc", "close")),
+                pane_hints(("tab", "section"), ("↑↓", "move"), ("←→", "adjust"),
+                           ("space", "toggle"), ("enter", "values"), ("esc", "close")),
                 id="settings-hint", classes="pane-hints",
             )
 
@@ -318,9 +398,23 @@ class SettingsScreen(ModalScreen[None]):
                        style=theme.MUTED if inert or not selected else theme.INK)
             if option.why:
                 why = f"{option.why} · auto-size is on" if inert else option.why
-                out.append(f"       {why}\n", style=theme.MUTED)
+                # Wrapped to the pane, indented under the label. Most of these are one
+                # line; the index needed four to say what the index *is*, and unwrapped it
+                # ran off the side of the dialog as a single line nobody could read.
+                for line in textwrap.wrap(why, self._prose_width()) or [""]:
+                    out.append(f"       {line}\n", style=theme.MUTED)
             previous = option.section
 
+        # The preview belongs to the settings it previews. It drew under every tab — a row
+        # of type icons and a usage bar under TASKS' column list, previewing nothing on
+        # screen and answering a question nobody had asked there.
+        if self.tab == tab_of(OPTIONS[0]):
+            self._paint_preview(out, settings)
+        self.query_one("#settings-text", Static).update(out)
+        self._reveal()
+
+    def _paint_preview(self, out: Text, settings) -> None:
+        """What the appearance settings actually produce, on this terminal."""
         # Show the effect rather than describing it: the same row, both ways.
         out.append("\n  preview   ", style=theme.MUTED)
         for tag in ("dc", "cl", "h", "vm", "ds", "pg", "va"):
@@ -340,8 +434,6 @@ class SettingsScreen(ModalScreen[None]):
             note += f" — {settings.bar_width} will not fit this terminal"
         out.append(f"  64%   {note}", style=theme.MUTED)
         out.append("\n")
-        self.query_one("#settings-text", Static).update(out)
-        self._reveal()
 
     def _reveal(self) -> None:
         """Keep the selected row on screen. Without this the cursor walks off the bottom
@@ -357,6 +449,14 @@ class SettingsScreen(ModalScreen[None]):
             body.scroll_to(y=max(0, line - 2), animate=False)
         elif line + 3 > bottom:
             body.scroll_to(y=line + 3 - body.size.height, animate=False)
+
+    def _prose_width(self) -> int:
+        """How much room a description has, measured from the pane it is drawn in."""
+        body = self.query_one("#settings-body", VerticalScroll)
+        # Before layout a scroll container reports zero; the modal's own ceiling is the
+        # honest fallback, and the next paint corrects it anyway.
+        width = body.size.width or min(self.app.size.width, 96)
+        return max(40, width - 9)
 
     def _preview_space(self) -> int:
         """What a bar could have on the page behind this modal, not inside it.
@@ -399,13 +499,35 @@ class SettingsScreen(ModalScreen[None]):
         self.cursor = (self.cursor - 1) % max(1, len(self._options()))
         self._paint()
 
-    def action_submit(self) -> None:
-        """Enter: apply and close, as it does in every other form here.
+    def action_choose(self) -> None:
+        """Enter: act on the selection.
 
-        Every change is already saved and already applied to the view behind, so this is
-        the form's OK button rather than the moment anything takes effect.
+        A list of the values worth having for a number or a choice, a tick for a checkbox.
+        It used to apply-and-close, which was a second name for `esc`: everything in here
+        is saved the moment it changes, so there was never anything to submit.
         """
-        self.action_close()
+        option = self._options()[self.cursor]
+        if option.choices:
+            values = list(option.choices)
+        elif option.presets:
+            values = list(option.presets)
+        else:
+            # Nothing to choose from: a checkbox, or a number whose whole range is
+            # sensible. `space` is what that row wants and this is the same gesture.
+            self.action_toggle()
+            return
+
+        note = ""
+        if option.inert_when and getattr(self.app.settings, option.inert_when):
+            note = f"{option.why} · auto-size is on" if option.why else ""
+
+        def apply(value: object) -> None:
+            if value is not None:
+                self._save(option.attr, value)
+
+        self.app.push_screen(ValueScreen(option.label, values,
+                                         getattr(self.app.settings, option.attr), note),
+                             apply)
 
     def action_toggle(self) -> None:
         option = self._options()[self.cursor]
@@ -431,8 +553,17 @@ class SettingsScreen(ModalScreen[None]):
             return
         if not option.numeric:
             return
-        value = getattr(self.app.settings, option.attr) + by
-        self._save(option.attr, max(option.lo, min(option.hi, value)))
+        current = getattr(self.app.settings, option.attr)
+        if option.presets:
+            # Along the list rather than by twos. From a value that is not on it — a config
+            # edited by hand, or a default that predates the list — the first step lands on
+            # the nearest one in the direction asked for.
+            values = sorted(option.presets)
+            ahead = [v for v in values if v > current] if by > 0 else \
+                    [v for v in reversed(values) if v < current]
+            self._save(option.attr, ahead[0] if ahead else current)
+            return
+        self._save(option.attr, max(option.lo, min(option.hi, current + by)))
 
     def action_more(self) -> None:
         self._step(2)

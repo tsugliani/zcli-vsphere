@@ -56,12 +56,14 @@ def updates_cmd(
         if about is not None:
             found.append(_row("vCenter", session.env.host,
                               getattr(about, "version", ""), getattr(about, "build", ""),
-                              lifecycle.for_session(feeds["vcenter"], session)))
+                              lifecycle.for_session(feeds["vcenter"], session),
+                              feeds["vcenter"]))
         for host in inventory.rows_for(session, "h"):
             found.append(_row("ESXi", host.get("name", "?"),
                               host.get("config.product.version", ""),
                               host.get("config.product.build", ""),
-                              lifecycle.for_host(feeds["esxi"], host)))
+                              lifecycle.for_host(feeds["esxi"], host),
+                              feeds["esxi"]))
         return found, len(found)
 
     # `-e a,b` and `--all-envs` mean here what they mean on every listing. This command
@@ -91,15 +93,23 @@ def updates_cmd(
         line = Text("  ")
         if envs:
             line.append(f"{row.get('_env', ''):<{width + 2}}", style="accent")
-        line.append(f"{row['name']:<26.26}", style="ink")
+        # Padded two wider than it truncates, so a name of exactly the maximum length
+        # still has a gap after it: `vcsa.lab-a.examplevCenter` was one row of
+        # this listing, read off a real vCenter.
+        line.append(f"{row['name']:<28.26}", style="ink")
         line.append(f"{row['kind']:<9}", style="muted")
         line.append(f"{row['version']:<9}{row['build']:<11}", style="muted")
+        line.append(f"{_without_product(row['running'] or ''):<14.14}", style="muted")
         if row["available"]:
             line.append(f"{theme.UP} ", style="ok")
-            line.append(f"{row['available']}  ", style="ok")
-            line.append(f"build {row['available_build']}", style="muted")
+            # Also without the product name, so the build you are on and the build on
+            # offer are written the same way and can be read as one comparison.
+            line.append(f"{_without_product(row['available']):<14.14}  ", style="ok")
+            # No `build` label: the column to its left is a build number too, and the row
+            # was running past a hundred and twenty columns to say the word twice.
+            line.append(f"{row['available_build']}", style="muted")
             if row["behind"] > 1:
-                line.append(f"   ({row['behind']} behind)", style="muted")
+                line.append(f"   {row['behind']} behind", style="muted")
         else:
             line.append(f"{theme.OK} newest on its line", style="muted")
         out.print(line)
@@ -126,13 +136,50 @@ def updates_cmd(
     report_unreachable(unreachable)
 
 
-def _row(kind: str, name: str, version: str, build, update) -> dict:
+def _running_name(feed, build) -> str:
+    """What the build somebody is *on* is called.
+
+    `8.0.3 · 24414501` is what vCenter reports and not what anybody says out loud: the
+    answer to "which one am I running" is "8.0 Update 3e". The listing named the release
+    it was offering and left the release you have as a number, so the two ends of the
+    comparison were written in different languages.
+    """
+    try:
+        # `getattr`, because a feed that could not be loaded is still a feed as far as this
+        # listing is concerned: the row says what is running either way, and the name is
+        # the part that goes missing.
+        release = (getattr(feed, "releases", None) or {}).get(int(build))
+    except (TypeError, ValueError):
+        return ""
+    if not release:
+        # A build the feed has never heard of: a nightly, or newer than the cached data.
+        # Empty rather than a guess — the row already says how old the data is.
+        return ""
+    return release.name
+
+
+def _without_product(name: str) -> str:
+    """`ESXi 8.0 Update 3j` → `8.0 Update 3j`, for a row whose second column says ESXi.
+
+    Display only: `--json` keeps the feed's own name, because a script comparing against
+    VMware's release names should get VMware's release names.
+    """
+    for prefix in ("VMware vCenter Server ", "vCenter Server ", "VMware ESXi ", "ESXi "):
+        if name.startswith(prefix):
+            return name[len(prefix):]
+    return name
+
+
+def _row(kind: str, name: str, version: str, build, update, feed=None) -> dict:
     """One line, shaped so ``--json`` and the printed form cannot drift apart."""
     return {
         "kind": kind,
         "name": name,
         "version": version,
         "build": str(build or ""),
+        # What the running build is called, when the feed knows it. Empty for a build the
+        # feed has never heard of — a nightly, or a release newer than the cached data.
+        "running": _running_name(feed, build) if feed is not None else "",
         "line": lifecycle.line_of(version),
         # None rather than a sentence, because a script asking "is anything available"
         # should test for a value, not parse "newest on its line".
