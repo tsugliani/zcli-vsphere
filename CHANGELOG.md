@@ -31,6 +31,16 @@ cannot fall behind the file, and the file is still the only place the changelog 
   which writes OSC 52 and so reaches the machine the *terminal* is on rather than the one
   the app is running on.
 
+### Fixed
+
+- **F10's bar width now reaches the list views.** Storage, Networks, Hosts and VMs sized
+  their usage bars from the column's declared width and nothing else, so the setting worked
+  on the detail pages and on the command line and did nothing in the four views where a
+  usage bar *is* the column. Auto is unchanged — the column stays as wide as the type
+  declared it — and a width you set is honoured, with the column following it out of
+  whatever the table has spare, shrinking again when the terminal cannot hold it. Advanced
+  Search follows the setting too, within the column it has.
+
 ### Changed
 
 - **Ctrl+K takes 85% of the terminal.** It was 86 fixed columns, under the 96-column

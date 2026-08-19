@@ -174,6 +174,12 @@ def _row_cells(spec, row) -> list[Text]:
     ]
 
 
+# Border, padding and the cursor gutter around a list view's columns. Measured once here
+# rather than guessed per caller: it is the difference between "the bar fits" and a table
+# that scrolls sideways.
+PANE_FRAME = 6
+
+
 class ListScreen(Screen):
     """One widget for every flat view; the object type is a parameter, not a subclass."""
 
@@ -264,16 +270,50 @@ class ListScreen(Screen):
         table.loading = False
         self.reload()
 
-    def reload(self) -> None:
-        table = self.query_one("#rows", DataTable)
-        table.clear()
+    def _size_bars(self, table) -> None:
+        """Decide how wide a usage bar is here, and give the column room for it.
+
+        F10's bar width reached the detail pages and the CLI and did nothing in a list
+        view — Storage, Networks, Hosts, VMs — which are the four places a usage bar *is*
+        the column. This read the column's declared width and nothing else.
+
+        Auto keeps that behaviour exactly: the column is as wide as the type declared, and
+        the bar fills it. A width you set is honoured instead, and the column follows it —
+        including upwards, out of the space the table has spare, because a bar that cannot
+        grow past a number chosen for an 80-column terminal is not a setting. Both ends
+        stay clamped by `theme.bar_cells`.
+        """
+        grow = [column for column in self.spec.columns if column.grow]
+        if not grow:
+            return
+
+        settings = self.app.settings
+        room = min(column.width for column in grow) - objects.USAGE_SUFFIX
+        if not settings.auto_bars and table.columns:
+            # Against the terminal, not the table: this runs from `reload`, before layout,
+            # where a DataTable still reports a width of zero. `PANE_FRAME` is the border,
+            # the padding and the cursor gutter around the columns.
+            spare = (self.app.size.width - PANE_FRAME
+                     - sum(col.width for col in table.columns.values()))
+            room = max(room, min(settings.bar_width, room + max(0, spare) // len(grow)))
+
         # A usage bar's width is a module-level value on `objects`, because a Column.get
         # takes only a row. Whatever rendered last therefore owns it — including the CLI's
         # own table renderer, which sizes bars from the terminal and lives in this same
-        # process — so this view sets it from its own column widths before reading a cell.
-        bars = [c.width - objects.USAGE_SUFFIX for c in self.spec.columns if c.grow]
-        if bars:
-            objects.set_bar_cells(min(bars))
+        # process — so this view sets it from its own columns before reading a cell.
+        cells = theme.bar_cells(room, settings)
+        objects.set_bar_cells(cells)
+
+        headers = {column.header for column in grow}
+        for column in table.columns.values():
+            if str(column.label) in headers and column.width != cells + objects.USAGE_SUFFIX:
+                column.width = cells + objects.USAGE_SUFFIX
+                table.refresh(layout=True)
+
+    def reload(self) -> None:
+        table = self.query_one("#rows", DataTable)
+        table.clear()
+        self._size_bars(table)
         rows = inventory.rows_for(self.app.session, self.tag)
         total = len(rows)
         if self.filter_text:

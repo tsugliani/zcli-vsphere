@@ -489,7 +489,10 @@ class SearchScreen(Screen):
         spec = TYPES.get(self.tag_filter)
         bars = [c.width - objects.USAGE_SUFFIX
                 for c in (spec.columns if spec else ()) if c.grow]
-        objects.set_bar_cells(min(bars) if bars else objects.bar_cells())
+        # Same as the list views: the column decides how much room there is, the setting
+        # decides how much of it to use.
+        objects.set_bar_cells(theme.bar_cells(min(bars), self.app.settings)
+                              if bars else objects.bar_cells())
         rows = self._source()
         self._total = len(rows)
 

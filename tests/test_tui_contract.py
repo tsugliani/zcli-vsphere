@@ -8860,3 +8860,52 @@ def test_the_palette_takes_most_of_a_wide_terminal():
         # And the point of the change: it keeps growing past where it used to stop.
         if columns >= 160:
             assert got > 96, f"still capped at {got} columns on a {columns}-column terminal"
+
+
+def test_a_list_view_draws_bars_at_the_width_you_set():
+    """Reported against the Storage tab: F10's bar width did nothing there.
+
+    It reached the detail pages and the CLI, and every list view — Storage, Networks,
+    Hosts, VMs — sized its bars from the column's declared width instead, which is the one
+    number a setting cannot move. Those four are exactly where a usage bar *is* the column.
+
+    Auto is unchanged: the column stays as wide as the type declared it. A width you set is
+    honoured, and the column follows it out of whatever the table has spare — a bar that
+    cannot grow past a number chosen for an 80-column terminal is not a setting.
+    """
+    import asyncio
+    import re
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def bar_at(columns: int, *, auto: bool, width: int) -> tuple[int, int]:
+        app = ZcliApp(DemoSession())
+        app.settings = app.settings.model_copy(
+            update={"auto_bars": auto, "bar_width": width})
+        async with app.run_test(size=(columns, 30)) as pilot:
+            await pilot.pause()
+            await pilot.press("3")          # Storage
+            await pilot.pause()
+            table = app.screen.query_one("#rows")
+            cell = next(c.plain for c in table.get_row_at(0)
+                        if hasattr(c, "plain") and "█" in c.plain)
+            return (len(re.sub(r"[^█░]", "", cell)),
+                    sum(col.width for col in table.columns.values()))
+
+    auto_cells, _ = asyncio.run(bar_at(100, auto=True, width=10))
+    assert auto_cells > 0, "the Storage view drew no bar at all"
+
+    for columns in (100, 160):
+        for wanted in (8, 24):
+            cells, used = asyncio.run(bar_at(columns, auto=False, width=wanted))
+            assert cells == wanted, (
+                f"asked for {wanted} cells at {columns} columns and got {cells}")
+            assert used <= columns, "the table was pushed off the terminal to fit the bar"
+
+    # Auto still means what it meant: the column decides, not the setting beside it.
+    assert asyncio.run(bar_at(160, auto=True, width=8))[0] == auto_cells
+
+    # And a width the terminal cannot hold shrinks rather than overruns.
+    narrow, used = asyncio.run(bar_at(80, auto=False, width=40))
+    assert narrow < 40 and used <= 80, (narrow, used)
