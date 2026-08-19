@@ -2545,3 +2545,47 @@ def test_a_task_row_says_which_day_it_happened(monkeypatch):
     # And the TUI's clock, which is the same moment in the other surface.
     assert "07-04 19:56:00" in panes._clock(rows[0]["start"]).plain
     assert pageview.stamp(rows[0]["start"]).startswith("07-04 ")
+
+
+def test_activity_prints_oldest_first_so_the_newest_is_by_the_prompt(monkeypatch):
+    """A terminal is read from the bottom: the last line printed is the one still on
+    screen, and for a log that should be the most recent thing that happened.
+
+    It printed newest-first, so `tasks -n 20` scrolled the newest twenty *off* the top and
+    left last week at the prompt. `-n 20` still means the twenty most recent, and the
+    reader still answers newest-first — this is which end you are left looking at.
+
+    `--json` keeps the reader's order: a pipe has no bottom of the screen, and a script
+    reading `[0]` for "the latest" should go on working.
+    """
+    from datetime import datetime
+
+    from zcli_vsphere import ops
+
+    rows = [{"name": "powerOff", "target": "xvtest-02", "state": "success",
+             "user": "admin", "queued": None, "start": datetime(2026, 8, 19, 8, 42),
+             "end": datetime(2026, 8, 19, 8, 42, 1), "error": None},
+            {"name": "SigUpdateTask", "target": "Datacenters", "state": "error",
+             "user": "system", "queued": None, "start": datetime(2026, 8, 18, 19, 56),
+             "end": None, "error": "A general system error"}]
+    events = [{"time": datetime(2026, 8, 19, 9, 14), "user": "root", "type": "UserLogin",
+               "message": "newest event"},
+              {"time": datetime(2026, 8, 18, 9, 14), "user": "root", "type": "UserLogin",
+               "message": "older event"}]
+
+    monkeypatch.setattr(ops, "recent_tasks", lambda *a, **kw: rows)
+    monkeypatch.setattr(ops, "recent_events", lambda *a, **kw: events)
+
+    printed, _ = run(monkeypatch, ["tasks"])
+    lines = [line for line in printed.output.splitlines() if "Task" in line or "powerOff" in line]
+    assert "SigUpdateTask" in lines[0] and "powerOff" in lines[-1], printed.output
+
+    shown, _ = run(monkeypatch, ["events", "-n", "2"])
+    body = shown.output
+    assert body.index("older event") < body.index("newest event"), body
+
+    machine, _ = run(monkeypatch, ["tasks", "--json"])
+    import json as _json
+
+    assert [item["name"] for item in _json.loads(machine.output)] == \
+        ["powerOff", "SigUpdateTask"], "the machine order changed under scripts"

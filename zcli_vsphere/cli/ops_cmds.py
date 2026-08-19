@@ -1003,6 +1003,8 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
     from .. import pageview
 
     if state.as_json:
+        # Newest first, as the reader returns them. A pipe has no bottom of the screen and
+        # a script that reads `[0]` for "the latest" should keep working.
         render.print_json(items)
         return
     out = render.console()
@@ -1010,7 +1012,11 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
     if not items:
         out.print(Padding(Text(f"no recent {kind}s", style="muted"), (0, 0, 1, 2)))
         return
-    for item in items:
+    # Oldest first on a terminal, so the newest row is the one nearest the prompt — where
+    # `tail`, `journalctl`, `git log --reverse` and every other log this sits beside put
+    # it. The reader still answers newest-first, and `-n 20` still means the twenty most
+    # recent; what changes is which end of them you are left looking at.
+    for item in reversed(items):
         line = Text("  ")
         if kind == "task":
             ok = item["state"] == "success"

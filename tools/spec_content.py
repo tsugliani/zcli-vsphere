@@ -985,7 +985,11 @@ $ zcli-vsphere -e cloud vm info aaaa -s "identity, vmware-tools"</pre>"""),
              — a login event names the account, the source address and the API it came in
              on, in that order, and a fixed cut loses exactly the part worth reading.
              <code>-n</code> takes more than vCenter will return in one read; that is a
-             paged read, not an error.""",
+             paged read, not an error. On the command line both listings print
+             <em>oldest first</em>, so the newest row is the one left beside the prompt —
+             where <code>tail</code> and <code>journalctl</code> put it. <code>--json</code>
+             keeps the reader's own order, newest first, so a script reading the first
+             element still gets the latest.""",
              [],
              """<pre class="term">$ zcli-vsphere -e cloud events esxi11.cloud.zpod.io -n 4
 
@@ -993,9 +997,11 @@ $ zcli-vsphere -e cloud vm info aaaa -s "identity, vmware-tools"</pre>"""),
                   number of API invocations: 1, user agent: VMware-client/8.0.3)
   <span class="m">07-15 00:07:35</span>  User root@127.0.0.1 logged in as VMware-client/8.0.3
 
-$ zcli-vsphere -e cloud vm tasks vcsa
-  <span class="g">✓</span> <span class="m">11:03</span>  ExecuteVMotionLRO             vcsa                     <span class="m">48s  system</span>
-  <span class="g">✓</span> <span class="m">12:22</span>  ExecuteVMotionLRO             vcsa                     <span class="m">48s  system</span></pre>"""),
+$ zcli-vsphere -e timetest tasks -n 4
+  <span class="g">✓</span> <span class="m">08-18 12:38:53</span>  ExecuteVMotionLRO             xvtest-02                 <span class="m">5s  system</span>
+  <span class="r">✗</span> <span class="m">08-18 19:56:01</span>  SigUpdateTask                 Datacenters               <span class="m">9s</span>  <span class="r">A general system error occurred:</span>
+  <span class="g">✓</span> <span class="m">08-19 04:30:01</span>  ScheduledHclValidationTask    Datacenters               <span class="m">0s  system</span>
+  <span class="g">✓</span> <span class="m">08-19 08:42:24</span>  powerOff                      xvtest-02                 <span class="m">0s  TIMETEST.ZPOD.IO&#92;Administrator</span></pre>"""),
 
             ("auto-inspect", "The raw object, when the shaped views are not enough",
              """<code>inspect</code> is <code>govc object.collect</code> with the VMODL type

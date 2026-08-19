@@ -49,6 +49,13 @@ cannot fall behind the file, and the file is still the only place the changelog 
   ENDED column stays time-only beside a dated STARTED, because repeating the date there
   pushed the column off a hundred-column terminal.
 
+- **`tasks` and `events` print oldest first, so the newest is beside the prompt.** They
+  came out newest-first, which meant `tasks -n 20` scrolled the twenty most recent *off*
+  the top of the terminal and left last week where you were looking. `-n` still means the
+  N most recent; this is which end of them you are left with, and it is where `tail`,
+  `journalctl` and `git log --reverse` put it. `--json` keeps the reader's order, newest
+  first, so a script reading the first element still gets the latest.
+
 - **`1 tasks`.** Every other summary in the tool pluralises; this one did not, and a
   per-object listing is exactly where the count is one.
 
