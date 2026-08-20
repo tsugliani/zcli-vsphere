@@ -12,7 +12,6 @@ import time
 import typer
 from rich.padding import Padding
 from rich.progress import BarColumn, Progress, TextColumn
-from rich.table import Table
 from rich.text import Text
 
 from .. import config, importer, inventory, ops, render, theme
@@ -68,8 +67,7 @@ def _print_plan(plan: importer.Plan, *, title: str) -> None:
 
     if plan.properties:
         out.print()
-        grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 1),
-                     header_style="table.header")
+        grid = render.grid(padding=(0, 1))
         grid.add_column("PROPERTY", width=24)
         grid.add_column("VALUE", width=24)
         grid.add_column("SOURCE", width=26)
@@ -374,8 +372,7 @@ def register(template_app: typer.Typer, vm_app: typer.Typer) -> None:
 
         out = render.console()
         out.print()
-        grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 1),
-                     header_style="table.header")
+        grid = render.grid(padding=(0, 1))
         grid.add_column("NAME", width=20)
         grid.add_column("VERSION", width=9)
         grid.add_column(f"ON {session.env.name}", width=12)

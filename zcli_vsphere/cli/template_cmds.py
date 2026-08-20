@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import typer
 from rich.padding import Padding
-from rich.table import Table
 from rich.text import Text
 
 from .. import config, inventory, ovf, render, theme
@@ -199,8 +198,7 @@ def template_list(
         except Exception:  # noqa: BLE001 - the catalog still lists fine offline
             pass
 
-    grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 1),
-                 header_style="table.header")
+    grid = render.grid(padding=(0, 1))
     grid.add_column("NAME", width=20)
     # The description gives way when there are environments to show: which vCenters have
     # a template is the question this listing is for, and a truncated sentence beside it
@@ -300,8 +298,7 @@ def template_info(ctx: typer.Context, name: str) -> None:
 
     configurable = [p for p in tpl.properties if p.user_configurable]
     out.print(Padding(Text("OVF PROPERTIES", style="sect"), (0, 0, 0, 2)))
-    grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 1),
-                 header_style="table.header")
+    grid = render.grid(padding=(0, 1))
     grid.add_column("KEY", width=23)
     grid.add_column("TYPE", width=9)
     grid.add_column("YOUR DEFAULT", width=18)

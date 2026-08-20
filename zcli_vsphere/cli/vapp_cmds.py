@@ -7,7 +7,6 @@ from pathlib import Path
 import typer
 from rich.padding import Padding
 from rich.progress import BarColumn, Progress, TextColumn
-from rich.table import Table
 from rich.text import Text
 
 from .. import inventory, render, theme, vapps
@@ -527,8 +526,7 @@ def _print_order(session, row, entities, *, title: str) -> None:
         out.print(Padding(Text("this vApp has no members", style="muted"), (0, 0, 1, 2)))
         return
 
-    grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 1),
-                 header_style="table.header")
+    grid = render.grid(padding=(0, 1))
     grid.add_column("GRP", width=4, justify="right")
     grid.add_column("VM", width=22)
     grid.add_column("PWR", width=6)

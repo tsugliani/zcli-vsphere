@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 
 import typer
 from rich.padding import Padding
-from rich.table import Table
 from rich.text import Text
 
 from .. import inventory, objects, render, theme
@@ -1272,8 +1271,12 @@ def _ds_blocks(row: dict, session):
                 render.kv("capacity", human_bytes(capacity)),
                 render.kv("free", human_bytes(free), style="ok"),
                 (
+                    # The width the operator set, and the gradient — the page's TUI twin
+                    # has drawn it that way all along, while this one had ten hard-coded
+                    # cells and three buckets. 79% and 81% are not meaningfully different,
+                    # and a hard jump at the boundary implies they are.
                     "used",
-                    Text(theme.bar(pct), style=theme.usage_style(pct))
+                    Text(theme.bar(pct, _cli_bar_cells(12)), style=theme.gradient(pct))
                     + Text(f"  {pct:.0f}%", style="muted"),
                 ),
                 render.kv("uncommitted", human_bytes(row.get("summary.uncommitted"))),
@@ -1827,13 +1830,15 @@ def service_list(ctx: typer.Context, ref: str) -> None:
         ])
         return
 
-    table = Table(box=None, pad_edge=False, show_edge=False)
+    table = render.grid(padding=(0, 1))
     for column in ("KEY", "LABEL", "STATE", "POLICY"):
         table.add_column(Text(column, style="muted"))
     for svc in rows:
         table.add_row(
             Text(svc.key, style="bold" if svc.key == ops.SSH_SERVICE else ""),
-            Text(svc.label[:36], style="muted"),
+            # Not `[:36]`: a hand-cut value is a truncation the terminal's width has no
+            # say in, which is the fault this listing had everywhere else.
+            Text(svc.label, style="muted"),
             Text("running" if svc.running else "stopped",
                  style="ok" if svc.running else "muted"),
             Text(f"{svc.policy}", style="ok" if svc.enabled else "muted"),
@@ -2179,11 +2184,17 @@ def _vm_mount_rows(session, row) -> list:
     if not info.mounts:
         return [] if not info.tools_running else [render.kv("", "no filesystems reported")]
 
+    # The same bar as every other section on this page: the operator's width from F10, and
+    # the usage gradient. This one was drawn at a hard-coded ten cells in no colour at all
+    # — on the one percentage on the page that is a real measurement rather than an
+    # allocation, so it was the smallest and greyest picture of the most meaningful number.
+    cells = _cli_bar_cells(34)
     return [
         render.kv(
             mount.path,
-            f"{theme.bar(mount.pct)} {mount.pct:>3.0f}%   "
-            f"{human_bytes(mount.used)} used of {human_bytes(mount.capacity)}",
+            Text(f"{theme.bar_pct(mount.pct, cells)}   ", style=theme.gradient(mount.pct))
+            + Text(f"{human_bytes(mount.used)} used of {human_bytes(mount.capacity)}",
+                   style="muted"),
         )
         for mount in sorted(info.mounts, key=lambda m: m.path)
     ]
@@ -2982,10 +2993,7 @@ def _index_preamble(width: int):
     back under the label, which reads as a fourth entry with no name. The commands stay in
     the amber every key in this tool wears — a block of uniform grey is one nobody reads.
     """
-    from rich.table import Table
-
-    grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 2),
-                 show_header=False)
+    grid = render.grid(padding=(0, 2), show_header=False)
     grid.add_column(width=13, style=theme.CYAN, no_wrap=True)
     grid.add_column(width=max(40, min(width, 104) - 20), overflow="fold")
 

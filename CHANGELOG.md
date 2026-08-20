@@ -32,6 +32,29 @@ cannot fall behind the file, and the file is still the only place the changelog 
   have navigated to by hand, works from any browser that can log in, and has the console
   one click away. `b` copies it, `o` opens it, `v` is still VMRC.
 
+- **`env list` and the other hand-built listings use the terminal they have.** Reported:
+  `administrator@timetest.zpod…` and `vcsa-lab-a.lab.…` on a wide terminal with
+  sixty cells of empty space to the right of them. The object listings were fixed for this
+  once; the eleven tables written by hand — environments, tags, templates, macros, key
+  sequences, sync, services — were not, and each carried column widths chosen against a
+  100-column terminal, which Rich treats as a ceiling as well as a floor. They are built
+  through one helper now, where a declared width is a floor: the layout it was designed
+  with, and more when the terminal has it. Below that width the floors are released widest
+  first, since taking two cells from `verify` to buy two of a hostname helps nobody, and if
+  the row still cannot fit, every column is squeezed rather than the last two being cut off
+  the edge. A test fails on the next table built by hand.
+
+- **The guest filesystem bars are the size of every other bar, and coloured.** Reported: a
+  bar much smaller than the rest of the page and in no colour at all — on GUEST
+  FILESYSTEMS, which carries the one storage percentage on a VM's page that is a real
+  measurement rather than an allocation. It was drawn at ten hard-coded cells and answered
+  to nothing, least of all the width set on F10. The root of the colour half was one line
+  in the row helper every detail page shares: it stringified its value, so a `Text` built
+  with the usage gradient arrived as its characters and nothing else. A `Text` now passes
+  through intact. The datastore page's *used* bar had both faults plus a third — three
+  buckets instead of the gradient, so 79% and 81% were different colours and 81% and 89%
+  were not — while its TUI twin had been drawing it correctly all along.
+
 - **`vm info -s resources` stopped drawing the utilisation bars a second time.** The same
   reading appeared in UTILISATION from live counters and again in RESOURCES two sections
   below — and the second telling was the rougher one, measuring CPU against a nominal 2 GHz

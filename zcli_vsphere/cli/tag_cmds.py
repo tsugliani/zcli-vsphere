@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import typer
 from rich.padding import Padding
-from rich.table import Table
 from rich.text import Text
 
 from .. import inventory, render, rest, theme
@@ -82,8 +81,7 @@ def register(app: typer.Typer, vm_app: typer.Typer) -> None:
             out.print(Padding(Text(f"no tags on {where}", style="muted"), (0, 0, 1, 2)))
             return
 
-        grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 1),
-                     header_style="table.header")
+        grid = render.grid(padding=(0, 1))
         if several:
             grid.add_column("ENV", width=11)
         grid.add_column("CATEGORY", width=16)

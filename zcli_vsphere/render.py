@@ -338,6 +338,93 @@ def _size_bars(spec: ObjectType, rows: list[dict], *, moref: bool, tags: bool,
     return cells
 
 
+# Under this a column has nothing worth taking: `TLS` holds `verify`, `VERSION` holds
+# `8.0.3.0`, and shaving either one buys two characters somewhere else at the cost of a
+# value nobody can read.
+SMALL_COLUMN = 12
+
+
+class _Grid(Table):
+    """A table whose declared column widths are floors rather than ceilings.
+
+    Every hand-built listing in this tool declared `width=24` on a column and got a hard
+    truncation: `administrator@timetest.zpod…` on a 200-column terminal with sixty cells
+    of empty space to its right. The widths were chosen against a 100-column terminal
+    years of features ago, and a value cut short is exactly the value that tells one row
+    from another — which is why `env list` was reported the same way the object listings
+    were.
+
+    A width given here becomes `min_width`: the column never gets narrower than the
+    layout it was designed for, and takes what it needs when the terminal has it. Rich
+    still trims to fit a terminal that genuinely cannot hold the row, which is what the
+    ellipsis is for.
+    """
+
+    def _calculate_column_widths(self, console, options):
+        """Let the floors go, widest first, when the terminal cannot hold them.
+
+        A floor that does not fit is not a floor, it is a row wider than the screen — and
+        Rich answers that by cutting whole columns off the right-hand edge, which is how
+        `LAST OK` came to read `23d ag`. Widest first because that is where the room is:
+        `TLS` holds seven characters and giving it up buys nothing, while `USER` holds
+        thirty-one.
+
+        Rich's own answer is the measure of whether it fits, asked again after each floor
+        is released, because a column's *content* can overrun a layout its floors leave
+        room for. At most one pass per column.
+        """
+        floors = [column.min_width for column in self.columns]
+        extra = self._extra_width
+        try:
+            while True:
+                widths = super()._calculate_column_widths(console, options)
+                if sum(widths) + extra <= options.max_width:
+                    return widths
+                # A column with room to give: below a dozen cells there is nothing to
+                # take, and taking it turns `verify` into `ve…` to buy two characters of
+                # hostname.
+                roomy = [column for column in self.columns
+                         if (column.min_width or 0) > SMALL_COLUMN]
+                if roomy:
+                    max(roomy, key=lambda column: column.min_width).min_width = None
+                    continue
+                if not any(column.min_width for column in self.columns):
+                    # Nothing left to release: this terminal cannot hold the row, and
+                    # Rich's proportional squeeze — every column narrower, none missing —
+                    # is a better answer than cutting the last two off the edge.
+                    return widths
+                for column in self.columns:
+                    column.min_width = None
+        finally:
+            for column, floor in zip(self.columns, floors, strict=False):
+                column.min_width = floor
+
+    def add_column(self, *args, width=None, **kwargs):
+        # A column that names its own overflow has made a layout decision — the index
+        # preamble folds a paragraph to a measured width, and a paragraph that grows to
+        # its natural width is one long line. There, a width is still a width.
+        if "overflow" in kwargs:
+            return super().add_column(*args, width=width, **kwargs)
+        if width is not None:
+            kwargs.setdefault("min_width", width)
+        kwargs.setdefault("overflow", "ellipsis")
+        kwargs.setdefault("no_wrap", True)
+        return super().add_column(*args, **kwargs)
+
+
+def grid(**kwargs) -> Table:
+    """A borderless table in the house style: no box, no edge, muted headers.
+
+    Eleven of these were written out longhand with the same six arguments, which is how
+    they came to drift — and how a column width chosen for one of them ended up copied
+    into the next. Built here so the drift has one place to be fixed.
+    """
+    options = {"box": None, "show_edge": False, "pad_edge": False, "padding": (0, 1),
+               "header_style": "table.header"}
+    options.update(kwargs)
+    return _Grid(**options)
+
+
 def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool = False,
           tags: bool = False, envs: bool = False) -> Table:
     """A list view for one object type."""
@@ -502,6 +589,18 @@ def _as_text(value: Any) -> Text:
 
 
 def kv(label: str, value: Any, style: str = "") -> tuple[str, Text]:
+    """One label/value row for a detail page.
+
+    A `Text` passes through with its styling intact rather than being stringified — which
+    is what used to happen, and it is how the guest filesystem bars came to be drawn in no
+    colour at all: they were built as coloured `Text`, handed to this, and flattened to
+    their characters on the way past. Anything else is rendered as it prints.
+    """
+    if isinstance(value, Text):
+        if style:
+            value = value.copy()
+            value.stylize(style)
+        return label, value
     return label, Text(str(value), style=style)
 
 

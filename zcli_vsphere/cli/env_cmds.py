@@ -6,7 +6,6 @@ import datetime as dt
 
 import typer
 from rich.padding import Padding
-from rich.table import Table
 from rich.text import Text
 
 from .. import config, index, probe, render, theme
@@ -159,8 +158,7 @@ def env_list(ctx: typer.Context) -> None:
         out.print(Padding(Text("zcli-vsphere env add", style="head"), (0, 0, 1, 2)))
         return
 
-    grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 1),
-                 header_style="table.header")
+    grid = render.grid(padding=(0, 1))
     grid.add_column("NAME", width=11)
     grid.add_column("HOST", width=24)
     grid.add_column("USER", width=28)

@@ -3061,6 +3061,155 @@ def test_updates_reads_as_one_comparison(monkeypatch):
     del monkeypatch
 
 
+def test_every_bar_on_a_detail_page_takes_the_width_and_the_gradient(monkeypatch):
+    """Reported on GUEST FILESYSTEMS: a bar much smaller than every other bar on the page,
+    and in no colour at all.
+
+    It was `theme.bar(pct)` — ten hard-coded cells and the default style — on the one
+    percentage on a VM's page that is a real measurement rather than an allocation. The
+    datastore page's *used* bar had the same fault, plus three buckets instead of the
+    gradient, while its TUI twin had been drawing it correctly all along. Both now go
+    through the same helper as the rest: the operator's F10 width, and a colour that moves
+    with the number.
+    """
+    from rich.console import Console
+
+    from zcli_vsphere import config, render, storage, theme
+    from zcli_vsphere.cli import inv_cmds
+
+    mount = storage.Mount(path="/", capacity=23_500_000_000, free=3_300_000_000)
+    monkeypatch.setattr(storage, "vm_storage",
+                        lambda session, vm: storage.VmStorage(mounts=[mount],
+                                                              tools_running=True))
+
+    def drawn(columns: int, settings):
+        monkeypatch.setattr(render, "console",
+                            lambda *a, **kw: Console(width=columns, force_terminal=False))
+        monkeypatch.setattr(config, "settings", lambda: settings)
+        rows = inv_cmds._vm_mount_rows(object(), {"obj": object()})
+        value = rows[0][1]
+        return value, sum(value.plain.count(glyph)
+                          for glyph in (theme.BAR_FULL, theme.BAR_EMPTY))
+
+    auto = config.Settings(auto_bars=True)
+    narrow_value, narrow = drawn(90, auto)
+    wide_value, wide = drawn(200, auto)
+    assert wide > narrow, f"a 200-column terminal drew the same {wide}-cell bar"
+    assert wide == theme.BAR_MAX, f"auto stopped at {wide} of a possible {theme.BAR_MAX}"
+
+    # And the fixed width from F10 is honoured, which is what "much smaller than all other
+    # visualization bar widths" was: a bar that answered to nothing.
+    _fixed_value, fixed = drawn(200, config.Settings(auto_bars=False, bar_width=14))
+    assert fixed == 14, fixed
+
+    # Coloured by the reading, like every other bar on the page. 86% full is well past
+    # amber, and the gradient says so. The leading `Text`'s own style is where a summed
+    # `Text` keeps it — the tail is the span.
+    style = str(wide_value.style)
+    assert style == theme.gradient(mount.pct), (style, mount.pct)
+    assert style != theme.MUTED, "the bar is still drawn in the label colour"
+    assert str(wide_value.spans[-1].style) == "muted", wide_value.spans
+
+    # The datastore page's used bar, the same two ways.
+    row = {"name": "NFS-01", "moref": "datastore-1", "tag": "ds", "path": "/dc/ds/NFS-01",
+           "summary.type": "NFS", "summary.capacity": 1_000_000_000_000,
+           "summary.freeSpace": 250_000_000_000, "summary.uncommitted": 0,
+           "obj": None}
+
+    def datastore_bar(columns: int, settings):
+        monkeypatch.setattr(render, "console",
+                            lambda *a, **kw: Console(width=columns, force_terminal=False))
+        monkeypatch.setattr(config, "settings", lambda: settings)
+        sections = dict(inv_cmds._ds_blocks(row, None))
+        used = next(value for label, value in sections["CAPACITY"] if label == "used")
+        return used, sum(used.plain.count(glyph)
+                         for glyph in (theme.BAR_FULL, theme.BAR_EMPTY))
+
+    _narrow, narrow = datastore_bar(60, auto)
+    used, wide = datastore_bar(200, auto)
+    assert wide > narrow and wide == theme.BAR_MAX, (narrow, wide)
+    assert str(used.style) == theme.gradient(75.0), used.style
+
+
+def test_a_hand_built_listing_uses_the_terminal_it_has():
+    """Reported on `env list`: `administrator@timetest.zpod…` and
+    `vcsa-lab-a.lab.…` on a terminal with sixty cells of empty space to the right.
+
+    The object listings were fixed for this once — a column that needs more than it
+    declared takes it from the terminal's spare width — but the tables written by hand were
+    not, and there are eleven of them: environments, tags, templates, macros, key
+    sequences, sync. Each declared `width=24` chosen against a 100-column terminal, and
+    Rich treats a declared width as a ceiling as well as a floor.
+
+    They are built through one helper now, which turns a declared width into a floor. Below
+    the layout's own width the floors are released widest-first — `USER` holds thirty-one
+    characters and `TLS` holds six, so there is no sense taking two cells from `verify` to
+    buy two of a hostname — and if the terminal still cannot hold the row, every floor goes
+    rather than the last two columns being cut off the edge.
+    """
+    import io
+
+    from rich.console import Console
+
+    from zcli_vsphere import render
+
+    def drawn(columns: int) -> list[str]:
+        grid = render.grid()
+        grid.add_column("NAME", width=11)
+        grid.add_column("HOST", width=24)
+        grid.add_column("USER", width=28)
+        grid.add_column("TLS", width=7)
+        grid.add_column("LAST OK", width=9)
+        grid.add_row("vcf910400", "vcsa.lab-a.example",
+                     "administrator@vcf910400.zpod.io", "verify", "21d ago")
+        buffer = io.StringIO()
+        Console(file=buffer, width=columns, force_terminal=False).print(grid)
+        return buffer.getvalue().splitlines()
+
+    wide = drawn(200)[1]
+    for value in ("vcsa.lab-a.example", "administrator@vcf910400.zpod.io"):
+        assert value in wide, f"{value!r} was cut on a 200-column terminal:\n{wide}"
+    assert "…" not in wide, wide
+
+    # The declared width is still a floor: a listing of short values keeps the layout it
+    # was designed with rather than collapsing to the widest value in it.
+    assert drawn(200)[0].index("HOST") - drawn(200)[0].index("NAME") >= 11
+
+    # At the width it was designed for, everything fits and nothing is cut.
+    hundred = drawn(100)[1]
+    assert "administrator@vcf910400.zpod.io" in hundred, hundred
+    assert "verify" in hundred and "21d ago" in hundred, hundred
+
+    # Too narrow for the row at all: every column is still there, squeezed, rather than
+    # the right-hand ones being cut away.
+    narrow = drawn(60)
+    assert all(len(line) <= 60 for line in narrow), narrow
+    assert "LAST" in narrow[0] or "L…" in narrow[0], narrow[0]
+
+
+def test_no_listing_declares_a_ceiling_it_cannot_grow_past():
+    """The guard for the above, over the source rather than over one table.
+
+    `Table(...)` with hand-set `width=` on its columns is the shape that truncates; every
+    listing goes through `render.grid`, whose widths are floors — including the index
+    preamble, whose prose column names its own overflow and so keeps its width as a width.
+    """
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).resolve().parent.parent / "zcli_vsphere"
+    offenders = []
+    for path in sorted(root.rglob("*.py")):
+        source = path.read_text()
+        if "render.py" in path.name:
+            continue
+        for match in re.finditer(r"^\s*(\w+)\s*=\s*Table\(", source, re.MULTILINE):
+            line = source[:match.start()].count("\n") + 1
+            offenders.append(f"{path.name}:{line}")
+    assert not offenders, (
+        f"built a table by hand instead of through render.grid: {offenders}")
+
+
 def test_a_bare_invocation_prints_the_help(monkeypatch):
     """It launched the TUI, from when that was the only way in.
 

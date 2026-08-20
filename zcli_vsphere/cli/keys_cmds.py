@@ -6,7 +6,6 @@ from pathlib import Path
 
 import typer
 from rich.padding import Padding
-from rich.table import Table
 from rich.text import Text
 
 from .. import clipboard, config, inventory, keystrokes, ops, render, theme
@@ -71,8 +70,7 @@ def register(vm_app: typer.Typer, config_app: typer.Typer) -> None:
             if state.as_json:
                 render.print_json(rows)
                 return
-            grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 1),
-                         header_style="table.header")
+            grid = render.grid(padding=(0, 1))
             for header, width in (("ITEM", 22), ("HID", 6), ("USBHIDCODE", 12), ("MODIFIERS", 20)):
                 grid.add_column(header, width=width)
             for row in rows:
@@ -235,8 +233,7 @@ def register(vm_app: typer.Typer, config_app: typer.Typer) -> None:
         if not macros:
             out.print(Padding(Text("no macros saved", style="muted"), (0, 0, 1, 2)))
             return
-        grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 1),
-                     header_style="table.header")
+        grid = render.grid(padding=(0, 1))
         grid.add_column("NAME", width=16)
         grid.add_column("ITEMS", width=6, justify="right")
         grid.add_column("DESCRIPTION", width=34)
