@@ -79,7 +79,7 @@ SHOTS: list[tuple] = [
     ("refused", ["vm", "info", "vcsa", "--section", "nope"], 110, 2),
     ("related", ["related", "esxi11.cloud.zpod.io"], 110),
     ("ls", ["ls", "/"], 110),
-    ("index", ["index", "--show"], 110),
+    ("index", ["index", "list"], 110),
     ("alarms", ["alarm", "list"], 110),
     ("vapp-info", ["vapp", "list"], 110),
     ("net-info", ["net", "info", "VM Network"], 110),
@@ -88,6 +88,15 @@ SHOTS: list[tuple] = [
     # console this records, so the picture would be blank. The keymap page shows the TUI's
     # help overlay instead, which is the same question answered by the other surface.
     ("doctor", ["doctor"], 110),
+    # `vm snapshot` reads and only reads — see the note on `REFUSED_VERBS`. The tree is
+    # the one worth a picture: the shape is the information.
+    ("snapshot-list", ["-e", "cloud, timetest, vcf910400", "vm", "snapshot", "list"], 120),
+    ("snapshot-tree", ["-e", "vcf910400", "vm", "snapshot", "tree"], 110),
+    ("snapshot-info", ["-e", "vcf910400", "vm", "snapshot", "info", "vcflicense"], 110),
+    # The type markers, and the same listing without them.
+    ("no-icons", ["--no-icons", "ls", "/"], 110),
+    # Every environment's index, in inventory order, with what the index is for above it.
+    ("index-refresh", ["index", "refresh", "--all-envs"], 110),
     # There was a `vm shutdown vcsa -y` here, captured for the power section on the
     # grounds that it refuses. It does not: `vcsa` is the appliance the environment is
     # served by, Tools was running, and the exit 5 in its expectation was the session
@@ -106,15 +115,18 @@ SHOTS: list[tuple] = [
 # will do this time.
 REFUSED_VERBS = frozenset({
     "shutdown", "off", "on", "reset", "restart", "suspend", "resume", "rm", "destroy",
-    "delete", "deploy", "clone", "move", "migrate", "sync", "force-sync", "maintenance",
-    "evacuate", "snapshot", "revert", "add", "edit", "set", "connect", "disconnect",
+    "delete", "create", "deploy", "clone", "move", "migrate", "sync", "force-sync",
+    "maintenance", "evacuate", "revert", "add", "edit", "set", "connect", "disconnect",
     "keys", "acknowledge", "ack", "enter", "exit",
 })
 
 # Group names, not actions. `net list` and `vm net targets` read; `net` is refused only
 # where a mutating leaf follows it, which the words above already catch.
+# `snapshot` is here rather than above because every leaf under it reads: `list`, `tree`
+# and `info`, and there is deliberately no fourth. Were one ever added it would be called
+# `create`, `revert` or `rm`, and all three are refused by name above.
 GROUPS = frozenset({"vm", "host", "cluster", "ds", "net", "pool", "vapp", "template",
-                    "env", "alarm", "config", "index"})
+                    "env", "alarm", "config", "index", "snapshot"})
 
 
 def is_read_only(argv: list[str]) -> tuple[bool, str]:

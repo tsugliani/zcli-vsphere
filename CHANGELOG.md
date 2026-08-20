@@ -21,6 +21,12 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Fixed
 
+- **`find --fields … --json` returns values.** `"capacity": "1006.9 GB"` — the last path
+  still building its payload out of the printed text, on the one command whose whole point
+  is choosing what a script gets. It reads each column's declared machine value now, the
+  same one `vm list --json` reads; a raw vSphere property comes back as vCenter reports it,
+  and one the object does not have is `null` rather than an em dash.
+
 - **The console pane offers the two links that work.** The HTML5 console link never opened
   one: the vSphere Client answered *Input is required* to it, and went on answering that
   with every parameter present, with the certificate thumbprint filled in correctly, and
@@ -33,7 +39,7 @@ cannot fall behind the file, and the file is still the only place the changelog 
   one click away. `b` copies it, `o` opens it, `v` is still VMRC.
 
 - **`env list` and the other hand-built listings use the terminal they have.** Reported:
-  `administrator@timetest.zpod…` and `vcsa-lab-a.lab.…` on a wide terminal with
+  `administrator@timetest.zpod…` and a hostname cut mid-domain, on a wide terminal with
   sixty cells of empty space to the right of them. The object listings were fixed for this
   once; the eleven tables written by hand — environments, tags, templates, macros, key
   sequences, sync, services — were not, and each carried column widths chosen against a
@@ -150,7 +156,7 @@ cannot fall behind the file, and the file is still the only place the changelog 
   different languages. Both carry the name now, both drop the product word the row's own
   column already gives, and `--json` keeps the feed's full names. A hostname of exactly the
   column width no longer collides with the column beside it — a provider's vCenter, named
-  after the host it runs on, printed as `…examplevCenter` on a real row.
+  after the host it runs on, printed with the next column welded to it on a real row.
 
 ### Added
 

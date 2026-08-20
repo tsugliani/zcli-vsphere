@@ -80,7 +80,7 @@ def record_svg(path: str | None, html: str | None = None) -> None:
     _console = None
 
 
-def _needed_width(probe: Console) -> int:
+def _needed_width(probe: Console, command: str = "") -> int:
     """The narrowest console that shows everything printed without wrapping it further.
 
     Rich measures a renderable as (minimum, maximum): the maximum is the width at which
@@ -92,7 +92,10 @@ def _needed_width(probe: Console) -> int:
     from rich.control import Control
     from rich.measure import Measurement
 
-    widest = 0
+    # The command line goes into the picture above the output, so it is part of what has
+    # to fit. `vm snapshot info vcflicense` prints a fifty-cell panel and was captured at
+    # fifty cells, wrapping the command that produced it onto two lines.
+    widest = len(command) + 2 if command else 0
     for args, _kwargs in _printed:
         for renderable in args:
             if isinstance(renderable, Control):
@@ -122,7 +125,7 @@ def _replay(command: str) -> Console:
     It used to be in the title bar only — along with the `--svg` flag that took the
     picture — and anybody reusing the image had to caption it themselves.
     """
-    out = _svg_console(_needed_width(console()))
+    out = _svg_console(_needed_width(console(), command))
     out.print(Text("$ ", style="bold #61BC8D") + Text(command, style="#CED6E0"))
     for args, kwargs in _printed:
         out.print(*args, **kwargs)

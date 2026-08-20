@@ -19,97 +19,97 @@
         font-weight: 700;
     }
 
-    .terminal-1066313782-matrix {
+    .terminal-1082697791-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-1066313782-title {
+    .terminal-1082697791-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-1066313782-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-1066313782-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-1066313782-r3 { fill: #ced6e0 }
-.terminal-1066313782-r4 { fill: #2b333f }
-.terminal-1066313782-r5 { fill: #2b333f;font-weight: bold }
-.terminal-1066313782-r6 { fill: #737e8c }
-.terminal-1066313782-r7 { fill: #5fb6b6;font-weight: bold }
-.terminal-1066313782-r8 { fill: #61bc8d }
+    .terminal-1082697791-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-1082697791-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-1082697791-r3 { fill: #ced6e0 }
+.terminal-1082697791-r4 { fill: #2b333f }
+.terminal-1082697791-r5 { fill: #2b333f;font-weight: bold }
+.terminal-1082697791-r6 { fill: #737e8c }
+.terminal-1082697791-r7 { fill: #5fb6b6;font-weight: bold }
+.terminal-1082697791-r8 { fill: #61bc8d }
     </style>
 
     <defs>
-    <clipPath id="terminal-1066313782-clip-terminal">
+    <clipPath id="terminal-1082697791-clip-terminal">
       <rect x="0" y="0" width="767.5999999999999" height="560.1999999999999" />
     </clipPath>
-    <clipPath id="terminal-1066313782-line-0">
+    <clipPath id="terminal-1082697791-line-0">
     <rect x="0" y="1.5" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-1">
+<clipPath id="terminal-1082697791-line-1">
     <rect x="0" y="25.9" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-2">
+<clipPath id="terminal-1082697791-line-2">
     <rect x="0" y="50.3" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-3">
+<clipPath id="terminal-1082697791-line-3">
     <rect x="0" y="74.7" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-4">
+<clipPath id="terminal-1082697791-line-4">
     <rect x="0" y="99.1" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-5">
+<clipPath id="terminal-1082697791-line-5">
     <rect x="0" y="123.5" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-6">
+<clipPath id="terminal-1082697791-line-6">
     <rect x="0" y="147.9" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-7">
+<clipPath id="terminal-1082697791-line-7">
     <rect x="0" y="172.3" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-8">
+<clipPath id="terminal-1082697791-line-8">
     <rect x="0" y="196.7" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-9">
+<clipPath id="terminal-1082697791-line-9">
     <rect x="0" y="221.1" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-10">
+<clipPath id="terminal-1082697791-line-10">
     <rect x="0" y="245.5" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-11">
+<clipPath id="terminal-1082697791-line-11">
     <rect x="0" y="269.9" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-12">
+<clipPath id="terminal-1082697791-line-12">
     <rect x="0" y="294.3" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-13">
+<clipPath id="terminal-1082697791-line-13">
     <rect x="0" y="318.7" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-14">
+<clipPath id="terminal-1082697791-line-14">
     <rect x="0" y="343.1" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-15">
+<clipPath id="terminal-1082697791-line-15">
     <rect x="0" y="367.5" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-16">
+<clipPath id="terminal-1082697791-line-16">
     <rect x="0" y="391.9" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-17">
+<clipPath id="terminal-1082697791-line-17">
     <rect x="0" y="416.3" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-18">
+<clipPath id="terminal-1082697791-line-18">
     <rect x="0" y="440.7" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-19">
+<clipPath id="terminal-1082697791-line-19">
     <rect x="0" y="465.1" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-20">
+<clipPath id="terminal-1082697791-line-20">
     <rect x="0" y="489.5" width="768.6" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-1066313782-line-21">
+<clipPath id="terminal-1082697791-line-21">
     <rect x="0" y="513.9" width="768.6" height="24.65"/>
             </clipPath>
     </defs>
@@ -121,32 +121,32 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-1066313782-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-1082697791-clip-terminal)">
     
-    <g class="terminal-1066313782-matrix">
-    <text class="terminal-1066313782-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-1066313782-line-0)">$&#160;</text><text class="terminal-1066313782-r2" x="24.4" y="20" textLength="683.2" clip-path="url(#terminal-1066313782-line-0)">zcli-vsphere&#160;-e&#160;cloud&#160;host&#160;info&#160;esxi11.cloud.zpod.io&#160;-s&#160;</text><text class="terminal-1066313782-r3" x="768.6" y="20" textLength="12.2" clip-path="url(#terminal-1066313782-line-0)">
-</text><text class="terminal-1066313782-r2" x="0" y="44.4" textLength="280.6" clip-path="url(#terminal-1066313782-line-1)">&#x27;state,&#160;hardware,&#160;load&#x27;</text><text class="terminal-1066313782-r3" x="768.6" y="44.4" textLength="12.2" clip-path="url(#terminal-1066313782-line-1)">
-</text><text class="terminal-1066313782-r3" x="768.6" y="68.8" textLength="12.2" clip-path="url(#terminal-1066313782-line-2)">
-</text><text class="terminal-1066313782-r4" x="24.4" y="93.2" textLength="24.4" clip-path="url(#terminal-1066313782-line-3)">╭─</text><text class="terminal-1066313782-r5" x="48.8" y="93.2" textLength="268.4" clip-path="url(#terminal-1066313782-line-3)">&#160;esxi11.cloud.zpod.io&#160;</text><text class="terminal-1066313782-r4" x="317.2" y="93.2" textLength="427" clip-path="url(#terminal-1066313782-line-3)">───────────────────────────────────</text><text class="terminal-1066313782-r4" x="744.2" y="93.2" textLength="24.4" clip-path="url(#terminal-1066313782-line-3)">─╮</text><text class="terminal-1066313782-r3" x="768.6" y="93.2" textLength="12.2" clip-path="url(#terminal-1066313782-line-3)">
-</text><text class="terminal-1066313782-r4" x="24.4" y="117.6" textLength="12.2" clip-path="url(#terminal-1066313782-line-4)">│</text><text class="terminal-1066313782-r6" x="48.8" y="117.6" textLength="549" clip-path="url(#terminal-1066313782-line-4)">/Datacenter/host/Cluster/esxi11.cloud.zpod.io</text><text class="terminal-1066313782-r4" x="756.4" y="117.6" textLength="12.2" clip-path="url(#terminal-1066313782-line-4)">│</text><text class="terminal-1066313782-r3" x="768.6" y="117.6" textLength="12.2" clip-path="url(#terminal-1066313782-line-4)">
-</text><text class="terminal-1066313782-r4" x="24.4" y="142" textLength="744.2" clip-path="url(#terminal-1066313782-line-5)">╰───────────────────────────────────────────────────────────╯</text><text class="terminal-1066313782-r3" x="768.6" y="142" textLength="12.2" clip-path="url(#terminal-1066313782-line-5)">
-</text><text class="terminal-1066313782-r3" x="768.6" y="166.4" textLength="12.2" clip-path="url(#terminal-1066313782-line-6)">
-</text><text class="terminal-1066313782-r7" x="24.4" y="190.8" textLength="61" clip-path="url(#terminal-1066313782-line-7)">STATE</text><text class="terminal-1066313782-r3" x="768.6" y="190.8" textLength="12.2" clip-path="url(#terminal-1066313782-line-7)">
-</text><text class="terminal-1066313782-r6" x="48.8" y="215.2" textLength="170.8" clip-path="url(#terminal-1066313782-line-8)">connection&#160;&#160;&#160;&#160;</text><text class="terminal-1066313782-r8" x="219.6" y="215.2" textLength="109.8" clip-path="url(#terminal-1066313782-line-8)">connected</text><text class="terminal-1066313782-r3" x="768.6" y="215.2" textLength="12.2" clip-path="url(#terminal-1066313782-line-8)">
-</text><text class="terminal-1066313782-r6" x="48.8" y="239.6" textLength="170.8" clip-path="url(#terminal-1066313782-line-9)">maintenance&#160;&#160;&#160;</text><text class="terminal-1066313782-r6" x="219.6" y="239.6" textLength="24.4" clip-path="url(#terminal-1066313782-line-9)">no</text><text class="terminal-1066313782-r3" x="768.6" y="239.6" textLength="12.2" clip-path="url(#terminal-1066313782-line-9)">
-</text><text class="terminal-1066313782-r6" x="48.8" y="264" textLength="475.8" clip-path="url(#terminal-1066313782-line-10)">version&#160;&#160;&#160;&#160;&#160;&#160;&#160;ESXi&#160;8.0.3&#160;build&#160;24414501</text><text class="terminal-1066313782-r3" x="768.6" y="264" textLength="12.2" clip-path="url(#terminal-1066313782-line-10)">
-</text><text class="terminal-1066313782-r3" x="768.6" y="288.4" textLength="12.2" clip-path="url(#terminal-1066313782-line-11)">
-</text><text class="terminal-1066313782-r7" x="24.4" y="312.8" textLength="97.6" clip-path="url(#terminal-1066313782-line-12)">HARDWARE</text><text class="terminal-1066313782-r3" x="768.6" y="312.8" textLength="12.2" clip-path="url(#terminal-1066313782-line-12)">
-</text><text class="terminal-1066313782-r6" x="48.8" y="337.2" textLength="439.2" clip-path="url(#terminal-1066313782-line-13)">model&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;VMware,&#160;Inc.&#160;VMware7,1</text><text class="terminal-1066313782-r3" x="768.6" y="337.2" textLength="12.2" clip-path="url(#terminal-1066313782-line-13)">
-</text><text class="terminal-1066313782-r6" x="48.8" y="361.6" textLength="719.8" clip-path="url(#terminal-1066313782-line-14)">cpu&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;6&#160;×&#160;Intel(R)&#160;Xeon(R)&#160;Gold&#160;6242R&#160;CPU&#160;@&#160;3.10GHz</text><text class="terminal-1066313782-r3" x="768.6" y="361.6" textLength="12.2" clip-path="url(#terminal-1066313782-line-14)">
-</text><text class="terminal-1066313782-r6" x="48.8" y="386" textLength="390.4" clip-path="url(#terminal-1066313782-line-15)">cores&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;6&#160;cores&#160;@&#160;3093&#160;MHz</text><text class="terminal-1066313782-r3" x="768.6" y="386" textLength="12.2" clip-path="url(#terminal-1066313782-line-15)">
-</text><text class="terminal-1066313782-r6" x="48.8" y="410.4" textLength="256.2" clip-path="url(#terminal-1066313782-line-16)">memory&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;48.0&#160;GB</text><text class="terminal-1066313782-r3" x="768.6" y="410.4" textLength="12.2" clip-path="url(#terminal-1066313782-line-16)">
-</text><text class="terminal-1066313782-r3" x="768.6" y="434.8" textLength="12.2" clip-path="url(#terminal-1066313782-line-17)">
-</text><text class="terminal-1066313782-r7" x="24.4" y="459.2" textLength="48.8" clip-path="url(#terminal-1066313782-line-18)">LOAD</text><text class="terminal-1066313782-r3" x="768.6" y="459.2" textLength="12.2" clip-path="url(#terminal-1066313782-line-18)">
-</text><text class="terminal-1066313782-r6" x="48.8" y="483.6" textLength="183" clip-path="url(#terminal-1066313782-line-19)">vms&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;8</text><text class="terminal-1066313782-r3" x="768.6" y="483.6" textLength="12.2" clip-path="url(#terminal-1066313782-line-19)">
-</text><text class="terminal-1066313782-r6" x="48.8" y="508" textLength="183" clip-path="url(#terminal-1066313782-line-20)">datastores&#160;&#160;&#160;&#160;1</text><text class="terminal-1066313782-r3" x="768.6" y="508" textLength="12.2" clip-path="url(#terminal-1066313782-line-20)">
-</text><text class="terminal-1066313782-r6" x="48.8" y="532.4" textLength="183" clip-path="url(#terminal-1066313782-line-21)">networks&#160;&#160;&#160;&#160;&#160;&#160;2</text><text class="terminal-1066313782-r3" x="768.6" y="532.4" textLength="12.2" clip-path="url(#terminal-1066313782-line-21)">
-</text><text class="terminal-1066313782-r3" x="768.6" y="556.8" textLength="12.2" clip-path="url(#terminal-1066313782-line-22)">
+    <g class="terminal-1082697791-matrix">
+    <text class="terminal-1082697791-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-1082697791-line-0)">$&#160;</text><text class="terminal-1082697791-r2" x="24.4" y="20" textLength="683.2" clip-path="url(#terminal-1082697791-line-0)">zcli-vsphere&#160;-e&#160;cloud&#160;host&#160;info&#160;esxi11.cloud.zpod.io&#160;-s&#160;</text><text class="terminal-1082697791-r3" x="768.6" y="20" textLength="12.2" clip-path="url(#terminal-1082697791-line-0)">
+</text><text class="terminal-1082697791-r2" x="0" y="44.4" textLength="280.6" clip-path="url(#terminal-1082697791-line-1)">&#x27;state,&#160;hardware,&#160;load&#x27;</text><text class="terminal-1082697791-r3" x="768.6" y="44.4" textLength="12.2" clip-path="url(#terminal-1082697791-line-1)">
+</text><text class="terminal-1082697791-r3" x="768.6" y="68.8" textLength="12.2" clip-path="url(#terminal-1082697791-line-2)">
+</text><text class="terminal-1082697791-r4" x="24.4" y="93.2" textLength="24.4" clip-path="url(#terminal-1082697791-line-3)">╭─</text><text class="terminal-1082697791-r5" x="48.8" y="93.2" textLength="268.4" clip-path="url(#terminal-1082697791-line-3)">&#160;esxi11.cloud.zpod.io&#160;</text><text class="terminal-1082697791-r4" x="317.2" y="93.2" textLength="427" clip-path="url(#terminal-1082697791-line-3)">───────────────────────────────────</text><text class="terminal-1082697791-r4" x="744.2" y="93.2" textLength="24.4" clip-path="url(#terminal-1082697791-line-3)">─╮</text><text class="terminal-1082697791-r3" x="768.6" y="93.2" textLength="12.2" clip-path="url(#terminal-1082697791-line-3)">
+</text><text class="terminal-1082697791-r4" x="24.4" y="117.6" textLength="12.2" clip-path="url(#terminal-1082697791-line-4)">│</text><text class="terminal-1082697791-r6" x="48.8" y="117.6" textLength="549" clip-path="url(#terminal-1082697791-line-4)">/Datacenter/host/Cluster/esxi11.cloud.zpod.io</text><text class="terminal-1082697791-r4" x="756.4" y="117.6" textLength="12.2" clip-path="url(#terminal-1082697791-line-4)">│</text><text class="terminal-1082697791-r3" x="768.6" y="117.6" textLength="12.2" clip-path="url(#terminal-1082697791-line-4)">
+</text><text class="terminal-1082697791-r4" x="24.4" y="142" textLength="744.2" clip-path="url(#terminal-1082697791-line-5)">╰───────────────────────────────────────────────────────────╯</text><text class="terminal-1082697791-r3" x="768.6" y="142" textLength="12.2" clip-path="url(#terminal-1082697791-line-5)">
+</text><text class="terminal-1082697791-r3" x="768.6" y="166.4" textLength="12.2" clip-path="url(#terminal-1082697791-line-6)">
+</text><text class="terminal-1082697791-r7" x="24.4" y="190.8" textLength="61" clip-path="url(#terminal-1082697791-line-7)">STATE</text><text class="terminal-1082697791-r3" x="768.6" y="190.8" textLength="12.2" clip-path="url(#terminal-1082697791-line-7)">
+</text><text class="terminal-1082697791-r6" x="48.8" y="215.2" textLength="170.8" clip-path="url(#terminal-1082697791-line-8)">connection&#160;&#160;&#160;&#160;</text><text class="terminal-1082697791-r8" x="219.6" y="215.2" textLength="109.8" clip-path="url(#terminal-1082697791-line-8)">connected</text><text class="terminal-1082697791-r3" x="768.6" y="215.2" textLength="12.2" clip-path="url(#terminal-1082697791-line-8)">
+</text><text class="terminal-1082697791-r6" x="48.8" y="239.6" textLength="170.8" clip-path="url(#terminal-1082697791-line-9)">maintenance&#160;&#160;&#160;</text><text class="terminal-1082697791-r6" x="219.6" y="239.6" textLength="24.4" clip-path="url(#terminal-1082697791-line-9)">no</text><text class="terminal-1082697791-r3" x="768.6" y="239.6" textLength="12.2" clip-path="url(#terminal-1082697791-line-9)">
+</text><text class="terminal-1082697791-r6" x="48.8" y="264" textLength="475.8" clip-path="url(#terminal-1082697791-line-10)">version&#160;&#160;&#160;&#160;&#160;&#160;&#160;ESXi&#160;8.0.3&#160;build&#160;24414501</text><text class="terminal-1082697791-r3" x="768.6" y="264" textLength="12.2" clip-path="url(#terminal-1082697791-line-10)">
+</text><text class="terminal-1082697791-r3" x="768.6" y="288.4" textLength="12.2" clip-path="url(#terminal-1082697791-line-11)">
+</text><text class="terminal-1082697791-r7" x="24.4" y="312.8" textLength="97.6" clip-path="url(#terminal-1082697791-line-12)">HARDWARE</text><text class="terminal-1082697791-r3" x="768.6" y="312.8" textLength="12.2" clip-path="url(#terminal-1082697791-line-12)">
+</text><text class="terminal-1082697791-r6" x="48.8" y="337.2" textLength="439.2" clip-path="url(#terminal-1082697791-line-13)">model&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;VMware,&#160;Inc.&#160;VMware7,1</text><text class="terminal-1082697791-r3" x="768.6" y="337.2" textLength="12.2" clip-path="url(#terminal-1082697791-line-13)">
+</text><text class="terminal-1082697791-r6" x="48.8" y="361.6" textLength="719.8" clip-path="url(#terminal-1082697791-line-14)">cpu&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;6&#160;×&#160;Intel(R)&#160;Xeon(R)&#160;Gold&#160;6242R&#160;CPU&#160;@&#160;3.10GHz</text><text class="terminal-1082697791-r3" x="768.6" y="361.6" textLength="12.2" clip-path="url(#terminal-1082697791-line-14)">
+</text><text class="terminal-1082697791-r6" x="48.8" y="386" textLength="390.4" clip-path="url(#terminal-1082697791-line-15)">cores&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;6&#160;cores&#160;@&#160;3093&#160;MHz</text><text class="terminal-1082697791-r3" x="768.6" y="386" textLength="12.2" clip-path="url(#terminal-1082697791-line-15)">
+</text><text class="terminal-1082697791-r6" x="48.8" y="410.4" textLength="256.2" clip-path="url(#terminal-1082697791-line-16)">memory&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;48.0&#160;GB</text><text class="terminal-1082697791-r3" x="768.6" y="410.4" textLength="12.2" clip-path="url(#terminal-1082697791-line-16)">
+</text><text class="terminal-1082697791-r3" x="768.6" y="434.8" textLength="12.2" clip-path="url(#terminal-1082697791-line-17)">
+</text><text class="terminal-1082697791-r7" x="24.4" y="459.2" textLength="48.8" clip-path="url(#terminal-1082697791-line-18)">LOAD</text><text class="terminal-1082697791-r3" x="768.6" y="459.2" textLength="12.2" clip-path="url(#terminal-1082697791-line-18)">
+</text><text class="terminal-1082697791-r6" x="48.8" y="483.6" textLength="195.2" clip-path="url(#terminal-1082697791-line-19)">vms&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;10</text><text class="terminal-1082697791-r3" x="768.6" y="483.6" textLength="12.2" clip-path="url(#terminal-1082697791-line-19)">
+</text><text class="terminal-1082697791-r6" x="48.8" y="508" textLength="183" clip-path="url(#terminal-1082697791-line-20)">datastores&#160;&#160;&#160;&#160;1</text><text class="terminal-1082697791-r3" x="768.6" y="508" textLength="12.2" clip-path="url(#terminal-1082697791-line-20)">
+</text><text class="terminal-1082697791-r6" x="48.8" y="532.4" textLength="183" clip-path="url(#terminal-1082697791-line-21)">networks&#160;&#160;&#160;&#160;&#160;&#160;2</text><text class="terminal-1082697791-r3" x="768.6" y="532.4" textLength="12.2" clip-path="url(#terminal-1082697791-line-21)">
+</text><text class="terminal-1082697791-r3" x="768.6" y="556.8" textLength="12.2" clip-path="url(#terminal-1082697791-line-22)">
 </text>
     </g>
     </g>

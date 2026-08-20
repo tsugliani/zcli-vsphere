@@ -222,5 +222,28 @@ def widths(rows: list[dict], keys: list[str], tag: str, cap: int = 40) -> list[i
     return out
 
 
+def machine_value(row: dict, key: str, tag: str = "") -> Any:
+    """The field as a value rather than as text, for `--json`.
+
+    `find --fields name,capacity,free --json` answered `"capacity": "1006.9 GB"`, which is
+    the same fault the list and info payloads were fixed for: a number formatted for a
+    column, quoted, in a document a program is going to read. A column that declares a
+    machine value gives it here; a raw property is already one; and the identity fields are
+    strings because that is what they are.
+    """
+    if key.startswith("col:"):
+        column = _column(tag or row.get("tag", ""), key)
+        if column is not None and column.raw is not None:
+            return column.raw(row)
+        return column.get(row) if column is not None else None
+    if key in ("env", "name", "type", "path", "moref"):
+        text = value(row, key, tag)
+        return text or None
+    raw = row.get(key.split(":", 1)[1])
+    # An em dash is this tool's way of writing "nothing here" on a screen; in a payload
+    # that is `null`.
+    return None if raw is None else raw
+
+
 def as_json(row: dict, keys: list[str], tag: str = "") -> dict[str, Any]:
-    return {heading(tag, key).lower(): value(row, key, tag) for key in keys}
+    return {heading(tag, key).lower(): machine_value(row, key, tag) for key in keys}

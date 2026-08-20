@@ -6570,11 +6570,11 @@ def test_the_copy_pane_offers_json_even_where_there_is_no_inventory_row():
 
     from zcli_vsphere.tui.detail import CopyScreen
 
-    pane = CopyScreen("console · zbox-01", [("web console url", "https://x/a"),
-                                            ("vmrc url", "vmrc://y/b")])
+    pane = CopyScreen("console · zbox-01", [("vmrc url", "vmrc://y/b"),
+                                            ("vsphere client url", "https://x/a")])
 
-    assert json.loads(pane.as_json()) == {"web console url": "https://x/a",
-                                          "vmrc url": "vmrc://y/b"}
+    assert json.loads(pane.as_json()) == {"vmrc url": "vmrc://y/b",
+                                          "vsphere client url": "https://x/a"}
 
 
 def test_every_skeleton_bar_fills_the_width_of_its_pane():

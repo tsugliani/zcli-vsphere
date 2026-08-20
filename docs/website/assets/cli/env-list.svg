@@ -1,4 +1,4 @@
-<svg class="rich-terminal" viewBox="0 0 1226 269.6" xmlns="http://www.w3.org/2000/svg">
+<svg class="rich-terminal" viewBox="0 0 1238 269.6" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -19,79 +19,79 @@
         font-weight: 700;
     }
 
-    .terminal-3197400382-matrix {
+    .terminal-4018828254-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-3197400382-title {
+    .terminal-4018828254-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-3197400382-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-3197400382-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-3197400382-r3 { fill: #ced6e0 }
-.terminal-3197400382-r4 { fill: #737e8c }
-.terminal-3197400382-r5 { fill: #f0c24b }
-.terminal-3197400382-r6 { fill: #f0c24b;font-weight: bold }
-.terminal-3197400382-r7 { fill: #e0904f }
-.terminal-3197400382-r8 { fill: #61bc8d }
-.terminal-3197400382-r9 { fill: #5fb6b6 }
+    .terminal-4018828254-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-4018828254-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-4018828254-r3 { fill: #ced6e0 }
+.terminal-4018828254-r4 { fill: #737e8c }
+.terminal-4018828254-r5 { fill: #f0c24b }
+.terminal-4018828254-r6 { fill: #f0c24b;font-weight: bold }
+.terminal-4018828254-r7 { fill: #e0904f }
+.terminal-4018828254-r8 { fill: #61bc8d }
+.terminal-4018828254-r9 { fill: #5fb6b6 }
     </style>
 
     <defs>
-    <clipPath id="terminal-3197400382-clip-terminal">
-      <rect x="0" y="0" width="1206.8" height="218.6" />
+    <clipPath id="terminal-4018828254-clip-terminal">
+      <rect x="0" y="0" width="1219.0" height="218.6" />
     </clipPath>
-    <clipPath id="terminal-3197400382-line-0">
-    <rect x="0" y="1.5" width="1207.8" height="24.65"/>
+    <clipPath id="terminal-4018828254-line-0">
+    <rect x="0" y="1.5" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3197400382-line-1">
-    <rect x="0" y="25.9" width="1207.8" height="24.65"/>
+<clipPath id="terminal-4018828254-line-1">
+    <rect x="0" y="25.9" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3197400382-line-2">
-    <rect x="0" y="50.3" width="1207.8" height="24.65"/>
+<clipPath id="terminal-4018828254-line-2">
+    <rect x="0" y="50.3" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3197400382-line-3">
-    <rect x="0" y="74.7" width="1207.8" height="24.65"/>
+<clipPath id="terminal-4018828254-line-3">
+    <rect x="0" y="74.7" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3197400382-line-4">
-    <rect x="0" y="99.1" width="1207.8" height="24.65"/>
+<clipPath id="terminal-4018828254-line-4">
+    <rect x="0" y="99.1" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3197400382-line-5">
-    <rect x="0" y="123.5" width="1207.8" height="24.65"/>
+<clipPath id="terminal-4018828254-line-5">
+    <rect x="0" y="123.5" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3197400382-line-6">
-    <rect x="0" y="147.9" width="1207.8" height="24.65"/>
+<clipPath id="terminal-4018828254-line-6">
+    <rect x="0" y="147.9" width="1220" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3197400382-line-7">
-    <rect x="0" y="172.3" width="1207.8" height="24.65"/>
+<clipPath id="terminal-4018828254-line-7">
+    <rect x="0" y="172.3" width="1220" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1224" height="267.6" rx="8"/>
+    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1236" height="267.6" rx="8"/>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-3197400382-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-4018828254-clip-terminal)">
     
-    <g class="terminal-3197400382-matrix">
-    <text class="terminal-3197400382-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-3197400382-line-0)">$&#160;</text><text class="terminal-3197400382-r2" x="24.4" y="20" textLength="366" clip-path="url(#terminal-3197400382-line-0)">zcli-vsphere&#160;-e&#160;cloud&#160;env&#160;list</text><text class="terminal-3197400382-r3" x="1207.8" y="20" textLength="12.2" clip-path="url(#terminal-3197400382-line-0)">
-</text><text class="terminal-3197400382-r3" x="1207.8" y="44.4" textLength="12.2" clip-path="url(#terminal-3197400382-line-1)">
-</text><text class="terminal-3197400382-r4" x="24.4" y="68.8" textLength="134.2" clip-path="url(#terminal-3197400382-line-2)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3197400382-r4" x="183" y="68.8" textLength="292.8" clip-path="url(#terminal-3197400382-line-2)">HOST&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3197400382-r4" x="500.2" y="68.8" textLength="341.6" clip-path="url(#terminal-3197400382-line-2)">USER&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3197400382-r4" x="866.2" y="68.8" textLength="85.4" clip-path="url(#terminal-3197400382-line-2)">TLS&#160;&#160;&#160;&#160;</text><text class="terminal-3197400382-r4" x="976" y="68.8" textLength="97.6" clip-path="url(#terminal-3197400382-line-2)">VERSION&#160;</text><text class="terminal-3197400382-r4" x="1098" y="68.8" textLength="109.8" clip-path="url(#terminal-3197400382-line-2)">LAST&#160;OK&#160;&#160;</text><text class="terminal-3197400382-r3" x="1207.8" y="68.8" textLength="12.2" clip-path="url(#terminal-3197400382-line-2)">
-</text><text class="terminal-3197400382-r5" x="24.4" y="93.2" textLength="24.4" clip-path="url(#terminal-3197400382-line-3)">●&#160;</text><text class="terminal-3197400382-r6" x="48.8" y="93.2" textLength="61" clip-path="url(#terminal-3197400382-line-3)">cloud</text><text class="terminal-3197400382-r3" x="183" y="93.2" textLength="292.8" clip-path="url(#terminal-3197400382-line-3)">vcsa.cloud.zpod.io&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3197400382-r3" x="500.2" y="93.2" textLength="341.6" clip-path="url(#terminal-3197400382-line-3)">administrator@cloud.zpod.io&#160;</text><text class="terminal-3197400382-r7" x="866.2" y="93.2" textLength="85.4" clip-path="url(#terminal-3197400382-line-3)">skip&#160;&#160;&#160;</text><text class="terminal-3197400382-r3" x="976" y="93.2" textLength="97.6" clip-path="url(#terminal-3197400382-line-3)">8.0.3.0&#160;</text><text class="terminal-3197400382-r8" x="1098" y="93.2" textLength="109.8" clip-path="url(#terminal-3197400382-line-3)">23d&#160;ago&#160;&#160;</text><text class="terminal-3197400382-r3" x="1207.8" y="93.2" textLength="12.2" clip-path="url(#terminal-3197400382-line-3)">
-</text><text class="terminal-3197400382-r5" x="24.4" y="117.6" textLength="134.2" clip-path="url(#terminal-3197400382-line-4)">&#160;&#160;timetest&#160;</text><text class="terminal-3197400382-r3" x="183" y="117.6" textLength="292.8" clip-path="url(#terminal-3197400382-line-4)">vcsa.timetest.zpod.io&#160;&#160;&#160;</text><text class="terminal-3197400382-r3" x="500.2" y="117.6" textLength="341.6" clip-path="url(#terminal-3197400382-line-4)">administrator@timetest.zpod…</text><text class="terminal-3197400382-r7" x="866.2" y="117.6" textLength="85.4" clip-path="url(#terminal-3197400382-line-4)">skip&#160;&#160;&#160;</text><text class="terminal-3197400382-r3" x="976" y="117.6" textLength="97.6" clip-path="url(#terminal-3197400382-line-4)">8.0.3.0&#160;</text><text class="terminal-3197400382-r8" x="1098" y="117.6" textLength="109.8" clip-path="url(#terminal-3197400382-line-4)">23d&#160;ago&#160;&#160;</text><text class="terminal-3197400382-r3" x="1207.8" y="117.6" textLength="12.2" clip-path="url(#terminal-3197400382-line-4)">
-</text><text class="terminal-3197400382-r5" x="24.4" y="142" textLength="134.2" clip-path="url(#terminal-3197400382-line-5)">&#160;&#160;vcf910400</text><text class="terminal-3197400382-r3" x="183" y="142" textLength="292.8" clip-path="url(#terminal-3197400382-line-5)">vcsa.vcf910400.zpod.io&#160;&#160;</text><text class="terminal-3197400382-r3" x="500.2" y="142" textLength="341.6" clip-path="url(#terminal-3197400382-line-5)">administrator@vcf910400.zpo…</text><text class="terminal-3197400382-r7" x="866.2" y="142" textLength="85.4" clip-path="url(#terminal-3197400382-line-5)">skip&#160;&#160;&#160;</text><text class="terminal-3197400382-r3" x="976" y="142" textLength="97.6" clip-path="url(#terminal-3197400382-line-5)">9.1.0.0&#160;</text><text class="terminal-3197400382-r8" x="1098" y="142" textLength="109.8" clip-path="url(#terminal-3197400382-line-5)">21d&#160;ago&#160;&#160;</text><text class="terminal-3197400382-r3" x="1207.8" y="142" textLength="12.2" clip-path="url(#terminal-3197400382-line-5)">
-</text><text class="terminal-3197400382-r3" x="1207.8" y="166.4" textLength="12.2" clip-path="url(#terminal-3197400382-line-6)">
-</text><text class="terminal-3197400382-r5" x="24.4" y="190.8" textLength="12.2" clip-path="url(#terminal-3197400382-line-7)">●</text><text class="terminal-3197400382-r4" x="36.6" y="190.8" textLength="475.8" clip-path="url(#terminal-3197400382-line-7)">&#160;=&#160;default&#160;·&#160;override&#160;per&#160;command&#160;with&#160;</text><text class="terminal-3197400382-r9" x="512.4" y="190.8" textLength="85.4" clip-path="url(#terminal-3197400382-line-7)">-e&#160;NAME</text><text class="terminal-3197400382-r3" x="1207.8" y="190.8" textLength="12.2" clip-path="url(#terminal-3197400382-line-7)">
-</text><text class="terminal-3197400382-r3" x="1207.8" y="215.2" textLength="12.2" clip-path="url(#terminal-3197400382-line-8)">
+    <g class="terminal-4018828254-matrix">
+    <text class="terminal-4018828254-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-4018828254-line-0)">$&#160;</text><text class="terminal-4018828254-r2" x="24.4" y="20" textLength="366" clip-path="url(#terminal-4018828254-line-0)">zcli-vsphere&#160;-e&#160;cloud&#160;env&#160;list</text><text class="terminal-4018828254-r3" x="1220" y="20" textLength="12.2" clip-path="url(#terminal-4018828254-line-0)">
+</text><text class="terminal-4018828254-r3" x="1220" y="44.4" textLength="12.2" clip-path="url(#terminal-4018828254-line-1)">
+</text><text class="terminal-4018828254-r4" x="24.4" y="68.8" textLength="134.2" clip-path="url(#terminal-4018828254-line-2)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4018828254-r4" x="183" y="68.8" textLength="268.4" clip-path="url(#terminal-4018828254-line-2)">HOST&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4018828254-r4" x="475.8" y="68.8" textLength="378.2" clip-path="url(#terminal-4018828254-line-2)">USER&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4018828254-r4" x="878.4" y="68.8" textLength="85.4" clip-path="url(#terminal-4018828254-line-2)">TLS&#160;&#160;&#160;&#160;</text><text class="terminal-4018828254-r4" x="988.2" y="68.8" textLength="97.6" clip-path="url(#terminal-4018828254-line-2)">VERSION&#160;</text><text class="terminal-4018828254-r4" x="1110.2" y="68.8" textLength="109.8" clip-path="url(#terminal-4018828254-line-2)">LAST&#160;OK&#160;&#160;</text><text class="terminal-4018828254-r3" x="1220" y="68.8" textLength="12.2" clip-path="url(#terminal-4018828254-line-2)">
+</text><text class="terminal-4018828254-r5" x="24.4" y="93.2" textLength="24.4" clip-path="url(#terminal-4018828254-line-3)">●&#160;</text><text class="terminal-4018828254-r6" x="48.8" y="93.2" textLength="61" clip-path="url(#terminal-4018828254-line-3)">cloud</text><text class="terminal-4018828254-r3" x="183" y="93.2" textLength="268.4" clip-path="url(#terminal-4018828254-line-3)">vcsa.cloud.zpod.io&#160;&#160;&#160;&#160;</text><text class="terminal-4018828254-r3" x="475.8" y="93.2" textLength="378.2" clip-path="url(#terminal-4018828254-line-3)">administrator@cloud.zpod.io&#160;&#160;&#160;&#160;</text><text class="terminal-4018828254-r7" x="878.4" y="93.2" textLength="85.4" clip-path="url(#terminal-4018828254-line-3)">skip&#160;&#160;&#160;</text><text class="terminal-4018828254-r3" x="988.2" y="93.2" textLength="97.6" clip-path="url(#terminal-4018828254-line-3)">8.0.3.0&#160;</text><text class="terminal-4018828254-r8" x="1110.2" y="93.2" textLength="109.8" clip-path="url(#terminal-4018828254-line-3)">23d&#160;ago&#160;&#160;</text><text class="terminal-4018828254-r3" x="1220" y="93.2" textLength="12.2" clip-path="url(#terminal-4018828254-line-3)">
+</text><text class="terminal-4018828254-r5" x="24.4" y="117.6" textLength="134.2" clip-path="url(#terminal-4018828254-line-4)">&#160;&#160;timetest&#160;</text><text class="terminal-4018828254-r3" x="183" y="117.6" textLength="268.4" clip-path="url(#terminal-4018828254-line-4)">vcsa.timetest.zpod.io&#160;</text><text class="terminal-4018828254-r3" x="475.8" y="117.6" textLength="378.2" clip-path="url(#terminal-4018828254-line-4)">administrator@timetest.zpod.io&#160;</text><text class="terminal-4018828254-r7" x="878.4" y="117.6" textLength="85.4" clip-path="url(#terminal-4018828254-line-4)">skip&#160;&#160;&#160;</text><text class="terminal-4018828254-r3" x="988.2" y="117.6" textLength="97.6" clip-path="url(#terminal-4018828254-line-4)">8.0.3.0&#160;</text><text class="terminal-4018828254-r8" x="1110.2" y="117.6" textLength="109.8" clip-path="url(#terminal-4018828254-line-4)">23d&#160;ago&#160;&#160;</text><text class="terminal-4018828254-r3" x="1220" y="117.6" textLength="12.2" clip-path="url(#terminal-4018828254-line-4)">
+</text><text class="terminal-4018828254-r5" x="24.4" y="142" textLength="134.2" clip-path="url(#terminal-4018828254-line-5)">&#160;&#160;vcf910400</text><text class="terminal-4018828254-r3" x="183" y="142" textLength="268.4" clip-path="url(#terminal-4018828254-line-5)">vcsa.vcf910400.zpod.io</text><text class="terminal-4018828254-r3" x="475.8" y="142" textLength="378.2" clip-path="url(#terminal-4018828254-line-5)">administrator@vcf910400.zpod.io</text><text class="terminal-4018828254-r7" x="878.4" y="142" textLength="85.4" clip-path="url(#terminal-4018828254-line-5)">skip&#160;&#160;&#160;</text><text class="terminal-4018828254-r3" x="988.2" y="142" textLength="97.6" clip-path="url(#terminal-4018828254-line-5)">9.1.0.0&#160;</text><text class="terminal-4018828254-r8" x="1110.2" y="142" textLength="109.8" clip-path="url(#terminal-4018828254-line-5)">21d&#160;ago&#160;&#160;</text><text class="terminal-4018828254-r3" x="1220" y="142" textLength="12.2" clip-path="url(#terminal-4018828254-line-5)">
+</text><text class="terminal-4018828254-r3" x="1220" y="166.4" textLength="12.2" clip-path="url(#terminal-4018828254-line-6)">
+</text><text class="terminal-4018828254-r5" x="24.4" y="190.8" textLength="12.2" clip-path="url(#terminal-4018828254-line-7)">●</text><text class="terminal-4018828254-r4" x="36.6" y="190.8" textLength="475.8" clip-path="url(#terminal-4018828254-line-7)">&#160;=&#160;default&#160;·&#160;override&#160;per&#160;command&#160;with&#160;</text><text class="terminal-4018828254-r9" x="512.4" y="190.8" textLength="85.4" clip-path="url(#terminal-4018828254-line-7)">-e&#160;NAME</text><text class="terminal-4018828254-r3" x="1220" y="190.8" textLength="12.2" clip-path="url(#terminal-4018828254-line-7)">
+</text><text class="terminal-4018828254-r3" x="1220" y="215.2" textLength="12.2" clip-path="url(#terminal-4018828254-line-8)">
 </text>
     </g>
     </g>

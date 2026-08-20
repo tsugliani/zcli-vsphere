@@ -163,7 +163,7 @@
       records the 258 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 856 unit &middot; 15 live read-only &middot; 17 live mutating</span>
+      <span><b>tests</b> 857 unit &middot; 15 live read-only &middot; 17 live mutating</span>
       <span><b>screens</b> 45, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -3912,7 +3912,7 @@
           </div>
         </header>
         <dl>
-          <dt>Symptom</dt><dd><em>On host 172.20.244.51, vmhba1 shows a disk with "None" which is incorrect — I see two disks there, both with a VMFS partition.</em></dd>
+          <dt>Symptom</dt><dd><em>On one host, vmhba1 shows a disk with "None" which is incorrect — I see two disks there, both with a VMFS partition.</em></dd>
           <dt>Cause</dt><dd>The tags come from the host's mounted-volume list, and that disk's volume is not mounted. Nor is it a datastore in this vCenter — no datastore object has it as an extent — so vCenter genuinely does not know it is there. Confirmed against the host's own partition table, which is the only thing that does: partition&nbsp;1, type <code>vmfs</code>. The other disk of the pair carries five partitions and reported correctly, which is what made the wrong one look like an ordinary spare.</dd>
           <dt>Fix</dt><dd>Devices that came back with no claim get one extra question — the host's partition table — and are tagged <em>vmfs</em>&nbsp;<em>unmounted</em>, <em>partitioned</em>, or left as <em>none</em> only when the table is empty.</dd>
           <dt>Why this way</dt><dd class="why">This is the one storage tag that is a warning rather than a label, so it is the one in orange: <em>none</em> is what somebody reads immediately before reformatting a disk, and this one was a detached datastore. It does not say <em>vmfs6</em> — the partition table carries no version, and claiming one would put it beside the mounted datastores as though it were one of them.<br><br>Asked narrowly, because it is not cheap: 1.45&nbsp;s for all twenty-six devices on that host against 0.17&nbsp;s for the single device that had no answer, and no call at all on a host where everything is accounted for — which has its own test, since a fallback that quietly runs every time is a latency regression on every host page in the estate. ESXi's own slice types are not counted as partitions worth naming; a disk carrying only those reads <em>partitioned</em>, which is still not <em>free</em>.</dd>
@@ -4409,7 +4409,7 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">856</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>unit</td><td class="n">857</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
             <tr><td>live read-only</td><td class="n">15</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
             <tr><td>live mutating</td><td class="n">17</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>

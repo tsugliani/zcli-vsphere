@@ -133,7 +133,20 @@ SECTIONS: list[tuple] = [
              recovery handles the rest — the session is taken back <em>on the same stub</em>,
              so every managed object already handed out keeps working.""",
              [],
-             """<p class="aside">Recovery is invisible on purpose: a dropped connection is
+             """<pre class="term">$ zcli-vsphere vm list --limit 3
+  <span class="y">cloud</span> <span class="m">· vcsa.cloud.zpod.io</span>
+
+  <span class="m">NAME       PWR    GUEST                  CPU      MEM  IP ADDRESS       TOOLS</span>
+  aaaa       <span class="g">● on</span>   Debian GNU/Linux 10…     2     4 GB  10.60.60.54      running</pre>
+             <p class="aside">A run that picks its own vCenter says which one, once, before
+             the first answer. With no <code>-e</code> and no <code>--all-envs</code> a
+             command uses the default, and the default is invisible — which is how a path
+             copied out of one environment comes to be run against another with nothing on
+             screen to say so. It stays quiet where it would be noise: when you named an
+             environment yourself, under <code>--all-envs</code> where every row says it
+             already, under <code>-q</code>, and under <code>--json</code>, where a line of
+             prose would be a parse error.</p>
+             <p class="aside">Recovery is invisible on purpose: a dropped connection is
              reconnected and the work re-run once, with nothing on screen. Anything that
              survives that becomes one line, and the traceback goes to the log. What is
              never retried is a refusal — if vCenter answered, the connection is alive and
@@ -226,24 +239,38 @@ SECTIONS: list[tuple] = [
              read from a small on-disk index rather than logged into. <kbd>Enter</kbd> on a
              result connects to that vCenter and opens the object, resolved live by moref.
              In Ctrl+K the same is available on demand with an <code>@</code> prefix,
-             because that pane is about getting somewhere fast.""",
+             because that pane is about getting somewhere fast — and Ctrl+K searches every
+             vCenter you have <em>open</em> in the tree without any prefix at all, since
+             those are already connected and already cached.""",
              [],
-             """<pre class="term">$ zcli-vsphere index list
-  <span class="y">cloud</span>             27 objects   2h ago
-  <span class="y">timetest</span>          22 objects   2h ago
-  <span class="y">vcf910400</span>         33 objects   2h ago
-  <span class="y">prod-dc2</span>          <span class="r">never indexed</span>
-
-$ zcli-vsphere find esxi11 --all-envs
-  h     esxi11.cloud.zpod.io    /Datacenter/host/Cluster/esxi11.cloud.zpod.io
+             """<pre class="term">$ zcli-vsphere find esxi11 --all-envs
+  <span class="c">󰒋</span>  esxi11.cloud.zpod.io    /Datacenter/host/Cluster/esxi11.cloud.zpod.io
   <span class="m">elsewhere</span>
-  <span class="y">timetest</span>     h     esxi11.timetest.zpod.io   /Datacenter/host/Cluster/…   2h ago
-  <span class="y">vcf910400</span>    h     esxi11.vcf910400.zpod.io  /mgmt-domain-dc01/host/…     2h ago</pre>
-             <p class="aside">The index holds names, paths, morefs and the addresses a
-             search matches — nothing that is not already on screen, written
-             <code>0600</code> beside the config. The environment you are connected to is
-             never served from it, an environment with no index is reported rather than
-             quietly connected to, and every answer carries its age.</p>"""),
+  <span class="y">timetest</span>   <span class="c">󰒋</span>  esxi11.timetest.zpod.io   /Datacenter/host/Cluster/…   2h ago
+  <span class="y">vcf910400</span>  <span class="c">󰒋</span>  esxi11.vcf910400.zpod.io  /mgmt-domain-dc01/host/…     2h ago</pre>
+             <p class="aside">The environment you are connected to is never served from the
+             index, an environment with no index is reported rather than quietly connected
+             to, and every answer carries its age. What the index holds, and what it costs,
+             is its own page below.</p>"""),
+
+            ("find-index", "The local index, and what it costs",
+             """<code>index list</code> is the answer to "what have I got cached, and how
+             stale is it": one heading per environment with its object count and age, and
+             underneath, a tree of what is in it — one line per type, in the inventory's own
+             order, vCenter at the top and virtual machines at the bottom, each in the
+             colour and marker that type wears everywhere else.<br><br>
+             <code>index refresh --all-envs</code> writes every one of them in a single run
+             and prints what went in, which is also how you find out that a type the account
+             cannot see was skipped. Above the listing are three lines saying what the index
+             is, what reads it and what it costs — because <kbd>F10</kbd> explains the
+             staleness and <code>--help</code> explains the flags, and neither of them is on
+             screen at the moment you run the command.""",
+             [],
+             """<p class="aside">Names, paths, morefs and the addresses a search matches on
+             — nothing that is not already on your screen — written <code>0600</code> beside
+             the config. No credential is in it, and <strong>nothing is fetched behind your
+             back</strong>: it is written when you run <code>index refresh</code> and at no
+             other time, which is the same rule the release feeds follow.</p>"""),
 
             ("find-cli", "From the CLI",
              """<code>find</code> is the same search. With <code>--type</code> it becomes a
@@ -421,20 +448,38 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
              a correct capacity plan and one that is wrong by half.</p>"""),
 
             ("storage-snapshots", "Snapshots, read-only",
-             """The tree, with when each was taken, how old it is, whether it holds memory,
-             which one is current, and what it is holding. Age carries the warning colour:
-             one taken this morning is a backup, one from last year is a datastore leak
-             nobody is watching.""",
+             """Three readings, and only readings. <code>vm snapshot list</code> sweeps an
+             environment in one batched call and sorts by what they are costing;
+             <code>tree</code> draws the chain, because on a branched tree the
+             <em>shape</em> is the information and a list sorted by date hides it;
+             <code>info</code> is one snapshot in full. Each takes a VM, a path, or nothing
+             at all — and <code>--all-envs</code>, or <code>-e "cloud, vcf910400"</code>,
+             because "where are my snapshots" is a question about an estate rather than
+             about one vCenter.<br><br>
+             Age carries the warning colour: one taken this morning is a backup, one from
+             last year is a datastore leak nobody is watching. A VM's own page carries the
+             same reading in its <strong>STORAGE</strong> section, so the question is
+             answered wherever you already are.""",
              [],
-             """<pre class="term">  <span class="m">STORAGE</span>
-    snapshots       131.2 GB   1 snapshot · <span class="r">oldest 341 days</span>
-                     ▸ VM Snapshot 8/26/2025  2025-08-26 10:26   <span class="r">341d</span>   131.2 GB  disk only</pre>
+             """<pre class="term">$ zcli-vsphere -e vcf910400 vm snapshot tree
+
+     <span class="y">vcflicense</span>
+  └─ first                                    2026-08-20 13:38   <span class="g">0d</span>   8 MB  disk only
+     ├─ first-with-mem                        2026-08-20 13:38   <span class="g">0d</span>      —  with memory
+     │  └─ VM Snapshot 8/20/2026, 4:33:39 PM  2026-08-20 14:33   <span class="g">0d</span>      —  disk only
+     │     └─ MOAR                            2026-08-20 14:33   <span class="g">0d</span>      —  disk only
+     │        └─ MOOOOOARRRR!      ← current  2026-08-20 14:34   <span class="g">0d</span>      —  disk only
+     └─ SECOND                                2026-08-20 14:35   <span class="g">0d</span>      —  disk only
+
+  <span class="m">1 VM carrying 8 snapshots · 8 MB · oldest 0 days</span></pre>
              <p class="aside">There is no create, revert or delete on either surface, and a
-             test fails the build if an action with one of those words appears. A snapshot
+             test walks the command tree and fails the build if one appears. A snapshot
              operation on the wrong VM is unrecoverable, and this tool has no business
-             putting one two keystrokes from an operator. Its <em>size</em> is the redo log
-             the snapshot is pinning — on one real VM, 131 GB sitting on top of a 52 GB base
-             disk.</p>"""),
+             putting one two keystrokes from an operator. Sizes are the redo logs the
+             snapshots are pinning — on one real VM, 131 GB on top of a 52 GB base disk. On
+             a <em>branched</em> tree they are left blank rather than guessed: the nth redo
+             log belongs to the nth snapshot only on a straight chain, and attributing one
+             to the wrong branch is worse than saying nothing.</p>"""),
 
             ("storage-datastore", "Where a datastore's space went",
              """vSphere reports usage as one number and the vSAN Management SDK breaks it
@@ -639,7 +684,18 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              <p class="aside">The 40 ms default delay is not decoration: BIOS, GRUB and DCUI
              screens drop input sent at full speed. <code>@wait:2s</code>, <code>@f2</code>,
              <code>@ctrl-alt-del</code> and <code>@0x52</code> are all items in the same
-             sequence.</p>"""),
+             sequence.</p>
+             <p class="aside">For a real console there are two links, and only two:
+             <code>vmrc://</code> with a one-shot ticket, which the desktop routes to the
+             VMware Remote Console app, and the VM's own page in the vSphere Client. The
+             HTML5 console link was offered for a while and never worked — the client
+             answers <em>Input is required</em> to it with every parameter present, the
+             certificate thumbprint correct, and a browser already holding a vSphere
+             session, because that page wants state a link cannot carry. A link that does
+             not work is worse than one that is not offered: it looks like the feature.
+             Over ssh there is no local browser and no local VMRC, so both keys copy
+             instead — Textual writes OSC 52, which reaches the machine your terminal is
+             on rather than the one the app is running on.</p>"""),
         ],
     ),
 
@@ -791,12 +847,18 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              So it says <em>no release data</em>, on every row, until you fetch some.""",
              ["detail_says_when_no_release_data_was_fetched"],
              """<pre class="term">$ zcli-vsphere -e cloud updates --refresh
-  vcsa.cloud.zpod.io    vCenter  8.0.3  24022515   <span class="g">↑ vCenter Server 8.0 U3j</span>  <span class="m">build 25413364   (10 behind)</span>
-  esxi11.cloud.zpod.io  ESXi     8.0.3  24022515   <span class="g">↑ ESXi 8.0 Update 3j</span>  <span class="m">build 25429389   (21 behind)</span>
-  esxi12.cloud.zpod.io  ESXi     8.0.3  25429389   <span class="m">✓ newest on its line</span>
-  esxi13.cloud.zpod.io  ESXi     7.0.3  23794027   <span class="g">↑ ESXi 7.0 Update 3w</span>  <span class="m">build 24784741   (5 behind)</span>
+  vcsa.cloud.zpod.io    vCenter  8.0 Update 3j<span class="b">(25413364)</span>   <span class="g">✓ Up to date</span>
+  esxi11.cloud.zpod.io  ESXi     8.0 Update 3c<span class="b">(24414501)</span>   <span class="g">↑ 8.0 Update 3j</span><span class="b">(25429389)</span>   <span class="r">13 behind</span>
+  esxi12.cloud.zpod.io  ESXi     8.0 Update 3j<span class="b">(25429389)</span>   <span class="g">✓ Up to date</span>
+  esxi13.cloud.zpod.io  ESXi     7.0 Update 3s<span class="b">(23794027)</span>   <span class="g">↑ 7.0 Update 3w</span><span class="b">(24784741)</span>    <span class="y">5 behind</span>
 
-  <span class="y">4 behind</span>   <span class="m">·   release data 2m ago   ·   virten.net</span></pre>
+  <span class="y">2 behind</span>   <span class="m">·   release data 2m ago   ·   virten.net</span></pre>
+             <p class="aside">Each end of the comparison is one value — the release name you
+             say out loud and the build number you match against what vCenter reports — and
+             how far behind is coloured by how far: amber at one or two, orange in the
+             middle, a red darker than "failed" for a host thirteen releases back. A
+             gradient rather than three buckets, because five and six are not different
+             things.</p>
              <p class="aside">Both feeds are cached per file rather than per process, so a
              refresh from another terminal is picked up without restarting the TUI.</p>"""),
         ],
@@ -817,7 +879,15 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              nothing reflows when you change your mind.""",
              ["settings_screen", "explorer_without_icons"],
              """<p class="aside">Type is never conveyed by colour alone, which is why the
-             fallback is a tag rather than a coloured dot.</p>"""),
+             fallback is a tag rather than a coloured dot.</p>
+             <p class="aside">The command line draws the same markers wherever it names a
+             type — <code>ls</code>, <code>find</code>, <code>related</code>, the index
+             tree and every listing — and <code>--no-icons</code> turns them into the three
+             letters for a terminal whose font has none: an ssh session onto a stock box, a
+             CI log, a terminal that draws boxes where the glyphs should be. It is a flag
+             rather than a setting because it is about the terminal you are on today, and
+             separate from <code>--no-color</code>, which is a different question. Neither
+             form ever reaches <code>--json</code>.</p>"""),
 
             ("look-tree", "What the explorer opens by default",
              """One toggle per container type. The defaults leave <strong>resource pools and
@@ -909,18 +979,24 @@ $ zcli-vsphere -e cloud find vcsa --type vm --fields name,nope
             ("auto-envs", "Several vCenters in one answer",
              """<code>-e a,b</code> names a subset and <code>--all-envs</code> takes every
              registered one; both work before or after the command, and every reading
-             command takes them — a test enumerates the command tree and runs each one
-             against two vCenters to make sure. Rows carry the environment they came from,
+             command takes them — the listings, <code>find</code>, <code>updates</code>,
+             <code>events</code> and <code>tasks</code>, <code>alarm list</code>,
+             <code>tag list</code>, <code>template list</code>, <code>vm snapshot</code>,
+             <code>index refresh</code>, <code>env test</code> and
+             <code>doctor --connect</code>. A test enumerates the command tree and runs
+             each one against two vCenters to make sure: seven of them accepted the flag
+             and answered about one vCenter, which is worse than refusing it, because it
+             looks like an answer. Rows carry the environment they came from,
              because three VMs called <code>vcsa</code> on three unlabelled lines is a
              riddle. A vCenter that will not answer is a warning beside the table, on
              stderr, never instead of it.""",
              [],
              """<pre class="term">$ zcli-vsphere -e "cloud,vcf910400" updates
 
-  <span class="y">cloud</span>      vcsa.cloud.zpod.io        vCenter  8.0.3    25413364   <span class="g">✓ newest on its line</span>
-  <span class="y">cloud</span>      esxi11.cloud.zpod.io      ESXi     8.0.3    24414501   <span class="g">↑ ESXi 8.0 Update 3j</span>  <span class="m">build 25429389   (13 behind)</span>
-  <span class="y">vcf910400</span>  vcsa.vcf910400.zpod.io    vCenter  9.1.0    25573614   <span class="g">✓ newest on its line</span>
-  <span class="y">vcf910400</span>  esxi11.vcf910400.zpod.io  ESXi     9.1.0    25370933   <span class="g">✓ newest on its line</span>
+  <span class="y">cloud</span>      vcsa.cloud.zpod.io        vCenter  8.0 Update 3j<span class="b">(25413364)</span>   <span class="g">✓ Up to date</span>
+  <span class="y">cloud</span>      esxi11.cloud.zpod.io      ESXi     8.0 Update 3c<span class="b">(24414501)</span>   <span class="g">↑ 8.0 Update 3j</span><span class="b">(25429389)</span>   <span class="r">13 behind</span>
+  <span class="y">vcf910400</span>  vcsa.vcf910400.zpod.io    vCenter  9.1.0<span class="b">(25573614)</span>           <span class="g">✓ Up to date</span>
+  <span class="y">vcf910400</span>  esxi11.vcf910400.zpod.io  ESXi     9.1.0<span class="b">(25370933)</span>           <span class="g">✓ Up to date</span>
 
 $ zcli-vsphere --all-envs find vcsa
 
@@ -939,11 +1015,11 @@ $ zcli-vsphere --all-envs find vcsa
              [],
              """<pre class="term">$ zcli-vsphere -e "cloud, timetest" updates
 
-  <span class="y">cloud</span>     vcsa.cloud.zpod.io        vCenter  8.0.3    25413364   <span class="g">✓ newest on its line</span>
-  <span class="y">cloud</span>     esxi11.cloud.zpod.io      ESXi     8.0.3    24414501   <span class="g">↑ ESXi 8.0 Update 3j</span>  <span class="m">build 25429389   (13 behind)</span>
-  <span class="y">cloud</span>     esxi12.cloud.zpod.io      ESXi     8.0.3    24414501   <span class="g">↑ ESXi 8.0 Update 3j</span>  <span class="m">build 25429389   (13 behind)</span>
-  <span class="y">timetest</span>  vcsa.timetest.zpod.io     vCenter  8.0.3    25197330   <span class="g">↑ vCenter Server 8.0 U3j</span>  <span class="m">build 25413364</span>
-  <span class="y">timetest</span>  esxi11.timetest.zpod.io   ESXi     8.0.3    24414501   <span class="g">↑ ESXi 8.0 Update 3j</span>  <span class="m">build 25429389   (13 behind)</span>
+  <span class="y">cloud</span>     vcsa.cloud.zpod.io        vCenter  8.0 Update 3j<span class="b">(25413364)</span>   <span class="g">✓ Up to date</span>
+  <span class="y">cloud</span>     esxi11.cloud.zpod.io      ESXi     8.0 Update 3c<span class="b">(24414501)</span>   <span class="g">↑ 8.0 Update 3j</span><span class="b">(25429389)</span>   <span class="r">13 behind</span>
+  <span class="y">cloud</span>     esxi12.cloud.zpod.io      ESXi     8.0 Update 3c<span class="b">(24414501)</span>   <span class="g">↑ 8.0 Update 3j</span><span class="b">(25429389)</span>   <span class="r">13 behind</span>
+  <span class="y">timetest</span>  vcsa.timetest.zpod.io     vCenter  8.0 Update 3i<span class="b">(25197330)</span>   <span class="g">↑ 8.0 Update 3j</span><span class="b">(25413364)</span>    <span class="y">1 behind</span>
+  <span class="y">timetest</span>  esxi11.timetest.zpod.io   ESXi     8.0 Update 3c<span class="b">(24414501)</span>   <span class="g">↑ 8.0 Update 3j</span><span class="b">(25429389)</span>   <span class="r">13 behind</span>
 
   <span class="y">6 behind</span>   <span class="m">·   release data 36m ago   ·   virten.net</span>
 
@@ -1026,13 +1102,21 @@ $ zcli-vsphere -e cloud inspect esxi11.cloud.zpod.io --path config.storageDevice
              one that resembles it: <kbd>Ctrl+Y</kbd> then <kbd>J</kbd> puts the object on
              the clipboard exactly as this prints it.""",
              [],
-             """<pre class="term">$ zcli-vsphere -e cloud vm list --json | jq -r '.[] | select(.pwr=="poweredOff") | .moref'
+             """<pre class="term">$ zcli-vsphere -e cloud vm list -j | jq -r '.[] | select(.pwr=="poweredOff") | .moref'
 vm-1039
 
-$ zcli-vsphere -e cloud find --type ds --fields name,capacity,free --json | jq .
+$ zcli-vsphere -e cloud find --type ds --fields name,capacity,free -j | jq .
 [
-  { "name": "NFS-01", "capacity": "1006.9 GB", "free": "771.8 GB" }
-]</pre>"""),
+  { "name": "NFS-01", "capacity": 1081099079680, "free": 822401404928 }
+]</pre>
+             <p class="aside">Bytes, not <code>"1006.9 GB"</code>. Every column declares a
+             machine value beside the one it prints, every <code>info</code> section is
+             built from the sources its rows read rather than from the rows, and a set of
+             fields you chose yourself goes through the same door — that last one was the
+             hole. Two tests walk the descriptors and every payload and fail on a string
+             carrying a bar, a box-drawing character or a number in quotes. <code>-j</code>
+             is <code>--json</code>, because the flag typed most often was the longest one
+             on the line.</p>"""),
 
             ("auto-logs", "The log, for when it went wrong on somebody else's machine",
              """Always on, always at <code>DEBUG</code>, whatever the console flags say —

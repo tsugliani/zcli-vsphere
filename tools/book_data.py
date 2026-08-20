@@ -4006,7 +4006,7 @@ ISSUES = [
    tag="reported"),
 
  dict(n=242, area="Storage", title="A disk tagged free that had a datastore on it",
-   symptom="<em>On host 172.20.244.51, vmhba1 shows a disk with \"None\" which is "
+   symptom="<em>On one host, vmhba1 shows a disk with \"None\" which is "
            "incorrect — I see two disks there, both with a VMFS partition.</em>",
    cause="The tags come from the host\'s mounted-volume list, and that disk\'s volume is "
          "not mounted. Nor is it a datastore in this vCenter — no datastore object has it "

@@ -110,7 +110,22 @@ tool is written in, including the TUI's release pane. How far behind is a gradie
 amber to a red darker than "failed", right-aligned; one behind is said out loud; and an
 up-to-date row says `✓ Up to date` where the others carry the arrow.
 
-## 10 · Cut 0.2.3 — **waiting on the QA pass**
+## 10 · The website, brought up to date · **done**
+
+A full pass over `docs/website`, which had drifted in the way a hand-written example
+always does: it showed `updates` in its old five-column form, an `index list` that no
+longer looks like that, and — worst — a `--json` payload carrying `"capacity":
+"1006.9 GB"`, which is the exact fault the QA pass had just spent a day removing from the
+tool. Writing it down sent me looking, and `find --fields … --json` was indeed still
+building its payload from the printed text.
+
+Every CLI capture retaken (forty-two of them) from a config holding only the lab
+environments, so nothing published names a provider. New captures for the snapshot
+readings, the index tree and `--no-icons`; new pages for the local index; snapshots,
+console links, icons, JSON, cross-environment reading and the lifecycle pages rewritten
+against what the commands print today.
+
+## 11 · Cut 0.2.3 — **waiting on the QA pass**
 
 `zcli_vsphere/__init__.py`, the `[Unreleased]` heading, and a `Release` in
 `tools/site_data.py` with two to five highlights, each naming a TUI snapshot and a CLI

@@ -101,6 +101,8 @@ pre.term{background:#0F141B;border:1px solid var(--line);border-radius:10px;
   padding:14px 16px;font-family:'zmono',monospace;font-size:.84rem;line-height:1.5;}
 pre.term .g{color:var(--green);} pre.term .r{color:#E4695E;}
 pre.term .m{color:var(--muted);} pre.term .y{color:var(--accent);}
+/* Build numbers, in the blue the tool writes every build number in. */
+pre.term .b{color:#6EA9DC;} pre.term .v{color:#A98CD8;}
 .aside{color:var(--muted);border-left:2px solid var(--line);padding-left:14px;max-width:80ch;}
 table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.9rem;}
 td,th{border-top:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;}

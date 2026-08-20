@@ -3210,6 +3210,41 @@ def test_no_listing_declares_a_ceiling_it_cannot_grow_past():
         f"built a table by hand instead of through render.grid: {offenders}")
 
 
+def test_a_chosen_set_of_fields_comes_back_as_values():
+    """`find --fields name,capacity,free --json` answered `"capacity": "1006.9 GB"`.
+
+    The list and info payloads were fixed for exactly this — a number formatted for a
+    column, quoted, in a document a program is going to read — and `--fields` was the one
+    path left that built its payload from the printed text. It reads the column's declared
+    machine value now, the same one `vm list --json` reads.
+    """
+    from zcli_vsphere import fields
+
+    row = {"name": "NFS-01", "tag": "ds", "moref": "datastore-1",
+           "path": "/dc/ds/NFS-01", "summary.type": "NFS",
+           "summary.capacity": 1_081_099_079_680, "summary.freeSpace": 822_401_404_928,
+           "summary.uncommitted": None}
+
+    keys = fields.parse_keys("name,capacity,free,type", "ds", [row])
+    payload = fields.as_json(row, keys, "ds")
+
+    assert payload["capacity"] == 1_081_099_079_680, payload
+    assert payload["free"] == 822_401_404_928, payload
+    assert payload["type"] == "NFS", payload
+    for key, value in payload.items():
+        assert not isinstance(value, str) or not value.endswith(" GB"), (key, value)
+        assert value != "—", key
+
+    # A raw vSphere property keeps whatever vCenter reports, and a missing one is null
+    # rather than an em dash — which is this tool's way of writing "nothing here" on a
+    # screen, and means nothing in a payload.
+    # A raw vSphere property keeps whatever vCenter reports; one the object does not have
+    # is null rather than an em dash, which is this tool's way of writing "nothing here" on
+    # a screen and means nothing in a payload.
+    assert fields.machine_value(row, "prop:summary.uncommitted", "ds") is None
+    assert fields.value(row, "prop:summary.uncommitted", "ds") == "—"
+
+
 def test_a_bare_invocation_prints_the_help(monkeypatch):
     """It launched the TUI, from when that was the only way in.
 
