@@ -342,7 +342,6 @@ def test_a_vm_in_a_vapp_gets_the_whole_path():
     `parentVApp` — so the path walk stopped at the first step. A path that is not a path
     is worse than none: it looks usable, and resolves to nothing in whatever reads it.
     """
-    from types import SimpleNamespace as N
 
     from pyVmomi import vim
 
