@@ -1922,7 +1922,7 @@ def test_every_reading_command_answers_for_every_environment_named():
         monkeypatch = pytest.MonkeyPatch()
         try:
             row = {"name": "thing", "moref": "vm-1", "tag": "vm", "path": "/dc/vm/thing",
-                   "runtime.powerState": "poweredOn"}
+                   "obj": None, "runtime.powerState": "poweredOn"}
             monkeypatch.setattr(
                 inventory, "search",
                 lambda session, pattern, tags=None, _row=row: {
@@ -1941,11 +1941,19 @@ def test_every_reading_command_answers_for_every_environment_named():
             # after itself like everything else here.
             monkeypatch.setattr(
                 storage_module, "snapshots_across",
-                lambda session, rows: {
+                lambda session, rows, _t=_when: {
                     row["moref"]: [storage_module.Snapshot(
-                        name=f"snap-in-{session.env.name}", created=_when,
+                        name=f"snap-in-{session.env.name}", created=_t,
                         state="poweredOff", current=True)]
                     for row in rows})
+            # `vm snapshot tree` reads each VM's file layout for sizes, one VM at a time,
+            # so the sweep above is not enough for it.
+            monkeypatch.setattr(
+                storage_module, "vm_storage",
+                lambda session, vm, _t=_when: storage_module.VmStorage(
+                    snapshots=[storage_module.Snapshot(
+                        name=f"snap-in-{session.env.name}", created=_t,
+                        state="poweredOff", current=True)]))
             # Bound as defaults: these are defined inside the loop over commands, and a
             # closure over the loop's variables would use whatever the last pass left.
             monkeypatch.setattr(
@@ -2021,11 +2029,19 @@ def test_every_reading_command_answers_for_every_environment_named():
                 # Matching the *name* anywhere on the line would pass on `a.invalid`,
                 # which is the vCenter's hostname and not an answer to "which of these
                 # four am I looking at".
+                def head(line: str) -> list[str]:
+                    tokens = line.strip().split()
+                    # A leading type marker is a picture, not a label — `vm snapshot tree`
+                    # heads each VM with one, which pushed the environment to third place.
+                    if tokens and not any(ch.isalnum() for ch in tokens[0]):
+                        tokens = tokens[1:]
+                    return tokens[:2]
+
                 labelled = {token for line in result.output.splitlines() if line.strip()
                             # `index refresh` answers with one line *per environment*
                             # rather than rows of objects, so the name sits behind the
                             # tick that says whether that one worked.
-                            for token in line.strip().split()[:2]}
+                            for token in head(line)}
                 for env in ("a", "b"):
                     if tuple(path) in local:
                         continue
@@ -3329,6 +3345,18 @@ def test_a_run_that_picked_its_own_vcenter_says_which_one(monkeypatch):
                   {"quiet": True}):
         assert said(**flags) == "", flags
 
+    # And the case the global flag cannot see: a command that declares its own
+    # `--all-envs` keeps it, so `state.all_envs` stays False and the fan-out passes an
+    # environment name per call instead. `vm snapshot list --all-envs` announced `cloud`
+    # above a listing of four vCenters until this was the test.
+    buffer = io.StringIO()
+    monkeypatch.setattr(render, "console",
+                        lambda *a, **kw: Console(file=buffer, width=100,
+                                                 force_terminal=False))
+    state = Ctx(cfg=config.Config())
+    state._announce(env, named=True)
+    assert buffer.getvalue() == "", buffer.getvalue()
+
 
 def test_the_tui_does_not_print_which_vcenter(monkeypatch):
     """`zcli-vsphere tui` printed the "which vCenter" line and then took the screen.
@@ -3401,6 +3429,15 @@ def test_the_snapshot_tree_is_drawn_as_a_tree():
     dates = [line.index("2026-") for line in lines if "2026-" in line]
     assert len(set(dates)) == 1, dates
 
+    # A name as wide as the column keeps a gap after it. vCenter's own default names are
+    # 33 characters — `VM Snapshot 8/26/2025, 12:26:52 PM← current` was a real line of
+    # this, from a real vCenter, because the column padded to exactly what it truncated at.
+    from dataclasses import replace
+
+    wide = [replace(snaps[0], name="VM Snapshot 8/26/2025, 12:26:52 PM", current=True)]
+    line = _snapshot_tree_text(wide).plain.splitlines()[0]
+    assert " ← current" in line, repr(line)
+
 
 def test_snapshot_reading_is_all_there_is(monkeypatch):
     """Read-only, and stated as a rule rather than as an omission: no create, no revert,
@@ -3421,6 +3458,62 @@ def test_snapshot_reading_is_all_there_is(monkeypatch):
     assert not dangerous, dangerous
 
 
+def test_the_snapshot_tree_spans_environments(monkeypatch):
+    """"can we make this work too? `vm snapshot tree --all-envs`, and with `-e "cloud,
+    vcf910400"`" — `tree` demanded a VM name and read one vCenter, so the estate-wide
+    question ("where are my snapshots, and what are they costing") could only be asked of
+    `list`, which does not show the shape.
+
+    Each VM is headed with its name and its environment, and the single-environment
+    "which vCenter" line stays away — naming four of them under a header saying `cloud`
+    is the fault that was fixed for `snapshot list` one report earlier.
+    """
+    import json
+    from datetime import UTC, datetime
+
+    from zcli_vsphere import storage as storage_info
+
+    when = datetime(2026, 8, 20, 9, 0, tzinfo=UTC)
+    monkeypatch.setattr(storage_info, "snapshots_across",
+                        lambda session, rows: {row["moref"]: [] for row in rows})
+    monkeypatch.setattr(
+        storage_info, "vm_storage",
+        lambda session, vm: storage_info.VmStorage(
+            snapshots=[storage_info.Snapshot(name=f"snap-in-{session.env.name}",
+                                             created=when, state="poweredOff",
+                                             current=True)],
+            snapshot_bytes=1_073_741_824))
+
+    row = {"moref": "vm-1", "tag": "vm", "path": "/dc/vm/thing", "obj": None,
+           "runtime.powerState": "poweredOn"}
+    rows = {"a": [{**row, "name": "in-a"}], "b": [{**row, "name": "in-b"}]}
+
+    result = _multi(monkeypatch, ["vm", "snapshot", "tree", "-e", "a,b"], envs=["a", "b"],
+                    rows_by_env=rows)
+    assert result.exit_code == 0, result.output
+    for env in ("a", "b"):
+        assert f"snap-in-{env}" in result.output, result.output
+        assert f"in-{env}" in result.output, result.output
+    # Two environments, so no header claiming one of them.
+    first = next(line for line in result.output.splitlines() if line.strip())
+    assert "·" not in first, f"announced a single environment: {first!r}"
+    assert "2 environments" in result.output, result.output
+
+    # And the records carry the environment as a field rather than as a heading.
+    result = _multi(monkeypatch, ["--json", "--all-envs", "vm", "snapshot", "tree"],
+                    envs=["a", "b"], rows_by_env=rows)
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert {item["env"] for item in payload} == {"a", "b"}, payload
+    assert {item["vm"] for item in payload} == {"in-a", "in-b"}, payload
+
+
+def _snap_group():
+    from zcli_vsphere.cli import inv_cmds
+
+    return inv_cmds.snap_app
+
+
 def test_snapshot_json_is_values_and_the_listing_spans_environments(monkeypatch):
     """`--json` carries the tree as records — no drawing, no `← current`, no `31d` — and
     the listing takes `--all-envs` like every other reading command."""
@@ -3438,7 +3531,9 @@ def test_snapshot_json_is_values_and_the_listing_spans_environments(monkeypatch)
 
     out, _ = run(monkeypatch, ["--json", "vm", "snapshot", "tree", "zbox-01"], rows=[row])
     assert out.exit_code == 0, out.output
-    payload = json.loads(out.output)
+    # A list, because `tree` draws several VMs when none is named — one shape whether you
+    # asked about one VM or an estate.
+    payload = json.loads(out.output)[0]
     assert payload["snapshots"] == 4 and payload["depth"] == 3
     assert payload["current"] == "post-upgrade"
     node = next(item for item in payload["tree"] if item["name"] == "pre-upgrade")
@@ -3448,9 +3543,20 @@ def test_snapshot_json_is_values_and_the_listing_spans_environments(monkeypatch)
     assert not [key for key, value in node.items()
                 if isinstance(value, str) and set(value) & drawings], node
 
-    # And the listing offers the flag every other reading command offers.
+    # And both readings offer the flag every other reading command offers: "where are the
+    # snapshots" is an estate-wide question, and answering it one vCenter at a time is
+    # what the flag exists to avoid.
     from tests.commands import leaf_commands, takes_all_envs
 
-    listing = next(command for path, command in leaf_commands()
-                   if list(path) == ["vm", "snapshot", "list"])
-    assert takes_all_envs(listing), "vm snapshot list cannot span environments"
+    for name in ("list", "tree"):
+        command = next(command for path, command in leaf_commands()
+                       if list(path) == ["vm", "snapshot", name])
+        assert takes_all_envs(command), f"vm snapshot {name} cannot span environments"
+
+    # `tree` with no VM named draws every VM that carries one, so the argument is optional
+    # — `--all-envs` on a command that demands a VM name would answer nothing.
+    import typer.main
+
+    parameters = typer.main.get_command(_snap_group()).commands["tree"].params
+    ref = next(p for p in parameters if p.name == "ref")
+    assert type(ref).__name__.endswith("Argument") and not ref.required, ref

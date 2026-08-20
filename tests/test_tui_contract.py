@@ -416,6 +416,72 @@ def test_console_urls_are_shortened_for_display():
     assert _shorten("https://short/x") == "https://short/x"
 
 
+def test_the_console_url_carries_the_thumbprint(monkeypatch):
+    """Reported: `b` and `o` both opened a browser onto a red *Input is required*.
+
+    Every parameter was right except the last one, which was `thumbprint=` with nothing
+    after it — a placeholder that was never filled in. The vSphere Client validates its
+    inputs before it does anything with them, so a console that is one field short does
+    not fail at connect time; it never starts.
+
+    Read from the certificate the vCenter presents, since that is the one the browser is
+    shown, and falling back to the twenty bytes the clone ticket carries after `--tp-`
+    when this process cannot open a second connection. On a live vCenter the two agree
+    exactly, which is how the format below was settled rather than guessed.
+    """
+    from types import SimpleNamespace
+
+    from zcli_vsphere import ops
+
+    ticket = ("cst-VCT-00000000-1111-2222-3333-444444444444--tp-1A-2B-3C-4D-5E-6F-70-81-"
+              "92-A3-B4-C5-D6-E7-F8-09-1A-2B-3C-4D")
+    expected = "1A:2B:3C:4D:5E:6F:70:81:92:A3:B4:C5:D6:E7:F8:09:1A:2B:3C:4D"
+
+    session = SimpleNamespace(
+        env=SimpleNamespace(host="vcsa.lab.local"),
+        content=SimpleNamespace(
+            sessionManager=SimpleNamespace(AcquireCloneTicket=lambda: ticket),
+            about=SimpleNamespace(instanceUuid="2c8f1b07-19b9-4b4b-97bc-ca1c9dbe341c")))
+    vm = SimpleNamespace(_moId="vm-1040", name="aaaa")
+
+    # The certificate, as the browser will be shown it. `ssl` is imported inside the
+    # helper, so this patches the module both of them share.
+    import ssl
+
+    pem = "-----BEGIN CERTIFICATE-----\n"
+    monkeypatch.setattr(ssl, "get_server_certificate",
+                        lambda addr, timeout=None: pem)
+    monkeypatch.setattr(ssl, "PEM_cert_to_DER_cert",
+                        lambda text: bytes.fromhex(expected.replace(":", "")))
+    urls = ops.console_url(session, vm)
+    import hashlib
+
+    digest = hashlib.sha1(bytes.fromhex(expected.replace(":", "")),  # noqa: S324
+                          usedforsecurity=False).hexdigest().upper()
+    drawn = ":".join(digest[at:at + 2] for at in range(0, len(digest), 2))
+    assert f"thumbprint={drawn}" in urls["html5"], urls["html5"]
+    assert not urls["html5"].endswith("thumbprint="), "the placeholder is back"
+
+    # And when the certificate cannot be read from here — a proxy, a closed 443 — the
+    # ticket the vCenter just issued carries the same bytes.
+    def refuse(addr, timeout=None):
+        raise OSError("connection refused")
+
+    monkeypatch.setattr(ssl, "get_server_certificate", refuse)
+    assert f"thumbprint={expected}" in ops.console_url(session, vm)["html5"]
+
+    # A host written with a port keeps working: the port is the vCenter's, not part of
+    # the name being resolved.
+    session.env.host = "vcsa.lab.local:8443"
+    reached: list = []
+    monkeypatch.setattr(ssl, "get_server_certificate",
+                        lambda addr, timeout=None: reached.append(addr) or pem)
+    monkeypatch.setattr(ssl, "PEM_cert_to_DER_cert",
+                        lambda text: bytes.fromhex(expected.replace(":", "")))
+    ops.console_url(session, vm)
+    assert reached == [("vcsa.lab.local", 8443)], reached
+
+
 def test_datastore_disks_collapse_to_one_line_per_vm():
     """A datastore holding a 17-disk VM buried the VM names under its disk lines.
 

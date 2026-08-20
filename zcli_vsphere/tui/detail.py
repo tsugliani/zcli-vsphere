@@ -1705,9 +1705,17 @@ class DetailScreen(DeployRunner, Screen):
 
         cpu = row.get("config.hardware.numCPU", 0)
         memory = row.get("config.hardware.memoryMB", 0)
+        # The shape of the machine, and only that — what it is *using* is UTILISATION,
+        # two sections above. Cores per socket and the hot-add flags were on the command
+        # line and not here, which is the drift the parity rule exists to catch.
+        cores = row.get("config.hardware.numCoresPerSocket", 1)
         resources = [
-            ("cpu", f"{cpu} vCPU", None),
+            ("cpu", f"{cpu} vCPU · {cores} core/socket", None),
             ("memory", f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory} MB", None),
+            ("hot-add",
+             f"cpu {'enabled' if row.get('config.cpuHotAddEnabled') else 'disabled'}"
+             f" · memory {'enabled' if row.get('config.memoryHotAddEnabled') else 'disabled'}",
+             None),
         ]
 
         network, storage = [], []

@@ -74,7 +74,24 @@ A hidden spinner kept its 12 fps timer, so the app was never idle and `pilot.pau
 waited forever; and a settings test walked tabs with a `while` on a key that no longer
 walks tabs. Both took the whole suite down rather than failing. Build book entry 230.
 
-## 8 · Cut 0.2.3 — **waiting on the QA pass**
+## 8 · Snapshots, read-only · **done**
+
+Asked for back: snapshots were implemented once and removed with the operations they came
+with, and what went with them was the *reading* — which is the part asked for most and
+answered worst by the client.
+
+`vm snapshot list` sweeps an environment in one batched read and sorts by size; `tree`
+draws the chain, because a branch is a shape and a date-sorted list hides it; `info` is one
+snapshot in full. All three take a VM, a path, or nothing, and all of them take
+`--all-envs` and `-e "cloud, vcf910400"`. No create, no revert, no delete — a test walks
+the command tree and fails if one appears.
+
+Two faults found while writing it, both old ones: the multi-environment run printed the
+single-environment "which vCenter" header above a listing of four, and a snapshot name of
+exactly the column width ran into `← current` — the third time in this codebase a column
+has padded to the same width it truncates at.
+
+## 9 · Cut 0.2.3 — **waiting on the QA pass**
 
 `zcli_vsphere/__init__.py`, the `[Unreleased]` heading, and a `Release` in
 `tools/site_data.py` with two to five highlights, each naming a TUI snapshot and a CLI

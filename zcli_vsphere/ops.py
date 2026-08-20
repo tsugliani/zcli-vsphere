@@ -962,6 +962,35 @@ def recent_events(session, entity=None, limit: int = 20) -> list[dict]:
 # ── console ──────────────────────────────────────────────────────────────────
 
 
+def _thumbprint(host: str, ticket: str) -> str:
+    """The SHA-1 thumbprint of the certificate `host` presents, as `AA:BB:…`.
+
+    The web console refuses to open without it — an empty `thumbprint=` is what the
+    vSphere Client answers "Input is required" to, having accepted every other parameter.
+
+    Read from the certificate the vCenter actually presents, because that is the one the
+    browser will be shown. The clone ticket carries the same twenty bytes after `--tp-`,
+    which is the fallback for the case where this process cannot open a second connection
+    (a proxy, a firewall between the CLI and 443) but the browser can.
+    """
+    import hashlib
+    import re
+    import ssl
+
+    name, _, port = host.partition(":")
+    try:
+        pem = ssl.get_server_certificate((name, int(port or 443)), timeout=5)
+        # Not a security decision: the thumbprint *is* the fingerprint of whatever is
+        # answering, and the console compares it against what the browser is shown.
+        digest = hashlib.sha1(ssl.PEM_cert_to_DER_cert(pem),  # noqa: S324
+                              usedforsecurity=False).hexdigest().upper()
+        return ":".join(digest[at:at + 2] for at in range(0, len(digest), 2))
+    except OSError as exc:
+        log.debug(f"could not read {name}'s certificate: {exc}")
+        found = re.search(r"--tp-((?:[0-9A-Fa-f]{2}-){19}[0-9A-Fa-f]{2})", ticket)
+        return found.group(1).replace("-", ":").upper() if found else ""
+
+
 def console_url(session, vm) -> dict:
     """An HTML5 console URL with a one-shot ticket, plus a vmrc:// link."""
     ticket = session.content.sessionManager.AcquireCloneTicket()
@@ -971,7 +1000,8 @@ def console_url(session, vm) -> dict:
         "html5": (
             f"https://{host}/ui/webconsole.html?vmId={moref}"
             f"&vmName={vm.name}&serverGuid={session.content.about.instanceUuid}"
-            f"&host={host}&sessionTicket={ticket}&thumbprint="
+            f"&host={host}&sessionTicket={ticket}"
+            f"&thumbprint={_thumbprint(host, ticket)}"
         ),
         "vmrc": f"vmrc://clone:{ticket}@{host}/?moid={moref}",
     }

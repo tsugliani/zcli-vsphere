@@ -1218,3 +1218,34 @@ def test_no_marker_ever_reaches_a_machine_payload():
     for tag in objects.TYPES:
         assert isinstance(objects.type_marker(tag, True), Text)
         assert isinstance(objects.type_marker(tag, False), Text)
+
+
+def test_the_resources_section_says_what_a_vm_has_not_what_it_is_using():
+    """Reported: `vm info -s 'utilisation, resources'` drew usage bars twice — once in
+    UTILISATION from live counters, and again in RESOURCES two sections below.
+
+    Worse, the second telling was the rougher one: it measured CPU against a nominal
+    2 GHz per vCPU rather than the host's real clock, so the same VM was 5% in one section
+    and 7% in the other. Two numbers for one thing, and neither wrong enough to be
+    obviously wrong.
+
+    RESOURCES is the shape of the machine — vCPU, cores per socket, memory, hot-add — and
+    both surfaces now say exactly that.
+    """
+    import inspect
+
+    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    cli = inspect.getsource(inv_cmds._vm_blocks)
+    resources = cli[cli.index('"RESOURCES"'):cli.index('("NETWORK"')]
+    assert "theme.bar" not in resources and "bar_pct" not in resources, resources
+    for field in ("core/socket", "hot-add"):
+        assert field in resources, field
+
+    tui = inspect.getsource(DetailScreen)
+    block = tui[tui.index("resources = ["):tui.index("network, storage = []")]
+    assert "theme.bar" not in block, block
+    # And the two facts the command line had and the page did not.
+    for field in ("core/socket", "hot-add"):
+        assert field in block, field

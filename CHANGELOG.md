@@ -21,6 +21,22 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Fixed
 
+- **The web console opens.** Both ways of reaching it — copy the link, or open a browser
+  from the pane — ended on the vSphere Client's red *Input is required*, because the URL
+  was built with `thumbprint=` and nothing after it. The client validates its parameters
+  before it uses any of them, so a console one field short never starts rather than failing
+  at connect. It is the SHA-1 fingerprint of the certificate the vCenter presents, read
+  from the vCenter itself since that is what the browser will be shown, and taken from the
+  clone ticket — which carries the same twenty bytes — when this machine cannot open a
+  second connection but the browser can. On a live vCenter the two agree exactly.
+
+- **`vm info -s resources` stopped drawing the utilisation bars a second time.** The same
+  reading appeared in UTILISATION from live counters and again in RESOURCES two sections
+  below — and the second telling was the rougher one, measuring CPU against a nominal 2 GHz
+  per vCPU rather than the host's real clock, so one VM was 5% in one section and 7% in the
+  other. RESOURCES is the shape of the machine: vCPU, cores per socket, memory, hot-add. The
+  page gained the cores and the hot-add flags, which the command line had and it did not.
+
 - **The explorer stops taking itself off the screen to refresh.** A clone finishing or a
   vMotion landing dropped the whole pane into the spinner and brought it back, which reads
   as the app losing its place — on an operation whose point was to watch it happen. The
@@ -112,6 +128,18 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Added
 
+- **`vm snapshot list`, `tree` and `info` — reading, and only reading.** Snapshots were
+  implemented once and taken out with the operations they came with; what was missed was the
+  reading. It is the question asked most often and answered least well by the client: which
+  machines are carrying snapshots, how old, and how much disk. `list` sweeps an environment
+  in one batched read and sorts by what they cost; `tree` draws the chain, because on a
+  branched tree the *shape* is the information and a list sorted by date hides it; `info`
+  is one snapshot in full. Any of them takes a VM, a path, or nothing at all — and
+  `--all-envs`, or `-e "cloud, vcf910400"`, because "where are my snapshots" is a question
+  about an estate rather than about one vCenter. Sizes on a branched tree are left blank
+  rather than attributed to a branch they may not belong to. There is no create, no revert,
+  no delete, and a test walks the command tree and fails if one appears.
+
 - **Ctrl+K searches every vCenter open in the tree.** Open two and only one answered. The
   sessions are already connected and their inventories already cached — the tree drew them
   — so searching all of them is local filtering rather than a handshake per keystroke. Each
@@ -123,6 +151,9 @@ cannot fall behind the file, and the file is still the only place the changelog 
   command uses the default, and the default is invisible — which is how a path from one
   environment comes to be run against another with nothing on screen to say so. One muted
   line before the first answer: the environment and its host, and nothing else. Silent
+  whenever the caller named an environment — which is the test rather than the global
+  `--all-envs` flag, because a command that declares its own keeps it, and
+  `vm snapshot list --all-envs` announced one vCenter above a listing of four. Silent too
   where it would be noise: when you named an environment yourself, under
   `--all-envs` where every row says it already, under `-q`, and under `--json`.
 

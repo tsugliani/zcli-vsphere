@@ -102,11 +102,16 @@ class Ctx:
         key = name or ""
         if key not in self._sessions:
             env = config.resolve_env(self.cfg, name or self.env_name, insecure=self.insecure)
-            self._announce(env)
+            # A name here means the caller already decided which vCenter this is — the
+            # fan-out over `--all-envs` or `-e "a, b"` passes one per environment. That is
+            # the test, rather than the global `--all-envs` flag: a command that declares
+            # its own `--all-envs` keeps it, so the flag never reaches the global one and
+            # `vm snapshot list --all-envs` announced `cloud` above a listing of four.
+            self._announce(env, named=bool(name))
             self._sessions[key] = connect(env)
         return self._sessions[key]
 
-    def _announce(self, env) -> None:
+    def _announce(self, env, *, named: bool = False) -> None:
         """Say which vCenter this is, when nobody said which vCenter this is.
 
         A command with no `-e` and no `--all-envs` runs against the default, and the
@@ -116,7 +121,8 @@ class Ctx:
         surprise somebody — naming an environment yourself is not surprising, and `--json`
         is read by a program that asked for exactly this.
         """
-        if self._said_where or self.env_name or self.all_envs or self.as_json or self.quiet:
+        if (self._said_where or named or self.env_name or self.all_envs
+                or self.as_json or self.quiet):
             return
         self._said_where = True
 
