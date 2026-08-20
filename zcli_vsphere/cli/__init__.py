@@ -46,6 +46,9 @@ class Ctx:
     # Keyed by environment name, because `-e cloud,timetest` on a listing addresses
     # several at once and each is connected at most once per run.
     _sessions: dict[str, Session] = field(default_factory=dict)
+    # Whether this run has already said which vCenter it is talking to. Once, at the top,
+    # and only when nobody named one.
+    _said_where: bool = False
 
     def env_list(self) -> list[str]:
         """The environments `-e` named, when it named several. Empty otherwise.
@@ -99,8 +102,40 @@ class Ctx:
         key = name or ""
         if key not in self._sessions:
             env = config.resolve_env(self.cfg, name or self.env_name, insecure=self.insecure)
+            self._announce(env)
             self._sessions[key] = connect(env)
         return self._sessions[key]
+
+    def _announce(self, env) -> None:
+        """Say which vCenter this is, when nobody said which vCenter this is.
+
+        A command with no `-e` and no `--all-envs` runs against the default, and the
+        default is invisible: the report that led here was a path from one environment run
+        against another, where the only clue was an error that did not name either. So the
+        run says it once, before the first answer, and only in the case where it could
+        surprise somebody — naming an environment yourself is not surprising, and `--json`
+        is read by a program that asked for exactly this.
+        """
+        if self._said_where or self.env_name or self.all_envs or self.as_json or self.quiet:
+            return
+        self._said_where = True
+
+        from rich.padding import Padding
+        from rich.text import Text
+
+        from .. import render, theme
+
+        line = Text("  ")
+        line.append(env.name, style=theme.AMBER)
+        # Host without the account: an SSO username already contains an `@`, and
+        # `administrator@cloud.zpod.io@vcsa.cloud.zpod.io` reads as a typo. `env list` is
+        # where the accounts are.
+        #
+        # And nothing after it. It said "the default — -e names another", which is a
+        # sentence explaining a flag to somebody who has just used the tool: the point is
+        # to know *which* vCenter answered, and the name is that.
+        line.append(f" · {env.host}", style=theme.MUTED)
+        render.console().print(Padding(line, (1, 0, 0, 0)))
 
 
 app = typer.Typer(

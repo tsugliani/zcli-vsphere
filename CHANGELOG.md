@@ -105,6 +105,13 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Added
 
+- **A run that picks its own vCenter says which one.** With no `-e` and no `--all-envs` a
+  command uses the default, and the default is invisible — which is how a path from one
+  environment comes to be run against another with nothing on screen to say so. One muted
+  line before the first answer: the environment and its host, and nothing else. Silent
+  where it would be noise: when you named an environment yourself, under
+  `--all-envs` where every row says it already, under `-q`, and under `--json`.
+
 - **`--no-icons`.** Three coloured letters instead of Nerd Font glyphs, for a terminal
   whose font has none — an ssh session onto a stock box, a CI log, a terminal that draws
   boxes where the icons should be. A flag rather than a setting, because it is about the

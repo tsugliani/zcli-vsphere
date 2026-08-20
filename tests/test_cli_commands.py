@@ -3271,3 +3271,49 @@ def test_no_icons_falls_back_to_letters_everywhere_and_json_never_has_either(mon
                     default=None)
         if start is not None:
             json.loads(result.output[start:])
+
+
+def test_a_run_that_picked_its_own_vcenter_says_which_one(monkeypatch):
+    """Reported after a path from one environment was run against another: a command with
+    no `-e` and no `--all-envs` uses the default, and the default is invisible. The only
+    clue was an error that named neither environment.
+
+    So it says which vCenter, once, before the first answer — and only where it could
+    surprise somebody. Naming one yourself is not a surprise, `--all-envs` says so on every
+    row, `-q` asked for silence, and `--json` is read by a program that asked for exactly
+    this.
+    """
+    import io
+    from types import SimpleNamespace as N
+
+    from rich.console import Console
+
+    from zcli_vsphere import config, render
+    from zcli_vsphere.cli import Ctx
+
+    env = N(name="lab", host="vcsa.lab.local", user="administrator@lab.local")
+
+    def said(**flags) -> str:
+        buffer = io.StringIO()
+        monkeypatch.setattr(render, "console",
+                            lambda *a, **kw: Console(file=buffer, width=100,
+                                                     force_terminal=False))
+        state = Ctx(cfg=config.Config(), **flags)
+        state._announce(env)
+        # Twice: a run that connects to the same vCenter again does not say it again.
+        state._announce(env)
+        return buffer.getvalue()
+
+    first = said()
+    assert "lab" in first and "vcsa.lab.local" in first, first
+    # The name and the host, and nothing else: it used to explain `-e` in the same breath,
+    # which is a sentence about a flag rather than an answer to "which vCenter is this".
+    assert "default" not in first and "-e" not in first, first
+    assert first.strip().count("lab") == 2, f"said twice or not at all: {first!r}"
+    # The environment and the host, not the account: an SSO username already has an `@`,
+    # and `administrator@lab.local@vcsa.lab.local` reads as a typo.
+    assert "administrator" not in first, first
+
+    for flags in ({"env_name": "lab"}, {"all_envs": True}, {"as_json": True},
+                  {"quiet": True}):
+        assert said(**flags) == "", flags
