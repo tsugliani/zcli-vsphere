@@ -21,6 +21,37 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Fixed
 
+- **`info --json` returns values on every type.** VM, host, cluster, network, resource pool,
+  vApp and datastore sections are built from the sources the printed rows read — the
+  collected properties, the batched reads, the shared helpers — instead of being the printed
+  rows. Bars, box-drawing topology diagrams and joined strings are gone: bytes are bytes,
+  percentages are numbers, `guestToolsNeedUpgrade` is vCenter's own enum rather than the
+  English the page decodes it into, a switch carries its uplinks and portgroups as lists,
+  and the VMs attached to something are records with name, moref, path, power, address,
+  vCPU and memory. `--section` still selects, on both forms.
+
+- **A wide terminal no longer truncates a listing.** `Debian GNU/Linux 10…` on a 200-column
+  terminal with half the row empty: a column declared a width chosen for a narrow terminal
+  and everything longer was cut — on a listing, where the cut falls on exactly the values
+  that tell one row from another. A column that needs more than it declared now takes it
+  from whatever the terminal has spare, and gives it back when the terminal is small.
+
+- **`events` and `tasks` answer for every environment named.** They refused `-e "cloud,
+  timetest"` outright and ignored `--all-envs` — on the two commands whose whole subject is
+  what has been happening, which is a question about an estate. Rows from several vCenters
+  are merged newest-first with the environment in its own column, a named object is resolved
+  per environment, and one that does not have it is skipped rather than ending the run.
+
+- **`alarm list`, `tag list` and `template list` honour `--all-envs` and `-e "a, b"`.** All
+  three accepted the flags and ignored them. Alarms and tags belong to a vCenter, so each
+  environment's own are listed with the environment named; the template catalog is local, so
+  what changes there is a synced column per environment — the answer to "where is this
+  template" that the flag was being asked for.
+
+- **`cluster info` reported a cluster with no hosts and no CPU.** The capacity block read
+  dotted property paths that vCenter will not serve for a cluster summary; it reads the
+  summary object the rest of the code already collects.
+
 - **`--json` list output carries values, not drawings.** `"evc": "—"`, `"hosts": "3"`,
   `"cpu": "56 GHz"`, `"vlan": "10"`: a program cannot use any of those. Every column on
   every type now declares a machine value beside its display one — counts as numbers,
@@ -57,7 +88,23 @@ cannot fall behind the file, and the file is still the only place the changelog 
   column width no longer collides with the column beside it — `lab-…examplevCenter` was a
   real row.
 
+### Added
+
+- **`index list` and `index refresh`, and the index says what it holds.** `index --show` was
+  a flag on a command whose job was writing. `index list` gives each environment's object
+  count, its age and a breakdown by type; `index refresh --all-envs` writes them all in one
+  run and prints what went in — `37 objects · 15 virtual machines · 8 folders · 3 hosts …`,
+  which is also how you find out that a type the account cannot see was skipped.
+
+- **`-j` is `--json`.** The flag typed most often was the longest one on the line.
+
 ### Changed
+
+- **`config macro` explains itself.** It said "Saved key sequences" and left you to work out
+  why the tool has them: console work with no API behind it — a nested ESXi with no network
+  yet, an appliance whose first boot asks for a password before ssh exists, a guest with no
+  VMware Tools — and the same twelve keystrokes across twenty machines. The help now says
+  that, with the commands to do it.
 
 - **A bare `zcli-vsphere` prints the help.** It launched the TUI, from when that was the
   only way in. `zcli-vsphere tui` opens it now, and a bare name typed by somebody meeting

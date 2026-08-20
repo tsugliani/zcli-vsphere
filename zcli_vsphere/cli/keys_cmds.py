@@ -147,8 +147,33 @@ def register(vm_app: typer.Typer, config_app: typer.Typer) -> None:
         out.print()
 
     # ── macros live in the encrypted config alongside environments ────────────
-    macro_app = typer.Typer(no_args_is_help=True)
-    config_app.add_typer(macro_app, name="macro", help="Saved key sequences.")
+    macro_app = typer.Typer(
+        no_args_is_help=True,
+        help="""Saved keystroke sequences, for the console work that has no API.
+
+        A macro is a named list of the items `vm keys` takes — literal text, `@tab`,
+        `@enter`, `@f2`, `@wait:2s` — kept in the encrypted config beside your
+        environments. It exists because some things can only be done at the console:
+
+        \b
+        · a nested ESXi host with no network yet — DCUI, F2, set the management IP
+        · an appliance whose first boot asks for a password before ssh exists
+        · a VM whose guest has no VMware Tools, where `vm shutdown` cannot reach it
+        · the same twelve keystrokes on twenty freshly deployed machines
+
+        Save it once, run it against as many VMs as you like:
+
+        \b
+        zcli-vsphere config macro add dcui-login "root" @tab "VMware1!" @enter \\
+            --description "log into the DCUI"
+        zcli-vsphere vm keys esx-nested-01 @f2 @wait:1s --macro dcui-login
+        zcli-vsphere vm screenshot esx-nested-01     # read the screen back
+
+        `vm keys` types through the VM's virtual keyboard, so it needs no guest agent, no
+        network and no credentials on the guest — and it is the one operation here with no
+        undo, which is why a macro is validated when you save it rather than at 3am.""",
+    )
+    config_app.add_typer(macro_app, name="macro")
 
     @macro_app.command("add")
     def macro_add(
@@ -156,9 +181,19 @@ def register(vm_app: typer.Typer, config_app: typer.Typer) -> None:
         name: str,
         items: list[str] = typer.Argument(None),
         script: Path = typer.Option(None, "--script"),
-        description: str = typer.Option("", "--description"),
+        description: str = typer.Option("", "--description",
+                                        help="What it is for, shown by `macro list`."),
     ) -> None:
-        """Save a key sequence under a name."""
+        """Save a key sequence under a name.
+
+        Items are the same ones `vm keys` takes, and are encoded — and therefore checked —
+        as they are saved: a macro that cannot be typed is refused here rather than
+        half-typed into a console later.
+
+        \b
+        zcli-vsphere config macro add dcui-login "root" @tab "VMware1!" @enter
+        zcli-vsphere config macro add first-boot --script boot.keys
+        """
         from . import state_of
 
         state = state_of(ctx)
@@ -182,7 +217,11 @@ def register(vm_app: typer.Typer, config_app: typer.Typer) -> None:
 
     @macro_app.command("list")
     def macro_list(ctx: typer.Context) -> None:
-        """List saved key sequences."""
+        """List saved key sequences, with what each one types.
+
+        `--json` carries the items themselves, so a runbook can check a macro is the one
+        it thinks it is before sending it to twenty machines.
+        """
         from . import state_of
 
         state = state_of(ctx)

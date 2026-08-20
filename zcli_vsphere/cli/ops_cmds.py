@@ -1016,8 +1016,13 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
     # `tail`, `journalctl`, `git log --reverse` and every other log this sits beside put
     # it. The reader still answers newest-first, and `-n 20` still means the twenty most
     # recent; what changes is which end of them you are left looking at.
+    # Which vCenter each line came from, when a run covers several. Only then: a column
+    # of the same name on every row of a single-environment listing is noise.
+    stamp = max((len(item.get("env") or "") for item in items), default=0)
     for item in reversed(items):
         line = Text("  ")
+        if stamp:
+            line.append(f"{item.get('env') or '':<{stamp + 2}}", style="accent")
         if kind == "task":
             ok = item["state"] == "success"
             line.append(theme.OK if ok else theme.FAIL if item["state"] == "error" else "·",
@@ -1050,8 +1055,14 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
             # the source address and the API it came in on, in that order. The page fixed
             # this a while ago; the command line kept the cut, so the two surfaces
             # disagreed about what an event says. One renderer now.
-            drawn = pageview.event_lines([item], out.width - 3)
+            drawn = pageview.event_lines([item], out.width - 3 - stamp)
             drawn.rstrip()
+            if stamp:
+                # The environment goes in front of the timestamp, as it does on a task
+                # row: the message already wraps under its own indent, so this only ever
+                # touches the first line of an event.
+                drawn = (Text(f"{item.get('env') or '':<{stamp + 1}}", style="accent")
+                         + drawn)
             # One more space than the renderer's own, so events line up with everything
             # else this command prints. And the Text itself rather than its plain form:
             # an error event is red, and that is the colour somebody is scanning for.

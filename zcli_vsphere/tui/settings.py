@@ -219,7 +219,10 @@ class ValueScreen(ModalScreen[object]):
         with Vertical(id="values", classes="pane-modal"):
             yield PaneBar(Text(f" {self.title_text}", style=f"bold {theme.INK}"),
                           classes="pane-title")
-            with Vertical(classes="pane-body"):
+            # `VerticalScroll`, as every other pane body is: a plain `Vertical` inside an
+            # auto-height modal collapsed to nothing, and the pane rendered as an empty
+            # frame over the page behind it.
+            with VerticalScroll(classes="pane-body"):
                 yield Static(id="values-list")
             yield PaneBar(pane_hints(("↑↓", "move"), ("enter", "choose"), ("esc", "close")),
                           classes="pane-hints")
@@ -266,18 +269,20 @@ class SettingsScreen(ModalScreen[None]):
         # Tab walks the sections, as it walks the views on the bar behind this pane. It
         # was the arrows, which cost this pane the one gesture a `‹ value ›` control asks
         # for — the row says which way it goes and the arrows did something else.
-        Binding("tab", "forward", "next section", show=False, priority=True),
-        Binding("shift+tab", "back", "previous section", show=False, priority=True),
+        Binding("tab", "next_section", "next section", show=False, priority=True),
+        Binding("shift+tab", "previous_section", "previous section", show=False, priority=True),
         # Aliases, costless, for a terminal that eats Tab.
-        Binding("greater_than_sign", "forward", "next section", show=False),
-        Binding("less_than_sign", "back", "previous section", show=False),
+        Binding("greater_than_sign", "next_section", "next section", show=False),
+        Binding("less_than_sign", "previous_section", "previous section", show=False),
         Binding("down,j", "next", "next", show=False),
         Binding("up,k", "prev", "previous", show=False),
         # The arrows adjust the value under the cursor: a control drawn as `‹ 200 ›` is
         # asking to be walked with the keys that point the same way. `priority` because a
         # scroll container binds them for its own scrolling.
-        Binding("right,l", "more", "increase", show=False, priority=True),
-        Binding("left,h", "less", "decrease", show=False, priority=True),
+        # No `h`/`l` aliases: `h` is ssh on a detail page, and a key cannot mean "open a
+        # shell on this host" in one pane and "make the number smaller" in another.
+        Binding("right", "more", "increase", show=False, priority=True),
+        Binding("left", "less", "decrease", show=False, priority=True),
         Binding("minus", "less", "decrease", show=False),
         Binding("plus,equals_sign", "more", "increase", show=False),
         # Enter acts on the selection, as it does everywhere else in this app: a list of
@@ -351,10 +356,10 @@ class SettingsScreen(ModalScreen[None]):
             line.append(" ")
         self.query_one("#settings-tabs", Static).update(line)
 
-    def action_forward(self) -> None:
+    def action_next_section(self) -> None:
         self._step_tab(1)
 
-    def action_back(self) -> None:
+    def action_previous_section(self) -> None:
         self._step_tab(-1)
 
     def _step_tab(self, by: int) -> None:

@@ -494,12 +494,27 @@ class Spinner(Static):
     }
     """
 
-    def __init__(self, text: str = "loading", **kw):
+    # 12 fps: the spinner has ten frames, so this shows every one without redrawing a pane
+    # sixty times a second for an animation nobody is studying.
+    RATE = 1 / 12
+
+    def __init__(self, text: str = "loading", *, spinning: bool = True, **kw):
         super().__init__(**kw)
         self._spinner = RichSpinner("dots", text=f" {text} …", style=theme.CYAN)
-        # 12 fps: the spinner has ten frames, so this shows every one without redrawing a
-        # pane sixty times a second for an animation nobody is studying.
-        self.auto_refresh = 1 / 12
+        # `None`, not `0`: Textual divides by the interval, and zero is a ZeroDivisionError
+        # from inside its own timer rather than a stopped one.
+        self.auto_refresh = self.RATE if spinning else None
+
+    def spin(self, on: bool) -> None:
+        """Start or stop the animation, and show or hide the widget with it.
+
+        A hidden spinner that keeps its timer is not free: the timer is work the app is
+        always doing, so the app is never idle — which in a test means `pilot.pause()`
+        waits for a quiet moment that will not come, and the whole suite hangs. Found
+        exactly that way.
+        """
+        self.display = on
+        self.auto_refresh = self.RATE if on else None
 
     def render(self):
         return self._spinner

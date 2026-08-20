@@ -163,7 +163,8 @@ def main_callback(
         None, "-e", "--env",
         help="Which registered vCenter to use. The list views also take a comma-separated "
              "set: -e cloud,timetest."),
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable output."),
+    as_json: bool = typer.Option(False, "--json", "-j",
+                                 help="Machine-readable output."),
     verbose: int = typer.Option(0, "-v", "--verbose", count=True, help="-v debug, -vv protocol."),
     quiet: bool = typer.Option(False, "-q", "--quiet", help="Errors only."),
     yes: bool = typer.Option(False, "-y", "--yes", help="Skip confirmations."),
@@ -291,7 +292,8 @@ app.command("events")(inv_cmds.events_cmd)
 # The twin, at the same level. `vm tasks` remains the per-group spelling and runs the
 # same code — what was inconsistent was having only one of the pair at the top.
 app.command("tasks")(inv_cmds.tasks_cmd)
-app.command("index")(inv_cmds.index_cmd)
+app.add_typer(inv_cmds.index_app, name="index",
+              help="The cross-environment search index.")
 lifecycle_cmds.register(app)
 doctor_cmds.register(app)
 app.command("tui")(tui_cmds.tui_cmd)
@@ -302,7 +304,7 @@ app.command("tui")(tui_cmds.tui_cmd)
 # a per-command flag on sync and deploy, and hoisting it would move it away from the
 # command that declares it.
 GLOBAL_FLAGS = {
-    "-e": True, "--env": True, "--json": False, "-v": False, "--verbose": False,
+    "-e": True, "--env": True, "--json": False, "-j": False, "-v": False, "--verbose": False,
     "-q": False, "--quiet": False, "-y": False, "--yes": False,
     "--non-interactive": False, "-l": False, "--long": False, "-i": False,
     "--moref": False, "--insecure": False, "--log-file": True, "--svg": True, "--html": True,

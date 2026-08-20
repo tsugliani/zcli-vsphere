@@ -237,6 +237,10 @@ class Alarm:
     # name a reader identifies it by; these are what vCenter identifies it by.
     alarm_ref: object = None
     entity_ref: object = None
+    # Which vCenter it came from, filled in only when a run covers several: a row that
+    # says `critical  Host memory usage  esxi11` is ambiguous the moment two environments
+    # are in the same listing, and both of them have an esxi11.
+    env: str = ""
 
 
 

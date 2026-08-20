@@ -1059,7 +1059,6 @@ def test_no_json_row_carries_a_drawing():
     the descriptors to keep it that way — a column added without one is caught here rather
     than in somebody's pipeline.
     """
-    from zcli_vsphere import theme
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.objects import TYPES
     from zcli_vsphere.render import json_row
@@ -1088,3 +1087,99 @@ def test_no_json_row_carries_a_drawing():
                         offenders.append(f"{tag}.{key} = {value!r} (a number as a string)")
 
     assert not offenders, "display values in --json:\n  " + "\n  ".join(sorted(offenders))
+
+
+def test_no_info_section_carries_a_drawing():
+    """The other half of the same report: `info --json` served the *printed* sections, so
+    a program reading `sections.utilisation.cpu` got `"█████░░░  18%  9.8 / 56 GHz"`.
+
+    Every type with sections now builds its payload from the sources the display rows come
+    from — the collected properties, the batched reads, the shared helpers — so bytes stay
+    bytes, a percentage is a number, an enum is vCenter's own value, and a list of things
+    is a list of objects rather than a column drawn with box characters.
+
+    Walks the fixture rather than a live vCenter, which is why the types it covers are the
+    ones the fixture has objects for.
+    """
+    from zcli_vsphere.cli.inv_cmds import SECTION_DATA
+    from zcli_vsphere.demo import DemoSession
+
+    session = DemoSession()
+    drawings = set("█░▁▂▃▄▅▆▇●○✓✗↑—│┤┬─╭╮╰╯▸")
+
+    def offences(where: str, value) -> list[str]:
+        if isinstance(value, dict):
+            return [problem for key, item in value.items()
+                    for problem in offences(f"{where}.{key}", item)]
+        if isinstance(value, list):
+            return [problem for index, item in enumerate(value)
+                    for problem in offences(f"{where}[{index}]", item)]
+        if isinstance(value, str):
+            if set(value) & drawings:
+                return [f"{where} = {value[:60]!r}"]
+            if value.isdigit():
+                return [f"{where} = {value!r} (a number as a string)"]
+        return []
+
+    found: list[str] = []
+    checked = 0
+    for tag, builder in SECTION_DATA.items():
+        for row in session.cached(tag)[:4]:
+            try:
+                data = builder(session, row)
+            except Exception as exc:  # noqa: BLE001 - a fixture gap is not a finding
+                found.append(f"{tag}: builder raised {exc!r}")
+                continue
+            checked += 1
+            found += offences(tag, data)
+
+    assert checked, "no type was actually checked"
+    assert not found, "display values in `info --json`:\n  " + "\n  ".join(sorted(found)[:20])
+
+
+def test_a_wide_terminal_does_not_truncate_a_listing():
+    """Reported: `Debian GNU/Linux 10…` on a 200-column terminal with half the row empty.
+
+    A column declares a width chosen for a narrow terminal and everything longer than it
+    was cut — on a *listing*, where the cut falls on exactly the values that tell one row
+    from another. A column that needs more than it declared now takes it out of whatever
+    the terminal has spare.
+
+    And the other direction, which the first version of this caused: a fitted column sized
+    to a 40-character VM name left `PWR` rendering as `● …` on a narrow terminal. The
+    elastic column gives the space back rather than every fixed column losing a cell.
+    """
+    from zcli_vsphere import render
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.objects import TYPES
+
+    session = DemoSession()
+    spec = TYPES["vm"]
+    rows = session.cached("vm")
+    guest = next(column for column in spec.columns if column.header == "GUEST")
+    longest = max(len(str(guest.get(row))) for row in rows)
+    assert longest > guest.width, "the fixture no longer has a guest name worth widening"
+
+    def widths(columns: int) -> dict:
+        render._console = None
+        import os
+
+        os.environ["COLUMNS"] = str(columns)
+        try:
+            render.console()
+            return render._text_widths(spec, rows, moref=False, tags=False, long=False,
+                                       envs=False)
+        finally:
+            os.environ.pop("COLUMNS", None)
+            render._console = None
+
+    wide = widths(200)
+    assert wide["GUEST"] >= longest, (
+        f"a 200-column terminal still cuts the guest name to {wide['GUEST']}")
+
+    narrow = widths(90)
+    assert narrow["GUEST"] <= wide["GUEST"], "a narrow terminal grew a column"
+    fitted = next(column for column in spec.columns if column.fit)
+    assert narrow[fitted.header] >= fitted.width, "the elastic column shrank past its floor"
+    total = sum(narrow.values()) + 2 * len(spec.columns)
+    assert total <= 90 + 4, f"the row is {total} cells on a 90-column terminal"

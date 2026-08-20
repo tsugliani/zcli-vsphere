@@ -228,7 +228,7 @@ SECTIONS: list[tuple] = [
              In Ctrl+K the same is available on demand with an <code>@</code> prefix,
              because that pane is about getting somewhere fast.""",
              [],
-             """<pre class="term">$ zcli-vsphere index --show
+             """<pre class="term">$ zcli-vsphere index list
   <span class="y">cloud</span>             27 objects   2h ago
   <span class="y">timetest</span>          22 objects   2h ago
   <span class="y">vcf910400</span>         33 objects   2h ago

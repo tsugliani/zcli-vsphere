@@ -1054,9 +1054,11 @@ class ConsoleScreen(ModalScreen[None]):
         Binding("ctrl+y", "copy_menu", "identifiers", show=False),
         Binding("o", "open_browser", "open", show=False),
         # `y` and `v` were on the footer and bound to nothing: two keys this pane
-        # advertised and did not have. They are the two links it exists to hand you, so
-        # they hand them over — `y` copies the web console URL, `v` opens the VMRC one.
-        Binding("y", "copy_web", "web url", show=False),
+        # advertised and did not have. They hand over the two links it exists for — but
+        # not on `y`, which is *yes* on every confirmation in this app and cannot also
+        # mean "copy a URL", and not on `w`, which opens the NIC pane from an actions
+        # list. `b` for the browser URL, `v` for VMRC.
+        Binding("b", "copy_web", "browser url", show=False),
         Binding("v", "open_vmrc", "vmrc url", show=False),
     ]
 
@@ -1076,7 +1078,7 @@ class ConsoleScreen(ModalScreen[None]):
             with VerticalScroll(id="console-body", classes="pane-body"):
                 yield Static(self._body())
             yield PaneBar(
-                pane_hints(("^Y", "copy…"), ("y", "web url"), ("v", "vmrc url"),
+                pane_hints(("^Y", "copy…"), ("b", "browser url"), ("v", "vmrc url"),
                            ("o", "open in browser"), ("esc", "close")),
                 id="console-hint", classes="pane-hints",
             )
@@ -1249,7 +1251,7 @@ class DetailScreen(DeployRunner, Screen):
                 # Sits under whatever was painted without a round trip, for as long as the
                 # rest is on the wire. Mounted here rather than created per build so the
                 # page never grows a second one.
-                spinner = Spinner(id="stillloading", classes="inline")
+                spinner = Spinner(id="stillloading", classes="inline", spinning=False)
                 spinner.display = False
                 yield spinner
             act = VerticalScroll(classes="pane", id="actionpane")
@@ -1411,7 +1413,7 @@ class DetailScreen(DeployRunner, Screen):
             # other pane shows while it waits. This was a grey sentence saying `reading the
             # rest from the vCenter…`, which is the one thing in the app that announced
             # waiting in prose instead.
-            self.query_one("#stillloading", Spinner).display = True
+            self.query_one("#stillloading", Spinner).spin(True)
         else:
             # Nothing to show yet — a type whose whole page needs the wire. The spinner is
             # still better than a blank pane.
@@ -1450,7 +1452,7 @@ class DetailScreen(DeployRunner, Screen):
         info = self.query_one("#info", Static)
         info.loading = False
         info.update(sections)
-        self.query_one("#stillloading", Spinner).display = False
+        self.query_one("#stillloading", Spinner).spin(False)
 
     def _alarm_block(self):
         """Triggered alarms on this object, worst first."""

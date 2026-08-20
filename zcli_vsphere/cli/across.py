@@ -44,7 +44,12 @@ def across(state, names: list[str], gather):
             continue
         for row in rows:
             # Under a name that no column can collide with, the same way tags travel.
-            row["_env"] = name
+            # Rows are usually dicts; a command fanning out records — alarms — carries the
+            # same fact in a field, and stamping it here keeps one place doing it.
+            if isinstance(row, dict):
+                row["_env"] = name
+            else:
+                row.env = name
         collected += rows
         total += seen
 

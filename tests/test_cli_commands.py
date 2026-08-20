@@ -498,7 +498,7 @@ def test_the_cli_and_the_tui_emit_the_same_json_for_the_same_object(monkeypatch)
 # ── several environments at once ─────────────────────────────────────────────
 
 
-def _multi(monkeypatch, argv, *, envs, rows_by_env, broken=()):
+def _multi(monkeypatch, argv, *, envs, rows_by_env, broken=(), templates=None):
     """Run a listing against several stub environments.
 
     Each name gets its own session and its own rows, because the whole point of the
@@ -517,6 +517,8 @@ def _multi(monkeypatch, argv, *, envs, rows_by_env, broken=()):
         environments={name: config.Environment(name=name, host=f"{name}.invalid",
                                                user="u", password="p", insecure=True)
                       for name in envs},
+        # The catalog is local, so a command that lists it needs one to list.
+        templates=templates or {},
     ))
 
     sessions = {name: N(env=N(name=name, host=f"{name}.invalid"),
@@ -1501,7 +1503,9 @@ def test_info_json_carries_the_sections(monkeypatch):
                  rows=[row])
     payload = json.loads(out.output)
     assert payload["sections"]["state"]["connection"] == "connected"
-    assert payload["sections"]["state"]["maintenance"] == "no"
+    # A boolean, not the word: `--json` carries values now, and "maintenance: no" was one
+    # of the strings that made a program parse English.
+    assert payload["sections"]["state"]["in_maintenance"] is False
     # Identity is still there: a section filter narrows the sections, not the object.
     assert payload["moref"] == "host-1" and payload["name"] == "esxi01"
     assert "hardware" not in payload["sections"]
@@ -1903,11 +1907,16 @@ def test_every_reading_command_answers_for_every_environment_named():
     # list this used to keep meant a new command was covered only if somebody remembered
     # to add it — the failure mode `updates` shipped with.
     from tests.commands import leaf_commands, takes_all_envs
-    from zcli_vsphere import inventory, lifecycle
+    from zcli_vsphere import inventory, lifecycle, metrics
 
     multi = sorted(tuple(path) for path, command in leaf_commands()
                    if takes_all_envs(command))
     assert len(multi) >= 10, f"only {len(multi)} commands offer --all-envs: {multi}"
+
+    # `template list` is the exception, and says so: the catalog is *local*, so its rows
+    # are templates rather than objects from a vCenter. What `--all-envs` adds there is a
+    # synced column per environment, which is checked by its own test.
+    local = {("template", "list")}
 
     for path in multi:
         monkeypatch = pytest.MonkeyPatch()
@@ -1918,6 +1927,63 @@ def test_every_reading_command_answers_for_every_environment_named():
                 inventory, "search",
                 lambda session, pattern, tags=None, _row=row: {
                     "vm": [{**_row, "path": f"/{session.env.name}/vm/thing"}]})
+            # `events` and `tasks` read history collectors rather than rows, so they need
+            # their own stand-ins — one item per environment, named after it, for the same
+            # reason the rows are: an answer that is the same everywhere proves nothing.
+            from datetime import UTC, datetime
+
+            from zcli_vsphere import ops as ops_module
+
+            _when = datetime(2026, 8, 20, 9, 0, tzinfo=UTC)
+            # Bound as defaults: these are defined inside the loop over commands, and a
+            # closure over the loop's variables would use whatever the last pass left.
+            monkeypatch.setattr(
+                ops_module, "recent_events",
+                lambda session, entity, limit, _t=_when: [
+                    {"time": _t, "user": "root", "type": "UserLogin",
+                     "message": f"in {session.env.name}"}])
+            monkeypatch.setattr(
+                ops_module, "recent_tasks",
+                lambda session, entity, limit, _t=_when: [
+                    {"name": "powerOn", "target": f"in-{session.env.name}",
+                     "state": "success", "user": "root", "queued": None,
+                     "start": _t, "end": _t, "error": None}])
+            # `alarm list` scans the estate rather than reading rows, so it needs its own
+            # stand-in — one alarm per environment, named after it, for the same reason
+            # the rows are: an answer that is the same everywhere proves nothing.
+            # `tag list` talks to the REST endpoint rather than the SOAP session, which
+            # the stub environment does not have either.
+            from zcli_vsphere import rest
+
+            class _Tag:
+                def __init__(self, env):
+                    self.id = f"tag-{env}"
+                    self.name = f"tag-in-{env}"
+                    self.label = self.name
+                    self.category_id = f"cat-{env}"
+                    self.category_name = f"category-{env}"
+                    self.description = ""
+
+            class _Tags:
+                def __init__(self, env):
+                    self.env = env
+
+                def tags(self, *_a, **_kw):
+                    return {f"tag-{self.env}": _Tag(self.env)}
+
+                def categories(self, *_a, **_kw):
+                    return {}
+
+                def attached_map(self, *_a, **_kw):
+                    return {}
+
+            monkeypatch.setattr(rest, "client_for",
+                                lambda session: _Tags(session.env.name))
+            monkeypatch.setattr(
+                metrics, "all_alarms",
+                lambda session: [metrics.Alarm(
+                    name=f"alarm in {session.env.name}", severity="warning",
+                    entity="thing", entity_type="VirtualMachine", key="1.1")])
             # `updates` reads the release feeds rather than the inventory: without these
             # it prints "no release data cached" and this proves nothing.
             # A real `Feed`, not a stand-in with three attributes on it: `load` is cached
@@ -1944,9 +2010,14 @@ def test_every_reading_command_answers_for_every_environment_named():
                 # Matching the *name* anywhere on the line would pass on `a.invalid`,
                 # which is the vCenter's hostname and not an answer to "which of these
                 # four am I looking at".
-                labelled = {line.strip().split()[0] for line in result.output.splitlines()
-                            if line.strip()}
+                labelled = {token for line in result.output.splitlines() if line.strip()
+                            # `index refresh` answers with one line *per environment*
+                            # rather than rows of objects, so the name sits behind the
+                            # tick that says whether that one worked.
+                            for token in line.strip().split()[:2]}
                 for env in ("a", "b"):
+                    if tuple(path) in local:
+                        continue
                     assert env in labelled, (
                         f"`{' '.join(argv)}` has no row labelled {env}:\n{result.output}")
         finally:
@@ -2901,3 +2972,193 @@ def test_a_bare_invocation_prints_the_help(monkeypatch):
     assert not launched, "a bare invocation still opened the TUI"
     for word in ("Usage:", "tui", "vm", "host"):
         assert word in result.output, f"the help does not mention {word!r}"
+
+
+def test_the_listings_that_span_environments_actually_do(monkeypatch):
+    """Three reported one after another: `alarm list --all-envs` answered about the default
+    vCenter, `tag list --all-envs` said "no tags on this vCenter", and `template list
+    --all-envs` printed one `ON <env>` column.
+
+    All three accepted the flag and ignored it, which is the failure that looks like an
+    answer. Tags are per-vCenter and alarms belong to one, so both list each environment's
+    own with the environment named; the template catalog is local, so what `--all-envs`
+    changes there is how many columns say whether it is synced.
+    """
+    from zcli_vsphere import config, metrics
+
+    config.save(config.Config(
+        default_env="one",
+        environments={name: config.Environment(name=name, host=f"{name}.invalid",
+                                               user="u", password="p", insecure=True)
+                      for name in ("one", "two")},
+        templates={"zbox": config.Template(name="zbox", url="https://x/zbox.ova")},
+    ))
+
+    asked: list[str] = []
+
+    def alarms_for(session):
+        asked.append(session.env.name)
+        return [metrics.Alarm(name=f"alarm on {session.env.name}", severity="warning",
+                              entity="host-1", entity_type="HostSystem", key="1.1")]
+
+    monkeypatch.setattr(metrics, "all_alarms", alarms_for)
+
+    result = _multi(monkeypatch, ["alarm", "list", "--all-envs"], envs=["one", "two"],
+                    rows_by_env={"one": [], "two": []})
+    assert result.exit_code == 0, result.output
+    assert asked == ["one", "two"], asked
+    assert "alarm on one" in result.output and "alarm on two" in result.output
+
+    asked.clear()
+    _multi(monkeypatch, ["-e", "two, one", "alarm", "list"], envs=["one", "two"],
+           rows_by_env={"one": [], "two": []})
+    assert asked == ["two", "one"], asked
+
+    # And the machine form carries which vCenter each came from, which is the only thing
+    # telling two identically named objects apart.
+    asked.clear()
+    result = _multi(monkeypatch, ["--json", "alarm", "list", "--all-envs"],
+                    envs=["one", "two"], rows_by_env={"one": [], "two": []})
+    import json as _json
+
+    payload = _json.loads(result.output[result.output.index("["):])
+    assert {item["env"] for item in payload} == {"one", "two"}, payload
+
+    # Tags are per-vCenter, so each environment lists its own, named.
+    from zcli_vsphere import rest
+
+    class _Tag:
+        def __init__(self, env):
+            self.id = f"tag-{env}"
+            self.name = f"tag-in-{env}"
+            self.label = self.name
+            self.category_id = f"cat-{env}"
+            self.category_name = f"category-{env}"
+            self.description = ""
+
+    class _Tags:
+        def __init__(self, env):
+            self.env = env
+
+        def tags(self, *_a, **_kw):
+            return {f"tag-{self.env}": _Tag(self.env)}
+
+        def categories(self, *_a, **_kw):
+            return {}
+
+        def attached_map(self, *_a, **_kw):
+            return {}
+
+    monkeypatch.setattr(rest, "client_for", lambda session: _Tags(session.env.name))
+    result = _multi(monkeypatch, ["tag", "list", "--all-envs"], envs=["one", "two"],
+                    rows_by_env={"one": [], "two": []})
+    assert "tag-in-one" in result.output and "tag-in-two" in result.output, result.output
+    assert "2 environments" in result.output
+
+    # And the catalog, which is local: one row per template, one synced column per
+    # environment — the answer to "where is this thing" that the flag was ignored for.
+    # Synced to `one` and not to `two`, which is the difference the columns exist to show.
+    result = _multi(monkeypatch, ["template", "list", "--all-envs"], envs=["one", "two"],
+                    rows_by_env={"one": [{"name": "zbox", "moref": "vm-9", "tag": "tpl",
+                                          "path": "/dc/vm/zbox"}],
+                                 "two": []},
+                    templates={"zbox": config.Template(name="zbox",
+                                                       url="https://x/zbox.ova")})
+    header = next(line for line in result.output.splitlines() if "NAME" in line)
+    assert "one" in header and "two" in header, header
+    row = next(line for line in result.output.splitlines() if line.strip().startswith("zbox"))
+    assert row.count("synced") == 1, f"synced everywhere or nowhere: {row}"
+
+
+def test_the_index_says_what_it_holds_and_can_do_every_environment(monkeypatch):
+    """Asked for: a listing of what each index holds and how old it is, one command to
+    refresh them all, and — while indexing — an explanation of what is going in.
+
+    `index --show` was a flag on a command whose real job was writing, and it answered
+    `27 objects`, which says nothing about whether the datastores made it. A type the
+    account cannot see is skipped by the builder rather than failing, so the breakdown by
+    type is also how you find that out.
+    """
+    from zcli_vsphere import config
+    from zcli_vsphere import index as index_mod
+
+    config.save(config.Config(
+        default_env="one",
+        environments={name: config.Environment(name=name, host=f"{name}.invalid",
+                                               user="u", password="p", insecure=True)
+                      for name in ("one", "two")},
+    ))
+
+    rows = [{"tag": "vm", "name": "a"}, {"tag": "vm", "name": "b"},
+            {"tag": "h", "name": "esxi11"}, {"tag": "dvs", "name": "sw"}]
+    monkeypatch.setattr(index_mod, "build", lambda session: rows)
+
+    written: list[str] = []
+
+    def refresh(session, name):
+        written.append(name)
+        return index_mod.save(name, rows)
+
+    monkeypatch.setattr(index_mod, "refresh", refresh)
+
+    result = _multi(monkeypatch, ["index", "refresh", "--all-envs"], envs=["one", "two"],
+                    rows_by_env={"one": [], "two": []})
+    assert result.exit_code == 0, result.output
+    assert written == ["one", "two"], written
+    # What went in, by type, in the descriptors' own plurals — never "distributed switchs".
+    assert "2 virtual machines" in result.output, result.output
+    assert "1 host" in result.output and "1 distributed switch" in result.output
+
+    listed, _ = run(monkeypatch, ["index", "list"])
+    assert listed.exit_code == 0, listed.output
+    assert "one" in listed.output and "4 objects" in listed.output
+
+    machine, _ = run(monkeypatch, ["--json", "index", "list"])
+    import json as _json
+
+    payload = _json.loads(machine.output[machine.output.index("["):])
+    entry = next(item for item in payload if item["env"] == "one")
+    assert entry["objects"] == 4 and entry["by_type"]["vm"] == 2, entry
+
+
+def test_events_and_tasks_answer_for_every_environment_named(monkeypatch):
+    """The last two commands that refused `-e "cloud, timetest"` outright and ignored
+    `--all-envs` — on the pair whose whole subject is *what has been happening*, which is
+    the question you ask about an estate rather than about one vCenter.
+
+    A named object is resolved per environment, and one that does not have it is skipped
+    rather than ending the run: the same VM name exists in four labs and does not have to.
+    """
+    from datetime import UTC, datetime
+
+    from zcli_vsphere import ops
+
+    def events_for(session, entity, limit):
+        when = datetime(2026, 8, 20, 9, 0, tzinfo=UTC)
+        return [{"time": when, "user": "root", "type": "UserLogin",
+                 "message": f"something happened in {session.env.name}"}]
+
+    def tasks_for(session, entity, limit):
+        when = datetime(2026, 8, 20, 9, 0, tzinfo=UTC)
+        return [{"name": "powerOn", "target": "thing", "state": "success", "user": "root",
+                 "queued": None, "start": when, "end": when, "error": None,
+                 "_where": session.env.name}]
+
+    monkeypatch.setattr(ops, "recent_events", events_for)
+    monkeypatch.setattr(ops, "recent_tasks", tasks_for)
+
+    for argv in (["events", "--all-envs"], ["-e", "a, b", "events"],
+                 ["tasks", "--all-envs"], ["-e", "a, b", "tasks"]):
+        result = _multi(monkeypatch, argv, envs=["a", "b"],
+                        rows_by_env={"a": [], "b": []})
+        assert result.exit_code == 0, (argv, result.output)
+        # Every row says which vCenter it is about, in a column of its own.
+        first = {line.strip().split()[0] for line in result.output.splitlines()
+                 if line.strip()}
+        assert {"a", "b"} <= first, (argv, result.output)
+
+    # And one environment still behaves exactly as it did: no column, no warning.
+    result = _multi(monkeypatch, ["-e", "a", "events"], envs=["a", "b"],
+                    rows_by_env={"a": [], "b": []})
+    assert "something happened in a" in result.output
+    assert not any(line.strip().startswith("a ") for line in result.output.splitlines())

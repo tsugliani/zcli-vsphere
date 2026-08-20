@@ -244,8 +244,73 @@ def _env_width(rows: list[dict]) -> int:
     return max([len(r.get("_env", "")) for r in rows] + [len("ENV")])
 
 
+def _text_widths(spec: ObjectType, rows: list[dict], *, moref: bool, tags: bool,
+                 long: bool, envs: bool) -> dict[str, int]:
+    """How wide each text column should actually be, given the terminal there is.
+
+    Reported: `Debian GNU/Linux 10…` on a 200-column terminal with half the row empty.
+    A column declares a width chosen for a narrow terminal, and everything longer than it
+    was cut — the one thing a *listing* must not do, because the cut falls on exactly the
+    values that distinguish one row from another.
+
+    So a column that needs more than it declared is given what it needs, out of whatever
+    the terminal has spare, longest deficit first. Nothing shrinks below its declared
+    width, the bars take what is left afterwards, and on a narrow terminal this changes
+    nothing at all.
+    """
+    from . import objects
+
+    widths = {
+        column.header: (objects.column_width(column, rows) if column.fit else column.width)
+        for column in spec.columns if not column.grow
+    }
+    if not rows:
+        return widths
+
+    needed: dict[str, int] = {}
+    for column in spec.columns:
+        if column.grow:
+            continue
+        longest = max((len(str(column.get(row))) for row in rows), default=0)
+        if longest > widths[column.header]:
+            needed[column.header] = longest
+
+    columns = len(spec.columns) + bool(moref) + bool(tags) + bool(long) + bool(envs)
+    reserved = ((14 if moref else 0) + (RESERVE_TAGS if tags else 0)
+                + (RESERVE_PATH if long else 0) + (_env_width(rows) if envs else 0))
+    # What a bar column needs at its narrowest, so widening the text never squeezes one
+    # out of existence.
+    floors = sum(theme.BAR_MIN + objects.USAGE_SUFFIX for c in spec.columns if c.grow)
+    spare = (console().width - sum(widths.values()) - reserved - floors - 2 * columns)
+
+    if spare > 0:
+        for header, want in sorted(needed.items(), key=lambda pair: -pair[1]):
+            if spare <= 0:
+                break
+            give = min(want - widths[header], spare)
+            widths[header] += give
+            spare -= give
+        return widths
+
+    # Over budget, which a fitted column can cause on its own: a 40-character VM name
+    # sized to itself leaves `PWR` rendering as `● …`. The elastic column gives the space
+    # back — down to its declared width and no further — rather than every fixed column
+    # around it losing a cell each.
+    elastic = sorted((c for c in spec.columns if c.fit and not c.grow),
+                     key=lambda c: -widths[c.header])
+    for column in elastic:
+        if spare >= 0:
+            break
+        take = min(widths[column.header] - column.width, -spare)
+        if take <= 0:
+            continue
+        widths[column.header] -= take
+        spare += take
+    return widths
+
+
 def _size_bars(spec: ObjectType, rows: list[dict], *, moref: bool, tags: bool,
-               long: bool, envs: bool = False) -> int:
+               long: bool, envs: bool = False, widths: dict[str, int] | None = None) -> int:
     """Give the bar columns whatever the fixed columns leave over.
 
     The TUI can ask Textual how wide a widget came out; a Rich table has no layout to
@@ -260,8 +325,10 @@ def _size_bars(spec: ObjectType, rows: list[dict], *, moref: bool, tags: bool,
 
     columns = len(spec.columns) + bool(moref) + bool(tags) + bool(long) + bool(envs)
     # A fitted column renders as wide as its longest name, not as wide as it declares, so
-    # measuring it here is what stops a long name from stealing cells from the bar.
-    fixed = sum(objects.column_width(c, rows) if c.fit else c.width
+    # measuring it here is what stops a long name from stealing cells from the bar — and
+    # `widths` carries the same for a column that was widened to stop it truncating.
+    fixed = sum((widths or {}).get(c.header,
+                                   objects.column_width(c, rows) if c.fit else c.width)
                 for c in spec.columns if not c.grow)
     reserved = ((14 if moref else 0) + (RESERVE_TAGS if tags else 0)
                 + (RESERVE_PATH if long else 0) + (_env_width(rows) if envs else 0))
@@ -276,7 +343,9 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
     """A list view for one object type."""
     from . import objects
 
-    bar = _size_bars(spec, rows, moref=moref, tags=tags, long=long, envs=envs)
+    widths = _text_widths(spec, rows, moref=moref, tags=tags, long=long, envs=envs)
+    bar = _size_bars(spec, rows, moref=moref, tags=tags, long=long, envs=envs,
+                     widths=widths)
     grid = Table(
         box=None,
         show_edge=False,
@@ -295,8 +364,8 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
     for column in spec.columns:
         grid.add_column(
             column.header,
-            width=(bar + objects.USAGE_SUFFIX if column.grow else
-                   objects.column_width(column, rows) if column.fit else column.width),
+            width=(bar + objects.USAGE_SUFFIX if column.grow
+                   else widths[column.header]),
             justify="right" if column.align == "right" else "left",
             no_wrap=True,
         )

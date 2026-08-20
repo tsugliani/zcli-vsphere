@@ -11,75 +11,110 @@ from .. import inventory, render, rest, theme
 from ..errors import UsageError
 
 
+def tags_sorted(found: dict) -> list:
+    """Tags in the order the table draws them: by category, then by name."""
+    return sorted(found.values(), key=lambda tag: (tag.category_name, tag.name))
+
+
 def register(app: typer.Typer, vm_app: typer.Typer) -> None:
     tag_app = typer.Typer(no_args_is_help=True)
     app.add_typer(tag_app, name="tag", help="vSphere tags (via the REST API).")
 
     @tag_app.command("list")
-    def tag_list(ctx: typer.Context) -> None:
-        """Categories, their tags, and how many objects carry each."""
+    def tag_list(
+        ctx: typer.Context,
+        everywhere: bool = typer.Option(False, "--all-envs",
+                                        help="Every registered environment. Accepted "
+                                             "before the command too."),
+    ) -> None:
+        """Categories, their tags, and how many objects carry each.
+
+        Tags are per-vCenter — a category defined on one is not the same object as one
+        with the same name on another — so `--all-envs` and `-e "a, b"` list each
+        environment's own, with the environment named. They used to be accepted and
+        ignored, which showed the default vCenter's tags under a flag asking for four.
+        """
         from . import state_of
+        from .across import across, report_unreachable
 
         state = state_of(ctx)
-        client = rest.client_for(state.session())
-        tags = client.tags()
-        categories = client.categories()
+        names = state.env_names(everywhere)
+        several = len(names) > 1
 
-        counts: dict[str, int] = {}
-        for ids in client.attached_map([]).values():
-            for tag_id in ids:
-                counts[tag_id] = counts.get(tag_id, 0) + 1
+        def gather(session):
+            client = rest.client_for(session)
+            found = client.tags()
+            categories = client.categories()
+            counts: dict[str, int] = {}
+            for ids in client.attached_map([]).values():
+                for tag_id in ids:
+                    counts[tag_id] = counts.get(tag_id, 0) + 1
+            rows = [
+                {
+                    "category": tag.category_name,
+                    "name": tag.name,
+                    "label": tag.label,
+                    "id": tag.id,
+                    "cardinality": (categories[tag.category_id].cardinality.lower()
+                                    if tag.category_id in categories else None),
+                    "objects": counts.get(tag.id, 0),
+                    "description": tag.description,
+                    "_category_id": tag.category_id,
+                }
+                for tag in tags_sorted(found)
+            ]
+            return rows, len(rows)
+
+        rows, _total, unreachable = across(state, names, gather)
+        report_unreachable(unreachable)
 
         if state.as_json:
-            render.print_json(
-                [
-                    {
-                        "category": t.category_name,
-                        "name": t.name,
-                        "label": t.label,
-                        "id": t.id,
-                        "cardinality": t.cardinality,
-                        "objects": counts.get(t.id, 0),
-                        "description": t.description,
-                    }
-                    for t in tags.values()
-                ]
-            )
+            render.print_json([{key: value for key, value in row.items()
+                                if not key.startswith("_")} | (
+                                    {"env": row["_env"]} if "_env" in row else {})
+                               for row in rows])
             return
 
         out = render.console()
         out.print()
-        if not tags:
-            out.print(Padding(Text("no tags on this vCenter", style="muted"), (0, 0, 1, 2)))
+        if not rows:
+            where = "these vCenters" if several else "this vCenter"
+            out.print(Padding(Text(f"no tags on {where}", style="muted"), (0, 0, 1, 2)))
             return
 
         grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 1),
                      header_style="table.header")
+        if several:
+            grid.add_column("ENV", width=11)
         grid.add_column("CATEGORY", width=16)
         grid.add_column("CARDINALITY", width=12)
         grid.add_column("TAG", width=20)
         grid.add_column("OBJECTS", width=8, justify="right")
         grid.add_column("DESCRIPTION", width=30)
 
-        seen: set[str] = set()
-        for tag in sorted(tags.values(), key=lambda t: (t.category_name, t.name)):
-            first = tag.category_id not in seen
-            seen.add(tag.category_id)
-            grid.add_row(
-                Text(tag.category_name if first else "", style="info"),
-                (categories[tag.category_id].cardinality.lower()
-                 if first and tag.category_id in categories else ""),
-                Text(tag.name, style="ink"),
-                str(counts.get(tag.id, 0)),
-                Text(tag.description[:29], style="muted"),
-            )
+        seen: set[tuple[str, str]] = set()
+        for row in rows:
+            where = row.get("_env", "")
+            key = (where, row["_category_id"])
+            first = key not in seen
+            seen.add(key)
+            cells = [
+                Text(row["category"] if first else "", style="info"),
+                (row["cardinality"] or "") if first else "",
+                Text(row["name"], style="ink"),
+                str(row["objects"]),
+                Text((row["description"] or "")[:29], style="muted"),
+            ]
+            if several:
+                cells.insert(0, Text(where, style="accent"))
+            grid.add_row(*cells)
         out.print(Padding(grid, (0, 0, 0, 2)))
-        out.print(
-            Padding(
-                Text(f"{len(categories)} categories · {len(tags)} tags", style="muted"),
-                (1, 0, 1, 2),
-            )
-        )
+        categories_seen = len({(row.get("_env", ""), row["_category_id"]) for row in rows})
+        summary = (f"{categories_seen} categor{'y' if categories_seen == 1 else 'ies'} · "
+                   f"{len(rows)} tag{'' if len(rows) == 1 else 's'}")
+        if several:
+            summary += f" · {len(names)} environments: {', '.join(names)}"
+        out.print(Padding(Text(summary, style="muted"), (1, 0, 1, 2)))
 
     @tag_app.command("vms")
     def tag_vms(ctx: typer.Context, label: str) -> None:

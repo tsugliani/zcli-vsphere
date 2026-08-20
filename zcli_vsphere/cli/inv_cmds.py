@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import typer
 from rich.padding import Padding
 from rich.table import Table
@@ -235,7 +237,7 @@ def vm_info(
         payload["uuid"] = row.get("config.uuid")
         payload["instanceUuid"] = row.get("config.instanceUuid")
         payload["annotation"] = row.get("config.annotation")
-        payload["sections"] = _sections_json(blocks)
+        payload["sections"] = _sections_payload(session, row, blocks)
         render.print_json(payload)
         return
 
@@ -523,9 +525,467 @@ def _ds_data(session, row: dict) -> dict:
     return out
 
 
+def _vm_data(session, row: dict) -> dict:
+    """A VM's sections, in values.
+
+    Every figure here is read from the same place the printed row reads it — the collected
+    properties, `metrics.vm_metrics`, `storage.vm_storage`, `ops.nics` — so the two forms
+    cannot disagree about a number. What they no longer share is the *formatting*: bytes
+    stay bytes, a percentage is a number, and a bar is a thing a terminal draws rather than
+    a thing an API returns.
+    """
+    from .. import metrics, ops, pageview
+    from .. import storage as storage_info
+
+    vm = row.get("obj")
+    host = row.get("runtime.host")
+    memory_mb = row.get("config.hardware.memoryMB") or 0
+    out: dict = {
+        "identity": {
+            "guest_os": row.get("config.guestFullName"),
+            "hostname": row.get("guest.hostName"),
+            "ip": row.get("guest.ipAddress"),
+            "firmware": row.get("config.firmware"),
+            "hardware_version": row.get("config.version"),
+            "power": row.get("runtime.powerState"),
+            "annotation": row.get("config.annotation") or None,
+            "template": bool(row.get("config.template")),
+        },
+        "placement": {
+            "host": session.path(host._moId).rsplit("/", 1)[-1] if host else None,
+            "host_moref": getattr(host, "_moId", None),
+            "folder": row.get("path", "").rsplit("/", 1)[0] or None,
+        },
+        "resources": {
+            "cpu": {
+                "vcpu": row.get("config.hardware.numCPU"),
+                "cores_per_socket": row.get("config.hardware.numCoresPerSocket"),
+                "usage_mhz": row.get("summary.quickStats.overallCpuUsage"),
+                "hot_add": bool(row.get("config.cpuHotAddEnabled")),
+            },
+            "memory": {
+                "configured_mb": memory_mb or None,
+                "active_mb": row.get("summary.quickStats.guestMemoryUsage"),
+                "hot_add": bool(row.get("config.memoryHotAddEnabled")),
+            },
+        },
+        "vmware-tools": {
+            # vCenter's own enum values, not the words the page decodes them into: a
+            # script testing for `guestToolsNeedUpgrade` should not have to match on the
+            # English for it.
+            "status": row.get("guest.toolsRunningStatus"),
+            "version": row.get("guest.toolsVersion"),
+            "version_status": row.get("guest.toolsVersionStatus2"),
+            "family": getattr(getattr(vm, "guest", None), "guestFamily", None),
+            "guest_operations": row.get("guest.toolsRunningStatus") == "guestToolsRunning",
+            # `(address, where)` from the shared reader, split into the two things it is:
+            # `10.0.0.4/24` on `VM Network`, rather than one string with spaces in it.
+            "addresses": [
+                {"address": address, "on": where or None}
+                for address, where in pageview.guest_addresses(
+                    getattr(vm, "guest", None))
+            ],
+        },
+    }
+
+    if row.get("runtime.powerState") == "poweredOn" and vm is not None:
+        try:
+            live = metrics.vm_metrics(session, vm)
+        except Exception:  # noqa: BLE001 - counters never break a payload
+            live = None
+        if live is not None:
+            out["utilisation"] = {
+                "cpu": {"percent": round(live.cpu_pct, 1), "mhz": live.cpu_mhz,
+                        "max_mhz": live.cpu_max_mhz},
+                "memory": {
+                    "active_mb": live.active_mb, "consumed_mb": live.consumed_mb,
+                    "total_mb": live.total_mb,
+                    "active_percent": round(live.active_pct, 1),
+                    "consumed_percent": round(live.consumed_pct, 1),
+                },
+            }
+
+    if vm is not None:
+        try:
+            cards = list(ops.nics(vm))
+        except Exception:  # noqa: BLE001
+            cards = []
+        out["network"] = [
+            {
+                "label": ops.nic_label(device),
+                "network": ops.network_name(session, device),
+                "backing": ops.backing_kind(device),
+                "mac": device.macAddress,
+                "connected": bool(device.connectable and device.connectable.connected),
+            }
+            for device in cards
+        ]
+
+        try:
+            info = storage_info.vm_storage(session, vm)
+        except Exception:  # noqa: BLE001
+            info = None
+        if info is not None:
+            out["storage"] = {
+                "configured_bytes": info.configured,
+                "committed_bytes": info.committed,
+                "uncommitted_bytes": info.uncommitted,
+                "disk_bytes": info.disk_bytes,
+                "swap_bytes": info.swap_bytes,
+                "snapshot_bytes": info.snapshot_bytes,
+                "other_bytes": info.other_bytes,
+                "measured": info.layout_read,
+                "policy": ({"name": info.policy.name, "rules": dict(info.policy.rules)}
+                           if info.policy else None),
+            }
+            out["guest-filesystems"] = [
+                {"mount": mount.path, "capacity_bytes": mount.capacity,
+                 "free_bytes": mount.free, "used_bytes": mount.used,
+                 "used_percent": round(mount.used / mount.capacity * 100, 1)
+                 if mount.capacity else None}
+                for mount in info.mounts
+            ]
+
+        try:
+            properties = ops.vapp_properties(vm)
+        except Exception:  # noqa: BLE001
+            properties = []
+        if properties:
+            out["ovf-properties"] = {
+                key: ("(withheld)" if "password" in key.lower() else value)
+                for key, value, _label in properties
+            }
+
+    return out
+
+def _host_data(session, row: dict) -> dict:
+    """A host's sections, in values.
+
+    The nine sections a host page draws are already built from records — `hostinfo.gather`
+    returns switches, NICs, VMkernel ports, adapters and devices as objects, and the
+    printed rows are those objects laid out in columns. So this returns the objects, and
+    the topology stops being a drawing of boxes and lines: a switch has uplinks and
+    portgroups, and whoever reads it can put them wherever they like.
+    """
+    from .. import hostinfo
+
+    out: dict = {
+        "state": {
+            "connection": row.get("runtime.connectionState"),
+            "in_maintenance": bool(row.get("runtime.inMaintenanceMode")),
+            "power": row.get("runtime.powerState"),
+            "version": row.get("config.product.version"),
+            # vCenter reports a build as a string; it is a number and every comparison
+            # anybody makes with it is numeric.
+            "build": int(row["config.product.build"])
+            if str(row.get("config.product.build", "")).isdigit() else None,
+        },
+        "hardware": {
+            "vendor": row.get("summary.hardware.vendor"),
+            "model": row.get("summary.hardware.model"),
+            "cpu_model": row.get("summary.hardware.cpuModel"),
+            "cpu_packages": row.get("summary.hardware.numCpuPkgs"),
+            "cpu_cores": row.get("summary.hardware.numCpuCores"),
+            "cpu_mhz": row.get("summary.hardware.cpuMhz"),
+            "memory_bytes": row.get("summary.hardware.memorySize"),
+        },
+        "load": {
+            "vms": len(row.get("vm") or []),
+            "datastores": len(row.get("datastore") or []),
+            "networks": len(row.get("network") or []),
+            "cpu_usage_mhz": row.get("summary.quickStats.overallCpuUsage"),
+            "memory_usage_mb": row.get("summary.quickStats.overallMemoryUsage"),
+        },
+    }
+    try:
+        plan = hostinfo.evacuation(session, row)
+    except Exception:  # noqa: BLE001 - a section that cannot be read is absent
+        plan = None
+    if plan is not None:
+        out["evacuation"] = {
+            "vms_running": plan.running,
+            "vms_off": plan.stopped,
+            "memory_needed_mb": plan.memory_needed,
+            "memory_free_mb": plan.memory_free,
+            "peer_hosts": plan.peers,
+            "fits": plan.fits,
+            "blocked": [{"vm": name, "reason": why} for name, why in plan.blocked],
+        }
+
+    obj = row.get("obj")
+    if obj is None:
+        return out
+    try:
+        detail = hostinfo.gather(session, obj)
+    except Exception:  # noqa: BLE001
+        return out
+
+    out["network-topology"] = [
+        {
+            "switch": switch.name,
+            "kind": switch.kind,
+            "mtu": switch.mtu,
+            "uplinks": [{"device": nic.device, "speed_mb": nic.speed_mb}
+                        for nic in switch.uplinks],
+            "portgroups": [{"name": pg.name, "vlan": pg.vlan, "kind": pg.kind}
+                           for pg in switch.portgroups],
+        }
+        for switch in detail.switches
+    ]
+    out["physical-nics"] = [
+        {
+            "device": nic.device, "mac": nic.mac, "speed_mb": nic.speed_mb,
+            "driver": nic.driver, "driver_version": nic.driver_version or None,
+            "firmware": nic.firmware or None, "uplink_for": nic.uplink_for or None,
+        }
+        for nic in detail.pnics
+    ]
+    out["vmkernel-ports"] = [
+        {
+            "device": vmk.device, "address": vmk.address, "prefix": vmk.prefix,
+            "mac": vmk.mac, "mtu": vmk.mtu, "dhcp": vmk.dhcp,
+            "portgroup": vmk.portgroup or None, "switch": vmk.switch or None,
+            "services": list(vmk.services),
+        }
+        for vmk in detail.vmknics
+    ]
+    out["storage-adapters"] = [
+        {
+            "device": hba.device, "driver": hba.driver, "protocol": hba.protocol or None,
+            "model": hba.model, "status": hba.status, "devices": hba.devices,
+        }
+        for hba in detail.hbas
+    ]
+    out["storage-devices"] = [
+        {
+            "id": lun.name, "display": lun.display, "capacity_gb": round(lun.gb, 1),
+            "ssd": lun.ssd, "local": lun.local, "vendor": lun.vendor or None,
+            "model": lun.model or None, "adapter": lun.adapter or None,
+            "firmware": lun.firmware or None, "partitions": lun.partitions,
+            "claimed_by": list(lun.tags),
+        }
+        for lun in detail.luns
+    ]
+    return out
+
+def _summary_of(row: dict, attr: str):
+    """One field off an already-fetched `summary` object, or `None`."""
+    return getattr(row.get("summary"), attr, None)
+
+
+def _cluster_data(session, row: dict) -> dict:
+    """A cluster's sections, in values."""
+    from .. import metrics, pageview
+
+    obj = row.get("obj")
+    config = getattr(obj, "configurationEx", None) if obj is not None else None
+    drs = getattr(config, "drsConfig", None)
+    das = getattr(config, "dasConfig", None)
+    defaults = getattr(das, "defaultVmSettings", None) if das is not None else None
+
+    out: dict = {
+        # Off the `summary` object rather than by dotted path: `currentEVCModeKey` is
+        # rejected as a property path on 8.0.3, so the whole summary is collected and read
+        # locally — which the printed section did not do, and is why `capacity` showed a
+        # cluster with no hosts and no CPU.
+        "capacity": {
+            "hosts": _summary_of(row, "numHosts"),
+            "hosts_effective": _summary_of(row, "numEffectiveHosts"),
+            "cpu_mhz": _summary_of(row, "totalCpu"),
+            "memory_bytes": _summary_of(row, "totalMemory"),
+        },
+        "services": {
+            "drs_enabled": bool(row.get("configuration.drsConfig.enabled")),
+            "drs_automation": row.get("configuration.drsConfig.defaultVmBehavior"),
+            "ha_enabled": bool(row.get("configuration.dasConfig.enabled")),
+            "evc_mode": _summary_of(row, "currentEVCModeKey"),
+        },
+    }
+
+    if drs is not None:
+        out["drs"] = {
+            "enabled": bool(drs.enabled),
+            "automation": str(drs.defaultVmBehavior or "") or None,
+            "migration_threshold": drs.vmotionRate,
+            "vm_overrides": len(getattr(config, "drsVmConfig", None) or []),
+            "rules": len(getattr(config, "rule", None) or []),
+            "predictive": bool(getattr(drs, "enableVmBehaviorOverrides", False)),
+        }
+    if das is not None:
+        out["high-availability"] = {
+            "enabled": bool(das.enabled),
+            "host_monitoring": str(das.hostMonitoring or "") or None,
+            "vm_monitoring": str(das.vmMonitoring or "") or None,
+            "admission_control": bool(das.admissionControlEnabled),
+            "isolation_response": (str(defaults.isolationResponse or "") or None
+                                   if defaults is not None else None),
+            "restart_priority": (str(defaults.restartPriority or "") or None
+                                 if defaults is not None else None),
+            "heartbeat_datastores": str(
+                getattr(das, "hBDatastoreCandidatePolicy", "") or "") or None,
+        }
+
+    try:
+        live = metrics.cluster_metrics(session, row) if obj is not None else None
+    except Exception:  # noqa: BLE001 - counters never break a payload
+        live = None
+    if live is not None:
+        out["utilisation"] = {
+            "cpu": {"percent": round(live.cpu_pct, 1),
+                    "used_mhz": round(live.used_cpu_mhz),
+                    "total_mhz": round(live.total_cpu_mhz)},
+            "memory": {"consumed_gb": round(live.consumed_mem_gb, 1),
+                       "active_gb": round(live.active_mem_gb, 1),
+                       "total_gb": round(live.total_mem_gb, 1),
+                       "consumed_percent": round(live.consumed_pct, 1),
+                       "active_percent": round(live.active_pct, 1)},
+            "network_kbps": round(live.net_kbps, 1),
+        }
+
+    hosts = pageview.cluster_hosts(session, row)
+    out["per-host"] = [
+        {
+            "name": host.get("name"),
+            "moref": host.get("moref"),
+            "cpu_usage_mhz": host.get("summary.quickStats.overallCpuUsage"),
+            "cpu_capacity_mhz": (host.get("summary.hardware.cpuMhz") or 0)
+            * (host.get("summary.hardware.numCpuCores") or 0) or None,
+            "memory_usage_mb": host.get("summary.quickStats.overallMemoryUsage"),
+            "memory_bytes": host.get("summary.hardware.memorySize"),
+        }
+        for host in hosts
+    ]
+    vms, hidden = pageview.cluster_vms(session, row)
+    out["virtual-machines"] = _vm_list_data(vms)
+    if hidden:
+        out["virtual-machines-hidden"] = hidden
+    return out
+
+
+def _net_data(session, row: dict) -> dict:
+    """A network's sections, in values."""
+    from .. import pageview
+
+    return {
+        "network": {
+            "kind": row.get("_kind") or row.get("tag"),
+            # A number where it is one, the trunk range where it is not, `null` for no
+            # tagging at all — which is what vSphere's zero means. Same rule as the list.
+            "vlan": objects.pg_vlan_raw(row),
+            "switch": row.get("_switch"),
+            "ports": int(row["_ports"]) if str(row.get("_ports", "")).isdigit() else None,
+        },
+        "attached": {
+            "vms": len(row.get("vm") or []),
+            "hosts": len(row.get("host") or []),
+        },
+        "virtual-machines": _vm_list_data(pageview.attached_vms(session, row)),
+    }
+
+
+def _allocation_data(allocation) -> dict:
+    """A CPU or memory allocation, as the four numbers vSphere holds."""
+    if allocation is None:
+        return {}
+    shares = getattr(allocation, "shares", None)
+    limit = getattr(allocation, "limit", None)
+    return {
+        "reservation": getattr(allocation, "reservation", None),
+        "expandable": bool(getattr(allocation, "expandableReservation", False)),
+        # `null`, not `-1` and not the word: unlimited is the absence of a limit.
+        "limit": None if limit is None or limit < 0 else limit,
+        "shares": ({"level": str(getattr(shares, "level", "") or ""),
+                    "shares": getattr(shares, "shares", None)} if shares is not None
+                   else None),
+    }
+
+
+def _pool_data(session, row: dict) -> dict:
+    """A resource pool's sections, in values. Units are vSphere's: MHz and MB."""
+    from .. import pageview
+
+    quick = row.get("summary.quickStats")
+    # Reserved and unreserved live on `runtime.cpu` / `runtime.memory`, not on quickStats —
+    # the same two objects the printed block reads. In vSphere's own units: MHz for CPU,
+    # bytes for the memory runtime, MB for the quickStats beside it.
+    cpu_runtime = row.get("runtime.cpu")
+    mem_runtime = row.get("runtime.memory")
+    out: dict = {
+        "cpu": {
+            **_allocation_data(row.get("config.cpuAllocation")),
+            "usage_mhz": getattr(quick, "overallCpuUsage", None),
+            "demand_mhz": getattr(quick, "overallCpuDemand", None),
+            "reserved_mhz": getattr(cpu_runtime, "reservationUsed", None),
+            "unreserved_mhz": getattr(cpu_runtime, "unreservedForVm", None),
+            "max_usage_mhz": getattr(cpu_runtime, "maxUsage", None),
+        },
+        "memory": {
+            **_allocation_data(row.get("config.memoryAllocation")),
+            "configured_mb": row.get("summary.configuredMemoryMB"),
+            "guest_usage_mb": getattr(quick, "guestMemoryUsage", None),
+            "host_usage_mb": getattr(quick, "hostMemoryUsage", None),
+            "reserved_bytes": getattr(mem_runtime, "reservationUsed", None),
+            "unreserved_bytes": getattr(mem_runtime, "unreservedForVm", None),
+            "max_usage_bytes": getattr(mem_runtime, "maxUsage", None),
+            "ballooned_mb": getattr(quick, "balloonedMemory", None),
+            "swapped_mb": getattr(quick, "swappedMemory", None),
+        },
+        "pools-and-vapps": [
+            {"name": child.get("name"), "tag": child.get("tag"),
+             "moref": child.get("moref"), "path": child.get("path")}
+            for tag in ("rp", "va")
+            for child in pageview.children_of(session, row, tag)
+        ],
+        "virtual-machines": _vm_list_data(pageview.attached_vms(session, row)),
+    }
+    return out
+
+
+def _vapp_data(session, row: dict) -> dict:
+    """A vApp's sections, in values — including the start order, which is a list."""
+    from .. import pageview
+
+    obj = row.get("obj")
+    config = getattr(obj, "vAppConfig", None) if obj is not None else None
+    entities = list(getattr(config, "entityConfig", None) or [])
+    by_moref = {vm.get("moref"): vm for vm in pageview.attached_vms(session, row)}
+
+    order = []
+    for entity in sorted(entities, key=lambda e: (e.startOrder or 0)):
+        moref = getattr(entity.key, "_moId", None)
+        vm = by_moref.get(moref, {})
+        order.append({
+            "order": entity.startOrder,
+            "vm": vm.get("name"),
+            "moref": moref,
+            "start_action": entity.startAction,
+            "stop_action": entity.stopAction,
+            "start_delay": entity.startDelay,
+            "stop_delay": entity.stopDelay,
+        })
+
+    return {
+        "state": {"power": row.get("_state") or row.get("summary.vAppState")},
+        "virtual-machines": _vm_list_data(list(by_moref.values())),
+        "start-order": order,
+        "properties": [
+            {"key": prop.id, "value": prop.value, "label": prop.label,
+             "description": prop.description}
+            for prop in (getattr(config, "property", None) or [])
+        ],
+    }
+
 # Types whose `--json` sections are built from values. The rest still come from the
 # printed rows, which is what this is replacing, one type at a time.
-SECTION_DATA = {"ds": _ds_data}
+SECTION_DATA = {
+    "ds": _ds_data,
+    "vm": _vm_data,
+    "h": _host_data,
+    "cl": _cluster_data,
+    "pg": _net_data,
+    "rp": _pool_data,
+    "va": _vapp_data,
+}
 
 
 def _sections_payload(session, row: dict, blocks) -> dict:
@@ -1738,10 +2198,30 @@ def _vm_mount_rows(session, row) -> list:
 # ── alarms ───────────────────────────────────────────────────────────────────
 
 
-def _alarms(state, pattern: str = "") -> list:
-    from .. import metrics
+def _alarms(state, pattern: str = "", *, everywhere: bool = False) -> list:
+    """Triggered alarms, across every environment the run covers.
 
-    alarms = metrics.all_alarms(state.session())
+    `--all-envs` and `-e "a, b"` mean here what they mean on the listings. They meant
+    nothing: this asked `state.session()` for one vCenter and the flag went to the floor,
+    so `alarm list --all-envs` answered about whichever vCenter was the default — the one
+    place where "which of my vCenters is unhappy" is the whole question.
+    """
+    from .. import metrics
+    from .across import across, report_unreachable
+
+    names = state.env_names(everywhere)
+
+    def gather(session):
+        # `all_alarms` scans the estate, so a vCenter that answers its login and nothing
+        # else lands here rather than in `across`'s connection handling.
+        found = list(metrics.all_alarms(session))
+        if names and len(names) > 1:
+            for alarm in found:
+                alarm.env = session.env.name
+        return found, len(found)
+
+    alarms, _total, unreachable = across(state, names, gather)
+    report_unreachable(unreachable)
     if not pattern:
         return alarms
     needle = pattern.lower()
@@ -1756,27 +2236,35 @@ def alarm_list(
     pattern: str = typer.Argument("", help="Filter by alarm name, object or key."),
     acknowledged: bool = typer.Option(True, "--acknowledged/--unacknowledged",
                                       help="Include alarms somebody has already accepted."),
+    everywhere: bool = typer.Option(False, "--all-envs",
+                                    help="Every registered environment. Accepted before "
+                                         "the command too."),
 ) -> None:
-    """Every triggered alarm on this vCenter, worst first."""
+    """Every triggered alarm, worst first — on this vCenter or on every one."""
     from . import state_of
 
     state = state_of(ctx)
-    alarms = [a for a in _alarms(state, pattern) if acknowledged or not a.acknowledged]
+    alarms = [a for a in _alarms(state, pattern, everywhere=everywhere)
+              if acknowledged or not a.acknowledged]
 
     if state.as_json:
         render.print_json([
             {"key": a.key, "name": a.name, "severity": a.severity, "object": a.entity,
              "type": a.entity_type, "acknowledged": a.acknowledged,
              "acknowledged_by": a.acknowledged_by,
-             "time": a.time.isoformat() if a.time else None}
+             "time": a.time.isoformat() if a.time else None,
+             **({"env": a.env} if getattr(a, "env", "") else {})}
             for a in alarms
         ])
         return
 
     out = render.console()
     out.print()
+    width = max((len(getattr(a, "env", "") or "") for a in alarms), default=0)
     for alarm in alarms:
         line = Text("  ")
+        if width:
+            line.append(f"{getattr(alarm, 'env', '') or '':<{width + 2}}", style="accent")
         line.append(f"{alarm.severity:<9}",
                     style={"critical": "crit", "warning": "warn"}.get(alarm.severity, "muted"))
         line.append(f"{alarm.name[:38]:<40}", style="muted" if alarm.acknowledged else "ink")
@@ -1868,11 +2356,60 @@ def alarm_clear(
             "metric alarms are not touched: vCenter re-evaluates those itself")
 
 
+def _activity(state, reader, limit: int, ref: str, type_: str, everywhere: bool, kind: str):
+    """`events` and `tasks`, across whichever environments the run covers.
+
+    Both refused `-e "cloud, timetest"` outright and ignored `--all-envs`, which on the two
+    commands whose whole subject is *what has been happening* is the wrong half of the
+    estate to answer about. One environment behaves exactly as before, including its
+    exceptions; several is a warning per vCenter that will not answer and an `env` on every
+    row, because "who powered that off" is a question about a named vCenter.
+
+    A named object is resolved per environment: the same VM name exists in four labs, and
+    an object one of them does not have is skipped rather than ending the run.
+    """
+    from .across import across, report_unreachable
+
+    names = state.env_names(everywhere)
+    several = len(names) > 1
+
+    def gather(session):
+        entity = None
+        if ref:
+            try:
+                entity = inventory.resolve_one(session, ref, type_)["obj"]
+            except Exception:  # noqa: BLE001 - not here is not an error across four
+                if several:
+                    return [], 0
+                raise
+        found = reader(session, entity, limit)
+        if several:
+            for item in found:
+                item["env"] = session.env.name
+        return found, len(found)
+
+    rows, _total, unreachable = across(state, names, gather)
+    report_unreachable(unreachable)
+    # Newest first across the set, then the printer turns it round: a merged answer sorted
+    # per environment would interleave two histories in blocks rather than in order.
+    rows.sort(key=lambda item: (item.get("time") or item.get("start")
+                                or item.get("queued") or _EPOCH_TEXT), reverse=True)
+    return rows[:limit] if several else rows
+
+
+# The floor for sorting a merged history: an item with no timestamp goes last rather than
+# raising when it meets one that has a date.
+_EPOCH_TEXT = datetime(1970, 1, 1, tzinfo=UTC)
+
+
 def events_cmd(
     ctx: typer.Context,
     ref: str = typer.Argument(None, help="Any object: VM, host, cluster, datastore…"),
     type_: str = typer.Option(None, "--type", help="Restrict the lookup to one type tag."),
     limit: int = typer.Option(20, "-n", "--limit"),
+    everywhere: bool = typer.Option(False, "--all-envs",
+                                    help="Every registered environment. Accepted before "
+                                         "the command too."),
 ) -> None:
     """What vCenter has recorded lately, for one object or the whole environment.
 
@@ -1885,11 +2422,8 @@ def events_cmd(
     from .ops_cmds import _print_activity
 
     state = state_of(ctx)
-    session = state.session()
-    entity = None
-    if ref:
-        entity = inventory.resolve_one(session, ref, type_)["obj"]
-    _print_activity(state, ops.recent_events(session, entity, limit), kind="event")
+    _print_activity(state, _activity(state, ops.recent_events, limit, ref, type_,
+                                     everywhere, "event"), kind="event")
 
 
 def tasks_cmd(
@@ -1897,6 +2431,9 @@ def tasks_cmd(
     ref: str = typer.Argument(None, help="Any object: VM, host, cluster, datastore…"),
     type_: str = typer.Option(None, "--type", help="Restrict the lookup to one type tag."),
     limit: int = typer.Option(20, "-n", "--limit"),
+    everywhere: bool = typer.Option(False, "--all-envs",
+                                    help="Every registered environment. Accepted before "
+                                         "the command too."),
 ) -> None:
     """What vCenter has been doing lately, for one object or the whole environment.
 
@@ -1910,11 +2447,8 @@ def tasks_cmd(
     from .ops_cmds import _print_activity
 
     state = state_of(ctx)
-    session = state.session()
-    entity = None
-    if ref:
-        entity = inventory.resolve_one(session, ref, type_)["obj"]
-    _print_activity(state, ops.recent_tasks(session, entity, limit), kind="task")
+    _print_activity(state, _activity(state, ops.recent_tasks, limit, ref, type_,
+                                     everywhere, "task"), kind="task")
 
 
 def _ssh_cmd(tag: str):
@@ -1989,45 +2523,165 @@ def _find_elsewhere(state, pattern: str, type_: str | None) -> None:
         out.print(Padding(Text("nothing elsewhere", style="muted"), (1, 0, 0, 2)))
 
 
-def index_cmd(
-    ctx: typer.Context,
-    show: bool = typer.Option(False, "--show", help="List every index and its age."),
-) -> None:
-    """Write this environment's search index, so other environments can find its objects.
+def _index_counts(rows: list[dict]) -> list[tuple[str, int]]:
+    """How many of each type an index holds, biggest first.
 
-    One inventory read, stored beside the config: names, paths, morefs and the addresses a
-    search matches on. No credentials, nothing you cannot already see on screen.
+    Asked for: "explain what we are indexing while doing it". `27 objects` says nothing
+    about whether the datastores made it in — and a type this account cannot see is
+    skipped silently by the builder, so the breakdown is also how you find out.
     """
+    counts: dict[str, int] = {}
+    for row in rows:
+        tag = row.get("tag") or "?"
+        counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+
+
+def _index_breakdown(rows: list[dict]) -> Text:
+    """`14 virtual machines · 4 hosts · 3 datastores`, in the descriptors' own words.
+
+    The plural comes from the type rather than from an `s`: "distributed switchs" is what
+    the other way gives you.
+    """
+    out = Text()
+    for index, (tag, count) in enumerate(_index_counts(rows)):
+        spec = TYPES.get(tag)
+        label = ((spec.label if count == 1 else spec.plural).lower() if spec else tag)
+        out.append("" if not index else " · ", style=theme.MUTED)
+        out.append(f"{count} {label}", style=theme.MUTED)
+    return out
+
+
+def _index_summary(name: str, rows: list[dict], indent: str = "  ") -> Text:
+    """`cloud    27 objects` — the breakdown goes on its own line, below."""
+    line = Text(indent)
+    line.append(f"{name:<14}", style="ink")
+    line.append(f"{len(rows):>6} objects", style="muted")
+    return line
+
+
+index_app = typer.Typer(no_args_is_help=True)
+
+
+@index_app.command("list")
+def index_list(ctx: typer.Context) -> None:
+    """What each environment's index holds, and how old it is."""
     from .. import index as index_mod
     from ..config import load as load_config
     from . import state_of
 
     state = state_of(ctx)
     out = render.console()
+    entries = {name: index_mod.load(name) for name in load_config().environments}
 
-    if show:
-        out.print()
-        for name in load_config().environments:
-            entry = index_mod.load(name)
+    if state.as_json:
+        render.print_json([
+            {
+                "env": name,
+                "objects": len(entry.rows) if entry.written else 0,
+                "written": entry.written or None,
+                "age_seconds": round(entry.age) if entry.written else None,
+                "indexed": bool(entry.written),
+                "by_type": dict(_index_counts(entry.rows)) if entry.written else {},
+            }
+            for name, entry in entries.items()
+        ])
+        return
+
+    out.print()
+    for name, entry in entries.items():
+        if not entry.written:
             line = Text("  ")
             line.append(f"{name:<14}", style="ink")
-            if entry.written:
-                line.append(f"{len(entry.rows):>6} objects   ", style="muted")
-                line.append(entry.age_text(), style="muted")
-            else:
-                line.append("never indexed", style="warn")
+            line.append("never indexed", style="warn")
+            line.append("   zcli-vsphere index refresh", style="muted")
             out.print(line)
-        out.print()
+            continue
+        line = _index_summary(name, entry.rows)
+        line.append(f"   {entry.age_text()}", style="muted")
+        out.print(line)
+        # Underneath rather than beside: eleven types on one row is a line that wraps on
+        # any terminal, and what it says is a detail of the number above it.
+        out.print(Padding(_index_breakdown(entry.rows), (0, 0, 0, 18)))
+    # Against the operator's own staleness setting — the one F10 explains — rather than a
+    # number chosen here, so "stale" means the same thing in both surfaces.
+    from .. import config as config_mod
+
+    ttl = config_mod.settings().index_ttl_minutes * 60
+    stale = sum(1 for entry in entries.values() if entry.written and not entry.fresh(ttl))
+    note = f"{len(entries)} environment{'' if len(entries) == 1 else 's'}"
+    if stale:
+        note += f" · {stale} stale — zcli-vsphere index refresh --all-envs"
+    out.print(Padding(Text(note, style="muted"), (1, 0, 1, 2)))
+
+
+@index_app.command("refresh")
+def index_refresh(
+    ctx: typer.Context,
+    everywhere: bool = typer.Option(False, "--all-envs",
+                                    help="Index every registered environment in one run. "
+                                         "Accepted before the command too."),
+) -> None:
+    """Write the search index for this environment, or for every one.
+
+    One inventory read per vCenter, stored beside the config: names, paths, morefs and the
+    addresses a search matches on — no credentials, nothing you cannot already see on
+    screen. It is what `Ctrl+K` searches for the vCenters you are *not* connected to, and
+    what `find --all-envs` falls back to when one will not answer.
+
+    Says what went in, by type: `27 objects · 14 virtual machines · 4 hosts …`. A type the
+    account cannot see is skipped rather than failing, so the breakdown is also the check.
+    """
+    from .. import index as index_mod
+    from . import state_of
+
+    state = state_of(ctx)
+    out = render.console()
+    names = state.env_names(everywhere)
+
+    written = []
+    failed = []
+    for name in names or [None]:
+        try:
+            session = state.session(name) if name else state.session()
+            entry = index_mod.refresh(session, session.env.name)
+        except Exception as exc:  # noqa: BLE001 - one vCenter must not end the run
+            from ..errors import ZcliError
+
+            failed.append((name, exc.message if isinstance(exc, ZcliError) else str(exc)))
+            continue
+        written.append((session.env.name, entry))
+
+    if state.as_json:
+        render.print_json({
+            "indexed": [
+                {"env": name, "objects": len(entry.rows),
+                 "by_type": dict(_index_counts(entry.rows))}
+                for name, entry in written
+            ],
+            "failed": [{"env": name, "error": why} for name, why in failed],
+        })
+        if failed:
+            raise typer.Exit(3)
         return
 
-    session = state.session()
-    entry = index_mod.refresh(session, session.env.name)
-    if state.as_json:
-        render.print_json({"env": session.env.name, "objects": len(entry.rows)})
-        return
     out.print()
-    out.print(Padding(Text(f"{theme.OK} indexed {len(entry.rows)} objects in "
-                           f"{session.env.name}", style="ok"), (0, 0, 1, 2)))
+    for name, entry in written:
+        line = Text("  ")
+        line.append(f"{theme.OK} ", style="ok")
+        line.append_text(_index_summary(name, entry.rows, indent=""))
+        out.print(line)
+        out.print(Padding(_index_breakdown(entry.rows), (0, 0, 0, 18)))
+    for name, why in failed:
+        line = Text("  ")
+        line.append(f"{theme.FAIL} ", style="crit")
+        line.append(f"{name:<14}", style="ink")
+        line.append(why, style="crit")
+        out.print(line)
+    out.print(Padding(Text(f"{len(written)} of {len(written) + len(failed)} indexed",
+                           style="muted"), (1, 0, 1, 2)))
+    if failed:
+        raise typer.Exit(3)
 
 
 def inspect_cmd(

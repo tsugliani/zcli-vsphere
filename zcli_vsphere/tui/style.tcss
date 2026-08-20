@@ -464,6 +464,17 @@ ConsoleScreen {
     background: #171C24 75%;
 }
 
+/* The value list Enter opens on a setting. Alignment is what makes a modal a modal here:
+   without it the pane has nowhere to sit and renders as nothing over the page behind. */
+ValueScreen {
+    align: center middle;
+    background: #171C24 75%;
+}
+
+#values {
+    width: 56;
+}
+
 /* Width only. The border, the background, the title bar and the footer all come from
    `.pane-modal` now — this pane used to declare its own copy of every one of them. */
 #console {

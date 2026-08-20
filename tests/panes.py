@@ -79,6 +79,7 @@ FACTORIES = {
     "search.OptionPicker": None,
     "search.OptionsScreen": lambda app: _options(app),
     "settings.SettingsScreen": lambda app: _settings(app),
+    "settings.ValueScreen": lambda app: _values(app),
     "templates.PropertyForm": None,
     "templates.TemplateForm": lambda app: _template_form(app),
     "vmotion.VMotionScreen": lambda app: _vmotion(app),
@@ -225,6 +226,14 @@ def _settings(app):
     from zcli_vsphere.tui.settings import SettingsScreen
 
     return SettingsScreen()
+
+
+def _values(app):
+    """The value list Enter opens on a setting: the four page sizes worth having."""
+    from zcli_vsphere.tui.settings import ValueScreen
+
+    return ValueScreen("Events pane: how many to read at a time",
+                       [100, 200, 500, 1000], 200)
 
 
 def _template_form(app):

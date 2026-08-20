@@ -2948,7 +2948,10 @@ def test_no_widget_may_shadow_a_textual_dom_attribute():
     # takes them, and its reactives exist to be assigned.
     allowed = {"name", "id", "classes", "title", "sub_title", "loading", "disabled",
                "tooltip", "expand", "shrink", "markup", "can_focus", "border_title",
-               "border_subtitle", "auto_refresh", "styles"}
+               "border_subtitle", "auto_refresh", "styles",
+               # `display` is a reactive like `loading` beside it: assigning it is how a
+               # widget is shown and hidden, which the inline spinner does.
+               "display"}
     reserved = (reserved_on(Screen) | reserved_on(Widget)) - allowed
 
     # Every module in the package, walked rather than listed. The hand-written list is
@@ -3708,7 +3711,27 @@ def test_no_key_means_two_different_things():
         "actions": "actions", "operations": "actions",
         "copy_menu": "identifiers", "identifiers": "identifiers",
         "run": "open", "yes": "open", "submit": "open", "pick": "open",
+        # Tab walks to the next section wherever a pane has sections: the view bar behind
+        # the settings pane and the tabs inside it are the same gesture, which is why Tab
+        # was asked for there.
+        "next_view": "next_section", "previous_view": "previous_section",
+        # Enter acts on the selection: it opens an object in a list and opens the list of
+        # values for a setting.
+        "choose": "open",
+        # The console pane's links: `w` copies one and `ctrl+y` opens the copy menu,
+        # which is the same idea — put this somewhere I can paste it.
+        "copy_web": "identifiers",
     }
+
+    # Two keys that genuinely differ by pane, each because the pane has no other reading
+    # for them. Named here rather than left to drift:
+    #
+    # * `left` / `right` adjust the value under the cursor in the settings pane. Everywhere
+    #   else `left` is back — but a control drawn `‹ 200 ›` is asking for the arrows, and
+    #   the pane has Tab for its sections and `esc` for leaving.
+    # * `v` opens the events pane from a detail page and the VMRC link from the console
+    #   pane, which has no events and says `vmrc url` on its own footer.
+    EXCEPTIONS = {("left", "settings"), ("right", "settings"), ("v", "detail")}
 
     meanings = collections.defaultdict(set)
     for module in (app_module, deploy, detail, envs, help_module, panes, services,
@@ -3721,8 +3744,11 @@ def test_no_key_means_two_different_things():
             # framework's business, not ours.
             if not obj.__module__.startswith("zcli_vsphere"):
                 continue
+            where = obj.__module__.rsplit(".", 1)[-1]
             for binding in obj.__dict__.get("BINDINGS", []):
                 for key in str(binding.key).split(","):
+                    if (key.strip(), where) in EXCEPTIONS:
+                        continue
                     action = binding.action.split("(")[0].replace("app.", "")
                     meanings[key.strip()].add(SAME.get(action, action))
 
@@ -4930,7 +4956,7 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
 
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
-    from zcli_vsphere.tui.settings import OPTIONS, SettingsScreen, tab_of
+    from zcli_vsphere.tui.settings import OPTIONS, SettingsScreen, tab_of, tabs
 
     async def check():
         app = ZcliApp(DemoSession())
@@ -4961,9 +4987,15 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
             # now, so the walk is to the tab first and then down within it — the same two
             # moves an operator makes.
             wanted = next(o for o in OPTIONS if o.member == "cl")
-            while app.screen.tab != tab_of(wanted):
-                await pilot.press("right")
+            # Bounded, and with the key that walks sections: `right` adjusts the value
+            # under the cursor now, so a `while` on the tab name spun forever — the whole
+            # suite hung rather than one test failing, which is the worse of the two.
+            for _ in range(len(tabs()) + 1):
+                if app.screen.tab == tab_of(wanted):
+                    break
+                await pilot.press("tab")
                 await pilot.pause()
+            assert app.screen.tab == tab_of(wanted), "Tab does not reach the section"
             target = app.screen._options().index(wanted)
             for _ in range(target):
                 await pilot.press("down")
@@ -4972,8 +5004,10 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
                 await pilot.pause()
             live = closed_clusters()
 
-            # Enter applies and closes, as it does in every other form here.
-            await pilot.press("enter")
+            # `esc` closes. Enter used to, which was a second name for the same thing:
+            # everything in this pane is saved the moment it changes, so there was never
+            # anything to submit — and Enter is now what opens a value list.
+            await pilot.press("escape")
             for _ in range(6):
                 await pilot.pause()
             # What the assertion means, rather than a stack depth that also counts
@@ -4985,7 +5019,7 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
     assert before == 0, "clusters start open by default"
     assert live > 0, "the view behind the pane did not follow the setting"
     assert after > 0, "closing the pane lost the change"
-    assert not still_open, "enter must apply and close, as it does in every other form"
+    assert not still_open, "escape must close the pane"
 
 
 def test_every_view_can_reapply_its_settings():
@@ -6076,7 +6110,7 @@ def test_the_settings_pane_has_a_tab_per_section():
     from zcli_vsphere.tui.settings import SettingsScreen
 
     walkers = {b.key: b for b in SettingsScreen.BINDINGS
-               if b.action in ("forward", "back")}
+               if b.action in ("next_section", "previous_section")}
     assert "tab" in walkers and "shift+tab" in walkers, walkers
     assert walkers["tab"].priority, "the body will eat it"
     assert not any(key.startswith(("left", "right")) for key in walkers), \
@@ -8532,7 +8566,11 @@ def test_the_page_size_is_a_setting():
     entry = next((o for o in OPTIONS if o.attr == "event_page"), None)
     assert entry is not None, "the page size is not in the settings pane"
     assert entry.lo == EVENT_PAGE_MIN, "the pane offers a page smaller than the floor"
-    assert "[v]" in entry.label, "the setting does not say which pane it governs"
+    # It used to say `[v]` — the key that opens the events pane from a *detail page*,
+    # which does nothing in the settings pane, so it read as a broken shortcut rather than
+    # as one belonging elsewhere. The label names the pane instead.
+    assert "Events pane" in entry.label, "the setting does not say which pane it governs"
+    assert "[v]" not in entry.label, "the dead key hint is back"
 
     # Reported: forty is too small to be a choice. A config written before the floor
     # existed still says 40, and honouring it would leave the people who never touched
@@ -9074,9 +9112,12 @@ def test_the_settings_pane_says_what_the_index_is_and_drops_a_key_that_does_noth
 def test_the_console_pane_has_the_two_keys_it_advertises():
     """Reported: `y` and `v` do nothing.
 
+    `v` still is `v`; the copy is on `b`, because `y` is *yes* on every confirmation here
+    and `w` opens the NIC pane from an actions list — one key, one meaning.
+
     They were on the footer and bound to nothing — the pane advertised two keys it did not
     have, which is worse than not offering them. They are the two links it exists to hand
-    over: `y` copies the web console URL, `v` gives `vmrc://` to the desktop, which is a
+    over: `b` copies the web console URL, `v` gives `vmrc://` to the desktop, which is a
     scheme the operating system routes to the VMware Remote Console app.
 
     Over ssh there is nothing local to route it to, so both fall back to the clipboard —
@@ -9127,8 +9168,9 @@ def test_the_console_pane_has_the_two_keys_it_advertises():
 
     patch = MonkeyPatch()
     try:
-        # `y` copies, ssh or not: it is the key whose whole job is the clipboard.
-        copied, _handed = asyncio.run(press("y", over_ssh=False, monkeypatch=patch))
+        # `w` copies, ssh or not: it is the key whose whole job is the clipboard. Not
+        # `y` — that is *yes* on every confirmation in this app.
+        copied, _handed = asyncio.run(press("b", over_ssh=False, monkeypatch=patch))
         assert copied == [urls["html5"]], copied
 
         # `v` hands the vmrc scheme to the platform opener, which is what holds the
@@ -9147,4 +9189,4 @@ def test_the_console_pane_has_the_two_keys_it_advertises():
 
     # And the footer names exactly the keys the pane binds.
     keys = {binding.key for binding in ConsoleScreen.BINDINGS}
-    assert {"y", "v", "o", "ctrl+y"} <= keys, keys
+    assert {"b", "v", "o", "ctrl+y"} <= keys, keys

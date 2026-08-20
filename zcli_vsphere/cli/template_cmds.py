@@ -126,12 +126,38 @@ def _set_value(tpl: config.Template, key: str, value: str) -> str:
 
 
 @app.command("list")
-def template_list(ctx: typer.Context) -> None:
-    """List catalogued templates, and whether each is on the current environment."""
+def template_list(
+    ctx: typer.Context,
+    everywhere: bool = typer.Option(False, "--all-envs",
+                                    help="A synced column per registered environment. "
+                                         "Accepted before the command too."),
+) -> None:
+    """List catalogued templates, and where each one has been synced to.
+
+    The catalog is local — the same list whatever you are connected to — so `--all-envs`
+    and `-e "a, b"` do not change *which* templates are shown. They change how many
+    columns say whether it is there, which is the question the catalog exists to raise:
+    a template synced to two of your four vCenters looks identical to one synced to all
+    four until something says so.
+    """
     from . import state_of
 
     state = state_of(ctx)
     cfg = state.cfg
+
+    # Which environments to ask, and what each one has. An environment that will not
+    # answer gets a column of question marks rather than ending the listing: the catalog
+    # is readable with no vCenter at all, and that must not get worse for having asked.
+    names = state.env_names(everywhere)
+    synced: dict[str, set[str]] = {}
+    for name in names or []:
+        try:
+            session = state.session(name)
+            synced[session.env.name] = {
+                row.get("name", "") for row in inventory.rows_for(session, "tpl")}
+        except Exception:  # noqa: BLE001 - listed as unknown, below
+            synced[name] = set()
+            continue
 
     if state.as_json:
         render.print_json(
@@ -144,6 +170,9 @@ def template_list(ctx: typer.Context) -> None:
                     "properties": len(t.properties),
                     "defaults": len([p for p in t.properties if p.value is not None]),
                     "single_vm": t.single_vm,
+                    # Where it is, by environment: the answer `--all-envs` was asked for
+                    # and the payload never carried at all.
+                    "synced": {name: t.name in found for name, found in synced.items()},
                 }
                 for t in cfg.templates.values()
             ]
@@ -161,26 +190,33 @@ def template_list(ctx: typer.Context) -> None:
         )
         return
 
-    # Only ask the vCenter which templates exist if one is reachable; the catalog is
-    # meant to be readable with no environment at all.
-    on_env: set[str] = set()
-    env_name = ""
-    try:
-        session = state.session()
-        env_name = session.env.name
-        on_env = {r.get("name", "") for r in inventory.rows_for(session, "tpl")}
-    except Exception:  # noqa: BLE001 - the catalog still lists fine offline
-        pass
+    if not synced:
+        # No environment named and none resolvable: the catalog still lists.
+        try:
+            session = state.session()
+            synced[session.env.name] = {
+                row.get("name", "") for row in inventory.rows_for(session, "tpl")}
+        except Exception:  # noqa: BLE001 - the catalog still lists fine offline
+            pass
 
     grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 1),
                  header_style="table.header")
     grid.add_column("NAME", width=20)
-    grid.add_column("DESCRIPTION", width=24)
+    # The description gives way when there are environments to show: which vCenters have
+    # a template is the question this listing is for, and a truncated sentence beside it
+    # is worth less than an answer.
+    grid.add_column("DESCRIPTION", width=24 if len(synced) < 2 else 14)
     grid.add_column("SIZE", width=9, justify="right")
     grid.add_column("PROPS", width=6, justify="right")
     grid.add_column("DEFAULTS", width=9, justify="right")
     grid.add_column("CACHED", width=8, justify="right")
-    grid.add_column(f"ON {env_name}" if env_name else "ON ENV", width=10)
+    for name in synced:
+        # `ON cloud` reads as a heading over one column and as nonsense over four, where
+        # the row above already says these are environments.
+        grid.add_column(f"ON {name}" if len(synced) == 1 else name,
+                        width=max(9, len(name) + 2))
+    if not synced:
+        grid.add_column("ON ENV", width=10)
 
     for tpl in cfg.templates.values():
         configurable = [p for p in tpl.properties if p.user_configurable]
@@ -193,7 +229,9 @@ def template_list(ctx: typer.Context) -> None:
             str(len(tpl.properties)),
             f"{len(chosen)}/{len(configurable)}" if configurable else theme.DASH,
             human_bytes(cached.stat().st_size) if cached.exists() else theme.DASH,
-            Text(f"{theme.OK} synced", style="ok") if tpl.name in on_env else Text(theme.DASH, style="muted"),
+            *[Text(f"{theme.OK} synced", style="ok") if tpl.name in found
+              else Text(theme.DASH, style="muted") for found in synced.values()],
+            *([] if synced else [Text(theme.DASH, style="muted")]),
         )
 
     out.print()
@@ -203,7 +241,9 @@ def template_list(ctx: typer.Context) -> None:
         Padding(
             Text(
                 f"{total} template{'s' if total != 1 else ''} · "
-                "DEFAULTS = user-configurable properties you have pre-answered",
+                + ("DEFAULTS = user-configurable properties you have pre-answered"
+                   if len(synced) < 2 else
+                   f"✓ = synced to that vCenter · {len(synced)} environments"),
                 style="muted",
             ),
             (1, 0, 1, 2),
