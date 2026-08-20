@@ -3106,12 +3106,19 @@ def test_the_index_says_what_it_holds_and_can_do_every_environment(monkeypatch):
     assert result.exit_code == 0, result.output
     assert written == ["one", "two"], written
     # What went in, by type, in the descriptors' own plurals — never "distributed switchs".
-    assert "2 virtual machines" in result.output, result.output
-    assert "1 host" in result.output and "1 distributed switch" in result.output
+    flat = " ".join(result.output.split())
+    assert "virtual machines 2" in flat, result.output
+    assert "host 1" in flat and "distributed switch 1" in flat, result.output
 
     listed, _ = run(monkeypatch, ["index", "list"])
     assert listed.exit_code == 0, listed.output
     assert "one" in listed.output and "4 objects" in listed.output
+    # A tree under each environment rather than a paragraph beside it: one line per type,
+    # biggest first, counts in a column of their own.
+    lines = [line for line in listed.output.splitlines() if "─" in line]
+    assert lines, listed.output
+    assert lines[0].strip().startswith("├─") and lines[-1].strip().startswith("└─")
+    assert "virtual machines" in lines[0] and lines[0].rstrip().endswith("2")
 
     machine, _ = run(monkeypatch, ["--json", "index", "list"])
     import json as _json

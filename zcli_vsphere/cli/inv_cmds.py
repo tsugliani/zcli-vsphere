@@ -2537,26 +2537,51 @@ def _index_counts(rows: list[dict]) -> list[tuple[str, int]]:
     return sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
 
 
-def _index_breakdown(rows: list[dict]) -> Text:
-    """`14 virtual machines · 4 hosts · 3 datastores`, in the descriptors' own words.
+def _index_tree(rows: list[dict], indent: str = "    ") -> Text:
+    """What an index holds, as a tree under the environment that holds it.
 
-    The plural comes from the type rather than from an `s`: "distributed switchs" is what
-    the other way gives you.
+    One line per type, biggest first, each in the colour that type wears everywhere else
+    in this tool — so a reader who knows the explorer's green for a VM does not have to
+    read the word. The counts line up in a column of their own: `51` and `1` in a run of
+    prose are two numbers you have to hunt for, and hunting for numbers is the whole
+    reason this listing exists.
     """
-    out = Text()
-    for index, (tag, count) in enumerate(_index_counts(rows)):
+    counts = _index_counts(rows)
+    if not counts:
+        return Text()
+
+    def named(tag: str, count: int) -> str:
         spec = TYPES.get(tag)
-        label = ((spec.label if count == 1 else spec.plural).lower() if spec else tag)
-        out.append("" if not index else " · ", style=theme.MUTED)
-        out.append(f"{count} {label}", style=theme.MUTED)
+        if spec is None:
+            return tag
+        return (spec.label if count == 1 else spec.plural).lower()
+
+    # Measured on the labels that are actually drawn: sizing on the plurals put
+    # `distributed switch` — the singular, two characters shorter — out of line with the
+    # column it sits in.
+    width = max(len(named(tag, count)) for tag, count in counts)
+    out = Text()
+    for index, (tag, count) in enumerate(counts):
+        spec = TYPES.get(tag)
+        label = named(tag, count)
+        last = index == len(counts) - 1
+        out.append(f"{indent}{'└' if last else '├'}─ ", style=theme.LINE)
+        out.append(f"{label:<{width}}", style=(spec.colour if spec else "") or theme.CYAN)
+        out.append(f"   {count:>4}\n", style=theme.MUTED)
     return out
 
 
-def _index_summary(name: str, rows: list[dict], indent: str = "  ") -> Text:
-    """`cloud    27 objects` — the breakdown goes on its own line, below."""
-    line = Text(indent)
-    line.append(f"{name:<14}", style="ink")
-    line.append(f"{len(rows):>6} objects", style="muted")
+def _index_heading(name: str, rows: list[dict], age: str = "", *,
+                   stale: bool = False, mark: str = "") -> Text:
+    """`cloud   37 objects · 16h ago`, with the tree hanging below it."""
+    line = Text("  ")
+    if mark:
+        line.append(f"{mark} ", style="ok")
+    line.append(f"{name}", style=f"bold {theme.INK}")
+    line.append(f"   {len(rows)} object{'' if len(rows) == 1 else 's'}", style=theme.MUTED)
+    if age:
+        line.append(" · ", style=theme.LINE)
+        line.append(age, style=theme.ORANGE if stale else theme.MUTED)
     return line
 
 
@@ -2589,25 +2614,24 @@ def index_list(ctx: typer.Context) -> None:
         return
 
     out.print()
-    for name, entry in entries.items():
-        if not entry.written:
-            line = Text("  ")
-            line.append(f"{name:<14}", style="ink")
-            line.append("never indexed", style="warn")
-            line.append("   zcli-vsphere index refresh", style="muted")
-            out.print(line)
-            continue
-        line = _index_summary(name, entry.rows)
-        line.append(f"   {entry.age_text()}", style="muted")
-        out.print(line)
-        # Underneath rather than beside: eleven types on one row is a line that wraps on
-        # any terminal, and what it says is a detail of the number above it.
-        out.print(Padding(_index_breakdown(entry.rows), (0, 0, 0, 18)))
     # Against the operator's own staleness setting — the one F10 explains — rather than a
     # number chosen here, so "stale" means the same thing in both surfaces.
     from .. import config as config_mod
 
     ttl = config_mod.settings().index_ttl_minutes * 60
+    for index, (name, entry) in enumerate(entries.items()):
+        if index:
+            out.print()
+        if not entry.written:
+            line = Text("  ")
+            line.append(name, style=f"bold {theme.INK}")
+            line.append("   never indexed", style="warn")
+            line.append("   zcli-vsphere index refresh", style=theme.MUTED)
+            out.print(line)
+            continue
+        out.print(_index_heading(name, entry.rows, entry.age_text(),
+                                 stale=not entry.fresh(ttl)))
+        out.print(_index_tree(entry.rows), end="")
     stale = sum(1 for entry in entries.values() if entry.written and not entry.fresh(ttl))
     note = f"{len(entries)} environment{'' if len(entries) == 1 else 's'}"
     if stale:
@@ -2666,12 +2690,11 @@ def index_refresh(
         return
 
     out.print()
-    for name, entry in written:
-        line = Text("  ")
-        line.append(f"{theme.OK} ", style="ok")
-        line.append_text(_index_summary(name, entry.rows, indent=""))
-        out.print(line)
-        out.print(Padding(_index_breakdown(entry.rows), (0, 0, 0, 18)))
+    for index, (name, entry) in enumerate(written):
+        if index:
+            out.print()
+        out.print(_index_heading(name, entry.rows, mark=theme.OK))
+        out.print(_index_tree(entry.rows), end="")
     for name, why in failed:
         line = Text("  ")
         line.append(f"{theme.FAIL} ", style="crit")

@@ -97,7 +97,11 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Added
 
-- **`index list` and `index refresh`, and the index says what it holds.** `index --show` was
+- **`index list` and `index refresh`, and the index says what it holds.** Each environment
+  is a heading — objects and age — with a tree of what is in it underneath, one line per
+  type, biggest first, each in the colour that type wears everywhere else, and the counts
+  in a column of their own. A run of eleven counts separated by dots was a paragraph you
+  had to read; this is a shape you can look at. `index --show` was
   a flag on a command whose job was writing. `index list` gives each environment's object
   count, its age and a breakdown by type; `index refresh --all-envs` writes them all in one
   run and prints what went in — `37 objects · 15 virtual machines · 8 folders · 3 hosts …`,
