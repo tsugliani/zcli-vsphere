@@ -6151,7 +6151,10 @@ def test_a_pushed_inventory_change_rebuilds_the_tree():
             original = app.session.invalidate
             app.session.invalidate = lambda tag=None: dropped.append(tag)
             builds = []
-            screen.build = lambda: builds.append(1)
+            # `quiet` is how a rebuild says "the tree is already on screen"; the stub
+            # takes it so this test fails on the rebuild not happening rather than on the
+            # signature it happens with.
+            screen.build = lambda **kw: builds.append(kw)
 
             # A burst, as a migration emits: several updates in quick succession.
             for _ in range(4):
@@ -9263,3 +9266,59 @@ def test_one_vcenter_open_means_no_environment_column():
 
     assert rows, "the palette found nothing at all"
     assert not any(row.get("_env") for row in rows), "a single vCenter labelled its rows"
+
+
+def test_a_rebuild_does_not_take_the_tree_off_the_screen():
+    """Reported: a clone or a vMotion lands, and the whole explorer pane drops into the
+    spinner and comes back.
+
+    The spinner is for having nothing to show — the first load, before any branch exists.
+    A tree that is already drawn stays drawn while the new rows are fetched, and the new
+    tree replaces it in one paint when they arrive. Anything else reads as the app losing
+    its place, on an operation whose whole point was to watch it happen.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def watch():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            for _ in range(4):
+                await pilot.pause()
+            screen = app.screen
+            pane = screen.query_one("#treepane")
+            tree = screen.query_one("#tree")
+            settled = (pane.loading, len(tree.root.children))
+
+            # What the watcher does when the vCenter says something changed.
+            screen._rebuild_from_watch()
+            during = (pane.loading, len(tree.root.children))
+            for _ in range(6):
+                await pilot.pause()
+            after = (pane.loading, len(tree.root.children))
+            return settled, during, after
+
+    settled, during, after = asyncio.run(watch())
+
+    assert settled == (False, settled[1]) and settled[1] > 0, settled
+    # Mid-rebuild: no spinner, and the branches that were there are still there.
+    assert during[0] is False, "the pane went back to the spinner"
+    assert during[1] == settled[1], "the tree was emptied while it fetched"
+    assert after[0] is False and after[1] > 0, after
+
+
+def test_the_first_load_still_shows_the_spinner():
+    """The other half. Before the first branch exists there is nothing to keep on screen,
+    and a pane that sits empty and silent reads as broken rather than as busy."""
+    import inspect
+
+    from zcli_vsphere.tui.app import ExplorerScreen
+
+    source = inspect.getsource(ExplorerScreen.build)
+    assert "if not quiet:" in source and "pane.loading = True" in source, source
+    # Every rebuild after mount asks for quiet; only `on_mount` does not.
+    whole = inspect.getsource(ExplorerScreen)
+    assert whole.count("self.build()") == 1, "a rebuild still clears the tree"
+    assert whole.count("self.build(quiet=True)") >= 4, whole.count("self.build(quiet=True)")

@@ -21,6 +21,13 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Fixed
 
+- **The explorer stops taking itself off the screen to refresh.** A clone finishing or a
+  vMotion landing dropped the whole pane into the spinner and brought it back, which reads
+  as the app losing its place — on an operation whose point was to watch it happen. The
+  spinner is for having nothing to show: the first load, before any branch exists. Every
+  rebuild after that keeps the tree on screen and swaps the new one in when the rows
+  arrive, cursor and expansion included.
+
 - **A path that is not on this vCenter says so, and says which one it is on.** Reported: a
   path copied out of one environment, run against the default, answered `no object at
   /lab-…/vm/Discovered virtual machine/zcli-duplicatename` — without ever saying where it

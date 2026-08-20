@@ -683,7 +683,7 @@ class ExplorerScreen(Screen):
             for tag in ("vm", "tpl"):
                 with contextlib.suppress(Exception):
                     session.invalidate(tag)
-        self.build()
+        self.build(quiet=True)
 
     def _repaint_busy(self, previous: bool = False) -> None:
         """Redraw the labels that carry a marker, and nothing else."""
@@ -726,7 +726,9 @@ class ExplorerScreen(Screen):
     def _rebuild_from_watch(self) -> None:
         if self.is_mounted:
             log.debug("inventory changed — rebuilding the tree")
-            self.build()
+            # Quietly: the tree on screen is still true enough to read while the new one
+            # is fetched, and a spinner over it says "gone" when the answer is "changing".
+            self.build(quiet=True)
 
     def on_tree_node_expanded(self, event) -> None:
         """Remember it, so the next rebuild does not undo it."""
@@ -744,7 +746,7 @@ class ExplorerScreen(Screen):
         target.add(ref)
         other.discard(ref)
 
-    def build(self) -> None:
+    def build(self, *, quiet: bool = False) -> None:
         """Dress the tree now, fill it from a worker.
 
         Reading the inventory is nine batched calls against a vCenter — a second on a
@@ -752,6 +754,13 @@ class ExplorerScreen(Screen):
         waited on it: a dark terminal until the first branch was ready, with nothing on
         screen to say the app had even started. The layout, the header, the view bar and
         the key hints owe the vCenter nothing and now appear at once.
+
+        `quiet` is a rebuild of a tree that is already on screen — a clone finishing, a
+        vMotion landing, anything the watcher notices. Reported: the whole pane dropped
+        into the spinner and came back, which reads as the app losing its place. A tree
+        that already has content keeps it, and the new one replaces it in `_populate`
+        when the rows arrive: the spinner is for having nothing to show, not for being
+        busy.
         """
         tree = self.query_one("#tree", ObjectTree)
         # Before the clear, not after: `_populate` runs when the worker comes back, by
@@ -761,7 +770,6 @@ class ExplorerScreen(Screen):
         here = tree.cursor_node.data if tree.cursor_node else None
         if here:
             self._cursor_ref = here.get("moref")
-        tree.clear()
         tree.show_root = False
         tree.show_guides = False
         tree.guide_depth = 2
@@ -769,7 +777,9 @@ class ExplorerScreen(Screen):
         tree.ICON_NODE_EXPANDED = f"{theme.OPEN} "
         pane = self.query_one("#treepane")
         pane.border_title = f"Explorer · {HIERARCHY_LABELS[self.lens]}"
-        pane.loading = True
+        if not quiet:
+            tree.clear()
+            pane.loading = True
         self._gather()
 
     @work(thread=True, exclusive=True, group="explorer")
@@ -865,8 +875,12 @@ class ExplorerScreen(Screen):
                 return
 
     def apply_settings(self) -> None:
-        """Which types start open is decided while the tree is built, so it is rebuilt."""
-        self.build()
+        """Which types start open is decided while the tree is built, so it is rebuilt.
+
+        Quietly, like every other rebuild of a tree that is already on screen: a setting
+        changing is not a reason to take the estate off the screen and put it back.
+        """
+        self.build(quiet=True)
 
     def _index(self, session=None) -> LensIndex:
         """Group every showable row under its parent *for this lens*.
@@ -1136,11 +1150,11 @@ class ExplorerScreen(Screen):
     def action_cycle_lens(self) -> None:
         order = list(HIERARCHIES)
         self.lens = order[(order.index(self.lens) + 1) % len(order)]
-        self.build()
+        self.build(quiet=True)
 
     def action_lens(self, lens: str) -> None:
         self.lens = lens
-        self.build()
+        self.build(quiet=True)
 
     def _current(self) -> dict | None:
         node = self.query_one("#tree", Tree).cursor_node
