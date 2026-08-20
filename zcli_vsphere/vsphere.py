@@ -379,10 +379,36 @@ class Session:
             return
         rows = self.collect(vim.ManagedEntity, ("name", "parent"))
         self._names = {r["moref"]: (r.get("name", "?"), _parent_moid(r.get("parent"))) for r in rows}
-
         root = moid(self.content.rootFolder)
+        self._adopt_vapp_members(root)
         for ref in self._names:
             self._paths[ref] = self._build_path(ref, root)
+
+    def _adopt_vapp_members(self, root: str = "") -> None:
+        """Give a vApp's VMs their parent back.
+
+        A VM inside a vApp reports **no** `parent` at all — vCenter puts the vApp in
+        `parentVApp` instead — so the walk below stopped at the first step and every one of
+        them came out as `/its-own-name`. Reported off `ls` and `--json`, where a path that
+        is not a path is worse than no path: it looks usable and resolves to nothing.
+
+        One extra batched read, over virtual machines only, and only for the ones with no
+        parent — which outside a vApp is none of them.
+        """
+        # The root folder is legitimately parentless and is not evidence of anything.
+        orphans = [ref for ref, (_name, parent) in self._names.items()
+                   if parent is None and ref != root]
+        if not orphans:
+            return
+        try:
+            found = self.collect(vim.VirtualMachine, ("parentVApp",))
+        except Exception:  # noqa: BLE001 - paths without it are what we already had
+            return
+        for row in found:
+            ref = row.get("moref")
+            owner = _parent_moid(row.get("parentVApp"))
+            if ref in self._names and owner and self._names[ref][1] is None:
+                self._names[ref] = (self._names[ref][0], owner)
 
     def _build_path(self, ref: str, root: str) -> str:
         segments: list[str] = []

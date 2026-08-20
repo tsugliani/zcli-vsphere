@@ -332,3 +332,61 @@ def test_listing_a_cluster_does_not_repeat_its_pool_vms():
     assert not [r for r in rows if r["tag"] == "vm"], \
         "the cluster listing grew its pool's VMs"
     assert any(r["tag"] == "rp" for r in rows), "the root pool is missing from the cluster"
+
+
+@pytest.mark.unit
+def test_a_vm_in_a_vapp_gets_the_whole_path():
+    """Reported off `ls … --json`: every VM in a vApp came out as `/its-own-name`.
+
+    A VM inside a vApp reports **no** `parent` at all — vCenter puts the vApp in
+    `parentVApp` — so the path walk stopped at the first step. A path that is not a path
+    is worse than none: it looks usable, and resolves to nothing in whatever reads it.
+    """
+    from types import SimpleNamespace as N
+
+    from pyVmomi import vim
+
+    from zcli_vsphere.vsphere import Session
+
+    session = Session.__new__(Session)
+    session._names = {
+        "group-d1": ("Datacenters", None),
+        "datacenter-2": ("dc", "group-d1"),
+        "domain-c7": ("Cluster", "datacenter-2"),
+        "resgroup-8": ("Resources", "domain-c7"),
+        "resgroup-v9": ("zpod-cloud", "resgroup-8"),
+        # As vCenter reports it: a member of the vApp, with no parent of its own.
+        "vm-1": ("zcore", None),
+        "vm-2": ("elsewhere", "datacenter-2"),
+    }
+    session._paths = {}
+
+    collected = [{"moref": "vm-1", "parentVApp": vim.VirtualApp("resgroup-v9", None)}]
+    session.collect = lambda kind, props: collected
+
+    session._adopt_vapp_members("group-d1")
+
+    assert session._names["vm-1"][1] == "resgroup-v9", "the vApp did not adopt its VM"
+    # And nothing else moved: a VM with a real parent keeps it.
+    assert session._names["vm-2"][1] == "datacenter-2"
+
+    built = session._build_path("vm-1", "group-d1")
+    assert built == "/dc/Cluster/Resources/zpod-cloud/zcore", built
+
+
+@pytest.mark.unit
+def test_the_extra_read_only_happens_when_something_is_orphaned():
+    """One batched read, over VMs only, and only when a parentless object exists — which
+    outside a vApp is none of them. A page that pays a round trip for a case it does not
+    have is how "just one more query" becomes forty."""
+    from zcli_vsphere.vsphere import Session
+
+    session = Session.__new__(Session)
+    session._names = {"group-d1": ("Datacenters", None), "vm-9": ("thing", "group-d1")}
+    session._paths = {}
+    asked = []
+    session.collect = lambda kind, props: asked.append(kind) or []
+
+    session._adopt_vapp_members("group-d1")
+
+    assert asked == [], "it read the inventory for a vApp that is not there"

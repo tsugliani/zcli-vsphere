@@ -21,6 +21,13 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Fixed
 
+- **A VM inside a vApp has its whole inventory path again.** Every one of them came out as
+  `/its-own-name` — in `ls`, in `find -l` and in `--json`. vCenter reports **no** `parent`
+  at all for a vApp member and puts the vApp in `parentVApp` instead, so the path walk
+  stopped at the first step. A path that is not a path is worse than none: it looks usable
+  and resolves to nothing. One extra batched read, over virtual machines, and only when
+  something parentless exists — which outside a vApp is nothing.
+
 - **`info --json` returns values on every type.** VM, host, cluster, network, resource pool,
   vApp and datastore sections are built from the sources the printed rows read — the
   collected properties, the batched reads, the shared helpers — instead of being the printed
