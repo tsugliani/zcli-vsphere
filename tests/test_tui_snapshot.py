@@ -42,6 +42,25 @@ def test_explorer_without_icons(snap_compare):
     assert snap_compare(_app(icons=False), terminal_size=SIZE)
 
 
+def test_explorer_in_the_light_theme(snap_compare, light_theme):
+    """The light palette, as a picture — the only way anybody reviewing it can see it.
+
+    Catppuccin Latte's ground, and its accents with the lightness taken down until each
+    clears the contrast floor the dark palette holds. Every other snapshot here is drawn
+    in the dark one, so this is also the guard that the CSS variables actually reach the
+    stylesheet: a palette that did not switch would produce a picture identical to the
+    explorer's, and this file already has one of those to compare against.
+    """
+    assert snap_compare(_app(), terminal_size=SIZE)
+
+
+def test_a_detail_page_in_the_light_theme(snap_compare, light_theme):
+    """A page with bars, state words and section headings on it — which is where a palette
+    that only half switched would show, since those are the colours that come from tables
+    rather than from the stylesheet."""
+    assert snap_compare(_app(), terminal_size=SIZE, press=["enter"])
+
+
 def test_settings_screen(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=["f10"])
 

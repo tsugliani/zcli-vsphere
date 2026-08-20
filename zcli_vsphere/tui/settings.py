@@ -108,6 +108,14 @@ def _task_column_options() -> list[Option]:
 
 OPTIONS: list[Option] = [
     Option(
+        "theme",
+        "Colour theme",
+        "auto asks the terminal what colour it is painted — over ssh that answer comes "
+        "from the terminal you are sitting at, not the host",
+        choices=("auto", "dark", "light"),
+        section="APPEARANCE",
+    ),
+    Option(
         "icons",
         "Nerd Font icons for object types",
         "off shows coloured three-letter tags — for a font without icons",
@@ -490,6 +498,14 @@ class SettingsScreen(ModalScreen[None]):
         cfg = config.load()
         setattr(cfg.settings, attr, value)
         config.save(cfg)
+        if attr == "theme":
+            # The one setting the stylesheet cares about. Everything else is decided while
+            # a screen is being built, which `settings_changed` below covers; the colours
+            # are resolved when Textual *parses*, so the CSS has to go round again.
+            from .. import palette
+
+            palette.apply(None, str(value))
+            self.app.repaint_palette()
         self._paint()
         # And show it. The view behind this pane is what the setting is *about*, so it is
         # rebuilt as the setting changes rather than when the pane is closed — a footer

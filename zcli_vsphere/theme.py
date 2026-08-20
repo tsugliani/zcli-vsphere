@@ -1,9 +1,24 @@
 """The one place colours and glyphs are defined.
 
-These hex values are lifted verbatim from docs/index.html so the CLI, the TUI and the
-documentation cannot drift apart. The palette is grounded in the ESXi direct console:
-cool blue-grey ground, signal amber for anything the operator acts on, and semantic
-health colours kept deliberately separate from that amber.
+Two palettes, one set of roles. The dark one is the tool's own, grounded in the ESXi
+direct console: cool blue-grey ground, signal amber for anything the operator acts on, and
+semantic health colours kept deliberately separate from that amber. The light one is built
+on `Catppuccin Latte <https://catppuccin.com/palette/>`_, which is what somebody running a
+light terminal is most likely to have everywhere else.
+
+**Roles, not colours.** Nothing outside this module should know that "ok" is `#61BC8D`;
+it asks for `theme.GREEN` — or better, for `state_colour(...)` — and gets whichever
+palette is in force. Switching is `use("light")`, which rewrites the module's own globals
+and rebuilds everything derived from them, so a call site that reads `theme.MUTED` at draw
+time follows without knowing there are two of anything.
+
+**Contrast is a requirement, not an aesthetic.** Latte's accents sit at 2.3–3.5:1 against
+its own base, which is fine for an editor at 14pt and thin on a terminal. Every text role
+here clears 4:1 against the background it is drawn on, which is the floor the dark palette
+already held — so each Latte hue is kept and its lightness taken down until it reads. Red,
+blue and mauve arrive there on their own and are pure Latte. A test measures all of them
+and fails on a regression, because a colour that is merely *nearly* readable is the kind
+of thing that ships.
 """
 
 from __future__ import annotations
@@ -11,75 +26,290 @@ from __future__ import annotations
 from rich.box import Box
 from rich.theme import Theme
 
-# ── Palette ──────────────────────────────────────────────────────────────────
+# ── Palettes ─────────────────────────────────────────────────────────────────
+# The roles, and what each one is for:
+#
+#   BAR     the deepest chrome — status bars, and the text colour laid *over* an accent
+#   PANEL   what the body is painted on, and what a picture of either surface sits on
+#   LINE    rules, borders and the empty half of a usage bar
+#   INK     primary text
+#   MUTED   secondary text: labels, units, anything read after the value beside it
+#   AMBER   the accent: keys, selection, values you set
+#   GREEN   ok, powered on              ORANGE  warning, degraded
+#   RED     critical, failed            BLUE    informational, tags, build numbers
+#   CYAN    section headings, type tags VIOLET  a fourth categorical hue, and versions
+#   TEAL, ROSE, PEACH, MAC, IP          the remaining categorical hues
+#   DEEP_RED  further behind than RED: older rather than louder
+#
+# Both dicts carry the same keys — a test asserts it, because a role missing from one
+# palette is an AttributeError on somebody's terminal and nowhere else.
 
-BAR = "#10141B"
-# What the TUI paints its body on, and therefore what a picture of either surface should
-# have behind it. Named here because `--svg` needs it and a hex in the exporter is how the
-# two surfaces drift apart.
-PANEL = "#171C24"
-LINE = "#2B333F"
-INK = "#CED6E0"
-MUTED = "#737E8C"
+_DARK = {
+    "BAR": "#10141B",
+    "PANEL": "#171C24",
+    "LINE": "#2B333F",
+    "INK": "#CED6E0",
+    "MUTED": "#737E8C",
+    "AMBER": "#F0C24B",
+    "GREEN": "#61BC8D",
+    "ORANGE": "#E0904F",
+    "PEACH": "#F0BE9A",
+    "RED": "#E4695E",
+    "BLUE": "#6EA9DC",
+    "CYAN": "#5FB6B6",
+    "VIOLET": "#A98CD8",
+    "TEAL": "#4FB39A",
+    "ROSE": "#D98CA6",
+    "MAC": "#8FA3C4",
+    "IP": "#7FC6E8",
+    "DEEP_RED": "#A2352E",
+    # The grounds between the body and the rule: a hovered row, a selected one, the
+    # selection itself, and the two heavier borders. Written out rather than mixed from
+    # PANEL and LINE because these are what every committed screenshot is drawn on and a
+    # derivation that lands three units away is a re-baseline of seventy-five pictures for
+    # nothing. The light palette's are the same relationships, measured against its ground.
+    "RAISED": "#1E242E",
+    "SELECTED": "#232B36",
+    "ACTIVE": "#253040",
+    "RULE": "#39424E",
+    "RULE_STRONG": "#4A5462",
+    # The one warm ground in the app: a row that is warning you.
+    "WARM": "#3A2A18",
+}
 
-AMBER = "#F0C24B"  # accent: keys, selection, values you set
-GREEN = "#61BC8D"  # ok / powered on
-ORANGE = "#E0904F"  # warning / degraded
-PEACH = "#F0BE9A"  # light orange: present and harmless, beside ORANGE's warning
-RED = "#E4695E"  # critical / failed
-BLUE = "#6EA9DC"  # informational / tags
-CYAN = "#5FB6B6"  # section headings, type tags
-VIOLET = "#A98CD8"  # a fourth categorical hue, for service tags
-TEAL = "#4FB39A"
-ROSE = "#D98CA6"
+# Catppuccin Latte. The ground is Latte's own — base, crust, surface1, text, subtext0 —
+# and each accent keeps its Latte hue with the lightness taken down to clear 4:1 on base.
+# The comment on each line is the Latte colour it comes from and what it measures.
+_LIGHT = {
+    "BAR": "#DCE0E8",       # crust
+    "PANEL": "#EFF1F5",     # base
+    "LINE": "#BCC0CC",      # surface1 — a rule, not text, so contrast does not apply
+    "INK": "#4C4F69",       # text            7.1:1
+    "MUTED": "#6C6F85",     # subtext0        4.4:1
+    "AMBER": "#986114",     # yellow          2.3 → 4.6
+    "GREEN": "#327D22",     # green           3.0 → 4.5
+    "ORANGE": "#BC4A08",    # peach           2.6 → 4.5
+    "PEACH": "#A36659",     # rosewater       2.3 → 4.0
+    "RED": "#D20F39",       # red             4.8, pure Latte
+    "BLUE": "#1E66F5",      # blue            4.3, pure Latte
+    "CYAN": "#13787D",      # teal            3.3 → 4.6
+    "VIOLET": "#8839EF",    # mauve           4.8, pure Latte
+    "TEAL": "#187686",      # sapphire        2.8 → 4.7
+    "ROSE": "#C63B47",      # maroon          3.5 → 4.5
+    "MAC": "#5767C0",       # lavender        2.8 → 4.5
+    "IP": "#0373A0",        # sky             2.5 → 4.7
+    # Latte has no colour darker than its red, so this one is mixed rather than sourced:
+    # red taken most of the way to the ground, which is the same relationship the dark
+    # palette's deep red has to its own.
+    "DEEP_RED": "#8C2036",
+    "RAISED": "#DDE0E7",
+    "SELECTED": "#CDD1DA",
+    "ACTIVE": "#C0C4CF",
+    "RULE": "#ACB0BE",
+    "RULE_STRONG": "#999CAD",
+    "WARM": "#DFD7CC",
+}
 
-# Data types that recur everywhere and benefit from being recognisable at a glance.
-# What a filter matched. Reversed rather than recoloured: the message column already
-# carries meaning in its colour — red is an error event — and a hit that repainted the
-# text would take that away exactly where the operator is looking hardest. Amber is the
-# accent for values you set, and a filter query is one.
-MATCH = f"{BAR} on {AMBER}"
+PALETTES: dict[str, dict[str, str]] = {"dark": _DARK, "light": _LIGHT}
 
-MAC = "#8FA3C4"  # hardware addresses: cool, quiet, clearly not a hostname
+# Filled in by `use()` below, which runs at import. Declared here so a reader sees what
+# this module exports and a type checker sees names rather than magic.
+BAR = PANEL = LINE = INK = MUTED = AMBER = GREEN = ORANGE = PEACH = RED = ""
+BLUE = CYAN = VIOLET = TEAL = ROSE = MAC = IP = DEEP_RED = ""
+RAISED = SELECTED = ACTIVE = RULE = RULE_STRONG = WARM = ""
 
-# Driver and firmware versions. They were the same muted grey as the labels around them,
-# which is wrong twice over: they are *values*, and they are the values a vendor asks for
-# first when a NIC starts dropping frames or a disk starts logging errors. Violet because
-# every other categorical hue in this palette already means something on those rows —
-# amber is vSAN, blue is a datastore, cyan is a protocol, and the MAC has its own.
-VERSION = VIOLET
+_active = "dark"
 
-# What a VM's space is made of. One colour per part, used wherever a part is named — the
-# maximum's terms, the swap row, the allocation — so the same fact is the same colour
-# everywhere and a sum can be read against the rows above it without a legend.
-DISK = CYAN
-SWAP = VIOLET
-SNAPSHOT = ROSE
-OTHER = MAC
-STORAGE_PART = {"disks": DISK, "snapshots": SNAPSHOT, "swap": SWAP, "other": OTHER}
-IP = "#7FC6E8"  # addresses you might type into a browser or ssh
 
-RICH_THEME = Theme(
-    {
-        "ink": INK,
-        "muted": MUTED,
-        "accent": AMBER,
+def active() -> str:
+    """Which palette is in force."""
+    return _active
+
+
+def use(name: str) -> str:
+    """Switch palettes, and rebuild everything derived from them.
+
+    Everything that reads `theme.X` at draw time follows immediately. Everything that
+    *captured* a colour into a table at import time — the Rich theme, the storage parts,
+    the service and claim colours, the two gradients — is rebuilt here, because those are
+    exactly the places a half-switched palette would hide: a listing in the new colours
+    with its bars still in the old ones.
+    """
+    global _active
+
+    palette = PALETTES.get(name)
+    if palette is None:
+        raise ValueError(f"no palette named {name!r} — have: {', '.join(PALETTES)}")
+    globals().update(palette)
+    _active = name
+    _derive()
+    return name
+
+
+def _derive() -> None:
+    """Rebuild every table that holds a colour rather than reading one.
+
+    Called by `use()`, and once at import. Each of these is a *map from meaning to
+    colour* — the Rich theme, the storage parts, the VMkernel services, the storage
+    claims, the two gradients — and all of them were literals beside the palette until
+    there were two palettes. They are here rather than at their call sites for the reason
+    they always were: a colour decided in a render function is a colour the next render
+    function decides differently.
+    """
+    global RICH_THEME, STYLE_HEX, MATCH, VERSION, DISK, SWAP, SNAPSHOT, OTHER
+    global STORAGE_PART, GOOD, BAD, WARN_C, UNKNOWN, SERVICE_COLOURS, CLAIM_COLOURS
+    global _ROTATION, _STOPS, _BEHIND_STOPS
+
+    RICH_THEME = Theme(
+        {
+            "ink": INK,
+            "muted": MUTED,
+            "accent": AMBER,
+            "ok": GREEN,
+            "warn": ORANGE,
+            "crit": RED,
+            "info": BLUE,
+            "head": CYAN,
+            "sect": f"bold {CYAN}",
+            "key": AMBER,
+            "val": AMBER,
+            "line": LINE,
+            "sel": f"on {LINE}",
+            "inv": f"bold {BAR} on {AMBER}",
+            # table chrome
+            "table.header": f"{MUTED}",
+            "table.border": LINE,
+        }
+    )
+
+    # Rich resolves style *names* through a Theme; Textual's console has no such theme, so
+    # the TUI needs the literal colour. Descriptors return names, this maps them.
+    STYLE_HEX = {
         "ok": GREEN,
         "warn": ORANGE,
         "crit": RED,
+        "muted": MUTED,
         "info": BLUE,
         "head": CYAN,
-        "sect": f"bold {CYAN}",
-        "key": AMBER,
-        "val": AMBER,
-        "line": LINE,
-        "sel": f"on {LINE}",
-        "inv": f"bold {BAR} on {AMBER}",
-        # table chrome
-        "table.header": f"{MUTED}",
-        "table.border": LINE,
+        "accent": AMBER,
+        "ink": INK,
     }
-)
+
+    # What a filter matched. Reversed rather than recoloured: the message column already
+    # carries meaning in its colour — red is an error event — and a hit that repainted the
+    # text would take that away exactly where the operator is looking hardest. Amber is the
+    # accent for values you set, and a filter query is one.
+    MATCH = f"{BAR} on {AMBER}"
+
+    # Driver and firmware versions. They were the same muted grey as the labels around
+    # them, which is wrong twice over: they are *values*, and they are the values a vendor
+    # asks for first when a NIC starts dropping frames or a disk starts logging errors.
+    # Violet because every other categorical hue already means something on those rows —
+    # amber is vSAN, blue is a datastore, cyan is a protocol, and the MAC has its own.
+    VERSION = VIOLET
+
+    # What a VM's space is made of. One colour per part, used wherever a part is named — the
+    # maximum's terms, the swap row, the allocation — so the same fact is the same colour
+    # everywhere and a sum can be read against the rows above it without a legend.
+    DISK, SWAP, SNAPSHOT, OTHER = CYAN, VIOLET, ROSE, MAC
+    STORAGE_PART = {"disks": DISK, "snapshots": SNAPSHOT, "swap": SWAP, "other": OTHER}
+
+    # One rule across the whole app: green is good, red is bad, orange is a warning, blue
+    # is unknown or merely informational.
+    GOOD, BAD, WARN_C, UNKNOWN = GREEN, RED, ORANGE, BLUE
+
+    # Distinct hues for VMkernel services, so a glance at a host tells you which port
+    # carries what. Known services are pinned; anything new gets a stable colour from its
+    # own name rather than an arbitrary one, so it does not change between runs.
+    SERVICE_COLOURS = {
+        "management": BLUE,
+        "vmotion": CYAN,
+        "vsan": AMBER,
+        "vsanwitness": AMBER,
+        "faulttolerancelogging": ORANGE,
+        "vspherereplication": VIOLET,
+        "vspherereplicationnfc": VIOLET,
+        "vsphereprovisioning": TEAL,
+        "vsphereblockmigration": ROSE,
+        "nvmetcp": ROSE,
+        "nvmerdma": ROSE,
+        "ptp": TEAL,
+    }
+    _ROTATION = (VIOLET, TEAL, ROSE, CYAN, BLUE, AMBER)
+
+    # What has claimed a host's storage device, in the colour that thing wears elsewhere in
+    # the app. vSAN is amber because the VMkernel tag for vSAN is amber: one subsystem, one
+    # colour, wherever it is mentioned. VMFS takes the datastore blue for the same reason —
+    # a VMFS partition *is* a datastore — while VMFS-L, which is ESXi's own system partition
+    # and not a datastore at all, is deliberately not that blue.
+    CLAIM_COLOURS = {
+        "vsan": AMBER,
+        "vsancache": AMBER,
+        "vmfs": BLUE,
+        "vmfs5": BLUE,
+        "vmfs6": BLUE,
+        "vmfs7": BLUE,
+        # ESXi's own system partition — the OSDATA volume. Named for what it is rather than
+        # for the filesystem it happens to be formatted with, and in the light orange beside
+        # the dark one `unmounted` wears: the two are related facts about a disk you did not
+        # put there, one harmless and one a warning.
+        "esxosdata": PEACH,
+        "vffs": TEAL,
+        "vfat": MUTED,
+        # A partition table nothing has mounted. Orange because this is the one storage tag
+        # that is a *warning*: the disk is not free, whatever the mounted-volume list says,
+        # and treating it as free is how a detached datastore gets reformatted.
+        "unmounted": ORANGE,
+        # Nothing on it. Muted, because an empty disk is not news until you are looking for
+        # one — and then it is the only thing on the screen you are reading.
+        "none": MUTED,
+    }
+
+    # Green until it matters, then amber, orange and red. The stops are where an operator's
+    # concern actually changes, not evenly spaced.
+    _STOPS = ((0.0, GREEN), (60.0, AMBER), (80.0, ORANGE), (100.0, RED))
+    # And how far behind a build is: amber at one or two, orange in the middle, and a red
+    # darker than "failed" at the far end, which reads as older rather than as broken.
+    _BEHIND_STOPS = ((1.0, AMBER), (6.0, ORANGE), (10.0, RED), (16.0, DEEP_RED))
+
+
+def shade(low: str, high: str, ratio: float) -> str:
+    """A colour between two roles. `shade(PANEL, LINE, 0.35)` is one step off the body.
+
+    The stylesheet used to hold seven of these as literal hexes — a row hover, a selected
+    row, a stronger rule — each picked by eye against the dark background and meaningless
+    against a light one. Written as a mix of two roles they follow the palette: a step
+    *toward the rule colour* is a step darker on the dark theme and a step lighter on the
+    light one, which is what "one step off the body" meant in the first place. Two of the
+    seven turned out to be `#1E242E` and `#1E242D`, which is the drift this prevents.
+    """
+    return _mix(low, high, ratio)
+
+
+def role(name: str | None) -> str:
+    """A role *name* — "AMBER", "MUTED" — as the hex it currently means.
+
+    For the tables that map something to a colour and are built once, at import: the log
+    viewer's levels, an alarm's severities, a task's states, a storage policy's terms. A
+    hex written into one of those is read before anybody has chosen a palette, and stays
+    the colour it was — nineteen of them did, and they all belonged to the dark theme.
+    A literal hex passes through, so a caller with a gradient colour is not forced to
+    invent a role for it.
+    """
+    if name and name.startswith("#"):
+        return name
+    return globals().get(name or "", "") or INK
+
+
+def css_tokens() -> dict[str, str]:
+    """The palette as Textual CSS variables, for `App.get_css_variables`.
+
+    Named `zc-` so nothing here can collide with Textual's own design tokens, which the
+    app also uses and which have their own meanings.
+    """
+    return {f"zc-{role.lower().replace('_', '-')}": value
+            for role, value in PALETTES[_active].items()}
+
 
 # ── Glyphs ───────────────────────────────────────────────────────────────────
 # Deliberately restricted to glyphs that render at exactly one cell in a terminal
@@ -149,20 +379,6 @@ ROUNDED_OUTLINE = Box(
 )
 
 
-# Rich resolves style *names* through a Theme; Textual's console has no such theme, so
-# the TUI needs the literal colour. Descriptors return names, this maps them.
-STYLE_HEX = {
-    "ok": GREEN,
-    "warn": ORANGE,
-    "crit": RED,
-    "muted": MUTED,
-    "info": BLUE,
-    "head": CYAN,
-    "accent": AMBER,
-    "ink": INK,
-}
-
-
 def hexed(name: str | None) -> str:
     """Style name -> hex, for anywhere Rich's theme is not available.
 
@@ -178,11 +394,6 @@ def hexed(name: str | None) -> str:
 # One rule across the whole app: green is good, red is bad, orange is a warning,
 # blue is unknown or merely informational. Anything that reports a state routes
 # through here so the same word never appears in two different colours.
-GOOD = GREEN
-BAD = RED
-WARN_C = ORANGE
-UNKNOWN = BLUE
-
 _GOOD_WORDS = {
     "connected", "ok", "on", "poweredon", "running", "yes", "enabled", "up",
     "normal", "green", "accessible", "current", "true", "available", "mounted",
@@ -221,24 +432,6 @@ def state_colour(value: object) -> str:
 # Distinct hues for VMkernel services, so a glance at a host tells you which port carries
 # what. Known services are pinned; anything new gets a stable colour from its own name
 # rather than an arbitrary one, so it does not change between runs.
-SERVICE_COLOURS = {
-    "management": BLUE,
-    "vmotion": CYAN,
-    "vsan": AMBER,
-    "vsanwitness": AMBER,
-    "faulttolerancelogging": ORANGE,
-    "vspherereplication": VIOLET,
-    "vspherereplicationnfc": VIOLET,
-    "vsphereprovisioning": TEAL,
-    "vsphereblockmigration": ROSE,
-    "nvmetcp": ROSE,
-    "nvmerdma": ROSE,
-    "ptp": TEAL,
-}
-
-_ROTATION = (VIOLET, TEAL, ROSE, CYAN, BLUE, AMBER)
-
-
 # What has claimed a host's storage device, in the colour that thing wears elsewhere in
 # the app. vSAN is amber because the VMkernel tag for vSAN is amber: one subsystem, one
 # colour, wherever it is mentioned. VMFS takes the datastore blue for the same reason — a
@@ -248,30 +441,6 @@ _ROTATION = (VIOLET, TEAL, ROSE, CYAN, BLUE, AMBER)
 # Beside SERVICE_COLOURS rather than in the view that draws it: the two tables answer the
 # same question about two different columns, and a colour decided in a render function is
 # a colour the next render function will decide differently.
-CLAIM_COLOURS = {
-    "vsan": AMBER,
-    "vsancache": AMBER,
-    "vmfs": BLUE,
-    "vmfs5": BLUE,
-    "vmfs6": BLUE,
-    "vmfs7": BLUE,
-    # ESXi's own system partition — the OSDATA volume. Named for what it is rather than
-    # for the filesystem it happens to be formatted with, and in the light orange beside
-    # the dark one `unmounted` wears: the two are related facts about a disk you did not
-    # put there, one harmless and one a warning.
-    "esxosdata": PEACH,
-    "vffs": TEAL,
-    "vfat": MUTED,
-    # A partition table nothing has mounted. Orange because this is the one storage tag
-    # that is a *warning*: the disk is not free, whatever the mounted-volume list says,
-    # and treating it as free is how a detached datastore gets reformatted.
-    "unmounted": ORANGE,
-    # Nothing on it. Muted, because an empty disk is not news until you are looking for
-    # one — and then it is the only thing on the screen you are reading.
-    "none": MUTED,
-}
-
-
 def claim_colour(name: str) -> str:
     """The colour for a storage-device tag. Unknown claims get a stable hue, as services do."""
     key = name.strip().lower().replace("-", "").replace(" ", "")
@@ -291,8 +460,6 @@ def service_colour(name: str) -> str:
 # ── usage gradient ───────────────────────────────────────────────────────────
 # Green until it matters, then amber, orange and red. The stops are where an operator's
 # concern actually changes, not evenly spaced.
-_STOPS = ((0.0, GREEN), (60.0, AMBER), (80.0, ORANGE), (100.0, RED))
-
 
 def _mix(low: str, high: str, ratio: float) -> str:
     ratio = max(0.0, min(1.0, ratio))
@@ -323,9 +490,6 @@ def gradient(pct: float) -> str:
 # a red darker than "failed" reads as older rather than as broken, which is the difference
 # being drawn. Written as a gradient rather than three buckets for the same reason the
 # usage one is: five and six are not different things.
-DEEP_RED = "#A2352E"
-_BEHIND_STOPS = ((1.0, AMBER), (6.0, ORANGE), (10.0, RED), (16.0, DEEP_RED))
-
 
 def behind_colour(count: float) -> str:
     """A colour for "n releases behind". Amber near, deep red far."""
@@ -354,7 +518,7 @@ def usage_style(pct: float) -> str:
 # for all of them.
 EIGHTHS = "▏▎▍▌▋▊▉"
 
-def bar_text(pct: float, width: int, colour: str, track: str = LINE):
+def bar_text(pct: float, width: int, colour: str, track: str | None = None):
     """A bar drawn with a solid track instead of a dotted one.
 
     The eighth-block characters only paint part of their cell; whatever is behind shows
@@ -364,6 +528,10 @@ def bar_text(pct: float, width: int, colour: str, track: str = LINE):
     """
     from rich.text import Text as _Text
 
+    # Resolved here rather than in the signature: a default argument is evaluated once, at
+    # import, which under two palettes means every bar in the light theme keeps the dark
+    # one's track.
+    track = track or LINE
     pct = max(0.0, min(100.0, float(pct)))
     exact = pct / 100 * width
     whole = int(exact)
@@ -453,3 +621,9 @@ def svg_theme():
     normal = [rgb(c) for c in (BAR, RED, GREEN, AMBER, BLUE, VIOLET, CYAN, INK)]
     bright = [rgb(c) for c in (MUTED, RED, GREEN, AMBER, BLUE, VIOLET, TEAL, "#FFFFFF")]
     return TerminalTheme(rgb(PANEL), rgb(INK), normal, bright)
+
+
+
+# The dark palette is the default: it is what every committed picture is drawn in, and a
+# run that never asks for a theme should look like every one before it.
+use("dark")

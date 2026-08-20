@@ -231,6 +231,11 @@ def main_callback(
         help="List views: every registered environment, live. Accepted after the command "
              "too."),
     no_color: bool = typer.Option(False, "--no-color", help="Disable colour."),
+    theme_name: str = typer.Option(
+        None, "--theme",
+        help="dark, light or auto. Auto asks the terminal what colour it is painted — "
+             "over ssh that answer comes from the terminal you are sitting at. The saved "
+             "setting (F10) is used when this is not given."),
     no_icons: bool = typer.Option(
         False, "--no-icons",
         help="Three coloured letters instead of Nerd Font glyphs, for a terminal whose "
@@ -242,6 +247,13 @@ def main_callback(
         raise typer.Exit()
 
     log.setup(verbose=verbose, quiet=quiet, log_file=log_file)
+    # Before the console: it is built with the Rich theme of whichever palette is in force,
+    # and a console built first is a console in the other one.
+    if theme_name is not None and theme_name not in ("auto", "dark", "light"):
+        raise UsageError(f"no theme named {theme_name!r}", hint="--theme dark|light|auto")
+    from .. import palette
+
+    palette.apply(theme_name, config.settings().theme)
     # Before the console is built: Rich decides at construction whether to keep a copy of
     # what it prints, and a console already handed out cannot start recording.
     if (svg or as_html) and as_json:
@@ -358,7 +370,7 @@ GLOBAL_FLAGS = {
     "-q": False, "--quiet": False, "-y": False, "--yes": False,
     "--non-interactive": False, "-l": False, "--long": False, "-i": False,
     "--moref": False, "--insecure": False, "--log-file": True, "--svg": True, "--html": True,
-    "--all-envs": False, "--no-color": False, "--no-icons": False,
+    "--all-envs": False, "--no-color": False, "--no-icons": False, "--theme": True,
     "--version": False,
 }
 

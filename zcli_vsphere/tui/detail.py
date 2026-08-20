@@ -29,6 +29,7 @@ from .. import (
     hostview,
     inventory,
     metrics,
+    objects,
     ops,
     pageview,
     render,
@@ -107,8 +108,9 @@ SECTION_INDENT = 3
 # What each kind of storage-policy fact looks like. FTT is the one an operator scans for,
 # so it takes the accent; the level it implies sits beside it in the informational hue;
 # a rule that trades away a guarantee is warned about rather than listed.
-POLICY_COLOURS = {"ftt": theme.AMBER, "raid": theme.BLUE, "plain": theme.MUTED,
-                  "warn": theme.ORANGE}
+# Role names rather than colours: this is built at import, and the palette is chosen
+# after that — `theme.role` resolves them where they are drawn.
+POLICY_COLOURS = {"ftt": "AMBER", "raid": "BLUE", "plain": "MUTED", "warn": "ORANGE"}
 
 # The label column _sections gives a row that has one: its floor of fourteen plus the two
 # cells of gutter. Sections whose labels run longer measure their own; the utilisation
@@ -1347,7 +1349,7 @@ class DetailScreen(DeployRunner, Screen):
         """Icon, name, type — the same marker every other surface uses."""
         title = Text(" ")
         if self.app.settings.icons and self.spec.icon:
-            title.append(f"{self.spec.icon}  ", style=self.spec.colour or theme.CYAN)
+            title.append(f"{self.spec.icon}  ", style=objects.tint(self.spec.colour))
         title.append(f"{self.row.get('name', '?')}", style=theme.INK)
         title.append(f" · {self.spec.label} ", style=theme.MUTED)
         return title
@@ -1967,7 +1969,7 @@ class DetailScreen(DeployRunner, Screen):
                 # The rules on their own line as chips: the name is what the policy is
                 # called, these are what it does, and running them into one sentence made
                 # the reader parse a line they should be able to scan.
-                rows.append((" ", chips([(text, POLICY_COLOURS[kind]) for text, kind in tags]),
+                rows.append((" ", chips([(text, theme.role(POLICY_COLOURS[kind])) for text, kind in tags]),
                              None))
         return rows
 

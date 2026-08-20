@@ -28,13 +28,15 @@ from .widgets import PaneBar, pane_hints
 # success and warning and error escalate. Kept as a table rather than an if-chain so a
 # level nobody thought about still gets a colour instead of an exception.
 LEVEL_COLOUR = {
-    "TRACE": theme.MUTED,
-    "DEBUG": theme.BLUE,
-    "INFO": theme.INK,
-    "SUCCESS": theme.GREEN,
-    "WARNING": theme.AMBER,
-    "ERROR": theme.RED,
-    "CRITICAL": theme.RED,
+    # Role names, resolved where they are drawn: this table is built at import and the
+    # palette is chosen after that.
+    "TRACE": "MUTED",
+    "DEBUG": "BLUE",
+    "INFO": "INK",
+    "SUCCESS": "GREEN",
+    "WARNING": "AMBER",
+    "ERROR": "RED",
+    "CRITICAL": "RED",
 }
 
 
@@ -53,7 +55,7 @@ def render(entries: list[log.Entry], *, width: int = 0) -> Text:
         return out
 
     for entry in entries:
-        colour = LEVEL_COLOUR.get(entry.level, theme.INK)
+        colour = theme.role(LEVEL_COLOUR.get(entry.level, "INK"))
         out.append(f" {entry.time} ", style=theme.MUTED)
         # Bold as well as coloured: the levels that matter must not depend on colour
         # alone, which is the same rule the type markers follow.
@@ -111,7 +113,8 @@ class LogScreen(ModalScreen[None]):
         at_end = body.scroll_offset.y >= body.max_scroll_y - 1
 
         title = Text(" Logs  ", style=f"bold {theme.INK}")
-        title.append(f"{self.level}", style=LEVEL_COLOUR.get(self.level, theme.INK))
+        title.append(f"{self.level}",
+                     style=theme.role(LEVEL_COLOUR.get(self.level, "INK")))
         title.append(f" and above · {len(entries)} of {len(log.TAIL)} buffered",
                      style=theme.MUTED)
         self.query_one("#logs-title", Static).update(title)

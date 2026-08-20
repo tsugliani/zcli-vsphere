@@ -225,7 +225,7 @@ class ListScreen(Screen):
         spec = self.spec
         title = Text(" ")
         if self.app.settings.icons and spec.icon:
-            title.append(f"{spec.icon}  ", style=spec.colour or theme.CYAN)
+            title.append(f"{spec.icon}  ", style=objects.tint(spec.colour))
         title.append(f"{spec.title} ", style=theme.INK)
         return title
 
@@ -1425,7 +1425,7 @@ class PaletteScreen(ModalScreen[dict]):
                 body.append(f"   {rows[0].get('_age', '')}", style=theme.MUTED)
             else:
                 if self.app.settings.icons and spec.icon:
-                    body.append(f" {spec.icon} ", style=spec.colour or theme.CYAN)
+                    body.append(f" {spec.icon} ", style=objects.tint(spec.colour))
                 body.append(f" {spec.plural}", style=theme.CYAN)
                 body.append(f"   {len(rows)}", style=theme.MUTED)
             # The state marker goes at the *end* of the header. The left gutter belongs to
@@ -1615,6 +1615,28 @@ class ZcliApp(App):
 
     CSS_PATH = STYLE
     TITLE = "zcli-vsphere"
+
+    def get_css_variables(self) -> dict[str, str]:
+        """The palette, as variables the stylesheet reads.
+
+        The stylesheet used to carry the colours itself — a hundred and seventy-nine
+        hexes, thirty-four of them the same background — which meant a second palette was
+        a second stylesheet. It reads `$zc-panel` now, and this is where that comes from,
+        so dark and light are one file and one table.
+        """
+        return {**super().get_css_variables(), **theme.css_tokens()}
+
+    def repaint_palette(self) -> None:
+        """Re-read the stylesheet after the palette has changed, and redraw.
+
+        Textual resolves variables when it parses, so the CSS has to go round again — the
+        Python side follows on the next draw by itself, since everything reads `theme.X`
+        at draw time.
+        """
+        self.stylesheet.set_variables(self.get_css_variables())
+        self.stylesheet.reparse()
+        self.stylesheet.update(self)
+        self.refresh(layout=True)
 
     BINDINGS = [
         Binding("tab", "next_view", "next view", show=False),

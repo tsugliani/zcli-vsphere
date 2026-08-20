@@ -340,7 +340,8 @@ def test_non_interactive_implies_yes():
     ctx = Context()
     main_callback(ctx, env=None, as_json=False, verbose=0, quiet=True, yes=False,
                   non_interactive=True, long=False, moref=False, insecure=None,
-                  dry_run=False, log_file=None, no_color=True, show_version=False)
+                  dry_run=False, log_file=None, no_color=True, theme_name="dark",
+                  show_version=False)
 
     assert ctx.obj.non_interactive is True
     assert ctx.obj.yes is True, "--non-interactive has to imply --yes, or it still prompts"

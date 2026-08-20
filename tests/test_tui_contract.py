@@ -23,7 +23,10 @@ pytestmark = pytest.mark.unit
 # Names we override on purpose, with the framework's own meaning intact.
 # Overriding these is the documented way to extend Textual, not an accident.
 # `get_loading_widget` is the hook every `widget.loading = True` resolves through.
-DELIBERATE = {"compose", "on_mount", "render", "notify", "get_loading_widget"}
+# `get_css_variables` is Textual's own hook for exactly this: the palette, handed to the
+# stylesheet as `$zc-` variables. Overriding it is how it is meant to be used.
+DELIBERATE = {"compose", "on_mount", "render", "notify", "get_loading_widget",
+              "get_css_variables"}
 
 
 def _view_key(target: str) -> str:
@@ -305,10 +308,11 @@ def test_alarm_severity_colours():
     from zcli_vsphere import theme
     from zcli_vsphere.tui.panes import SEVERITY_COLOUR
 
-    assert SEVERITY_COLOUR["critical"] == theme.RED
-    assert SEVERITY_COLOUR["warning"] == theme.AMBER
-    assert SEVERITY_COLOUR["unknown"] == theme.BLUE
-    assert SEVERITY_COLOUR["ok"] == theme.GREEN
+    # Role names, resolved against whichever palette is in force — see `theme.role`.
+    assert theme.role(SEVERITY_COLOUR["critical"]) == theme.RED
+    assert theme.role(SEVERITY_COLOUR["warning"]) == theme.AMBER
+    assert theme.role(SEVERITY_COLOUR["unknown"]) == theme.BLUE
+    assert theme.role(SEVERITY_COLOUR["ok"]) == theme.GREEN
 
 
 def test_task_progress_bar_is_not_the_usage_gradient():
@@ -450,6 +454,62 @@ def test_the_console_links_are_the_two_that_work():
         "urn:vmomi:VirtualMachine:vm-1040:2c8f1b07-19b9-4b4b-97bc-ca1c9dbe341c/summary")
     # The ticket belongs to the console, which is the only link that can use one.
     assert urls["vmrc"] == "vmrc://clone:cst-VCT-1234@vcsa.lab.local/?moid=vm-1040"
+
+
+def test_the_theme_setting_repaints_the_app():
+    """F10 offers dark / light / auto, and choosing one has to be visible immediately.
+
+    Textual resolves CSS variables when it *parses*, so the Python side follows on the
+    next draw by itself — everything reads `theme.X` at draw time — while the stylesheet
+    does not until it goes round again. A setting that saves and changes nothing on screen
+    is the same as a setting that does not work.
+    """
+    import asyncio
+
+    from zcli_vsphere import config, theme
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.settings import OPTIONS, SettingsScreen
+
+    option = next(o for o in OPTIONS if o.attr == "theme")
+    assert option.choices == ("auto", "dark", "light"), option.choices
+    assert option.section == "APPEARANCE", option.section
+
+    async def switch() -> tuple[str, str, str]:
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(96, 30)) as pilot:
+            await pilot.pause()
+            was = app.get_css_variables()["zc-panel"]
+
+            screen = SettingsScreen()
+            app.push_screen(screen)
+            await pilot.pause()
+            # Through the pane's own save path, not by calling `theme.use` — the question
+            # is whether choosing it in the UI repaints, not whether the palette can move.
+            screen._save("theme", "light")
+            for _ in range(3):
+                await pilot.pause()
+            # Read off the parsed stylesheet rather than off the palette: the
+            # question is whether the CSS went round again.
+            painted = next(
+                str(rule.styles.background.hex).upper()
+                for rule in app.stylesheet.rules
+                if ".pane-modal" in str(rule.selector_names) and rule.styles.background)
+            return was, painted, theme.active()
+
+    saved = config.load().settings.theme
+    try:
+        before, after, active = asyncio.run(switch())
+    finally:
+        # This writes to the real config, like every other setting in the pane.
+        cfg = config.load()
+        cfg.settings.theme = saved
+        config.save(cfg)
+        theme.use("dark")
+
+    assert before.upper() == theme.PALETTES["dark"]["PANEL"], before
+    assert after.upper() == theme.PALETTES["light"]["PANEL"], after
+    assert active == "light"
 
 
 def test_datastore_disks_collapse_to_one_line_per_vm():
@@ -1291,11 +1351,17 @@ def test_every_type_is_distinguishable_without_icons():
     icons = [s.icon for s in TYPES.values() if s.icon]
     assert len(icons) == len(set(icons)), "two types share a glyph"
     # Colour need not be unique — the three-letter tag disambiguates — but where one is
-    # set it has to be a real hex value, or Rich renders the row unstyled and silently.
+    # set it has to name a palette role that exists, or Rich renders the row unstyled and
+    # silently. A role rather than a hex because the palette can change after this module
+    # is imported: a hex written here came out in the dark theme's colours on a light one.
+    from zcli_vsphere import objects, theme
+
     for tag, spec in TYPES.items():
         assert tag, "every type needs a tag for the icon-less fallback"
         if spec.colour:
-            assert spec.colour.startswith("#") and len(spec.colour) == 7, f"{tag}: {spec.colour}"
+            assert spec.colour in theme.PALETTES["dark"], f"{tag}: {spec.colour}"
+            resolved = objects.tint(spec.colour)
+            assert resolved.startswith("#") and len(resolved) == 7, f"{tag}: {resolved}"
 
 
 def test_settings_round_trip_through_the_encrypted_store():
@@ -1327,6 +1393,12 @@ def test_f10_opens_settings_and_space_toggles():
             await pilot.press("f10")
             await pilot.pause()
             assert isinstance(app.screen, SettingsScreen)
+            # To the icons row by name rather than by position: the first row is whichever
+            # option happens to be listed first, and space is for the toggles.
+            rows = app.screen._options()
+            app.screen.cursor = next(i for i, option in enumerate(rows)
+                                     if getattr(option, "attr", "") == "icons")
+            await pilot.pause()
             before = app.settings.icons
             await pilot.press("space")
             await pilot.pause()

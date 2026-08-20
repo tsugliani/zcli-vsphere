@@ -33,17 +33,18 @@ from .widgets import (
 log = mod("tui")
 
 SEVERITY_COLOUR = {
-    "critical": theme.RED,
-    "warning": theme.AMBER,
-    "ok": theme.GREEN,
-    "unknown": theme.BLUE,
+    # Role names — see `theme.role`. Built at import, drawn after a palette is chosen.
+    "critical": "RED",
+    "warning": "AMBER",
+    "ok": "GREEN",
+    "unknown": "BLUE",
 }
 
 TASK_COLOUR = {
-    "success": theme.GREEN,
-    "error": theme.RED,
-    "running": theme.CYAN,
-    "queued": theme.MUTED,
+    "success": "GREEN",
+    "error": "RED",
+    "running": "CYAN",
+    "queued": "MUTED",
 }
 
 
@@ -54,7 +55,7 @@ def severity_text(severity: str, acknowledged: bool = False) -> Text:
     is on it" is a property of the whole row, and the column it used to occupy was pushing
     the table past the width of a standard terminal.
     """
-    colour = SEVERITY_COLOUR.get(severity, theme.BLUE)
+    colour = theme.role(SEVERITY_COLOUR.get(severity, "BLUE"))
     if acknowledged:
         return Text(f"{theme.OK}{severity:<9}", style=theme.MUTED)
     return Text(f" {severity:<9}", style=f"bold {colour}")
@@ -258,7 +259,7 @@ class AlarmScreen(Screen):
             for level in ("critical", "warning", "unknown"):
                 if counts[level]:
                     summary.append(f"{counts[level]} {level}   ",
-                                   style=SEVERITY_COLOUR[level])
+                                   style=theme.role(SEVERITY_COLOUR[level]))
             acked = sum(1 for a in alarms if a.acknowledged)
             if acked:
                 summary.append(
@@ -332,7 +333,7 @@ class TaskScreen(Screen):
          lambda t: progress_bar(t.progress) if t.state in ("running", "queued")
          else Text(t.error if t.error else "", style=theme.RED)),
         ("state", "STATE",
-         lambda t: Text(t.state, style=TASK_COLOUR.get(t.state, theme.MUTED))),
+         lambda t: Text(t.state, style=theme.role(TASK_COLOUR.get(t.state, "MUTED")))),
         ("user", "USER", lambda t: Text(short_user(t.user), style=theme.MUTED)),
         ("started", "STARTED", lambda t: _clock(t.started or t.queued)),
         ("ended", "ENDED", lambda t: _clock(t.completed, date=False)),

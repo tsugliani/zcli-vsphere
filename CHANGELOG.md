@@ -17,6 +17,34 @@ new** page, above the full list read from this file. A test fails if a released 
 no section, and another if a highlight names a picture that does not exist — so the page
 cannot fall behind the file, and the file is still the only place the changelog is written.
 
+## [Unreleased]
+
+### Added
+
+- **A light theme, and a switch for it.** Asked for: the palette was built for a dark
+  terminal and there was nothing else. There are two now — the dark one unchanged, and one
+  built on [Catppuccin Latte](https://catppuccin.com/palette/) — on both surfaces, because
+  a light-terminal user reading `vm list` has the same problem as one reading the TUI.
+  `--theme dark|light|auto` on the command line, the same three in **F10**, and `auto` is
+  the default: it asks the terminal what colour it is painted with an OSC 11 query, which
+  is the one method that works over ssh, since the reply comes from the terminal you are
+  sitting at rather than the host the tool is running on. A terminal that will not answer,
+  no tty at all, a platform without termios — every path ends in dark rather than in a
+  delay or a traceback.
+
+  Latte's accents sit at 2.3–3.5:1 against its own base, which is fine in an editor and
+  thin as a terminal glyph, so each keeps its hue and loses lightness until it clears 4:1
+  — the floor the dark palette already held. Latte's red, blue and mauve arrive there
+  unaided and are used unchanged. A test measures every role in both palettes.
+
+  Two structural changes came with it. The TUI's stylesheet held 179 colours, thirty-four
+  of them the same background and two of them `#1E242E` and `#1E242D`; it reads `$zc-`
+  variables now, fed from the palette in force, so both themes are one file. And nineteen
+  tables around the app had frozen a colour at import — the log viewer's levels, an alarm's
+  severities, a task's states, every type descriptor — which under two palettes means the
+  light theme drawn in the dark one's colours. They name a role and resolve it where they
+  draw; a test walks every module in the package and fails on the next one.
+
 ## [0.2.3] — 2026-08-20
 
 ### Fixed

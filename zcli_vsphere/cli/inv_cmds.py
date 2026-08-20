@@ -2975,7 +2975,7 @@ def _index_tree(rows: list[dict], indent: str = "    ") -> Text:
         last = index == len(counts) - 1
         out.append(f"{indent}{'└' if last else '├'}─ ", style=theme.LINE)
         out.append_text(objects.marker(tag))
-        out.append(f"{label:<{width}}", style=(spec.colour if spec else "") or theme.CYAN)
+        out.append(f"{label:<{width}}", style=objects.tint(spec.colour if spec else ""))
         out.append(f"   {count:>4}\n", style=theme.MUTED)
     return out
 

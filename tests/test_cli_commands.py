@@ -3245,6 +3245,285 @@ def test_a_chosen_set_of_fields_comes_back_as_values():
     assert fields.value(row, "prop:summary.uncommitted", "ds") == "—"
 
 
+def _contrast(one: str, two: str) -> float:
+    """WCAG contrast ratio between two hex colours."""
+    def luminance(colour: str) -> float:
+        def channel(value: int) -> float:
+            fraction = value / 255
+            return (fraction / 12.92 if fraction <= 0.03928
+                    else ((fraction + 0.055) / 1.055) ** 2.4)
+
+        red, green, blue = (int(colour[at:at + 2], 16) for at in (1, 3, 5))
+        return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
+
+    dark, light = sorted((luminance(one), luminance(two)))
+    return (light + 0.05) / (dark + 0.05)
+
+
+def test_both_palettes_are_readable_on_their_own_ground():
+    """The light theme is Catppuccin Latte, and Latte's accents are 2.3–3.5:1 on its own
+    base — fine in an editor at 14pt, thin as a terminal glyph.
+
+    Every text role clears 4:1 here, which is the floor the dark palette already held: its
+    weakest is the muted grey at 4.15, and that one is deliberately quiet. Latte's red,
+    blue and mauve arrive there unaided and are used unchanged; the rest keep their hue and
+    lose lightness until they read. A colour that is merely *nearly* readable is exactly
+    the kind of thing that ships, so it is measured rather than eyeballed.
+    """
+    from zcli_vsphere import theme
+
+    # A rule and a ground are not text, and the two deep reds are deliberately dim: they
+    # say "older" rather than "broken", which is the whole point of them.
+    grounds = {"PANEL", "BAR", "LINE", "RAISED", "SELECTED", "ACTIVE", "RULE",
+               "RULE_STRONG", "WARM", "DEEP_RED"}
+
+    for name, palette in theme.PALETTES.items():
+        background = palette["PANEL"]
+        for role, colour in palette.items():
+            if role in grounds:
+                continue
+            ratio = _contrast(colour, background)
+            assert ratio >= 4.0, (
+                f"{name}: {role} {colour} is {ratio:.2f}:1 on {background} — under the "
+                "floor the dark palette holds")
+
+        # The accent carries text laid over it — a filter match, an inverse key cap — so
+        # the pair has to work in that direction too.
+        assert _contrast(palette["BAR"], palette["AMBER"]) >= 3.0, name
+
+
+def test_the_two_palettes_offer_the_same_roles():
+    """A role in one palette and not the other is an AttributeError on somebody's terminal
+    and nowhere else — the light theme is exercised by whoever runs a light terminal, which
+    is nobody writing this."""
+    from zcli_vsphere import theme
+
+    dark, light = theme.PALETTES["dark"], theme.PALETTES["light"]
+    assert set(dark) == set(light), set(dark) ^ set(light)
+    assert all(value.startswith("#") and len(value) == 7 for value in light.values()), light
+
+    # And every role is exported as a module attribute, since that is how the whole
+    # codebase reads them.
+    for role in dark:
+        assert isinstance(getattr(theme, role), str), role
+
+
+def test_switching_palettes_rebuilds_everything_derived_from_one():
+    """The failure this guards is a half-switched palette: a listing in the new colours
+    with its bars, its state words and its Rich styles still in the old ones.
+
+    Those tables — the Rich theme, the storage parts, the service and claim colours, the
+    two gradients — were literals beside the palette, which was correct until there were
+    two palettes. They are rebuilt on every switch, and this walks them looking for a
+    colour that belongs to the other one.
+    """
+    from zcli_vsphere import theme
+
+    try:
+        theme.use("light")
+        light = set(theme.PALETTES["light"].values())
+        dark = set(theme.PALETTES["dark"].values())
+
+        derived = [
+            ("RICH_THEME.ok", str(theme.RICH_THEME.styles["ok"].color.get_truecolor().hex)),
+            ("STYLE_HEX[warn]", theme.STYLE_HEX["warn"]),
+            ("STORAGE_PART[disks]", theme.STORAGE_PART["disks"]),
+            ("state_colour(on)", theme.state_colour("poweredOn")),
+            ("service_colour(vsan)", theme.service_colour("vsan")),
+            ("claim_colour(vmfs)", theme.claim_colour("vmfs")),
+            ("hexed(crit)", theme.hexed("crit")),
+            ("VERSION", theme.VERSION),
+            ("MATCH", theme.MATCH.split(" on ")[-1]),
+        ]
+        for label, colour in derived:
+            assert colour.upper() in {value.upper() for value in light}, (
+                f"{label} is {colour}, which is not in the light palette")
+            assert colour.upper() not in {v.upper() for v in dark - light}, label
+
+        # The gradients interpolate, so their ends are the test: 0% is the palette's green
+        # and 100% its red, whichever palette that is.
+        assert theme.gradient(0).upper() == theme.GREEN.upper()
+        assert theme.gradient(100).upper() == theme.RED.upper()
+        assert theme.behind_colour(1).upper() == theme.AMBER.upper()
+        assert theme.behind_colour(99).upper() == theme.DEEP_RED.upper()
+
+        # And a bar's track, which was a default argument evaluated once at import — so
+        # every bar in the light theme kept the dark theme's track until it was not.
+        assert theme.LINE in str(theme.bar_text(50, 10, theme.GREEN).spans[0].style)
+    finally:
+        theme.use("dark")
+
+    assert theme.gradient(0).upper() == theme.PALETTES["dark"]["GREEN"].upper()
+
+
+def test_the_stylesheet_holds_no_colours_of_its_own():
+    """The TUI's stylesheet carried 179 hexes, 34 of them the same background — which made
+    a second palette a second stylesheet.
+
+    They are `$zc-` variables now, fed from the palette in force. Two of the seven
+    in-between shades turned out to be `#1E242E` and `#1E242D`, which is the drift a
+    hundred and seventy-nine literals gets you.
+    """
+    import pathlib
+    import re
+
+    from zcli_vsphere import theme
+    from zcli_vsphere.tui.app import STYLE
+
+    css = pathlib.Path(STYLE).read_text()
+    assert not re.findall(r"#[0-9A-Fa-f]{6}", css), "a colour was written into the CSS"
+
+    used = set(re.findall(r"\$zc-[a-z-]+", css))
+    offered = {f"${name}" for name in theme.css_tokens()}
+    assert used <= offered, f"the CSS reads variables nothing defines: {used - offered}"
+
+
+def test_the_theme_is_asked_of_the_terminal_and_can_be_overridden(monkeypatch):
+    """Three inputs in order: what was typed, what was saved, what the terminal says.
+
+    The terminal is asked with OSC 11 — `ESC ] 11 ; ?` — because that reply comes from the
+    terminal emulator the operator is sitting at rather than from the host the tool is
+    running on, which is the only method that survives ssh and the only case that matters:
+    a light-terminal user on a remote box. Every failure ends in dark, because a palette is
+    not worth failing a command for.
+    """
+    from zcli_vsphere import palette
+
+    # Kept before anything is patched: `palette.detect` is replaced further down, and
+    # reading it back off the module afterwards returns the replacement.
+    real_detect = palette.detect
+
+    # A terminal that answers. Four hex digits per channel is what xterm sends; two and
+    # one are both legal and both seen.
+    monkeypatch.setattr(palette, "query_terminal", lambda timeout=0.0: None)
+    monkeypatch.delenv("COLORFGBG", raising=False)
+    assert palette.detect() == "dark", "a silent terminal must not be guessed at"
+
+    for reply, expected in ((b"\x1b]11;rgb:eeee/f1f1/f5f5\x07", "light"),
+                            (b"\x1b]11;rgb:17/1c/24\x1b\\", "dark"),
+                            (b"\x1b]11;rgb:f/f/f\x07", "light")):
+        parsed = palette._REPLY.search(reply.decode("ascii", "ignore"))
+        assert parsed, reply
+        channels = [palette._channel(part) for part in parsed.groups()]
+        assert ("light" if palette._is_light(*channels) else "dark") == expected, reply
+
+    # The variable rxvt exports, read only when the terminal said nothing: it is set by a
+    # shell and survives an ssh hop into a terminal that looks nothing like it.
+    for value, expected in (("15;0", "dark"), ("0;15", "light"), ("0;7", "light"),
+                            ("15;6", "dark"), ("nonsense", None), ("", None)):
+        monkeypatch.setenv("COLORFGBG", value)
+        assert palette.from_colorfgbg() == expected, value
+    monkeypatch.delenv("COLORFGBG", raising=False)
+
+    # Precedence: the flag wins, then the saved setting, then the terminal.
+    monkeypatch.setattr(palette, "detect", lambda: "light")
+    assert palette.resolve("dark", "light") == "dark"
+    assert palette.resolve(None, "dark") == "dark"
+    assert palette.resolve(None, "auto") == "light"
+    assert palette.resolve("auto", "dark") == "light", "an explicit --theme auto asks"
+
+    # A probe that raises is a dark terminal, not a traceback.
+    def explode(timeout=0.0):
+        raise OSError("no tty here")
+
+    monkeypatch.setattr(palette, "query_terminal", explode)
+    monkeypatch.setattr(palette, "detect", real_detect)
+    monkeypatch.delenv("COLORFGBG", raising=False)
+    assert palette.detect() == "dark"
+
+
+def test_the_theme_flag_switches_the_palette_for_the_whole_run(monkeypatch):
+    """`--theme light` before the console is built, or the console keeps the Rich theme of
+    whichever palette was in force when it was made — half the row in one theme and half in
+    the next, since the styles resolved per call would already have moved."""
+    from zcli_vsphere import theme
+
+    row = {"name": "NFS-01", "moref": "datastore-1", "tag": "ds", "path": "/dc/ds/NFS-01",
+           "summary.type": "NFS", "summary.capacity": 1_000_000_000_000,
+           "summary.freeSpace": 250_000_000_000, "obj": None}
+    try:
+        result, _ = run(monkeypatch, ["--theme", "light", "ds", "list"], rows=[row])
+        assert result.exit_code == 0, result.output
+        assert theme.active() == "light", "the run did not switch palettes"
+        assert theme.PALETTES["light"]["GREEN"] == theme.GREEN
+
+        # And the console that printed it was built with the light Rich theme rather than
+        # inheriting one made earlier in the process.
+        from zcli_vsphere import render
+
+        style = render.console().get_style("ok")
+        assert style.color.get_truecolor().hex.upper() == theme.GREEN.upper()
+
+        bad, _ = run(monkeypatch, ["--theme", "nope", "ds", "list"], rows=[row])
+        assert bad.exit_code == 2, bad.output
+        assert "no theme named" in bad.output
+    finally:
+        theme.use("dark")
+        render_module = __import__("zcli_vsphere.render", fromlist=["forget_console"])
+        render_module.forget_console()
+
+
+def test_no_module_freezes_a_colour_at_import():
+    """The failure mode of two palettes: a table built when the module loads, holding the
+    colours of whichever palette was in force at the time — which is always the dark one,
+    because that is the default and imports happen first.
+
+    Nineteen of them existed when the light theme was written: the log viewer's levels, an
+    alarm's severities, a task's states, a storage policy's terms, and every type
+    descriptor's colour. They all named a role instead, and this walks every module in the
+    package looking for the next one. It runs with the light palette in force and looks for
+    dark-palette hexes, because a colour that is in both palettes is not evidence of
+    anything.
+    """
+    import contextlib
+    import importlib
+    import pkgutil
+    import sys
+
+    import zcli_vsphere
+    from zcli_vsphere import theme
+
+    for module in pkgutil.walk_packages(zcli_vsphere.__path__, "zcli_vsphere."):
+        # An optional import that is not installed is not this test's business.
+        with contextlib.suppress(Exception):
+            importlib.import_module(module.name)
+
+    try:
+        theme.use("light")
+        only_dark = ({value.upper() for value in theme.PALETTES["dark"].values()}
+                     - {value.upper() for value in theme.PALETTES["light"].values()})
+
+        def walk(value, path, out, depth=0):
+            if depth > 3:
+                return
+            if isinstance(value, str):
+                for word in value.replace(" on ", " ").split():
+                    if word.upper() in only_dark:
+                        out.append(f"{path} = {value}")
+            elif isinstance(value, dict):
+                for key, item in value.items():
+                    walk(item, f"{path}[{key!r}]", out, depth + 1)
+            elif isinstance(value, (list, tuple, set)):
+                for index, item in enumerate(value):
+                    walk(item, f"{path}[{index}]", out, depth + 1)
+
+        frozen: list[str] = []
+        for name, module in list(sys.modules.items()):
+            # The palette module itself is where the colours are *supposed* to live.
+            if not name.startswith("zcli_vsphere") or name == "zcli_vsphere.theme":
+                continue
+            for attribute, value in vars(module).items():
+                if attribute.startswith("__"):
+                    continue
+                walk(value, f"{name}.{attribute}", frozen)
+    finally:
+        theme.use("dark")
+
+    assert not frozen, (
+        "these hold a dark-theme colour that a palette switch cannot reach — name the "
+        f"role and resolve it with theme.role(): {frozen}")
+
+
 def test_a_bare_invocation_prints_the_help(monkeypatch):
     """It launched the TUI, from when that was the only way in.
 
@@ -3496,7 +3775,9 @@ def test_the_index_tree_wears_the_same_type_markers_as_the_explorer():
         assert icon.plain.startswith(TYPES[tag].icon), tag
         assert text.plain.strip() == tag, tag
         assert len(icon.plain) == len(text.plain) == 4, (tag, icon.plain, text.plain)
-        assert icon.style == text.style == (TYPES[tag].colour or "#5FB6B6")
+        # The descriptor names a role; the marker draws the hex that role means in the
+        # palette in force.
+        assert icon.style == text.style == objects.tint(TYPES[tag].colour)
         # The TUI's name still works and is the same function underneath.
         assert tui_marker(tag, True).plain == icon.plain
 

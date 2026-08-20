@@ -21,6 +21,18 @@ GB = 1024**3
 MB = 1024**2
 
 
+def tint(role: str | None) -> str:
+    """A descriptor's colour role as a hex, in the palette in force.
+
+    Resolved at draw time rather than at import: a descriptor is built once, when the
+    module loads, and the palette can be switched afterwards — by `--theme light`, or by
+    somebody choosing it in F10 while the app is running.
+    """
+    if role and role.startswith("#"):
+        return role
+    return getattr(theme, role or "", "") or theme.CYAN
+
+
 @dataclass(frozen=True)
 class Column:
     header: str
@@ -68,7 +80,11 @@ class ObjectType:
     # every Nerd Font release since v1 and survives the v2→v3 renumbering that moved most
     # Material Design icons, so it is the safest bet for "whatever font they patched".
     icon: str = ""  # circle
-    colour: str = ""      # falls back to theme.CYAN
+    # The *name* of a palette role — "CYAN", "MAC" — rather than a hex, because a hex
+    # written here is read at import and the palette can change after that. `tint` below
+    # resolves it against whichever palette is in force. This was `theme.CYAN` until the
+    # light theme arrived and every type marker in it came out in the dark theme's colours.
+    colour: str = ""      # a role name; falls back to CYAN
     extra: dict = field(default_factory=dict)
 
     @property
@@ -156,7 +172,7 @@ def type_marker(tag: str, icons: bool) -> Any:
     from rich.text import Text
 
     spec = TYPES.get(tag)
-    colour = (spec.colour if spec and spec.colour else theme.CYAN)
+    colour = tint(spec.colour if spec else "")
     if icons and spec and spec.icon:
         return Text(f"{spec.icon}   ", style=colour)
     return Text(f"{tag:<4}", style=colour)
@@ -425,7 +441,7 @@ VM_PROPS = (
 
 VM = ObjectType(
     tag="vm",
-    colour=theme.INK,
+    colour="INK",
     icon="\uf108",  # desktop
     label="Virtual machine",
     plural="VIRTUAL MACHINES",
@@ -450,7 +466,7 @@ VM = ObjectType(
 
 TEMPLATE = ObjectType(
     tag="tpl",
-    colour=theme.AMBER,
+    colour="AMBER",
     icon="\uf24d",  # clone
     label="Template",
     plural="TEMPLATES",
@@ -593,7 +609,7 @@ def host_mem(row: dict) -> str:
 
 HOST = ObjectType(
     tag="h",
-    colour=theme.CYAN,
+    colour="CYAN",
     icon="\uf233",  # server
     label="Host",
     plural="HOSTS",
@@ -659,7 +675,7 @@ def drs_cell(row: dict) -> str:
 
 CLUSTER = ObjectType(
     tag="cl",
-    colour=theme.CYAN,
+    colour="CYAN",
     icon="\uf0e8",  # sitemap
     label="Cluster",
     plural="CLUSTERS",
@@ -727,7 +743,7 @@ def ds_used_style(row: dict) -> str:
 
 DATASTORE = ObjectType(
     tag="ds",
-    colour=theme.BLUE,
+    colour="BLUE",
     icon="\uf1c0",  # database
     label="Datastore",
     plural="DATASTORES",
@@ -834,7 +850,7 @@ def pg_name_style(row: dict) -> str:
 
 NETWORK = ObjectType(
     tag="pg",
-    colour=theme.MAC,
+    colour="MAC",
     icon="\uf1e0",  # share-alt
     label="Network",
     plural="NETWORKS",
@@ -862,7 +878,7 @@ NETWORK = ObjectType(
 
 DVSWITCH = ObjectType(
     tag="dvs",
-    colour=theme.MAC,
+    colour="MAC",
     icon="\uf0ec",  # exchange
     label="Distributed switch",
     plural="SWITCHES",
@@ -929,7 +945,7 @@ def vapp_state_style(row: dict) -> str:
 
 VAPP = ObjectType(
     tag="va",
-    colour=theme.GREEN,
+    colour="GREEN",
     icon="\uf1b3",  # cubes
     label="vApp",
     plural="VAPPS",
@@ -952,7 +968,7 @@ VAPP = ObjectType(
 
 RESPOOL = ObjectType(
     tag="rp",
-    colour=theme.GREEN,
+    colour="GREEN",
     icon="\uf1b2",  # cube
     label="Resource pool",
     plural="RESOURCE POOLS",
@@ -990,7 +1006,7 @@ RESPOOL = ObjectType(
 
 FOLDER = ObjectType(
     tag="f",
-    colour=theme.MUTED,
+    colour="MUTED",
     icon="\uf07b",  # folder
     label="Folder",
     plural="FOLDERS",
@@ -1013,7 +1029,7 @@ FOLDER = ObjectType(
 # as several roots of one tree is an extra row here, not a redesign.
 VCENTER = ObjectType(
     tag="vc",
-    colour=theme.AMBER,
+    colour="AMBER",
     # A globe: the one thing that contains all the others. The three it must not be
     # confused with are taken — server is a host, building is a datacenter, sitemap is a
     # cluster — and this reads as "the whole estate" at one cell against all three.
@@ -1028,7 +1044,7 @@ VCENTER = ObjectType(
 
 DATACENTER = ObjectType(
     tag="dc",
-    colour=theme.ORANGE,
+    colour="ORANGE",
     icon="\uf1ad",  # building
     label="Datacenter",
     plural="DATACENTERS",
@@ -1066,7 +1082,7 @@ POD = ObjectType(
     tag="pod",
     label="Datastore cluster",
     plural="DATASTORE CLUSTERS",
-    colour=theme.BLUE,
+    colour="BLUE",
     icon="\uf247",  # object-group: a set of datastores, not another datastore
     heading="Datastore Clusters",
     vim_type=vim.StoragePod,

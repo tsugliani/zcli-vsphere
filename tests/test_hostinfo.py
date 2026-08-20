@@ -417,7 +417,9 @@ def test_a_storage_tag_wears_the_colour_its_subsystem_wears_everywhere_else():
     # A VMFS partition is a datastore, and wears the colour this app gives datastores.
     from zcli_vsphere.objects import TYPES
 
-    assert theme.claim_colour("vmfs6") == TYPES["ds"].colour
+    # The descriptor names a role — `theme.role` is what turns that into a colour, and
+    # what lets the whole palette move.
+    assert theme.claim_colour("vmfs6") == theme.role(TYPES["ds"].colour)
     # ESXi's own system partition is not a datastore, so it does not get to look like
     # one. It reads `esx-osdata` — the volume's name — rather than `vmfs-l`, the
     # filesystem flavour, because the row is answering what is on the disk.

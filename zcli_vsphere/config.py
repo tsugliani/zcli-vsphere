@@ -113,6 +113,20 @@ class Settings(BaseModel):
     icons: bool = True
     hide_agent_vms: bool = True
 
+    # dark, light, or auto. Auto asks the terminal what colour it is painted — over ssh
+    # the reply comes from the terminal the operator is sitting at, which is the only
+    # place the answer actually is. Saved rather than detected every time once you have
+    # chosen: a probe is a round trip to a terminal, and an operator who has said which
+    # they want should not be asked again.
+    theme: str = "auto"
+
+    @field_validator("theme")
+    @classmethod
+    def _known_palette(cls, value: str) -> str:
+        """A hand-edited config naming a palette that does not exist falls back to auto
+        rather than raising: a colour is not worth refusing to start over."""
+        return value if value in ("auto", "dark", "light") else "auto"
+
     # Which container types open by default in the explorer. Pools and vApps are left out:
     # they are units you open when you mean to, and the cluster above them already lists
     # every VM they hold. Everything else is the shape of the estate, and a tree that hides

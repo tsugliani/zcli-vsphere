@@ -214,6 +214,18 @@ def err_console() -> Console:
     return _err_console
 
 
+def forget_console() -> None:
+    """Drop the cached console, so the next one is built with the palette in force.
+
+    A `Console` keeps the Rich theme it was constructed with, which means a listing
+    printed through one built before `--theme light` took effect is a listing in the other
+    palette — half the row in one theme and half in the next, since the styles resolved
+    per call would already have moved.
+    """
+    global _console
+    _console = None
+
+
 def console(*, no_color: bool = False) -> Console:
     global _console, _no_color
     if _console is None:

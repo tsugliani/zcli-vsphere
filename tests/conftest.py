@@ -62,3 +62,22 @@ def demo_session():
     from zcli_vsphere.demo import DemoSession
 
     return DemoSession()
+
+
+@pytest.fixture
+def light_theme():
+    """Draw this test in the light palette, and put the dark one back afterwards.
+
+    The palette is module state — every call site reads `theme.X` at draw time, which is
+    what makes switching possible at all — so a test that switches and does not restore
+    hands the next test a light-themed app and an image diff nobody asked for.
+    """
+    from zcli_vsphere import render, theme
+
+    theme.use("light")
+    render.forget_console()
+    try:
+        yield
+    finally:
+        theme.use("dark")
+        render.forget_console()
