@@ -268,7 +268,16 @@ def resolve(session, ref: str, tag: str | None = None, *, many: bool = False) ->
         hits = [r for r in candidates if r["path"] == wanted.rstrip("/")]
         if hits:
             return hits
-        raise NotFound(f"no object at {wanted}", near=_near(candidates, wanted.rsplit("/", 1)[-1]))
+        # Which vCenter was actually searched. Reported: a path copied from one
+        # environment, run against the default, and the message said "no object at
+        # /lab-…/vm/Discovered virtual machine/thing" without ever saying where it looked —
+        # so it read as "your path is wrong" when the path was right and the vCenter was
+        # not. The name-based error a few lines down has always said `on <env>`.
+        raise NotFound(
+            f"no object at {wanted} on {session.env.name}",
+            near=_near(candidates, wanted.rsplit("/", 1)[-1]),
+            hint=_elsewhere(session, wanted),
+        )
 
     hits = [r for r in candidates if r.get("name") == ref]
     if not hits:
@@ -303,6 +312,39 @@ def await_object(session, ref: str, tag: str, *, timeout: float = 30.0) -> dict:
             last = exc
             _time.sleep(1.0)
     raise last or NotFound(f"{ref} did not appear within {timeout:.0f}s")
+
+
+def _elsewhere(session, wanted: str) -> str:
+    """"That path is on another vCenter" — from the local index, without connecting.
+
+    The first segment of an inventory path is a datacenter, and a datacenter name belongs
+    to one vCenter in practice. When an index for another environment holds that path, say
+    so: the answer to "no object at /lab-…/vm/thing" is nearly always `-e lab-a`, and
+    working that out by hand means opening `env list` and guessing.
+    """
+    try:
+        from . import index as index_mod
+        from .config import load as load_config
+
+        tail = wanted.rsplit("/", 1)[-1]
+        for name in load_config().environments:
+            if name == session.env.name:
+                continue
+            entry = index_mod.load(name)
+            if not entry.written:
+                continue
+            if any(row.get("path") == wanted for row in entry.rows):
+                return f"that path is on {name} — add -e {name}"
+            # A weaker but still useful answer: the datacenter is theirs, the object is
+            # not. Says which vCenter to look on without claiming the object is there.
+            root = wanted.split("/")[1] if wanted.count("/") > 1 else ""
+            if root and any(row.get("path", "").startswith(f"/{root}/")
+                            for row in entry.rows):
+                return (f"{root} is a datacenter on {name}, and {tail} is not in its "
+                        f"index — try -e {name}, or refresh with zcli-vsphere index")
+    except Exception:  # noqa: BLE001 - a hint is never worth an exception
+        pass
+    return ""
 
 
 def resolve_one(session, ref: str, tag: str | None = None) -> dict:

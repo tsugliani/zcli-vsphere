@@ -389,3 +389,58 @@ def test_the_extra_read_only_happens_when_something_is_orphaned():
     session._adopt_vapp_members("group-d1")
 
     assert asked == [], "it read the inventory for a vApp that is not there"
+
+
+@pytest.mark.unit
+def test_a_path_from_another_vcenter_says_which_one(monkeypatch, tmp_path):
+    """Reported: a path copied out of one environment, run against the default, and the
+    error said `no object at /lab-…/vm/Discovered virtual machine/zcli-duplicatename` — no
+    mention of *where* it looked. It read as "your path is wrong" when the path was right
+    and the vCenter was not, and the name-based error beside it has always said `on <env>`.
+
+    The answer is nearly always `-e <the other one>`, and the local index knows it without
+    connecting to anything.
+    """
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import config, inventory
+    from zcli_vsphere import index as index_mod
+    from zcli_vsphere.errors import NotFound
+
+    monkeypatch.setattr(config, "load", lambda: N(
+        environments={"here": None, "there": None}, settings=config.Settings()))
+    monkeypatch.setattr(index_mod, "load", lambda name: N(
+        written=1.0,
+        rows=[{"path": "/far-dc/vm/folder/thing", "name": "thing", "tag": "vm"}]
+        if name == "there" else []))
+
+    session = N(env=N(name="here"), cached=lambda tag: [])
+    monkeypatch.setattr(inventory, "all_rows", lambda session, tags=None: [])
+
+    with pytest.raises(NotFound) as raised:
+        inventory.resolve(session, "/far-dc/vm/folder/thing", "vm")
+
+    assert "on here" in str(raised.value), "the error does not say where it looked"
+    assert "-e there" in (raised.value.hint or ""), raised.value.hint
+
+
+@pytest.mark.unit
+def test_the_hint_stays_quiet_when_it_knows_nothing(monkeypatch):
+    """No index, no other environment, no guess. A hint that fires on everything is one
+    people learn to skip."""
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import config, inventory
+    from zcli_vsphere import index as index_mod
+    from zcli_vsphere.errors import NotFound
+
+    monkeypatch.setattr(config, "load", lambda: N(
+        environments={"here": None}, settings=config.Settings()))
+    monkeypatch.setattr(index_mod, "load", lambda name: N(written=0.0, rows=[]))
+    monkeypatch.setattr(inventory, "all_rows", lambda session, tags=None: [])
+
+    session = N(env=N(name="here"), cached=lambda tag: [])
+    with pytest.raises(NotFound) as raised:
+        inventory.resolve(session, "/dc/vm/thing", "vm")
+
+    assert not (raised.value.hint or ""), raised.value.hint

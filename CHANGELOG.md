@@ -21,6 +21,14 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Fixed
 
+- **A path that is not on this vCenter says so, and says which one it is on.** Reported: a
+  path copied out of one environment, run against the default, answered `no object at
+  /lab-…/vm/Discovered virtual machine/zcli-duplicatename` — without ever saying where it
+  had looked. It reads as "your path is wrong" when the path is right and the vCenter is
+  not; the name-based error beside it has always said `on <env>`. The message now names the
+  environment, and when the local index holds that path under another one it says which:
+  *that path is on lab-a — add -e lab-a*. No connection is made to work it out.
+
 - **A VM inside a vApp has its whole inventory path again.** Every one of them came out as
   `/its-own-name` — in `ls`, in `find -l` and in `--json`. vCenter reports **no** `parent`
   at all for a vApp member and puts the vApp in `parentVApp` instead, so the path walk
