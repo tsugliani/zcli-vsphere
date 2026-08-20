@@ -17,7 +17,7 @@ new** page, above the full list read from this file. A test fails if a released 
 no section, and another if a highlight names a picture that does not exist — so the page
 cannot fall behind the file, and the file is still the only place the changelog is written.
 
-## [Unreleased]
+## [0.2.3] — 2026-08-20
 
 ### Fixed
 

@@ -64,6 +64,104 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.2.3",
+        date="2026-08-20",
+        headline="Two days of using the tool in anger, and the list of everything it got "
+                 "wrong: snapshots came back read-only, --json returns data rather than "
+                 "pictures of it, and every reading command answers for every vCenter you "
+                 "name.",
+        highlights=(
+            Case(
+                slug="rel-023-snapshots",
+                title="Snapshots, reading and only reading",
+                prose="""Implemented once, removed with the operations it came with, and
+                what went with it was the part asked for most: which machines are carrying
+                snapshots, how old, and what they are costing. `list` sweeps an environment
+                in one batched call and sorts by size; `tree` draws the chain, because on a
+                branched tree the <em>shape</em> is the information and a date-sorted list
+                hides it; `info` is one snapshot in full. All three take a VM, a path or
+                nothing at all, and all three take `--all-envs`. There is no create, no
+                revert, no delete, and a test walks the command tree and fails the build if
+                one appears.""",
+                tui="detail_screen_vm",
+                cli="snapshot-tree",
+                keys="Enter, then the STORAGE section",
+                command="zcli-vsphere -e vcf910400 vm snapshot tree",
+                note="""Sizes are the redo logs the snapshots are pinning. On a branched
+                tree they are left blank rather than guessed — the nth redo log belongs to
+                the nth snapshot only on a straight chain.""",
+            ),
+            Case(
+                slug="rel-023-json",
+                title="--json returns data, not pictures of it",
+                prose="""Seven reports in a row: <code>"evc": "—"</code>,
+                <code>"hosts": "3"</code>, <code>"cpu": "56 GHz"</code>, sections carrying
+                bar glyphs and box-drawing topology diagrams. Every column on every type now
+                declares a machine value beside the one it prints; every `info` section is
+                built from the sources its rows read rather than from the rows; and a set of
+                fields you chose yourself goes through the same door. Two tests walk the
+                descriptors and every payload and fail on a string carrying a drawing or a
+                number in quotes. `-j` is `--json`, because the flag typed most often was
+                the longest one on the line.""",
+                tui="every_pane_has_a_picture[detail.CopyScreen]",
+                cli="vm-list",
+                keys="Ctrl+Y, then J",
+                command="zcli-vsphere vm list --limit 8",
+                note="""The TUI emits the same shape rather than one that resembles it:
+                the same test reads both.""",
+            ),
+            Case(
+                slug="rel-023-across",
+                title="Everything that should span vCenters, does",
+                prose="""`alarm list`, `tag list`, `template list`, `events`, `tasks`,
+                `updates`, `env test` and `doctor --connect` all accepted `--all-envs` and
+                `-e "cloud, timetest"` and answered about one vCenter — which is worse than
+                refusing the flag, because it looks like an answer. A test now enumerates
+                the command tree and runs every command that offers the flag against two
+                stub vCenters, so the next one added is covered whether or not anybody
+                remembers. `updates` was rewritten while it was there: each end of the
+                comparison is one value, and how far behind is coloured by how far.""",
+                tui="explorer_with_two_vcenters",
+                cli="updates-two",
+                keys="a, to open a second vCenter in the tree",
+                command='zcli-vsphere -e "cloud, timetest" updates',
+                note="""Ctrl+K searches every vCenter open in the tree, and `@` still
+                reaches the ones you are not connected to.""",
+            ),
+            Case(
+                slug="rel-023-icons",
+                title="Type markers everywhere, and a flag for terminals without them",
+                prose="""The explorer's icons now appear wherever the command line names a
+                type — `ls`, `find`, `related`, the index tree and every listing — in the
+                same colours, and never in `--json`. `--no-icons` swaps them for three
+                coloured letters, for an ssh session onto a stock box or a terminal whose
+                font draws boxes where the glyphs should be. Both forms are four cells wide,
+                so nothing reflows when you change your mind.""",
+                tui="explorer_without_icons",
+                cli="no-icons",
+                keys="F10, appearance",
+                command="zcli-vsphere --no-icons ls /",
+            ),
+            Case(
+                slug="rel-023-index",
+                title="The local index says what it holds",
+                prose="""`index list` gives each environment a heading — objects and age —
+                with a tree of what is in it underneath, one line per type in the
+                inventory's own order, vCenter at the top and virtual machines at the
+                bottom. `index refresh --all-envs` writes them all in one run and prints
+                what went in, which is also how you find out that a type the account cannot
+                see was skipped. Above it, three lines saying what the index is, what reads
+                it and what it costs.""",
+                tui="palette_groups_every_type",
+                cli="index",
+                keys="Ctrl+K, then @",
+                command="zcli-vsphere index list",
+                note="""Names, paths, morefs and the addresses a search matches — nothing
+                that is not already on your screen, and nothing fetched behind your back.""",
+            ),
+        ),
+    ),
+    Release(
         version="0.2.2",
         date="2026-08-19",
         headline="Activity reads like a log — the newest at the bottom, with the day it "
