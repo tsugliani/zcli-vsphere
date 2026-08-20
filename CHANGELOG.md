@@ -103,7 +103,10 @@ cannot fall behind the file, and the file is still the only place the changelog 
   in a column of their own. A run of eleven counts separated by dots was a paragraph you
   had to read; this is a shape you can look at. Above it, three lines saying what the index
   is, what reads it and what it costs — the F10 setting explains the staleness and `--help`
-  explains the flags, and neither is on screen at the moment you run the command. `index --show` was
+  explains the flags, and neither is on screen at the moment you run the command. Each row
+  carries the same type marker the explorer draws, icon or three coloured letters depending
+  on what you set; the marker moved to the shared descriptors so both surfaces read one
+  implementation of "what colour is a datastore". `index --show` was
   a flag on a command whose job was writing. `index list` gives each environment's object
   count, its age and a breakdown by type; `index refresh --all-envs` writes them all in one
   run and prints what went in — `37 objects · 15 virtual machines · 8 folders · 3 hosts …`,

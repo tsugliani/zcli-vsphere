@@ -2560,12 +2560,18 @@ def _index_tree(rows: list[dict], indent: str = "    ") -> Text:
     # `distributed switch` — the singular, two characters shorter — out of line with the
     # column it sits in.
     width = max(len(named(tag, count)) for tag, count in counts)
+    # The same marker the explorer draws — icon or three coloured letters, whichever the
+    # operator has set on F10 — so a type looks the same wherever this tool mentions it.
+    from .. import config as config_mod
+
+    icons = config_mod.settings().icons
     out = Text()
     for index, (tag, count) in enumerate(counts):
         spec = TYPES.get(tag)
         label = named(tag, count)
         last = index == len(counts) - 1
         out.append(f"{indent}{'└' if last else '├'}─ ", style=theme.LINE)
+        out.append_text(objects.type_marker(tag, icons))
         out.append(f"{label:<{width}}", style=(spec.colour if spec else "") or theme.CYAN)
         out.append(f"   {count:>4}\n", style=theme.MUTED)
     return out

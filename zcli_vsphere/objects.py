@@ -114,6 +114,27 @@ def is_root_pool(row: dict) -> bool:
     return parent is not None and isinstance(parent, vim.ComputeResource)
 
 
+def type_marker(tag: str, icons: bool) -> Any:
+    """The "what kind of thing is this" cell, as an icon or as coloured text.
+
+    Both forms are exactly four cells wide, so a list does not reflow when the setting
+    changes. Without a Nerd Font the icons render as boxes, which is why the text form
+    exists and why it is coloured rather than plain: the type is still conveyed, by hue and
+    three letters instead of a glyph.
+
+    Lives here rather than in the TUI's widgets because the command line wants the same
+    marker and cannot import Textual to get it — and two implementations of "what colour
+    is a datastore" is exactly the drift the descriptors exist to prevent.
+    """
+    from rich.text import Text
+
+    spec = TYPES.get(tag)
+    colour = (spec.colour if spec and spec.colour else theme.CYAN)
+    if icons and spec and spec.icon:
+        return Text(f"{spec.icon}   ", style=colour)
+    return Text(f"{tag:<4}", style=colour)
+
+
 def is_agent(row: dict) -> bool:
     """A VM whose lifecycle something else owns: vCLS, EAM appliances and the like.
 

@@ -3176,3 +3176,34 @@ def test_events_and_tasks_answer_for_every_environment_named(monkeypatch):
                     rows_by_env={"a": [], "b": []})
     assert "something happened in a" in result.output
     assert not any(line.strip().startswith("a ") for line in result.output.splitlines())
+
+
+def test_the_index_tree_wears_the_same_type_markers_as_the_explorer():
+    """Asked for: the icons the TUI draws, in the index listing too.
+
+    One implementation, in `objects`, because the command line wants the same marker and
+    cannot import Textual to get it — and two answers to "what colour is a datastore" is
+    the drift the descriptors exist to prevent. The three-letter form is what a terminal
+    without a Nerd Font gets, and both are four cells wide so the column does not move.
+    """
+    from zcli_vsphere import objects
+    from zcli_vsphere.objects import TYPES
+    from zcli_vsphere.tui.widgets import type_marker as tui_marker
+
+    for tag in ("vm", "h", "ds", "pg", "cl"):
+        icon = objects.type_marker(tag, True)
+        text = objects.type_marker(tag, False)
+        assert icon.plain.startswith(TYPES[tag].icon), tag
+        assert text.plain.strip() == tag, tag
+        assert len(icon.plain) == len(text.plain) == 4, (tag, icon.plain, text.plain)
+        assert icon.style == text.style == (TYPES[tag].colour or "#5FB6B6")
+        # The TUI's name still works and is the same function underneath.
+        assert tui_marker(tag, True).plain == icon.plain
+
+    from zcli_vsphere.cli.inv_cmds import _index_tree
+
+    tree = _index_tree([{"tag": "vm"}, {"tag": "vm"}, {"tag": "h"}]).plain
+    # Plural by count, from the descriptor: two VMs and one host, not "1 hosts".
+    assert "virtual machines" in tree and "host " in tree and "hosts" not in tree
+    # One row per type, and the counts still line up at the end of each.
+    assert [line.split()[-1] for line in tree.splitlines()] == ["2", "1"]

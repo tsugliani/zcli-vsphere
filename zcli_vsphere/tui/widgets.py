@@ -423,20 +423,11 @@ def pane_hints(*pairs: tuple[str, str]) -> Text:
 
 
 def type_marker(tag: str, icons: bool) -> Text:
-    """The "what kind of thing is this" cell, as an icon or as coloured text.
+    """The type cell. The implementation is in `objects`, because the command line draws
+    the same marker and cannot import Textual to get it."""
+    from ..objects import type_marker as shared
 
-    Both forms are exactly four cells wide, so a tree does not reflow when the setting
-    changes. Without a Nerd Font the icons render as boxes, which is why the text form
-    exists and why it is coloured rather than plain: type is still conveyed, just by hue
-    and three letters instead of a glyph.
-    """
-    from ..objects import TYPES
-
-    spec = TYPES.get(tag)
-    colour = (spec.colour if spec and spec.colour else theme.CYAN)
-    if icons and spec and spec.icon:
-        return Text(f"{spec.icon}   ", style=colour)
-    return Text(f"{tag:<4}", style=colour)
+    return shared(tag, icons)
 
 
 # One spinner for the whole app, so every "still working" mark turns at the same rate and
