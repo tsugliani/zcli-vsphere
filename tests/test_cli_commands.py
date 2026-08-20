@@ -3317,3 +3317,23 @@ def test_a_run_that_picked_its_own_vcenter_says_which_one(monkeypatch):
     for flags in ({"env_name": "lab"}, {"all_envs": True}, {"as_json": True},
                   {"quiet": True}):
         assert said(**flags) == "", flags
+
+
+def test_the_tui_does_not_print_which_vcenter(monkeypatch):
+    """`zcli-vsphere tui` printed the "which vCenter" line and then took the screen.
+
+    The TUI's own header says which environment on every screen, all the time, so the line
+    is redundant there — and it is printed onto a terminal that is about to be replaced by
+    the alternate screen, so nobody ever sees it. Just launch.
+    """
+    launched: list = []
+    from zcli_vsphere.tui import app as tui_app
+
+    monkeypatch.setattr(tui_app, "run", lambda state: launched.append(state))
+
+    result, _ = run(monkeypatch, ["tui"])
+
+    assert result.exit_code == 0, result.output
+    assert launched, "the TUI did not start"
+    assert launched[0]._said_where, "the TUI would announce its environment"
+    assert "·" not in result.output, result.output

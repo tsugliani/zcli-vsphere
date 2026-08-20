@@ -9190,3 +9190,76 @@ def test_the_console_pane_has_the_two_keys_it_advertises():
     # And the footer names exactly the keys the pane binds.
     keys = {binding.key for binding in ConsoleScreen.BINDINGS}
     assert {"b", "v", "o", "ctrl+y"} <= keys, keys
+
+
+def test_the_palette_searches_every_vcenter_open_in_the_tree():
+    """Reported: open `cloud` and `timetest` in the tree, press Ctrl+K, and only one of
+    them answers.
+
+    The sessions are already connected and their inventories already cached — the tree drew
+    them — so searching all of them is local filtering rather than four handshakes. `@`
+    still reaches the vCenters you are *not* connected to, from their indexes on disk, and
+    those rows stay marked `_remote` because opening one has to connect first.
+
+    Each row carries the session it came from, which is what a detail page reads to make
+    that vCenter active when the object opens: half a page reading one vCenter while the
+    other half reads another is worse than switching.
+    """
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def search():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 34)) as pilot:
+            await pilot.pause()
+            second = DemoSession()
+            second.env.name = "timetest"
+            app.sessions = {"cloud": app.session, "timetest": second}
+            await pilot.press("ctrl+k")
+            for _ in range(4):
+                await pilot.pause()
+            for key in "esxi1":
+                await pilot.press(key)
+            for _ in range(6):
+                await pilot.pause()
+            rows = list(app.screen._flat)
+            return rows, second
+
+    rows, second = asyncio.run(search())
+
+    envs = {row.get("_env") for row in rows}
+    assert envs == {"cloud", "timetest"}, envs
+    # And a row from the second one carries its session, not the active one.
+    theirs = next(row for row in rows if row.get("_env") == "timetest")
+    assert theirs["_session"] is second
+    assert not theirs.get("_remote"), "a connected vCenter is not a remote one"
+
+
+def test_one_vcenter_open_means_no_environment_column():
+    """The other half: with a single vCenter in the tree the rows say nothing about which
+    one, because there is nothing to tell apart and a column of one repeated name is
+    noise."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def search():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 34)) as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+k")
+            for _ in range(4):
+                await pilot.pause()
+            for key in "esxi1":
+                await pilot.press(key)
+            for _ in range(6):
+                await pilot.pause()
+            return list(app.screen._flat)
+
+    rows = asyncio.run(search())
+
+    assert rows, "the palette found nothing at all"
+    assert not any(row.get("_env") for row in rows), "a single vCenter labelled its rows"

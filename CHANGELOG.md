@@ -105,6 +105,13 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Added
 
+- **Ctrl+K searches every vCenter open in the tree.** Open two and only one answered. The
+  sessions are already connected and their inventories already cached — the tree drew them
+  — so searching all of them is local filtering rather than a handshake per keystroke. Each
+  row says which environment it came from, and carries the session that found it, so
+  opening one makes that vCenter active exactly as opening from the tree does. `@` still
+  reaches the vCenters you are *not* connected to, from their indexes on disk.
+
 - **A run that picks its own vCenter says which one.** With no `-e` and no `--all-envs` a
   command uses the default, and the default is invisible — which is how a path from one
   environment comes to be run against another with nothing on screen to say so. One muted

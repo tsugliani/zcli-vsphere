@@ -7,7 +7,7 @@
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>v0.2.2</em></b>
-      <span>841 unit tests · 32 live</span></div>
+      <span>844 unit tests · 32 live</span></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
 <a class="topic" data-page="index" href="index.html"><span>Overview</span><em>What this is, and what it is for</em></a>
 <a class="topic active" data-page="changelog" href="changelog.html"><span>What&#x27;s new</span><em>Every release, and what it looks like</em></a>
@@ -143,6 +143,14 @@ real row.</p>
 </ul>
 <h3>Added</h3>
 <ul>
+<li>
+<p><strong>Ctrl+K searches every vCenter open in the tree.</strong> Open two and only one answered. The
+sessions are already connected and their inventories already cached — the tree drew them
+— so searching all of them is local filtering rather than a handshake per keystroke. Each
+row says which environment it came from, and carries the session that found it, so
+opening one makes that vCenter active exactly as opening from the tree does. <code>@</code> still
+reaches the vCenters you are <em>not</em> connected to, from their indexes on disk.</p>
+</li>
 <li>
 <p><strong>A run that picks its own vCenter says which one.</strong> With no <code>-e</code> and no <code>--all-envs</code> a
 command uses the default, and the default is invisible — which is how a path from one

@@ -1319,7 +1319,24 @@ class PaletteScreen(ModalScreen[dict]):
                 tag_filter, text = tag, query[len(tag) + 1 :]
                 break
 
-        grouped = inventory.search(self.app.session, text, (tag_filter,) if tag_filter else None)
+        # Every vCenter open in the tree, not just the active one. Opening two and being
+        # answered about one is the fault this fixes: the sessions are already connected
+        # and their inventories already cached — the tree drew them — so this is local
+        # filtering, not four handshakes. `@` still reaches the ones you are *not*
+        # connected to, from their indexes on disk.
+        tags = (tag_filter,) if tag_filter else None
+        sessions = self.app.sessions or {"": self.app.session}
+        several = len(sessions) > 1
+        grouped: dict[str, list[dict]] = {}
+        for name, session in sessions.items():
+            if session is None:
+                continue
+            for tag, rows in inventory.search(session, text, tags).items():
+                if several:
+                    # `_session` is what a detail page reads to make that vCenter active
+                    # when the object opens; `_env` is what the row says out loud.
+                    rows = [{**row, "_env": name, "_session": session} for row in rows]
+                grouped.setdefault(tag, []).extend(rows)
         order = [t for t in PALETTE_ORDER if t in grouped] + [
             t for t in grouped if t not in PALETTE_ORDER
         ]
@@ -1428,6 +1445,11 @@ class PaletteScreen(ModalScreen[dict]):
                 body.append_text(type_marker(row.get("tag", ""), self.app.settings.icons))
                 body.append(f"{row.get('name', ''):<26.25}",
                             style=theme.INK if index == self.cursor else theme.MUTED)
+                if row.get("_env") and not remote:
+                    # Which vCenter it is in, when more than one is open: two labs with the
+                    # same naming scheme have four `esxi11`s between them, and a list that
+                    # does not say which is a list you cannot act on.
+                    body.append(f"{row['_env']:<11.10}", style=theme.AMBER)
                 if remote:
                     # An index holds a path and nothing else worth a column; the path is
                     # what answers the question that sent you here.

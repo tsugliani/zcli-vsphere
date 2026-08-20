@@ -154,7 +154,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>v0.2.2</em></b>
-      <span>841 unit tests · 32 live</span></div>
+      <span>844 unit tests · 32 live</span></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
 <a class="topic active" data-page="index" href="#index"><span>Overview</span><em>What this is, and what it is for</em></a>
 <a class="topic" data-page="changelog" href="#changelog"><span>What&#x27;s new</span><em>Every release, and what it looks like</em></a>
@@ -622,6 +622,14 @@ real row.</p>
 </ul>
 <h3>Added</h3>
 <ul>
+<li>
+<p><strong>Ctrl+K searches every vCenter open in the tree.</strong> Open two and only one answered. The
+sessions are already connected and their inventories already cached — the tree drew them
+— so searching all of them is local filtering rather than a handshake per keystroke. Each
+row says which environment it came from, and carries the session that found it, so
+opening one makes that vCenter active exactly as opening from the tree does. <code>@</code> still
+reaches the vCenters you are <em>not</em> connected to, from their indexes on disk.</p>
+</li>
 <li>
 <p><strong>A run that picks its own vCenter says which one.</strong> With no <code>-e</code> and no <code>--all-envs</code> a
 command uses the default, and the default is invisible — which is how a path from one
@@ -35017,7 +35025,7 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s s
         an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.</div><div class="cmds"><table><tbody>
-        <tr><td>unit</td><td>841 tests, including 75 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
+        <tr><td>unit</td><td>844 tests, including 75 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
         <tr><td>live read-only</td><td>Inventory, batching bounds, descriptor parsing against real hardware.</td></tr>
         <tr><td>live mutating</td><td>Behind a second flag. Creates and destroys only its own prefixed objects.</td></tr>
         <tr><td>the pictures</td><td>Every TUI screenshot on this site is a test's own snapshot, so a screen cannot be shown unless something renders it. Every CLI capture is one live run exported twice — <code>--svg</code> for the picture, <code>--html</code> for the same output as selectable text — and a test fails if the two halves disagree about what was run.</td></tr>
