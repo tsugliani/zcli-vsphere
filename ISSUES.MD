@@ -1,5 +1,3 @@
-- Theme support, the current theme is perfect for catppuccin/dark terminals but light theme doesn't exist.
-- Make Ctrl+C behave like Ctrl+Q
-- clipboard support over SSH
-
-
+- ~~Theme support, the current theme is perfect for catppuccin/dark terminals but light theme doesn't exist.~~ done: two palettes, `--theme` and F10, auto-detected with OSC 11.
+- ~~Make Ctrl+C behave like Ctrl+Q~~ done: quits, unless there is a selection to copy.
+- ~~clipboard support over SSH~~ done: OSC 52 first over ssh, local helpers first at home.

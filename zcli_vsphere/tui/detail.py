@@ -1155,7 +1155,9 @@ class ConsoleScreen(ModalScreen[None]):
         import sys
         import webbrowser
 
-        if os.environ.get("SSH_CONNECTION"):
+        from .. import clipboard
+
+        if clipboard.over_ssh():
             self.app.copy_to_clipboard(url)
             self.notify(f"no local {what} over ssh — url copied, paste it there")
             return

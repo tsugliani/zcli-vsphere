@@ -19,6 +19,26 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Ctrl+C quits.** Textual 8 took the key for copy-selection and left a notification in
+  its place — *press Ctrl+Q to quit* — which is an answer to a question nobody asked: the
+  muscle memory for "get me out of this" predates both this app and the framework. It
+  quits, unless there is text selected, in which case it copies that: the one case where
+  the other meaning is the one that was wanted, and quitting on a keystroke somebody
+  pressed to copy is the more expensive of the two mistakes.
+
+- **The clipboard reaches the machine you are sitting at, over ssh.** `pbcopy` and
+  `xclip` write to the clipboard of the machine the *process* is on, and the failure that
+  matters is not the remote box with no helper — it is the remote box that has `xclip` and
+  an X display, copies the path successfully, and leaves you pasting whatever was on your
+  own clipboard before. Over ssh the terminal is now asked first, with OSC 52, which the
+  terminal emulator turns into a clipboard write on its own machine; locally the helpers
+  are still preferred and OSC 52 is the fallback for a machine that has none. Wrapped for
+  tmux and screen, which swallow escape sequences they are not asked to pass through, and
+  refused rather than truncated past what a terminal will take — pasting something that
+  looks complete is the worse outcome. Both surfaces share one definition of "over ssh".
+
 ### Added
 
 - **A light theme, and a switch for it.** Asked for: the palette was built for a dark

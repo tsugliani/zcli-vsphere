@@ -456,6 +456,54 @@ def test_the_console_links_are_the_two_that_work():
     assert urls["vmrc"] == "vmrc://clone:cst-VCT-1234@vcsa.lab.local/?moid=vm-1040"
 
 
+def test_ctrl_c_quits_unless_there_is_something_to_copy():
+    """Asked for: "make Ctrl+C behave like Ctrl+Q".
+
+    Textual 8 took the key for copy-selection and put a notification in its place —
+    *press Ctrl+Q to quit* — which is an answer to a question nobody asked: the muscle
+    memory for "get me out of this" predates both this app and Textual. It quits.
+
+    It still copies when there is a selection, because that is the one case where the
+    other meaning is the one that was wanted, and quitting on a keystroke somebody pressed
+    to copy is the more expensive of the two mistakes.
+    """
+    import asyncio
+
+    from textual.widgets import Static
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    async def press_with_selection(select: bool) -> tuple[bool, list[str]]:
+        app = ZcliApp(DemoSession())
+        copied: list[str] = []
+        async with app.run_test(size=(96, 30)) as pilot:
+            await pilot.pause()
+            app.copy_to_clipboard = copied.append
+            if select:
+                # What dragging the mouse across a pane produces, set directly: the
+                # gesture is a mouse-down, a drag and a mouse-up, and none of the three is
+                # what this test is about.
+                from textual.geometry import Offset
+                from textual.selection import Selection
+
+                target = app.screen.query(Static).first()
+                app.screen.selections = {target: Selection(Offset(0, 0), Offset(6, 0))}
+                await pilot.pause()
+            await pilot.press("ctrl+c")
+            for _ in range(3):
+                await pilot.pause()
+            return app._running, copied
+
+    running, copied = asyncio.run(press_with_selection(False))
+    assert not running, "ctrl+c did not quit"
+    assert not copied
+
+    running, copied = asyncio.run(press_with_selection(True))
+    assert copied, "ctrl+c quit with text selected instead of copying it"
+    assert running, "ctrl+c copied and quit"
+
+
 def test_the_theme_setting_repaints_the_app():
     """F10 offers dark / light / auto, and choosing one has to be visible immediately.
 

@@ -3524,6 +3524,80 @@ def test_no_module_freezes_a_colour_at_import():
         f"role and resolve it with theme.role(): {frozen}")
 
 
+def test_the_clipboard_reaches_the_machine_the_operator_is_sitting_at(monkeypatch):
+    """Asked for: clipboard support over ssh.
+
+    `pbcopy` and `xclip` write to the clipboard of the machine the *process* is on, which
+    over ssh is the wrong one — and the failure that matters is not the remote box with no
+    helper, it is the remote box that has `xclip` and an X display, copies your path
+    successfully, and leaves you pasting whatever was on your own clipboard before. So over
+    ssh the terminal is asked first, with OSC 52, which the terminal emulator turns into a
+    clipboard write on its own machine.
+    """
+    import base64
+
+    from zcli_vsphere import clipboard
+
+    # Kept before it is replaced below — reading it back off the module afterwards returns
+    # the replacement.
+    real_to_terminal = clipboard.to_terminal
+
+    sent: list[str] = []
+    tried: list[str] = []
+    monkeypatch.setattr(clipboard, "to_terminal",
+                        lambda text: bool(sent.append(text)) or True)
+    monkeypatch.setattr(clipboard, "_helpers",
+                        lambda text: bool(tried.append(text)) or True)
+
+    monkeypatch.delenv("SSH_CONNECTION", raising=False)
+    monkeypatch.delenv("SSH_TTY", raising=False)
+    assert clipboard.copy("local") is True
+    assert tried == ["local"] and not sent, "sitting at the machine, use its own clipboard"
+
+    monkeypatch.setenv("SSH_CONNECTION", "10.0.0.1 22 10.0.0.2 22")
+    sent.clear(), tried.clear()
+    assert clipboard.copy("remote") is True
+    assert sent == ["remote"] and not tried, "over ssh the terminal is the right clipboard"
+
+    # And when the terminal cannot be reached, the helpers are still tried rather than the
+    # copy being reported as done.
+    monkeypatch.setattr(clipboard, "to_terminal", lambda text: False)
+    sent.clear(), tried.clear()
+    assert clipboard.copy("fallback") is True
+    assert tried == ["fallback"]
+
+    # The sequence itself: OSC 52, base64, to the terminal rather than to stdout — a run
+    # piped into a file still has a terminal, and printing this into the pipe would put
+    # escape codes in somebody's file and copy nothing.
+    written: list[bytes] = []
+    monkeypatch.setattr(clipboard, "to_terminal", real_to_terminal)
+    monkeypatch.setattr(clipboard.os, "open", lambda path, flags: 9)
+    monkeypatch.setattr(clipboard.os, "close", lambda handle: None)
+    monkeypatch.setattr(clipboard.os, "write",
+                        lambda handle, data: written.append(data) or len(data))
+    monkeypatch.delenv("TMUX", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
+
+    assert clipboard.to_terminal("/tmp/vcsa.png") is True
+    payload = base64.b64encode(b"/tmp/vcsa.png").decode()
+    assert written == [f"\x1b]52;c;{payload}\x07".encode()], written
+
+    # tmux passes nothing through unless it is inside its own sequence with the escapes
+    # doubled, which is why a copy from inside tmux used to do nothing at all.
+    written.clear()
+    monkeypatch.setenv("TMUX", "/tmp/tmux-501/default,123,0")
+    assert clipboard.to_terminal("x") is True
+    assert written[0].startswith(b"\x1bPtmux;\x1b\x1b]52"), written[0]
+    assert written[0].endswith(b"\x1b\\"), written[0]
+
+    # Past what a terminal will accept, it says so rather than sending a sequence that
+    # silently truncates — pasting something that looks complete is the worse outcome.
+    monkeypatch.delenv("TMUX", raising=False)
+    written.clear()
+    assert clipboard.to_terminal("x" * (clipboard.OSC52_LIMIT + 1)) is False
+    assert not written
+
+
 def test_a_bare_invocation_prints_the_help(monkeypatch):
     """It launched the TUI, from when that was the only way in.
 

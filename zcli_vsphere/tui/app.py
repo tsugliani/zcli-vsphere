@@ -1653,6 +1653,12 @@ class ZcliApp(App):
         Binding("f10", "settings", "settings", show=False),
         Binding("f12", "logs", "logs", show=False),
         Binding("q", "back_or_quit", "back", show=False),
+        # Ctrl+C quits. Textual 8 took the key for copy-selection and left a notification
+        # in its place telling you to press Ctrl+Q — an answer to a question nobody asked,
+        # since the muscle memory for "get me out of this" is older than this app and
+        # older than Textual. It still copies when there *is* something selected, because
+        # that is the one case where the other meaning is the one you wanted.
+        Binding("ctrl+c", "copy_or_quit", "quit", show=False),
         # Derived from the bar rather than written out beside it: the digits and the bar
         # drifted apart once already, and nothing failed when they did.
         *[
@@ -1721,6 +1727,24 @@ class ZcliApp(App):
         from .envs import EnvScreen
 
         self.switch_screen(EnvScreen())
+
+    async def action_copy_or_quit(self) -> None:
+        """Copy the selection if there is one; otherwise quit.
+
+        Two kinds of selection to look at: the screen's, which is what dragging the mouse
+        across a pane produces, and the focused widget's own, which is what an `Input`
+        keeps for the text inside it. Neither of them binds this key itself, so a copy has
+        to happen here or not at all — and quitting on a keystroke somebody pressed to
+        copy is the more expensive of the two mistakes.
+        """
+        selected = self.screen.get_selected_text()
+        if not selected:
+            selected = getattr(self.focused, "selected_text", "") or ""
+        if selected:
+            self.copy_to_clipboard(selected)
+            self.notify(f"{len(selected)} characters copied")
+            return
+        await self.action_quit()
 
     def action_back_or_quit(self) -> None:
         """`q` goes back when there is somewhere to go back to.
