@@ -840,7 +840,9 @@ def test_no_row_is_cut_or_run_together_by_the_data_it_is_given():
     from zcli_vsphere.hostview import _hba_line, _lun_line, _pnic_line, _vmk_line, _widths
 
     long_id = "t10.NVMe____Micron_7450_MTFDKCC1T9TFR_______________6D66573A0275A000"
-    long_switch = "vcsa-lab-a_DC4438-vrack"
+    # A provider's switch name, in the shape they really take — long enough to be the
+    # case this measures — without naming somebody's production estate.
+    long_switch = "provider-198-51-100-7_DC4438-vrack"
 
     nics = [Pnic(device="vmnic0", mac="b8:ce:f6:ff:cd:78", speed_mb=50000,
                  driver="nmlx5_core", driver_version="4.23.6.5.0-1vmw.803.0.0",

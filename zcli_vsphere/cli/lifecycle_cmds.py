@@ -94,7 +94,8 @@ def updates_cmd(
         if envs:
             line.append(f"{row.get('_env', ''):<{width + 2}}", style="accent")
         # Padded two wider than it truncates, so a name of exactly the maximum length
-        # still has a gap after it: `vcsa.lab-a.examplevCenter` was one row of
+        # still has a gap after it: a provider's vCenter, named after the host it runs
+        # on, is exactly 26 characters and printed as `…examplevCenter` — one row of
         # this listing, read off a real vCenter.
         line.append(f"{row['name']:<28.26}", style="ink")
         line.append(f"{row['kind']:<9}", style="muted")

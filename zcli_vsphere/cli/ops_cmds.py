@@ -240,7 +240,8 @@ def register(vm_app: typer.Typer) -> None:
         # and ran straight into the switch name at a guessed ten.
         vlan_w = max([6] + [len(f"vlan {net['_vlan']}") for net in targets
                             if net.get("_vlan")]) + 1
-        # The switch names are the longest thing here — `vcsa-lab-a_DC4438-vrack`
+        # The switch names are the longest thing here — a provider names them after the
+        # host and the datacenter, thirty-odd characters
         # is 31 — and a guessed 24 ran the note after it straight into the name.
         switch_w = max([6] + [len(str(net.get("_switch", ""))) for net in targets]) + 2
         for net in targets:

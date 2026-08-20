@@ -948,7 +948,7 @@ ALARMS = [
     # A provider vCenter's hostname, which is what fixed column widths keep losing:
     # 26 characters against a guessed 21. The fixture's own name is short enough to hide
     # the problem, which is why it did.
-    _alarm("Certificate Status", "critical", "vcsa.lab-a.example", "Folder", 18,
+    _alarm("Certificate Status", "critical", "vcsa.zpod-dc01.example", "Folder", 18,
            entity_ref=ROOT_FOLDER),
 ]
 

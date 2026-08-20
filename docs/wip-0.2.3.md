@@ -1,0 +1,81 @@
+# Work in progress — the road to 0.2.3
+
+Kept as the work happens rather than written up afterwards, like `wip-0.2.0.md` before it.
+Everything here is on `main`; the changelog entry for each is under `[Unreleased]`.
+
+0.2.3 was not planned as a release. It is a QA pass: the operator used the tool for two
+days and reported what did not work, and this is that list, in the order it arrived.
+
+## 1 · The incident — a vCenter shut down by its own client · **done**
+
+`vm shutdown vcsa -y` against the environment `vcsa` serves. Tools is running on an
+appliance, so the "no Tools" refusal did not apply, `ShutdownGuest()` went out, and the
+session died mid-call. The vCenter stayed off for three days, and I reported it to its
+owner twice as an unexplained outage while the cause was a log line I had written.
+
+Fixed in two places: the power operations refuse when the target is the appliance serving
+the session (matched on the endpoint pyVmomi's stub is talking to, against the guest
+hostname and every address Tools reports), and the website capture tool refuses
+state-changing verbs outright rather than judging each one. The `shutdown-refused`
+screenshot — a picture of that outage, captioned as a feature — is deleted.
+
+Build book entry 226.
+
+## 2 · `--json` returns data, not pictures of it · **done**
+
+Seven reports in a row: `"evc": "—"`, `"hosts": "3"`, `"cpu": "56 GHz"`, sections carrying
+bar glyphs and box-drawing topology diagrams.
+
+- Every list column on every type declares a machine value.
+- Every type with sections — VM, host, cluster, network, pool, vApp, datastore — builds its
+  `--json` payload from the sources the printed rows read, never from the rows.
+- Two tests walk the descriptors and every payload and reject a string that carries a
+  drawing or is a number in quotes.
+
+Build book entry 227.
+
+## 3 · Everything that should span environments, does · **done**
+
+`alarm list`, `tag list`, `template list`, `events`, `tasks`, `env test` and
+`doctor --connect` all accepted `--all-envs` and `-e "a, b"` and answered about one
+vCenter. Tags and alarms list each environment's own with the environment named; the
+template catalog is local, so it gained a synced column per environment instead.
+
+## 4 · Listings stop truncating, and say what they are · **done**
+
+- A column that needs more than it declared takes it from the terminal's spare width, and
+  gives it back when the terminal is small.
+- Type markers — the explorer's icons, or three coloured letters — wherever the command
+  line names a type, and `--no-icons` for a terminal whose font has none.
+- `index list` and `index refresh --all-envs`, with a tree per environment in inventory
+  order and three lines saying what the index is for.
+
+## 5 · Paths and environments · **done**
+
+- A VM inside a vApp had a path of `/its-own-name`: vCenter reports no `parent` for a vApp
+  member and puts the vApp in `parentVApp`. Build book entry 228.
+- A not-found path now names the environment it searched, and points at the one that holds
+  it, from the local index. Build book entry 229.
+- A run that picks the default environment says which, once, before the first answer.
+
+## 6 · The TUI · **done**
+
+- Ctrl+K searches every vCenter open in the tree, not just the active one.
+- The explorer stops dropping into the spinner to refresh: the spinner is for having
+  nothing to show, not for being busy. Build book entry 231.
+- Settings keys straightened out — Tab walks sections, arrows adjust, Enter offers the
+  values worth having.
+- The console pane's `y` and `v` do what the footer says, and fall back to the clipboard
+  over ssh.
+
+## 7 · Two hangs, both mine · **done**
+
+A hidden spinner kept its 12 fps timer, so the app was never idle and `pilot.pause()`
+waited forever; and a settings test walked tabs with a `while` on a key that no longer
+walks tabs. Both took the whole suite down rather than failing. Build book entry 230.
+
+## 8 · Cut 0.2.3 — **waiting on the QA pass**
+
+`zcli_vsphere/__init__.py`, the `[Unreleased]` heading, and a `Release` in
+`tools/site_data.py` with two to five highlights, each naming a TUI snapshot and a CLI
+capture. Not yet done: the operator is still testing.

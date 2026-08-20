@@ -30,11 +30,11 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 - **A path that is not on this vCenter says so, and says which one it is on.** Reported: a
   path copied out of one environment, run against the default, answered `no object at
-  /lab-…/vm/Discovered virtual machine/zcli-duplicatename` — without ever saying where it
+  /provider-dc/vm/Discovered virtual machine/duplicate-name` — without ever saying where it
   had looked. It reads as "your path is wrong" when the path is right and the vCenter is
   not; the name-based error beside it has always said `on <env>`. The message now names the
   environment, and when the local index holds that path under another one it says which:
-  *that path is on lab-a — add -e lab-a*. No connection is made to work it out.
+  *that path is on `provider` — add -e provider*. No connection is made to work it out.
 
 - **A VM inside a vApp has its whole inventory path again.** Every one of them came out as
   `/its-own-name` — in `ls`, in `find -l` and in `--json`. vCenter reports **no** `parent`
@@ -107,8 +107,8 @@ cannot fall behind the file, and the file is still the only place the changelog 
   the one you have as a bare number, so the two ends of the comparison were written in
   different languages. Both carry the name now, both drop the product word the row's own
   column already gives, and `--json` keeps the feed's full names. A hostname of exactly the
-  column width no longer collides with the column beside it — `lab-…examplevCenter` was a
-  real row.
+  column width no longer collides with the column beside it — a provider's vCenter, named
+  after the host it runs on, printed as `…examplevCenter` on a real row.
 
 ### Added
 

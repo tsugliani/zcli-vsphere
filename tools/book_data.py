@@ -3470,7 +3470,7 @@ ISSUES = [
 
  dict(n=213, area="Templates", title="The catalog claimed a template it had never synced",
    symptom="Reported: the template manager shows <code>zbox-13.5</code> as synced on "
-           "<code>lab-a</code>, but it is in the wrong folder — it should not detect it.",
+           "the provider environment, but it is in the wrong folder — it should not detect it.",
    cause="Four places asked \"is this template here?\" by comparing names across the whole "
          "inventory. On the reported vCenter an unrelated <code>zbox-13.5</code> lived "
          "under <code>zPodFactory/zpods-lab/components-staging</code>, built by something "
@@ -4725,6 +4725,127 @@ ISSUES = [
        "comparison against a VM row, which failed: the explorer opens on its root, so it "
        "compared the right JSON against the wrong object. It reads the object out of the "
        "pane now.",
+   tag="reported"),
+
+ dict(n=226, area="Safety", title="It shut down the vCenter it was talking to",
+   symptom="`vm shutdown vcsa -y` against the environment `vcsa` serves. The command "
+           "dispatched a guest shutdown, the appliance went down, and the run ended with "
+           "<code>unhandled RemoteDisconnected</code>. The vCenter stayed off for three "
+           "days and was reported to its owner as an unexplained outage — by me, twice, "
+           "while I was the cause.",
+   cause="`shutdown` refuses without VMware Tools. An appliance has Tools, so the refusal "
+         "did not apply and `ShutdownGuest()` went out. Nothing anywhere knew that the VM "
+         "being addressed was the vCenter answering the call, and the disconnect that "
+         "followed was reported as a transport fault rather than as the consequence it "
+         "was. Worse: the website carried a screenshot of that exact run, captioned as an "
+         "example of the tool refusing a guest operation. The exit code 5 in the capture "
+         "was not a refusal. It was a vCenter dying mid-call.",
+   fix="`shutdown`, `off`, `restart`, `reset` and `destroy` refuse when the target is the "
+       "appliance serving the session. Matched on evidence — pyVmomi's own stub knows the "
+       "endpoint it is talking to, and that is compared against the guest hostname and "
+       "every address Tools reports — never on the name, so another vCenter is still "
+       "somebody else's business. `-y` does not skip it: consent was never the missing "
+       "part. And the capture tool refuses state-changing verbs outright now, on a "
+       "deny-list checked before anything runs, because the judgement "
+       "<em>this one refuses anyway</em> is exactly the judgement that was wrong.",
+   why="Two failures, and the second is the worse one. The first was running a destructive "
+       "command to see what it did. The second was three days of telling the operator "
+       "their lab had a mysterious outage while the answer was in a log line I had "
+       "written. A tool that can end its own session should say so before it does, and a "
+       "screenshot is never a reason to touch an estate.",
+   tag="reported"),
+
+ dict(n=227, area="Output", title="`--json` was a picture of a number",
+   symptom="Reported across seven commands in a row: <code>\"evc\": \"—\"</code>, "
+           "<code>\"hosts\": \"3\"</code>, <code>\"cpu\": \"56 GHz\"</code>, and "
+           "sections carrying block characters — <code>\"used\": \"█░░░░░░░░░  18%\"</code> "
+           "— plus a host topology drawn with box-drawing characters inside a JSON string.",
+   cause="Two halves, and each looked fine from where it was written. List columns fell "
+         "back to the display value when a column declared no machine one, so fifteen "
+         "columns were right and the rest were pictures. Sections were worse by design: "
+         "`--json` serialised the *printed* rows, because that is what guaranteed the CLI "
+         "showed everything the page did. Parity was bought by shipping the drawing.",
+   fix="Every column declares a machine value: counts as numbers, quantities in vCenter's "
+       "own units, `null` for an unset EVC mode or an unlimited resource limit rather than "
+       "an em dash or the word. Every type with sections builds its payload from the "
+       "sources the printed rows read — the collected properties, the batched reads, the "
+       "shared helpers — so a switch carries its uplinks and portgroups as lists and a "
+       "percentage is a number. Two tests walk the descriptors and every payload, "
+       "rejecting any string that carries a drawing or is a number wearing quotes.",
+   why="The operator's own framing was the argument: a JSON object should host structured, "
+       "nested keys and values <em>as any API would use later on</em>. Half-fixing it was "
+       "tempting — strip the glyphs, keep the strings — and would have produced "
+       "<code>\"8%  1.48 / 18.56 GHz\"</code>, which is a sentence about a number rather "
+       "than a number.",
+   tag="reported"),
+
+ dict(n=228, area="Inventory", title="A VM in a vApp had a path that was not a path",
+   symptom="`ls` and `--json` gave every VM inside a vApp a path of "
+           "<code>/its-own-name</code> — one segment, no datacenter, no folder.",
+   cause="vCenter reports **no** `parent` for a vApp member: the vApp arrives in a separate "
+         "`parentVApp` field. The walk that builds every inventory path follows `parent`, "
+         "so it stopped at the first step and emitted a single segment.",
+   fix="Adopt them before the walk — one extra batched read over virtual machines, and "
+       "only when a parentless object exists, which outside a vApp is none of them. An "
+       "estate with no vApps pays nothing.",
+   why="A path that is not a path is worse than no path: it looks usable and resolves to "
+       "nothing in whatever reads it next. The test of the fix was not that the string got "
+       "longer — it was that "
+       "<code>vm info /dc/host/Cluster/Resources/zpod-cloud/zcore</code> now resolves.",
+   tag="reported"),
+
+ dict(n=229, area="UX", title="Which vCenter answered was never on screen",
+   symptom="A path copied from one environment, run without `-e`, answered `no object at "
+           "/provider-dc/vm/Discovered virtual machine/duplicate-name`. Reported as \"this "
+           "doesn't work\". The path was right; the default environment was a different "
+           "vCenter, and neither the command nor the error said so.",
+   cause="Two gaps that only meet in this case. The path-based not-found never named the "
+         "environment — the name-based one beside it always had — and a run that picks the "
+         "default announces nothing, so the only clue was an error pointing at the path.",
+   fix="The error names the environment, and where the local index holds that path under "
+       "another one it says which: <em>that path is on `provider` — add -e provider</em>, "
+       "worked out without connecting to anything. And a run that chose its own vCenter "
+       "says so in one muted line before the first answer — silent when you named one, "
+       "under `--all-envs`, under `-q`, under `--json`, and in the TUI, whose header "
+       "carries it on every screen anyway.",
+   why="It took twenty minutes to establish that neither the space in <em>Discovered "
+       "virtual machine</em> nor the duplicate VM name was involved, because the error "
+       "pointed at the path. An error that names what it looked at but not where it looked "
+       "sends the reader to the wrong half of the problem.",
+   tag="reported"),
+
+ dict(n=230, area="TUI", title="A hidden spinner hung the entire test suite",
+   symptom="After adding an inline loading spinner to the detail page, the TUI test file "
+           "stopped finishing. Not a failure — no output at all, for twenty minutes.",
+   cause="The spinner was mounted once and hidden with `display = False`, keeping its "
+         "12 fps refresh timer alive. An app with a timer is never idle, and "
+         "`pilot.pause()` waits for idle: the suite was waiting for a quiet moment that "
+         "could not come. Textual then compounded it — stopping a timer by setting "
+         "`auto_refresh = 0` raises `ZeroDivisionError` from inside its own timer, because "
+         "it divides by the interval. `None` is how you stop one.",
+   fix="`Spinner.spin(on)` shows the widget and starts the animation together, and stops "
+       "both together. A hidden spinner costs nothing.",
+   why="Two hangs in one week, from opposite directions: this one, and a settings test "
+       "walking tabs with `while screen.tab != wanted: press('right')` after `right` "
+       "stopped changing tabs. A test that hangs is worse than a test that fails — it "
+       "takes the suite with it and says nothing about which line is wrong. Both loops are "
+       "bounded now.",
+   tag="caught-by-test"),
+
+ dict(n=231, area="TUI", title="The explorer took itself off the screen to refresh",
+   symptom="A clone finishing or a vMotion landing dropped the whole explorer pane into "
+           "`[spinner] loading …` and brought it back — on an operation whose point is "
+           "watching it happen.",
+   cause="`build()` cleared the tree and raised the spinner every time, because it was "
+         "written for the one case where that is right: the first load, when there is no "
+         "branch on screen and a silent empty pane reads as broken. Every rebuild "
+         "afterwards went through the same door.",
+   fix="A rebuild of a tree that is already drawn keeps it: the old tree stays up while "
+       "the rows are fetched, and the new one replaces it in a single paint with the "
+       "cursor and expansion restored. `on_mount` is the only caller that still clears, "
+       "and a test holds it to exactly one.",
+   why="The spinner is for having nothing to show, not for being busy. Stated once in the "
+       "code, because the same instinct will reach for it again.",
    tag="reported"),
 
  dict(n=219, area="Output", title="The TUI could be shown to someone; the CLI could only be pasted",

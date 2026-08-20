@@ -390,7 +390,8 @@ def size_columns(table, headers: tuple[str, ...], rows: list[list[Text]]) -> Non
 
     Fixed widths are a guess about somebody else's estate, and the guess is always a
     little too small: `administrator@cloud.zpod.io` is 27 characters against a guessed 26,
-    and a vCenter called `vcsa.lab-a.example` is 26 against a guessed 21. Measuring
+    and a provider's vCenter, named after the host it runs on, is 26 against a
+    # guessed 21. Measuring
     the content cannot be wrong, and where the total does not fit, the table scrolls —
     which is Textual's job and not something to pre-empt by cutting the value.
 

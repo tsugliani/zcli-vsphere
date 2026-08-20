@@ -567,16 +567,13 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
              rather than out of the pane — which is the case the backing code exists for,
              since building the wrong backing object is accepted and then does nothing.""",
              [],
-             """<pre class="term">$ zcli-vsphere -e lab-a vm net targets demo.timetest.zpod.io
+             """<pre class="term">$ zcli-vsphere -e timetest vm net targets vcsa
 
-  CustomerPrivate         <span class="m">std   vlan 674    vSwitch0</span>
-  DPortGroup              <span class="m">dvpg  vlan 0      vcsa-lab-a_DC4438-vrack</span>
-  Trunk                   <span class="m">dvpg  vlan 0-4094 vcsa-lab-a_DC4438-vrack</span>
-  zpod-timetest-segment   <span class="m">dvpg  vlan 0      vcsa-lab-a_DC4438       </span><span class="g">a NIC is on this one</span>
+  VM Network   <span class="m">dvpg  vlan 0  DSwitch  </span><span class="g">a NIC is on this one</span>
 
-  <span class="m">31 reachable from this VM\'s host</span>
+  <span class="m">1 reachable from this VM\'s host</span>
 
-$ zcli-vsphere -e lab-a vm net set demo.timetest.zpod.io --nic nic0 --network VLAN10</pre>"""),
+$ zcli-vsphere -e timetest vm net set vcsa --nic nic0 --network VM Network</pre>"""),
 
             ("op-power", "Power and guest operations",
              """Guest operations refuse without VMware Tools rather than silently falling
@@ -930,7 +927,7 @@ $ zcli-vsphere --all-envs find vcsa
   <span class="y">cloud</span>      vm   vcsa                    <span class="g">●</span> /Datacenter/vm/Discovered virtual machine/vcsa
   <span class="y">timetest</span>   vm   vcsa                    <span class="g">●</span> /Datacenter/vm/Discovered virtual machine/vcsa
   <span class="y">vcf910400</span>  vm   vcsa                    <span class="g">●</span> /mgmt-domain-dc01/vm/Discovered virtual machine/vcsa
-  <span class="m">! lab-a unreachable — searched its index instead</span></pre>"""),
+  <span class="m">! vcf910400 unreachable — searched its index instead</span></pre>"""),
 
             ("auto-across", "Two vCenters, one question",
              """The shape most of these take in practice: name the environments once and
