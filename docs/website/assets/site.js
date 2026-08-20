@@ -153,4 +153,32 @@
   wire(document);
   window.__zcliApply = apply;
   window.__zcliSurface = saved;
+
+  // ── light and dark ────────────────────────────────────────────────────────
+  // One attribute on <html>; every colour on the page is a variable keyed off it,
+  // including the ones inside the captures. Nothing is fetched and nothing is redrawn.
+  var THEME = 'zcli-theme';
+  function paint(name) {
+    document.documentElement.dataset.theme = name;
+    document.querySelectorAll('.theme-toggle').forEach(function (button) {
+      button.textContent = name === 'light' ? '◑ dark' : '◐ light';
+      button.setAttribute('aria-label', 'switch to the ' +
+        (name === 'light' ? 'dark' : 'light') + ' theme');
+    });
+    try { localStorage.setItem(THEME, name); } catch (e) {}
+  }
+  // What the reader asked for, then what they chose last time, then what their system
+  // says — the same order the tool itself resolves `--theme` in.
+  var wanted = new URLSearchParams(location.search).get('theme');
+  if (!wanted) { try { wanted = localStorage.getItem(THEME); } catch (e) {} }
+  if (!wanted) {
+    wanted = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+      ? 'light' : 'dark';
+  }
+  paint(wanted === 'light' ? 'light' : 'dark');
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('.theme-toggle');
+    if (!button) return;
+    paint(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  });
 })();

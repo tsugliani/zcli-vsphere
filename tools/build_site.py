@@ -261,29 +261,46 @@ def search_index() -> str:
 
 CSS = """
 :root {
-  --bg:#0E1218; --panel:#141A22; --line:#232C38; --ink:#D7DEE8; --muted:#8794A5;
-  --accent:#F0C24B; --cyan:#5FB6B6; --green:#61BC8D; --width:1180px;
+  --bg:#0e1218; --panel:#141a22; --line:#232c38; --ink:#d7dee8; --muted:#8794a5;
+  --accent:#f0c24b; --cyan:#5fb6b6; --green:#61bc8d; --red:#e4695e; --blue:#6ea9dc;
+  --violet:#a98cd8; --term-bg:#0f141b; --code-bg:#1a212b; --code-ink:#cbd5e1;
+  --kbd-bg:#222c3a; --rail-bg:#10151c; --rail-hover:#161d26; --rail-active:#171f29;
+  --width:1180px;
+}
+/* The light theme: one table. Every colour on this page reads a variable — including the
+   ones inside the captures, which are rewritten to do so at build time by
+   tools/theme_map.py — so a light site is this block and nothing else. No stylesheet
+   twice, and no capture taken twice.
+
+   The grounds are Catppuccin Latte's own, the same ones the app's light palette uses, so
+   a picture of the tool sits on the page it is published on rather than on a page that
+   merely also happens to be light. */
+:root[data-theme='light'] {
+  --bg:#e6e9ef; --panel:#eff1f5; --line:#bcc0cc; --ink:#4c4f69; --muted:#6c6f85;
+  --accent:#986114; --cyan:#13787d; --green:#327d22; --red:#d20f39; --blue:#1e66f5;
+  --violet:#8839ef; --term-bg:#eff1f5; --code-bg:#e6e9ef; --code-ink:#4c4f69;
+  --kbd-bg:#dce0e8; --rail-bg:#e6e9ef; --rail-hover:#dce0e8; --rail-active:#dce0e8;
 }
 *{box-sizing:border-box;}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
   font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;}
 a{color:var(--cyan);text-decoration:none;} a:hover{text-decoration:underline;}
 code,kbd{font-family:'zmono',ui-monospace,monospace;font-size:.9em;}
-code{background:#1A212B;padding:.1em .35em;border-radius:4px;color:#CBD5E1;}
-kbd{background:#222C3A;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px;color:var(--code-ink);}
+kbd{background:var(--kbd-bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
   padding:.05em .4em;margin-left:.4em;color:var(--accent);font-size:.8em;}
 
 /* The frame: a fixed rail, and a column that can be widened for the pictures. */
 .layout{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh;}
-.rail{border-right:1px solid var(--line);background:#10151C;padding:22px 0 40px;
+.rail{border-right:1px solid var(--line);background:var(--rail-bg);padding:22px 0 40px;
   position:sticky;top:0;height:100vh;overflow-y:auto;}
 .brand{padding:0 22px 18px;border-bottom:1px solid var(--line);margin-bottom:14px;}
 .brand b{display:block;font-size:1.05rem;letter-spacing:.02em;}
 .brand span{color:var(--muted);font-size:.82rem;}
 .rail a{display:block;padding:9px 22px;color:var(--ink);border-left:2px solid transparent;}
 .rail a em{display:block;color:var(--muted);font-style:normal;font-size:.78rem;line-height:1.35;}
-.rail a:hover{background:#161D26;text-decoration:none;}
-.rail a.active{border-left-color:var(--accent);background:#171F29;}
+.rail a:hover{background:var(--rail-hover);text-decoration:none;}
+.rail a.active{border-left-color:var(--accent);background:var(--rail-active);}
 .rail a.active span{color:var(--accent);}
 
 main{padding:34px 40px 90px;min-width:0;}
@@ -304,15 +321,15 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
   padding:22px 24px 24px;margin:0 0 28px;}
 .surfaces{display:flex;align-items:center;gap:8px;margin:16px 0 0;}
 .grow{flex:1;}
-.tab{background:#1A212B;color:var(--muted);border:1px solid var(--line);
+.tab{background:var(--code-bg);color:var(--muted);border:1px solid var(--line);
   border-bottom:none;border-radius:8px 8px 0 0;padding:7px 14px;cursor:pointer;
   font:inherit;font-size:.86rem;}
-.tab[aria-selected="true"]{background:#0F141B;color:var(--accent);border-color:var(--accent);}
+.tab[aria-selected="true"]{background:var(--term-bg);color:var(--accent);border-color:var(--accent);}
 .tab:hover{color:var(--ink);}
 .wide{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);
   cursor:pointer;padding:5px 10px;font-size:.9rem;}
 .wide:hover{color:var(--accent);border-color:var(--accent);}
-.shots{border:1px solid var(--line);border-radius:0 10px 10px 10px;background:#0F141B;
+.shots{border:1px solid var(--line);border-radius:0 10px 10px 10px;background:var(--term-bg);
   padding:14px;overflow-x:auto;}
 .shot{display:none;} .shot.on{display:block;}
 .cliview{display:none;} .cliview.on{display:block;}
@@ -326,7 +343,7 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .shot svg{width:100%;height:auto;display:block;}
 .cmdline{font-family:'zmono',monospace;font-size:.86rem;color:var(--green);
   padding:0 0 10px;white-space:pre-wrap;word-break:break-word;}
-.cmdline.standalone{padding:10px 14px;background:#0F141B;border:1px solid var(--line);
+.cmdline.standalone{padding:10px 14px;background:var(--term-bg);border:1px solid var(--line);
   border-radius:10px;}
 
 /* The releases page. A release is a heading, the few things worth a picture, and then the
@@ -358,12 +375,16 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
   padding:20px 24px;margin:0 0 24px;}
 .ref h3{margin-bottom:.1em;}
 .cmds,.keys,pre.term{overflow-x:auto;max-width:100%;}
-pre.term{background:#0F141B;border:1px solid var(--line);border-radius:10px;
+pre.term{background:var(--term-bg);border:1px solid var(--line);border-radius:10px;
   padding:14px 16px;font-family:'zmono',monospace;font-size:.84rem;line-height:1.5;}
-pre.term .g{color:var(--green);} pre.term .r{color:#E4695E;}
+pre.term .g{color:var(--green);} pre.term .r{color:var(--red);}
 pre.term .m{color:var(--muted);} pre.term .y{color:var(--accent);}
 /* Build numbers, in the blue the tool writes every build number in. */
-pre.term .b{color:#6EA9DC;} pre.term .v{color:#A98CD8;}
+pre.term .b{color:var(--blue);} pre.term .v{color:var(--violet);}
+.theme-toggle{margin-top:10px;background:var(--rail-hover);color:var(--muted);
+  border:1px solid var(--line);border-radius:6px;padding:.25em .6em;font:inherit;
+  font-size:.78rem;cursor:pointer;}
+.theme-toggle:hover{color:var(--ink);border-color:var(--muted);}
 .aside{color:var(--muted);border-left:2px solid var(--line);padding-left:14px;max-width:80ch;}
 table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.9rem;}
 td,th{border-top:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;}
@@ -381,23 +402,23 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 .rail a.topic{padding:9px 22px;}
 .rail a.child{display:block;padding:5px 22px 5px 36px;color:var(--muted);
   font-size:.86rem;border-left:2px solid transparent;}
-.rail a.child:hover{background:#161D26;color:var(--ink);text-decoration:none;}
-.rail a.child.active{color:var(--accent);border-left-color:var(--accent);background:#171F29;}
+.rail a.child:hover{background:var(--rail-hover);color:var(--ink);text-decoration:none;}
+.rail a.child.active{color:var(--accent);border-left-color:var(--accent);background:var(--rail-active);}
 .kids{padding-bottom:6px;}
 
 /* Search. `/` focuses it, the arrows walk the results, Enter opens one. */
 .search{padding:0 16px 14px;position:relative;}
-.search input{width:100%;background:#0F141B;border:1px solid var(--line);border-radius:8px;
+.search input{width:100%;background:var(--term-bg);border:1px solid var(--line);border-radius:8px;
   color:var(--ink);padding:7px 10px;font:inherit;font-size:.86rem;}
 .search input:focus{outline:none;border-color:var(--accent);}
-#results{position:absolute;left:16px;right:16px;top:40px;z-index:20;background:#0F141B;
+#results{position:absolute;left:16px;right:16px;top:40px;z-index:20;background:var(--term-bg);
   border:1px solid var(--accent);border-radius:8px;max-height:60vh;overflow-y:auto;
   box-shadow:0 12px 30px rgba(0,0,0,.5);}
 #results a{display:block;padding:7px 12px;border-bottom:1px solid var(--line);}
 #results a:last-child{border-bottom:none;}
 #results a b{display:block;color:var(--ink);font-weight:600;font-size:.88rem;}
 #results a em{display:block;color:var(--muted);font-style:normal;font-size:.78rem;}
-#results a.on{background:#1A212B;}
+#results a.on{background:var(--code-bg);}
 #results a.on b{color:var(--accent);}
 .hit{color:var(--accent);}
 .empty{padding:10px 12px;color:var(--muted);font-size:.85rem;}
@@ -565,6 +586,34 @@ JS = """
   wire(document);
   window.__zcliApply = apply;
   window.__zcliSurface = saved;
+
+  // ── light and dark ────────────────────────────────────────────────────────
+  // One attribute on <html>; every colour on the page is a variable keyed off it,
+  // including the ones inside the captures. Nothing is fetched and nothing is redrawn.
+  var THEME = 'zcli-theme';
+  function paint(name) {
+    document.documentElement.dataset.theme = name;
+    document.querySelectorAll('.theme-toggle').forEach(function (button) {
+      button.textContent = name === 'light' ? '\u25D1 dark' : '\u25D0 light';
+      button.setAttribute('aria-label', 'switch to the ' +
+        (name === 'light' ? 'dark' : 'light') + ' theme');
+    });
+    try { localStorage.setItem(THEME, name); } catch (e) {}
+  }
+  // What the reader asked for, then what they chose last time, then what their system
+  // says — the same order the tool itself resolves `--theme` in.
+  var wanted = new URLSearchParams(location.search).get('theme');
+  if (!wanted) { try { wanted = localStorage.getItem(THEME); } catch (e) {} }
+  if (!wanted) {
+    wanted = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+      ? 'light' : 'dark';
+  }
+  paint(wanted === 'light' ? 'light' : 'dark');
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('.theme-toggle');
+    if (!button) return;
+    paint(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  });
 })();
 """
 
@@ -608,6 +657,17 @@ ROUTER = """
 """
 
 
+def capture_colours() -> str:
+    """The colour table the captures read, for the single-file bundle."""
+    from shots import CLI_SHOTS, SNAPS, is_a_theme_picture
+    from theme_map import variables_css
+
+    return variables_css([path for path in [*sorted(CLI_SHOTS.glob("*.svg")),
+                                            *sorted(CLI_SHOTS.glob("*.html")),
+                                            *sorted(SNAPS.glob("*.svg"))]
+                          if not is_a_theme_picture(path.stem)])
+
+
 def font_face() -> str:
     encoded = base64.b64encode(FONT.read_bytes()).decode()
     return ("@font-face{font-family:'zmono';"
@@ -616,7 +676,7 @@ def font_face() -> str:
 
 def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = "") -> str:
     """One page. `standalone` writes the CSS and JS inline, for the bundle."""
-    head = (f"<style>{font_face()}{CSS}</style>" if standalone else
+    head = (f"<style>{font_face()}{CSS}{capture_colours()}</style>" if standalone else
             '<link rel="stylesheet" href="assets/site.css">')
     # The index is written into the page rather than fetched: a published artifact is one
     # file and cannot ask for a second.
@@ -634,7 +694,8 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>{_version()}</em></b>
-      <span>{tests['unit']} unit tests · {tests['live read-only'] + tests['live mutating']} live</span></div>
+      <span>{tests['unit']} unit tests · {tests['live read-only'] + tests['live mutating']} live</span>
+      <button class="theme-toggle" type="button">◐ light</button></div>
     {nav}
   </nav>
   <main><div class="wrap">{body}</div></main>
@@ -651,7 +712,18 @@ def build() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     assets = OUT / "assets"
     assets.mkdir(exist_ok=True)
-    (assets / "site.css").write_text(font_face() + CSS)
+    # The captures' own colours, dark and light, scanned from the assets rather than
+    # collected as pages render — so the table does not depend on the order the pages
+    # happen to be built in, and the stylesheet can still be written first.
+    from shots import CLI_SHOTS, SNAPS, is_a_theme_picture
+    from theme_map import variables_css
+
+    captured = [path for path in [*sorted(CLI_SHOTS.glob("*.svg")),
+                                  *sorted(CLI_SHOTS.glob("*.html")),
+                                  *sorted(SNAPS.glob("*.svg"))]
+                if not is_a_theme_picture(path.stem)]
+    colours = variables_css(captured)
+    (assets / "site.css").write_text(font_face() + CSS + colours)
     (assets / "site.js").write_text(JS)
 
     # One file per page, for reading in the repository or serving as a static site.

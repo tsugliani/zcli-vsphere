@@ -41,6 +41,26 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Added
 
+- **The website has both themes too, from one set of captures.** A light site could have
+  meant capturing all 162 screenshots a second time, against a lab, forever after. It does
+  not: every capture is inlined into the page rather than loaded as an image, so a `fill:`
+  inside one can read a CSS variable from the document. Each is rewritten at build time —
+  `#61bc8d` becomes `var(--c-61bc8d)` — and the variable is defined twice. One capture, one
+  switch, and the pictures follow the page.
+
+  The 21 palette roles map exactly; the hundred-odd composites a terminal paints when a
+  translucent overlay lands on a background are converted by *where they sit* between the
+  ground and the text, in OKLab, keeping hue and chroma — so a hovered row stays a hovered
+  row rather than becoming a dark stripe on a white page. The toggle is in the rail, it
+  remembers what you chose, and it follows `prefers-color-scheme` until you do.
+
+  One trap worth writing down: `fill="#171c24"` on an element is a presentation attribute,
+  and those cannot read a variable — `fill="var(--x)"` is not ignored, it is invalid, and
+  the element renders **black**. Those keep their hex and gain a `style` attribute beside
+  it, which is a declaration, can read the variable, and wins. The browser check drives the
+  switch on every page at three widths and fails on a black one; a test fails on a page
+  that paints with a colour of its own.
+
 - **A light theme, and a switch for it.** Asked for: the palette was built for a dark
   terminal and there was nothing else. There are two now — the dark one unchanged, and one
   built on [Catppuccin Latte](https://catppuccin.com/palette/) — on both surfaces, because

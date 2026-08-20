@@ -128,6 +128,65 @@ def test_no_cli_group_advertises_a_feature_that_was_removed():
             assert subcommands, f"{name} is registered with no commands"
 
 
+def test_the_website_carries_no_colour_of_its_own():
+    """The light theme for the site is one CSS table, and this is what makes that possible.
+
+    Every capture is inlined rather than loaded as an image, so a `fill:` inside one can
+    read a variable from the document — which means one capture can be drawn in either
+    theme, and a light site does not mean taking 162 screenshots a second time, forever,
+    against a lab.
+
+    Two rules hold it up. A page may not contain a raw colour: if one does, that pixel is
+    dark on a light page. And a *presentation attribute* — `fill="#171c24"` on an element —
+    cannot read a variable at all; `fill="var(--x)"` is invalid rather than ignored, and
+    the element falls back to black. Those keep their hex and gain a style attribute, which
+    is a CSS declaration, can read a variable, and wins.
+    """
+    import pathlib
+    import re
+    import sys
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    from shots import is_a_theme_picture
+
+    pages = sorted((root / "docs" / "website").glob("*.html"))
+    assert len(pages) > 60, f"only {len(pages)} pages — was the site built?"
+
+    for page in pages:
+        text = page.read_text()
+        # A *declaration* is what paints, and none of them may name a colour: this catches
+        # `fill: #171c24` inside a capture's own style block, which is where 78% of the
+        # site's colour lives. A hex in prose — the changelog quotes two of them — is
+        # words about a colour rather than a colour, and is left alone.
+        painted = re.findall(
+            r"(?:fill|stroke|color|background(?:-color)?)\s*:\s*(#[0-9a-fA-F]{6})", text)
+        assert not painted, f"{page.name} paints with {len(painted)} raw colours: {painted[:4]}"
+        for attribute in re.findall(r'\b(?:fill|stroke)="([^"]*)"', text):
+            assert not attribute.startswith("var("), (
+                f"{page.name}: a presentation attribute reads a variable, which renders "
+                "black — it needs a style attribute beside it")
+
+    # And the stylesheet defines both halves of every variable the pages read.
+    css = (root / "docs" / "website" / "assets" / "site.css").read_text()
+    used = set(re.findall(r"var\((--c-[0-9a-f]{6})\)", "".join(
+        page.read_text() for page in pages[:8])))
+    # Both tables, read from their own blocks: the stylesheet carries two `:root` rules
+    # and two light ones — the site's own colours, and the captures'.
+    def declared(selector: str) -> set[str]:
+        found: set[str] = set()
+        for block in re.findall(re.escape(selector) + r"\s*\{([^}]*)\}", css):
+            found |= set(re.findall(r"(--c-[0-9a-f]{6}):", block))
+        return found
+
+    dark = declared(":root")
+    light = declared(":root[data-theme='light']") | declared(':root[data-theme="light"]')
+    assert used <= dark, f"no dark value for {sorted(used - dark)[:4]}"
+    assert used <= light, f"no light value for {sorted(used - light)[:4]}"
+    assert dark == light, "the two tables do not carry the same colours"
+    del is_a_theme_picture
+
+
 def test_the_published_pages_state_the_real_test_counts():
     """The book prints how many tests there are, beside an argument that everything here
     is tested — so a stale number there is worse than no number.

@@ -535,19 +535,27 @@ def test_the_theme_setting_repaints_the_app():
             # Through the pane's own save path, not by calling `theme.use` — the question
             # is whether choosing it in the UI repaints, not whether the palette can move.
             screen._save("theme", "light")
-            for _ in range(3):
+            for _ in range(4):
                 await pilot.pause()
-            # Read off the parsed stylesheet rather than off the palette: the
-            # question is whether the CSS went round again.
+            # The screen *underneath* the pane, which is the whole point: reported as "it
+            # only applies to the F10 panel — going back to the explorer it still has the
+            # old theme, I have to quit and relaunch".
+            underneath = str(app.screen_stack[-2].styles.background)
+            app.pop_screen()
+            for _ in range(4):
+                await pilot.pause()
+            # Read off the parsed stylesheet rather than off the palette: the question is
+            # whether the CSS went round again.
             painted = next(
                 str(rule.styles.background.hex).upper()
                 for rule in app.stylesheet.rules
                 if ".pane-modal" in str(rule.selector_names) and rule.styles.background)
-            return was, painted, theme.active()
+            return (was, painted, theme.active(), underneath,
+                    str(app.screen.styles.background))
 
     saved = config.load().settings.theme
     try:
-        before, after, active = asyncio.run(switch())
+        before, after, active, underneath, back_on_top = asyncio.run(switch())
     finally:
         # This writes to the real config, like every other setting in the pane.
         cfg = config.load()
@@ -558,6 +566,14 @@ def test_the_theme_setting_repaints_the_app():
     assert before.upper() == theme.PALETTES["dark"]["PANEL"], before
     assert after.upper() == theme.PALETTES["light"]["PANEL"], after
     assert active == "light"
+
+    # The view behind the pane, while the pane was open, and again once it closed.
+    light = theme.PALETTES["light"]["PANEL"].lstrip("#")
+    expected = f"Color({int(light[0:2], 16)}, {int(light[2:4], 16)}, {int(light[4:6], 16)})"
+    assert underneath == expected, (
+        f"the view behind the settings pane stayed {underneath} — it repainted the pane "
+        "and nothing else")
+    assert back_on_top == expected, back_on_top
 
 
 def test_datastore_disks_collapse_to_one_line_per_vm():

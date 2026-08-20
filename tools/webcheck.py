@@ -105,8 +105,39 @@ setTimeout(function () {
     box.dispatchEvent(new Event('input'));
     search.hits = document.querySelectorAll('#results a').length;
   }
+  // The theme switch, driven rather than looked at: every colour on the page is a
+  // variable — including the ones inside the captures, which are SVG `fill:`s reading the
+  // document's variables — and "the variable is defined" is not the same claim as "the
+  // picture changed colour".
+  function paintedNow() {
+    // A `<text>` deep enough in a capture to be carrying the terminal's own colours
+    // rather than its chrome: the first few are the window title bar.
+    var glyphs = document.querySelectorAll('.shot svg text');
+    var glyph = glyphs.length > 4 ? glyphs[4] : glyphs[0];
+    return {
+      body: getComputedStyle(document.body).backgroundColor,
+      glyph: glyph ? getComputedStyle(glyph).fill : null,
+      // A rect that actually carries a colour: the first one in these exports is the
+      // clip region and has no fill of its own, in either theme and before any of this.
+      frame: (function () {
+        var rect = document.querySelector('.shot svg rect[fill]');
+        return rect ? getComputedStyle(rect).fill : null;
+      })()
+    };
+  }
+  var toggle = document.querySelector('.theme-toggle');
+  var theme = { button: !!toggle, before: null, after: null,
+                started: document.documentElement.dataset.theme || null };
+  if (toggle) {
+    theme.before = paintedNow();
+    toggle.click();
+    theme.switched = document.documentElement.dataset.theme || null;
+    theme.after = paintedNow();
+    toggle.click();   // and back, so nothing else this probe measures is affected
+  }
   var root = document.scrollingElement || document.documentElement;
   var out = {
+    theme: theme,
     nav: nav,
     swap: swap,
     search: search,
@@ -179,6 +210,17 @@ def _jobs() -> list[tuple[Path, int, str]]:
     return jobs
 
 
+def _lightness(colour: str | None) -> float:
+    """A CSS `rgb(...)` as a number between 0 and 1, for "is this one lighter"."""
+    if not colour:
+        return 0.0
+    channels = [int(part) for part in re.findall(r"\d+", colour)[:3]]
+    if len(channels) < 3:
+        return 0.0
+    red, green, blue = channels
+    return (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
+
+
 def check() -> list[str]:
     if not CHROME:
         return ["no Chrome or Chromium found — install one to run this check"]
@@ -223,6 +265,28 @@ def check() -> list[str]:
                 if swap.get("afterClick") != "pic":
                     problems.append(
                         f"{where}: clicking `picture` showed {swap.get('afterClick')!r}")
+            paint = state.get("theme") or {}
+            if not paint.get("button"):
+                problems.append(f"{where}: there is no theme switch")
+            else:
+                before, after = paint.get("before") or {}, paint.get("after") or {}
+                if paint.get("switched") == paint.get("started"):
+                    problems.append(f"{where}: the theme switch did not switch anything")
+                if before.get("body") == after.get("body"):
+                    problems.append(f"{where}: the page kept its background "
+                                    f"({before.get('body')}) across the switch")
+                # The point of the whole exercise: the *captures* follow the page, from
+                # one asset, because their colours are variables rather than literals.
+                for part in ("glyph", "frame"):
+                    if before.get(part) and before.get(part) == after.get(part):
+                        problems.append(f"{where}: a capture's {part} kept its colour "
+                                        f"({before.get(part)}) across the switch")
+                    if "0, 0, 0" in str(after.get(part)):
+                        problems.append(f"{where}: a capture's {part} went black — a "
+                                        "presentation attribute cannot read a variable")
+                if _lightness(after.get("body")) < _lightness(before.get("body")):
+                    problems.append(f"{where}: the light theme is darker than the dark one")
+
             hits = (state.get("search") or {})
             if not hits.get("box"):
                 problems.append(f"{where}: there is no search box")

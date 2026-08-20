@@ -1627,16 +1627,27 @@ class ZcliApp(App):
         return {**super().get_css_variables(), **theme.css_tokens()}
 
     def repaint_palette(self) -> None:
-        """Re-read the stylesheet after the palette has changed, and redraw.
+        """Re-read the stylesheet after the palette has changed, and redraw *everything*.
 
-        Textual resolves variables when it parses, so the CSS has to go round again — the
-        Python side follows on the next draw by itself, since everything reads `theme.X`
-        at draw time.
+        Two halves, and the first version did neither of them completely. Textual resolves
+        variables when it parses, so the CSS has to go round again — through the
+        framework's own `refresh_css`, which knows to update the screens *underneath* the
+        one on top, and to re-lay-out the current one. Reported: choosing a theme in F10
+        repainted the settings pane and nothing else, and the explorer was still in the old
+        colours behind it until the app was restarted.
+
+        The other half is the content. Colours read at draw time follow on the next draw —
+        but a screen only draws again when something tells it to, and a table of rows built
+        an hour ago is not going to. So every screen in the stack is rebuilt, not just the
+        one under the pane: switching the theme is exactly the moment when "what is behind
+        this" matters.
         """
-        self.stylesheet.set_variables(self.get_css_variables())
-        self.stylesheet.reparse()
-        self.stylesheet.update(self)
-        self.refresh(layout=True)
+        self.refresh_css(animate=False)
+        for screen in self.screen_stack:
+            rebuild = getattr(screen, "apply_settings", None)
+            if rebuild is not None:
+                rebuild()
+            screen.refresh(layout=True)
 
     BINDINGS = [
         Binding("tab", "next_view", "next view", show=False),
