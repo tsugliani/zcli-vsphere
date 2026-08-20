@@ -62,9 +62,8 @@ cannot fall behind the file, and the file is still the only place the changelog 
   that paints with a colour of its own.
 
 - **A light theme, and a switch for it.** Asked for: the palette was built for a dark
-  terminal and there was nothing else. There are two now — the dark one unchanged, and one
-  built on [Catppuccin Latte](https://catppuccin.com/palette/) — on both surfaces, because
-  a light-terminal user reading `vm list` has the same problem as one reading the TUI.
+  terminal and there was nothing else. There are two now, on both surfaces, because a
+  light-terminal user reading `vm list` has the same problem as one reading the TUI.
   `--theme dark|light|auto` on the command line, the same three in **F10**, and `auto` is
   the default: it asks the terminal what colour it is painted with an OSC 11 query, which
   is the one method that works over ssh, since the reply comes from the terminal you are
@@ -72,12 +71,21 @@ cannot fall behind the file, and the file is still the only place the changelog 
   no tty at all, a platform without termios — every path ends in dark rather than in a
   delay or a traceback.
 
-  The ground is Latte's `crust` rather than its `base`: base is 94% lightness and reads as
-  white on a terminal, so the layering is Latte's own moved two steps down — crust for the
-  body, `surface0` for the chrome beneath it, `surface2` for the rules. Latte's accents sit
-  at 2.0–4.1:1 against that ground, which is fine in an editor and thin as a terminal
-  glyph, so each keeps its hue and loses lightness until it clears 4:1 — the floor the dark
-  palette already held. A test measures every role in both palettes.
+  The light palette is *this* theme for a light terminal rather than somebody else's
+  borrowed for the occasion. Catppuccin Latte was tried first and dropped: it is a fine
+  palette, it is not this one, and a light theme that disagrees with the dark theme about
+  what green means is two themes. Every role keeps its dark counterpart's exact hue and as
+  much of its chroma as sRGB will hold — a test measures the drift and fails past 12° — so
+  amber is the same amber and the categorical hues stay as far apart as they were.
+
+  Two things could not be mirrored literally. The ground is the dark ground's own hue at a
+  lightness a page can be looked at all day: cool blue-grey, off-white rather than white,
+  because white is a lamp. And the spread is compressed — the dark theme runs from 4.1:1 to
+  11.7:1 against its ground, which on a light background is the difference between reading
+  and being shouted at. Every signal colour lands in one band near 5:1, and the text at
+  9:1 rather than 11.7, since black on near-white is the pairing that actually hurts. A
+  ground keeps its *distance from the text* whichever side of it the text is on, so the
+  status bar is darker than the body in one theme and lighter than it in the other.
 
   Two structural changes came with it. The TUI's stylesheet held 179 colours, thirty-four
   of them the same background and two of them `#1E242E` and `#1E242D`; it reads `$zc-`

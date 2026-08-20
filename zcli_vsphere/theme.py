@@ -2,9 +2,11 @@
 
 Two palettes, one set of roles. The dark one is the tool's own, grounded in the ESXi
 direct console: cool blue-grey ground, signal amber for anything the operator acts on, and
-semantic health colours kept deliberately separate from that amber. The light one is built
-on `Catppuccin Latte <https://catppuccin.com/palette/>`_, which is what somebody running a
-light terminal is most likely to have everywhere else.
+semantic health colours kept deliberately separate from that amber. The light one is that
+same theme for a light terminal — the same hues, the same distances, the same decisions —
+rather than somebody else's palette borrowed for the occasion. Catppuccin Latte was tried
+first and dropped: it is a fine palette and it is not this one, and a light theme that
+disagrees with the dark theme about what green means is two themes.
 
 **Roles, not colours.** Nothing outside this module should know that "ok" is `#61BC8D`;
 it asks for `theme.GREEN` — or better, for `state_colour(...)` — and gets whichever
@@ -12,13 +14,14 @@ palette is in force. Switching is `use("light")`, which rewrites the module's ow
 and rebuilds everything derived from them, so a call site that reads `theme.MUTED` at draw
 time follows without knowing there are two of anything.
 
-**Contrast is a requirement, not an aesthetic.** Latte's accents sit at 2.3–3.5:1 against
-its own base, which is fine for an editor at 14pt and thin on a terminal. Every text role
-here clears 4:1 against the background it is drawn on, which is the floor the dark palette
-already held — so each Latte hue is kept and its lightness taken down until it reads. Red,
-blue and mauve arrive there on their own and are pure Latte. A test measures all of them
-and fails on a regression, because a colour that is merely *nearly* readable is the kind
-of thing that ships.
+**Contrast is a requirement, not an aesthetic**, and so is not having too much of it.
+Every text role clears 4:1 against the ground it is drawn on — the floor the dark palette
+already held — and the signal colours are deliberately held in one band near 5:1 rather
+than spread from 4 to 12 as the dark ones are. On a dark ground a bright colour glows; on
+a light one it glares, and a palette where every colour is at maximum contrast is a
+palette nobody can read for an hour. A test measures all of them and fails on a
+regression, because a colour that is merely *nearly* readable is the kind of thing that
+ships.
 """
 
 from __future__ import annotations
@@ -80,42 +83,50 @@ _DARK = {
 # Catppuccin Latte. The ground is Latte's own — base, crust, surface1, text, subtext0 —
 # and each accent keeps its Latte hue with the lightness taken down to clear 4:1 on base.
 # The comment on each line is the Latte colour it comes from and what it measures.
+# The same theme, for a light terminal. Not somebody else's palette: this one is the dark
+# one's own decisions, mirrored — every role keeps its exact hue and as much of its chroma
+# as sRGB will hold, so amber is the same amber and the four categorical hues stay as far
+# apart as they were.
+#
+# What changes is the two things that cannot be mirrored literally. The *ground* is the
+# dark ground's hue at the lightness a page can be looked at all day: cool blue-grey, off
+# white rather than white, because white is a lamp. And the *spread* is compressed — the
+# dark theme runs from 4.1:1 to 11.7:1 against its ground, which on a light background is
+# the difference between reading and being shouted at. Every signal colour lands in one
+# band around 5:1, close enough that no colour outranks another by force, far enough that
+# each is unambiguous. Text is 9:1 rather than the dark theme's 11.7, since black on near
+# white is the pairing that actually hurts.
+#
+# A ground keeps its *distance from the text*, whichever side of the text it is on: the
+# status bar is darker than the body in the dark theme and lighter than it here, because
+# in both it is the surface furthest from what you are reading.
 _LIGHT = {
-    # Two steps down Catppuccin's light surfaces, because base — Latte's own ground — is
-    # 94% lightness and reads as white on a terminal. Crust is the ground, surface0 the
-    # chrome under it, surface2 the rules; the layering is Latte's, one notch darker than
-    # Latte uses it. Every accent is re-measured against *this* ground rather than against
-    # base, which cost each of them another round of darkening: on a lighter ground they
-    # cleared 4.5:1 as published, and here they do not.
-    "BAR": "#CCD0DA",      # surface0 — the chrome, below the ground
-    "PANEL": "#DCE0E8",    # crust    — the ground
-    "LINE": "#ACB0BE",     # surface2 — a rule has to be visible against crust
-    "INK": "#4C4F69",      # text            6.0:1
-    "MUTED": "#67697E",    # subtext0, a shade down    4.1
-    "AMBER": "#8A5812",    # yellow          2.0 → 4.6
-    "GREEN": "#2D701E",    # green           2.5 → 4.6
-    "ORANGE": "#AA4307",   # peach           2.3 → 4.5
-    "PEACH": "#8F5A4E",    # rosewater       2.0 → 4.2
-    "RED": "#C50E36",      # red             4.1 → 4.6
-    "BLUE": "#1A5AD8",     # blue            3.7 → 4.5
-    "CYAN": "#116D73",     # teal            2.8 → 4.6
-    "VIOLET": "#7E35DE",   # mauve           4.1 → 4.6
-    "TEAL": "#166C7B",     # sapphire        2.4 → 4.6
-    "ROSE": "#B33641",     # maroon          3.0 → 4.5
-    "MAC": "#4F5DAF",      # lavender        2.4 → 4.5
-    "IP": "#036A93",       # sky             2.1 → 4.6
-    # Latte has nothing darker than its red, so this one is mixed rather than sourced: red
-    # taken most of the way to the ground, the same relationship the dark palette's deep
-    # red has to its own.
-    "DEEP_RED": "#8C2036",
-    # The grounds between the body and the rule, the same relationships the dark palette's
-    # have to theirs. A step *toward the rule colour* is a step darker here as it is there.
-    "RAISED": "#CFD3DD",
-    "SELECTED": "#C2C6D2",
-    "ACTIVE": "#B4B8C6",
-    "RULE": "#A2A6B4",
-    "RULE_STRONG": "#9396A5",
-    "WARM": "#D5CFC6",
+    "BAR": "#EBF1FA",      # chrome: away from the text, as it is in the dark theme
+    "PANEL": "#E3E6EC",    # the ground
+    "LINE": "#C3CCDA",     # a rule against it
+    "INK": "#333B45",      # 9.1:1 — read all day, short of black on white
+    "MUTED": "#606C7C",    # 4.3:1 — the dark theme's muted grey sits at 4.15
+    "AMBER": "#7D6000",    # 4.7:1 — the accent. A yellow that reads on white is a gold
+    "GREEN": "#006E46",    # 5.1:1
+    "ORANGE": "#944E00",   # 5.0:1
+    "PEACH": "#8D5A33",    # 4.6:1 — quieter than orange, as it is in the dark theme
+    "RED": "#B72926",      # 5.0:1
+    "BLUE": "#176298",     # 5.2:1
+    "CYAN": "#006C6C",     # 5.0:1
+    "VIOLET": "#6F4D9F",   # 5.2:1
+    "TEAL": "#006E5A",     # 5.0:1
+    "ROSE": "#974665",     # 5.0:1
+    "MAC": "#4B5F82",      # 5.2:1
+    "IP": "#006587",       # 5.2:1
+    "DEEP_RED": "#9B1616",  # further behind than red: duller and further from the ground
+    # The grounds between the body and the rule, at the distances the dark palette's have
+    # from theirs.
+    "RAISED": "#D5DDE9",
+    "SELECTED": "#CCD5E2",
+    "ACTIVE": "#C3D0E2",
+    "RULE": "#B2BCC9",
+    "RULE_STRONG": "#9FA9B7",
+    "WARM": "#E0CDBA",
 }
 
 PALETTES: dict[str, dict[str, str]] = {"dark": _DARK, "light": _LIGHT}

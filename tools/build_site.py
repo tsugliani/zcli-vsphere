@@ -276,10 +276,10 @@ CSS = """
    a picture of the tool sits on the page it is published on rather than on a page that
    merely also happens to be light. */
 :root[data-theme='light'] {
-  --bg:#ccd0da; --panel:#dce0e8; --line:#acb0be; --ink:#4c4f69; --muted:#67697e;
-  --accent:#8a5812; --cyan:#116d73; --green:#2d701e; --red:#c50e36; --blue:#1a5ad8;
-  --violet:#7e35de; --term-bg:#dce0e8; --code-bg:#ccd0da; --code-ink:#4c4f69;
-  --kbd-bg:#c2c6d2; --rail-bg:#ccd0da; --rail-hover:#c2c6d2; --rail-active:#c2c6d2;
+  --bg:#e3e6ec; --panel:#ebf1fa; --line:#c3ccda; --ink:#333b45; --muted:#606c7c;
+  --accent:#7d6000; --cyan:#006c6c; --green:#006e46; --red:#b72926; --blue:#176298; --violet:#6f4d9f;
+  --term-bg:#e3e6ec; --code-bg:#d5dde9; --code-ink:#333b45; --kbd-bg:#ccd5e2;
+  --rail-bg:#ebf1fa; --rail-hover:#d5dde9; --rail-active:#ccd5e2;
 }
 *{box-sizing:border-box;}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);

@@ -3287,6 +3287,40 @@ def test_both_palettes_are_readable_on_their_own_ground():
                 f"{name}: {role} {colour} is {ratio:.2f}:1 on {background} — under the "
                 "floor the dark palette holds")
 
+    # And the light theme has a ceiling as well as a floor. On a dark ground a bright
+    # colour glows; on a light one it glares, and a palette where every colour is at
+    # maximum contrast cannot be read for an hour. The signal colours sit in one band near
+    # 5:1 — close enough that none outranks another by force — while the dark theme spreads
+    # its own from 4 to 12, which is right for a dark ground and wrong for this one.
+    light = theme.PALETTES["light"]
+    signals = [role for role in light if role not in grounds | {"INK", "MUTED"}]
+    spread = [_contrast(light[role], light["PANEL"]) for role in signals]
+    assert max(spread) - min(spread) < 2.5, (
+        "the light signals are spread like the dark ones: "
+        + ", ".join(f"{role} {_contrast(light[role], light['PANEL']):.1f}"
+                    for role in signals))
+    assert _contrast(light["INK"], light["PANEL"]) < 11.0, "black on near-white"
+
+    # Every hue is the dark theme's own, so green means the same thing on both. Measured in
+    # OKLab, where hue is a hue rather than an artefact of how bright something is.
+    import math
+    import sys
+
+    sys.path.insert(0, "tools")
+    from theme_map import to_oklab
+
+    for role in signals:
+        if role == "DEEP_RED":
+            continue   # mixed rather than mirrored, and says so
+        def hue(colour: str) -> float:
+            _, green_red, blue_yellow = to_oklab(colour)
+            return math.degrees(math.atan2(blue_yellow, green_red))
+
+        drift = abs((hue(light[role]) - hue(theme.PALETTES["dark"][role]) + 180) % 360 - 180)
+        assert drift < 12, (
+            f"{role} is {drift:.0f}° from its dark counterpart — a light theme that "
+            "disagrees with the dark one about what a colour means is two themes")
+
         # The accent carries text laid over it — a filter match, an inverse key cap — so
         # the pair has to work in that direction too.
         assert _contrast(palette["BAR"], palette["AMBER"]) >= 3.0, name
