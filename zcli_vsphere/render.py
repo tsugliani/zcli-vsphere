@@ -414,7 +414,15 @@ def print_list(
     out.print(Padding(table(spec, rows, long=long, moref=moref, tags=tags, envs=envs),
                       (0, 0, 0, 2)))
     if summary:
-        out.print(Padding(Text(summary, style="muted"), (1, 0, 1, 2)))
+        # The type's own marker, once, in front of the count. Every row of a `vm list` is
+        # a VM, so a marker per row would be fifteen copies of one glyph; the line that
+        # says what they are is where it belongs, and it reads the same as the mixed
+        # listings — `ls`, `find`, `related` — which mark each row because each row differs.
+        from . import objects as _objects
+
+        line = _objects.marker(spec.tag)
+        line.append(summary, style="muted")
+        out.print(Padding(line, (1, 0, 1, 2)))
     else:
         out.print()
 

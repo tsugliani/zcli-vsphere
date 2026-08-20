@@ -1183,3 +1183,38 @@ def test_a_wide_terminal_does_not_truncate_a_listing():
     assert narrow[fitted.header] >= fitted.width, "the elastic column shrank past its floor"
     total = sum(narrow.values()) + 2 * len(spec.columns)
     assert total <= 90 + 4, f"the row is {total} cells on a 90-column terminal"
+
+
+def test_the_single_type_listings_name_their_type_once():
+    """Asked for after the index tree: the same icons wherever the command line names a
+    type — and `vm list` was the one place a type is named without one.
+
+    Once per listing rather than once per row: every row of a `vm list` is a VM, so a
+    column of markers would be fifteen copies of one glyph. The mixed listings — `ls`,
+    `find`, `related` — mark each row instead, because there each row is a different
+    thing, and that is checked where those commands are driven.
+    """
+    import inspect
+
+    from zcli_vsphere import render
+
+    assert "marker(spec.tag)" in inspect.getsource(render.print_list), \
+        "a list view stopped naming its own type"
+
+
+def test_no_marker_ever_reaches_a_machine_payload():
+    """The other half, and the rule the drawings were removed for: a glyph is for a person
+    looking at a terminal, and `--json` is not that."""
+    import inspect
+
+    from zcli_vsphere import objects, render
+
+    payload = inspect.getsource(render.json_row) + inspect.getsource(render.print_json)
+    assert "marker" not in payload and "icon" not in payload, payload[:200]
+
+    # And the markers themselves are display objects, not values: every one is a `Text`.
+    from rich.text import Text
+
+    for tag in objects.TYPES:
+        assert isinstance(objects.type_marker(tag, True), Text)
+        assert isinstance(objects.type_marker(tag, False), Text)

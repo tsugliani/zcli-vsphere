@@ -237,18 +237,17 @@ def template_list(
     out.print()
     out.print(Padding(grid, (0, 0, 0, 2)))
     total = len(cfg.templates)
-    out.print(
-        Padding(
-            Text(
+    from .. import objects as _objects
+
+    note = _objects.marker("tpl")
+    note.append_text(Text(
                 f"{total} template{'s' if total != 1 else ''} · "
                 + ("DEFAULTS = user-configurable properties you have pre-answered"
                    if len(synced) < 2 else
                    f"✓ = synced to that vCenter · {len(synced)} environments"),
                 style="muted",
-            ),
-            (1, 0, 1, 2),
-        )
-    )
+    ))
+    out.print(Padding(note, (1, 0, 1, 2)))
 
 
 @app.command("info")

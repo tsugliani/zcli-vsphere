@@ -7,7 +7,7 @@
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>v0.2.2</em></b>
-      <span>836 unit tests · 32 live</span></div>
+      <span>838 unit tests · 32 live</span></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
 <a class="topic" data-page="index" href="index.html"><span>Overview</span><em>What this is, and what it is for</em></a>
 <a class="topic active" data-page="changelog" href="changelog.html"><span>What&#x27;s new</span><em>Every release, and what it looks like</em></a>
@@ -141,8 +141,11 @@ whose font has none — an ssh session onto a stock box, a CI log, a terminal th
 boxes where the icons should be. A flag rather than a setting, because it is about the
 terminal you are on rather than a preference worth saving, and separate from <code>--no-color</code>,
 which is a different question. Type icons now appear wherever the command line names a
-type — <code>ls</code>, <code>find</code>, <code>related</code> and the index tree — in the same colours the explorer uses,
-and in none of them under <code>--json</code>.</p>
+type — <code>ls</code>, <code>find</code>, <code>related</code>, <code>template list</code>, the index tree, and every <code>… list</code> — in
+the same colours the explorer uses, and in none of them under <code>--json</code>. A mixed listing
+marks each row, because each row is a different thing; a single-type listing marks the
+line that says what they are, because a column of fifteen identical glyphs is not
+information.</p>
 </li>
 <li>
 <p><strong><code>index list</code> and <code>index refresh</code>, and the index says what it holds.</strong> Each environment

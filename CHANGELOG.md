@@ -102,8 +102,11 @@ cannot fall behind the file, and the file is still the only place the changelog 
   boxes where the icons should be. A flag rather than a setting, because it is about the
   terminal you are on rather than a preference worth saving, and separate from `--no-color`,
   which is a different question. Type icons now appear wherever the command line names a
-  type — `ls`, `find`, `related` and the index tree — in the same colours the explorer uses,
-  and in none of them under `--json`.
+  type — `ls`, `find`, `related`, `template list`, the index tree, and every `… list` — in
+  the same colours the explorer uses, and in none of them under `--json`. A mixed listing
+  marks each row, because each row is a different thing; a single-type listing marks the
+  line that says what they are, because a column of fifteen identical glyphs is not
+  information.
 
 - **`index list` and `index refresh`, and the index says what it holds.** Each environment
   is a heading — objects and age — with a tree of what is in it underneath, one line per

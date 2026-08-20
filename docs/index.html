@@ -154,7 +154,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>v0.2.2</em></b>
-      <span>836 unit tests · 32 live</span></div>
+      <span>838 unit tests · 32 live</span></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
 <a class="topic active" data-page="index" href="#index"><span>Overview</span><em>What this is, and what it is for</em></a>
 <a class="topic" data-page="changelog" href="#changelog"><span>What&#x27;s new</span><em>Every release, and what it looks like</em></a>
@@ -620,8 +620,11 @@ whose font has none — an ssh session onto a stock box, a CI log, a terminal th
 boxes where the icons should be. A flag rather than a setting, because it is about the
 terminal you are on rather than a preference worth saving, and separate from <code>--no-color</code>,
 which is a different question. Type icons now appear wherever the command line names a
-type — <code>ls</code>, <code>find</code>, <code>related</code> and the index tree — in the same colours the explorer uses,
-and in none of them under <code>--json</code>.</p>
+type — <code>ls</code>, <code>find</code>, <code>related</code>, <code>template list</code>, the index tree, and every <code>… list</code> — in
+the same colours the explorer uses, and in none of them under <code>--json</code>. A mixed listing
+marks each row, because each row is a different thing; a single-type listing marks the
+line that says what they are, because a column of fifteen identical glyphs is not
+information.</p>
 </li>
 <li>
 <p><strong><code>index list</code> and <code>index refresh</code>, and the index says what it holds.</strong> Each environment
@@ -34998,7 +35001,7 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s s
         an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.</div><div class="cmds"><table><tbody>
-        <tr><td>unit</td><td>836 tests, including 75 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
+        <tr><td>unit</td><td>838 tests, including 75 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
         <tr><td>live read-only</td><td>Inventory, batching bounds, descriptor parsing against real hardware.</td></tr>
         <tr><td>live mutating</td><td>Behind a second flag. Creates and destroys only its own prefixed objects.</td></tr>
         <tr><td>the pictures</td><td>Every TUI screenshot on this site is a test's own snapshot, so a screen cannot be shown unless something renders it. Every CLI capture is one live run exported twice — <code>--svg</code> for the picture, <code>--html</code> for the same output as selectable text — and a test fails if the two halves disagree about what was run.</td></tr>

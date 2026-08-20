@@ -1630,6 +1630,7 @@ def related_cmd(
     for tag, rows in groups:
         spec = TYPES.get(tag)
         head = Text("  ")
+        head.append_text(objects.marker(tag))
         head.append(f"{spec.plural if spec else tag.upper()}", style="head")
         head.append(f"   {len(rows)}", style="muted")
         out.print(head)

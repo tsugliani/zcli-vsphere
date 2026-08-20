@@ -3241,6 +3241,13 @@ def test_no_icons_falls_back_to_letters_everywhere_and_json_never_has_either(mon
            "obj": None, "runtime.powerState": "poweredOn"}
     glyphs = {spec.icon for spec in objects.TYPES.values() if spec.icon}
 
+    # Every listing that names a type marks it: the mixed ones per row, the single-type
+    # ones once on the line that says what they are.
+    for argv in (["ls", "/dc/host"], ["find", "esxi"], ["host", "list"]):
+        marked, _ = run(monkeypatch, argv, rows=[row])
+        assert marked.exit_code == 0, (argv, marked.output)
+        assert any(icon in marked.output for icon in glyphs), (argv, marked.output)
+
     with_icons, _ = run(monkeypatch, ["ls", "/dc/host"], rows=[row])
     assert any(icon in with_icons.output for icon in glyphs), with_icons.output
 
