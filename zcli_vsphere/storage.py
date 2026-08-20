@@ -430,23 +430,7 @@ def _snapshots(vm, layout) -> list:
     if tree is None:
         return []
 
-    current = getattr(tree, "currentSnapshot", None)
-    out: list[Snapshot] = []
-
-    def walk(nodes, depth: int) -> None:
-        for node in nodes or []:
-            out.append(Snapshot(
-                name=node.name or "",
-                created=node.createTime,
-                state=str(node.state or ""),
-                description=(node.description or "").strip(),
-                quiesced=bool(node.quiesced),
-                current=node.snapshot == current,
-                depth=depth,
-            ))
-            walk(node.childSnapshotList, depth + 1)
-
-    walk(getattr(tree, "rootSnapshotList", None), 0)
+    out = _walk_tree(tree)
 
     sizes = {f.key: (f.size or 0) for f in (getattr(layout, "file", None) or [])}
     branched = any(len(node.childSnapshotList or []) > 1
@@ -467,6 +451,62 @@ def _snapshots(vm, layout) -> list:
         for snapshot, key in zip(out, sorted(state), strict=False):
             if snapshot.size is not None:
                 snapshot.size += sizes.get(key, 0)
+    return out
+
+
+def snapshots_across(session, rows: list[dict]) -> dict[str, list[Snapshot]]:
+    """`{moref: [Snapshot, …]}` for many VMs, in one batched read.
+
+    Asking `vm_storage` per VM answers the same question and costs a round trip each —
+    38 ms apiece against a production vCenter, so a hundred-VM estate is four seconds of
+    nothing happening. The snapshot *tree* is a collectable property, so every VM's tree
+    arrives together; sizes are not, because they come out of `layoutEx`, which is heavy
+    enough that it stays where it was: on the page for one VM.
+
+    A VM with no snapshots is absent rather than present-and-empty — the callers all want
+    "which VMs have any", and an estate is mostly VMs that do not.
+    """
+    if not rows:
+        return {}
+    objs = [row["obj"] for row in rows if row.get("obj") is not None]
+    if not objs:
+        return {}
+    try:
+        collected = session.collect_for(objs, ("snapshot",))
+    except Exception as exc:  # noqa: BLE001 - a listing survives a vCenter that will not say
+        log.warning(f"could not read snapshot trees: {exc!r}")
+        return {}
+
+    out: dict[str, list[Snapshot]] = {}
+    for moref, state in collected.items():
+        tree = state.get("snapshot")
+        if tree is None:
+            continue
+        found = _walk_tree(tree)
+        if found:
+            out[moref] = found
+    return out
+
+
+def _walk_tree(tree) -> list[Snapshot]:
+    """One VM's snapshot tree, flattened depth-first. Sizes are left unset."""
+    current = getattr(tree, "currentSnapshot", None)
+    out: list[Snapshot] = []
+
+    def walk(nodes, depth: int) -> None:
+        for node in nodes or []:
+            out.append(Snapshot(
+                name=node.name or "",
+                created=node.createTime,
+                state=str(node.state or ""),
+                description=(node.description or "").strip(),
+                quiesced=bool(node.quiesced),
+                current=node.snapshot == current,
+                depth=depth,
+            ))
+            walk(node.childSnapshotList, depth + 1)
+
+    walk(getattr(tree, "rootSnapshotList", None), 0)
     return out
 
 

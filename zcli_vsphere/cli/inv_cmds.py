@@ -2488,6 +2488,334 @@ def _ssh_cmd(tag: str):
     return command
 
 
+# ── snapshots, read-only ─────────────────────────────────────────────────────
+#
+# Read-only on purpose, and stated here so nobody adds the other half by reflex: there is
+# no create, no revert, no delete, on either surface. A revert on the wrong VM is
+# unrecoverable and takes everything written since with it, and the one thing a terminal
+# tool is unusually good at is doing something to the object you did not mean.
+#
+# What is missing from an estate is the *reading*: which VMs are carrying snapshots,
+# how old, how deep, and which node is current. That is a question nobody can answer from
+# the vSphere client without opening VMs one at a time.
+
+snap_app = typer.Typer(no_args_is_help=True)
+vm_app.add_typer(snap_app, name="snapshot",
+                 help="Read a VM's snapshots: the tree, and what it is costing.")
+
+
+def _snapshot_targets(session, refs: list[str] | None):
+    """The VM rows to read: the ones named, or every VM in the environment."""
+    if refs:
+        return [inventory.resolve_one(session, ref, "vm") for ref in refs]
+    return inventory.rows_for(session, "vm")
+
+
+def _chain_depth(snapshots) -> int:
+    return max((snap.depth for snap in snapshots), default=-1) + 1
+
+
+def _snapshot_summary(row: dict, snapshots: list) -> dict:
+    """One VM's snapshot state, as values. The shape `--json` returns."""
+    oldest = max((snap.age_days for snap in snapshots), default=0)
+    current = next((snap for snap in snapshots if snap.current), None)
+    return {
+        "vm": row.get("name"),
+        "moref": row.get("moref"),
+        "path": row.get("path"),
+        "snapshots": len(snapshots),
+        "depth": _chain_depth(snapshots),
+        "oldest_days": oldest,
+        "current": current.name if current else None,
+        "with_memory": sum(1 for snap in snapshots if snap.has_memory),
+    }
+
+
+def _age_style(days: int) -> str:
+    """A snapshot is a debt: a week is a note, three months is a problem."""
+    return "crit" if days > 90 else "warn" if days > 7 else "muted"
+
+
+@snap_app.command("list")
+def snapshot_list(
+    ctx: typer.Context,
+    refs: list[str] = typer.Argument(None, help="VMs to read. Every VM if none are named."),
+    everywhere: bool = typer.Option(False, "--all-envs",
+                                    help="Every registered environment. Accepted before "
+                                         "the command too."),
+    days: int = typer.Option(0, "--older-than", help="Only VMs whose oldest is older."),
+) -> None:
+    """Which VMs are carrying snapshots, how many, how old and how deep.
+
+    One batched read of the whole environment: the snapshot tree is a collectable
+    property, so a hundred VMs cost one call rather than a hundred. Sizes are not — they
+    come out of `layoutEx`, which is heavy — so they live on `snapshot tree` for one VM.
+    """
+    from .. import storage as storage_info
+    from . import state_of
+    from .across import across, report_unreachable
+
+    state = state_of(ctx)
+    out = render.console()
+    names = state.env_names(everywhere)
+
+    def gather(session):
+        rows = _snapshot_targets(session, refs)
+        trees = storage_info.snapshots_across(session, rows)
+        found = [_snapshot_summary(row, trees[row["moref"]])
+                 for row in rows if row["moref"] in trees]
+        found = [item for item in found if item["oldest_days"] >= days]
+        found.sort(key=lambda item: (-item["oldest_days"], item["vm"] or ""))
+        return found, len(rows)
+
+    rows, scanned, unreachable = across(state, names, gather)
+    report_unreachable(unreachable)
+
+    if state.as_json:
+        render.print_json(rows)
+        return
+
+    out.print()
+    if not rows:
+        where = "these vCenters" if len(names) > 1 else "this vCenter"
+        note = f" older than {days} days" if days else ""
+        out.print(Padding(Text(f"no snapshots{note} on {where}", style="muted"),
+                          (0, 0, 1, 2)))
+        return
+
+    width = max(len(str(item.get("_env") or "")) for item in rows) if len(names) > 1 else 0
+    for item in rows:
+        line = Text("  ")
+        if width:
+            line.append(f"{item.get('_env', ''):<{width + 2}}", style="accent")
+        line.append_text(objects.marker("vm"))
+        line.append(f"{item['vm'] or '?':<32.31}", style="ink")
+        line.append(f"{item['snapshots']:>3} ", style=theme.SNAPSHOT)
+        line.append(f"{'snapshot' if item['snapshots'] == 1 else 'snapshots':<10}",
+                    style="muted")
+        line.append(f"oldest {item['oldest_days']:>4}d  ", style=_age_style(item["oldest_days"]))
+        line.append(f"depth {item['depth']}  ", style="muted")
+        if item["with_memory"]:
+            line.append(f"{item['with_memory']} with memory  ", style="muted")
+        line.append(f"current: {item['current'] or theme.DASH}", style="muted")
+        out.print(line)
+
+    carrying = len(rows)
+    worst = max(item["oldest_days"] for item in rows)
+    note = Text(f"  {carrying} of {scanned} VM{'' if scanned == 1 else 's'} carrying "
+                f"snapshots", style="muted")
+    note.append(f" · oldest {worst} days", style=_age_style(worst))
+    if len(names) > 1:
+        note.append(f" · {len(names)} environments: {', '.join(names)}", style="muted")
+    out.print(Padding(note, (1, 0, 1, 0)))
+
+
+@snap_app.command("tree")
+def snapshot_tree(
+    ctx: typer.Context,
+    ref: str = typer.Argument(..., help="Name, inventory path or moref."),
+) -> None:
+    """One VM's snapshot tree, with sizes and the current node marked.
+
+    The sizes come from the VM's file layout: on a linear chain the nth redo log belongs to
+    the nth snapshot, and on a branched tree it does not — those are left unsized rather
+    than attributed to the wrong branch, which is worse than saying nothing.
+    """
+    from .. import storage as storage_info
+    from . import state_of
+
+    state = state_of(ctx)
+    session = state.session()
+    row = inventory.resolve_one(session, ref, "vm")
+    info = storage_info.vm_storage(session, row["obj"])
+    snapshots = info.snapshots
+
+    if state.as_json:
+        render.print_json({
+            **_snapshot_summary(row, snapshots),
+            "total_bytes": info.snapshot_bytes or None,
+            "tree": [
+                {
+                    "name": snap.name,
+                    "description": snap.description or None,
+                    "created": snap.created.isoformat() if snap.created else None,
+                    "age_days": snap.age_days,
+                    "depth": snap.depth,
+                    "size_bytes": snap.size,
+                    "with_memory": snap.has_memory,
+                    "quiesced": snap.quiesced,
+                    "current": snap.current,
+                }
+                for snap in snapshots
+            ],
+        })
+        return
+
+    out = render.console()
+    out.print()
+    if not snapshots:
+        out.print(Padding(Text(f"{row.get('name', '?')} has no snapshots", style="muted"),
+                          (0, 0, 1, 2)))
+        return
+
+    head = Text("  ")
+    head.append_text(objects.marker("vm"))
+    head.append(row.get("name", "?"), style=f"bold {theme.INK}")
+    out.print(head)
+    out.print(_snapshot_tree_text(snapshots))
+
+    oldest = max(snap.age_days for snap in snapshots)
+    note = Text(f"  {storage_info.plural(len(snapshots), 'snapshot')}", style="muted")
+    if info.snapshot_bytes:
+        note.append(f" · {human_bytes(info.snapshot_bytes)}", style=theme.SNAPSHOT)
+    note.append(" · oldest ", style="muted")
+    note.append(f"{oldest} days", style=_age_style(oldest))
+    note.append(f" · depth {_chain_depth(snapshots)}", style="muted")
+    out.print(Padding(note, (1, 0, 1, 0)))
+
+
+def _snapshot_shape(snapshots: list) -> list[str]:
+    """The `├─`/`└─` prefix for each row, from the depths the walk recorded.
+
+    A snapshot chain is the one place in this tool where the shape *is* the information:
+    two children of one parent mean a branch somebody made deliberately, and a list sorted
+    by date hides that completely. The flattened tree is depth-first, so a node is the last
+    of its parent when the next node at its own depth does not exist before a shallower one
+    — and the vertical bars above it are the ancestors that are *not* last.
+    """
+    last_at: list[bool] = []
+    out: list[str] = []
+    for index, snap in enumerate(snapshots):
+        last = True
+        for other in snapshots[index + 1:]:
+            if other.depth < snap.depth:
+                break
+            if other.depth == snap.depth:
+                last = False
+                break
+        del last_at[snap.depth:]
+        last_at.append(last)
+        # One column per ancestor, a bar where that ancestor still has children coming.
+        # Indexed by *depth*: the bar above `post-upgrade` belongs to `pre-upgrade`, its
+        # own parent, and reading the root's flag instead drew the branch as a straight
+        # line — which is the one thing this drawing exists to show.
+        bars = "".join("   " if last_at[level] else "│  " for level in range(snap.depth))
+        out.append(bars + ("└─ " if last else "├─ "))
+    return out
+
+
+def _snapshot_tree_text(snapshots: list) -> Text:
+    """The tree as a tree, one line per snapshot."""
+    out = Text()
+    shape = _snapshot_shape(snapshots)
+    # The prefix and the name share one column, so everything after them lines up however
+    # deep the tree goes: a date that moves three cells right per level is a column you
+    # cannot read down.
+    width = max((len(prefix) + len(snap.name) for snap, prefix
+                 in zip(snapshots, shape, strict=True)), default=20)
+    width = min(max(width, 24), 46)
+    for snap, prefix in zip(snapshots, shape, strict=True):
+        out.append("  " + prefix, style=theme.LINE)
+        room = max(8, width - len(prefix))
+        out.append(f"{snap.name:<{room}.{room}}",
+                   style=f"bold {theme.INK}" if snap.current else theme.MUTED)
+        out.append("← current  " if snap.current else "           ", style=theme.AMBER)
+        out.append(f"{snap.created:%Y-%m-%d %H:%M}  " if snap.created else " " * 18,
+                   style=theme.MUTED)
+        out.append(f"{snap.age_days:>4}d  ", style=_age_style(snap.age_days))
+        out.append(f"{human_bytes(snap.size) if snap.size else theme.DASH:>9}  ",
+                   style=theme.SNAPSHOT if snap.size else theme.MUTED)
+        out.append("with memory" if snap.has_memory else "disk only", style=theme.MUTED)
+        if snap.quiesced:
+            out.append("  quiesced", style=theme.MUTED)
+        out.append("\n")
+        if snap.description:
+            out.append("  " + prefix.replace("└─ ", "   ").replace("├─ ", "│  "),
+                       style=theme.LINE)
+            out.append(f"  {snap.description}\n", style=theme.MUTED)
+    return out
+
+
+@snap_app.command("info")
+def snapshot_info(
+    ctx: typer.Context,
+    ref: str = typer.Argument(..., help="Name, inventory path or moref."),
+    name: str = typer.Argument(None, help="A snapshot by name. The current one if absent."),
+) -> None:
+    """Everything about one snapshot: when, how big, memory, quiesced, where in the tree."""
+    from .. import storage as storage_info
+    from ..errors import NotFound
+    from . import state_of
+
+    state = state_of(ctx)
+    session = state.session()
+    row = inventory.resolve_one(session, ref, "vm")
+    info = storage_info.vm_storage(session, row["obj"])
+    snapshots = info.snapshots
+
+    if not snapshots:
+        raise NotFound(f"{row.get('name', '?')} has no snapshots")
+
+    if name:
+        matches = [snap for snap in snapshots if snap.name == name]
+        if not matches:
+            raise NotFound(
+                f'no snapshot named "{name}" on {row.get("name", "?")}',
+                near=[snap.name for snap in snapshots][:6],
+            )
+        snap = matches[0]
+    else:
+        snap = next((s for s in snapshots if s.current), snapshots[-1])
+
+    parent = next((other for other in reversed(snapshots[:snapshots.index(snap)])
+                   if other.depth == snap.depth - 1), None)
+    children = [other.name for other in snapshots[snapshots.index(snap) + 1:]
+                if other.depth == snap.depth + 1
+                and all(between.depth > snap.depth
+                        for between in snapshots[snapshots.index(snap) + 1:
+                                                 snapshots.index(other)])]
+
+    payload = {
+        "vm": row.get("name"),
+        "name": snap.name,
+        "description": snap.description or None,
+        "created": snap.created.isoformat() if snap.created else None,
+        "age_days": snap.age_days,
+        "depth": snap.depth,
+        "size_bytes": snap.size,
+        "with_memory": snap.has_memory,
+        "quiesced": snap.quiesced,
+        "current": snap.current,
+        "parent": parent.name if parent else None,
+        "children": children,
+    }
+    if state.as_json:
+        render.print_json(payload)
+        return
+
+    out = render.console()
+    out.print()
+    out.print(Padding(render.panel(snap.name, f"{row.get('name', '?')} · snapshot"),
+                      (0, 0, 0, 2)))
+    rows = [
+        render.kv("vm", row.get("name", "?")),
+        render.kv("taken", f"{snap.created:%Y-%m-%d %H:%M}" if snap.created else theme.DASH),
+        ("age", Text(f"{snap.age_days} days", style=_age_style(snap.age_days))),
+        render.kv("size", human_bytes(snap.size) if snap.size
+                  else "not attributable on a branched tree"),
+        render.kv("memory", "captured" if snap.has_memory else "disk only"),
+        render.kv("quiesced", "yes" if snap.quiesced else "no"),
+        render.kv("current", "yes" if snap.current else "no"),
+        render.kv("parent", parent.name if parent else "none — this is a root"),
+        render.kv("children", ", ".join(children) if children else "none — this is a leaf"),
+    ]
+    if snap.description:
+        rows.insert(1, render.kv("description", snap.description))
+    # `sections` prints; printing what it returns puts a `None` under the block.
+    render.sections([("SNAPSHOT", rows)])
+    out.print()
+
+
 vm_app.command("ssh")(_ssh_cmd("vm"))
 host_app.command("ssh")(_ssh_cmd("h"))
 

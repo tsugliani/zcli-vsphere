@@ -1933,8 +1933,19 @@ def test_every_reading_command_answers_for_every_environment_named():
             from datetime import UTC, datetime
 
             from zcli_vsphere import ops as ops_module
+            from zcli_vsphere import storage as storage_module
 
             _when = datetime(2026, 8, 20, 9, 0, tzinfo=UTC)
+            # `vm snapshot list` reads snapshot trees rather than rows, and an environment
+            # with none has nothing to label — so each stub environment gets one, named
+            # after itself like everything else here.
+            monkeypatch.setattr(
+                storage_module, "snapshots_across",
+                lambda session, rows: {
+                    row["moref"]: [storage_module.Snapshot(
+                        name=f"snap-in-{session.env.name}", created=_when,
+                        state="poweredOff", current=True)]
+                    for row in rows})
             # Bound as defaults: these are defined inside the loop over commands, and a
             # closure over the loop's variables would use whatever the last pass left.
             monkeypatch.setattr(
@@ -3337,3 +3348,109 @@ def test_the_tui_does_not_print_which_vcenter(monkeypatch):
     assert launched, "the TUI did not start"
     assert launched[0]._said_where, "the TUI would announce its environment"
     assert "·" not in result.output, result.output
+
+
+def _fake_snaps():
+    """The tree from the specification, which no fixture has: a branch, and a leaf under
+    one arm of it."""
+    from datetime import UTC, datetime, timedelta
+
+    from zcli_vsphere.storage import Snapshot
+
+    now = datetime.now(UTC)
+
+    def one(name, depth, *, current=False, size=None, days=3, desc="", memory=False):
+        return Snapshot(name=name, created=now - timedelta(days=days),
+                        state="poweredOn" if memory else "poweredOff", description=desc,
+                        current=current, depth=depth, size=size)
+
+    return [
+        one("base-install", 0, size=1_288_490_188, days=31),
+        one("pre-upgrade", 1, size=880_803_840, days=27, memory=True),
+        one("post-upgrade", 2, current=True, size=2_254_857_830, days=25,
+            desc="after the 6.9 kernel"),
+        one("experiment", 1, size=429_496_729, days=26),
+    ]
+
+
+def test_the_snapshot_tree_is_drawn_as_a_tree():
+    """Asked for the old snapshot view back, read-only. A chain is the one place in this
+    tool where the *shape* is the information: two children of one parent mean a branch
+    somebody made deliberately, and a list sorted by date hides that completely.
+
+    The branch case is what this pins, because no fixture has one — the first version drew
+    the bar above `post-upgrade` from the root's flag rather than its own parent's, which
+    rendered a branch as a straight line.
+    """
+    from zcli_vsphere.cli.inv_cmds import _snapshot_shape, _snapshot_tree_text
+
+    snaps = _fake_snaps()
+    # The root is a child of the VM name printed above it, so its own children are
+    # indented under it — three cells, and a bar where the parent has more coming.
+    assert _snapshot_shape(snaps) == ["└─ ", "   ├─ ", "   │  └─ ", "   └─ "]
+
+    lines = _snapshot_tree_text(snaps).plain.splitlines()
+    assert lines[0].startswith("  └─ base-install")
+    assert lines[2].startswith("     │  └─ post-upgrade")
+    assert "← current" in lines[2] and lines[2].count("← current") == 1
+    # The description hangs under its own node, keeping the bar of the branch it is on.
+    assert lines[3].lstrip().startswith("│") and "after the 6.9 kernel" in lines[3]
+    assert lines[4].startswith("     └─ experiment")
+
+    # Everything after the name lines up however deep the tree goes.
+    dates = [line.index("2026-") for line in lines if "2026-" in line]
+    assert len(set(dates)) == 1, dates
+
+
+def test_snapshot_reading_is_all_there_is(monkeypatch):
+    """Read-only, and stated as a rule rather than as an omission: no create, no revert,
+    no delete, on either surface. A revert on the wrong VM is unrecoverable and takes
+    everything written since with it.
+    """
+    from zcli_vsphere.cli import inv_cmds
+
+    offered = {command.name for command in inv_cmds.snap_app.registered_commands}
+    assert offered == {"list", "tree", "info"}, offered
+
+    from tests.commands import leaf_commands
+
+    dangerous = [list(path) for path, _command in leaf_commands()
+                 if "snapshot" in list(path)
+                 and list(path)[-1] in ("create", "revert", "rm", "rm-all", "delete",
+                                        "remove")]
+    assert not dangerous, dangerous
+
+
+def test_snapshot_json_is_values_and_the_listing_spans_environments(monkeypatch):
+    """`--json` carries the tree as records — no drawing, no `← current`, no `31d` — and
+    the listing takes `--all-envs` like every other reading command."""
+    import json
+
+    from zcli_vsphere import storage as storage_info
+
+    snaps = _fake_snaps()
+    row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
+           "obj": object(), "runtime.powerState": "poweredOn"}
+
+    monkeypatch.setattr(storage_info, "vm_storage",
+                        lambda session, vm: storage_info.VmStorage(
+                            snapshots=snaps, snapshot_bytes=4_853_648_588))
+
+    out, _ = run(monkeypatch, ["--json", "vm", "snapshot", "tree", "zbox-01"], rows=[row])
+    assert out.exit_code == 0, out.output
+    payload = json.loads(out.output)
+    assert payload["snapshots"] == 4 and payload["depth"] == 3
+    assert payload["current"] == "post-upgrade"
+    node = next(item for item in payload["tree"] if item["name"] == "pre-upgrade")
+    assert node["with_memory"] is True and node["size_bytes"] == 880_803_840
+    assert node["age_days"] == 27 and node["depth"] == 1
+    drawings = set("█░●○✓←├└─│")
+    assert not [key for key, value in node.items()
+                if isinstance(value, str) and set(value) & drawings], node
+
+    # And the listing offers the flag every other reading command offers.
+    from tests.commands import leaf_commands, takes_all_envs
+
+    listing = next(command for path, command in leaf_commands()
+                   if list(path) == ["vm", "snapshot", "list"])
+    assert takes_all_envs(listing), "vm snapshot list cannot span environments"
