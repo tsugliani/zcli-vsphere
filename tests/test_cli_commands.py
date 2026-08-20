@@ -3113,6 +3113,13 @@ def test_the_index_says_what_it_holds_and_can_do_every_environment(monkeypatch):
     listed, _ = run(monkeypatch, ["index", "list"])
     assert listed.exit_code == 0, listed.output
     assert "one" in listed.output and "4 objects" in listed.output
+    # And it says what the index *is*, where somebody is already looking at it: the F10
+    # setting explains the staleness and `--help` explains the flags, but neither is on
+    # screen at the moment you run this.
+    flat_all = " ".join(listed.output.split())
+    for words in ("what it is", "what reads it", "what it costs",
+                  "Ctrl+K", "find --all-envs", "index refresh"):
+        assert words in flat_all, f"the preamble does not mention {words!r}"
     # A tree under each environment rather than a paragraph beside it: one line per type,
     # biggest first, counts in a column of their own.
     lines = [line for line in listed.output.splitlines() if "─" in line]

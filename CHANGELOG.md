@@ -101,7 +101,9 @@ cannot fall behind the file, and the file is still the only place the changelog 
   is a heading — objects and age — with a tree of what is in it underneath, one line per
   type, biggest first, each in the colour that type wears everywhere else, and the counts
   in a column of their own. A run of eleven counts separated by dots was a paragraph you
-  had to read; this is a shape you can look at. `index --show` was
+  had to read; this is a shape you can look at. Above it, three lines saying what the index
+  is, what reads it and what it costs — the F10 setting explains the staleness and `--help`
+  explains the flags, and neither is on screen at the moment you run the command. `index --show` was
   a flag on a command whose job was writing. `index list` gives each environment's object
   count, its age and a breakdown by type; `index refresh --all-envs` writes them all in one
   run and prints what went in — `37 objects · 15 virtual machines · 8 folders · 3 hosts …`,

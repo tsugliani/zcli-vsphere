@@ -2571,6 +2571,48 @@ def _index_tree(rows: list[dict], indent: str = "    ") -> Text:
     return out
 
 
+# What the index is, said where somebody is already looking at it. The F10 setting
+# explains the staleness and `--help` explains the flags; neither is on screen at the
+# moment you run this, and "37 objects · 17h ago" answers none of the questions a reader
+# has about a file they did not know existed.
+
+
+def _index_preamble(width: int):
+    """The three things worth knowing about the index, above the listing.
+
+    A two-column grid rather than a paragraph: the wrapped half of "what it is" was landing
+    back under the label, which reads as a fourth entry with no name. The commands stay in
+    the amber every key in this tool wears — a block of uniform grey is one nobody reads.
+    """
+    from rich.table import Table
+
+    grid = Table(box=None, show_edge=False, pad_edge=False, padding=(0, 2),
+                 show_header=False)
+    grid.add_column(width=13, style=theme.CYAN, no_wrap=True)
+    grid.add_column(width=max(40, min(width, 104) - 20), overflow="fold")
+
+    what = Text("a local copy of what each vCenter holds — names, paths, morefs and the "
+                "addresses a search matches on.", style=theme.MUTED)
+
+    reads = Text()
+    reads.append("Ctrl+K", style=theme.AMBER)
+    reads.append(" and ", style=theme.MUTED)
+    reads.append("find --all-envs", style=theme.AMBER)
+    reads.append(", to answer about the vCenters you are not connected to — four "
+                 "environments for the cost of one connection.", style=theme.MUTED)
+
+    costs = Text("one inventory read, when you run ", style=theme.MUTED)
+    costs.append("index refresh", style=theme.AMBER)
+    costs.append(". Nothing is fetched behind your back, no credential is stored, and "
+                 "nothing is in it that you cannot already see on screen — every answer "
+                 "served from it carries its age.", style=theme.MUTED)
+
+    grid.add_row("what it is", what)
+    grid.add_row("what reads it", reads)
+    grid.add_row("what it costs", costs)
+    return grid
+
+
 def _index_heading(name: str, rows: list[dict], age: str = "", *,
                    stale: bool = False, mark: str = "") -> Text:
     """`cloud   37 objects · 16h ago`, with the tree hanging below it."""
@@ -2614,6 +2656,7 @@ def index_list(ctx: typer.Context) -> None:
         return
 
     out.print()
+    out.print(Padding(_index_preamble(out.width), (0, 0, 1, 2)))
     # Against the operator's own staleness setting — the one F10 explains — rather than a
     # number chosen here, so "stale" means the same thing in both surfaces.
     from .. import config as config_mod
