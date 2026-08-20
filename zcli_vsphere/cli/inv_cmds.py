@@ -1577,7 +1577,7 @@ def ls_cmd(
         line = Text("  ")
         if state.moref:
             line.append(f"{row['moref']:<14}", style="muted")
-        line.append(f"{row['tag']:<5}", style="head")
+        line.append_text(objects.marker(row["tag"]))
         line.append(row["path"] if not state.long else row.get("name", ""))
         if row["tag"] in ("f", "dc") and row.get("childEntity") is not None:
             line.append(f"   {len(row['childEntity'])} children", style="muted")
@@ -1635,7 +1635,7 @@ def related_cmd(
         out.print(head)
         for related_row in rows:
             line = Text("    ")
-            line.append(f"{tag:<5}", style="muted")
+            line.append_text(objects.marker(tag))
             line.append(f"{related_row.get('name', ''):<32.31}")
             line.append(related_row["path"], style="muted")
             out.print(line)
@@ -1785,7 +1785,7 @@ def _find_grouped(state, grouped: dict, *, envs: bool = False) -> None:
             line = Text("  ")
             if envs:
                 line.append(f"{row.get('_env', ''):<{width + 2}}", style="accent")
-            line.append(f"{tag:<5}", style="head")
+            line.append_text(objects.marker(tag))
             # Truncate one cell shorter than the field is wide, so a full-length name
             # keeps a gutter instead of touching the power glyph beside it.
             line.append(f"{row.get('name', ''):<28.27}")
@@ -2524,17 +2524,25 @@ def _find_elsewhere(state, pattern: str, type_: str | None) -> None:
 
 
 def _index_counts(rows: list[dict]) -> list[tuple[str, int]]:
-    """How many of each type an index holds, biggest first.
+    """How many of each type an index holds, from the top of the inventory down.
 
     Asked for: "explain what we are indexing while doing it". `27 objects` says nothing
     about whether the datastores made it in — and a type this account cannot see is
     skipped silently by the builder, so the breakdown is also how you find out.
+
+    Ordered by the hierarchy rather than by count: the vCenter, then its datacenters, then
+    compute, then the things a workload sits on, then the workload. Sorting by size put a
+    datacenter under a folder because a vCenter happened to have more folders, which reads
+    as an ordering that means something and does not.
     """
     counts: dict[str, int] = {}
     for row in rows:
         tag = row.get("tag") or "?"
         counts[tag] = counts.get(tag, 0) + 1
-    return sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+    order = objects.hierarchy_order()
+    return sorted(counts.items(),
+                  key=lambda pair: (order.index(pair[0]) if pair[0] in order else 99,
+                                    pair[0]))
 
 
 def _index_tree(rows: list[dict], indent: str = "    ") -> Text:
@@ -2562,16 +2570,16 @@ def _index_tree(rows: list[dict], indent: str = "    ") -> Text:
     width = max(len(named(tag, count)) for tag, count in counts)
     # The same marker the explorer draws — icon or three coloured letters, whichever the
     # operator has set on F10 — so a type looks the same wherever this tool mentions it.
-    from .. import config as config_mod
-
-    icons = config_mod.settings().icons
-    out = Text()
+    # A bare line of trunk between the heading and the first branch: the tree needs room
+    # to breathe under the environment's name, and a blank line alone would cut the two
+    # apart rather than space them.
+    out = Text(f"{indent}│\n", style=theme.LINE)
     for index, (tag, count) in enumerate(counts):
         spec = TYPES.get(tag)
         label = named(tag, count)
         last = index == len(counts) - 1
         out.append(f"{indent}{'└' if last else '├'}─ ", style=theme.LINE)
-        out.append_text(objects.type_marker(tag, icons))
+        out.append_text(objects.marker(tag))
         out.append(f"{label:<{width}}", style=(spec.colour if spec else "") or theme.CYAN)
         out.append(f"   {count:>4}\n", style=theme.MUTED)
     return out

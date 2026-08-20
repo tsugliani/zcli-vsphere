@@ -154,7 +154,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>v0.2.2</em></b>
-      <span>834 unit tests · 32 live</span></div>
+      <span>836 unit tests · 32 live</span></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
 <a class="topic active" data-page="index" href="#index"><span>Overview</span><em>What this is, and what it is for</em></a>
 <a class="topic" data-page="changelog" href="#changelog"><span>What&#x27;s new</span><em>Every release, and what it looks like</em></a>
@@ -615,6 +615,15 @@ real row.</p>
 <h3>Added</h3>
 <ul>
 <li>
+<p><strong><code>--no-icons</code>.</strong> Three coloured letters instead of Nerd Font glyphs, for a terminal
+whose font has none — an ssh session onto a stock box, a CI log, a terminal that draws
+boxes where the icons should be. A flag rather than a setting, because it is about the
+terminal you are on rather than a preference worth saving, and separate from <code>--no-color</code>,
+which is a different question. Type icons now appear wherever the command line names a
+type — <code>ls</code>, <code>find</code>, <code>related</code> and the index tree — in the same colours the explorer uses,
+and in none of them under <code>--json</code>.</p>
+</li>
+<li>
 <p><strong><code>index list</code> and <code>index refresh</code>, and the index says what it holds.</strong> Each environment
 is a heading — objects and age — with a tree of what is in it underneath, one line per
 type, biggest first, each in the colour that type wears everywhere else, and the counts
@@ -624,7 +633,13 @@ is, what reads it and what it costs — the F10 setting explains the staleness a
 explains the flags, and neither is on screen at the moment you run the command. Each row
 carries the same type marker the explorer draws, icon or three coloured letters depending
 on what you set; the marker moved to the shared descriptors so both surfaces read one
-implementation of &quot;what colour is a datastore&quot;. <code>index --show</code> was
+implementation of &quot;what colour is a datastore&quot;. A length of trunk sits between an
+environment and its types, so the tree has room to breathe without being cut adrift from
+the name above it. The types run in the inventory's own order — vCenter at the top,
+virtual machines at the bottom — derived from the hierarchy table rather than written
+beside it, so an edge added there cannot leave the order behind. Sorting by count put a
+datacenter under a folder because a vCenter happened to have more folders, which reads as
+an ordering that means something and does not. <code>index --show</code> was
 a flag on a command whose job was writing. <code>index list</code> gives each environment's object
 count, its age and a breakdown by type; <code>index refresh --all-envs</code> writes them all in one
 run and prints what went in — <code>37 objects · 15 virtual machines · 8 folders · 3 hosts …</code>,
@@ -34983,7 +34998,7 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s s
         an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.</div><div class="cmds"><table><tbody>
-        <tr><td>unit</td><td>834 tests, including 75 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
+        <tr><td>unit</td><td>836 tests, including 75 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
         <tr><td>live read-only</td><td>Inventory, batching bounds, descriptor parsing against real hardware.</td></tr>
         <tr><td>live mutating</td><td>Behind a second flag. Creates and destroys only its own prefixed objects.</td></tr>
         <tr><td>the pictures</td><td>Every TUI screenshot on this site is a test's own snapshot, so a screen cannot be shown unless something renders it. Every CLI capture is one live run exported twice — <code>--svg</code> for the picture, <code>--html</code> for the same output as selectable text — and a test fails if the two halves disagree about what was run.</td></tr>

@@ -3125,7 +3125,16 @@ def test_the_index_says_what_it_holds_and_can_do_every_environment(monkeypatch):
     lines = [line for line in listed.output.splitlines() if "─" in line]
     assert lines, listed.output
     assert lines[0].strip().startswith("├─") and lines[-1].strip().startswith("└─")
-    assert "virtual machines" in lines[0] and lines[0].rstrip().endswith("2")
+    # Root first, workload last: a vCenter holds a host holds a VM, and the listing says
+    # so rather than saying which of them there are most of.
+    assert "host" in lines[0] and "virtual machines" in lines[-1], lines
+    # A length of trunk under the heading, so the tree has room without being cut adrift
+    # from the environment it belongs to.
+    body = listed.output.splitlines()
+    trunk = body.index(next(line for line in body if line.strip() == "│"))
+    assert "objects" in body[trunk - 1], body[trunk - 3:trunk + 2]
+    assert body[trunk + 1].strip().startswith("├─")
+
 
     machine, _ = run(monkeypatch, ["--json", "index", "list"])
     import json as _json
@@ -3205,5 +3214,53 @@ def test_the_index_tree_wears_the_same_type_markers_as_the_explorer():
     tree = _index_tree([{"tag": "vm"}, {"tag": "vm"}, {"tag": "h"}]).plain
     # Plural by count, from the descriptor: two VMs and one host, not "1 hosts".
     assert "virtual machines" in tree and "host " in tree and "hosts" not in tree
-    # One row per type, and the counts still line up at the end of each.
-    assert [line.split()[-1] for line in tree.splitlines()] == ["2", "1"]
+    # One row per type — the first line is the trunk — with the counts at the end, and the
+    # hierarchy deciding the order: a host holds a VM, so it comes first whatever the
+    # counts say.
+    rows = [line for line in tree.splitlines() if "─" in line]
+    assert [line.split()[-1] for line in rows] == ["1", "2"], rows
+    assert "host" in rows[0] and "virtual machines" in rows[1]
+
+
+def test_no_icons_falls_back_to_letters_everywhere_and_json_never_has_either(monkeypatch):
+    """Asked for: a way to turn the glyphs off for a terminal whose font has none, and the
+    same markers everywhere the command line names a type.
+
+    `--no-icons` is a flag rather than a setting because it is about the terminal you are
+    on right now — an ssh session onto a box with the stock font, a CI log — and not a
+    preference worth saving. Colour is untouched: `--no-color` is a separate question.
+
+    And neither form ever reaches `--json`, which is the rule the drawings were removed
+    for in the first place.
+    """
+    import json
+
+    from zcli_vsphere import objects
+
+    row = {"name": "esxi01", "moref": "host-1", "path": "/dc/host/esxi01", "tag": "h",
+           "obj": None, "runtime.powerState": "poweredOn"}
+    glyphs = {spec.icon for spec in objects.TYPES.values() if spec.icon}
+
+    with_icons, _ = run(monkeypatch, ["ls", "/dc/host"], rows=[row])
+    assert any(icon in with_icons.output for icon in glyphs), with_icons.output
+
+    plain, _ = run(monkeypatch, ["--no-icons", "ls", "/dc/host"], rows=[row])
+    assert not any(icon in plain.output for icon in glyphs), plain.output
+    assert " h " in plain.output, "the three-letter fallback is missing"
+
+    # The flag lasts one run and does not write itself into the config.
+    from zcli_vsphere import config
+
+    assert config.settings().icons is True
+
+    for argv in (["--json", "ls", "/dc/host"], ["--json", "find", "esxi"],
+                 ["--json", "related", "esxi01"]):
+        result, _ = run(monkeypatch, argv, rows=[row])
+        if result.exit_code != 0:
+            continue  # a command this fixture cannot answer is not this test's business
+        assert not any(icon in result.output for icon in glyphs), (argv, result.output)
+        # And it is still a document, not a document with a picture in it.
+        start = min((result.output.index(ch) for ch in "[{" if ch in result.output),
+                    default=None)
+        if start is not None:
+            json.loads(result.output[start:])

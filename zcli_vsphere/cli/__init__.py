@@ -190,6 +190,10 @@ def main_callback(
         help="List views: every registered environment, live. Accepted after the command "
              "too."),
     no_color: bool = typer.Option(False, "--no-color", help="Disable colour."),
+    no_icons: bool = typer.Option(
+        False, "--no-icons",
+        help="Three coloured letters instead of Nerd Font glyphs, for a terminal whose "
+             "font has none. Colour is untouched; --no-color is separate."),
     show_version: bool = typer.Option(False, "--version", help="Show version and exit."),
 ) -> None:
     if show_version:
@@ -206,6 +210,11 @@ def main_callback(
         taken = "--svg" if svg else "--html"
         raise UsageError(f"{taken} captures rendered output, which --json bypasses",
                          hint=f"drop one of {taken} / --json")
+    # Before anything draws: the marker helpers read this, and a run that decided halfway
+    # through would draw two kinds of row in one table.
+    from ..objects import set_icons
+
+    set_icons(False if no_icons else None)
     render.record_svg(str(svg) if svg else None, str(as_html) if as_html else None)
     render.console(no_color=no_color)
 
@@ -308,7 +317,8 @@ GLOBAL_FLAGS = {
     "-q": False, "--quiet": False, "-y": False, "--yes": False,
     "--non-interactive": False, "-l": False, "--long": False, "-i": False,
     "--moref": False, "--insecure": False, "--log-file": True, "--svg": True, "--html": True,
-    "--all-envs": False, "--no-color": False, "--version": False,
+    "--all-envs": False, "--no-color": False, "--no-icons": False,
+    "--version": False,
 }
 
 

@@ -114,6 +114,33 @@ def is_root_pool(row: dict) -> bool:
     return parent is not None and isinstance(parent, vim.ComputeResource)
 
 
+# Set by `--no-icons` for the length of one run. `None` means "ask the saved setting",
+# which is what the TUI does through F10 — a flag is for the terminal you happen to be on
+# right now (an ssh session into a box with no Nerd Font, a CI log), not a preference worth
+# saving.
+_ICONS: bool | None = None
+
+
+def set_icons(on: bool | None) -> None:
+    """Force icons on or off for this run, or hand the answer back to the config."""
+    global _ICONS
+    _ICONS = on
+
+
+def icons_on() -> bool:
+    """Whether to draw type icons, flag first and the saved setting second."""
+    if _ICONS is not None:
+        return _ICONS
+    from . import config
+
+    return config.settings().icons
+
+
+def marker(tag: str) -> Any:
+    """`type_marker` for whatever this run decided about icons."""
+    return type_marker(tag, icons_on())
+
+
 def type_marker(tag: str, icons: bool) -> Any:
     """The "what kind of thing is this" cell, as an icon or as coloured text.
 
@@ -1121,6 +1148,55 @@ HIERARCHIES: dict[str, dict[str, tuple[str, ...]]] = {
     "networks": {"vc": ("dc",), "dc": ("f", "dvs", "pg"),
                  "f": ("f", "dvs", "pg"), "dvs": ("pg",)},
 }
+
+# The types from the top of the inventory down, for a listing that has one of each rather
+# than a tree of them: the vCenter, its datacenters, then compute, then the resources a
+# workload sits on, then the workload itself.
+#
+# Derived from the hierarchy table rather than written beside it — a topological pass over
+# the four lenses, breaking ties by how deep a type sits — so an edge added there cannot
+# leave this behind. Sorting by count instead put a datacenter under a folder because there
+# happened to be more folders, which reads as an ordering that means something and does
+# not.
+def _depths() -> dict[str, int]:
+    """How far each type sits from the root, taking the deepest path that reaches it."""
+    depth = {"vc": 0}
+    for _ in range(8):  # more than the deepest chain; a fixed point is reached long before
+        for lens in HIERARCHIES.values():
+            for parent, children in lens.items():
+                if parent not in depth:
+                    continue
+                for child in children:
+                    if child == parent:
+                        continue  # a folder inside a folder is the same rung
+                    depth[child] = max(depth.get(child, 0), depth[parent] + 1)
+    return depth
+
+
+def _first_lens() -> dict[str, int]:
+    """Which lens a type belongs to first: compute, then networks, then storage, then VMs.
+
+    The tie-break inside a rung. Without it a template sorts between a cluster and a host
+    because both happen to hang off a datacenter, which reads as a statement about the
+    inventory rather than as the coin-flip it is.
+    """
+    order = ("hosts", "networks", "storage", "vms")
+    out: dict[str, int] = {}
+    for rank, lens in enumerate(order):
+        for parent, children in HIERARCHIES[lens].items():
+            for tag in (parent, *children):
+                out.setdefault(tag, rank)
+    return out
+
+
+def hierarchy_order() -> tuple[str, ...]:
+    """Every type, root first and workload last."""
+    depth, lens = _depths(), _first_lens()
+    known = list(TYPES)
+    return tuple(sorted(
+        known,
+        key=lambda tag: (depth.get(tag, 99), lens.get(tag, 9), known.index(tag))))
+
 
 # Every type that can hold children in at least one lens, and therefore every type whose
 # default expansion is a choice worth offering. Derived from the hierarchy table rather

@@ -243,3 +243,30 @@ def test_networks_are_listed_by_switch():
     assert switches == ["switch-A", "switch-A", "switch-B", "switch-B"]
     # And by name inside each switch, so the group is still scannable.
     assert [r["name"] for r in rows] == ["alpha", "gamma", "beta", "delta"]
+
+
+@pytest.mark.unit
+def test_the_hierarchy_order_runs_root_first_and_workload_last():
+    """Asked for: the vCenter at the top and VMs at the bottom, wherever a listing has one
+    of each type rather than a tree of them.
+
+    Derived from the hierarchy table rather than written beside it — a pass over the four
+    lenses, deepest path wins, ties broken by which lens a type belongs to — so an edge
+    added there cannot leave this behind and go quietly wrong.
+    """
+    from zcli_vsphere.objects import TYPES, hierarchy_order
+
+    order = hierarchy_order()
+
+    assert set(order) == set(TYPES), "a type is missing from the order"
+    assert order[0] == "vc", order
+    assert order[-1] == "vm", order
+    # Every containment edge in every lens: a parent is never listed after its child.
+    from zcli_vsphere.objects import HIERARCHIES
+
+    for lens in HIERARCHIES.values():
+        for parent, children in lens.items():
+            for child in children:
+                if child == parent:
+                    continue  # a folder inside a folder is the same rung
+                assert order.index(parent) < order.index(child), (parent, child, order)

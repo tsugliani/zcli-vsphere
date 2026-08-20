@@ -97,6 +97,14 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Added
 
+- **`--no-icons`.** Three coloured letters instead of Nerd Font glyphs, for a terminal
+  whose font has none — an ssh session onto a stock box, a CI log, a terminal that draws
+  boxes where the icons should be. A flag rather than a setting, because it is about the
+  terminal you are on rather than a preference worth saving, and separate from `--no-color`,
+  which is a different question. Type icons now appear wherever the command line names a
+  type — `ls`, `find`, `related` and the index tree — in the same colours the explorer uses,
+  and in none of them under `--json`.
+
 - **`index list` and `index refresh`, and the index says what it holds.** Each environment
   is a heading — objects and age — with a tree of what is in it underneath, one line per
   type, biggest first, each in the colour that type wears everywhere else, and the counts
@@ -106,7 +114,13 @@ cannot fall behind the file, and the file is still the only place the changelog 
   explains the flags, and neither is on screen at the moment you run the command. Each row
   carries the same type marker the explorer draws, icon or three coloured letters depending
   on what you set; the marker moved to the shared descriptors so both surfaces read one
-  implementation of "what colour is a datastore". `index --show` was
+  implementation of "what colour is a datastore". A length of trunk sits between an
+  environment and its types, so the tree has room to breathe without being cut adrift from
+  the name above it. The types run in the inventory's own order — vCenter at the top,
+  virtual machines at the bottom — derived from the hierarchy table rather than written
+  beside it, so an edge added there cannot leave the order behind. Sorting by count put a
+  datacenter under a folder because a vCenter happened to have more folders, which reads as
+  an ordering that means something and does not. `index --show` was
   a flag on a command whose job was writing. `index list` gives each environment's object
   count, its age and a breakdown by type; `index refresh --all-envs` writes them all in one
   run and prints what went in — `37 objects · 15 virtual machines · 8 folders · 3 hosts …`,
