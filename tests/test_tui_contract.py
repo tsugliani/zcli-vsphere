@@ -416,70 +416,40 @@ def test_console_urls_are_shortened_for_display():
     assert _shorten("https://short/x") == "https://short/x"
 
 
-def test_the_console_url_carries_the_thumbprint(monkeypatch):
-    """Reported: `b` and `o` both opened a browser onto a red *Input is required*.
+def test_the_console_links_are_the_two_that_work():
+    """The HTML5 console link never opened, and is gone.
 
-    Every parameter was right except the last one, which was `thumbprint=` with nothing
-    after it — a placeholder that was never filled in. The vSphere Client validates its
-    inputs before it does anything with them, so a console that is one field short does
-    not fail at connect time; it never starts.
+    Every parameter present, the thumbprint right, and a browser already holding a vSphere
+    session — and `webconsole.html` still answered *Input is required*. That page expects
+    state a link cannot carry, so no amount of building the URL more carefully was going to
+    fix it. A link that does not work is worse than one that is not offered: it looks like
+    the feature.
 
-    Read from the certificate the vCenter presents, since that is the one the browser is
-    shown, and falling back to the twenty bytes the clone ticket carries after `--tp-`
-    when this process cannot open a second connection. On a live vCenter the two agree
-    exactly, which is how the format below was settled rather than guessed.
+    What is offered instead is the page an operator would have navigated to by hand —
+    `/ui/app/vm;nav=h/urn:vmomi:VirtualMachine:<moref>:<instance uuid>/summary` — which is
+    a plain deep link, works from any browser that can log in, and has the console one
+    click away. Plus `vmrc://`, which was always the one that worked.
     """
     from types import SimpleNamespace
 
     from zcli_vsphere import ops
 
-    ticket = ("cst-VCT-00000000-1111-2222-3333-444444444444--tp-1A-2B-3C-4D-5E-6F-70-81-"
-              "92-A3-B4-C5-D6-E7-F8-09-1A-2B-3C-4D")
-    expected = "1A:2B:3C:4D:5E:6F:70:81:92:A3:B4:C5:D6:E7:F8:09:1A:2B:3C:4D"
-
     session = SimpleNamespace(
         env=SimpleNamespace(host="vcsa.lab.local"),
         content=SimpleNamespace(
-            sessionManager=SimpleNamespace(AcquireCloneTicket=lambda: ticket),
+            sessionManager=SimpleNamespace(AcquireCloneTicket=lambda: "cst-VCT-1234"),
             about=SimpleNamespace(instanceUuid="2c8f1b07-19b9-4b4b-97bc-ca1c9dbe341c")))
     vm = SimpleNamespace(_moId="vm-1040", name="aaaa")
 
-    # The certificate, as the browser will be shown it. `ssl` is imported inside the
-    # helper, so this patches the module both of them share.
-    import ssl
-
-    pem = "-----BEGIN CERTIFICATE-----\n"
-    monkeypatch.setattr(ssl, "get_server_certificate",
-                        lambda addr, timeout=None: pem)
-    monkeypatch.setattr(ssl, "PEM_cert_to_DER_cert",
-                        lambda text: bytes.fromhex(expected.replace(":", "")))
     urls = ops.console_url(session, vm)
-    import hashlib
 
-    digest = hashlib.sha1(bytes.fromhex(expected.replace(":", "")),  # noqa: S324
-                          usedforsecurity=False).hexdigest().upper()
-    drawn = ":".join(digest[at:at + 2] for at in range(0, len(digest), 2))
-    assert f"thumbprint={drawn}" in urls["html5"], urls["html5"]
-    assert not urls["html5"].endswith("thumbprint="), "the placeholder is back"
-
-    # And when the certificate cannot be read from here — a proxy, a closed 443 — the
-    # ticket the vCenter just issued carries the same bytes.
-    def refuse(addr, timeout=None):
-        raise OSError("connection refused")
-
-    monkeypatch.setattr(ssl, "get_server_certificate", refuse)
-    assert f"thumbprint={expected}" in ops.console_url(session, vm)["html5"]
-
-    # A host written with a port keeps working: the port is the vCenter's, not part of
-    # the name being resolved.
-    session.env.host = "vcsa.lab.local:8443"
-    reached: list = []
-    monkeypatch.setattr(ssl, "get_server_certificate",
-                        lambda addr, timeout=None: reached.append(addr) or pem)
-    monkeypatch.setattr(ssl, "PEM_cert_to_DER_cert",
-                        lambda text: bytes.fromhex(expected.replace(":", "")))
-    ops.console_url(session, vm)
-    assert reached == [("vcsa.lab.local", 8443)], reached
+    assert set(urls) == {"vmrc", "ui"}, urls
+    assert "webconsole" not in urls["ui"] and "thumbprint" not in urls["ui"], urls["ui"]
+    assert urls["ui"] == (
+        "https://vcsa.lab.local/ui/app/vm;nav=h/"
+        "urn:vmomi:VirtualMachine:vm-1040:2c8f1b07-19b9-4b4b-97bc-ca1c9dbe341c/summary")
+    # The ticket belongs to the console, which is the only link that can use one.
+    assert urls["vmrc"] == "vmrc://clone:cst-VCT-1234@vcsa.lab.local/?moid=vm-1040"
 
 
 def test_datastore_disks_collapse_to_one_line_per_vm():
@@ -7518,7 +7488,9 @@ def test_the_release_pane_draws_its_numbers_in_readable_ink():
     problem for the same reason.
 
     The build number is the thing you match against what `vm info` and vCenter itself
-    report, so it is read on every row rather than glanced past.
+    report, so it is read on every row rather than glanced past. It is blue: one kind of
+    value gets one colour wherever it appears, and `updates` writes both ends of its
+    comparison that way.
     """
     import asyncio
     import sys
@@ -7559,7 +7531,7 @@ def test_the_release_pane_draws_its_numbers_in_readable_ink():
 
     shown, hints = asyncio.run(styles())
 
-    assert shown.get("build") == theme.INK, shown
+    assert shown.get("build") == theme.BLUE, shown
     assert shown.get("label") == theme.MUTED, shown
     assert theme.LINE not in shown.values(), "still drawing text in the rule colour"
     # And the key says what it opens rather than abbreviating it to nothing.
@@ -9199,8 +9171,8 @@ def test_the_console_pane_has_the_two_keys_it_advertises():
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.detail import ConsoleScreen
 
-    urls = {"html5": "https://vcsa/ui/webconsole.html?ticket=abc",
-            "vmrc": "vmrc://clone:tkt@vcsa/?moid=vm-1"}
+    urls = {"vmrc": "vmrc://clone:tkt@vcsa/?moid=vm-1",
+            "ui": "https://vcsa/ui/app/vm;nav=h/urn:vmomi:VirtualMachine:vm-1:abc/summary"}
 
     async def press(key: str, *, over_ssh: bool, monkeypatch) -> tuple[list, list]:
         import subprocess
@@ -9240,7 +9212,7 @@ def test_the_console_pane_has_the_two_keys_it_advertises():
         # `w` copies, ssh or not: it is the key whose whole job is the clipboard. Not
         # `y` — that is *yes* on every confirmation in this app.
         copied, _handed = asyncio.run(press("b", over_ssh=False, monkeypatch=patch))
-        assert copied == [urls["html5"]], copied
+        assert copied == [urls["ui"]], copied
 
         # `v` hands the vmrc scheme to the platform opener, which is what holds the
         # handler registration — `webbrowser` knows http and nothing else.

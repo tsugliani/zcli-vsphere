@@ -21,14 +21,16 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Fixed
 
-- **The web console opens.** Both ways of reaching it — copy the link, or open a browser
-  from the pane — ended on the vSphere Client's red *Input is required*, because the URL
-  was built with `thumbprint=` and nothing after it. The client validates its parameters
-  before it uses any of them, so a console one field short never starts rather than failing
-  at connect. It is the SHA-1 fingerprint of the certificate the vCenter presents, read
-  from the vCenter itself since that is what the browser will be shown, and taken from the
-  clone ticket — which carries the same twenty bytes — when this machine cannot open a
-  second connection but the browser can. On a live vCenter the two agree exactly.
+- **The console pane offers the two links that work.** The HTML5 console link never opened
+  one: the vSphere Client answered *Input is required* to it, and went on answering that
+  with every parameter present, with the certificate thumbprint filled in correctly, and
+  from a browser already holding a vSphere session. `webconsole.html` expects state a link
+  cannot carry, so building the URL more carefully was never going to be the fix, and a
+  link that does not work is worse than one that is not offered — it looks like the
+  feature. In its place: the VM's own page in the vSphere Client,
+  `/ui/app/vm;nav=h/urn:vmomi:VirtualMachine:…/summary`, which is what an operator would
+  have navigated to by hand, works from any browser that can log in, and has the console
+  one click away. `b` copies it, `o` opens it, `v` is still VMRC.
 
 - **`vm info -s resources` stopped drawing the utilisation bars a second time.** The same
   reading appeared in UTILISATION from live counters and again in RESOURCES two sections
@@ -102,10 +104,11 @@ cannot fall behind the file, and the file is still the only place the changelog 
 - **`host maint` is `host maintenance`.** The abbreviation saved five characters in the one
   place where what you are about to do is worth spelling out.
 
-- **The console pane's `y` and `v` keys do what the footer says.** They were advertised and
-  bound to nothing. `y` copies the web console URL; `v` hands `vmrc://` to the platform
-  opener, which is what holds the handler registration — `webbrowser` knows http and nothing
-  else. Over ssh there is no local browser and no local VMRC, so both copy instead, through
+- **The console pane's link keys do what the footer says.** Two keys were advertised and
+  bound to nothing. `b` copies the browser link; `v` hands `vmrc://` to the platform opener,
+  which is what holds the handler registration — `webbrowser` knows http and nothing else.
+  Not `y`, which is *yes* on every confirmation in this app and cannot also mean "copy a
+  URL". Over ssh there is no local browser and no local VMRC, so both copy instead, through
   Textual's clipboard: OSC 52 reaches the machine the terminal is on, which is the one that
   can open the link.
 
@@ -192,6 +195,22 @@ cannot fall behind the file, and the file is still the only place the changelog 
 - **`-j` is `--json`.** The flag typed most often was the longest one on the line.
 
 ### Changed
+
+- **`updates` reads as one comparison per row.** It was five columns — a version, a build
+  number, a codename, then the same three again for what is on offer — all written in the
+  same grey, and answering "what am I on, what could I be on" meant reading across all of
+  them. Each end is now one value, `8.0 Update 3c(24414501)`: the name you say out loud and
+  the number you match against what vCenter reports, together. The bare `8.0.3` column
+  between them is gone, since the name carries the line, and the two feeds' spellings are
+  reconciled — `8.0 U3j` and `8.0 Update 3j` in one column read as two different kinds of
+  release. Build numbers are blue on both ends, and in the TUI's release pane, because one
+  kind of value should look the same everywhere. *How far behind* is coloured by how far:
+  amber at one or two, orange in the middle, a red darker than "failed" for a host thirteen
+  releases back — a gradient, because five and six are not different things — and
+  right-aligned, so a column of them can be compared without reading each one. One behind
+  is now said out loud instead of being the one count left blank. An up-to-date row says
+  `✓ Up to date` in the column where the others carry the arrow, rather than "newest on its
+  line" beside every single one. A build no feed knows keeps the version vCenter reports.
 
 - **`config macro` explains itself.** It said "Saved key sequences" and left you to work out
   why the tool has them: console work with no API behind it — a nested ESXi with no network

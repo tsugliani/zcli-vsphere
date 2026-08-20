@@ -196,10 +196,12 @@ class ReleaseScreen(ModalScreen[None]):
                        (theme.CYAN if newer else theme.LINE))
             out.append(f"{release.name:<{width}}  ",
                        style=theme.INK if running or selected else theme.MUTED)
-            # The build number in the ink the names use, not in the line grey: it is the
-            # thing you match against what `vm info` and vCenter itself report, so it is
-            # read on every row rather than glanced past.
-            out.append(f"{release.build:<10}", style=theme.INK)
+            # The build number in the blue every build number in this tool is written in
+            # — `updates` colours both ends of its comparison that way — rather than in the
+            # ink the names use or the grey of the line. It is the thing you match against
+            # what `vm info` and vCenter itself report, so it is read on every row rather
+            # than glanced past, and it is one kind of value wherever it appears.
+            out.append(f"{release.build:<10}", style=theme.BLUE)
             out.append(release.date, style=theme.MUTED)
             out.append("\n")
         out.append("\n")

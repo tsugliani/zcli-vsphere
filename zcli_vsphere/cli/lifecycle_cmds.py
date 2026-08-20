@@ -89,31 +89,9 @@ def updates_cmd(
 
     out.print()
     width = max([3, *(len(row.get("_env", "")) for row in rows)]) if envs else 0
+    widths = _widths(rows)
     for row in rows:
-        line = Text("  ")
-        if envs:
-            line.append(f"{row.get('_env', ''):<{width + 2}}", style="accent")
-        # Padded two wider than it truncates, so a name of exactly the maximum length
-        # still has a gap after it: a provider's vCenter, named after the host it runs
-        # on, is exactly 26 characters and printed as `…examplevCenter` — one row of
-        # this listing, read off a real vCenter.
-        line.append(f"{row['name']:<28.26}", style="ink")
-        line.append(f"{row['kind']:<9}", style="muted")
-        line.append(f"{row['version']:<9}{row['build']:<11}", style="muted")
-        line.append(f"{_without_product(row['running'] or ''):<14.14}", style="muted")
-        if row["available"]:
-            line.append(f"{theme.UP} ", style="ok")
-            # Also without the product name, so the build you are on and the build on
-            # offer are written the same way and can be read as one comparison.
-            line.append(f"{_without_product(row['available']):<14.14}  ", style="ok")
-            # No `build` label: the column to its left is a build number too, and the row
-            # was running past a hundred and twenty columns to say the word twice.
-            line.append(f"{row['available_build']}", style="muted")
-            if row["behind"] > 1:
-                line.append(f"   {row['behind']} behind", style="muted")
-        else:
-            line.append(f"{theme.OK} newest on its line", style="muted")
-        out.print(line)
+        out.print(_line(row, width if envs else None, widths))
         if notes and row["notes_url"]:
             # Indented under the thing it is about, because a column of URLs is a column
             # nothing else fits beside — and half of them are a hundred characters.
@@ -135,6 +113,92 @@ def updates_cmd(
     out.print()
     out.print(Padding(note, (0, 0, 1, 2)))
     report_unreachable(unreachable)
+
+
+def _spell_out(name: str) -> str:
+    """`8.0 U3j` → `8.0 Update 3j`.
+
+    The two feeds write the same thing two ways — the vCenter feed abbreviates, the ESXi
+    one does not — so a listing carrying both had two spellings in one column, which reads
+    as two different kinds of release. Display only; `--json` keeps each feed's own name.
+    """
+    import re
+
+    return re.sub(r"\bU(?=\d)", "Update ", name)
+
+
+def _release_cell(name: str, build, style: str, fallback: str = "") -> Text:
+    """`8.0 Update 3c(24414501)` — the release and the build it is, as one value.
+
+    They were two columns with a bare `8.0.3` between them, and reading "what am I on"
+    meant reading across three. The name is the thing you say out loud and the build is the
+    thing you match against vCenter, so they belong to each other; the build keeps the blue
+    every build number in this tool is written in.
+
+    A build the feed has never heard of — a nightly, or a 9.1 release newer than the
+    cached data — falls back to the version vCenter reports, so the row still says which
+    line it is on rather than showing a bare number that reads as missing data.
+    """
+    out = Text()
+    name = _spell_out(_without_product(name or "")) or fallback
+    if not name:
+        out.append(str(build or ""), style=theme.BLUE)
+        return out
+    out.append(name, style=style)
+    out.append("(", style=theme.MUTED)
+    out.append(str(build or ""), style=theme.BLUE)
+    out.append(")", style=theme.MUTED)
+    return out
+
+
+def _line(row: dict, env_width: int | None, widths: dict) -> Text:
+    """One printed row. Extracted so its colours can be read by a test rather than by eye.
+
+    The two ends of the comparison are written the same way — release name and build,
+    together — so the row reads as "this, and this instead" rather than as five columns of
+    numbers to line up by eye.
+    """
+    line = Text("  ")
+    if env_width is not None:
+        line.append(f"{row.get('_env', ''):<{env_width + 2}}", style="accent")
+    # Padded two wider than it truncates, so a name of exactly the maximum length still
+    # has a gap after it: a provider's vCenter, named after the host it runs on, is
+    # exactly 26 characters and printed as `…examplevCenter` — one row of this listing,
+    # read off a real vCenter.
+    line.append(f"{row['name']:<28.26}", style="ink")
+    line.append(f"{row['kind']:<9}", style="muted")
+
+    running = _release_cell(row["running"], row["build"], "ink", row["version"])
+    line.append_text(running)
+    line.append(" " * max(3, widths["running"] - len(running.plain) + 3))
+
+    if not row["available"]:
+        # Said in the same column the arrow uses, so up-to-date and behind read as two
+        # answers to one question rather than as a mark and a sentence.
+        line.append(f"{theme.OK} Up to date", style="ok")
+        return line
+
+    line.append(f"{theme.UP} ", style="ok")
+    line.append_text(_release_cell(row["available"], row["available_build"], theme.GREEN))
+    if row["behind"]:
+        pad = max(3, widths["available"] -
+                  len(_release_cell(row["available"], row["available_build"], "").plain) + 3)
+        line.append(" " * pad)
+        # How far behind, in a colour that says how far, and right-aligned so a column of
+        # them can be compared without reading each one. A column of identical grey made
+        # "4 behind" and "13 behind" look like the same news.
+        line.append(f"{row['behind']:>2} behind",
+                    style=theme.behind_colour(row["behind"]))
+    return line
+
+
+def _widths(rows: list[dict]) -> dict:
+    """How wide the two release cells have to be for this listing."""
+    running = [len(_release_cell(r["running"], r["build"], "", r["version"]).plain)
+               for r in rows]
+    available = [len(_release_cell(r["available"], r["available_build"], "").plain)
+                 for r in rows if r["available"]]
+    return {"running": max([0, *running]), "available": max([0, *available])}
 
 
 def _running_name(feed, build) -> str:

@@ -688,7 +688,7 @@ def register(vm_app: typer.Typer) -> None:
         ref: str,
         open_browser: bool = typer.Option(False, "--open"),
     ) -> None:
-        """Print an HTML5 console URL with a one-shot ticket."""
+        """Print the VM's console link, and its page in the vSphere Client."""
         from . import state_of
 
         state = state_of(ctx)
@@ -708,7 +708,7 @@ def register(vm_app: typer.Typer) -> None:
         if open_browser:
             import webbrowser
 
-            webbrowser.open(urls["html5"])
+            webbrowser.open(urls["ui"])
 
     @vm_app.command("move")
     def vm_move(

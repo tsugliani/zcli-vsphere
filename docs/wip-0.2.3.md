@@ -91,7 +91,26 @@ single-environment "which vCenter" header above a listing of four, and a snapsho
 exactly the column width ran into `← current` — the third time in this codebase a column
 has padded to the same width it truncates at.
 
-## 9 · Cut 0.2.3 — **waiting on the QA pass**
+## 9 · The console link, and the updates listing · **done**
+
+Two reports on the same afternoon.
+
+The HTML5 console link never worked. The first fix filled in the `thumbprint=` it was
+built with — empty — from the certificate the vCenter presents, verified against the
+twenty bytes the clone ticket carries after `--tp-`, and the two agreed byte for byte. It
+still answered *Input is required*, from a browser already holding a vSphere session.
+`webconsole.html` wants state a link cannot carry. So the link is gone, and what stands in
+its place is the page an operator would have navigated to by hand:
+`/ui/app/vm;nav=h/urn:vmomi:VirtualMachine:<moref>:<instance uuid>/summary`. A link that
+does not work is worse than one that is not offered.
+
+`updates` was five columns in one grey. Each end of the comparison is now one value —
+`8.0 Update 3c(24414501)` — with the build number in the blue every build number in this
+tool is written in, including the TUI's release pane. How far behind is a gradient from
+amber to a red darker than "failed", right-aligned; one behind is said out loud; and an
+up-to-date row says `✓ Up to date` where the others carry the arrow.
+
+## 10 · Cut 0.2.3 — **waiting on the QA pass**
 
 `zcli_vsphere/__init__.py`, the `[Unreleased]` heading, and a `Release` in
 `tools/site_data.py` with two to five highlights, each naming a TUI snapshot and a CLI

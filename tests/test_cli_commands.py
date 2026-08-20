@@ -2981,6 +2981,86 @@ def test_updates_names_the_build_you_are_on(monkeypatch):
     del json
 
 
+def test_updates_reads_as_one_comparison(monkeypatch):
+    """Two reports, one row. First: "only dark grey is a bit lacking", with build numbers,
+    versions and codenames all written in it, and `4 behind`, `6 behind` and `13 behind`
+    the same grey as each other. Then the shape — five columns to read across for "what am
+    I on, what could I be on".
+
+    Both ends are now written the same way, `8.0 Update 3c(24414501)`: the name you say out
+    loud and the number you match against vCenter, as one value. The bare `8.0.3` column
+    between them is gone — the name carries the line — and the two feeds' spellings are
+    reconciled, because `8.0 U3j` and `8.0 Update 3j` in one column read as two different
+    kinds of release.
+    """
+    from zcli_vsphere import theme
+    from zcli_vsphere.cli import lifecycle_cmds
+
+    behind_row = {"name": "esxi11", "kind": "ESXi", "version": "8.0.3",
+                  "build": "24414501", "running": "ESXi 8.0 Update 3c",
+                  "available": "ESXi 8.0 Update 3j", "available_build": 25429389,
+                  "behind": 13}
+    current_row = {"name": "vcsa", "kind": "vCenter", "version": "8.0.3",
+                   "build": "25413364", "running": "VMware vCenter Server 8.0 U3j",
+                   "available": None, "available_build": None, "behind": 0}
+    unknown_row = {"name": "esxi13", "kind": "ESXi", "version": "9.1.0",
+                   "build": "25370933", "running": "", "available": None,
+                   "available_build": None, "behind": 0}
+
+    rows = [behind_row, current_row, unknown_row]
+    widths = lifecycle_cmds._widths(rows)
+
+    def drawn(row):
+        line = lifecycle_cmds._line(row, None, widths)
+        return line.plain, {line.plain[start:end].strip(): style
+                            for start, end, style in line.spans}
+
+    plain, spans = drawn(behind_row)
+    assert "8.0 Update 3c(24414501)" in plain and "8.0 Update 3j(25429389)" in plain, plain
+    assert "8.0.3" not in plain, plain
+    # Both build numbers, the same blue: they are the same kind of value.
+    assert spans["24414501"] == theme.BLUE and spans["25429389"] == theme.BLUE, spans
+    assert spans["8.0 Update 3c"] == "ink", spans
+    assert spans["13 behind"] == theme.behind_colour(13), spans
+
+    # The vCenter feed abbreviates and the ESXi one does not; the column does not.
+    plain, spans = drawn(current_row)
+    assert "8.0 Update 3j(25413364)" in plain, plain
+    assert f"{theme.OK} Up to date" in plain, plain
+    assert "newest on its line" not in plain, plain
+
+    # A build no feed has heard of keeps the version vCenter reports, rather than showing
+    # a bare number that reads as missing data.
+    plain, _ = drawn(unknown_row)
+    assert "9.1.0(25370933)" in plain, plain
+
+    # One behind is said out loud. It used to be the one count left unwritten — the row
+    # showed an arrow and nothing else, which reads as "unknown" rather than as "one".
+    plain, _ = drawn({**behind_row, "behind": 1})
+    assert "1 behind" in plain, plain
+
+    # Amber near, orange in the middle, a red darker than "failed" far out — and never the
+    # same colour for two counts an operator would treat differently.
+    near, middle, far = (theme.behind_colour(n).lower() for n in (2, 6, 13))
+    assert len({near, middle, far}) == 3, (near, middle, far)
+    assert middle == theme.ORANGE.lower(), middle
+
+    def rgb(hex_colour):
+        return [int(hex_colour[at:at + 2], 16) for at in (1, 3, 5)]
+
+    # Darker as it goes: the green channel falls away from amber's, which is what makes
+    # thirteen read as older rather than as louder.
+    assert rgb(near)[1] > rgb(middle)[1] > rgb(far)[1], (near, middle, far)
+    # And it stops rather than running off into black.
+    ends = {theme.behind_colour(n).lower() for n in (16, 200)}
+    assert ends == {theme.DEEP_RED.lower()}, ends
+
+    # The whole line still fits the 120 columns this listing is measured against.
+    line = lifecycle_cmds._line({**behind_row, "_env": "vcf910400"}, 9, widths)
+    assert len(line.plain) <= 120, len(line.plain)
+    del monkeypatch
+
+
 def test_a_bare_invocation_prints_the_help(monkeypatch):
     """It launched the TUI, from when that was the only way in.
 

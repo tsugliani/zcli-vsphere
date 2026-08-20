@@ -273,7 +273,7 @@ def _to_clipboard(text: str) -> bool:
 
 def _console(session, row) -> str:
     urls = ops.console_url(session, row["obj"])
-    return urls["html5"]
+    return urls["ui"]
 
 
 def _grow(vm, spec: str) -> str:

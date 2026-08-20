@@ -1078,26 +1078,28 @@ class ConsoleScreen(ModalScreen[None]):
             with VerticalScroll(id="console-body", classes="pane-body"):
                 yield Static(self._body())
             yield PaneBar(
-                pane_hints(("^Y", "copy…"), ("b", "browser url"), ("v", "vmrc url"),
+                pane_hints(("^Y", "copy…"), ("b", "client url"), ("v", "vmrc url"),
                            ("o", "open in browser"), ("esc", "close")),
                 id="console-hint", classes="pane-hints",
             )
 
     def _body(self) -> Text:
         out = Text()
-        out.append("\n web console\n", style=f"bold {theme.CYAN}")
-        out.append("   paste into a browser that can reach vCenter\n", style=theme.MUTED)
-        out.append(f"   {_shorten(self.urls['html5'])}\n\n", style=theme.IP)
-
-        out.append(" VMware Remote Console\n", style=f"bold {theme.CYAN}")
+        out.append("\n VMware Remote Console\n", style=f"bold {theme.CYAN}")
         out.append("   opens the VMRC desktop app, if it is installed\n", style=theme.MUTED)
         out.append(f"   {_shorten(self.urls['vmrc'])}\n\n", style=theme.IP)
 
+        out.append(" vSphere Client\n", style=f"bold {theme.CYAN}")
+        out.append("   this VM's page — the console is one click from there\n",
+                   style=theme.MUTED)
+        out.append(f"   {_shorten(self.urls['ui'])}\n\n", style=theme.IP)
+
         out.append(" note\n", style=f"bold {theme.CYAN}")
         out.append(
-            "   both carry a one-shot ticket that expires within minutes — generate a fresh\n"
-            "   one rather than reusing an old link. For keyboard access without any of this,\n"
-            "   use the send-keys action instead.\n\n",
+            "   the VMRC link carries a one-shot ticket that expires within minutes —\n"
+            "   generate a fresh one rather than reusing an old link. The client link is\n"
+            "   plain, and asks the browser to log in. For keyboard access without any of\n"
+            "   this, use the send-keys action instead.\n\n",
             style=theme.MUTED,
         )
         # Said once, at the end, rather than after every link.
@@ -1112,17 +1114,17 @@ class ConsoleScreen(ModalScreen[None]):
     def action_copy_menu(self) -> None:
         self.app.push_screen(CopyScreen(
             f"console · {self.vm_name}",
-            [("web console url", self.urls["html5"]), ("vmrc url", self.urls["vmrc"])],
+            [("vmrc url", self.urls["vmrc"]), ("vsphere client url", self.urls["ui"])],
         ))
 
     def action_copy_web(self) -> None:
-        """`y`: the web console URL on the clipboard.
+        """`b`: the vSphere Client link for this VM on the clipboard.
 
         Through Textual, which writes OSC 52 — so over ssh it reaches the clipboard of the
         machine the terminal is on, which is the one with the browser.
         """
-        self.app.copy_to_clipboard(self.urls["html5"])
-        self.notify("web console url copied — paste it into a browser")
+        self.app.copy_to_clipboard(self.urls["ui"])
+        self.notify("vsphere client url copied — paste it into a browser")
 
     def action_open_vmrc(self) -> None:
         """`v`: hand `vmrc://` to the desktop, or to the clipboard when there is no desktop.
@@ -1136,7 +1138,7 @@ class ConsoleScreen(ModalScreen[None]):
         self._hand_over(self.urls["vmrc"], "vmrc", "VMware Remote Console")
 
     def action_open_browser(self) -> None:
-        self._hand_over(self.urls["html5"], "html5", "your browser")
+        self._hand_over(self.urls["ui"], "ui", "your browser")
 
     def _hand_over(self, url: str, kind: str, what: str) -> None:
         """Open a link locally, or copy it when there is nothing local to open it with.

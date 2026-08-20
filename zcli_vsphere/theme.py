@@ -316,6 +316,28 @@ def gradient(pct: float) -> str:
     return RED
 
 
+# ── how far behind ───────────────────────────────────────────────────────────
+# A count of releases, not a percentage, so it needs its own scale: one behind is a patch
+# somebody has not got to yet, and thirteen is an estate nobody is looking after. Amber at
+# the near end, orange in the middle, and darker than the palette's red at the far one —
+# a red darker than "failed" reads as older rather than as broken, which is the difference
+# being drawn. Written as a gradient rather than three buckets for the same reason the
+# usage one is: five and six are not different things.
+DEEP_RED = "#A2352E"
+_BEHIND_STOPS = ((1.0, AMBER), (6.0, ORANGE), (10.0, RED), (16.0, DEEP_RED))
+
+
+def behind_colour(count: float) -> str:
+    """A colour for "n releases behind". Amber near, deep red far."""
+    count = max(1.0, float(count))
+    for (low, low_hex), (high, high_hex) in zip(_BEHIND_STOPS, _BEHIND_STOPS[1:],
+                                                strict=False):
+        if count <= high:
+            span = high - low
+            return _mix(low_hex, high_hex, (count - low) / span if span else 0.0)
+    return DEEP_RED
+
+
 def usage_style(pct: float) -> str:
     """Colour a usage percentage. The thresholds are the whole point of the bars:
     a nearly-full datastore has to be visible without reading the number."""

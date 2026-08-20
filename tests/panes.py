@@ -148,8 +148,9 @@ def _console(app):
 
     # The two keys `ops.console_url` returns; the pane reads both by name.
     return ConsoleScreen("zbox-01", {
-        "html5": "https://vcsa.example/ui/webconsole.html?vmId=vm-1&sessionTicket=x",
         "vmrc": "vmrc://clone:x@vcsa.example/?moid=vm-1",
+        "ui": ("https://vcsa.example/ui/app/vm;nav=h/"
+               "urn:vmomi:VirtualMachine:vm-1:2c8f1b07-19b9-4b4b-97bc-ca1c9dbe341c/summary"),
     })
 
 
