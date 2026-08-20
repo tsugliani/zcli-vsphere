@@ -81,33 +81,41 @@ _DARK = {
 # and each accent keeps its Latte hue with the lightness taken down to clear 4:1 on base.
 # The comment on each line is the Latte colour it comes from and what it measures.
 _LIGHT = {
-    "BAR": "#DCE0E8",       # crust
-    "PANEL": "#EFF1F5",     # base
-    "LINE": "#BCC0CC",      # surface1 — a rule, not text, so contrast does not apply
-    "INK": "#4C4F69",       # text            7.1:1
-    "MUTED": "#6C6F85",     # subtext0        4.4:1
-    "AMBER": "#986114",     # yellow          2.3 → 4.6
-    "GREEN": "#327D22",     # green           3.0 → 4.5
-    "ORANGE": "#BC4A08",    # peach           2.6 → 4.5
-    "PEACH": "#A36659",     # rosewater       2.3 → 4.0
-    "RED": "#D20F39",       # red             4.8, pure Latte
-    "BLUE": "#1E66F5",      # blue            4.3, pure Latte
-    "CYAN": "#13787D",      # teal            3.3 → 4.6
-    "VIOLET": "#8839EF",    # mauve           4.8, pure Latte
-    "TEAL": "#187686",      # sapphire        2.8 → 4.7
-    "ROSE": "#C63B47",      # maroon          3.5 → 4.5
-    "MAC": "#5767C0",       # lavender        2.8 → 4.5
-    "IP": "#0373A0",        # sky             2.5 → 4.7
-    # Latte has no colour darker than its red, so this one is mixed rather than sourced:
-    # red taken most of the way to the ground, which is the same relationship the dark
-    # palette's deep red has to its own.
+    # Two steps down Catppuccin's light surfaces, because base — Latte's own ground — is
+    # 94% lightness and reads as white on a terminal. Crust is the ground, surface0 the
+    # chrome under it, surface2 the rules; the layering is Latte's, one notch darker than
+    # Latte uses it. Every accent is re-measured against *this* ground rather than against
+    # base, which cost each of them another round of darkening: on a lighter ground they
+    # cleared 4.5:1 as published, and here they do not.
+    "BAR": "#CCD0DA",      # surface0 — the chrome, below the ground
+    "PANEL": "#DCE0E8",    # crust    — the ground
+    "LINE": "#ACB0BE",     # surface2 — a rule has to be visible against crust
+    "INK": "#4C4F69",      # text            6.0:1
+    "MUTED": "#67697E",    # subtext0, a shade down    4.1
+    "AMBER": "#8A5812",    # yellow          2.0 → 4.6
+    "GREEN": "#2D701E",    # green           2.5 → 4.6
+    "ORANGE": "#AA4307",   # peach           2.3 → 4.5
+    "PEACH": "#8F5A4E",    # rosewater       2.0 → 4.2
+    "RED": "#C50E36",      # red             4.1 → 4.6
+    "BLUE": "#1A5AD8",     # blue            3.7 → 4.5
+    "CYAN": "#116D73",     # teal            2.8 → 4.6
+    "VIOLET": "#7E35DE",   # mauve           4.1 → 4.6
+    "TEAL": "#166C7B",     # sapphire        2.4 → 4.6
+    "ROSE": "#B33641",     # maroon          3.0 → 4.5
+    "MAC": "#4F5DAF",      # lavender        2.4 → 4.5
+    "IP": "#036A93",       # sky             2.1 → 4.6
+    # Latte has nothing darker than its red, so this one is mixed rather than sourced: red
+    # taken most of the way to the ground, the same relationship the dark palette's deep
+    # red has to its own.
     "DEEP_RED": "#8C2036",
-    "RAISED": "#DDE0E7",
-    "SELECTED": "#CDD1DA",
-    "ACTIVE": "#C0C4CF",
-    "RULE": "#ACB0BE",
-    "RULE_STRONG": "#999CAD",
-    "WARM": "#DFD7CC",
+    # The grounds between the body and the rule, the same relationships the dark palette's
+    # have to theirs. A step *toward the rule colour* is a step darker here as it is there.
+    "RAISED": "#CFD3DD",
+    "SELECTED": "#C2C6D2",
+    "ACTIVE": "#B4B8C6",
+    "RULE": "#A2A6B4",
+    "RULE_STRONG": "#9396A5",
+    "WARM": "#D5CFC6",
 }
 
 PALETTES: dict[str, dict[str, str]] = {"dark": _DARK, "light": _LIGHT}

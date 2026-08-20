@@ -101,10 +101,12 @@ is the one method that works over ssh, since the reply comes from the terminal y
 sitting at rather than the host the tool is running on. A terminal that will not answer,
 no tty at all, a platform without termios — every path ends in dark rather than in a
 delay or a traceback.</p>
-<p>Latte's accents sit at 2.3–3.5:1 against its own base, which is fine in an editor and
-thin as a terminal glyph, so each keeps its hue and loses lightness until it clears 4:1
-— the floor the dark palette already held. Latte's red, blue and mauve arrive there
-unaided and are used unchanged. A test measures every role in both palettes.</p>
+<p>The ground is Latte's <code>crust</code> rather than its <code>base</code>: base is 94% lightness and reads as
+white on a terminal, so the layering is Latte's own moved two steps down — crust for the
+body, <code>surface0</code> for the chrome beneath it, <code>surface2</code> for the rules. Latte's accents sit
+at 2.0–4.1:1 against that ground, which is fine in an editor and thin as a terminal
+glyph, so each keeps its hue and loses lightness until it clears 4:1 — the floor the dark
+palette already held. A test measures every role in both palettes.</p>
 <p>Two structural changes came with it. The TUI's stylesheet held 179 colours, thirty-four
 of them the same background and two of them <code>#1E242E</code> and <code>#1E242D</code>; it reads <code>$zc-</code>
 variables now, fed from the palette in force, so both themes are one file. And nineteen

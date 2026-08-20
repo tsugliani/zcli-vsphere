@@ -72,10 +72,12 @@ cannot fall behind the file, and the file is still the only place the changelog 
   no tty at all, a platform without termios — every path ends in dark rather than in a
   delay or a traceback.
 
-  Latte's accents sit at 2.3–3.5:1 against its own base, which is fine in an editor and
-  thin as a terminal glyph, so each keeps its hue and loses lightness until it clears 4:1
-  — the floor the dark palette already held. Latte's red, blue and mauve arrive there
-  unaided and are used unchanged. A test measures every role in both palettes.
+  The ground is Latte's `crust` rather than its `base`: base is 94% lightness and reads as
+  white on a terminal, so the layering is Latte's own moved two steps down — crust for the
+  body, `surface0` for the chrome beneath it, `surface2` for the rules. Latte's accents sit
+  at 2.0–4.1:1 against that ground, which is fine in an editor and thin as a terminal
+  glyph, so each keeps its hue and loses lightness until it clears 4:1 — the floor the dark
+  palette already held. A test measures every role in both palettes.
 
   Two structural changes came with it. The TUI's stylesheet held 179 colours, thirty-four
   of them the same background and two of them `#1E242E` and `#1E242D`; it reads `$zc-`
