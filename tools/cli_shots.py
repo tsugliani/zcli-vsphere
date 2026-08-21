@@ -98,6 +98,12 @@ SHOTS: list[tuple] = [
     # Mounting is additive and this one is the read that precedes it; the mount itself is
     # a state change and is never captured — see `REFUSED_VERBS`.
     ("vmknics", ["ds", "vmknics"], 100),
+    # `--dry-run` is the only form of a mount a screenshot may be taken of: the verb
+    # itself is refused below, and "this one would fail anyway" is exactly the reasoning
+    # that shut a vCenter down once already.
+    ("ds-mount-plan", ["--dry-run", "ds", "add", "NFS-06",
+                       "--server", "zcore.cloud.zpod.io",
+                       "--folder", "/FILER/STORAGE01/NFS-06", "--vmknic", "vmk0"], 104),
     # Every environment's index, in inventory order, with what the index is for above it.
     ("index-refresh", ["index", "refresh", "--all-envs"], 110),
     # There was a `vm shutdown vcsa -y` here, captured for the power section on the
@@ -117,8 +123,12 @@ SHOTS: list[tuple] = [
 # is on the verb, checked before anything runs, rather than on a reading of what the verb
 # will do this time.
 REFUSED_VERBS = frozenset({
-    "shutdown", "off", "on", "reset", "restart", "suspend", "resume", "rm", "destroy",
-    "delete", "create", "deploy", "clone", "move", "migrate", "sync", "force-sync",
+    # `mount` and `add` put a datastore on a host. Additive, reversible only from the
+    # client, and still an estate change — so they are refused here like every other one,
+    # and the website shows `--dry-run` instead.
+    "mount", "shutdown", "off", "on", "reset", "restart", "suspend", "resume", "rm",
+    "destroy", "delete", "create", "deploy", "clone", "move", "migrate", "sync",
+    "force-sync",
     "maintenance", "evacuate", "revert", "add", "edit", "set", "connect", "disconnect",
     "keys", "acknowledge", "ack", "enter", "exit",
 })
@@ -132,14 +142,27 @@ GROUPS = frozenset({"vm", "host", "cluster", "ds", "net", "pool", "vapp", "templ
                     "env", "alarm", "config", "index", "snapshot"})
 
 
+# The verbs whose `--dry-run` is a print and a return, checked by reading the command
+# rather than assumed: `ds mount` and `ds add` resolve the hosts, print the plan and stop
+# before a single `CreateNasDatastore` is dispatched. Both conditions have to hold — the
+# flag *and* membership here — because "it would not have changed anything" on its own is
+# the reasoning that shut a vCenter down, and it was wrong for the same reason it looks
+# right: it was a judgement about what the command would do rather than a fact about what
+# it can do.
+DRY_RUN_SAFE = frozenset({"mount", "add"})
+
+
 def is_read_only(argv: list[str]) -> tuple[bool, str]:
     """Whether a shot only reads. Returns the offending word when it does not."""
+    dry = "--dry-run" in argv
     for word in argv:
         if word.startswith("-"):
             continue
         if word.lower() in GROUPS:
             continue
         if word.lower() in REFUSED_VERBS:
+            if dry and word.lower() in DRY_RUN_SAFE:
+                continue
             return False, word
     return True, ""
 

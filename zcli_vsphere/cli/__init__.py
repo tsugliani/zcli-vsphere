@@ -371,6 +371,10 @@ GLOBAL_FLAGS = {
     "--non-interactive": False, "-l": False, "--long": False, "-i": False,
     "--moref": False, "--insecure": False, "--log-file": True, "--svg": True, "--html": True,
     "--all-envs": False, "--no-color": False, "--no-icons": False, "--theme": True,
+    # A global option since the first destructive command and never in this table, so it
+    # worked before the command and nowhere else: `vm rm zbox-01 --dry-run` — the way
+    # anybody would actually type it — answered "no such option".
+    "--dry-run": False,
     "--version": False,
 }
 

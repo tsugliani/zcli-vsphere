@@ -42,12 +42,25 @@ cannot fall behind the file, and the file is still the only place the changelog 
   right one it mounts. ESXi does not report the binding back afterwards on NFS 3, so
   nothing here claims it does.
 
+  `--dry-run` reads a mount back before it runs — the share, the hosts and the adapter each
+  one would use — which is worth having on exactly these two commands, since a folder with
+  a typo and an adapter on the wrong subnet look identical until every host has answered.
+  It is also the only form of them the website may photograph: the capture tool refuses
+  both verbs outright and lets a dry run through only when the flag is present *and* the
+  verb is on a checked list, because "it would not have changed anything" on its own is the
+  reasoning that shut a vCenter down once already.
+
   **There is no unmount**, and a test enforces it — the same rule the snapshot commands
   follow. A datastore with a running VM on it is not recoverable from this side of the
   API, the consequences land on machines nobody was looking at, and the operation reads
   identically to the safe one right up until it does not.
 
 ### Fixed
+
+- **`--dry-run` works after the command, not only before it.** It has been a global option
+  since the first destructive command and was never in the table that hoists global flags
+  past a subcommand, so `vm rm zbox-01 --dry-run` — the way anybody would actually type it
+  — answered *no such option*.
 
 - **A failed operation says what the host actually said.** vCenter reports a failed NFS
   mount as `An error occurred during host configuration: .` — a template with an empty

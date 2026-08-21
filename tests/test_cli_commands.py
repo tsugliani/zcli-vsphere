@@ -1723,9 +1723,14 @@ def test_a_global_option_works_on_either_side_of_the_command(monkeypatch):
         "-e", "cloud", "--svg", "out.svg", "find", "x"]
     assert hoist_globals(["--env=cloud", "vm", "list", "--json"]) == [
         "--env=cloud", "--json", "vm", "list"]
-    # `--dry-run` reads like a global and is not one: it belongs to sync and deploy, and
-    # hoisting it would move it away from the command that declares it.
-    assert "--dry-run" not in GLOBAL_FLAGS
+    # `--dry-run` *is* a global, and used not to be hoisted. The note here said it
+    # belonged to sync and deploy — it does not: it is declared once, on the root
+    # callback, and those two read it off the shared state like everybody else. So the
+    # only thing the omission achieved was `vm rm zbox-01 --dry-run` answering *no such
+    # option*, which is the way anybody would actually type it.
+    assert GLOBAL_FLAGS["--dry-run"] is False, "it takes no value"
+    assert hoist_globals(["ds", "add", "NFS-06", "--dry-run"]) == [
+        "--dry-run", "ds", "add", "NFS-06"]
 
     # And end to end, which is what was reported: the flag after the subcommand produces
     # JSON rather than a usage error.
@@ -3791,6 +3796,60 @@ def test_a_failed_mount_says_what_the_host_said():
     other.msg = "the host refused"
     other.faultMessage = [message]
     assert fault_text(other).startswith("the host refused")
+
+
+def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):
+    """`--dry-run` on the two commands that change an estate.
+
+    Worth having on exactly these: the two ways to get a mount wrong — a folder with a
+    typo, an adapter on the wrong subnet — look identical until every host has answered,
+    and both produce the same unhelpful refusal. This is the cheap way to read it back.
+
+    It is also the only form of these commands the website may take a picture of. The
+    capture tool refuses `mount` and `add` by verb, and lets a dry run through only when
+    the flag is present *and* the verb is on a list of commands whose dry run was checked
+    to be a print and a return — because "it would not have changed anything" on its own
+    is the reasoning that shut a vCenter down.
+    """
+    import json
+    import sys
+
+    from zcli_vsphere import mounts
+
+    ran: list = []
+    monkeypatch.setattr(mounts, "mount", lambda plan, report=None: ran.append(plan) or [])
+
+    row = {"name": "esxi11.lab", "moref": "host-1", "tag": "h", "path": "/dc/host/esxi11",
+           "obj": None}
+
+    out, _ = run(monkeypatch, ["--dry-run", "ds", "add", "NFS-06",
+                               "--server", "zcore.lab", "--folder", "/FILER/NFS-06",
+                               "--vmknic", "vmk0"], rows=[row])
+    assert out.exit_code == 0, out.output
+    assert not ran, "a dry run mounted something"
+    for word in ("would mount", "NFS-06", "zcore.lab:/FILER/NFS-06", "via vmk0",
+                 "nothing was changed"):
+        assert word in " ".join(out.output.split()), (word, out.output)
+
+    out, _ = run(monkeypatch, ["--dry-run", "-j", "ds", "add", "NFS-06",
+                               "--server", "zcore.lab", "--folder", "/FILER/NFS-06"],
+                 rows=[row])
+    payload = json.loads(out.output)
+    assert payload["dry_run"] is True and payload["name"] == "NFS-06"
+    assert payload["hosts"][0]["name"] == "esxi11.lab"
+    assert not ran
+
+    # And the capture tool's rule, which is two conditions rather than a judgement.
+    sys.path.insert(0, "tools")
+    from cli_shots import DRY_RUN_SAFE, REFUSED_VERBS, is_read_only
+
+    assert {"mount", "add"} <= REFUSED_VERBS, "a mount is an estate change"
+    assert {"mount", "add"} == DRY_RUN_SAFE, DRY_RUN_SAFE
+    assert is_read_only(["ds", "add", "NFS-06"])[0] is False
+    assert is_read_only(["--dry-run", "ds", "add", "NFS-06"])[0] is True
+    # A dry run of something *not* on the list is still refused: the flag alone is not
+    # evidence that the command honours it.
+    assert is_read_only(["--dry-run", "vm", "destroy", "zbox-01"])[0] is False
 
 
 def test_a_bare_invocation_prints_the_help(monkeypatch):

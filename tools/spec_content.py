@@ -496,7 +496,12 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
              protocol, the share, the hosts, the VMkernel adapter — one for all of them or
              one per host — and a recap, because the last moment a typo is cheap is before
              four hosts report the same refusal.""",
-             [],
+             # The first is the case's own picture, paired with the CLI capture; the rest
+             # follow the flow: which hosts, which adapters, and the plan read back.
+             ["mount_pane_shows_what_each_host_said",
+              "mount_pane_lists_the_hosts_without_it",
+              "add_datastore_wizard_picks_the_adapters",
+              "add_datastore_wizard_reads_the_plan_back"],
              """<pre class="term">$ zcli-vsphere -e cloud ds mount NFS-02
 
   <span class="m">mounting</span> NFS-02  <span class="m">zcore.cloud.zpod.io:/FILER/STORAGE01/NFS-02  NFS</span>

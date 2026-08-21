@@ -1576,6 +1576,46 @@ def _host_rows(session, wanted: list[str] | None, *, missing_from=None) -> list[
     return inventory.rows_for(session, "h")
 
 
+def _mount_plan(state, out, share, rows: list[dict], per_host: dict | None = None) -> None:
+    """What a mount *would* do, for `--dry-run`.
+
+    Worth having on exactly these two commands: a mount is additive and reversible only
+    from the client, and the two ways to get it wrong — a folder with a typo and an adapter
+    on the wrong subnet — both look identical until every host has answered. This is the
+    cheap way to read it back, and it is the only form of these commands a screenshot may
+    be taken of.
+    """
+    if state.as_json:
+        render.print_json({"dry_run": True, **share.as_json(),
+                           "hosts": [{"name": row.get("name"), "moref": row.get("moref"),
+                                      "vmknic": (per_host or {}).get(row.get("moref", ""))
+                                      or share.vmknic or None}
+                                     for row in rows]})
+        return
+
+    out.print()
+    out.print(Padding(Text("would mount ", style="muted")
+                      + Text(share.name, style=f"bold {theme.INK}"), (0, 0, 1, 2)))
+    for label, value, style in (
+            ("server", f"{share.server}:{share.folder}", theme.INK),
+            ("protocol", share.protocol, theme.VERSION),
+            ("access", "read-only" if share.read_only else "read-write", theme.INK)):
+        line = Text("    ")
+        line.append(f"{label:<10}", style="muted")
+        line.append(value, style=style)
+        out.print(line)
+    out.print()
+    width = max([len(row.get("name", "")) for row in rows] or [10])
+    for row in rows:
+        line = Text("    ")
+        line.append(f"{row.get('name', '?'):<{width + 2}}", style="ink")
+        adapter = (per_host or {}).get(row.get("moref", "")) or share.vmknic
+        line.append(f"via {adapter}" if adapter else "any adapter", style=theme.MAC)
+        out.print(line)
+    out.print(Padding(
+        Text(f"{len(rows)} host(s) · nothing was changed", style="muted"), (1, 0, 1, 2)))
+
+
 def _mount_report(out, share, rows: list[dict], results: list) -> int:
     """One line per host, and the tally. Returns how many failed."""
     out.print()
@@ -1645,6 +1685,10 @@ def ds_mount(
         out.print()
         out.print(Padding(Text(f"every host already has {share.name}", style="ok"),
                           (0, 0, 1, 2)))
+        return
+
+    if state.dry_run:
+        _mount_plan(state, out, share, targets)
         return
 
     plan = mounts.Plan(share=share, hosts=targets)
@@ -1724,6 +1768,10 @@ def ds_add(
             if match is None:
                 raise UsageError(f"{host_name.strip()} is not one of the hosts named")
             per_host[match["moref"]] = adapter.strip()
+
+    if state.dry_run:
+        _mount_plan(state, out, share, targets, per_host)
+        return
 
     plan = mounts.Plan(share=share, hosts=targets, per_host=per_host)
     with render.working(f"mounting {share.name} on {len(targets)} hosts",

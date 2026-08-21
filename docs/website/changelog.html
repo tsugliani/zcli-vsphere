@@ -7,7 +7,7 @@
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>v0.2.3</em></b>
-      <span>879 unit tests · 32 live</span>
+      <span>884 unit tests · 32 live</span>
       <button class="theme-toggle" type="button">◐ light</button></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
 <a class="topic" data-page="index" href="index.html"><span>Overview</span><em>What this is, and what it is for</em></a>
@@ -67,6 +67,13 @@ failed.</p>
 the wrong subnet the mount answers <em>unable to connect to NFS server</em>, and bound to the
 right one it mounts. ESXi does not report the binding back afterwards on NFS 3, so
 nothing here claims it does.</p>
+<p><code>--dry-run</code> reads a mount back before it runs — the share, the hosts and the adapter each
+one would use — which is worth having on exactly these two commands, since a folder with
+a typo and an adapter on the wrong subnet look identical until every host has answered.
+It is also the only form of them the website may photograph: the capture tool refuses
+both verbs outright and lets a dry run through only when the flag is present <em>and</em> the
+verb is on a checked list, because &quot;it would not have changed anything&quot; on its own is the
+reasoning that shut a vCenter down once already.</p>
 <p><strong>There is no unmount</strong>, and a test enforces it — the same rule the snapshot commands
 follow. A datastore with a running VM on it is not recoverable from this side of the
 API, the consequences land on machines nobody was looking at, and the operation reads
@@ -75,6 +82,12 @@ identically to the safe one right up until it does not.</p>
 </ul>
 <h3>Fixed</h3>
 <ul>
+<li>
+<p><strong><code>--dry-run</code> works after the command, not only before it.</strong> It has been a global option
+since the first destructive command and was never in the table that hoists global flags
+past a subcommand, so <code>vm rm zbox-01 --dry-run</code> — the way anybody would actually type it
+— answered <em>no such option</em>.</p>
+</li>
 <li>
 <p><strong>A failed operation says what the host actually said.</strong> vCenter reports a failed NFS
 mount as <code>An error occurred during host configuration: .</code> — a template with an empty

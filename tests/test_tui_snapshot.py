@@ -738,6 +738,155 @@ def test_release_pane(snap_compare):
 
 
 
+def _nfs_fixture(monkeypatch):
+    """A datastore mounted on one host, three hosts with two adapters each.
+
+    The fixture inventory has neither — its datastores are plain objects with no NAS
+    details — and these panes are about the parts vSphere only tells you per host.
+    """
+    from types import SimpleNamespace
+
+    from zcli_vsphere import inventory, mounts
+
+    hosts = [{"name": f"esxi1{index + 1}.cloud.zpod.io", "moref": f"host-{index}",
+              "tag": "h", "obj": SimpleNamespace(name=f"esxi1{index + 1}.cloud.zpod.io")}
+             for index in range(3)]
+    monkeypatch.setattr(inventory, "rows_for",
+                        lambda session, tag: hosts if tag == "h" else [])
+    monkeypatch.setattr(mounts, "vmknics", lambda host: ["vmk0", "vmk10"])
+
+    nas = SimpleNamespace(remoteHost="zcore.cloud.zpod.io", type="NFS",
+                          remotePath="/FILER/STORAGE01/NFS-03", accessMode="readWrite")
+    row = {"name": "NFS-03", "moref": "datastore-3", "tag": "ds", "summary.type": "NFS",
+           "path": "/Datacenter/datastore/NFS-03",
+           "obj": SimpleNamespace(name="NFS-03", info=SimpleNamespace(nas=nas),
+                                  host=[SimpleNamespace(key=SimpleNamespace(
+                                      _moId="host-0"))])}
+    return row, hosts
+
+
+def test_mount_pane_lists_the_hosts_without_it(snap_compare, monkeypatch):
+    """The hosts a datastore is *missing* from, which is the question the pane opens to
+    answer — and never a list of every host with the mounted ones ticked, because a ticked
+    box reads as something you could untick."""
+    row, _hosts = _nfs_fixture(monkeypatch)
+
+    async def run(pilot):
+        from zcli_vsphere.tui.mount import MountScreen
+
+        pilot.app.push_screen(MountScreen(pilot.app.session, row))
+        for _ in range(6):
+            await pilot.pause()
+        await pilot.press("a")
+        await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_mount_pane_shows_what_each_host_said(snap_compare, monkeypatch):
+    """The picture worth having: one host mounted, one refused, and the refusal in the
+    host's own words.
+
+    Both lines are from a real lab — the same share bound to two VMkernel adapters, one on
+    the storage subnet and one not. vCenter reports both as *an error occurred during host
+    configuration*; the sentence here is what the host actually said.
+    """
+    from zcli_vsphere import mounts
+
+    row, _hosts = _nfs_fixture(monkeypatch)
+
+    def landed(plan, report=None):
+        out = [mounts.Mounted(host=plan.hosts[0]["name"], ok=True),
+               mounts.Mounted(host=plan.hosts[1]["name"], ok=False,
+                              detail="Mount failed: Unable to complete Sysinfo "
+                                     "operation.: Unable to connect to NFS server")]
+        for item in out:
+            if report:
+                report(item)
+        return out
+
+    monkeypatch.setattr(mounts, "mount", landed)
+
+    async def run(pilot):
+        from zcli_vsphere.tui.mount import MountScreen
+
+        screen = MountScreen(pilot.app.session, row)
+        pilot.app.push_screen(screen)
+        for _ in range(6):
+            await pilot.pause()
+        await pilot.press("a")
+        await pilot.press("enter")
+        for _ in range(12):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_add_datastore_wizard_reads_the_plan_back(snap_compare, monkeypatch):
+    """The last step, which is the point of the wizard: every decision in one place while
+    it is still cheap to notice the folder has a typo in it."""
+    _row, _hosts = _nfs_fixture(monkeypatch)
+
+    async def run(pilot):
+        from zcli_vsphere.tui.mount import AddDatastoreWizard
+
+        wizard = AddDatastoreWizard(pilot.app.session)
+        pilot.app.push_screen(wizard)
+        for _ in range(6):
+            await pilot.pause()
+        await pilot.press("right")
+        await pilot.pause()
+        wizard.query_one("#nfs-name").value = "NFS-03"
+        wizard.query_one("#nfs-server").value = "zcore.cloud.zpod.io"
+        wizard.query_one("#nfs-folder").value = "/FILER/STORAGE01/NFS-03"
+        await pilot.press("tab", "tab", "tab")
+        await pilot.press("space")            # bind to an adapter
+        await pilot.press("right")
+        await pilot.pause()
+        await pilot.press("space", "down", "space", "down", "space")
+        await pilot.press("right")
+        await pilot.pause()
+        await pilot.press("tab")              # the per-host tab
+        await pilot.press("space", "down", "space", "space", "down", "space")
+        await pilot.press("right")
+        for _ in range(6):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_add_datastore_wizard_picks_the_adapters(snap_compare, monkeypatch):
+    """The step two tabs exist for: one adapter for every host, or one each — which is the
+    ordinary case in a cluster whose hosts number their adapters differently."""
+    _row, _hosts = _nfs_fixture(monkeypatch)
+
+    async def run(pilot):
+        from zcli_vsphere.tui.mount import AddDatastoreWizard
+
+        wizard = AddDatastoreWizard(pilot.app.session)
+        pilot.app.push_screen(wizard)
+        for _ in range(6):
+            await pilot.pause()
+        await pilot.press("right")
+        await pilot.pause()
+        wizard.query_one("#nfs-name").value = "NFS-03"
+        wizard.query_one("#nfs-server").value = "zcore.cloud.zpod.io"
+        wizard.query_one("#nfs-folder").value = "/FILER/STORAGE01/NFS-03"
+        await pilot.press("tab", "tab", "tab")
+        await pilot.press("space")
+        await pilot.press("right")
+        await pilot.pause()
+        await pilot.press("space", "down", "space", "down", "space")
+        await pilot.press("right")
+        await pilot.pause()
+        await pilot.press("tab")
+        await pilot.press("space", "down", "space", "space")
+        for _ in range(4):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
 @pytest.mark.parametrize(
     "pane", sorted(name for name, build in panes.FACTORIES.items() if build is not None))
 def test_every_pane_has_a_picture(snap_compare, pane):
