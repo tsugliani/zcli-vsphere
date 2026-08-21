@@ -951,6 +951,51 @@ def test_add_datastore_wizard_ends_with_a_result_per_host(snap_compare, monkeypa
     assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
+def test_svmotion_pane_shows_what_the_move_would_cost(snap_compare, monkeypatch):
+    """Storage vMotion: the datastores the VM's host can see, and the number that decides
+    it — what each would be at once this VM lands on it.
+
+    A host vMotion is chosen on load; this is chosen on space, and the arrival percentage
+    is the fact nobody wants to work out from two other numbers while deciding.
+    """
+    from types import SimpleNamespace
+
+    from zcli_vsphere import inventory, svmotion
+
+    def store(moref, name, free_gb):
+        return SimpleNamespace(_moId=moref, name=name), {
+            "name": name, "moref": moref, "tag": "ds", "path": f"/dc/ds/{name}",
+            "summary.type": "NFS", "summary.capacity": 1000 * 1024**3,
+            "summary.freeSpace": free_gb * 1024**3}
+
+    here, here_row = store("ds-1", "NFS-01", 420)
+    roomy, roomy_row = store("ds-2", "NFS-02", 800)
+    tight, tight_row = store("ds-3", "NFS-03", 60)
+    _far, far_row = store("ds-4", "NFS-09", 900)
+
+    host = SimpleNamespace(datastore=[here, roomy, tight])
+    vm = SimpleNamespace(name="zbox-01", datastore=[here],
+                         runtime=SimpleNamespace(host=host),
+                         summary=SimpleNamespace(
+                             storage=SimpleNamespace(committed=48 * 1024**3)))
+
+    monkeypatch.setattr(inventory, "rows_for",
+                        lambda session, tag: [here_row, roomy_row, tight_row, far_row])
+    # The pre-flight is a round trip per datastore; the picture is about the columns.
+    monkeypatch.setattr(svmotion, "check", lambda session, vm, plan: plan)
+
+    async def run(pilot):
+        from zcli_vsphere.tui.svmotion import SvMotionScreen
+
+        pilot.app.push_screen(SvMotionScreen(
+            pilot.app.session, {"name": "zbox-01", "moref": "vm-1", "tag": "vm",
+                                "path": "/dc/vm/zbox-01", "obj": vm}))
+        for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
 @pytest.mark.parametrize(
     "pane", sorted(name for name, build in panes.FACTORIES.items() if build is not None))
 def test_every_pane_has_a_picture(snap_compare, pane):

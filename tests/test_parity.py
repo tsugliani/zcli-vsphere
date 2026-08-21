@@ -256,12 +256,15 @@ ACTION_TO_COMMAND = {
     ("vm", "destroy"): "vm rm",
     ("ds", "mount on other hosts"): "ds mount",
     ("ds", "add an NFS datastore"): "ds add",
-    ("h", "Available Updates"): "updates",
-    ("vc", "Available Updates"): "updates",
+    ("h", "Available Updates"): "env version",
+    ("vc", "Available Updates"): "env version",
     # The pane chooses; `vm net set --nic --to` is the same reconfigure, and
     # `vm net targets` prints the list the pane offers.
     ("vm", "modify NIC connection"): "vm net",
     ("vm", "vMotion"): "vm move",            # `vm move --host`, the same migration
+    # The storage half of the same command: `vm move --datastore` relocates the disks,
+    # which is what the pane does once a datastore is chosen.
+    ("vm", "svMotion"): "vm move",
     ("vm", "xvMotion"): "vm xvmotion",
     ("tpl", "deploy from this"): "vm deploy",
     ("tpl", "delete template"): "template unsync",
@@ -859,18 +862,11 @@ def test_the_two_activity_questions_are_asked_the_same_way():
     # `updates` moved rather than being renamed: it is `env version` now, because what it
     # reports on is this vCenter and its hosts, which is what the `env` group answers for.
     assert "env version" in by_path, "the release listing lost its home"
-    assert by_path["updates"].hidden, "the old spelling should be the hidden one"
-    assert by_path["updates"].help == by_path["env version"].help
-    assert "update" not in by_path, "a verb-shaped name for a command that never applies one"
-
-    for old, new in (("events", "event"), ("tasks", "task")):
-        assert old in by_path, f"{old} no longer works at all"
-        # Compared by shape rather than by identity: Typer builds a fresh callback wrapper
-        # per registration, so two spellings of one command never share a function object
-        # even when they share every line of it.
-        assert by_path[old].help == by_path[new].help, f"{old} has drifted from {new}"
-        assert by_path[old].hidden and not by_path[new].hidden, (
-            f"{old} should be the hidden one")
+    # And the old spellings are gone rather than kept as quiet aliases. They lived for a
+    # day; nothing outside this repository had run one, and a name that works and is not
+    # documented is a name somebody finds and depends on.
+    for retired in ("updates", "update", "tasks", "events", "vm tasks", "vm events"):
+        assert retired not in by_path, f"{retired} is still reachable"
 
     def shape(command):
         options = {opt for param in command.params for opt in getattr(param, "opts", [])}

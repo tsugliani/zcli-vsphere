@@ -90,6 +90,11 @@ VM_ACTIONS = (
            note="another host here", opens="vmotion"),
     # `X`, not `x`: `x` is the actions pane itself, and a migration to another vCenter is
     # not something a neighbouring keystroke should ever start by accident.
+    # `S` for storage, beside `V` for the host move: the two halves of "move this VM",
+    # one key apart, both opening a pane rather than acting on the keystroke.
+    Action("S", "svMotion", lambda session, row, value=None: "",
+           note="to another datastore", needs="poweredOn",
+           opens="svmotion"),
     Action("X", "xvMotion", lambda session, row, value=None: "",
            note="move to another vCenter", opens="xvmotion"),
     Action(

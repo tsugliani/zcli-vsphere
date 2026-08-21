@@ -400,14 +400,19 @@ def _backing_ref(device) -> str:
     return getattr(network, "_moId", "") if network is not None else ""
 
 
-def _shorten(url: str, keep: int = 58) -> str:
+def _shorten(url: str, keep: int = 58, *, full: bool = False) -> str:
     """A console URL is ~250 characters of host, ticket and query string.
 
     Printed in full it wraps across three lines, none of which can be selected usefully in a
     terminal — and the middle is an opaque one-shot ticket nobody reads. Show the ends, which
     say *which vCenter* and *which VM*, and let the clipboard carry the rest. One line, no
     character count: the length is not a fact anyone needs while reading it.
+
+    `full` is the F10 setting for the other case: a terminal whose selection copes with a
+    wrapped line, or somebody reading the ticket itself rather than pasting it.
     """
+    if full:
+        return url
     tail = 16
     if len(url) <= keep + tail + 1:
         return url
@@ -1087,15 +1092,16 @@ class ConsoleScreen(ModalScreen[None]):
             )
 
     def _body(self) -> Text:
+        full = bool(getattr(self.app.settings, "full_urls", False))
         out = Text()
         out.append("\n VMware Remote Console\n", style=f"bold {theme.CYAN}")
         out.append("   opens the VMRC desktop app, if it is installed\n", style=theme.MUTED)
-        out.append(f"   {_shorten(self.urls['vmrc'])}\n\n", style=theme.IP)
+        out.append(f"   {_shorten(self.urls['vmrc'], full=full)}\n\n", style=theme.IP)
 
         out.append(" vSphere Client\n", style=f"bold {theme.CYAN}")
         out.append("   this VM's page — the console is one click from there\n",
                    style=theme.MUTED)
-        out.append(f"   {_shorten(self.urls['ui'])}\n\n", style=theme.IP)
+        out.append(f"   {_shorten(self.urls['ui'], full=full)}\n\n", style=theme.IP)
 
         out.append(" note\n", style=f"bold {theme.CYAN}")
         out.append(
@@ -1105,10 +1111,16 @@ class ConsoleScreen(ModalScreen[None]):
             "   this, use the send-keys action instead.\n\n",
             style=theme.MUTED,
         )
-        # Said once, at the end, rather than after every link.
-        out.append("   both links are shown shortened · ", style=theme.MUTED)
-        out.append("^Y", style=theme.AMBER)
-        out.append(" copies either one in full\n", style=theme.MUTED)
+        # Said once, at the end, rather than after every link — and only when they are
+        # shortened, because a note about shortening under two whole URLs is noise.
+        if not full:
+            out.append("   both links are shown shortened · ", style=theme.MUTED)
+            out.append("^Y", style=theme.AMBER)
+            out.append(" copies either one in full   ·   F10 shows them whole\n",
+                       style=theme.MUTED)
+        else:
+            out.append("   ^Y", style=theme.AMBER)
+            out.append(" copies either one\n", style=theme.MUTED)
         return out
 
 
@@ -3518,6 +3530,10 @@ class DetailScreen(DeployRunner, Screen):
             from .vmotion import VMotionScreen
 
             self.app.push_screen(VMotionScreen(self.app.session, self.row))
+        elif action.opens == "svmotion":
+            from .svmotion import SvMotionScreen
+
+            self.app.push_screen(SvMotionScreen(self.app.session, self.row))
         elif action.opens == "xvmotion":
             from .xvmotion import XvMotionWizard
 

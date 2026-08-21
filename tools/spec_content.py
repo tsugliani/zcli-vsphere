@@ -722,6 +722,37 @@ $ zcli-vsphere -e timetest vm net set vcsa --nic nic0 --network VM Network</pre>
              collector and going back to waiting, which is the one worker that needs more
              than a single retry: it is open for as long as the pane is on screen.</p>"""),
 
+            ("op-svmotion", "Moving a VM's disks",
+             """Storage vMotion, on the pane that already exists for the host move — same
+             shape, different column. A host vMotion is chosen on load; this is chosen on
+             <em>space</em>, so the row carries the number that actually decides it: what
+             the target would be at once this VM lands on it. <code>20% → 25%</code> is a
+             different decision from <code>94% → 99%</code>, and neither is visible from
+             the two numbers it is computed from.<br><br>
+             The candidates are the datastores the VM's <em>host</em> can see. One mounted
+             on three hosts of a four-host cluster is not a candidate for a VM on the
+             fourth — it is listed and greyed rather than hidden, because "why is NFS-09
+             not in this list" is a question and the answer belongs on screen. What has to
+             fit is what the disks <em>occupy</em>, not what they were provisioned as: a
+             thin 200 GB disk with 8 GB written moves 8 GB.<br><br>
+             vCenter is asked about each candidate before the list settles, the same
+             pre-flight the host move runs, and the relocate is followed with a real
+             progress bar — a storage vMotion is minutes, and vCenter reports genuine
+             progress for it.""",
+             ["svmotion_pane_shows_what_the_move_would_cost"],
+             """<pre class="term">$ zcli-vsphere -e cloud vm move aaaa --datastore NFS-02
+
+  <span class="m">relocate</span> aaaa  <span class="m">NFS-01 → NFS-02</span>
+  <span class="g">✓ done in 2m 12s</span>
+
+<span class="m"># and while it runs, from another terminal</span>
+$ zcli-vsphere -e cloud task --name relocate
+
+  <span class="b">▶</span> 08-21 18:14:47  relocate    aaaa    2m 12s  CLOUD.ZPOD.IO\\Administrator</pre>
+             <p class="aside">The same command moves a VM between hosts:
+             <code>vm move --host</code> is a vMotion, <code>--datastore</code> is a
+             storage vMotion, and both together is one relocate that does each once.</p>"""),
+
             ("op-console", "Reaching the guest",
              """<code>vm keys</code> types into the virtual keyboard over
              <code>PutUsbScanCodes</code> — no console session, and your terminal, browser

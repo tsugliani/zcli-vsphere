@@ -191,3 +191,34 @@ def test_the_readme_badge_states_the_real_test_count():
         f"the badge says {badge.group(1)} unit tests, there are {counts()['unit']}")
     assert int(badge.group(2)) == snapshots, (
         f"the badge says {badge.group(2)} screens, there are {snapshots}")
+
+
+def test_the_package_needs_nothing_but_pip():
+    """Asked whether this only works because of uv and PEP 723. It does not.
+
+    The project is plain hatchling with a console script, so `pip install` into a venv is
+    the ordinary path and `uv` is a convenience. The single-file `zcli-vsphere.py` with its
+    PEP 723 header is a *second* way in, kept in lockstep by the test above — not the
+    mechanism.
+
+    What this pins is the part that would break a PyPI upload: the entry point, and an
+    sdist that does not carry the generated website. `docs/` is ten megabytes of inlined
+    SVG that nobody installing this needs.
+    """
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    data = tomllib.loads((root / "pyproject.toml").read_text())
+
+    assert data["build-system"]["build-backend"] == "hatchling.build"
+    assert data["project"]["scripts"]["zcli-vsphere"] == "zcli_vsphere.cli:main", (
+        "the console script is how anybody who pip-installed this runs it")
+    assert "uv" not in data["project"].get("dependencies", []), "a dependency on the runner"
+
+    excluded = data["tool"]["hatch"]["build"]["targets"]["sdist"]["exclude"]
+    assert "docs" in excluded, "the sdist would carry the generated website"
+
+    # And the readme the upload renders from is the one in the repository.
+    assert data["project"]["readme"] == "README.md"
+    assert (root / "README.md").exists()

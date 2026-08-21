@@ -116,6 +116,13 @@ OPTIONS: list[Option] = [
         section="APPEARANCE",
     ),
     Option(
+        "full_urls",
+        "Show console links in full",
+        "off shortens the middle of a ~250-character URL — the part that is an opaque "
+        "one-shot ticket. ^Y copies the whole thing either way",
+        section="APPEARANCE",
+    ),
+    Option(
         "icons",
         "Nerd Font icons for object types",
         "off shows coloured three-letter tags — for a font without icons",

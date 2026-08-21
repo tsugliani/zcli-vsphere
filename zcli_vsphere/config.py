@@ -120,6 +120,12 @@ class Settings(BaseModel):
     # mouse, and the answer has to be one of the two.
     mouse: bool = True
 
+    # Whether the console pane shows its links whole. Shortened by default because a
+    # console URL is ~250 characters of host, one-shot ticket and query string, and the
+    # middle of it is opaque — but a terminal that wraps cleanly, or an operator reading
+    # the ticket itself, wants the whole thing.
+    full_urls: bool = False
+
     # dark, light, or auto. Auto asks the terminal what colour it is painted — over ssh
     # the reply comes from the terminal the operator is sitting at, which is the only
     # place the answer actually is. Saved rather than detected every time once you have

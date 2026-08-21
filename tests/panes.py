@@ -86,6 +86,7 @@ FACTORIES = {
     "settings.ValueScreen": lambda app: _values(app),
     "templates.PropertyForm": None,
     "templates.TemplateForm": lambda app: _template_form(app),
+    "svmotion.SvMotionScreen": lambda app: _svmotion(app),
     "vmotion.VMotionScreen": lambda app: _vmotion(app),
     "xvmotion.XvMotionWizard": lambda app: _xvmotion(app),
 }
@@ -268,6 +269,12 @@ def _template_form(app):
     from zcli_vsphere.tui.templates import TemplateForm
 
     return TemplateForm()
+
+
+def _svmotion(app):
+    from zcli_vsphere.tui.svmotion import SvMotionScreen
+
+    return SvMotionScreen(app.session, {**_vm_row(app), "obj": None})
 
 
 def _vmotion(app):

@@ -19,13 +19,34 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ## [Unreleased]
 
+### Added
+
+- **Storage vMotion, on both surfaces.** `x` then `S` on a VM: the datastores its host can
+  see, each with the one number that decides a storage move — what the target would be at
+  *once this VM lands on it*. `20% → 25%` and `94% → 99%` are different decisions and
+  neither is visible from the two numbers it is computed from. The candidates are what the
+  VM's **host** can see, since a datastore mounted on three hosts of a four-host cluster is
+  not a candidate for a VM on the fourth; one that is not mounted is listed and greyed
+  rather than hidden, because *why is NFS-09 not in this list* is a question and the answer
+  belongs on screen. What has to fit is what the disks **occupy** rather than what they
+  were provisioned as — a thin 200 GB disk with 8 GB written moves 8 GB. vCenter is asked
+  about every candidate before the list settles, and the relocate is followed with a real
+  progress bar: it is minutes, and vCenter reports genuine progress for it. On the command
+  line it is `vm move --datastore`, which already existed and is the same relocate.
+
+- **A setting for console links in full.** F10, beside the other two settings that are
+  about what your terminal can cope with. Off — the default — shortens the middle of a
+  ~250-character URL, which is an opaque one-shot ticket; on shows the whole thing for a
+  terminal whose selection copes with a wrapped line, or for reading the ticket itself.
+  `^Y` copies the whole link either way.
+
 ### Changed
 
 - **The command names are singular.** `tasks` and `events` were plurals in a tree of a
   hundred and twenty singular names — `vm`, `host`, `alarm`, `snapshot` — so they are
-  `task` and `event` now, along with `vm task` and `vm event`. The plurals still work as
-  hidden aliases running the same code, since every script and every note written before
-  today says the old name.
+  `task` and `event` now, along with `vm task` and `vm event`. The plurals were kept as
+  hidden aliases for a day and then removed: nothing outside this repository had run one,
+  and a name that works and is not documented is a name somebody finds and depends on.
 
 - **`updates` is `env version`, and it draws a tree.** Renaming it singular made it worse:
   a command called `update` that has never applied an update and never will. It moved
@@ -35,7 +56,8 @@ cannot fall behind the file, and the file is still the only place the changelog 
   behind in one cluster is *one* problem and a flat listing left the reader to work that
   out. Each environment says how far behind it is, coloured by its worst member; one that
   is current says nothing rather than `0 behind`. The same shape whether you name one
-  environment or ask for all of them. `updates` still works, hidden.
+  environment or ask for all of them, and the run-wide "which vCenter am I on" line stays
+  quiet here, because the tree's own root already says it.
 
 - **`ls` works wherever `list` does.** Sixteen listings, and `ls` is muscle memory from
   every shell anybody has used. Registered by walking the command tree rather than typed
@@ -110,6 +132,12 @@ cannot fall behind the file, and the file is still the only place the changelog 
   identically to the safe one right up until it does not.
 
 ### Fixed
+
+- **The source distribution stopped shipping the website.** `docs/` is a generated site and
+  a generated build book — ten megabytes of inlined SVG that nobody installing this needs
+  and that is one click away on GitHub. The sdist is 1.4 MB rather than 5.7 MB; the wheel
+  was always source-only. Both pass `twine check`, and nothing here depends on `uv`: the
+  project is plain hatchling, `pip install` into a venv works and is tested.
 
 - **`--dry-run` works after the command, not only before it.** It has been a global option
   since the first destructive command and was never in the table that hoists global flags

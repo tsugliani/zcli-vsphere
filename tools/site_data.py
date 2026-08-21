@@ -478,6 +478,8 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
                  "vm-info", "zcli-vsphere vm info vcsa -s identity, utilisation, vmware-tools"),
     "op-maint": ("detail_screen_host_maintenance", "host-evacuation",
                  "zcli-vsphere host info esxi11 -s evacuation"),
+    "op-svmotion": ("svmotion_pane_shows_what_the_move_would_cost", "tasks-filtered",
+                    "zcli-vsphere task --name relocate"),
     "op-console": ("every_pane_has_a_picture[detail.ConsoleScreen]", "", ""),
     "op-tasks": ("task_pane", "tasks", "zcli-vsphere task -n 8"),
     "op-xvmotion": ("every_pane_has_a_picture[xvmotion.XvMotionWizard]", "host-list",

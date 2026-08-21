@@ -311,4 +311,4 @@ def register(parent: typer.Typer, env_app: typer.Typer) -> None:
     has never applied an update and never will.
     """
     env_app.command("version")(updates_cmd)
-    parent.command("updates", hidden=True)(updates_cmd)
+    del parent

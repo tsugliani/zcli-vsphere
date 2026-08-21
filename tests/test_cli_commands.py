@@ -1192,7 +1192,7 @@ def test_updates_json_always_carries_the_notes_url(monkeypatch):
         about=pytest.importorskip("types").SimpleNamespace(
             version="8.0.1", build="100", instanceUuid="u"))
 
-    result, _done = run(monkeypatch, ["--json", "updates"], session=session,
+    result, _done = run(monkeypatch, ["--json", "env", "version"], session=session,
                         tag_rows={"h": []}, rows=[])
 
     payload = json.loads(result.stdout)
@@ -1884,12 +1884,12 @@ def test_the_cli_never_cuts_an_event_or_a_task_error(monkeypatch):
         # Wrapped onto continuation lines: joined back up, every word must survive.
         return " ".join(output.split())
 
-    events, _ = run(monkeypatch, ["vm", "events", "zbox-01"], rows=[row])
+    events, _ = run(monkeypatch, ["vm", "event", "zbox-01"], rows=[row])
     assert events.exit_code == 0, events.output
     for word in ("52a1c0de-9f3b-4a7c-8e21-6d5f0b2c9a11", "established", "vSphere", "API"):
         assert word in flat(events.output), f"{word!r} was cut from the event"
 
-    tasks, _ = run(monkeypatch, ["vm", "tasks", "zbox-01"], rows=[row])
+    tasks, _ = run(monkeypatch, ["vm", "task", "zbox-01"], rows=[row])
     assert tasks.exit_code == 0, tasks.output
     for word in ("zbox-01/zbox-01.vmdk", "destination", "datastore"):
         assert word in flat(tasks.output), f"{word!r} was cut from the task error"
@@ -2647,7 +2647,7 @@ def test_a_task_row_says_which_day_it_happened(monkeypatch):
     from zcli_vsphere import ops
 
     monkeypatch.setattr(ops, "recent_tasks", lambda *a, **kw: rows)
-    result, _ = run(monkeypatch, ["tasks"])
+    result, _ = run(monkeypatch, ["task"])
     assert result.exit_code == 0, result.output
     printed = " ".join(result.output.split())
     assert "07-04 19:56" in printed and "07-03 19:56" in printed, printed
@@ -2685,15 +2685,15 @@ def test_activity_prints_oldest_first_so_the_newest_is_by_the_prompt(monkeypatch
     monkeypatch.setattr(ops, "recent_tasks", lambda *a, **kw: rows)
     monkeypatch.setattr(ops, "recent_events", lambda *a, **kw: events)
 
-    printed, _ = run(monkeypatch, ["tasks"])
+    printed, _ = run(monkeypatch, ["task"])
     lines = [line for line in printed.output.splitlines() if "Task" in line or "powerOff" in line]
     assert "SigUpdateTask" in lines[0] and "powerOff" in lines[-1], printed.output
 
-    shown, _ = run(monkeypatch, ["events", "-n", "2"])
+    shown, _ = run(monkeypatch, ["event", "-n", "2"])
     body = shown.output
     assert body.index("older event") < body.index("newest event"), body
 
-    machine, _ = run(monkeypatch, ["tasks", "--json"])
+    machine, _ = run(monkeypatch, ["task", "--json"])
     import json as _json
 
     assert [item["name"] for item in _json.loads(machine.output)] == \
@@ -2981,7 +2981,7 @@ def test_updates_names_the_build_you_are_on(monkeypatch):
 
     # And the whole line still fits a 120-column terminal, which is what the extra column
     # was measured against.
-    result, _ = run(monkeypatch, ["updates"], rows=[])
+    result, _ = run(monkeypatch, ["env", "version"], rows=[])
     assert result.exit_code in (0, 1), result.output
     del json
 
@@ -3916,6 +3916,90 @@ def test_the_release_listing_is_a_tree_under_env(monkeypatch):
     assert not any(name in by_path for name in ("update", "updates")), sorted(by_path)
 
 
+def test_where_a_vm_could_move_its_disks_is_what_the_host_can_see():
+    """Storage vMotion, and the three things that make it a different question from a host
+    vMotion.
+
+    The candidates are the datastores the VM's *host* can see — one mounted on three hosts
+    of a four-host cluster is not a candidate for a VM on the fourth, and offering it
+    produces a failure four minutes into a copy rather than a refusal now. The decision is
+    space rather than load. And what has to fit is what the disks *occupy*, not what they
+    were provisioned as: a thin 200 GB disk with 8 GB written moves 8 GB, and refusing on
+    the 200 is refusing on a number that is not true today.
+    """
+    from types import SimpleNamespace
+
+    from zcli_vsphere import inventory, svmotion
+
+    def datastore(moref, name, free_gb, capacity_gb=1000):
+        return SimpleNamespace(_moId=moref, name=name), {
+            "name": name, "moref": moref, "tag": "ds", "path": f"/dc/ds/{name}",
+            "summary.type": "NFS", "summary.capacity": capacity_gb * 1024**3,
+            "summary.freeSpace": free_gb * 1024**3}
+
+    here_obj, here_row = datastore("ds-1", "NFS-01", 500)
+    roomy_obj, roomy_row = datastore("ds-2", "NFS-02", 900)
+    tight_obj, tight_row = datastore("ds-3", "NFS-03", 2)
+    _elsewhere_obj, elsewhere_row = datastore("ds-4", "NFS-09", 900)
+
+    host = SimpleNamespace(datastore=[here_obj, roomy_obj, tight_obj])
+    vm = SimpleNamespace(
+        name="zbox-01", datastore=[here_obj], runtime=SimpleNamespace(host=host),
+        summary=SimpleNamespace(storage=SimpleNamespace(committed=8 * 1024**3,
+                                                        uncommitted=200 * 1024**3)))
+
+    import pytest
+
+    patch = pytest.MonkeyPatch()
+    patch.setattr(inventory, "rows_for",
+                  lambda session, tag: [here_row, roomy_row, tight_row, elsewhere_row])
+    try:
+        plan = svmotion.targets(object(), {"name": "zbox-01", "obj": vm})
+    finally:
+        patch.undo()
+
+    assert plan.moving == 8 * 1024**3, "provisioned rather than occupied"
+
+    by_name = {target.name: target for target in plan.targets}
+    assert by_name["NFS-01"].current, "the datastore the VM is on is not marked"
+    assert not by_name["NFS-01"].available, "it offered the datastore the VM is already on"
+    # Listed and greyed rather than hidden: "why is NFS-09 not in this list" is a question,
+    # and the answer belongs on screen.
+    assert not by_name["NFS-09"].reachable and "NFS-09" in by_name
+    assert by_name["NFS-02"].available and by_name["NFS-02"].fits(plan.moving)
+    assert not by_name["NFS-03"].fits(plan.moving), "2 GB free took an 8 GB VM"
+
+    # Biggest free first, and the one it is already on last: the question is where there
+    # is room, and sorting by name makes the reader do the sorting.
+    assert [target.name for target in plan.targets] == ["NFS-02", "NFS-09", "NFS-03",
+                                                        "NFS-01"]
+
+    # What the target would be *at* once the VM lands is the number that decides it.
+    assert round(by_name["NFS-02"].after(plan.moving)) == 11
+    assert by_name["NFS-02"].used_pct == 10.0
+
+
+def test_a_storage_move_is_the_same_command_on_both_surfaces():
+    """The pane picks a datastore and calls the relocate; `vm move --datastore` is the same
+    relocate with the datastore named. Neither is a second implementation."""
+    from tests.commands import leaf_commands
+
+    by_path = {" ".join(path): command for path, command in leaf_commands()}
+    options = {opt for param in by_path["vm move"].params
+               for opt in getattr(param, "opts", [])}
+    assert "--datastore" in options, "the CLI cannot move a VM's disks"
+    assert "--host" in options, "the two halves of a move are one command"
+
+    from zcli_vsphere.tui.actions import ACTIONS
+
+    labels = {action.label: action for action in ACTIONS["vm"]}
+    assert "svMotion" in labels and labels["svMotion"].opens == "svmotion"
+    # Powered off, a VM's disks move the same way — but vCenter is much happier about it
+    # and the pane is about the live case, which is the one with a progress bar worth
+    # watching.
+    assert labels["svMotion"].needs == "poweredOn"
+
+
 def test_a_bare_invocation_prints_the_help(monkeypatch):
     """It launched the TUI, from when that was the only way in.
 
@@ -4132,8 +4216,8 @@ def test_events_and_tasks_answer_for_every_environment_named(monkeypatch):
     monkeypatch.setattr(ops, "recent_events", events_for)
     monkeypatch.setattr(ops, "recent_tasks", tasks_for)
 
-    for argv in (["events", "--all-envs"], ["-e", "a, b", "events"],
-                 ["tasks", "--all-envs"], ["-e", "a, b", "tasks"]):
+    for argv in (["event", "--all-envs"], ["-e", "a, b", "event"],
+                 ["task", "--all-envs"], ["-e", "a, b", "task"]):
         result = _multi(monkeypatch, argv, envs=["a", "b"],
                         rows_by_env={"a": [], "b": []})
         assert result.exit_code == 0, (argv, result.output)
@@ -4143,7 +4227,7 @@ def test_events_and_tasks_answer_for_every_environment_named(monkeypatch):
         assert {"a", "b"} <= first, (argv, result.output)
 
     # And one environment still behaves exactly as it did: no column, no warning.
-    result = _multi(monkeypatch, ["-e", "a", "events"], envs=["a", "b"],
+    result = _multi(monkeypatch, ["-e", "a", "event"], envs=["a", "b"],
                     rows_by_env={"a": [], "b": []})
     assert "something happened in a" in result.output
     assert not any(line.strip().startswith("a ") for line in result.output.splitlines())

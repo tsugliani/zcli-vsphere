@@ -381,22 +381,20 @@ def _alias(command, name: str, *, hidden: bool = True):
 
 
 def _add_aliases(group) -> None:
-    """`ls` for every `list`, and the old plural names for the ones that went singular.
+    """`ls` for every `list`.
 
     Walked over the command tree rather than written out sixteen times: `ls` is muscle
     memory from every shell anybody has used, and a listing that answers to it in nine
     places and not the other seven is worse than one that answers nowhere.
 
-    The plural aliases exist because the names moved: `tasks`, `events` and `updates` are
-    what every script and every note written before today says. They are hidden, they run
-    the same code, and they cost one line each.
+    The old plural spellings — `tasks`, `events`, `updates` — were kept here as hidden
+    aliases for a day and then removed. Nothing outside this repository has run any of
+    them yet, and a name that works and is not documented is a name somebody will find and
+    depend on.
     """
-    renamed = {"task": "tasks", "event": "events", "update": "updates"}
     for registered in list(group.registered_commands):
         if registered.name == "list":
             group.registered_commands.append(_alias(registered, "ls"))
-        elif registered.name in renamed:
-            group.registered_commands.append(_alias(registered, renamed[registered.name]))
     for sub in group.registered_groups:
         _add_aliases(sub.typer_instance)
 

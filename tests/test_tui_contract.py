@@ -4310,12 +4310,13 @@ def test_no_operation_can_be_run_by_a_single_letter():
                     bound |= {k.strip() for k in str(binding.key).split(",")}
 
     # `x` and `g` are the two that reach objects, and neither does anything by itself.
-    # `V` is here on the same grounds and no others: the explorer binds it for the VMs
-    # lens, and in the actions pane it opens the vMotion chooser — which runs nothing.
-    # Reaching it by reflex costs a pane you press escape on. An entry that *acted* on a
-    # letter another screen already uses does not belong in this list.
+    # `V` and `S` are here on the same grounds and no others: the explorer binds them for
+    # the VMs and Storage lenses, and in the actions pane they open the vMotion and
+    # svMotion choosers — which run nothing. Reaching one by reflex costs a pane you press
+    # escape on. An entry that *acted* on a letter another screen already uses does not
+    # belong in this list.
     overlap = action_keys & bound - {"x", "g", "r", "d", "e", "s", "p", "c", "l", "k", "u",
-                                     "m", "o", "D", "V"}
+                                     "m", "o", "D", "V", "S"}
     assert not overlap, f"object actions still reachable by a bare key: {sorted(overlap)}"
 
     from zcli_vsphere.tui.detail import ActionScreen, DetailScreen
