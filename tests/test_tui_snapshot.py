@@ -887,6 +887,70 @@ def test_add_datastore_wizard_picks_the_adapters(snap_compare, monkeypatch):
     assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
+def test_add_datastore_wizard_ends_with_a_result_per_host(snap_compare, monkeypatch):
+    """The end of the wizard, and the reason it has a per-host adapter step at all.
+
+    Three hosts, one share, two adapters: the two mounting through the adapter that can
+    reach the filer land, and the third — pointed at one on a subnet that cannot — does
+    not. Every line here was taken from a real run against a lab; the same wizard, the same
+    three hosts, the same two sentences.
+
+    Which is the case worth a picture: the mount is not a thing that succeeds or fails,
+    it is a thing that succeeds or fails *per host*, and the difference between the two
+    lines is one adapter.
+    """
+    from zcli_vsphere import mounts
+
+    _row, _hosts = _nfs_fixture(monkeypatch)
+
+    def landed(plan, report=None):
+        out = []
+        for row in plan.hosts:
+            through = plan.per_host.get(row["moref"], "")
+            ok = through != "vmk10"
+            out.append(mounts.Mounted(
+                host=row["name"], ok=ok,
+                detail="" if ok else "Mount failed: Unable to complete Sysinfo "
+                                     "operation.: Unable to connect to NFS server"))
+        for item in out:
+            if report:
+                report(item)
+        return out
+
+    monkeypatch.setattr(mounts, "mount", landed)
+
+    async def run(pilot):
+        from zcli_vsphere.tui.mount import AddDatastoreWizard
+
+        wizard = AddDatastoreWizard(pilot.app.session)
+        pilot.app.push_screen(wizard)
+        for _ in range(6):
+            await pilot.pause()
+        await pilot.press("right")
+        await pilot.pause()
+        wizard.query_one("#nfs-name").value = "NFS-02"
+        wizard.query_one("#nfs-server").value = "zcore.cloud.zpod.io"
+        wizard.query_one("#nfs-folder").value = "/FILER/STORAGE01/NFS-02"
+        await pilot.press("tab", "tab", "tab")
+        await pilot.press("space")                     # bind to an adapter
+        await pilot.press("right")
+        await pilot.pause()
+        await pilot.press("space", "down", "space", "down", "space")   # all three hosts
+        await pilot.press("right")
+        await pilot.pause()
+        await pilot.press("tab")                       # the per-host tab
+        await pilot.press("space")                     # esxi11 through vmk0
+        await pilot.press("down", "space")             # esxi12 through vmk0
+        await pilot.press("down", "space", "space")    # esxi13 through the other one
+        await pilot.press("right")
+        await pilot.pause()
+        await pilot.press("enter")
+        for _ in range(12):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
 @pytest.mark.parametrize(
     "pane", sorted(name for name, build in panes.FACTORIES.items() if build is not None))
 def test_every_pane_has_a_picture(snap_compare, pane):

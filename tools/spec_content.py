@@ -501,7 +501,8 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
              ["mount_pane_shows_what_each_host_said",
               "mount_pane_lists_the_hosts_without_it",
               "add_datastore_wizard_picks_the_adapters",
-              "add_datastore_wizard_reads_the_plan_back"],
+              "add_datastore_wizard_reads_the_plan_back",
+              "add_datastore_wizard_ends_with_a_result_per_host"],
              """<pre class="term">$ zcli-vsphere -e cloud ds mount NFS-02
 
   <span class="m">mounting</span> NFS-02  <span class="m">zcore.cloud.zpod.io:/FILER/STORAGE01/NFS-02  NFS</span>
@@ -524,6 +525,11 @@ $ zcli-vsphere -e cloud ds add NFS-05 --server zcore.cloud.zpod.io --folder /FIL
              Every fault in this tool now reads that field, so a denied export, a wrong
              path and an adapter on the wrong subnet are three different sentences instead
              of one shrug.</p>
+             <p class="aside">The last picture is the reason the adapter step exists at
+             all: three hosts, one share, two adapters — the two mounting through the one
+             that can reach the filer land, the third does not, and the only difference
+             between the lines is which adapter it went out of. A mount is not a thing that
+             succeeds or fails; it is a thing that succeeds or fails per host.</p>
              <p class="aside">There is no unmount, here or anywhere in this tool, and a
              test enforces it. A datastore with a running VM on it is not recoverable from
              this side of the API, and the operation reads identically to the safe one
