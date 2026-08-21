@@ -84,6 +84,25 @@ class Partial(ZcliError):
     label = "partial"
 
 
+def _localised(exc: BaseException) -> str:
+    """The reason out of a fault's `faultMessage`, tidied.
+
+    vCenter wraps what the host said in "Operation failed, diagnostics report: " and
+    finishes with a VSI node reference that means something to VMware support and nothing
+    to anybody else. The sentence between the two is the answer.
+    """
+    parts: list[str] = []
+    for entry in (getattr(exc, "faultMessage", None) or []):
+        text = (getattr(entry, "message", "") or "").strip()
+        if not text:
+            continue
+        text = re.sub(r"^Operation failed, diagnostics report:\s*", "", text)
+        text = re.sub(r"\s*:?\s*VSI node \([^)]*\)\s*$", "", text).strip()
+        if text and text not in parts:
+            parts.append(text)
+    return " · ".join(parts)
+
+
 def fault_text(exc: BaseException) -> str:
     """A vSphere fault as a sentence an operator can act on.
 
@@ -120,6 +139,19 @@ def fault_text(exc: BaseException) -> str:
 
     if isinstance(exc, vmodl.MethodFault):
         message = (getattr(exc, "msg", "") or "").strip()
+        # ESXi's own reason, when there is one. `PlatformConfigFault` — what a failed NFS
+        # mount comes back as — has a `msg` of "An error occurred during host
+        # configuration: ." with an empty slot where the reason should be, and puts the
+        # reason in `faultMessage` instead: *the NFS server denied the mount request*,
+        # which is the difference between a screenshot somebody can act on and one they
+        # forward to VMware.
+        detail = _localised(exc)
+        if detail:
+            # The template with nothing in it is worse than nothing; a real sentence keeps
+            # its place and the reason follows it.
+            if not message or message.rstrip().endswith((": .", ":.")):
+                return detail
+            return f"{message} {detail}" if detail not in message else message
         if message:
             return message
         # No localised message: the fault's own name, spaced out, beats the struct dump.

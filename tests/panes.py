@@ -74,6 +74,10 @@ FACTORIES = {
     "help.HelpScreen": lambda app: _help(app),
     "inspector.InspectorScreen": lambda app: _inspector(app),
     "logs.LogScreen": lambda app: _logs(app),
+    "mount.AddDatastoreWizard": lambda app: _add_datastore(app),
+    "mount.MountScreen": lambda app: _mount(app),
+    # A `Static` that draws the per-host result lines, not a pane an operator opens.
+    "mount.Results": None,
     "nics.NicScreen": lambda app: _nics(app),
     "releases.ReleaseScreen": lambda app: _releases(app),
     "search.OptionPicker": None,
@@ -235,6 +239,29 @@ def _values(app):
 
     return ValueScreen("Events pane: how many to read at a time",
                        [100, 200, 500, 1000], 200)
+
+
+def _datastore_row(app):
+    """A datastore row with the NAS details the pane reads off it."""
+    from types import SimpleNamespace
+
+    nas = SimpleNamespace(remoteHost="zcore.example", remotePath="/export/NFS-02",
+                          type="NFS", accessMode="readWrite")
+    return {"name": "NFS-02", "moref": "datastore-2", "tag": "ds",
+            "path": "/dc/datastore/NFS-02", "summary.type": "NFS",
+            "obj": SimpleNamespace(name="NFS-02", info=SimpleNamespace(nas=nas), host=[])}
+
+
+def _mount(app):
+    from zcli_vsphere.tui.mount import MountScreen
+
+    return MountScreen(app.session, _datastore_row(app))
+
+
+def _add_datastore(app):
+    from zcli_vsphere.tui.mount import AddDatastoreWizard
+
+    return AddDatastoreWizard(app.session, _datastore_row(app))
 
 
 def _template_form(app):

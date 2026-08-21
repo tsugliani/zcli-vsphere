@@ -481,6 +481,49 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
              log belongs to the nth snapshot only on a straight chain, and attributing one
              to the wrong branch is worse than saying nothing.</p>"""),
 
+            ("storage-mount", "Mounting an NFS datastore on more hosts",
+             """A share exists and some of the hosts in the cluster can see it. The pane
+             lists the ones that <em>cannot</em> — never every host with the mounted ones
+             ticked, because a ticked box reads as something you could untick, and
+             unticking would mean unmount.<br><br>
+             Pick the hosts, press Enter, and each one gets a line: a spinner while it
+             tries, then a tick, or the host's own words. They run in parallel, because one
+             host with a firewall in the way should not hold up the other three, and they
+             fail for reasons that have nothing to do with each other.<br><br>
+             A new share is the same operation with the details typed rather than read —
+             vSphere has no notion of a datastore that exists and is mounted nowhere, so
+             adding one <em>is</em> mounting it on the first host. That one is a wizard:
+             protocol, the share, the hosts, the VMkernel adapter — one for all of them or
+             one per host — and a recap, because the last moment a typo is cheap is before
+             four hosts report the same refusal.""",
+             [],
+             """<pre class="term">$ zcli-vsphere -e cloud ds mount NFS-02
+
+  <span class="m">mounting</span> NFS-02  <span class="m">zcore.cloud.zpod.io:/FILER/STORAGE01/NFS-02  NFS</span>
+
+  esxi12.cloud.zpod.io  <span class="g">✓ mounted</span>
+  esxi13.cloud.zpod.io  <span class="g">✓ mounted</span>
+
+  <span class="g">2 mounted</span>
+
+$ zcli-vsphere -e cloud ds add NFS-05 --server zcore.cloud.zpod.io --folder /FILER/STORAGE01/NFS-05
+
+  esxi11.cloud.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
+  esxi12.cloud.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
+  esxi13.cloud.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
+
+  <span class="m">0 mounted · </span><span class="r">3 failed</span>          <span class="m">exit 7</span></pre>
+             <p class="aside">The reason is the point. vCenter reports a failed mount as
+             <code>An error occurred during host configuration: .</code> — a template with
+             an empty slot — and puts what the host actually said in a field beside it.
+             Every fault in this tool now reads that field, so a denied export, a wrong
+             path and an adapter on the wrong subnet are three different sentences instead
+             of one shrug.</p>
+             <p class="aside">There is no unmount, here or anywhere in this tool, and a
+             test enforces it. A datastore with a running VM on it is not recoverable from
+             this side of the API, and the operation reads identically to the safe one
+             right up until it does not.</p>"""),
+
             ("storage-datastore", "Where a datastore's space went",
              """vSphere reports usage as one number and the vSAN Management SDK breaks it
              down by vSAN's own object types. This does it from the VMs instead, in

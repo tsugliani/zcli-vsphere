@@ -690,7 +690,8 @@ class ActionScreen(ModalScreen[object]):
             self._lines.append(index)
             self._row_at[index] = index
             out.append(f" {theme.CURSOR if selected else ' '} ", style=theme.AMBER)
-            out.append(f"{action.key}  ", style=theme.AMBER if usable else theme.LINE)
+            out.append(f"{action_table.shown_key(action)}  ",
+                       style=theme.AMBER if usable else theme.LINE)
             out.append(f"{action.label:<{label_width}}",
                        style=(theme.INK if selected else theme.MUTED) if usable else theme.LINE)
             note, colour = _action_note(action, usable)
@@ -3351,7 +3352,8 @@ class DetailScreen(DeployRunner, Screen):
         # truncated them into something that read worse than not saying it at all.
         for action in entries:
             usable = action_table.available(action, self.row)
-            out.append(f"  {action.key}  ", style=theme.AMBER if usable else theme.LINE)
+            out.append(f"  {action_table.shown_key(action)}  ",
+                       style=theme.AMBER if usable else theme.LINE)
             out.append(f"{action.label}\n", style=theme.INK if usable else theme.MUTED)
         return out
 
@@ -3467,6 +3469,14 @@ class DetailScreen(DeployRunner, Screen):
             # Not a fire-and-report action: its whole output is a URL to read and copy.
             urls = ops.console_url(self.app.session, self.row["obj"])
             self.app.push_screen(ConsoleScreen(self.row.get("name", ""), urls))
+        elif action.opens == "mount":
+            from .mount import MountScreen
+
+            self.app.push_screen(MountScreen(self.app.session, self.row))
+        elif action.opens == "add-datastore":
+            from .mount import AddDatastoreWizard
+
+            self.app.push_screen(AddDatastoreWizard(self.app.session, self.row))
         elif action.opens == "inspector":
             from .inspector import InspectorScreen
 

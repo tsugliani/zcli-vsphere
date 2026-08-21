@@ -19,7 +19,44 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ## [Unreleased]
 
+### Added
+
+- **Mount an NFS datastore on more hosts, and add new ones.** Asked for: pick a datastore
+  in the Storage lens and put it on the hosts that are missing it. `m` in its actions pane
+  lists exactly those hosts — never every host with the mounted ones ticked, because a
+  ticked box reads as something you could untick — and Enter mounts on the ones you pick,
+  one line each: a spinner while it tries, then a tick, or the host's own words. They run
+  in parallel, because one host with a firewall in the way should not hold up the other
+  three.
+
+  `+` adds a new share, in five steps: NFS 3 or 4.1 (4.1 says *not implemented* rather
+  than pretending), the name, server and folder with read-only and adapter-binding flags,
+  the hosts, the VMkernel adapter — one for all of them, or one per host on the second tab
+  — and a recap, because the last moment a typo is cheap is before four hosts report the
+  same refusal. `ds mount`, `ds add` and `ds vmknics` are the same operations on the
+  command line, with `--json` carrying a result per host and exit 7 when some of them
+  failed.
+
+  The adapter binding is real and was checked against a live host: bound to an adapter on
+  the wrong subnet the mount answers *unable to connect to NFS server*, and bound to the
+  right one it mounts. ESXi does not report the binding back afterwards on NFS 3, so
+  nothing here claims it does.
+
+  **There is no unmount**, and a test enforces it — the same rule the snapshot commands
+  follow. A datastore with a running VM on it is not recoverable from this side of the
+  API, the consequences land on machines nobody was looking at, and the operation reads
+  identically to the safe one right up until it does not.
+
 ### Fixed
+
+- **A failed operation says what the host actually said.** vCenter reports a failed NFS
+  mount as `An error occurred during host configuration: .` — a template with an empty
+  slot where the reason should be — and puts the reason in a `faultMessage` beside it,
+  wrapped in "Operation failed, diagnostics report:" and finished with a VSI node
+  reference that means something to VMware support and nothing to anybody else. Every
+  fault in this tool now reads that field and prints the sentence between the two: *the
+  NFS server denied the mount request*, *cannot open volume*, *unable to connect to NFS
+  server* — three different problems that were one shrug.
 
 - **Ctrl+C quits.** Textual 8 took the key for copy-selection and left a notification in
   its place — *press Ctrl+Q to quit* — which is an answer to a question nobody asked: the

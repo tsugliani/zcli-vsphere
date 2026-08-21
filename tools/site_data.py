@@ -371,6 +371,8 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "read-alarms": ("alarm_pane", "alarms", "zcli-vsphere alarm list"),
     "storage-vm": ("detail_screen_vm", "vm-storage",
                    'zcli-vsphere vm info vcsa -s "storage, guest-filesystems"'),
+    "storage-mount": ("every_pane_has_a_picture[mount.MountScreen]", "vmknics",
+                      "zcli-vsphere ds vmknics"),
     "storage-datastore": ("detail_screen_datastore", "ds-info",
                           "zcli-vsphere ds info NFS-01"),
     "storage-vsan": ("detail_screen_datastore", "ds-vsan",

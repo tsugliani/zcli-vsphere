@@ -95,6 +95,9 @@ SHOTS: list[tuple] = [
     ("snapshot-info", ["-e", "vcf910400", "vm", "snapshot", "info", "vcflicense"], 110),
     # The type markers, and the same listing without them.
     ("no-icons", ["--no-icons", "ls", "/"], 110),
+    # Mounting is additive and this one is the read that precedes it; the mount itself is
+    # a state change and is never captured — see `REFUSED_VERBS`.
+    ("vmknics", ["ds", "vmknics"], 100),
     # Every environment's index, in inventory order, with what the index is for above it.
     ("index-refresh", ["index", "refresh", "--all-envs"], 110),
     # There was a `vm shutdown vcsa -y` here, captured for the power section on the

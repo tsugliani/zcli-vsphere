@@ -614,6 +614,257 @@ def test_the_mouse_can_be_handed_back_to_the_terminal():
     del asyncio
 
 
+def _fake_ds_row(hosts_with: tuple[str, ...] = ()):
+    """A datastore row whose object answers like an NFS one, mounted where it is told."""
+    from types import SimpleNamespace
+
+    nas = SimpleNamespace(remoteHost="zcore.example", remotePath="/FILER/NFS-02",
+                          type="NFS", accessMode="readWrite")
+    mounted = [SimpleNamespace(key=SimpleNamespace(_moId=moref)) for moref in hosts_with]
+    return {"name": "NFS-02", "moref": "datastore-2", "tag": "ds",
+            "path": "/dc/datastore/NFS-02", "summary.type": "NFS",
+            "obj": SimpleNamespace(name="NFS-02", info=SimpleNamespace(nas=nas),
+                                   host=mounted)}
+
+
+def _fake_hosts(monkeypatch, names=("esxi11", "esxi12", "esxi13")):
+    """Three hosts with two adapters each, in the shape the panes read."""
+    from types import SimpleNamespace
+
+    from zcli_vsphere import inventory, mounts
+
+    rows = [{"name": f"{name}.lab", "moref": f"host-{index}", "tag": "h",
+             "obj": SimpleNamespace(name=f"{name}.lab")}
+            for index, name in enumerate(names)]
+    monkeypatch.setattr(inventory, "rows_for",
+                        lambda session, tag: rows if tag == "h" else [])
+    monkeypatch.setattr(mounts, "vmknics", lambda host: ["vmk0", "vmk1"])
+    return rows
+
+
+def test_the_mount_pane_lists_the_hosts_that_do_not_have_it(monkeypatch):
+    """Asked for: select a datastore in the Storage lens and mount it on the hosts it is
+    missing from.
+
+    The list is the hosts *missing* it, not every host with the mounted ones ticked — a
+    ticked box reads as something you could untick, and unticking would mean unmount,
+    which this tool does not do.
+    """
+    import asyncio
+
+    from zcli_vsphere import mounts
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.mount import MountScreen
+
+    _fake_hosts(monkeypatch)
+    # The first host already has it; the pane should offer the other two.
+    row = _fake_ds_row(hosts_with=("host-0",))
+
+    asked: list = []
+
+    def fake_mount(plan, report=None):
+        asked.append(plan)
+        out = []
+        for index, host in enumerate(plan.hosts):
+            result = mounts.Mounted(host=host["name"], ok=index == 0,
+                                    detail="" if index == 0 else
+                                    "The NFS server denied the mount request")
+            out.append(result)
+            if report:
+                report(result)
+        return out
+
+    monkeypatch.setattr(mounts, "mount", fake_mount)
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 32)) as pilot:
+            await pilot.pause()
+            screen = MountScreen(app.session, row)
+            app.push_screen(screen)
+            for _ in range(3):
+                await pilot.pause()
+            offered = [item["name"] for item in screen.hosts]
+
+            # Nothing selected: Enter says so rather than mounting on everything.
+            await pilot.press("enter")
+            await pilot.pause()
+            untouched = not asked
+
+            await pilot.press("a")           # all of them
+            await pilot.press("enter")
+            for _ in range(20):
+                await pilot.pause()
+                if not screen._mounting:
+                    break
+            drawn = screen.query_one("#mount-results").render().plain
+            return offered, untouched, drawn
+
+    offered, untouched, drawn = asyncio.run(drive())
+
+    assert offered == ["esxi12.lab", "esxi13.lab"], offered
+    assert untouched, "Enter with nothing selected mounted something"
+    assert asked and [host["name"] for host in asked[0].hosts] == offered
+
+    # A tick, a cross, and the host's own words — which is the whole reason to do this
+    # here rather than in the client, where the same failure is a task id.
+    assert "✓ esxi12.lab" in drawn, drawn
+    assert "✗ esxi13.lab" in drawn, drawn
+    assert "The NFS server denied the mount request" in drawn, drawn
+
+
+def test_the_add_wizard_asks_in_order_and_refuses_what_cannot_work(monkeypatch):
+    """The five steps, and the gates between them.
+
+    Each gate is a failure that would otherwise land as four hosts reporting *the NFS
+    server denied the mount request* with no clue which of two spellings was wrong: 4.1 is
+    not implemented, a field is empty, no host is selected, an adapter was asked for and
+    not chosen.
+    """
+    import asyncio
+
+    from zcli_vsphere import mounts
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.mount import STEPS, AddDatastoreWizard
+
+    _fake_hosts(monkeypatch)
+    plans: list = []
+    monkeypatch.setattr(mounts, "mount",
+                        lambda plan, report=None: plans.append(plan) or [])
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            await pilot.pause()
+            wizard = AddDatastoreWizard(app.session)
+            app.push_screen(wizard)
+            for _ in range(3):
+                await pilot.pause()
+
+            # Step 1: 4.1 is offered and refused, so nobody wonders whether it was missed.
+            await pilot.press("down", "space")     # NFS 4.1
+            await pilot.press("right")
+            await pilot.pause()
+            blocked_by_protocol = wizard.step == 0 and wizard._blocked()
+
+            await pilot.press("up", "space")       # back to NFS 3
+            await pilot.press("right")
+            await pilot.pause()
+
+            # Step 2: empty fields do not pass.
+            await pilot.press("right")
+            await pilot.pause()
+            blocked_by_fields = wizard.step == 1 and wizard._blocked()
+
+            wizard.query_one("#nfs-name").value = "NFS-02"
+            wizard.query_one("#nfs-server").value = "zcore.example"
+            wizard.query_one("#nfs-folder").value = "FILER/NFS-02"    # no leading slash
+            await pilot.pause()
+            blocked_by_path = wizard._blocked()
+            wizard.query_one("#nfs-folder").value = "/FILER/NFS-02"
+            # Tab to the checkbox and space it, which is what a text field on the same
+            # step forces: an `Input` types a space rather than toggling anything.
+            await pilot.press("tab", "tab", "tab")
+            await pilot.pause()
+            await pilot.press("space")
+            await pilot.pause()
+            bound = wizard.bind_vmknic
+            typed = wizard.query_one("#nfs-name").value
+            await pilot.press("right")
+            await pilot.pause()
+
+            # Step 3: no hosts, no progress.
+            await pilot.press("right")
+            await pilot.pause()
+            blocked_by_hosts = wizard.step == 2 and wizard._blocked()
+
+            await pilot.press("space", "down", "space")   # two hosts
+            await pilot.press("right")
+            await pilot.pause()
+            at_adapters = wizard.step
+
+            # Step 4: an adapter was asked for, so one has to be chosen.
+            await pilot.press("right")
+            await pilot.pause()
+            blocked_by_adapter = wizard.step == 3 and wizard._blocked()
+
+            await pilot.press("tab")               # the per-host tab
+            await pilot.press("space", "down", "space")
+            await pilot.press("right")
+            await pilot.pause()
+            recap = wizard.query_one("#add-ds-content").render().plain
+            await pilot.press("enter")
+            for _ in range(20):
+                await pilot.pause()
+                if wizard._done:
+                    break
+            return (blocked_by_protocol, blocked_by_fields, blocked_by_path,
+                    blocked_by_hosts, at_adapters, blocked_by_adapter, recap,
+                    bound, typed)
+
+    (protocol, fields, path, hosts, at_adapters, adapter, recap,
+     bound, typed) = asyncio.run(drive())
+
+    assert bound, "tab and space did not reach the checkbox"
+    assert typed == "NFS-02", f"a keystroke was typed into the name field: {typed!r}"
+
+    assert "not implemented" in protocol
+    assert "every field is needed" in fields
+    assert "starting with /" in path
+    assert "at least one host" in hosts
+    assert at_adapters == STEPS.index("adapters")
+    # The first tab is showing, so the gate is that tab's: one adapter for all of them.
+    assert "pick an adapter" in adapter
+
+    # The recap reads back every decision, because this is the last moment a typo is cheap.
+    for expected in ("NFS-02", "zcore.example:/FILER/NFS-02", "NFS", "read-write",
+                     "per host", "esxi11.lab", "vmk0"):
+        assert expected in recap, (expected, recap)
+
+    assert plans and len(plans[0].hosts) == 2
+    assert plans[0].per_host, "the per-host adapters were not carried into the plan"
+    assert set(plans[0].per_host.values()) <= {"vmk0", "vmk1"}
+
+
+def test_the_adapter_step_is_skipped_when_nothing_is_being_bound(monkeypatch):
+    """A step that can only be walked past is a step that should not have been shown."""
+    import asyncio
+
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.mount import STEPS, AddDatastoreWizard
+
+    _fake_hosts(monkeypatch)
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            await pilot.pause()
+            wizard = AddDatastoreWizard(app.session)
+            app.push_screen(wizard)
+            for _ in range(3):
+                await pilot.pause()
+            await pilot.press("right")             # to the fields, NFS 3 kept
+            wizard.query_one("#nfs-name").value = "NFS-02"
+            wizard.query_one("#nfs-server").value = "zcore.example"
+            wizard.query_one("#nfs-folder").value = "/FILER/NFS-02"
+            await pilot.pause()
+            await pilot.press("right")             # hosts
+            await pilot.press("space")
+            await pilot.press("right")             # skips adapters
+            await pilot.pause()
+            landed = wizard.step
+            await pilot.press("left")              # and back the same way
+            await pilot.pause()
+            return landed, wizard.step
+
+    landed, back = asyncio.run(drive())
+    assert landed == STEPS.index("recap"), STEPS[landed]
+    assert back == STEPS.index("hosts"), STEPS[back]
+
+
 def test_the_theme_setting_repaints_the_app():
     """F10 offers dark / light / auto, and choosing one has to be visible immediately.
 

@@ -237,7 +237,7 @@ def test_the_published_pages_state_the_real_test_counts():
 ACTION_TO_COMMAND = {
     # Offered on every object type, so it appears once per tag here.
     **{(tag, "Object Inspector"): "inspect"
-       for tag in ("vm", "tpl", "h", "va", "vc")},
+       for tag in ("vm", "tpl", "h", "va", "vc", "ds")},
     ("vm", "power on"): "vm on",
     ("vm", "shutdown guest"): "vm shutdown",
     ("vm", "restart guest"): "vm restart",
@@ -248,6 +248,8 @@ ACTION_TO_COMMAND = {
     ("vm", "console links"): "vm console",
     ("vm", "grow disk"): "vm disk",          # `vm disk grow`, a nested group
     ("vm", "destroy"): "vm rm",
+    ("ds", "mount on other hosts"): "ds mount",
+    ("ds", "add an NFS datastore"): "ds add",
     ("h", "Available Updates"): "updates",
     ("vc", "Available Updates"): "updates",
     # The pane chooses; `vm net set --nic --to` is the same reconfigure, and

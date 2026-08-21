@@ -32,6 +32,20 @@ class Action:
     # there. Services, the console links and cross-vCenter vMotion were each a special case
     # in the runner before this field existed, which is two too many for one idea.
     opens: str | None = None
+    # What the key is *called* on screen, when Textual's name for it is not what is on the
+    # keycap: `plus_sign` is a fine binding and a poor label.
+    key_label: str = ""
+
+
+def shown_key(action) -> str:
+    """The key as it appears on a keycap.
+
+    A function rather than a property because the actions pane draws records from three
+    places — this table, the services screen's own operations and the template manager's —
+    and only one of them is this dataclass. A field added here would be an AttributeError
+    raised from a screen that has nothing to do with it, which is how it was found.
+    """
+    return getattr(action, "key_label", "") or action.key
 
 
 def _vm(fn):
@@ -139,7 +153,23 @@ VAPP_ACTIONS = (
     Action("u", "suspend", lambda session, row, value=None: vapps.suspend(row["obj"])),
 )
 
+DATASTORE_ACTIONS = (
+    # NFS only, and the condition says so rather than the action failing when pressed: a
+    # VMFS datastore is a LUN, and "mounting it elsewhere" is a rescan on the other host,
+    # which is a different operation with a different failure mode.
+    Action("m", "mount on other hosts", lambda session, row, value=None: "",
+           note="NFS · adds, never removes", needs="nas", opens="mount"),
+    # Not `n` or `N`: the first is the next-match key where panes search, the second opens
+    # the Networks lens in the explorer, and a key that means one thing in one place and
+    # something else here is the drift the keymap rules exist to stop. `+` is what adding
+    # is called, and it is nobody's reflex for anything else.
+    Action("plus_sign", "add an NFS datastore", lambda session, row, value=None: "",
+           note="new share, on the hosts you pick", opens="add-datastore",
+           key_label="+"),
+)
+
 ACTIONS: dict[str, tuple[Action, ...]] = {
+    "ds": DATASTORE_ACTIONS,
     "vm": VM_ACTIONS,
     "tpl": TEMPLATE_ACTIONS,
     "h": (*HOST_ACTIONS, RELEASES),
@@ -147,8 +177,10 @@ ACTIONS: dict[str, tuple[Action, ...]] = {
     # The vCenter has no operations of its own here — but it has a release line, and that
     # is the pane an operator opens it for.
     "vc": (RELEASES,),
-    # Datastores, networks, clusters and folders are read-only here on purpose: their
-    # useful operations belong to the objects inside them.
+    # Networks, clusters and folders are read-only here on purpose: their useful
+    # operations belong to the objects inside them. A datastore has two of its own —
+    # mounting an existing share on more hosts, and adding a new one — and neither
+    # subtracts anything.
 }
 
 
@@ -174,7 +206,19 @@ def for_row(row: dict) -> tuple[Action, ...]:
 CONDITIONS = {
     "inMaintenance": lambda row: _in_maintenance(row) is True,
     "notInMaintenance": lambda row: _in_maintenance(row) is False,
+    # A datastore backed by an NFS share. Read from the row's own type where the listing
+    # already carries it, and off the object otherwise — a VMFS datastore greys the entry
+    # out rather than offering an operation that cannot work on it.
+    "nas": lambda row: _is_nas(row),
 }
+
+
+def _is_nas(row: dict) -> bool:
+    kind = (row.get("summary.type") or "").upper()
+    if kind:
+        return kind.startswith("NFS")
+    info = getattr(row.get("obj"), "info", None)
+    return getattr(info, "nas", None) is not None
 
 
 def _in_maintenance(row: dict) -> bool | None:

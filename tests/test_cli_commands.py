@@ -3632,6 +3632,167 @@ def test_the_clipboard_reaches_the_machine_the_operator_is_sitting_at(monkeypatc
     assert not written
 
 
+def test_a_share_becomes_the_spec_vsphere_wants():
+    """What is mounted, as the VMODL spec — the one place a typo is expensive, because
+    every host reports the same unhelpful refusal for a folder that does not exist and for
+    a server that does not answer."""
+    from zcli_vsphere import mounts
+
+    plain = mounts.Share(name="NFS-02", server="zcore.example",
+                         folder="/FILER/STORAGE01/NFS-02").spec()
+    assert plain.localPath == "NFS-02", "the datastore name is not the path on the server"
+    assert plain.remoteHost == "zcore.example" and plain.remotePath.startswith("/")
+    assert plain.type == mounts.NFS3 and plain.accessMode == "readWrite"
+
+    # 4.1 carries its servers as a list — that is its multipathing — and needs a security
+    # type; the single `remoteHost` is ignored for it.
+    modern = mounts.Share(name="a", server="s", folder="/f", nfs41=True).spec()
+    assert modern.type == mounts.NFS41
+    assert modern.remoteHostNames == ["s"] and modern.securityType
+
+    bound = mounts.Share(name="a", server="s", folder="/f", vmknic="vmk0",
+                         read_only=True, connections=4).spec()
+    assert bound.vmknicToBind == "vmk0" and bound.vmknicBound is True
+    assert bound.accessMode == "readOnly" and bound.connections == 4
+
+    # Unbound means the field is not sent at all rather than sent empty: ESXi honours this
+    # one — bound to an adapter on the wrong subnet a real mount answers *unable to
+    # connect to NFS server* — so an empty string is not a harmless default.
+    assert not getattr(plain, "vmknicBound", False)
+
+
+def test_an_existing_datastore_is_read_rather_than_retyped():
+    """Mounting a share on a second host has to mount *the same share*. Read off the
+    datastore, so it cannot be a different one; a wizard that asks for the server again is
+    a wizard that will one day be given a different one and make two datastores with one
+    name."""
+    from types import SimpleNamespace
+
+    import pytest
+
+    from zcli_vsphere import mounts
+    from zcli_vsphere.errors import UsageError
+
+    nas = SimpleNamespace(remoteHost="zcore.example", remotePath="/export/NFS-02",
+                          type="NFS", accessMode="readOnly")
+    datastore = SimpleNamespace(name="NFS-02", info=SimpleNamespace(nas=nas))
+    share = mounts.share_of(datastore)
+    assert (share.name, share.server, share.folder) == (
+        "NFS-02", "zcore.example", "/export/NFS-02")
+    assert share.read_only is True, "a second host must not mount it read-write"
+    assert share.nfs41 is False
+
+    # A VMFS datastore is a LUN: "mount it elsewhere" is a rescan, a different operation
+    # with a different failure mode, so it is refused by name rather than attempted.
+    vmfs = SimpleNamespace(name="LUN-1", info=SimpleNamespace(vmfs=object(), nas=None))
+    with pytest.raises(UsageError, match="not an NFS datastore"):
+        mounts.share_of(vmfs)
+
+
+def test_mounting_reports_each_host_as_it_lands(monkeypatch):
+    """Each host is its own conversation: one firewall, one missing export, one that works.
+    They run in parallel and report as they finish, because a host that will time out
+    should not hold up the three that will not."""
+    from types import SimpleNamespace
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import mounts
+
+    def host(name, behaviour):
+        def create(spec):
+            if behaviour == "ok":
+                return SimpleNamespace(_moId="datastore-9")
+            if behaviour == "already":
+                raise vim.fault.AlreadyExists()
+            raise RuntimeError("The NFS server denied the mount request")
+
+        system = SimpleNamespace(CreateNasDatastore=lambda spec: create(spec))
+        return {"name": name, "moref": f"host-{name}",
+                "obj": SimpleNamespace(configManager=SimpleNamespace(datastoreSystem=system))}
+
+    rows = [host("a", "ok"), host("b", "already"), host("c", "no")]
+    share = mounts.Share(name="NFS-02", server="s", folder="/f")
+
+    seen: list = []
+    results = mounts.mount(mounts.Plan(share=share, hosts=rows), report=seen.append)
+
+    # The order returned is the order the hosts were chosen in, not the order they
+    # finished — those are different questions and only one of them is the operator's.
+    assert [item.host for item in results] == ["a", "b", "c"]
+    assert len(seen) == 3, "every host reported as it landed"
+
+    assert results[0].ok and results[0].moref == "datastore-9"
+    # Already mounted is the outcome that was asked for, not a failure to report.
+    assert results[1].ok and results[1].detail == "already mounted"
+    assert not results[2].ok and "denied the mount request" in results[2].detail
+
+
+def test_there_is_no_unmount_anywhere():
+    """A refusal rather than an omission, and the same rule the snapshot commands follow.
+
+    Unmounting a datastore with a running VM on it is not recoverable from this side of
+    the API, the consequences land on machines nobody was looking at, and the operation
+    reads identically to the safe one right up until it does not. Adding and mounting are
+    additive; the subtraction belongs where the confirmation dialogs are.
+    """
+    import pathlib
+
+    from tests.commands import leaf_commands
+    from zcli_vsphere import mounts
+
+    forbidden = ("unmount", "removedatastore", "detach")
+    source = pathlib.Path(mounts.__file__).read_text().lower()
+    for word in forbidden:
+        # In prose, saying why — never as a call.
+        assert f"{word}(" not in source, f"{word} is called in mounts.py"
+
+    names = {path[-1] for path, _command in leaf_commands() if list(path)[:1] == ["ds"]}
+    assert "mount" in names and "add" in names, names
+    assert not (names & {"unmount", "remove", "rm", "detach", "delete"}), names
+
+    from zcli_vsphere.tui.actions import ACTIONS
+
+    labels = [action.label.lower() for action in ACTIONS.get("ds", ())]
+    assert labels and not [label for label in labels
+                           if any(word in label for word in ("unmount", "remove",
+                                                             "delete", "detach"))], labels
+
+
+def test_a_failed_mount_says_what_the_host_said():
+    """`An error occurred during host configuration: .` is what vCenter puts in `msg` for
+    a failed mount — a template with an empty slot where the reason should be.
+
+    The reason is in `faultMessage`, wrapped in "Operation failed, diagnostics report:"
+    and finished with a VSI node reference that means something to VMware support and
+    nothing to anybody else. Between the two is the sentence the operator needs: *the NFS
+    server denied the mount request*.
+    """
+    from pyVmomi import vim, vmodl
+
+    from zcli_vsphere.errors import fault_text
+
+    fault = vim.fault.PlatformConfigFault()
+    fault.msg = "An error occurred during host configuration: ."
+    message = vmodl.LocalizableMessage()
+    message.key = "com.vmware.esx.hostctl.default"
+    message.message = ("Operation failed, diagnostics report: Mount failed: Unable to "
+                       "complete Sysinfo operation.: The NFS server denied the mount "
+                       "request: VSI node (5001:) ")
+    fault.faultMessage = [message]
+
+    said = fault_text(fault)
+    assert "The NFS server denied the mount request" in said
+    assert "diagnostics report" not in said and "VSI node" not in said
+    assert not said.endswith(": ."), said
+
+    # A fault whose own message is a real sentence keeps it, with the host's words after.
+    other = vim.fault.PlatformConfigFault()
+    other.msg = "the host refused"
+    other.faultMessage = [message]
+    assert fault_text(other).startswith("the host refused")
+
+
 def test_a_bare_invocation_prints_the_help(monkeypatch):
     """It launched the TUI, from when that was the only way in.
 
