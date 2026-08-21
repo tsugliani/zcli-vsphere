@@ -585,7 +585,10 @@ middle-click paste. An app that captured the mouse and then dropped the events w
 taken all three away first, which is the state anybody turning this off is trying to
 escape. Every key still works; nothing else changes. Toggling it reaches the running
 driver rather than waiting for a restart, and where it cannot — a driver with no such
-thing — the pane says the setting takes effect next launch instead of pretending.</p>
+thing — the pane says the setting takes effect next launch instead of pretending.
+<code>zcli-vsphere tui --no-mouse</code> does the same for one run without saving it: the flag
+decides when it is given and the setting decides when it is not, which is the precedence
+every other flag here follows.</p>
 </li>
 <li>
 <p><strong>The website has both themes too, from one set of captures.</strong> A light site could have

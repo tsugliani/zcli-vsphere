@@ -1987,7 +1987,7 @@ class ZcliApp(App):
         self.push_screen(LogScreen())
 
 
-def run(state) -> None:
+def run(state, *, mouse: bool | None = None) -> None:
     """Entry point from the CLI.
 
     A missing or unreachable environment is not an error here: the app starts on the
@@ -2003,7 +2003,11 @@ def run(state) -> None:
     # writes the tracking sequences at all, so the terminal keeps the mouse — its own
     # selection, its own scrollback, its own middle-click paste. Anything this app did to
     # "ignore" mouse events would still have taken them away from the terminal first.
-    mouse = config.settings().mouse
+    #
+    # `--no-mouse` for one run, the F10 setting for every run after it: the flag decides
+    # when it is given and the setting decides when it is not, which is the precedence
+    # every other flag in this tool follows.
+    mouse = config.settings().mouse if mouse is None else mouse
 
     if os.environ.get("ZCLI_VSPHERE_DEMO"):
         from ..demo import DemoSession

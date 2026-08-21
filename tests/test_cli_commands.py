@@ -4021,7 +4021,9 @@ def test_the_tui_does_not_print_which_vcenter(monkeypatch):
     launched: list = []
     from zcli_vsphere.tui import app as tui_app
 
-    monkeypatch.setattr(tui_app, "run", lambda state: launched.append(state))
+    # `mouse` is how `--no-mouse` reaches the launcher; the stand-in has to accept it.
+    monkeypatch.setattr(tui_app, "run",
+                        lambda state, *, mouse=None: launched.append(state))
 
     result, _ = run(monkeypatch, ["tui"])
 

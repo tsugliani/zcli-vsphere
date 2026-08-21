@@ -50,6 +50,9 @@ cannot fall behind the file, and the file is still the only place the changelog 
   escape. Every key still works; nothing else changes. Toggling it reaches the running
   driver rather than waiting for a restart, and where it cannot — a driver with no such
   thing — the pane says the setting takes effect next launch instead of pretending.
+  `zcli-vsphere tui --no-mouse` does the same for one run without saving it: the flag
+  decides when it is given and the setting decides when it is not, which is the precedence
+  every other flag here follows.
 
 - **The website has both themes too, from one set of captures.** A light site could have
   meant capturing all 162 screenshots a second time, against a lab, forever after. It does

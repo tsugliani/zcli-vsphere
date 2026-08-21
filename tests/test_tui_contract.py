@@ -559,6 +559,31 @@ def test_the_mouse_can_be_handed_back_to_the_terminal():
         cfg.settings.mouse = saved_settings
         config.save(cfg)
 
+    # `--no-mouse`, for one run. Absent, the saved setting decides — a flag defaulting to
+    # "on" would override the operator's own choice every time they launched without it,
+    # which is why the launcher takes `None` rather than `True` for "not given".
+    from types import SimpleNamespace
+
+    from _pytest.monkeypatch import MonkeyPatch
+
+    from zcli_vsphere.cli.tui_cmds import tui_cmd
+
+    handed: list = []
+    patch = MonkeyPatch()
+    # The command itself rather than the whole entry point: invoking that would set up
+    # logging and write this run's own lines into the buffer the log viewer's snapshots
+    # render, which is a picture of this test rather than of the log viewer.
+    patch.setattr(module, "run", lambda state, *, mouse=None: handed.append(mouse))
+    try:
+        for given, expected in ((True, False), (False, None)):
+            handed.clear()
+            context = SimpleNamespace(obj=SimpleNamespace(_said_where=False))
+            tui_cmd(context, no_mouse=given)
+            assert handed == [expected], (given, handed)
+            assert context.obj._said_where, "the TUI would announce its environment"
+    finally:
+        patch.undo()
+
     # And the live switch, against a driver that records what it was told.
     class Driver:
         def __init__(self):
