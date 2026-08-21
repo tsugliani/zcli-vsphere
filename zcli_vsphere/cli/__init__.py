@@ -360,7 +360,7 @@ app.command("event")(inv_cmds.events_cmd)
 app.command("task")(inv_cmds.tasks_cmd)
 app.add_typer(inv_cmds.index_app, name="index",
               help="The cross-environment search index.")
-lifecycle_cmds.register(app)
+lifecycle_cmds.register(app, env_cmds.app)
 doctor_cmds.register(app)
 app.command("tui")(tui_cmds.tui_cmd)
 

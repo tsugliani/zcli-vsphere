@@ -14,6 +14,7 @@ from rich.padding import Padding
 from rich.text import Text
 
 from .. import lifecycle, render, theme
+from ..storage import plural as storage_plural
 
 
 def updates_cmd(
@@ -51,6 +52,7 @@ def updates_cmd(
 
     def gather(session):
         """One environment's vCenter and hosts, against the release lines they are on."""
+        here = getattr(getattr(session, "env", None), "name", "")
         found = []
         about = lifecycle.about_of(session)
         if about is not None:
@@ -64,14 +66,21 @@ def updates_cmd(
                               host.get("config.product.build", ""),
                               lifecycle.for_host(feeds["esxi"], host),
                               feeds["esxi"]))
+        # Named on every row, not only when several environments are in play: the tree has
+        # the environment as its root either way, which is the whole point of one shape.
+        for row in found:
+            row.setdefault("_env", here)
         return found, len(found)
 
     # `-e a,b` and `--all-envs` mean here what they mean on every listing. This command
     # answered for one environment whichever was asked for, which is the worst of the
     # three possible behaviours: it looked like it had answered.
     names = state.env_names(everywhere)
+    # The tree's root *is* the environment, so the run-wide "which vCenter am I on" line
+    # would be the same word twice, in the same colour, two lines apart. Said once, by
+    # whichever of the two is closer to the answer — here, the tree.
+    state._said_where = True
     rows, _total, unreachable = across(state, names, gather)
-    envs = len(names) > 1
 
     if behind_only:
         rows = [r for r in rows if r["available"]]
@@ -88,19 +97,7 @@ def updates_cmd(
         return
 
     out.print()
-    width = max([3, *(len(row.get("_env", "")) for row in rows)]) if envs else 0
-    widths = _widths(rows)
-    for row in rows:
-        out.print(_line(row, width if envs else None, widths))
-        if notes and row["notes_url"]:
-            # Indented under the thing it is about, because a column of URLs is a column
-            # nothing else fits beside — and half of them are a hundred characters.
-            label = "notes" if row["notes_are_specific"] else "builds"
-            out.print(Padding(Text(f"{label}  {row['notes_url']}", style="muted"),
-                              (0, 0, 0, 6)))
-            if row["image_profile"]:
-                out.print(Padding(Text(f"esxcli  {row['image_profile']}", style="muted"),
-                                  (0, 0, 0, 6)))
+    _print_tree(out, rows, notes=notes)
 
     oldest = max(known, key=lambda f: f.age)
     behind = sum(1 for r in rows if r["available"])
@@ -151,45 +148,95 @@ def _release_cell(name: str, build, style: str, fallback: str = "") -> Text:
     return out
 
 
-def _line(row: dict, env_width: int | None, widths: dict) -> Text:
-    """One printed row. Extracted so its colours can be read by a test rather than by eye.
+def _print_tree(out, rows: list[dict], *, notes: bool = False) -> None:
+    """One environment, its vCenter, and its hosts underneath.
 
-    The two ends of the comparison are written the same way — release name and build,
-    together — so the row reads as "this, and this instead" rather than as five columns of
-    numbers to line up by eye.
+    The shape says what the flat listing left the reader to work out: a host belongs to a
+    vCenter, a vCenter belongs to an environment, and "13 behind" on three hosts of one
+    cluster is one problem rather than three. It is the same tree `index list` draws, for
+    the same reason.
+
+    The vCenter's row starts three cells left of its hosts, so its name column is three
+    wider than theirs — otherwise everything after the name zig-zags between the two
+    levels, which is exactly the thing a column is for.
     """
-    line = Text("  ")
-    if env_width is not None:
-        line.append(f"{row.get('_env', ''):<{env_width + 2}}", style="accent")
-    # Padded two wider than it truncates, so a name of exactly the maximum length still
-    # has a gap after it: a provider's vCenter, named after the host it runs on, is
-    # exactly 26 characters and printed as `…examplevCenter` — one row of this listing,
-    # read off a real vCenter.
-    line.append(f"{row['name']:<28.26}", style="ink")
-    line.append(f"{row['kind']:<9}", style="muted")
+    groups = _by_environment(rows)
+    for position, (env, group) in enumerate(groups):
+        vcenters = [row for row in group if row["kind"] == "vCenter"]
+        hosts = [row for row in group if row["kind"] != "vCenter"]
+        widths = _widths(group)
+        name_width = max(len(row["name"]) for row in group) + 2
 
+        if env:
+            head = Text("  ")
+            head.append(env, style=f"bold {theme.AMBER}")
+            head.append(f"   {storage_plural(len(group), 'object')}", style="muted")
+            behind = [row for row in group if row["available"]]
+            if behind:
+                head.append(" · ", style="muted")
+                head.append(f"{len(behind)} behind",
+                            style=theme.behind_colour(max(row["behind"] or 1
+                                                          for row in behind)))
+            out.print(head)
+
+        for row in vcenters:
+            out.print(_branch(row, "  └─ ", name_width + 3, widths))
+            _print_notes(out, row, notes)
+        for index, row in enumerate(hosts):
+            last = index == len(hosts) - 1
+            stem = "     " + ("└─ " if last else "├─ ")
+            out.print(_branch(row, stem, name_width, widths))
+            _print_notes(out, row, notes)
+        if position < len(groups) - 1:
+            out.print()
+
+
+def _by_environment(rows: list[dict]) -> list[tuple[str, list[dict]]]:
+    """Rows grouped by the environment they came from, in the order they arrived.
+
+    An empty name for a single-environment run without `-e`: the tree still has the
+    vCenter as its root, which is the point — one shape whichever way you asked.
+    """
+    order: list[str] = []
+    grouped: dict[str, list[dict]] = {}
+    for row in rows:
+        env = row.get("_env", "") or ""
+        if env not in grouped:
+            grouped[env] = []
+            order.append(env)
+        grouped[env].append(row)
+    return [(env, grouped[env]) for env in order]
+
+
+def _branch(row: dict, stem: str, name_width: int, widths: dict) -> Text:
+    """One line of the tree: the stem, the name, what it is, and the comparison."""
+    line = Text(stem, style=theme.LINE)
+    line.append(f"{row['name']:<{name_width}}", style="ink")
+    line.append(f"{row['kind']:<9}", style="muted")
     running = _release_cell(row["running"], row["build"], "ink", row["version"])
     line.append_text(running)
-    line.append(" " * max(3, widths["running"] - len(running.plain) + 3))
-
+    line.append(" " * max(2, widths["running"] - len(running.plain) + 2))
     if not row["available"]:
-        # Said in the same column the arrow uses, so up-to-date and behind read as two
-        # answers to one question rather than as a mark and a sentence.
         line.append(f"{theme.OK} Up to date", style="ok")
         return line
-
     line.append(f"{theme.UP} ", style="ok")
-    line.append_text(_release_cell(row["available"], row["available_build"], theme.GREEN))
+    offered = _release_cell(row["available"], row["available_build"], theme.GREEN)
+    line.append_text(offered)
     if row["behind"]:
-        pad = max(3, widths["available"] -
-                  len(_release_cell(row["available"], row["available_build"], "").plain) + 3)
-        line.append(" " * pad)
-        # How far behind, in a colour that says how far, and right-aligned so a column of
-        # them can be compared without reading each one. A column of identical grey made
-        # "4 behind" and "13 behind" look like the same news.
-        line.append(f"{row['behind']:>2} behind",
-                    style=theme.behind_colour(row["behind"]))
+        line.append(" " * max(2, widths["available"] - len(offered.plain) + 2))
+        line.append(f"{row['behind']:>2} behind", style=theme.behind_colour(row["behind"]))
     return line
+
+
+def _print_notes(out, row: dict, notes: bool) -> None:
+    """Where to read about the build on offer, under the thing it is about."""
+    if not notes or not row["notes_url"]:
+        return
+    label = "notes" if row["notes_are_specific"] else "builds"
+    out.print(Padding(Text(f"{label}  {row['notes_url']}", style="muted"), (0, 0, 0, 8)))
+    if row["image_profile"]:
+        out.print(Padding(Text(f"esxcli  {row['image_profile']}", style="muted"),
+                          (0, 0, 0, 8)))
 
 
 def _widths(rows: list[dict]) -> dict:
@@ -255,5 +302,13 @@ def _row(kind: str, name: str, version: str, build, update, feed=None) -> dict:
     }
 
 
-def register(parent: typer.Typer) -> None:
-    parent.command("update")(updates_cmd)
+def register(parent: typer.Typer, env_app: typer.Typer) -> None:
+    """`env version`, and the old top-level spelling kept as a hidden alias.
+
+    Under `env` because that is what it is about: this vCenter and the hosts it manages,
+    which is exactly what the `env` group already answers for — `env list`, `env info`,
+    `env test`. At the top level it was a verb-shaped name (`update`) for a command that
+    has never applied an update and never will.
+    """
+    env_app.command("version")(updates_cmd)
+    parent.command("updates", hidden=True)(updates_cmd)

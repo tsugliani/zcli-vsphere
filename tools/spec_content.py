@@ -900,7 +900,7 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              that drew nothing for both would silently report an unpatched estate as current.
              So it says <em>no release data</em>, on every row, until you fetch some.""",
              ["detail_says_when_no_release_data_was_fetched"],
-             """<pre class="term">$ zcli-vsphere -e cloud update --refresh
+             """<pre class="term">$ zcli-vsphere -e cloud env version --refresh
   vcsa.cloud.zpod.io    vCenter  8.0 Update 3j<span class="b">(25413364)</span>   <span class="g">✓ Up to date</span>
   esxi11.cloud.zpod.io  ESXi     8.0 Update 3c<span class="b">(24414501)</span>   <span class="g">↑ 8.0 Update 3j</span><span class="b">(25429389)</span>   <span class="r">13 behind</span>
   esxi12.cloud.zpod.io  ESXi     8.0 Update 3j<span class="b">(25429389)</span>   <span class="g">✓ Up to date</span>

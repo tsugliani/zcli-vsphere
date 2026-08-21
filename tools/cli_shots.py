@@ -43,7 +43,7 @@ SHOTS: list[tuple] = [
                       "-s", "network-topology, vmkernel-ports"], 120),
     ("ds-info", ["ds", "info", "NFS-01"], 120),
     ("find", ["find", "vcsa"], 110),
-    ("updates", ["update"], 120),
+    ("updates", ["env", "version"], 120),
     ("events", ["event", "esxi11.cloud.zpod.io", "-n", "8"], 120),
     # The top-level twin of `events`, which is where this question now lives.
     ("tasks", ["task", "-n", "8"], 120),
@@ -57,7 +57,7 @@ SHOTS: list[tuple] = [
     ("find-all-envs", ["--all-envs", "find", "vcsa"], 120),
     # Two named environments, which is the other half of the same idea and the one the
     # "two vCenters, one question" page is about.
-    ("updates-two", ["-e", "cloud, timetest", "update"], 120),
+    ("updates-two", ["-e", "cloud, timetest", "env", "version"], 124),
     ("find-fields", ["find", "esxi", "--type", "h",
                      "--fields", "name,ver,cpu,mem", "--sort", "-cpu"], 110),
     ("find-sections", ["host", "info", "esxi11.cloud.zpod.io", "--section", "?"], 110, 2),

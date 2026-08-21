@@ -21,13 +21,21 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Changed
 
-- **The command names are singular.** `tasks`, `events` and `updates` were the three
-  plurals in a tree of a hundred and twenty singular names — `vm`, `host`, `alarm`,
-  `snapshot` — so they are `task`, `event` and `update` now, along with `vm task` and
-  `vm event`. The plurals still work: they are hidden aliases running the same code, since
-  every script and every note written before today says the old name. One caveat worth
-  stating: `update` is a listing, not an instruction — this tool has never applied an
-  update and still will not.
+- **The command names are singular.** `tasks` and `events` were plurals in a tree of a
+  hundred and twenty singular names — `vm`, `host`, `alarm`, `snapshot` — so they are
+  `task` and `event` now, along with `vm task` and `vm event`. The plurals still work as
+  hidden aliases running the same code, since every script and every note written before
+  today says the old name.
+
+- **`updates` is `env version`, and it draws a tree.** Renaming it singular made it worse:
+  a command called `update` that has never applied an update and never will. It moved
+  instead, to the group whose subject it already was — `env list`, `env info`, `env test`,
+  `env version` — and stopped being a flat table. The environment is the root, its vCenter
+  hangs off that, and its hosts hang off the vCenter, because three hosts thirteen releases
+  behind in one cluster is *one* problem and a flat listing left the reader to work that
+  out. Each environment says how far behind it is, coloured by its worst member; one that
+  is current says nothing rather than `0 behind`. The same shape whether you name one
+  environment or ask for all of them. `updates` still works, hidden.
 
 - **`ls` works wherever `list` does.** Sixteen listings, and `ls` is muscle memory from
   every shell anybody has used. Registered by walking the command tree rather than typed

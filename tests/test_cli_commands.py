@@ -3016,7 +3016,9 @@ def test_updates_reads_as_one_comparison(monkeypatch):
     widths = lifecycle_cmds._widths(rows)
 
     def drawn(row):
-        line = lifecycle_cmds._line(row, None, widths)
+        # One branch of the tree, drawn as a host's line: the stem and the name column are
+        # the tree's business, everything after them is this test's.
+        line = lifecycle_cmds._branch(row, "     ├─ ", 24, widths)
         return line.plain, {line.plain[start:end].strip(): style
                             for start, end, style in line.spans}
 
@@ -3061,7 +3063,8 @@ def test_updates_reads_as_one_comparison(monkeypatch):
     assert ends == {theme.DEEP_RED.lower()}, ends
 
     # The whole line still fits the 120 columns this listing is measured against.
-    line = lifecycle_cmds._line({**behind_row, "_env": "vcf910400"}, 9, widths)
+    line = lifecycle_cmds._branch({**behind_row, "_env": "vcf910400"}, "     ├─ ", 24,
+                                  widths)
     assert len(line.plain) <= 120, len(line.plain)
     del monkeypatch
 
@@ -3850,6 +3853,67 @@ def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):
     # A dry run of something *not* on the list is still refused: the flag alone is not
     # evidence that the command honours it.
     assert is_read_only(["--dry-run", "vm", "destroy", "zbox-01"])[0] is False
+
+
+def test_the_release_listing_is_a_tree_under_env(monkeypatch):
+    """It was `updates` at the top level: a plural in a tree of singular names, and a
+    verb-shaped one once it was made singular — a command called `update` that has never
+    applied an update and never will.
+
+    It is `env version` now. What it reports on is this vCenter and the hosts it manages,
+    which is what the `env` group already answers for, and the shape says so: the
+    environment, its vCenter, its hosts underneath. Three hosts thirteen releases behind in
+    one cluster is one problem, and a flat listing left the reader to work that out.
+    """
+    from zcli_vsphere.cli import lifecycle_cmds
+
+    def row(kind, name, running, build, available=None, behind=0):
+        return {"kind": kind, "name": name, "version": "8.0.3", "build": build,
+                "running": running, "available": available, "available_build": 25429389,
+                "behind": behind, "notes_url": None, "notes_are_specific": False,
+                "image_profile": None, "_env": "cloud"}
+
+    rows = [row("vCenter", "vcsa.lab", "VMware vCenter Server 8.0 U3j", "25413364"),
+            row("ESXi", "esxi11.lab", "ESXi 8.0 Update 3c", "24414501",
+                "ESXi 8.0 Update 3j", 13),
+            row("ESXi", "esxi12.lab", "ESXi 8.0 Update 3c", "24414501",
+                "ESXi 8.0 Update 3j", 13)]
+
+    import io
+
+    from rich.console import Console
+
+    buffer = io.StringIO()
+    lifecycle_cmds._print_tree(Console(file=buffer, width=132, force_terminal=False), rows)
+    drawn = buffer.getvalue().splitlines()
+
+    assert drawn[0].strip().startswith("cloud"), drawn[0]
+    assert "2 behind" in drawn[0], "the environment does not say how much is behind it"
+    assert drawn[1].lstrip().startswith("└─ vcsa.lab"), drawn[1]
+    assert drawn[2].lstrip().startswith("├─ esxi11.lab"), drawn[2]
+    assert drawn[3].lstrip().startswith("└─ esxi12.lab"), "the last host closes the branch"
+
+    # The vCenter sits three cells left of its hosts, so its name column is three wider —
+    # otherwise everything after the name zig-zags between the two levels, which is the one
+    # thing a column exists to prevent.
+    starts = {line.index("8.0") for line in drawn[1:4]}
+    assert len(starts) == 1, f"the version column moves between levels: {starts}"
+
+    # An environment that is current says nothing about being behind rather than "0
+    # behind": quiet is the answer.
+    buffer = io.StringIO()
+    lifecycle_cmds._print_tree(
+        Console(file=buffer, width=132, force_terminal=False),
+        [row("vCenter", "vcsa.lab", "VMware vCenter Server 8.0 U3j", "25413364")])
+    assert "behind" not in buffer.getvalue(), buffer.getvalue()
+
+    # And the same shape whether one environment was named or four: the tree has the
+    # environment as its root either way, so there is one thing to learn.
+    from tests.commands import leaf_commands
+
+    by_path = {" ".join(path): command for path, command in leaf_commands()}
+    assert "env version" in by_path
+    assert not any(name in by_path for name in ("update", "updates")), sorted(by_path)
 
 
 def test_a_bare_invocation_prints_the_help(monkeypatch):

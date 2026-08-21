@@ -856,7 +856,14 @@ def test_the_two_activity_questions_are_asked_the_same_way():
     assert "event" in by_path and "task" in by_path, (
         "one of the pair is missing from the top level: "
         + ", ".join(sorted(name for name in by_path if name in ("event", "task"))))
-    for old, new in (("events", "event"), ("tasks", "task"), ("updates", "update")):
+    # `updates` moved rather than being renamed: it is `env version` now, because what it
+    # reports on is this vCenter and its hosts, which is what the `env` group answers for.
+    assert "env version" in by_path, "the release listing lost its home"
+    assert by_path["updates"].hidden, "the old spelling should be the hidden one"
+    assert by_path["updates"].help == by_path["env version"].help
+    assert "update" not in by_path, "a verb-shaped name for a command that never applies one"
+
+    for old, new in (("events", "event"), ("tasks", "task")):
         assert old in by_path, f"{old} no longer works at all"
         # Compared by shape rather than by identity: Typer builds a fresh callback wrapper
         # per registration, so two spellings of one command never share a function object
