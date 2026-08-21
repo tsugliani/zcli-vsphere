@@ -624,9 +624,38 @@ $ zcli-vsphere -e cloud ds add NFS-05 --server zcore.cloud.zpod.io --folder /FIL
              """On a host page: each switch drawn with the portgroups fanning into it and
              the uplinks out of it, then every physical NIC with its MAC, negotiated speed
              and driver, and every VMkernel port with its address, MTU and the services it
-             carries — management, vMotion, vSAN.""",
+             carries — management, vMotion, vSAN.<br><br>
+             The card's own name — <code>Ethernet Controller X710 for 10GbE SFP+</code>, the
+             first thing a vendor asks for — is longer than the address, the link, the
+             driver and both firmware versions together, so it is not on the row by default.
+             A <span class="y">▸</span> on the row says there is more behind it:
+             <kbd>b</kbd> shows them in the TUI, <code>--long</code> on the command line.
+             It was never displayed anywhere before, because it is not on the NIC at all —
+             it lives on the host's PCI device list, keyed by the NIC's PCI address.""",
              [],
-             ""),
+             """<pre class="term"><span class="m"># -s picks which section; -l shows the longer form of what is in it</span>
+$ zcli-vsphere -e cloud host info esxi11 -s physical-nics
+
+  <span class="m">PHYSICAL NICS</span>
+    vmnic0        <span class="y">▸</span> 00:50:56:91:f5:d9  10 Gb  nvmxnet3  <span class="v">2.0.0.31</span>  fw <span class="v">4</span>   uplink for DSwitch
+    vmnic1        <span class="y">▸</span> 00:50:56:91:11:cf  10 Gb  nvmxnet3  <span class="v">2.0.0.31</span>  fw <span class="v">4</span>   uplink for DSwitch
+
+$ zcli-vsphere -e cloud host info esxi11 -s physical-nics <span class="y">--long</span>
+
+  <span class="m">PHYSICAL NICS</span>
+    vmnic0        <span class="y">▾</span> 00:50:56:91:f5:d9  10 Gb  nvmxnet3  <span class="v">2.0.0.31</span>  fw <span class="v">4</span>   uplink for DSwitch
+        <span class="v">VMware Inc vmxnet3 Virtual Ethernet Controller</span>
+    vmnic1        <span class="y">▾</span> 00:50:56:91:11:cf  10 Gb  nvmxnet3  <span class="v">2.0.0.31</span>  fw <span class="v">4</span>   uplink for DSwitch
+        <span class="v">VMware Inc vmxnet3 Virtual Ethernet Controller</span></pre>
+             <p class="aside">Two flags that sound alike and are not.
+             <code>--section</code>/<code>-s</code> chooses <em>which part of the page</em>
+             you get. <code>--long</code>/<code>-l</code> is global and chooses <em>how much
+             of each row</em> you get — the inventory path on a listing, the card name here.
+             It goes on either side of the command, like every other global flag:
+             <code>-l host info esxi11</code> and <code>host info esxi11 -l</code> are the
+             same run. And <code>--json</code> needs neither: <code>model</code> and
+             <code>vendor</code> are on every NIC in the payload, because a program has no
+             key to press.</p>"""),
         ],
     ),
 

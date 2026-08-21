@@ -64,6 +64,82 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.2.5",
+        date="2026-08-21",
+        headline="Storage vMotion, NFS datastores mounted where they are missing, and a "
+                 "command tree that reads the same way everywhere.",
+        highlights=(
+            Case(
+                slug="rel-025-svmotion",
+                title="Storage vMotion, with the number that decides it",
+                prose="""`x` then `S` on a VM: the datastores its host can see, each
+                carrying what the target would be at <em>once this VM lands on it</em>.
+                `20% → 25%` and `94% → 99%` are different decisions and neither is visible
+                from the two numbers it is computed from. What has to fit is what the disks
+                <em>occupy</em>, not what they were provisioned as — a thin 200 GB disk with
+                8 GB written moves 8 GB. A datastore the host cannot see is greyed rather
+                than hidden, because "why is that one missing" is a question. vCenter is
+                asked about every candidate before the list settles, and the relocate is
+                followed with a real progress bar.""",
+                tui="svmotion_pane_shows_what_the_move_would_cost",
+                cli="tasks-filtered",
+                keys="x, then S",
+                command="zcli-vsphere task --name relocate",
+                note="""Driven against a lab until it was true: 3.2 GB moved between two
+                NFS datastores in 2m 12s, with the bar tracking it.""",
+            ),
+            Case(
+                slug="rel-025-mount",
+                title="Mount an NFS datastore on the hosts that are missing it",
+                prose="""`m` on a datastore lists the hosts that do <em>not</em> have it —
+                never every host with the mounted ones ticked, because a ticked box reads as
+                something you could untick, and unticking would mean unmount. Each host gets
+                a line: a spinner, then a tick, or the host's own words. `+` adds a new
+                share in five steps, including which VMkernel adapter each host mounts it
+                through. There is no unmount, and a test enforces it.""",
+                tui="mount_pane_shows_what_each_host_said",
+                cli="ds-mount-plan",
+                keys="x, then m",
+                command="zcli-vsphere --dry-run ds add NFS-06 --server zcore --folder /F/NFS-06",
+                note="""The reason a failure is readable at all: vCenter reports one as
+                <em>an error occurred during host configuration: .</em> and hides what the
+                host said in a field beside it. Every fault in this tool reads that field
+                now.""",
+            ),
+            Case(
+                slug="rel-025-env-version",
+                title="`env version`: the estate's builds, as a tree",
+                prose="""It was `updates`, at the top level, in a tree of a hundred and
+                twenty singular names — and renaming it singular made it worse: a command
+                called `update` that has never applied an update and never will. It moved to
+                the group whose subject it already was, and became a tree: the environment,
+                its vCenter, its hosts underneath. Three hosts thirteen releases behind in
+                one cluster is <em>one</em> problem, and a flat listing left that to the
+                reader.""",
+                tui="host_list_marks_what_is_behind",
+                cli="updates-two",
+                keys="u on a host or the vCenter",
+                command='zcli-vsphere -e "cloud, timetest" env version',
+            ),
+            Case(
+                slug="rel-025-names",
+                title="`ls` everywhere, filters on `task`, and each NIC's card",
+                prose="""`ls` answers wherever `list` does, registered by walking the
+                command tree rather than typed out sixteen times. `task` grew the filters
+                that turn a wall of history into an answer — `--user`, `--name`,
+                `--message`, `--since`, `--until`, each a substring or a regular expression
+                in slashes. A running task is a play mark in blue rather than the same grey
+                dot as queued. And every physical NIC will now tell you what card it is,
+                behind `b` in the TUI and `--long` on the command line: it was never shown
+                anywhere because it is not on the NIC, it is on the host's PCI device
+                list.""",
+                tui="host_detail_update_block",
+                cli="tasks-filtered",
+                command="zcli-vsphere task -n 60 --name nas --since 7d",
+            ),
+        ),
+    ),
+    Release(
         version="0.2.4",
         date="2026-08-21",
         headline="A light theme on both surfaces and on this site, NFS datastores mounted "
