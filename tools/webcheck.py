@@ -112,7 +112,10 @@ setTimeout(function () {
   function paintedNow() {
     // A `<text>` deep enough in a capture to be carrying the terminal's own colours
     // rather than its chrome: the first few are the window title bar.
-    var glyphs = document.querySelectorAll('.shot svg text');
+    // `.theme-shot` is a picture *of* a palette and keeps its own colours on purpose —
+    // sampling one would report the theme switch as broken on the only page that shows
+    // one.
+    var glyphs = document.querySelectorAll('.shot svg:not(.theme-shot) text');
     var glyph = glyphs.length > 4 ? glyphs[4] : glyphs[0];
     return {
       body: getComputedStyle(document.body).backgroundColor,
@@ -120,7 +123,7 @@ setTimeout(function () {
       // A rect that actually carries a colour: the first one in these exports is the
       // clip region and has no fill of its own, in either theme and before any of this.
       frame: (function () {
-        var rect = document.querySelector('.shot svg rect[fill]');
+        var rect = document.querySelector('.shot svg:not(.theme-shot) rect[fill]');
         return rect ? getComputedStyle(rect).fill : null;
       })()
     };

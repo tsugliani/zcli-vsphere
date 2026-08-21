@@ -155,6 +155,12 @@ def test_the_website_carries_no_colour_of_its_own():
 
     for page in pages:
         text = page.read_text()
+        # A picture *of* a palette keeps its own colours and says so with a class — the
+        # light-theme screenshots would otherwise be recoloured to match whichever theme
+        # the reader chose, leaving the page claiming to show a light theme while showing
+        # something else.
+        text = re.sub(r'<svg[^>]*class="[^"]*theme-shot[^"]*".*?</svg>', "", text,
+                      flags=re.S)
         # A *declaration* is what paints, and none of them may name a colour: this catches
         # `fill: #171c24` inside a capture's own style block, which is where 78% of the
         # site's colour lives. A hex in prose — the changelog quotes two of them — is
@@ -184,7 +190,7 @@ def test_the_website_carries_no_colour_of_its_own():
     assert used <= dark, f"no dark value for {sorted(used - dark)[:4]}"
     assert used <= light, f"no light value for {sorted(used - light)[:4]}"
     assert dark == light, "the two tables do not carry the same colours"
-    del is_a_theme_picture
+    assert is_a_theme_picture("explorer_in_the_light_theme"), "the exemption is by name"
 
 
 def test_the_published_pages_state_the_real_test_counts():

@@ -64,6 +64,84 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.2.4",
+        date="2026-08-21",
+        headline="A light theme on both surfaces and on this site, NFS datastores mounted "
+                 "on the hosts that are missing them, and faults that say what the host "
+                 "actually said.",
+        highlights=(
+            Case(
+                slug="rel-024-light",
+                title="A light theme — this tool's own, not somebody else's",
+                prose="""The palette was built for a dark terminal and there was nothing
+                else. There are two now, on both surfaces, and the light one is the dark
+                one mirrored rather than a palette borrowed for the occasion: every role
+                keeps its counterpart's exact hue, so amber is the same amber and green
+                means the same thing in both. What could not be mirrored is the spread —
+                the dark theme runs from 4:1 to 12:1 against its ground, which on a light
+                background is the difference between reading and being shouted at, so the
+                signals sit in one band near 5:1 and the text at 9:1 rather than black on
+                white. `--theme dark|light|auto` and the same three in F10; `auto` asks the
+                terminal what colour it is painted, which is the one method that survives
+                ssh.""",
+                tui="explorer_in_the_light_theme",
+                cli="vm-list",
+                keys="F10, appearance",
+                command="zcli-vsphere --theme light vm list --limit 8",
+                note="""This site switches too, from the same captures — every colour in
+                them is a variable now, so one screenshot is drawn in whichever theme you
+                are reading in. The button is at the top of the rail.""",
+            ),
+            Case(
+                slug="rel-024-mount",
+                title="Mount an NFS datastore on the hosts that are missing it",
+                prose="""A share exists and some of the hosts in the cluster can see it.
+                `m` on a datastore lists the ones that <em>cannot</em> — never every host
+                with the mounted ones ticked, because a ticked box reads as something you
+                could untick, and unticking would mean unmount. Pick, press Enter, and each
+                host gets a line: a spinner, then a tick, or the host's own words. They run
+                in parallel, because one host with a firewall in the way should not hold up
+                the other three.""",
+                tui="mount_pane_shows_what_each_host_said",
+                cli="ds-mount-plan",
+                keys="x, then m",
+                command="zcli-vsphere --dry-run ds add NFS-06 --server zcore --folder /F/NFS-06",
+                note="""There is no unmount, and a test enforces it: a datastore with a
+                running VM on it is not recoverable from this side of the API.""",
+            ),
+            Case(
+                slug="rel-024-wizard",
+                title="Adding one, including which adapter each host mounts it through",
+                prose="""Five steps: NFS 3 or 4.1 (4.1 says <em>not implemented</em> rather
+                than pretending), the share, the hosts, the VMkernel adapter — one for all
+                of them, or one each on the second tab — and a recap, because the last
+                moment a typo is cheap is before four hosts report the same refusal. The
+                binding is real and was checked on a live host: the same share bound to an
+                adapter on the storage subnet mounts, and bound to one on the wrong subnet
+                answers <em>unable to connect to NFS server</em>.""",
+                tui="add_datastore_wizard_reads_the_plan_back",
+                cli="vmknics",
+                keys="x, then +",
+                command="zcli-vsphere ds vmknics",
+            ),
+            Case(
+                slug="rel-024-faults",
+                title="A failure says what the host said",
+                prose="""vCenter reports a failed mount as <code>An error occurred during
+                host configuration: .</code> — a template with an empty slot where the
+                reason should be — and puts the reason in a field beside it, wrapped in
+                "Operation failed, diagnostics report:" and finished with a VSI node
+                reference that means something to VMware support and nothing to anybody
+                else. Every fault in this tool now reads that field and prints the sentence
+                between the two, so a denied export, a wrong path and an adapter on the
+                wrong subnet are three different problems instead of one shrug.""",
+                tui="mount_pane_shows_what_each_host_said",
+                cli="doctor",
+                command="zcli-vsphere doctor",
+            ),
+        ),
+    ),
+    Release(
         version="0.2.3",
         date="2026-08-20",
         headline="Two days of using the tool in anger, and the list of everything it got "

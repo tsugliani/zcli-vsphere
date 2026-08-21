@@ -40,7 +40,12 @@ def clean(text: str, prefix: str, *, themable: bool = True) -> str:
     body = body.replace('fill="#292929"', 'fill="#171C24"')
     body = re.sub(r'<svg([^>]*?)\swidth="[\d.]+"', r"<svg\1", body, count=1)
     body = re.sub(r'<svg([^>]*?)\sheight="[\d.]+"', r"<svg\1", body, count=1)
-    return tokenise(body) if themable else body
+    if themable:
+        return tokenise(body)
+    # Marked in the markup rather than left as a rule somebody has to know: this picture
+    # keeps its own colours because it is a picture *of* a palette, and the guard that
+    # fails a page for painting with a literal colour reads the class to know why.
+    return body.replace('class="rich-terminal"', 'class="rich-terminal theme-shot"', 1)
 
 
 def is_a_theme_picture(name: str) -> bool:
