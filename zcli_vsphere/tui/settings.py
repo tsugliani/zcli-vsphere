@@ -138,6 +138,13 @@ OPTIONS: list[Option] = [
         section="APPEARANCE",
     ),
     Option(
+        "mouse",
+        "Let this app use the mouse",
+        "off hands the mouse back to your terminal — its own selection, its own "
+        "scrollback, its own paste. Every key still works",
+        section="INPUT",
+    ),
+    Option(
         "hide_agent_vms",
         "Hide vCLS and other agent VMs in Hosts & Clusters",
         "by config.managedBy, never by name — always shown in VMs & Folders",
@@ -498,6 +505,11 @@ class SettingsScreen(ModalScreen[None]):
         cfg = config.load()
         setattr(cfg.settings, attr, value)
         config.save(cfg)
+        # Applied to the running app, not just saved: a setting whose effect you have to
+        # restart to see is a setting nobody believes they changed. The driver is told to
+        # stop tracking and the terminal has the mouse back immediately.
+        if attr == "mouse" and not self.app.set_mouse(bool(value)):
+            self.app.notify("saved — it takes effect the next time the app starts")
         if attr == "theme":
             # The one setting the stylesheet cares about. Everything else is decided while
             # a screen is being built, which `settings_changed` below covers; the colours

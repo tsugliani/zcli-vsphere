@@ -504,6 +504,91 @@ def test_ctrl_c_quits_unless_there_is_something_to_copy():
     assert running, "ctrl+c copied and quit"
 
 
+def test_the_mouse_can_be_handed_back_to_the_terminal():
+    """Asked for: a setting that disables mouse support completely — "mouse support should
+    not be managed by the App at all".
+
+    So it is not handled here and then ignored: it is never asked for. Textual's driver
+    takes a `mouse` flag, and with it off the tracking sequences are never written, which
+    is the whole of the feature — the terminal keeps its own selection, its own scrollback
+    and its own middle-click paste. An app that captured the mouse and then dropped the
+    events would have taken all three away first.
+
+    Toggling it in F10 reaches the running driver rather than waiting for a restart, and
+    the order matters in one direction: the driver gates both calls on the same flag, so
+    stopping the tracking has to happen before the flag goes down.
+    """
+    import asyncio
+
+    from zcli_vsphere import config
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp, run
+    from zcli_vsphere.tui.settings import OPTIONS
+
+    option = next(o for o in OPTIONS if o.attr == "mouse")
+    assert option.section == "INPUT", option.section
+    assert not option.numeric and not option.choices, "it is a yes or a no"
+    assert config.Settings().mouse is True, "the mouse is on unless somebody says otherwise"
+
+    # What the launcher hands Textual. Nothing else in this app can turn the tracking off,
+    # because nothing else writes to the terminal that early.
+    asked: dict = {}
+
+    class Fake(ZcliApp):
+        def run(self, **kw):
+            asked.update(kw)
+
+    import zcli_vsphere.tui.app as module
+
+    saved_app, saved_settings = module.ZcliApp, config.load().settings.mouse
+    try:
+        module.ZcliApp = Fake
+        cfg = config.load()
+        cfg.settings.mouse = False
+        config.save(cfg)
+        run(type("S", (), {"session": staticmethod(lambda: DemoSession())})())
+        assert asked == {"mouse": False}, asked
+
+        cfg.settings.mouse = True
+        config.save(cfg)
+        run(type("S", (), {"session": staticmethod(lambda: DemoSession())})())
+        assert asked == {"mouse": True}, asked
+    finally:
+        module.ZcliApp = saved_app
+        cfg = config.load()
+        cfg.settings.mouse = saved_settings
+        config.save(cfg)
+
+    # And the live switch, against a driver that records what it was told.
+    class Driver:
+        def __init__(self):
+            self._mouse = True
+            self.did: list[str] = []
+
+        def _enable_mouse_support(self):
+            self.did.append("enable" if self._mouse else "enable-while-off")
+
+        def _disable_mouse_support(self):
+            self.did.append("disable" if self._mouse else "disable-while-off")
+
+    app = ZcliApp(DemoSession())
+    driver = Driver()
+    app._driver = driver
+    assert app.set_mouse(False) is True
+    assert app.set_mouse(True) is True
+    assert driver.did == ["disable", "enable"], (
+        f"the driver was told {driver.did} — stopping the tracking has to happen before "
+        "the flag goes down, or the call returns early and the terminal is still "
+        "reporting every move")
+    assert driver._mouse is True
+
+    # A driver with no such thing — the headless one the tests run under — says so, and
+    # the pane tells the operator rather than pretending the setting took hold.
+    app._driver = object()
+    assert app.set_mouse(False) is False
+    del asyncio
+
+
 def test_the_theme_setting_repaints_the_app():
     """F10 offers dark / light / auto, and choosing one has to be visible immediately.
 
@@ -6247,7 +6332,7 @@ def test_the_settings_pane_has_a_tab_per_section():
     from zcli_vsphere.tui.settings import OPTIONS, tab_of, tabs
 
     # Derived from the settings themselves, so adding one cannot leave it in no tab.
-    assert tabs() == ["APPEARANCE", "EXPLORER", "DATA", "TASKS"], tabs()
+    assert tabs() == ["APPEARANCE", "INPUT", "EXPLORER", "DATA", "TASKS"], tabs()
     assert all(tab_of(option) in tabs() for option in OPTIONS)
     # `TASKS · columns` is a heading inside the TASKS tab, not a tab of its own.
     assert tab_of(next(o for o in OPTIONS if o.attr == "task_columns")) == "TASKS"

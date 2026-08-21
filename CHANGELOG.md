@@ -41,6 +41,16 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Added
 
+- **The mouse can be handed back to the terminal.** A new **INPUT** section in F10 with one
+  switch. Off does not mean the app ignores mouse events — it means the app never asks for
+  them: Textual's driver is started with mouse support off and the tracking sequences are
+  never written, so the terminal keeps its own selection, its own scrollback and its own
+  middle-click paste. An app that captured the mouse and then dropped the events would have
+  taken all three away first, which is the state anybody turning this off is trying to
+  escape. Every key still works; nothing else changes. Toggling it reaches the running
+  driver rather than waiting for a restart, and where it cannot — a driver with no such
+  thing — the pane says the setting takes effect next launch instead of pretending.
+
 - **The website has both themes too, from one set of captures.** A light site could have
   meant capturing all 162 screenshots a second time, against a lab, forever after. It does
   not: every capture is inlined into the page rather than loaded as an image, so a `fill:`

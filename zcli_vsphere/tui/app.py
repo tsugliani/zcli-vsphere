@@ -1626,6 +1626,30 @@ class ZcliApp(App):
         """
         return {**super().get_css_variables(), **theme.css_tokens()}
 
+    def set_mouse(self, wanted: bool) -> bool:
+        """Hand the mouse to the terminal, or take it back, without a restart.
+
+        The driver gates both directions on the same flag, so the order matters: to give
+        the mouse up, stop tracking *first* and then set the flag, or the call that writes
+        the escape sequences returns early and the terminal is still reporting every move.
+
+        Returns whether it could be done. On a driver that has no such thing — the headless
+        one the tests run under — the setting is still saved and takes effect next launch,
+        which is worth saying rather than pretending it did something.
+        """
+        driver = getattr(self, "_driver", None)
+        enable = getattr(driver, "_enable_mouse_support", None)
+        disable = getattr(driver, "_disable_mouse_support", None)
+        if driver is None or enable is None or disable is None:
+            return False
+        if wanted:
+            driver._mouse = True
+            enable()
+        else:
+            disable()
+            driver._mouse = False
+        return True
+
     def repaint_palette(self) -> None:
         """Re-read the stylesheet after the palette has changed, and redraw *everything*.
 
@@ -1972,16 +1996,23 @@ def run(state) -> None:
     """
     import os
 
+    from .. import config
     from ..errors import ZcliError
+
+    # Passed to Textual rather than handled here: with `mouse=False` the driver never
+    # writes the tracking sequences at all, so the terminal keeps the mouse — its own
+    # selection, its own scrollback, its own middle-click paste. Anything this app did to
+    # "ignore" mouse events would still have taken them away from the terminal first.
+    mouse = config.settings().mouse
 
     if os.environ.get("ZCLI_VSPHERE_DEMO"):
         from ..demo import DemoSession
 
-        ZcliApp(DemoSession()).run()
+        ZcliApp(DemoSession()).run(mouse=mouse)
         return
 
     try:
         session = state.session()
     except ZcliError:
         session = None
-    ZcliApp(session).run()
+    ZcliApp(session).run(mouse=mouse)

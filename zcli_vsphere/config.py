@@ -113,6 +113,13 @@ class Settings(BaseModel):
     icons: bool = True
     hide_agent_vms: bool = True
 
+    # Whether this app takes the mouse at all. Off means it is never asked for: the driver
+    # writes no tracking sequences, so the terminal keeps its own selection, its own
+    # scrollback and its own middle-click paste — which is what somebody who turns this off
+    # is actually after. Not a preference about clicking; a decision about who owns the
+    # mouse, and the answer has to be one of the two.
+    mouse: bool = True
+
     # dark, light, or auto. Auto asks the terminal what colour it is painted — over ssh
     # the reply comes from the terminal the operator is sitting at, which is the only
     # place the answer actually is. Saved rather than detected every time once you have
