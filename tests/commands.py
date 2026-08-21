@@ -18,8 +18,16 @@ SKIP = {
 }
 
 
-def leaf_commands() -> list[tuple[list[str], object]]:
-    """`([path, to, command], click_command)` for every leaf in the tree."""
+def leaf_commands(*, aliases: bool = False) -> list[tuple[list[str], object]]:
+    """`([path, to, command], click_command)` for every leaf in the tree.
+
+    Aliases are left out. `ls` is the same command as `list` and the plural spellings are
+    the same commands as the singular ones — counting them twice makes every guard that
+    enumerates the tree assert things about one command under two names, which is how
+    `template ls` came to be tested for behaviour that `template list` is exempt from.
+    They are all hidden, and hidden is the mark: a command that does not appear in the
+    help is not a second command.
+    """
     import typer.main
 
     from zcli_vsphere.cli import app as cli_app
@@ -33,6 +41,7 @@ def leaf_commands() -> list[tuple[list[str], object]]:
         yield list(path), cmd
 
     return [(path, cmd) for path, cmd in walk(typer.main.get_command(cli_app))
+            if aliases or not getattr(cmd, "hidden", False)
             if " ".join(path) not in SKIP and path and path[0] not in SKIP]
 
 

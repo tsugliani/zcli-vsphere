@@ -396,7 +396,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
              children — a cluster's own events are about the cluster, and four hundred VM
              power-ons underneath would bury them.""",
              [],
-             """<pre class="term">$ zcli-vsphere -e cloud events esxi11.cloud.zpod.io -n 4
+             """<pre class="term">$ zcli-vsphere -e cloud event esxi11.cloud.zpod.io -n 4
   07-15 18:09  <span class="m">system</span>  DRS migrated zbox-01 from esxi12 to esxi11 in cluster Cluster
   07-15 18:09  <span class="m">system</span>  Migrating zbox-01 off host esxi12
   07-08 15:04  <span class="m">system</span>  Alarm 'Host memory usage' changed from Gray to Green
@@ -900,7 +900,7 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              that drew nothing for both would silently report an unpatched estate as current.
              So it says <em>no release data</em>, on every row, until you fetch some.""",
              ["detail_says_when_no_release_data_was_fetched"],
-             """<pre class="term">$ zcli-vsphere -e cloud updates --refresh
+             """<pre class="term">$ zcli-vsphere -e cloud update --refresh
   vcsa.cloud.zpod.io    vCenter  8.0 Update 3j<span class="b">(25413364)</span>   <span class="g">✓ Up to date</span>
   esxi11.cloud.zpod.io  ESXi     8.0 Update 3c<span class="b">(24414501)</span>   <span class="g">↑ 8.0 Update 3j</span><span class="b">(25429389)</span>   <span class="r">13 behind</span>
   esxi12.cloud.zpod.io  ESXi     8.0 Update 3j<span class="b">(25429389)</span>   <span class="g">✓ Up to date</span>
@@ -1107,7 +1107,7 @@ $ zcli-vsphere -e "cloud, timetest" find 98:0a:82
 $ zcli-vsphere -e cloud vm info aaaa -s "identity, vmware-tools"</pre>"""),
 
             ("auto-activity", "What happened to this object",
-             """<code>events</code> and <code>tasks</code> take the same object references
+             """<code>event</code> and <code>task</code> take the same object references
              everything else does. Long messages wrap to the terminal rather than being cut
              — a login event names the account, the source address and the API it came in
              on, in that order, and a fixed cut loses exactly the part worth reading.
@@ -1116,15 +1116,22 @@ $ zcli-vsphere -e cloud vm info aaaa -s "identity, vmware-tools"</pre>"""),
              <em>oldest first</em>, so the newest row is the one left beside the prompt —
              where <code>tail</code> and <code>journalctl</code> put it. <code>--json</code>
              keeps the reader's own order, newest first, so a script reading the first
-             element still gets the latest.""",
+             element still gets the latest.<br><br>
+             <code>task</code> filters, which is what turns a wall of history into an
+             answer: <code>--user root</code>, <code>--name snapshot</code>,
+             <code>--message NFS-05</code>, <code>--since 2h</code> and
+             <code>--until</code>. Each is a case-insensitive substring, or a regular
+             expression wrapped in slashes. They are applied after the read, so
+             <code>-n</code> is how many tasks are <em>read</em> and the filters decide how
+             many you see — raise it when a filter comes back thin.""",
              [],
-             """<pre class="term">$ zcli-vsphere -e cloud events esxi11.cloud.zpod.io -n 4
+             """<pre class="term">$ zcli-vsphere -e cloud event esxi11.cloud.zpod.io -n 4
 
   <span class="m">07-15 00:07:35</span>  User root@127.0.0.1 logged out (login time: Wednesday, 15 July, 2026 12:07:35 AM,
                   number of API invocations: 1, user agent: VMware-client/8.0.3)
   <span class="m">07-15 00:07:35</span>  User root@127.0.0.1 logged in as VMware-client/8.0.3
 
-$ zcli-vsphere -e timetest tasks -n 4
+$ zcli-vsphere -e timetest task -n 4
   <span class="g">✓</span> <span class="m">08-18 12:38:53</span>  ExecuteVMotionLRO             xvtest-02                 <span class="m">5s  system</span>
   <span class="r">✗</span> <span class="m">08-18 19:56:01</span>  SigUpdateTask                 Datacenters               <span class="m">9s</span>  <span class="r">A general system error occurred:</span>
   <span class="g">✓</span> <span class="m">08-19 04:30:01</span>  ScheduledHclValidationTask    Datacenters               <span class="m">0s  system</span>

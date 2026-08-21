@@ -850,10 +850,20 @@ def test_the_two_activity_questions_are_asked_the_same_way():
     """
     from tests.commands import leaf_commands
 
-    by_path = {" ".join(path): command for path, command in leaf_commands()}
-    assert "events" in by_path and "tasks" in by_path, (
+    # Singular now, for consistency with every other command name; the plurals are kept
+    # as hidden aliases so a script written yesterday still runs.
+    by_path = {" ".join(path): command for path, command in leaf_commands(aliases=True)}
+    assert "event" in by_path and "task" in by_path, (
         "one of the pair is missing from the top level: "
-        + ", ".join(sorted(name for name in by_path if name in ("events", "tasks"))))
+        + ", ".join(sorted(name for name in by_path if name in ("event", "task"))))
+    for old, new in (("events", "event"), ("tasks", "task"), ("updates", "update")):
+        assert old in by_path, f"{old} no longer works at all"
+        # Compared by shape rather than by identity: Typer builds a fresh callback wrapper
+        # per registration, so two spellings of one command never share a function object
+        # even when they share every line of it.
+        assert by_path[old].help == by_path[new].help, f"{old} has drifted from {new}"
+        assert by_path[old].hidden and not by_path[new].hidden, (
+            f"{old} should be the hidden one")
 
     def shape(command):
         options = {opt for param in command.params for opt in getattr(param, "opts", [])}
@@ -861,12 +871,17 @@ def test_the_two_activity_questions_are_asked_the_same_way():
                      if getattr(param, "param_type_name", "") == "argument"]
         return options, arguments
 
-    assert shape(by_path["events"]) == shape(by_path["tasks"]), (
-        "the twins take different arguments")
+    # `task` carries filters `event` does not — the history it reads is a hundred rows of
+    # the same six verbs, which is what makes filtering worth having — so the shared shape
+    # is what `event` asks for, not what `task` adds.
+    event_options, event_arguments = shape(by_path["event"])
+    task_options, task_arguments = shape(by_path["task"])
+    assert event_arguments == task_arguments, "the twins take different arguments"
+    assert event_options <= task_options, sorted(event_options - task_options)
 
     # And the per-type spelling still exists, running the same code rather than a second
     # implementation that agrees with it today.
-    assert "vm tasks" in by_path
+    assert "vm task" in by_path
 
 
 def test_a_page_shows_the_command_it_says_it_shows():

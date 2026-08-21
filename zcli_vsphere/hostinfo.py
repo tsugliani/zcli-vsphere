@@ -33,6 +33,27 @@ class Pnic:
     uplink_for: str = ""  # which switch uses it, filled in below
     driver_version: str = ""
     firmware: str = ""
+    # What the card *is*: `Ethernet Controller X710 for 10GbE SFP+`, from the PCI device
+    # the NIC sits on. Long enough that it does not belong on the row by default — the
+    # page hides it behind the same expand the other long values use — and the first thing
+    # a vendor asks for when a driver is misbehaving.
+    model: str = ""
+    vendor: str = ""
+
+    @property
+    def hardware(self) -> str:
+        """Vendor and model as one line, without saying the vendor twice.
+
+        `VMware Inc.` and `vmxnet3 Virtual Ethernet Controller` is not "VMware Inc. vmxnet3
+        Virtual Ethernet Controller" — half the cards in the world already carry their
+        vendor in the model string.
+        """
+        vendor = (self.vendor or "").strip().rstrip(".")
+        model = (self.model or "").strip()
+        if not model:
+            return vendor
+        first = vendor.split()[0] if vendor else ""
+        return model if (first and first.lower() in model.lower()) else f"{vendor} {model}".strip()
 
     @property
     def speed(self) -> str:
@@ -293,7 +314,15 @@ def gather(session, host) -> HostDetail:
     network = config.network
     by_device: dict[str, Pnic] = {}
 
+    # The model name is on the PCI device rather than on the NIC, which is why nothing
+    # showed it: `pnic.pci` is the key into the host's own hardware list.
+    pci_devices = {}
+    hardware = getattr(host, "hardware", None)
+    for device in (getattr(hardware, "pciDevice", None) or []):
+        pci_devices[device.id] = device
+
     for pnic in network.pnic or []:
+        card = pci_devices.get(getattr(pnic, "pci", "") or "")
         entry = Pnic(
             device=pnic.device,
             mac=pnic.mac or "—",
@@ -303,6 +332,8 @@ def gather(session, host) -> HostDetail:
             # can produce without an ssh session — they are on the object already.
             driver_version=(getattr(pnic, "driverVersion", "") or "").strip(),
             firmware=(getattr(pnic, "firmwareVersion", "") or "").strip(),
+            model=(getattr(card, "deviceName", "") or "").strip(),
+            vendor=(getattr(card, "vendorName", "") or "").strip(),
         )
         detail.pnics.append(entry)
         by_device[pnic.device] = entry

@@ -848,7 +848,11 @@ def recent_tasks(session, entity=None, limit: int = 20) -> list[dict]:
                     "queued": info.queueTime,
                     "start": info.startTime,
                     "end": info.completeTime,
-                    "error": getattr(info.error, "msg", None) if info.error else None,
+                    # Through `fault_text`, not `msg`: a failed mount's `msg` is "An
+                    # error occurred during host configuration: ." with the reason in a
+                    # field beside it, and a task listing that shows the template is a
+                    # listing that says a task failed and not why.
+                    "error": fault_text(info.error) if info.error else None,
                 }
             )
         if degraded:

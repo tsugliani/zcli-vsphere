@@ -1,4 +1,4 @@
-<svg class="rich-terminal" viewBox="0 0 1251 684.4" xmlns="http://www.w3.org/2000/svg">
+<svg class="rich-terminal" viewBox="0 0 1251 733.1999999999999" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -19,146 +19,154 @@
         font-weight: 700;
     }
 
-    .terminal-3433061618-matrix {
+    .terminal-2386375527-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-3433061618-title {
+    .terminal-2386375527-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-3433061618-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-3433061618-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-3433061618-r3 { fill: #ced6e0 }
-.terminal-3433061618-r4 { fill: #5fb6b6 }
-.terminal-3433061618-r5 { fill: #737e8c }
-.terminal-3433061618-r6 { fill: #8fa3c4 }
-.terminal-3433061618-r7 { fill: #6ea9dc }
-.terminal-3433061618-r8 { fill: #f0c24b }
+    .terminal-2386375527-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-2386375527-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-2386375527-r3 { fill: #ced6e0 }
+.terminal-2386375527-r4 { fill: #5fb6b6 }
+.terminal-2386375527-r5 { fill: #737e8c }
+.terminal-2386375527-r6 { fill: #8fa3c4 }
+.terminal-2386375527-r7 { fill: #6ea9dc }
+.terminal-2386375527-r8 { fill: #f0c24b }
     </style>
 
     <defs>
-    <clipPath id="terminal-3433061618-clip-terminal">
-      <rect x="0" y="0" width="1231.1999999999998" height="633.4" />
+    <clipPath id="terminal-2386375527-clip-terminal">
+      <rect x="0" y="0" width="1231.1999999999998" height="682.1999999999999" />
     </clipPath>
-    <clipPath id="terminal-3433061618-line-0">
+    <clipPath id="terminal-2386375527-line-0">
     <rect x="0" y="1.5" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-1">
+<clipPath id="terminal-2386375527-line-1">
     <rect x="0" y="25.9" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-2">
+<clipPath id="terminal-2386375527-line-2">
     <rect x="0" y="50.3" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-3">
+<clipPath id="terminal-2386375527-line-3">
     <rect x="0" y="74.7" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-4">
+<clipPath id="terminal-2386375527-line-4">
     <rect x="0" y="99.1" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-5">
+<clipPath id="terminal-2386375527-line-5">
     <rect x="0" y="123.5" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-6">
+<clipPath id="terminal-2386375527-line-6">
     <rect x="0" y="147.9" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-7">
+<clipPath id="terminal-2386375527-line-7">
     <rect x="0" y="172.3" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-8">
+<clipPath id="terminal-2386375527-line-8">
     <rect x="0" y="196.7" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-9">
+<clipPath id="terminal-2386375527-line-9">
     <rect x="0" y="221.1" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-10">
+<clipPath id="terminal-2386375527-line-10">
     <rect x="0" y="245.5" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-11">
+<clipPath id="terminal-2386375527-line-11">
     <rect x="0" y="269.9" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-12">
+<clipPath id="terminal-2386375527-line-12">
     <rect x="0" y="294.3" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-13">
+<clipPath id="terminal-2386375527-line-13">
     <rect x="0" y="318.7" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-14">
+<clipPath id="terminal-2386375527-line-14">
     <rect x="0" y="343.1" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-15">
+<clipPath id="terminal-2386375527-line-15">
     <rect x="0" y="367.5" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-16">
+<clipPath id="terminal-2386375527-line-16">
     <rect x="0" y="391.9" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-17">
+<clipPath id="terminal-2386375527-line-17">
     <rect x="0" y="416.3" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-18">
+<clipPath id="terminal-2386375527-line-18">
     <rect x="0" y="440.7" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-19">
+<clipPath id="terminal-2386375527-line-19">
     <rect x="0" y="465.1" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-20">
+<clipPath id="terminal-2386375527-line-20">
     <rect x="0" y="489.5" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-21">
+<clipPath id="terminal-2386375527-line-21">
     <rect x="0" y="513.9" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-22">
+<clipPath id="terminal-2386375527-line-22">
     <rect x="0" y="538.3" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-23">
+<clipPath id="terminal-2386375527-line-23">
     <rect x="0" y="562.7" width="1232.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-3433061618-line-24">
+<clipPath id="terminal-2386375527-line-24">
     <rect x="0" y="587.1" width="1232.2" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-2386375527-line-25">
+    <rect x="0" y="611.5" width="1232.2" height="24.65"/>
+            </clipPath>
+<clipPath id="terminal-2386375527-line-26">
+    <rect x="0" y="635.9" width="1232.2" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1249" height="682.4" rx="8"/>
+    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1249" height="731.2" rx="8"/>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-3433061618-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-2386375527-clip-terminal)">
     
-    <g class="terminal-3433061618-matrix">
-    <text class="terminal-3433061618-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-3433061618-line-0)">$&#160;</text><text class="terminal-3433061618-r2" x="24.4" y="20" textLength="610" clip-path="url(#terminal-3433061618-line-0)">zcli-vsphere&#160;-e&#160;cloud&#160;related&#160;esxi11.cloud.zpod.io</text><text class="terminal-3433061618-r3" x="1232.2" y="20" textLength="12.2" clip-path="url(#terminal-3433061618-line-0)">
-</text><text class="terminal-3433061618-r3" x="1232.2" y="44.4" textLength="12.2" clip-path="url(#terminal-3433061618-line-1)">
-</text><text class="terminal-3433061618-r3" x="24.4" y="68.8" textLength="48.8" clip-path="url(#terminal-3433061618-line-2)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r4" x="73.2" y="68.8" textLength="195.2" clip-path="url(#terminal-3433061618-line-2)">VIRTUAL&#160;MACHINES</text><text class="terminal-3433061618-r5" x="268.4" y="68.8" textLength="48.8" clip-path="url(#terminal-3433061618-line-2)">&#160;&#160;&#160;7</text><text class="terminal-3433061618-r3" x="1232.2" y="68.8" textLength="12.2" clip-path="url(#terminal-3433061618-line-2)">
-</text><text class="terminal-3433061618-r3" x="48.8" y="93.2" textLength="48.8" clip-path="url(#terminal-3433061618-line-3)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="93.2" textLength="390.4" clip-path="url(#terminal-3433061618-line-3)">aaaa&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="93.2" textLength="414.8" clip-path="url(#terminal-3433061618-line-3)">/Datacenter/vm/zcli-templates/aaaa</text><text class="terminal-3433061618-r3" x="1232.2" y="93.2" textLength="12.2" clip-path="url(#terminal-3433061618-line-3)">
-</text><text class="terminal-3433061618-r3" x="48.8" y="117.6" textLength="48.8" clip-path="url(#terminal-3433061618-line-4)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="117.6" textLength="390.4" clip-path="url(#terminal-3433061618-line-4)">azerty&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="117.6" textLength="439.2" clip-path="url(#terminal-3433061618-line-4)">/Datacenter/vm/zcli-templates/azerty</text><text class="terminal-3433061618-r3" x="1232.2" y="117.6" textLength="12.2" clip-path="url(#terminal-3433061618-line-4)">
-</text><text class="terminal-3433061618-r3" x="48.8" y="142" textLength="48.8" clip-path="url(#terminal-3433061618-line-5)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="142" textLength="390.4" clip-path="url(#terminal-3433061618-line-5)">nsx&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="142" textLength="219.6" clip-path="url(#terminal-3433061618-line-5)">/Datacenter/vm/nsx</text><text class="terminal-3433061618-r3" x="1232.2" y="142" textLength="12.2" clip-path="url(#terminal-3433061618-line-5)">
-</text><text class="terminal-3433061618-r3" x="48.8" y="166.4" textLength="48.8" clip-path="url(#terminal-3433061618-line-6)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="166.4" textLength="390.4" clip-path="url(#terminal-3433061618-line-6)">ploooup&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="166.4" textLength="451.4" clip-path="url(#terminal-3433061618-line-6)">/Datacenter/vm/zcli-templates/ploooup</text><text class="terminal-3433061618-r3" x="1232.2" y="166.4" textLength="12.2" clip-path="url(#terminal-3433061618-line-6)">
-</text><text class="terminal-3433061618-r3" x="48.8" y="190.8" textLength="48.8" clip-path="url(#terminal-3433061618-line-7)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="190.8" textLength="390.4" clip-path="url(#terminal-3433061618-line-7)">sdfsjdfs&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="190.8" textLength="463.6" clip-path="url(#terminal-3433061618-line-7)">/Datacenter/vm/zcli-templates/sdfsjdfs</text><text class="terminal-3433061618-r3" x="1232.2" y="190.8" textLength="12.2" clip-path="url(#terminal-3433061618-line-7)">
-</text><text class="terminal-3433061618-r3" x="48.8" y="215.2" textLength="48.8" clip-path="url(#terminal-3433061618-line-8)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="215.2" textLength="390.4" clip-path="url(#terminal-3433061618-line-8)">vCLS-514e1142-8ae7-f604-c848-9d&#160;</text><text class="terminal-3433061618-r5" x="488" y="215.2" textLength="744.2" clip-path="url(#terminal-3433061618-line-8)">/Datacenter/vm/vCLS/vCLS-514e1142-8ae7-f604-c848-9def3c7b018f</text><text class="terminal-3433061618-r3" x="1232.2" y="215.2" textLength="12.2" clip-path="url(#terminal-3433061618-line-8)">
-</text><text class="terminal-3433061618-r3" x="48.8" y="239.6" textLength="48.8" clip-path="url(#terminal-3433061618-line-9)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="239.6" textLength="390.4" clip-path="url(#terminal-3433061618-line-9)">xvtest-02&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="239.6" textLength="414.8" clip-path="url(#terminal-3433061618-line-9)">/Datacenter/vm/dfgdfgdfg/xvtest-02</text><text class="terminal-3433061618-r3" x="1232.2" y="239.6" textLength="12.2" clip-path="url(#terminal-3433061618-line-9)">
-</text><text class="terminal-3433061618-r4" x="24.4" y="264" textLength="48.8" clip-path="url(#terminal-3433061618-line-10)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r4" x="73.2" y="264" textLength="97.6" clip-path="url(#terminal-3433061618-line-10)">CLUSTERS</text><text class="terminal-3433061618-r5" x="170.8" y="264" textLength="48.8" clip-path="url(#terminal-3433061618-line-10)">&#160;&#160;&#160;1</text><text class="terminal-3433061618-r3" x="1232.2" y="264" textLength="12.2" clip-path="url(#terminal-3433061618-line-10)">
-</text><text class="terminal-3433061618-r4" x="48.8" y="288.4" textLength="48.8" clip-path="url(#terminal-3433061618-line-11)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="288.4" textLength="390.4" clip-path="url(#terminal-3433061618-line-11)">Cluster&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="288.4" textLength="292.8" clip-path="url(#terminal-3433061618-line-11)">/Datacenter/host/Cluster</text><text class="terminal-3433061618-r3" x="1232.2" y="288.4" textLength="12.2" clip-path="url(#terminal-3433061618-line-11)">
-</text><text class="terminal-3433061618-r6" x="24.4" y="312.8" textLength="48.8" clip-path="url(#terminal-3433061618-line-12)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r4" x="73.2" y="312.8" textLength="97.6" clip-path="url(#terminal-3433061618-line-12)">NETWORKS</text><text class="terminal-3433061618-r5" x="170.8" y="312.8" textLength="48.8" clip-path="url(#terminal-3433061618-line-12)">&#160;&#160;&#160;2</text><text class="terminal-3433061618-r3" x="1232.2" y="312.8" textLength="12.2" clip-path="url(#terminal-3433061618-line-12)">
-</text><text class="terminal-3433061618-r6" x="48.8" y="337.2" textLength="48.8" clip-path="url(#terminal-3433061618-line-13)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="337.2" textLength="390.4" clip-path="url(#terminal-3433061618-line-13)">DSwitch-DVUplinks-20&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="337.2" textLength="488" clip-path="url(#terminal-3433061618-line-13)">/Datacenter/network/DSwitch-DVUplinks-20</text><text class="terminal-3433061618-r3" x="1232.2" y="337.2" textLength="12.2" clip-path="url(#terminal-3433061618-line-13)">
-</text><text class="terminal-3433061618-r6" x="48.8" y="361.6" textLength="48.8" clip-path="url(#terminal-3433061618-line-14)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="361.6" textLength="390.4" clip-path="url(#terminal-3433061618-line-14)">VM&#160;Network&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="361.6" textLength="366" clip-path="url(#terminal-3433061618-line-14)">/Datacenter/network/VM&#160;Network</text><text class="terminal-3433061618-r3" x="1232.2" y="361.6" textLength="12.2" clip-path="url(#terminal-3433061618-line-14)">
-</text><text class="terminal-3433061618-r7" x="24.4" y="386" textLength="48.8" clip-path="url(#terminal-3433061618-line-15)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r4" x="73.2" y="386" textLength="122" clip-path="url(#terminal-3433061618-line-15)">DATASTORES</text><text class="terminal-3433061618-r5" x="195.2" y="386" textLength="48.8" clip-path="url(#terminal-3433061618-line-15)">&#160;&#160;&#160;1</text><text class="terminal-3433061618-r3" x="1232.2" y="386" textLength="12.2" clip-path="url(#terminal-3433061618-line-15)">
-</text><text class="terminal-3433061618-r7" x="48.8" y="410.4" textLength="48.8" clip-path="url(#terminal-3433061618-line-16)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="410.4" textLength="390.4" clip-path="url(#terminal-3433061618-line-16)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="410.4" textLength="341.6" clip-path="url(#terminal-3433061618-line-16)">/Datacenter/datastore/NFS-01</text><text class="terminal-3433061618-r3" x="1232.2" y="410.4" textLength="12.2" clip-path="url(#terminal-3433061618-line-16)">
-</text><text class="terminal-3433061618-r8" x="24.4" y="434.8" textLength="48.8" clip-path="url(#terminal-3433061618-line-17)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r4" x="73.2" y="434.8" textLength="109.8" clip-path="url(#terminal-3433061618-line-17)">TEMPLATES</text><text class="terminal-3433061618-r5" x="183" y="434.8" textLength="48.8" clip-path="url(#terminal-3433061618-line-17)">&#160;&#160;&#160;3</text><text class="terminal-3433061618-r3" x="1232.2" y="434.8" textLength="12.2" clip-path="url(#terminal-3433061618-line-17)">
-</text><text class="terminal-3433061618-r8" x="48.8" y="459.2" textLength="48.8" clip-path="url(#terminal-3433061618-line-18)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="459.2" textLength="390.4" clip-path="url(#terminal-3433061618-line-18)">zbox-13.4&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="459.2" textLength="475.8" clip-path="url(#terminal-3433061618-line-18)">/Datacenter/vm/zcli-templates/zbox-13.4</text><text class="terminal-3433061618-r3" x="1232.2" y="459.2" textLength="12.2" clip-path="url(#terminal-3433061618-line-18)">
-</text><text class="terminal-3433061618-r8" x="48.8" y="483.6" textLength="48.8" clip-path="url(#terminal-3433061618-line-19)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="483.6" textLength="390.4" clip-path="url(#terminal-3433061618-line-19)">zbox-13.5&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="483.6" textLength="475.8" clip-path="url(#terminal-3433061618-line-19)">/Datacenter/vm/zcli-templates/zbox-13.5</text><text class="terminal-3433061618-r3" x="1232.2" y="483.6" textLength="12.2" clip-path="url(#terminal-3433061618-line-19)">
-</text><text class="terminal-3433061618-r8" x="48.8" y="508" textLength="48.8" clip-path="url(#terminal-3433061618-line-20)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="508" textLength="390.4" clip-path="url(#terminal-3433061618-line-20)">zbox-13.6&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="508" textLength="475.8" clip-path="url(#terminal-3433061618-line-20)">/Datacenter/vm/zcli-templates/zbox-13.6</text><text class="terminal-3433061618-r3" x="1232.2" y="508" textLength="12.2" clip-path="url(#terminal-3433061618-line-20)">
-</text><text class="terminal-3433061618-r6" x="24.4" y="532.4" textLength="48.8" clip-path="url(#terminal-3433061618-line-21)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r4" x="73.2" y="532.4" textLength="97.6" clip-path="url(#terminal-3433061618-line-21)">SWITCHES</text><text class="terminal-3433061618-r5" x="170.8" y="532.4" textLength="48.8" clip-path="url(#terminal-3433061618-line-21)">&#160;&#160;&#160;1</text><text class="terminal-3433061618-r3" x="1232.2" y="532.4" textLength="12.2" clip-path="url(#terminal-3433061618-line-21)">
-</text><text class="terminal-3433061618-r6" x="48.8" y="556.8" textLength="48.8" clip-path="url(#terminal-3433061618-line-22)">&#160;&#160;&#160;</text><text class="terminal-3433061618-r3" x="97.6" y="556.8" textLength="390.4" clip-path="url(#terminal-3433061618-line-22)">DSwitch&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3433061618-r5" x="488" y="556.8" textLength="329.4" clip-path="url(#terminal-3433061618-line-22)">/Datacenter/network/DSwitch</text><text class="terminal-3433061618-r3" x="1232.2" y="556.8" textLength="12.2" clip-path="url(#terminal-3433061618-line-22)">
-</text><text class="terminal-3433061618-r3" x="1232.2" y="581.2" textLength="12.2" clip-path="url(#terminal-3433061618-line-23)">
-</text><text class="terminal-3433061618-r5" x="24.4" y="605.6" textLength="414.8" clip-path="url(#terminal-3433061618-line-24)">15&#160;related&#160;to&#160;esxi11.cloud.zpod.io</text><text class="terminal-3433061618-r3" x="1232.2" y="605.6" textLength="12.2" clip-path="url(#terminal-3433061618-line-24)">
-</text><text class="terminal-3433061618-r3" x="1232.2" y="630" textLength="12.2" clip-path="url(#terminal-3433061618-line-25)">
+    <g class="terminal-2386375527-matrix">
+    <text class="terminal-2386375527-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-2386375527-line-0)">$&#160;</text><text class="terminal-2386375527-r2" x="24.4" y="20" textLength="610" clip-path="url(#terminal-2386375527-line-0)">zcli-vsphere&#160;-e&#160;cloud&#160;related&#160;esxi11.cloud.zpod.io</text><text class="terminal-2386375527-r3" x="1232.2" y="20" textLength="12.2" clip-path="url(#terminal-2386375527-line-0)">
+</text><text class="terminal-2386375527-r3" x="1232.2" y="44.4" textLength="12.2" clip-path="url(#terminal-2386375527-line-1)">
+</text><text class="terminal-2386375527-r3" x="24.4" y="68.8" textLength="48.8" clip-path="url(#terminal-2386375527-line-2)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r4" x="73.2" y="68.8" textLength="195.2" clip-path="url(#terminal-2386375527-line-2)">VIRTUAL&#160;MACHINES</text><text class="terminal-2386375527-r5" x="268.4" y="68.8" textLength="48.8" clip-path="url(#terminal-2386375527-line-2)">&#160;&#160;&#160;7</text><text class="terminal-2386375527-r3" x="1232.2" y="68.8" textLength="12.2" clip-path="url(#terminal-2386375527-line-2)">
+</text><text class="terminal-2386375527-r3" x="48.8" y="93.2" textLength="48.8" clip-path="url(#terminal-2386375527-line-3)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="93.2" textLength="390.4" clip-path="url(#terminal-2386375527-line-3)">aaaa&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="93.2" textLength="414.8" clip-path="url(#terminal-2386375527-line-3)">/Datacenter/vm/zcli-templates/aaaa</text><text class="terminal-2386375527-r3" x="1232.2" y="93.2" textLength="12.2" clip-path="url(#terminal-2386375527-line-3)">
+</text><text class="terminal-2386375527-r3" x="48.8" y="117.6" textLength="48.8" clip-path="url(#terminal-2386375527-line-4)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="117.6" textLength="390.4" clip-path="url(#terminal-2386375527-line-4)">azerty&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="117.6" textLength="439.2" clip-path="url(#terminal-2386375527-line-4)">/Datacenter/vm/zcli-templates/azerty</text><text class="terminal-2386375527-r3" x="1232.2" y="117.6" textLength="12.2" clip-path="url(#terminal-2386375527-line-4)">
+</text><text class="terminal-2386375527-r3" x="48.8" y="142" textLength="48.8" clip-path="url(#terminal-2386375527-line-5)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="142" textLength="390.4" clip-path="url(#terminal-2386375527-line-5)">nsx&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="142" textLength="219.6" clip-path="url(#terminal-2386375527-line-5)">/Datacenter/vm/nsx</text><text class="terminal-2386375527-r3" x="1232.2" y="142" textLength="12.2" clip-path="url(#terminal-2386375527-line-5)">
+</text><text class="terminal-2386375527-r3" x="48.8" y="166.4" textLength="48.8" clip-path="url(#terminal-2386375527-line-6)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="166.4" textLength="390.4" clip-path="url(#terminal-2386375527-line-6)">ploooup&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="166.4" textLength="451.4" clip-path="url(#terminal-2386375527-line-6)">/Datacenter/vm/zcli-templates/ploooup</text><text class="terminal-2386375527-r3" x="1232.2" y="166.4" textLength="12.2" clip-path="url(#terminal-2386375527-line-6)">
+</text><text class="terminal-2386375527-r3" x="48.8" y="190.8" textLength="48.8" clip-path="url(#terminal-2386375527-line-7)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="190.8" textLength="390.4" clip-path="url(#terminal-2386375527-line-7)">sdfsjdfs&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="190.8" textLength="463.6" clip-path="url(#terminal-2386375527-line-7)">/Datacenter/vm/zcli-templates/sdfsjdfs</text><text class="terminal-2386375527-r3" x="1232.2" y="190.8" textLength="12.2" clip-path="url(#terminal-2386375527-line-7)">
+</text><text class="terminal-2386375527-r3" x="48.8" y="215.2" textLength="48.8" clip-path="url(#terminal-2386375527-line-8)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="215.2" textLength="390.4" clip-path="url(#terminal-2386375527-line-8)">vCLS-514e1142-8ae7-f604-c848-9d&#160;</text><text class="terminal-2386375527-r5" x="488" y="215.2" textLength="744.2" clip-path="url(#terminal-2386375527-line-8)">/Datacenter/vm/vCLS/vCLS-514e1142-8ae7-f604-c848-9def3c7b018f</text><text class="terminal-2386375527-r3" x="1232.2" y="215.2" textLength="12.2" clip-path="url(#terminal-2386375527-line-8)">
+</text><text class="terminal-2386375527-r3" x="48.8" y="239.6" textLength="48.8" clip-path="url(#terminal-2386375527-line-9)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="239.6" textLength="390.4" clip-path="url(#terminal-2386375527-line-9)">xvtest-02&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="239.6" textLength="414.8" clip-path="url(#terminal-2386375527-line-9)">/Datacenter/vm/dfgdfgdfg/xvtest-02</text><text class="terminal-2386375527-r3" x="1232.2" y="239.6" textLength="12.2" clip-path="url(#terminal-2386375527-line-9)">
+</text><text class="terminal-2386375527-r4" x="24.4" y="264" textLength="48.8" clip-path="url(#terminal-2386375527-line-10)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r4" x="73.2" y="264" textLength="97.6" clip-path="url(#terminal-2386375527-line-10)">CLUSTERS</text><text class="terminal-2386375527-r5" x="170.8" y="264" textLength="48.8" clip-path="url(#terminal-2386375527-line-10)">&#160;&#160;&#160;1</text><text class="terminal-2386375527-r3" x="1232.2" y="264" textLength="12.2" clip-path="url(#terminal-2386375527-line-10)">
+</text><text class="terminal-2386375527-r4" x="48.8" y="288.4" textLength="48.8" clip-path="url(#terminal-2386375527-line-11)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="288.4" textLength="390.4" clip-path="url(#terminal-2386375527-line-11)">Cluster&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="288.4" textLength="292.8" clip-path="url(#terminal-2386375527-line-11)">/Datacenter/host/Cluster</text><text class="terminal-2386375527-r3" x="1232.2" y="288.4" textLength="12.2" clip-path="url(#terminal-2386375527-line-11)">
+</text><text class="terminal-2386375527-r6" x="24.4" y="312.8" textLength="48.8" clip-path="url(#terminal-2386375527-line-12)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r4" x="73.2" y="312.8" textLength="97.6" clip-path="url(#terminal-2386375527-line-12)">NETWORKS</text><text class="terminal-2386375527-r5" x="170.8" y="312.8" textLength="48.8" clip-path="url(#terminal-2386375527-line-12)">&#160;&#160;&#160;2</text><text class="terminal-2386375527-r3" x="1232.2" y="312.8" textLength="12.2" clip-path="url(#terminal-2386375527-line-12)">
+</text><text class="terminal-2386375527-r6" x="48.8" y="337.2" textLength="48.8" clip-path="url(#terminal-2386375527-line-13)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="337.2" textLength="390.4" clip-path="url(#terminal-2386375527-line-13)">DSwitch-DVUplinks-20&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="337.2" textLength="488" clip-path="url(#terminal-2386375527-line-13)">/Datacenter/network/DSwitch-DVUplinks-20</text><text class="terminal-2386375527-r3" x="1232.2" y="337.2" textLength="12.2" clip-path="url(#terminal-2386375527-line-13)">
+</text><text class="terminal-2386375527-r6" x="48.8" y="361.6" textLength="48.8" clip-path="url(#terminal-2386375527-line-14)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="361.6" textLength="390.4" clip-path="url(#terminal-2386375527-line-14)">VM&#160;Network&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="361.6" textLength="366" clip-path="url(#terminal-2386375527-line-14)">/Datacenter/network/VM&#160;Network</text><text class="terminal-2386375527-r3" x="1232.2" y="361.6" textLength="12.2" clip-path="url(#terminal-2386375527-line-14)">
+</text><text class="terminal-2386375527-r7" x="24.4" y="386" textLength="48.8" clip-path="url(#terminal-2386375527-line-15)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r4" x="73.2" y="386" textLength="122" clip-path="url(#terminal-2386375527-line-15)">DATASTORES</text><text class="terminal-2386375527-r5" x="195.2" y="386" textLength="48.8" clip-path="url(#terminal-2386375527-line-15)">&#160;&#160;&#160;3</text><text class="terminal-2386375527-r3" x="1232.2" y="386" textLength="12.2" clip-path="url(#terminal-2386375527-line-15)">
+</text><text class="terminal-2386375527-r7" x="48.8" y="410.4" textLength="48.8" clip-path="url(#terminal-2386375527-line-16)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="410.4" textLength="390.4" clip-path="url(#terminal-2386375527-line-16)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="410.4" textLength="341.6" clip-path="url(#terminal-2386375527-line-16)">/Datacenter/datastore/NFS-01</text><text class="terminal-2386375527-r3" x="1232.2" y="410.4" textLength="12.2" clip-path="url(#terminal-2386375527-line-16)">
+</text><text class="terminal-2386375527-r7" x="48.8" y="434.8" textLength="48.8" clip-path="url(#terminal-2386375527-line-17)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="434.8" textLength="390.4" clip-path="url(#terminal-2386375527-line-17)">NFS-02&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="434.8" textLength="341.6" clip-path="url(#terminal-2386375527-line-17)">/Datacenter/datastore/NFS-02</text><text class="terminal-2386375527-r3" x="1232.2" y="434.8" textLength="12.2" clip-path="url(#terminal-2386375527-line-17)">
+</text><text class="terminal-2386375527-r7" x="48.8" y="459.2" textLength="48.8" clip-path="url(#terminal-2386375527-line-18)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="459.2" textLength="390.4" clip-path="url(#terminal-2386375527-line-18)">NFS-03&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="459.2" textLength="341.6" clip-path="url(#terminal-2386375527-line-18)">/Datacenter/datastore/NFS-03</text><text class="terminal-2386375527-r3" x="1232.2" y="459.2" textLength="12.2" clip-path="url(#terminal-2386375527-line-18)">
+</text><text class="terminal-2386375527-r8" x="24.4" y="483.6" textLength="48.8" clip-path="url(#terminal-2386375527-line-19)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r4" x="73.2" y="483.6" textLength="109.8" clip-path="url(#terminal-2386375527-line-19)">TEMPLATES</text><text class="terminal-2386375527-r5" x="183" y="483.6" textLength="48.8" clip-path="url(#terminal-2386375527-line-19)">&#160;&#160;&#160;3</text><text class="terminal-2386375527-r3" x="1232.2" y="483.6" textLength="12.2" clip-path="url(#terminal-2386375527-line-19)">
+</text><text class="terminal-2386375527-r8" x="48.8" y="508" textLength="48.8" clip-path="url(#terminal-2386375527-line-20)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="508" textLength="390.4" clip-path="url(#terminal-2386375527-line-20)">zbox-13.4&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="508" textLength="475.8" clip-path="url(#terminal-2386375527-line-20)">/Datacenter/vm/zcli-templates/zbox-13.4</text><text class="terminal-2386375527-r3" x="1232.2" y="508" textLength="12.2" clip-path="url(#terminal-2386375527-line-20)">
+</text><text class="terminal-2386375527-r8" x="48.8" y="532.4" textLength="48.8" clip-path="url(#terminal-2386375527-line-21)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="532.4" textLength="390.4" clip-path="url(#terminal-2386375527-line-21)">zbox-13.5&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="532.4" textLength="475.8" clip-path="url(#terminal-2386375527-line-21)">/Datacenter/vm/zcli-templates/zbox-13.5</text><text class="terminal-2386375527-r3" x="1232.2" y="532.4" textLength="12.2" clip-path="url(#terminal-2386375527-line-21)">
+</text><text class="terminal-2386375527-r8" x="48.8" y="556.8" textLength="48.8" clip-path="url(#terminal-2386375527-line-22)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="556.8" textLength="390.4" clip-path="url(#terminal-2386375527-line-22)">zbox-13.6&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="556.8" textLength="475.8" clip-path="url(#terminal-2386375527-line-22)">/Datacenter/vm/zcli-templates/zbox-13.6</text><text class="terminal-2386375527-r3" x="1232.2" y="556.8" textLength="12.2" clip-path="url(#terminal-2386375527-line-22)">
+</text><text class="terminal-2386375527-r6" x="24.4" y="581.2" textLength="48.8" clip-path="url(#terminal-2386375527-line-23)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r4" x="73.2" y="581.2" textLength="97.6" clip-path="url(#terminal-2386375527-line-23)">SWITCHES</text><text class="terminal-2386375527-r5" x="170.8" y="581.2" textLength="48.8" clip-path="url(#terminal-2386375527-line-23)">&#160;&#160;&#160;1</text><text class="terminal-2386375527-r3" x="1232.2" y="581.2" textLength="12.2" clip-path="url(#terminal-2386375527-line-23)">
+</text><text class="terminal-2386375527-r6" x="48.8" y="605.6" textLength="48.8" clip-path="url(#terminal-2386375527-line-24)">&#160;&#160;&#160;</text><text class="terminal-2386375527-r3" x="97.6" y="605.6" textLength="390.4" clip-path="url(#terminal-2386375527-line-24)">DSwitch&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2386375527-r5" x="488" y="605.6" textLength="329.4" clip-path="url(#terminal-2386375527-line-24)">/Datacenter/network/DSwitch</text><text class="terminal-2386375527-r3" x="1232.2" y="605.6" textLength="12.2" clip-path="url(#terminal-2386375527-line-24)">
+</text><text class="terminal-2386375527-r3" x="1232.2" y="630" textLength="12.2" clip-path="url(#terminal-2386375527-line-25)">
+</text><text class="terminal-2386375527-r5" x="24.4" y="654.4" textLength="414.8" clip-path="url(#terminal-2386375527-line-26)">17&#160;related&#160;to&#160;esxi11.cloud.zpod.io</text><text class="terminal-2386375527-r3" x="1232.2" y="654.4" textLength="12.2" clip-path="url(#terminal-2386375527-line-26)">
+</text><text class="terminal-2386375527-r3" x="1232.2" y="678.8" textLength="12.2" clip-path="url(#terminal-2386375527-line-27)">
 </text>
     </g>
     </g>

@@ -109,6 +109,10 @@ class Ctx:
             # `vm snapshot list --all-envs` announced `cloud` above a listing of four.
             self._announce(env, named=bool(name))
             self._sessions[key] = connect(env)
+        # `--long` rides on the session so a page builder can honour it without every
+        # builder between here and there taking a parameter it does not use. One flag, one
+        # place, read by whoever draws something that has a longer form.
+        self._sessions[key]._zcli_long = self.long
         return self._sessions[key]
 
     def _announce(self, env, *, named: bool = False) -> None:
@@ -350,15 +354,54 @@ app.command("ls")(inv_cmds.ls_cmd)
 app.command("find")(inv_cmds.find_cmd)
 app.command("related")(inv_cmds.related_cmd)
 app.command("inspect")(inv_cmds.inspect_cmd)
-app.command("events")(inv_cmds.events_cmd)
+app.command("event")(inv_cmds.events_cmd)
 # The twin, at the same level. `vm tasks` remains the per-group spelling and runs the
 # same code — what was inconsistent was having only one of the pair at the top.
-app.command("tasks")(inv_cmds.tasks_cmd)
+app.command("task")(inv_cmds.tasks_cmd)
 app.add_typer(inv_cmds.index_app, name="index",
               help="The cross-environment search index.")
 lifecycle_cmds.register(app)
 doctor_cmds.register(app)
 app.command("tui")(tui_cmds.tui_cmd)
+
+
+def _alias(command, name: str, *, hidden: bool = True):
+    """The same command under a second name, hidden from the help.
+
+    A copy of the registration rather than a second decorator on the function: the
+    callback, its options and its help are one object, so an alias cannot drift from what
+    it aliases — which is the whole reason to have one.
+    """
+    import copy
+
+    other = copy.copy(command)
+    other.name = name
+    other.hidden = hidden
+    return other
+
+
+def _add_aliases(group) -> None:
+    """`ls` for every `list`, and the old plural names for the ones that went singular.
+
+    Walked over the command tree rather than written out sixteen times: `ls` is muscle
+    memory from every shell anybody has used, and a listing that answers to it in nine
+    places and not the other seven is worse than one that answers nowhere.
+
+    The plural aliases exist because the names moved: `tasks`, `events` and `updates` are
+    what every script and every note written before today says. They are hidden, they run
+    the same code, and they cost one line each.
+    """
+    renamed = {"task": "tasks", "event": "events", "update": "updates"}
+    for registered in list(group.registered_commands):
+        if registered.name == "list":
+            group.registered_commands.append(_alias(registered, "ls"))
+        elif registered.name in renamed:
+            group.registered_commands.append(_alias(registered, renamed[registered.name]))
+    for sub in group.registered_groups:
+        _add_aliases(sub.typer_instance)
+
+
+_add_aliases(app)
 
 
 # Global options that may be written after the subcommand as well as before it. Value is

@@ -17,6 +17,52 @@ new** page, above the full list read from this file. A test fails if a released 
 no section, and another if a highlight names a picture that does not exist — so the page
 cannot fall behind the file, and the file is still the only place the changelog is written.
 
+## [Unreleased]
+
+### Changed
+
+- **The command names are singular.** `tasks`, `events` and `updates` were the three
+  plurals in a tree of a hundred and twenty singular names — `vm`, `host`, `alarm`,
+  `snapshot` — so they are `task`, `event` and `update` now, along with `vm task` and
+  `vm event`. The plurals still work: they are hidden aliases running the same code, since
+  every script and every note written before today says the old name. One caveat worth
+  stating: `update` is a listing, not an instruction — this tool has never applied an
+  update and still will not.
+
+- **`ls` works wherever `list` does.** Sixteen listings, and `ls` is muscle memory from
+  every shell anybody has used. Registered by walking the command tree rather than typed
+  out sixteen times, so a listing added tomorrow answers to both. Hidden from the help,
+  because a help page that shows every command twice is a worse help page.
+
+- **A running task is a play mark, in blue.** It was the same grey dot as *queued* and
+  *unknown*, which reads as nothing to report on the one row whose answer has not arrived
+  yet.
+
+- **Shift+Q quits from anywhere.** `q` goes back one screen, which is right until you are
+  four panes deep and want out. Not on the footer or in the help: it is a convention, like
+  Ctrl+C, and a keymap that advertises two ways to quit spends a line saying so.
+
+### Added
+
+- **`task` filters: `--user`, `--name`, `--message`, `--since`, `--until`.** A hundred rows
+  of the same six verbs is not an answer. Each filter is a case-insensitive substring — or
+  a regular expression wrapped in slashes — and the timeframe takes `30m`, `2h`, `7d`, `1w`
+  or a date. `zcli-vsphere task --user root --since 2h`, `task --name snapshot --all-envs`,
+  `task --message NFS-05`. They are applied after the history is read, so `-n` is how many
+  tasks are read and the filters decide how many you see.
+
+- **Each physical NIC's card name, behind an expand.** `Ethernet Controller X710 for 10GbE
+  SFP+` is the first thing a vendor asks for and it is longer than the address, the link,
+  the driver and both firmware versions together — so the row carries a triangle and `b`
+  shows them, the same key and the same gesture the datastore page uses for its disk
+  groups. `--long` is the command line's spelling of the same thing, and `--json` carries
+  `model` and `vendor` on every NIC whether anybody asked or not. The name was never shown
+  anywhere: it lives on the host's PCI device list rather than on the NIC, which is why.
+
+- **A failed task says why in the listing.** The error on a task in `task`'s own output was
+  vCenter's `msg`, which for a failed mount is the empty template; it reads the same field
+  the rest of the tool now reads.
+
 ## [0.2.4] — 2026-08-21
 
 ### Added

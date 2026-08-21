@@ -729,6 +729,7 @@ def _host_data(session, row: dict) -> dict:
             "device": nic.device, "mac": nic.mac, "speed_mb": nic.speed_mb,
             "driver": nic.driver, "driver_version": nic.driver_version or None,
             "firmware": nic.firmware or None, "uplink_for": nic.uplink_for or None,
+            "model": nic.model or None, "vendor": nic.vendor or None,
         }
         for nic in detail.pnics
     ]
@@ -1150,8 +1151,13 @@ def _host_config_blocks(session, row: dict) -> list:
     # An empty label means the line carries its own identifier; `None` tells the printer
     # to put it flush against the section rather than under the label column, which is
     # eighteen cells a storage device has better uses for.
+    # `--long` is what this flag means everywhere else: the same answer with the column
+    # that did not fit. Here it is the NIC's own model name, which is longer than the
+    # address, the link, the driver and both versions together. Read off the session the
+    # run is already carrying rather than threaded through six builders that do not care.
+    long = bool(getattr(session, "_zcli_long", False))
     return [(title, [(label or None, text) for label, text, _ in rows])
-            for title, rows in hostview.config_blocks(detail)]
+            for title, rows in hostview.config_blocks(detail, nics_expanded=long)]
 
 
 def _breakdown_rows(session, row: dict) -> list:
@@ -2706,29 +2712,112 @@ def events_cmd(
                                      everywhere, "event"), kind="event")
 
 
+def _since(text: str) -> datetime:
+    """`2h`, `30m`, `7d`, or a date. What "lately" means, said out loud.
+
+    Relative first, because that is how the question arrives — *what ran in the last two
+    hours* — and an absolute date for the times somebody is reconciling against a ticket.
+    """
+    from datetime import timedelta
+
+    from ..errors import UsageError
+
+    text = (text or "").strip().lower()
+    units = {"m": "minutes", "h": "hours", "d": "days", "w": "weeks"}
+    if text and text[-1] in units and text[:-1].replace(".", "", 1).isdigit():
+        return datetime.now(UTC) - timedelta(**{units[text[-1]]: float(text[:-1])})
+    for shape in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(text, shape).replace(tzinfo=UTC)
+        except ValueError:
+            continue
+    raise UsageError(f"cannot read {text!r} as a time",
+                     detail="relative: 30m, 2h, 7d, 1w — or a date: 2026-08-21, "
+                            "2026-08-21 14:00",
+                     hint="zcli-vsphere task --since 2h")
+
+
+def _matches(item: dict, *, user: str, name: str, message: str,
+             since=None, until=None) -> bool:
+    """Whether one task passes the filters. Every filter is a substring, case-insensitive.
+
+    Substring rather than glob or regex: the questions these answer are "what did *root*
+    do", "what *snapshot* work ran", "which one mentions *NFS-05*" — and every one of them
+    is typed from memory of half a name.
+    """
+    import re as _re
+
+    def has(value, wanted: str) -> bool:
+        if not wanted:
+            return True
+        text = str(value or "")
+        # A slash-wrapped pattern is a regular expression: the escape hatch, for when a
+        # substring is not enough and the alternative is piping into grep and losing the
+        # colours and the columns.
+        if len(wanted) > 1 and wanted.startswith("/") and wanted.endswith("/"):
+            return bool(_re.search(wanted[1:-1], text, _re.IGNORECASE))
+        return wanted.lower() in text.lower()
+
+    when = item.get("start") or item.get("queued")
+    if since is not None and (when is None or when < since):
+        return False
+    if until is not None and (when is None or when > until):
+        return False
+    return (has(item.get("user"), user)
+            and has(item.get("name"), name)
+            and has(f"{item.get('error') or ''} {item.get('target') or ''}", message))
+
+
 def tasks_cmd(
     ctx: typer.Context,
     ref: str = typer.Argument(None, help="Any object: VM, host, cluster, datastore…"),
     type_: str = typer.Option(None, "--type", help="Restrict the lookup to one type tag."),
     limit: int = typer.Option(20, "-n", "--limit"),
+    user: str = typer.Option(None, "--user",
+                             help="Only tasks this account ran. Substring: `root`, "
+                                  "`administrator`."),
+    name: str = typer.Option(None, "--name",
+                             help="Only tasks whose name matches: `snapshot`, `PowerOn`. "
+                                  "Wrap in slashes for a regular expression."),
+    message: str = typer.Option(None, "--message",
+                                help="Only tasks whose target or error mentions this."),
+    since: str = typer.Option(None, "--since",
+                              help="Only tasks since then: 30m, 2h, 7d, 1w, or a date."),
+    until: str = typer.Option(None, "--until", help="Only tasks before then. Same shapes."),
     everywhere: bool = typer.Option(False, "--all-envs",
                                     help="Every registered environment. Accepted before "
                                          "the command too."),
 ) -> None:
     """What vCenter has been doing lately, for one object or the whole environment.
 
-    The twin of `events`, and it was not one: tasks lived under `vm` while events lived at
+    The twin of `event`, and it was not one: tasks lived under `vm` while events lived at
     the top level, so the same question — *what happened to this* — was asked two
-    different ways depending on which half of the answer you wanted. `vm tasks` still
-    works and runs this same code.
+    different ways depending on which half of the answer you wanted. `vm task` still works
+    and runs this same code.
+
+    The filters are what turns a wall of history into an answer:
+
+        zcli-vsphere task --user root --since 2h
+        zcli-vsphere task --name snapshot --since 7d --all-envs
+        zcli-vsphere task --message NFS-05
+        zcli-vsphere task --name /(?i)poweroff|reset/ --since 1w
+
+    Each is a case-insensitive substring, or a regular expression when wrapped in slashes.
+    They are applied after the history is read, so `-n` is how many tasks are *read* and
+    the filters decide how many of them you see — raise it when a filter comes back thin.
     """
     from .. import ops
     from . import state_of
     from .ops_cmds import _print_activity
 
     state = state_of(ctx)
-    _print_activity(state, _activity(state, ops.recent_tasks, limit, ref, type_,
-                                     everywhere, "task"), kind="task")
+    items = _activity(state, ops.recent_tasks, limit, ref, type_, everywhere, "task")
+    if any((user, name, message, since, until)):
+        window = (_since(since) if since else None, _since(until) if until else None)
+        items = [item for item in items
+                 if _matches(item, user=user or "", name=name or "",
+                             message=message or "", since=window[0], until=window[1])]
+    _print_activity(state, items, kind="task")
 
 
 def _ssh_cmd(tag: str):

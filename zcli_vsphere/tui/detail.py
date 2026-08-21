@@ -1241,6 +1241,8 @@ class DetailScreen(DeployRunner, Screen):
         self._disks_expanded = False
         # ...and their per-host disk groups, on `b`.
         self._groups_expanded = False
+        # The NIC's own model name, which is longer than the whole row it belongs to.
+        self._nics_expanded = False
         # ...and the pages that show an update collapse its history, on the same key.
         self._disk_cache: dict[str, list] = {}
         self._live = None
@@ -2159,7 +2161,15 @@ class DetailScreen(DeployRunner, Screen):
 
         # Both surfaces build these from one function: the CLI prints the same five
         # sections, and a second copy of them is how the two came to disagree.
-        blocks.extend(hostview.config_blocks(detail))
+        for title, rows in hostview.config_blocks(detail,
+                                                  nics_expanded=self._nics_expanded):
+            # The section says the key exists, the triangle on each row says which rows
+            # have something behind them — the pair the datastore page already uses.
+            if title == "PHYSICAL NICS" and any(nic.hardware for nic in detail.pnics):
+                title = self._heading_with_hint(
+                    title, "b",
+                    ("hide" if self._nics_expanded else "show") + " the card names")
+            blocks.append((title, rows))
         return blocks
 
     def _evacuation_rows(self, row):
@@ -3433,6 +3443,14 @@ class DetailScreen(DeployRunner, Screen):
         if self.row["tag"] == "ds" and event.key == "b":
             event.stop()
             self._groups_expanded = not self._groups_expanded
+            self.render_all()
+            return
+        # The same key, on the page where it has the same meaning: show me the rest of
+        # this row. On a host that is each NIC's card — `Ethernet Controller X710 for
+        # 10GbE SFP+` — which is what a vendor asks for and what the row has no room for.
+        if self.row["tag"] == "h" and event.key == "b":
+            event.stop()
+            self._nics_expanded = not self._nics_expanded
             self.render_all()
             return
 

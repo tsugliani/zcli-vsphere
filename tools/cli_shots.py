@@ -43,10 +43,12 @@ SHOTS: list[tuple] = [
                       "-s", "network-topology, vmkernel-ports"], 120),
     ("ds-info", ["ds", "info", "NFS-01"], 120),
     ("find", ["find", "vcsa"], 110),
-    ("updates", ["updates"], 120),
-    ("events", ["events", "esxi11.cloud.zpod.io", "-n", "8"], 120),
+    ("updates", ["update"], 120),
+    ("events", ["event", "esxi11.cloud.zpod.io", "-n", "8"], 120),
     # The top-level twin of `events`, which is where this question now lives.
-    ("tasks", ["tasks", "-n", "8"], 120),
+    ("tasks", ["task", "-n", "8"], 120),
+    # The filters, which are what turn a wall of history into an answer.
+    ("tasks-filtered", ["task", "-n", "60", "--name", "nas", "--since", "7d"], 130),
     ("nic-targets", ["vm", "net", "targets", "vcsa"], 110),
     ("inspect", ["inspect", "esxi11.cloud.zpod.io"], 120),
     # One per page that had no picture. Read-only every one of them: a screenshot is not
@@ -55,7 +57,7 @@ SHOTS: list[tuple] = [
     ("find-all-envs", ["--all-envs", "find", "vcsa"], 120),
     # Two named environments, which is the other half of the same idea and the one the
     # "two vCenters, one question" page is about.
-    ("updates-two", ["-e", "cloud, timetest", "updates"], 120),
+    ("updates-two", ["-e", "cloud, timetest", "update"], 120),
     ("find-fields", ["find", "esxi", "--type", "h",
                      "--fields", "name,ver,cpu,mem", "--sort", "-cpu"], 110),
     ("find-sections", ["host", "info", "esxi11.cloud.zpod.io", "--section", "?"], 110, 2),

@@ -1688,6 +1688,11 @@ class ZcliApp(App):
         Binding("f10", "settings", "settings", show=False),
         Binding("f12", "logs", "logs", show=False),
         Binding("q", "back_or_quit", "back", show=False),
+        # Shift+Q leaves from anywhere, however deep the screens are stacked — `q` goes
+        # back one, which is right until you are four panes in and want out. Not shown in
+        # the footer or the help: it is a convention rather than a feature, like Ctrl+C,
+        # and a keymap that advertises two ways to quit spends a line saying so.
+        Binding("Q", "quit", "quit", show=False, priority=True),
         # Ctrl+C quits. Textual 8 took the key for copy-selection and left a notification
         # in its place telling you to press Ctrl+Q — an answer to a question nobody asked,
         # since the muscle memory for "get me out of this" is older than this app and

@@ -256,4 +256,4 @@ def _row(kind: str, name: str, version: str, build, update, feed=None) -> dict:
 
 
 def register(parent: typer.Typer) -> None:
-    parent.command("updates")(updates_cmd)
+    parent.command("update")(updates_cmd)

@@ -4321,7 +4321,10 @@ def test_snapshot_reading_is_all_there_is(monkeypatch):
     """
     from zcli_vsphere.cli import inv_cmds
 
-    offered = {command.name for command in inv_cmds.snap_app.registered_commands}
+    # Aliases excluded: `ls` is `list` under a second name, and the question here is which
+    # *operations* are offered rather than how many ways there are to spell them.
+    offered = {command.name for command in inv_cmds.snap_app.registered_commands
+               if not command.hidden}
     assert offered == {"list", "tree", "info"}, offered
 
     from tests.commands import leaf_commands

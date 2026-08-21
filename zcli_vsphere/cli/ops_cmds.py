@@ -922,7 +922,7 @@ def register(vm_app: typer.Typer) -> None:
             _step(out, "power", "poweredOn", "")
         out.print()
 
-    @vm_app.command("tasks")
+    @vm_app.command("task")
     def vm_tasks(ctx: typer.Context, ref: str = typer.Argument(None),
                  limit: int = typer.Option(15, "-n", "--limit")) -> None:
         """Recent tasks, for one object or the whole environment."""
@@ -934,7 +934,7 @@ def register(vm_app: typer.Typer) -> None:
         items = ops.recent_tasks(session, entity, limit)
         _print_activity(state, items, kind="task")
 
-    @vm_app.command("events")
+    @vm_app.command("event")
     def vm_events(ctx: typer.Context, ref: str = typer.Argument(None),
                   limit: int = typer.Option(15, "-n", "--limit")) -> None:
         """Recent events, for one object or the whole environment."""
@@ -998,6 +998,23 @@ def task_duration(item: dict) -> str:
     return theme.human_duration((end - started).total_seconds())
 
 
+def _activity_mark(state: str) -> tuple[str, str]:
+    """The mark in front of one task or event, and its colour.
+
+    Running is a *state*, and it used to be drawn as the same grey dot as "queued" and
+    "unknown" — which reads as nothing to report on the one row whose answer has not
+    arrived yet. It is a play mark, in the blue this tool uses for what is informational
+    and live rather than good or bad.
+    """
+    if state == "success":
+        return theme.OK, "ok"
+    if state == "error":
+        return theme.FAIL, "crit"
+    if state == "running":
+        return theme.RUNNING, "info"
+    return "·", "muted"
+
+
 def _print_activity(state, items: list[dict], *, kind: str) -> None:
     import textwrap
 
@@ -1025,9 +1042,8 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
         if stamp:
             line.append(f"{item.get('env') or '':<{stamp + 2}}", style="accent")
         if kind == "task":
-            ok = item["state"] == "success"
-            line.append(theme.OK if ok else theme.FAIL if item["state"] == "error" else "·",
-                        style="ok" if ok else "crit" if item["state"] == "error" else "muted")
+            mark, style = _activity_mark(item["state"])
+            line.append(mark, style=style)
             when = item["start"] or item["queued"]
             line.append(f" {pageview.stamp(when)}  ", style="muted")
             line.append(f"{item['name']:<30.30}", style="ink")

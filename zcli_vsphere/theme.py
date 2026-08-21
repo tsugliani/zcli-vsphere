@@ -346,6 +346,10 @@ DASH = "—"
 # A newer build exists. Deliberately not a coloured dot: an update is a direction, and
 # type or state is never conveyed by colour alone anywhere else in this app either.
 UP = "↑"
+# A task that is still going. A grey dot said "nothing to report", which is the opposite
+# of what a running task is — it is the row you are watching, and it is the only one on the
+# listing whose answer has not arrived yet.
+RUNNING = "▶"
 BAR_FULL = "█"
 BAR_EMPTY = "░"
 

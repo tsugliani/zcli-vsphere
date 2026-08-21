@@ -208,7 +208,30 @@ def _lun_line(lun, widths: list[int]) -> Text:
     return out
 
 
-def config_blocks(detail) -> list[tuple[str, list[tuple[str, Text, None]]]]:
+def _pnic_rows(detail, widths, *, expanded: bool) -> list[tuple[str, Text, None]]:
+    """The NIC rows, with the card's own name under each one when it is asked for.
+
+    `Ethernet Controller X710 for 10GbE SFP+` is what a vendor asks for first and what the
+    row has no room for — it is longer than the address, the link, the driver and both
+    versions together. So it sits behind a triangle: the row says there is more, and the
+    key says how to see it.
+    """
+    rows: list[tuple[str, Text, None]] = []
+    for nic in detail.pnics:
+        line = _pnic_line(nic, widths)
+        if nic.hardware:
+            mark = Text(f"{'▾' if expanded else '▸'} ", style=theme.MUTED)
+            line = mark + line
+        else:
+            line = Text("  ") + line
+        rows.append((nic.device, line, None))
+        if expanded and nic.hardware:
+            rows.append(("", Text(f"    {nic.hardware}", style=theme.VERSION), None))
+    return rows
+
+
+def config_blocks(detail, *, nics_expanded: bool = False
+                  ) -> list[tuple[str, list[tuple[str, Text, None]]]]:
     """The five sections a host's configuration produces, for whoever is drawing them.
 
     Built here rather than on the screen because the CLI prints the same five, and a
@@ -231,8 +254,7 @@ def config_blocks(detail) -> list[tuple[str, list[tuple[str, Text, None]]]]:
          [("", text, theme.CYAN if hint == "head" else
            theme.MUTED if hint == "muted" else theme.INK)
           for text, hint in hostinfo.topology(detail.switches)]),
-        ("PHYSICAL NICS",
-         [(nic.device, _pnic_line(nic, pnic_w), None) for nic in detail.pnics]),
+        ("PHYSICAL NICS", _pnic_rows(detail, pnic_w, expanded=nics_expanded)),
         ("VMKERNEL PORTS",
          [(vmk.device, _vmk_line(vmk, vmk_w), None) for vmk in detail.vmknics]),
         ("STORAGE ADAPTERS",
