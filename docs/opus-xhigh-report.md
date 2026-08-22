@@ -1,9 +1,10 @@
 # Code audit — zcli-vsphere at 0.2.5
 
-> **Status, 2026-08-22.** The five *Now* items in §9 are done, along with item 6 from
-> *Next* — the keymap guard they all depended on. What each turned into, including where
-> the recommendation here was wrong, is recorded in §9. Everything from item 7 onward is
-> still open.
+> **Status, 2026-08-22.** Items 1–19 and 21–24 are done, one commit each, on `main`.
+> Item 20 — merging the CLI and TUI page builders — is on the branch
+> `item-20-page-builders`, so its effect on both surfaces can be compared before it lands.
+> What each item turned into, including three places where the recommendation here was
+> wrong, is recorded in §9.
 
 An audit for bloat, dead code, over-abstraction and drift, commissioned after five releases
 in a few days. Every claim below was checked against the source; where a search *suggested*
