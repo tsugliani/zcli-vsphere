@@ -53,6 +53,3 @@ class Registry:
     def busy_with(self, template: str) -> bool:
         job = self.jobs.get(template)
         return job is not None and job.running
-
-    def forget(self, template: str) -> None:
-        self.jobs.pop(template, None)

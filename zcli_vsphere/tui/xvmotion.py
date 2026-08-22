@@ -152,7 +152,9 @@ def disclosure(src_env: str, dst_env, connected: bool) -> Text:
     return out
 
 
-def placement_summary(plan: xvmotion.Plan) -> Text:
+def placement_summary() -> Text:
+    """Phase 2's one line. Takes nothing: what it says is true of every plan, and the
+    `plan` it used to accept was never read."""
     out = Text()
     out.append("   every object below is resolved on the destination, not the source\n",
                style=theme.MUTED)
@@ -390,7 +392,7 @@ class XvMotionWizard(ModalScreen[None]):
                 getattr(getattr(self.session, "env", None), "name", "?"),
                 self.plan.env, self.plan.session is not None))
         elif self.phase == 2:
-            content.update(placement_summary(self.plan))
+            content.update(placement_summary())
         elif self.phase == 3:
             content.update(Text(""))
             self.query_one("#xvm-nets", Static).update(network_lines(self.plan))

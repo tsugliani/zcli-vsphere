@@ -225,7 +225,7 @@ def register(template_app: typer.Typer, vm_app: typer.Typer) -> None:
                             detail="linked: " + ", ".join(dependents),
                             hint="delete or convert those VMs first",
                         )
-                    _warn_replace(plan, session, yes=yes or state.yes)
+                    _warn_replace(plan, yes=yes or state.yes)
 
             out = render.console()
             results = []
@@ -544,7 +544,7 @@ def _ok(out, label: str, text: str, note: str = "") -> None:
     out.print(line)
 
 
-def _warn_replace(plan: importer.Plan, session, *, yes: bool) -> None:
+def _warn_replace(plan: importer.Plan, *, yes: bool) -> None:
     out = render.console()
     out.print()
     out.print(Padding(Text(f"{theme.WARN} DESTRUCTIVE", style="crit"), (0, 0, 1, 2)))

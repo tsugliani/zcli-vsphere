@@ -1412,18 +1412,18 @@ def test_a_vm_with_no_addresses_says_why_rather_than_showing_a_blank():
     original = detail.ops.nics
     detail.ops.nics = lambda vm: list(vm.adapters)
     try:
-        text, _colour = address_silence(VM([adapter()]), N(), tools_running=False)
+        text, _colour = address_silence(VM([adapter()]), tools_running=False)
         assert "Tools is not running" in text, text
 
-        text, _colour = address_silence(VM([]), N(), tools_running=True)
+        text, _colour = address_silence(VM([]), tools_running=True)
         assert "no network adapter" in text, text
 
-        text, colour = address_silence(VM([adapter(connected=False)]), N(),
+        text, colour = address_silence(VM([adapter(connected=False)]),
                                        tools_running=True)
         assert "disconnected" in text and colour == theme.ORANGE, text
 
         # ploup: Tools running, adapter connected, guest reporting nothing.
-        text, colour = address_silence(VM([adapter()]), N(), tools_running=True)
+        text, colour = address_silence(VM([adapter()]), tools_running=True)
         assert "none reported by the guest" in text, text
         assert "DHCP" in text, "it should say what to go and look at"
         assert colour == theme.ORANGE, "a VM that should have an address and has none"

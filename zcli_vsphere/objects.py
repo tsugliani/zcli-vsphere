@@ -1129,22 +1129,6 @@ def tag_for_vim(name: str) -> str:
 # the operator's fingers between keystrokes; a stable order preserves muscle memory.
 PALETTE_ORDER = ("vm", "h", "cl", "va", "pg", "ds", "tpl")
 
-# Which path root each type lives under — this is also the explorer's lens mapping,
-# because vSphere's four inventory folders and the four hierarchies are the same thing.
-ROOT_FOR = {
-    "pod": "datastore",
-    "vm": "vm",
-    "tpl": "vm",
-    "f": "vm",
-    "va": "host",
-    "h": "host",
-    "cl": "host",
-    "rp": "host",
-    "ds": "datastore",
-    "pg": "network",
-    "dvs": "network",
-}
-
 HIERARCHIES: dict[str, dict[str, tuple[str, ...]]] = {
     # `vc` is the root of every lens: a datacenter is not the top of anything, it is a
     # thing inside a vCenter, and a tree that started at the datacenter said otherwise —

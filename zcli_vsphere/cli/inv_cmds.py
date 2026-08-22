@@ -207,7 +207,7 @@ vm_app.command("templates")(_list_for("tpl"))
 # ── info ─────────────────────────────────────────────────────────────────────
 
 
-def _identity(session, row: dict) -> list[tuple[str, Text]]:
+def _identity(row: dict) -> list[tuple[str, Text]]:
     """Both identifiers, always. A power user pastes a moref into a REST call or a
     support ticket, so it is never hidden behind a flag."""
     return [
@@ -316,7 +316,7 @@ def _vm_blocks(row: dict, session) -> list:
         ("STORAGE", _vm_storage_rows(session, row) + _vm_cdrom_rows(row)),
         ("GUEST FILESYSTEMS", _vm_mount_rows(session, row)),
         ("OVF PROPERTIES", _vm_property_rows(vm)),
-        ("IDS", _identity(session, row) + [render.kv("uuid", row.get("config.uuid", theme.DASH))]),
+        ("IDS", _identity(row) + [render.kv("uuid", row.get("config.uuid", theme.DASH))]),
     ]
 
 
@@ -1040,7 +1040,7 @@ def _info_for(tag: str, blocks):
         session = state.session()
         row = inventory.resolve_one(session, ref, tag)
         spec = TYPES[tag]
-        built = _pick_sections(blocks(row, session) + [("IDS", _identity(session, row))],
+        built = _pick_sections(blocks(row, session) + [("IDS", _identity(row))],
                                section)
         if state.as_json:
             render.print_json({**render.json_row(spec, row),
@@ -2643,7 +2643,7 @@ def alarm_clear(
             "metric alarms are not touched: vCenter re-evaluates those itself")
 
 
-def _activity(state, reader, limit: int, ref: str, type_: str, everywhere: bool, kind: str):
+def _activity(state, reader, limit: int, ref: str, type_: str, everywhere: bool):
     """`events` and `tasks`, across whichever environments the run covers.
 
     Both refused `-e "cloud, timetest"` outright and ignored `--all-envs`, which on the two
@@ -2710,7 +2710,7 @@ def events_cmd(
 
     state = state_of(ctx)
     _print_activity(state, _activity(state, ops.recent_events, limit, ref, type_,
-                                     everywhere, "event"), kind="event")
+                                     everywhere), kind="event")
 
 
 def _since(text: str) -> datetime:
@@ -2812,7 +2812,7 @@ def tasks_cmd(
     from .ops_cmds import _print_activity
 
     state = state_of(ctx)
-    items = _activity(state, ops.recent_tasks, limit, ref, type_, everywhere, "task")
+    items = _activity(state, ops.recent_tasks, limit, ref, type_, everywhere)
     if any((user, name, message, since, until)):
         window = (_since(since) if since else None, _since(until) if until else None)
         items = [item for item in items
@@ -3251,37 +3251,6 @@ vm_app.command("ssh")(_ssh_cmd("vm"))
 host_app.command("ssh")(_ssh_cmd("h"))
 
 
-def _find_elsewhere(state, pattern: str, type_: str | None) -> None:
-    """The same search, against every other environment's cached index.
-
-    Read from disk, never from the network: answering live would mean logging into four
-    vCenters before the first letter had finished being typed. The age of each answer is
-    shown because an index is a photograph, and one taken two days ago is worth having and
-    worth knowing about.
-    """
-    from .. import index as index_mod
-
-    hits, unindexed = index_mod.everywhere(
-        pattern, exclude=state.env_name or "", tags=(type_,) if type_ else None
-    )
-    out = render.console()
-    if hits:
-        out.print(Padding(Text("elsewhere", style="sect"), (1, 0, 0, 2)))
-        for row in hits:
-            line = Text("  ")
-            line.append(f"{row['_env']:<12}", style="accent")
-            line.append(f"{row.get('tag', ''):<5}", style="head")
-            line.append(f"{row.get('name', ''):<28.27}")
-            line.append(f"{row.get('path', '')}", style="muted")
-            line.append(f"   {row['_age']}", style="muted")
-            out.print(line)
-    if unindexed:
-        out.print(Padding(
-            Text(f"{theme.WARN} not indexed: {', '.join(unindexed)} — "
-                 f"zcli-vsphere -e NAME index", style="warn"), (1, 0, 0, 2)))
-    elif not hits:
-        out.print(Padding(Text("nothing elsewhere", style="muted"), (1, 0, 0, 2)))
-
 
 def _index_counts(rows: list[dict]) -> list[tuple[str, int]]:
     """How many of each type an index holds, from the top of the inventory down.
@@ -3566,7 +3535,7 @@ def inspect_cmd(
             values, refused = inspection.read(session, obj, [p.name for p in info.props])
 
     if path:
-        _inspect_path(state, row, info, values, refused, path)
+        _inspect_path(state, row, values, refused, path)
         return
 
     nodes = [
@@ -3638,7 +3607,7 @@ def _inspect_nodes(nodes, optional: list[bool] | None = None) -> None:
         out.print(line)
 
 
-def _inspect_path(state, row, info, values, refused, path: str) -> None:
+def _inspect_path(state, row, values, refused, path: str) -> None:
     """Descend into one property. Free: the batched read already brought the subtree back."""
     from .. import inspection
     from ..errors import UsageError

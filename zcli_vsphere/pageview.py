@@ -28,7 +28,7 @@ def _spaced(name: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", " ", name)
 
 
-def address_silence(vm, guest, tools_running: bool) -> tuple[str, str | None]:
+def address_silence(vm, tools_running: bool) -> tuple[str, str | None]:
     """Why there are no addresses to show, in the terms the operator can act on.
 
     Three different situations that look identical as a blank line: nobody to ask, nobody
@@ -302,7 +302,7 @@ def tools_rows(row: dict, vm, *, continued: str = " ") -> list:
             # An empty section reads as a fault in this tool — it was reported as
             # one. Silence is never the answer: either the guest cannot be asked, or
             # it was asked and had nothing to say, and those are different problems.
-            why, colour = address_silence(vm, guest, tools == "guestToolsRunning")
+            why, colour = address_silence(vm, tools == "guestToolsRunning")
             tools_block.append(("addresses", why, colour))
         for index, (address, where) in enumerate(found):
             line = Text(address, style=theme.IP)

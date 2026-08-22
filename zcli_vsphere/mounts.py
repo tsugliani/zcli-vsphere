@@ -250,5 +250,5 @@ def mount(plan: Plan, report: Callable[[Mounted], None] | None = None) -> list[M
             for row in plan.hosts]
 
 
-__all__ = ["LANES", "NFS3", "NFS41", "Mounted", "Plan", "Share", "hosts_without",
-           "mount", "mounted_on", "share_of", "vmknics"]
+__all__ = ["NFS3", "NFS41", "Mounted", "Plan", "Share", "hosts_without",
+           "mount", "share_of", "vmknics"]

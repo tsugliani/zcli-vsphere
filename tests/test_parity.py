@@ -11,7 +11,6 @@ import typer.main
 
 from zcli_vsphere.cli import app as cli_app
 from zcli_vsphere.objects import PALETTE_ORDER, TYPES
-from zcli_vsphere.tui.app import VIEWS
 
 pytestmark = pytest.mark.unit
 
@@ -48,6 +47,7 @@ def test_every_listable_type_is_reachable_in_the_tui():
     """
     from zcli_vsphere.objects import HIERARCHIES
     from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.widgets import VIEW_BAR
 
     cli = _command_names(cli_app)
     listable = {"vm", "h", "cl", "pg", "ds", "va", "tpl"}
@@ -58,18 +58,25 @@ def test_every_listable_type_is_reachable_in_the_tui():
     in_explorer = {tag for table in HIERARCHIES.values()
                    for children in table.values() for tag in children}
 
+    # The flat list views: the entries on the view bar that are object types, which is the
+    # two whose lists say something a tree cannot — datastore usage, and a portgroup's VLAN
+    # and uplinks. Read off the bar the app draws rather than from a tuple beside it; the
+    # tuple existed, had no production reader, and was held up by this test alone.
+    views = {tag for tag, _label in VIEW_BAR if tag in TYPES}
+
     for tag in listable:
         assert f"{group_for[tag]} list" in cli, f"{tag} has no CLI list command"
         if tag in DEDICATED_SCREENS:
             key = DEDICATED_SCREENS[tag]
             assert key in app_keys, f"{tag} claims a dedicated screen on {key}, which is unbound"
         else:
-            assert tag in VIEWS or tag in in_explorer, (
+            assert tag in views or tag in in_explorer, (
                 f"{tag} is listable in the CLI and has neither a view nor a place in the tree"
             )
 
-    for view in VIEWS:
-        assert view in TYPES, f"TUI view {view} is not an object type"
+    assert views == {"pg", "ds"}, (
+        f"the view bar's object-type entries changed: {sorted(views)} — if that is "
+        "deliberate, this listing's expectations move with it")
 
 
 def test_searchable_types_are_all_real():

@@ -299,37 +299,13 @@ def test_the_host_column_keeps_json_clean(esxi):
     assert column.raw(row) == "8.0.3"
 
 
-def test_the_history_lists_every_release_since_the_running_one(esxi):
-    """Asked for: expand the update row to see all the releases and their dates.
-
-    "Twenty-one behind" is a count. Whether those twenty-one span four months or four
-    years is the difference between a patch window and a conversation with somebody, and
-    only the dates carry that.
-    """
-    update = lifecycle.for_host(esxi, {"config.product.version": "8.0.3",
-                                       "config.product.build": "24022515"})
-    assert update is not None
-
-    rows = lifecycle.history(update)
-    assert len(rows) == update.behind, "the history and the count disagree"
-    assert rows[0][0] == update.latest.name, "the newest release is not listed first"
-    for _name, detail in rows:
-        assert "build" in detail
-    # Newest first, all the way down — a list that wandered would be read as chronological.
-    builds = [r.build for r in update.between]
-    assert builds == sorted(builds, reverse=True)
-    # And every one of them is genuinely newer than what is running, on its own line.
-    assert all(r.build > update.running and r.line == update.line for r in update.between)
-
-
-def test_nothing_to_expand_when_there_is_no_update(esxi):
-    """A host on the newest build has no history, and an empty expansion would read as
-    a fetch that failed."""
+def test_a_host_on_the_newest_build_has_nothing_to_copy(esxi):
+    """`Ctrl+Y` on a fully-patched host must offer nothing rather than an empty row, which
+    reads as a fetch that failed."""
     newest = max(r.build for r in esxi.releases.values() if r.line == "8.0")
     update = lifecycle.for_host(esxi, {"config.product.version": "8.0.3",
                                        "config.product.build": str(newest)})
     assert update is None
-    assert lifecycle.history(update) == []
     assert lifecycle.copyables(update) == []
 
 

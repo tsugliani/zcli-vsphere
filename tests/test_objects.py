@@ -14,7 +14,6 @@ from zcli_vsphere.objects import (
     HIERARCHIES,
     HIERARCHY_LABELS,
     PALETTE_ORDER,
-    ROOT_FOR,
     TYPES,
 )
 
@@ -53,12 +52,6 @@ def test_hierarchies_reference_real_tags():
             assert parent in TYPES, f"{lens}: unknown parent tag {parent}"
             for child in children:
                 assert child in TYPES, f"{lens}: unknown child tag {child}"
-
-
-def test_root_mapping_references_real_tags():
-    for tag, root in ROOT_FOR.items():
-        assert tag in TYPES
-        assert root in ("vm", "host", "datastore", "network")
 
 
 def test_columns_render_from_an_empty_row():
@@ -115,16 +108,18 @@ def test_bar_never_shows_a_block_at_zero():
     assert theme.bar(100) == theme.BAR_FULL * 10
 
 
-def test_usage_thresholds():
-    assert theme.usage_style(50) == "ok"
-    assert theme.usage_style(80) == "warn"
-    assert theme.usage_style(95) == "crit"
-
-
 def test_style_names_all_resolve_to_hex():
-    """The TUI has no Rich theme, so any style name a descriptor can return must map."""
-    for name in ("ok", "warn", "crit", "muted", "info", "head", "accent", "ink"):
-        assert theme.hexed(name).startswith("#")
+    """The TUI has no Rich theme, so every name it might hex has to map to a literal.
+
+    Over the map rather than a list of eight names typed out here: an entry added to
+    STYLE_HEX with a name instead of a hex would resolve to itself and colour nothing.
+    Whether a *descriptor* can return a name that is not in this map at all is the other
+    half, and lives in test_tui_contract.py.
+    """
+    assert theme.STYLE_HEX, "the style map is empty"
+    for name, value in theme.STYLE_HEX.items():
+        assert value.startswith("#"), f"{name} maps to {value!r}, which is not a colour"
+        assert theme.hexed(name) == value
 
 
 def test_a_standard_portgroup_gets_its_vlan_from_the_hosts_that_define_it():

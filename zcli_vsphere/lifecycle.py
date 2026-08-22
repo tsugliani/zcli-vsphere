@@ -544,24 +544,6 @@ def release_copyables(release: Release) -> list[tuple[str, str]]:
     return out
 
 
-def history(update: Update | None) -> list[tuple[str, str]]:
-    """Every release published on this line since the one running, as label/value rows.
-
-    Newest first, one per line, each with its date — because "four behind" says how many
-    and not how long, and four releases across four months and across four years are not
-    the same estate.
-    """
-    if update is None or not update.between:
-        return []
-    rows = []
-    for release in update.between:
-        detail = f"build {release.build}"
-        if release.date:
-            detail = f"{release.date}   {detail}"
-        rows.append((release.name, detail))
-    return rows
-
-
 def lines(update: Update | None, feed: Feed) -> list[tuple[str, str]]:
     """The update block as label/value rows, for a detail page to render.
 

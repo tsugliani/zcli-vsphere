@@ -33,7 +33,7 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
             entities = vapps.members(session, row["obj"])
 
             if state.dry_run:
-                _print_order(session, row, entities, title=f"would {verb}")
+                _print_order(entities, title=f"would {verb}")
                 return
 
             if destructive and not (yes or state.yes):
@@ -113,7 +113,7 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         if state.as_json:
             render.print_json([e.__dict__ for e in entities])
             return
-        _print_order(session, row, entities, title=f"{row['name']} · start order")
+        _print_order(entities, title=f"{row['name']} · start order")
 
     @vapp_app.command("order-set")
     def order_set(
@@ -518,7 +518,7 @@ def _default_pool(session):
     )
 
 
-def _print_order(session, row, entities, *, title: str) -> None:
+def _print_order(entities, *, title: str) -> None:
     out = render.console()
     out.print()
     out.print(Padding(Text(title, style="bold"), (0, 0, 1, 2)))

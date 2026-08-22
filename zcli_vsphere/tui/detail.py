@@ -309,7 +309,7 @@ class ConfirmActionScreen(ModalScreen[bool]):
         self.dismiss(False)
 
 
-def update_rows(update, feed, expanded: bool = False) -> list:
+def update_rows(update, feed) -> list:
     """The update block, for either page that shows one.
 
     One renderer for both because it is one question — an operator should not have to
@@ -331,16 +331,6 @@ def update_rows(update, feed, expanded: bool = False) -> list:
             continue
         out.append((label, value, colour if label in ("update", "released") else None))
 
-    past = lifecycle.history(update) if expanded else []
-    if past:
-        # Measured, not guessed: a release name is `vCenter Server 8.0 Update 3j` on one
-        # line and `ESXi 8.0 Update 3` on the next.
-        width = max(len(name) for name, _detail in past) + 3
-        out.append(("", Text(""), None))
-        for name, detail in past:
-            line = Text(f"{name:<{width}}", style=theme.INK)
-            line.append(detail, style=theme.MUTED)
-            out.append(("", line, None))
     return out
 
 
@@ -364,12 +354,12 @@ def version_line(version, build, feed, prefix: str = "") -> Text:
     return line
 
 
-def _update_row(row: dict, expanded: bool = False) -> list:
+def _update_row(row: dict) -> list:
     """The update block under a host's version."""
     from .. import lifecycle
 
     feed = lifecycle.cached("esxi")
-    return update_rows(lifecycle.for_host(feed, row), feed, expanded)
+    return update_rows(lifecycle.for_host(feed, row), feed)
 
 
 def short_host(name: str) -> str:
@@ -1216,9 +1206,6 @@ class DetailScreen(DeployRunner, Screen):
         Binding("h", "shell", "ssh", show=False),
         Binding("g", "related", "related objects", show=False),
         Binding("ctrl+y", "copy_menu", "identifiers", show=False),
-        # Shift, like `F` for force-sync and `D` for deploy: a related-but-distinct action
-        # on a key of its own. `u` is already vApp suspend, and one key cannot mean two
-        # things. Only the two pages that show an update offer it.
     ]
 
     # The pages the release feed says anything about.
@@ -1255,7 +1242,6 @@ class DetailScreen(DeployRunner, Screen):
         self._groups_expanded = False
         # The NIC's own model name, which is longer than the whole row it belongs to.
         self._nics_expanded = False
-        # ...and the pages that show an update collapse its history, on the same key.
         self._disk_cache: dict[str, list] = {}
         self._live = None
         self._fast = False
@@ -1286,12 +1272,10 @@ class DetailScreen(DeployRunner, Screen):
             [("x", "actions"), ("v", "events"), ("h", "ssh"), ("g", "related"),
              ("r", "refresh"),
              # Only where it does something. A footer that names a key this page ignores
-             # is the drift the keymap test exists to catch.
-             # `U` only, though `space` also does something here. Expansion hints live on
-             # the thing they expand — the datastore page has done it that way since it
-             # gained one — and adding this to the footer pushed `^K search` and
-             # `esc/q/← back` off the end of a 110-column terminal, which is a worse
-             # footer than one that says less.
+             # is the drift the keymap test exists to catch. Expansion hints live on the
+             # thing they expand — the datastore page has done it that way since it gained
+             # one — rather than in here, where they pushed `^K search` and `esc/q/← back`
+             # off the end of a 110-column terminal.
              ("^Y", "identifiers"),
              ("^K", "search"), ("esc/q/←", "back")],
             id="hints",

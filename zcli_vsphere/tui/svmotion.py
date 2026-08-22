@@ -52,6 +52,10 @@ class SvMotionScreen(ModalScreen[None]):
         self._moving = False
         self._done = False
         self._percent = 0.0
+        # What Enter chose, held rather than re-read from the cursor: nothing stops the
+        # cursor moving during a relocate, and the pane used to name whichever datastore
+        # it had landed on — for the progress line and for the sentence afterwards.
+        self._target: svmotion.Target | None = None
 
     # ── layout ───────────────────────────────────────────────────────────────
 
@@ -110,6 +114,7 @@ class SvMotionScreen(ModalScreen[None]):
                         f"occupies {human_bytes(self.plan.moving)}")
             return
         self._moving = True
+        self._target = target
         self._paint()
         self._move(target)
 
@@ -132,6 +137,7 @@ class SvMotionScreen(ModalScreen[None]):
 
     def _moved(self, target: svmotion.Target, error: str | None) -> None:
         self._moving = False
+        self._target = target
         self._done = error is None
         self.error = error
         if error is None:
@@ -219,13 +225,13 @@ class SvMotionScreen(ModalScreen[None]):
         if self._moving:
             bar = Text("  ")
             bar.append_text(progress_bar(self._percent))
-            bar.append(f"  moving to {self.plan.targets[self.cursor].name} …",
+            bar.append(f"  moving to {self._target.name if self._target else '?'} …",
                        style=theme.MUTED)
             result.update(bar)
         elif self._done:
             done = Text(f"  {theme.OK} ", style=theme.GREEN)
             done.append(f"{self.plan.vm} is on "
-                        f"{self.plan.targets[self.cursor].name}", style=theme.GREEN)
+                        f"{self._target.name if self._target else '?'}", style=theme.GREEN)
             result.update(done)
         elif self.error:
             result.update(Text(f"  {theme.FAIL} {self.error}", style=theme.RED))

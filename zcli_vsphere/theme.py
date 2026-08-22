@@ -525,16 +525,6 @@ def behind_colour(count: float) -> str:
     return DEEP_RED
 
 
-def usage_style(pct: float) -> str:
-    """Colour a usage percentage. The thresholds are the whole point of the bars:
-    a nearly-full datastore has to be visible without reading the number."""
-    if pct >= 90:
-        return "crit"
-    if pct >= 75:
-        return "warn"
-    return "ok"
-
-
 # Eighth-blocks, for bars where the interesting values sit in a narrow band. A 0-100%
 # bar spends most of its width on range nobody is using: every vSAN disk group on a
 # healthy cluster lands between 16% and 35%, which at ten cells is two or three blocks

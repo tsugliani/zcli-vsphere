@@ -226,10 +226,6 @@ class VmStorage:
         return max(self.committed + self.uncommitted, self.configured)
 
     @property
-    def oldest_snapshot(self) -> Snapshot | None:
-        return min(self.snapshots, key=lambda s: s.age_days * -1) if self.snapshots else None
-
-    @property
     def replica_factor(self) -> float:
         return self.policy.factor if self.policy else 1.0
 

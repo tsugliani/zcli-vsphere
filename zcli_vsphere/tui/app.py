@@ -54,12 +54,6 @@ STYLE = Path(__file__).with_name("style.tcss")
 
 log = mod("tui")
 
-# The flat list views, which is now only the two whose lists say something a tree cannot:
-# datastore usage, and a portgroup's VLAN and uplinks. Everything else on the bar is a
-# screen of its own; the order the bar is walked in lives in VIEW_BAR.
-VIEWS = ("pg", "ds")
-
-
 @dataclass
 class LensIndex:
     """One vCenter's parenthood, for one lens.

@@ -215,4 +215,4 @@ def _managed_from(vm, moref: str):
     return vim.Datastore(moref, vm._stub)
 
 
-__all__ = ["TIGHT_PCT", "Plan", "Target", "check", "move", "occupied", "targets"]
+__all__ = ["TIGHT_PCT", "Plan", "Target", "check", "move", "targets"]

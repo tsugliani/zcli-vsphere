@@ -131,15 +131,5 @@ def copy(text: str) -> bool:
     return _helpers(text) or to_terminal(text)
 
 
-def available() -> bool:
-    """Whether anything can hold a clipboard for us: a local helper, or a terminal."""
-    if any(shutil.which(helper[0]) for helper in HELPERS):
-        return True
-    try:
-        os.close(os.open("/dev/tty", os.O_WRONLY | os.O_NOCTTY))
-    except OSError:
-        return False
-    return True
 
-
-__all__ = ["HELPERS", "available", "copy", "over_ssh", "to_terminal"]
+__all__ = ["copy", "over_ssh", "to_terminal"]
