@@ -2062,7 +2062,7 @@ def test_a_page_never_builds_on_the_ui_thread():
 
 def test_short_host_keeps_addresses_intact():
     """Splitting on the first dot turns 10.0.0.50 into "172"."""
-    from zcli_vsphere.tui.layout import short_host
+    from zcli_vsphere.objects import short_host
 
     assert short_host("esxi11.cloud.zpod.io") == "esxi11"
     assert short_host("10.0.0.50") == "10.0.0.50"
@@ -5002,32 +5002,27 @@ def test_a_datastore_missing_from_one_host_is_flagged_and_a_local_one_is_not():
     """Three hosts of four is a placement trap: everything works until HA or DRS puts a VM
     on the fourth. A local disk on one host of four is not — it is a local disk, and a
     check that cries wolf about those is one nobody reads."""
-    import asyncio
-
+    from zcli_vsphere import pageview
     from zcli_vsphere.demo import DemoSession
-    from zcli_vsphere.tui.app import ZcliApp
-    from zcli_vsphere.tui.detail import DetailScreen
 
     session = DemoSession()
     shared = next(r for r in session.cached("ds") if r["name"] == "ssd-04")
     whole = next(r for r in session.cached("ds") if r["name"] == "ssd-01")
     local = next(r for r in session.cached("ds") if r["name"].startswith("storageLocal-"))
 
-    async def gaps(row) -> list[str]:
-        app = ZcliApp(session)
-        async with app.run_test(size=(120, 30)) as pilot:
-            await pilot.pause()
-            screen = DetailScreen(row)
-            app.push_screen(screen)
-            await pilot.pause()
-            return [value.plain for _label, value, _style in screen._ds_gaps()]
+    # Against `pageview`, which both surfaces now build this section from — it was a
+    # method on the detail screen, so the command line said "hosts 3" where the page said
+    # which three and which one was missing.
+    def gaps(row) -> list[str]:
+        return [str(getattr(value, "plain", value))
+                for _label, value, _style in pageview._ds_gaps(session, row)]
 
-    flagged = asyncio.run(gaps(shared))
+    flagged = gaps(shared)
     assert flagged and "3 of 4 hosts" in flagged[0]
     assert "esxi14" in flagged[0], "and says which host cannot see it"
 
-    assert asyncio.run(gaps(whole)) == [], "a datastore every host mounts is silent"
-    assert asyncio.run(gaps(local)) == [], "and so is a local disk"
+    assert gaps(whole) == [], "a datastore every host mounts is silent"
+    assert gaps(local) == [], "and so is a local disk"
 
 
 def test_a_drs_fault_is_readable_without_being_reworded():

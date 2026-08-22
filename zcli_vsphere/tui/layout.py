@@ -12,6 +12,7 @@ from __future__ import annotations
 from rich.text import Text
 
 from .. import (
+    pageview,
     theme,
 )
 from .widgets import (
@@ -49,7 +50,8 @@ NET_COL = 9
 # A blank label means "full width, this row does its own alignment" — the topology diagram
 # and the attached-VM lists rely on it. A label of one space is the other case: a value
 # continued onto another line, which should sit under the value column above it.
-CONTINUED = " "
+# Both markers come from `pageview`, which is where the builders that emit them live.
+CONTINUED = pageview.CONTINUED
 def _pct(part: float, whole: float) -> float:
     return 0.0 if not whole else max(0.0, min(100.0, part / whole * 100))
 def _rate(kbps: float) -> str:
@@ -124,14 +126,6 @@ def _update_row(row: dict) -> list:
 
     feed = lifecycle.cached("esxi")
     return update_rows(lifecycle.for_host(feed, row), feed)
-def short_host(name: str) -> str:
-    """Drop the domain from a hostname — but never from an address.
-
-    Every host in a cluster shares a domain, so it is noise. Splitting on the first dot
-    turns 10.0.0.50 into "172", which is how a perfectly good table starts lying.
-    """
-    first = name.split(".")[0]
-    return name if first.isdigit() else first
 def _backing_ref(device) -> str:
     """The portgroup a NIC is attached to, whichever backing it uses.
 

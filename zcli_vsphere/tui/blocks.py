@@ -41,6 +41,7 @@ from ..objects import (
     human_bytes,
     plural,
     shares_text,
+    short_host,  # noqa: F401
     vm_consumed_pct,
     vm_cpu_pct,
     vm_mem_pct,
@@ -61,7 +62,6 @@ from .layout import (
     _pct,
     _rate,
     _update_row,
-    short_host,
     update_rows,
     version_line,
 )
@@ -676,32 +676,11 @@ class PageBlocks:
         return rows
     def _ds_blocks(self):
         row = self.row
-        capacity = row.get("summary.capacity", 0)
-        free = row.get("summary.freeSpace", 0)
-        pct = ((capacity - free) / capacity * 100) if capacity else 0
         return [
-            (
-                "CAPACITY",
-                [
-                    ("type", row.get("summary.type", "?"), None),
-                    ("capacity", human_bytes(capacity), None),
-                    ("free", human_bytes(free), theme.GREEN),
-                    # Gradient rather than three buckets: 79% and 81% are not meaningfully
-                    # different, and a hard jump at the boundary implies they are.
-                    ("used", f"{theme.bar(pct, self.bar_cells(BARE_RESERVE))} {pct:.0f}%",
-                     theme.gradient(pct)),
-                ],
-            ),
-            (
-                "ATTACHED",
-                self._ds_hosts() + self._ds_gaps() + [
-                    (
-                        "accessible",
-                        "yes" if row.get("summary.accessible") else "no",
-                        theme.state_colour(row.get("summary.accessible")),
-                    ),
-                ],
-            ),
+            # CAPACITY and ATTACHED come from `pageview`, which is where the command line
+            # gets the same two. The bar's width is this pane's business and is passed in.
+            *pageview.ds_blocks(self.app.session, row,
+                                bar_cells=self.bar_cells(BARE_RESERVE)),
             ("WHERE THE SPACE WENT", self._ds_breakdown_rows()),
             (self._vsan_heading(), self._vsan_rows()),
             (
@@ -890,36 +869,6 @@ class PageBlocks:
             latency = getattr(io_config, "ioLatencyThreshold", None)
             if latency is not None:
                 rows.append(("io latency threshold", f"{latency} ms", None))
-        return rows
-    def _ds_hosts(self):
-        """Which hosts can see this datastore, by name.
-
-        A count answers "is it shared"; the names answer "why can that VM not start
-        there", which is the question people actually arrive with.
-        """
-        from .. import inventory
-
-        mounts = self.row.get("host") or []
-        if not mounts:
-            return [("hosts", theme.DASH, theme.MUTED)]
-        try:
-            names = {r["moref"]: r.get("name", "?")
-                     for r in inventory.rows_for(self.app.session, "h")}
-        except Exception as exc:  # noqa: BLE001
-            log_absent("ds hosts", exc)
-            names = {}
-
-        rows = [("hosts", str(len(mounts)), None)]
-        for index, mount in enumerate(sorted(
-            mounts, key=lambda m: names.get(getattr(m.key, "_moId", ""), "")
-        )):
-            name = names.get(getattr(mount.key, "_moId", ""), "?")
-            state = getattr(getattr(mount, "mountInfo", None), "accessible", None)
-            line = Text(f"{name:<30}", style=theme.INK)
-            if state is not None:
-                line.append("mounted" if state else "not accessible",
-                            style=theme.state_colour("connected" if state else "disconnected"))
-            rows.append((CONTINUED if index else "attached to", line, None))
         return rows
     def _ds_breakdown_rows(self):
         """What is using this datastore, by what the space actually is.
@@ -1288,46 +1237,6 @@ class PageBlocks:
             out.append(("", Text("▾ ", style=theme.AMBER) + head, None))
             for device in disks:
                 out.append(("", self._disk_line(device, this_store), None))
-        return out
-    def _ds_gaps(self):
-        """Hosts in the same cluster that cannot see this datastore.
-
-        A datastore mounted on three hosts of four is a placement trap: everything works
-        until HA or DRS puts a VM on the fourth. vCenter shows the mounts and leaves the
-        subtraction to you.
-        """
-        from .. import inventory
-
-        if not self.row.get("summary.multipleHostAccess"):
-            # A local disk is on one host by design. Reporting "1 of 4 hosts" about it is
-            # a false alarm, and a check that cries wolf is one nobody reads.
-            return []
-
-        mounted = {getattr(getattr(mount, "key", None), "_moId", None)
-                   for mount in (self.row.get("host") or [])}
-        try:
-            hosts = inventory.rows_for(self.app.session, "h")
-            clusters = inventory.rows_for(self.app.session, "cl")
-        except Exception as exc:  # noqa: BLE001
-            log_absent("ds gaps", exc)
-            return []
-
-        out = []
-        for cluster in clusters:
-            prefix = cluster.get("path", "").rstrip("/") + "/"
-            members = [h for h in hosts if h.get("path", "").startswith(prefix)]
-            if not members:
-                continue
-            missing = [h for h in members if h["moref"] not in mounted]
-            # Only where it is a gap rather than a decision: a datastore no host in the
-            # cluster mounts is another cluster's storage, not a misconfiguration here.
-            if missing and len(missing) < len(members):
-                line = Text(f"{len(members) - len(missing)} of {len(members)} hosts",
-                            style=theme.ORANGE)
-                line.append(f" in {cluster.get('name', '?')} — not on ", style=theme.MUTED)
-                line.append(", ".join(short_host(h.get("name", "")) for h in missing[:4]),
-                            style=theme.ORANGE)
-                out.append(("mounted on", line, None))
         return out
     def _cluster_blocks(self):
         row = self.row

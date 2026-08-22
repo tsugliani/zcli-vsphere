@@ -438,7 +438,21 @@ def test_the_cli_shows_every_section_the_tui_does():
 SHARED_PAGES = {
     "pg": ("net_blocks", ("NETWORK",)),
     "va": ("vapp_blocks", ("STATE",)),
+    "ds": ("ds_blocks", ("CAPACITY", "ATTACHED")),
 }
+
+
+def _no_bar(value) -> str:
+    """A row's text with the bar collapsed to one mark.
+
+    How many cells a bar gets is the one thing the two surfaces are *supposed* to disagree
+    about — the page measures its pane, the command line measures the terminal — so a
+    comparison that counted them would fail on the thing this design allows. What has to
+    match is that there is a bar there, and everything either side of it.
+    """
+    import re
+
+    return re.sub(r"[█░▏▎▍▌▋▊▉]+", "█", str(getattr(value, "plain", value)))
 
 
 def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
@@ -457,7 +471,8 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
 
-    builders = {"pg": pages._net_blocks, "va": pages._vapp_blocks}
+    builders = {"pg": pages._net_blocks, "va": pages._vapp_blocks,
+                "ds": pages._ds_blocks}
     session = DemoSession()
     checked = 0
 
@@ -466,20 +481,24 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
         if not rows:
             continue
         row = rows[0]
-        shared = dict(getattr(pageview, shared_name)(session, row))
+        # `ds_blocks` needs to be told how wide its bar is; the others take the row.
+        extra = {"bar_cells": 12} if shared_name == "ds_blocks" else {}
+        shared = dict(getattr(pageview, shared_name)(session, row, **extra))
         assert set(owned) <= set(shared), (
             f"{shared_name} no longer builds {owned}: {list(shared)}")
 
         on_cli = dict(builders[tag](row, session))
         for section in owned:
-            want = [(label or "", str(getattr(value, "plain", value)))
+            # Labels stripped: a continuation row is `" "` in the shared vocabulary and
+            # `""` to the command line's printer — the same row, spelled for two printers.
+            want = [((label or "").strip(), _no_bar(value))
                     for label, value, _style in shared[section]]
-            got = [(label or "", str(getattr(value, "plain", value)))
+            got = [((label or "").strip(), _no_bar(value))
                    for label, value in on_cli[section]]
             assert got == want, f"{tag}.{section} differs on the command line: {got} != {want}"
             checked += 1
 
-    assert checked >= 2, f"only {checked} shared sections were compared"
+    assert checked >= 4, f"only {checked} shared sections were compared"
 
 
 def _documented_commands() -> list[tuple[str, str]]:

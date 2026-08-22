@@ -297,6 +297,16 @@ def ago(seconds: float | None, *, never: str = "never") -> str:
     return f"{seconds // 86400}d ago"
 
 
+def short_host(name: str) -> str:
+    """Drop the domain from a hostname — but never from an address.
+
+    Every host in a cluster shares a domain, so it is noise. Splitting on the first dot
+    turns 10.0.0.50 into "172", which is how a perfectly good table starts lying.
+    """
+    first = name.split(".")[0]
+    return name if first.isdigit() else first
+
+
 def short_guest(row: dict) -> str:
     """Guest OS names are written for a form field, not a column: "Other 3.x or later
     Linux (64-bit)" is 33 characters of which four matter."""

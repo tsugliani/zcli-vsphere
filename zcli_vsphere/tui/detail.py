@@ -42,6 +42,7 @@ from ..log import absent as log_absent
 from ..log import mod
 from ..objects import (
     TYPES,
+    short_host,  # noqa: F401
 )
 from . import actions as action_table
 from .blocks import PageBlocks

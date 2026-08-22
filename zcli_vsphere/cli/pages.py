@@ -1094,45 +1094,16 @@ def _vm_list_rows(rows: list[dict]) -> list:
 
 
 def _ds_blocks(row: dict, session):
-    capacity = row.get("summary.capacity", 0)
-    free = row.get("summary.freeSpace", 0)
-    pct = ((capacity - free) / capacity * 100) if capacity else 0
+    """The datastore page. Its first two sections come from `pageview`, which is where the
+    TUI gets the same two; the bar's width is this surface's business."""
+    from .. import pageview
+
     return [
-        (
-            "CAPACITY",
-            [
-                render.kv("type", row.get("summary.type", "?")),
-                render.kv("capacity", human_bytes(capacity)),
-                render.kv("free", human_bytes(free), style="ok"),
-                (
-                    # The width the operator set, and the gradient — the page's TUI twin
-                    # has drawn it that way all along, while this one had ten hard-coded
-                    # cells and three buckets. 79% and 81% are not meaningfully different,
-                    # and a hard jump at the boundary implies they are.
-                    "used",
-                    Text(theme.bar(pct, _cli_bar_cells(12)), style=theme.gradient(pct))
-                    + Text(f"  {pct:.0f}%", style="muted"),
-                ),
-                render.kv("uncommitted", human_bytes(row.get("summary.uncommitted"))),
-            ],
-        ),
-        (
-            "ATTACHED",
-            [
-                render.kv("vms", str(len(row.get("vm") or []))),
-                render.kv("hosts", str(len(row.get("host") or []))),
-                render.kv(
-                    "accessible",
-                    "yes" if row.get("summary.accessible") else "no",
-                    style="ok" if row.get("summary.accessible") else "crit",
-                ),
-            ],
-        ),
+        *_as_kv(pageview.ds_blocks(session, row, bar_cells=_cli_bar_cells(12))),
         ("WHERE THE SPACE WENT", _breakdown_rows(session, row)),
         ("VSAN", _vsan_rows(session, row)),
         *_attached_vm_block(session, row),
     ]
-
 
 def _attached_vm_block(session, row: dict) -> list:
     """The VMs a datastore or network carries, by name — the page's last section.
@@ -1168,7 +1139,19 @@ def _as_kv(blocks: list) -> list:
     its own identifier, which is what `hostview.config_blocks` has meant by it since the
     host page was merged.
     """
-    return [(title, [(label or None, _as_cli_text(value, style))
+    from .. import pageview
+
+    def spelled(label):
+        # `" "` → `""`: a value continued onto another line, which this printer marks with
+        # an empty label. `""` → `None`: a row that does its own alignment across the full
+        # width, which this printer marks with no label at all. The two surfaces read the
+        # same two markers in opposite ways, so the translation lives here rather than in
+        # the builders, where it would have to be remembered every time.
+        if label == pageview.CONTINUED:
+            return ""
+        return label or None
+
+    return [(title, [(spelled(label), _as_cli_text(value, style))
                      for label, value, style in rows])
             for title, rows in blocks]
 

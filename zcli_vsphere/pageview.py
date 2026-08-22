@@ -21,7 +21,14 @@ from rich.text import Text
 
 from . import inventory, ops, theme
 from .log import absent as log_absent
-from .objects import is_agent
+from .objects import human_bytes, is_agent, short_host
+
+# What a row's label means when it is not a label. The two surfaces spell these the same
+# way in the builders and differently in their printers, which is what the converters are
+# for: a blank label is a row that does its own alignment across the full width, and a
+# label of one space is a value continued onto another line, sitting under the value above.
+BLANK = ""
+CONTINUED = " "
 
 
 def _spaced(name: str) -> str:
@@ -518,6 +525,116 @@ def vapp_blocks(session, row: dict) -> list:
     """
     return [("STATE", [("power", row.get("_state", "?"), None)])]
 
+
+def ds_blocks(session, row: dict, *, bar_cells: int) -> list:
+    """The datastore page's first two sections, for both surfaces.
+
+    `bar_cells` is the one thing the two disagree about and the one thing that is layout:
+    the page measures the pane it is drawn in, the command line measures the terminal. What
+    goes in the row — a gradient bar and the percentage beside it — is the same decision on
+    both, and it was written twice.
+
+    Two rows come from whichever surface was right. `uncommitted` was on the command line
+    only, and thin provisioning is exactly the number a datastore page is read for. The
+    host *names* were on the page only: a count answers "is it shared", the names answer
+    "why can that VM not start there", which is the question people arrive with — and the
+    gap list answers the one nobody asks until it bites, which is which host in the cluster
+    cannot see it.
+    """
+    from . import theme
+
+    capacity = row.get("summary.capacity", 0)
+    free = row.get("summary.freeSpace", 0)
+    pct = ((capacity - free) / capacity * 100) if capacity else 0
+    accessible = row.get("summary.accessible")
+    return [
+        ("CAPACITY", [
+            ("type", row.get("summary.type", "?"), None),
+            ("capacity", human_bytes(capacity), None),
+            ("free", human_bytes(free), theme.GREEN),
+            # Gradient rather than three buckets: 79% and 81% are not meaningfully
+            # different, and a hard jump at the boundary implies they are.
+            ("used", f"{theme.bar(pct, bar_cells)} {pct:.0f}%", theme.gradient(pct)),
+            ("uncommitted", human_bytes(row.get("summary.uncommitted")), None),
+        ]),
+        ("ATTACHED", _ds_hosts(session, row) + _ds_gaps(session, row) + [
+            ("accessible", "yes" if accessible else "no",
+             theme.state_colour(accessible)),
+        ]),
+    ]
+
+
+def _ds_hosts(session, row: dict) -> list:
+    """Which hosts can see this datastore, by name.
+
+    A count answers "is it shared"; the names answer "why can that VM not start
+    there", which is the question people actually arrive with.
+    """
+    from . import inventory
+
+    mounts = row.get("host") or []
+    if not mounts:
+        return [("hosts", theme.DASH, theme.MUTED)]
+    try:
+        names = {r["moref"]: r.get("name", "?")
+                 for r in inventory.rows_for(session, "h")}
+    except Exception as exc:  # noqa: BLE001
+        log_absent("ds hosts", exc)
+        names = {}
+
+    rows = [("hosts", str(len(mounts)), None)]
+    for index, mount in enumerate(sorted(
+        mounts, key=lambda m: names.get(getattr(m.key, "_moId", ""), "")
+    )):
+        name = names.get(getattr(mount.key, "_moId", ""), "?")
+        state = getattr(getattr(mount, "mountInfo", None), "accessible", None)
+        line = Text(f"{name:<30}", style=theme.INK)
+        if state is not None:
+            line.append("mounted" if state else "not accessible",
+                        style=theme.state_colour("connected" if state else "disconnected"))
+        rows.append((CONTINUED if index else "attached to", line, None))
+    return rows
+
+def _ds_gaps(session, row: dict) -> list:
+    """Hosts in the same cluster that cannot see this datastore.
+
+    A datastore mounted on three hosts of four is a placement trap: everything works
+    until HA or DRS puts a VM on the fourth. vCenter shows the mounts and leaves the
+    subtraction to you.
+    """
+    from . import inventory
+
+    if not row.get("summary.multipleHostAccess"):
+        # A local disk is on one host by design. Reporting "1 of 4 hosts" about it is
+        # a false alarm, and a check that cries wolf is one nobody reads.
+        return []
+
+    mounted = {getattr(getattr(mount, "key", None), "_moId", None)
+               for mount in (row.get("host") or [])}
+    try:
+        hosts = inventory.rows_for(session, "h")
+        clusters = inventory.rows_for(session, "cl")
+    except Exception as exc:  # noqa: BLE001
+        log_absent("ds gaps", exc)
+        return []
+
+    out = []
+    for cluster in clusters:
+        prefix = cluster.get("path", "").rstrip("/") + "/"
+        members = [h for h in hosts if h.get("path", "").startswith(prefix)]
+        if not members:
+            continue
+        missing = [h for h in members if h["moref"] not in mounted]
+        # Only where it is a gap rather than a decision: a datastore no host in the
+        # cluster mounts is another cluster's storage, not a misconfiguration here.
+        if missing and len(missing) < len(members):
+            line = Text(f"{len(members) - len(missing)} of {len(members)} hosts",
+                        style=theme.ORANGE)
+            line.append(f" in {cluster.get('name', '?')} — not on ", style=theme.MUTED)
+            line.append(", ".join(short_host(h.get("name", "")) for h in missing[:4]),
+                        style=theme.ORANGE)
+            out.append(("mounted on", line, None))
+    return out
 
 # ── what is worth copying ────────────────────────────────────────────────────
 # Lifted out of `DetailScreen`, where it was a method: the three list screens all wanted
