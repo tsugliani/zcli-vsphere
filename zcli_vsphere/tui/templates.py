@@ -515,7 +515,7 @@ class TemplateScreen(DeployRunner, Screen):
         job = self.app.sync_jobs.get(name)
 
         if job is not None and job.state == "transferring":
-            cell = progress_bar(job.percent, width=10)
+            cell = progress_bar(job.percent, 10, settings=self.app.settings)
             cell.append(f" {human_bytes(job.rate)}/s", style=theme.MUTED)
             return cell
         if job is not None and job.state == "planning":

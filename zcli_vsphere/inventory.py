@@ -380,8 +380,36 @@ def ls(session, path: str) -> list[dict]:
         if p.startswith(prefix) and p.count("/") == depth and p != wanted
     ]
     out += _held_by(session, by_path.get(wanted), {r["moref"] for r in out})
+    out += _vapps_in(session, by_path.get(wanted), {r["moref"] for r in out})
     out.sort(key=lambda r: (not TYPES[r["tag"]].container, r.get("name", "").lower()))
     return out
+
+
+def _vapps_in(session, row: dict | None, already: set[str]) -> list[dict]:
+    """The vApps a VM folder holds, which no path walk can find either.
+
+    A vApp lives in two hierarchies at once, and this tool builds its path from the
+    compute one — `/dc/host/Cluster/Resources/zpod-cloud`, because that is what it draws
+    against. In VMs & Folders it sits in a folder, which is where the vSphere client shows
+    it and where anybody looking for it would walk. No prefix walk down `/dc/vm/…` can
+    reach a path that starts `/dc/host/…`, so `ls` of a folder holding six vApps listed
+    the one sub-folder and stopped.
+
+    `parentFolder` is the edge the path does not carry, and it is collected for exactly
+    this.
+    """
+    if row is None or row.get("tag") not in ("f", "dc"):
+        return []
+    here = row.get("moref")
+    if not here:
+        return []
+    try:
+        vapps = rows_for(session, "va")
+    except Exception:  # noqa: BLE001 - a listing must survive one type failing
+        return []
+    return [r for r in vapps
+            if r["moref"] not in already
+            and getattr(r.get("parentFolder"), "_moId", None) == here]
 
 
 def _held_by(session, row: dict | None, already: set[str]) -> list[dict]:
@@ -487,6 +515,15 @@ def matches(session, row: dict, query: str) -> bool:
     hand when a switch port or a DHCP lease is what led you here.
     """
     if not query:
+        return True
+    # The moref, exactly. It is one of the things most often *in hand* — a task, an alarm,
+    # a log line and every `--json` payload carry one — and "which object is vm-1040, and
+    # where does it live" was the one question this search could not answer.
+    #
+    # Exact rather than substring: `vm-10` would otherwise pull in `vm-1040` and every
+    # other VM that starts with it, on a query whose whole point is that it identifies one
+    # object. A name is matched loosely because a name is remembered loosely.
+    if is_moref(query) and str(row.get("moref", "")).lower() == query:
         return True
     spec = _spec(row.get("tag", ""))
     if any(_matches(row, field, query) for field in spec.search_fields):

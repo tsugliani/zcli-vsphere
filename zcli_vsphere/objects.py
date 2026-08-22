@@ -946,6 +946,12 @@ VAPP_PROPS = (
     "vm",
     "resourcePool",
     "parent",
+    # A vApp lives in two hierarchies at once: `parent` is the resource pool it draws
+    # against, which is the path this tool builds for it, and `parentFolder` is where it
+    # appears in VMs & Folders. Without the second one, `ls` of a VM folder holding four
+    # vApps listed nothing — the vApps' paths all start `/dc/host/…`, so no prefix walk
+    # down `/dc/vm/…` could ever reach them.
+    "parentFolder",
 )
 
 

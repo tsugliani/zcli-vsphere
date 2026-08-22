@@ -11,7 +11,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-897%20unit%20%C2%B7%2086%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-902%20unit%20%C2%B7%2086%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -295,6 +295,19 @@ shows all seven instead of burying the network you wanted under six VMs. Fixed g
 drawn, three rows each with a line naming what was hidden, and the best overall match preselected so `Enter` right
 after typing usually lands where you meant. `vm:` `h:` `cl:` `va:` `net:` `ds:` `t:` `>` scope to one group. Picking a
 result expands the explorer tree to it.
+
+**Walking the tree from the command line.** `ls` answers "what is in here" one level at a time;
+`ls --tree` answers "what is the shape of this", with `--depth N` to stop it going all the way:
+
+```sh
+zcli-vsphere ls /Datacenter/vm                    # one level, as govc does it
+zcli-vsphere ls --tree /Datacenter/vm --depth 2   # folders, vApps and what they hold
+zcli-vsphere --json ls --tree /Datacenter/vm      # the same walk, with a depth per row
+```
+
+A vApp is in two hierarchies at once — the folder you see it in, and the resource pool it
+draws against — so both listings show it under the folder as well, which no walk of the
+inventory *path* can reach.
 
 **Everything else you do daily.** A VM detail view with live CPU/memory/network sparklines; power and guest
 operations; snapshot trees; portgroup switching; disk growth; CPU/RAM changes; tags. Operations live behind `x`, one

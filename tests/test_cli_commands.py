@@ -3882,6 +3882,103 @@ def test_mounting_reports_each_host_as_it_lands(monkeypatch):
     assert not results[2].ok and "denied the mount request" in results[2].detail
 
 
+def test_find_takes_a_moref(monkeypatch):
+    """Asked for: a moref is one of the things most often in hand — a task, an alarm, a
+    log line and every `--json` payload carry one — and "which object is vm-1040, and
+    where does it live" was the one question this search could not answer.
+
+    Exactly, not as a substring: `vm-10` would otherwise pull in `vm-1040` and every other
+    VM whose moref starts with it, on a query whose whole point is that it identifies one
+    object. A name is matched loosely because a name is remembered loosely.
+    """
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+
+    session = DemoSession()
+    row = inventory.rows_for(session, "vm")[0]
+
+    assert inventory.matches(session, row, row["moref"].lower())
+    assert not inventory.matches(session, row, row["moref"][:-1].lower()), (
+        "a moref prefix must not match — it identifies one object or none")
+    assert not inventory.matches(session, row, "vm-999999")
+
+
+def test_ls_shows_the_vapps_a_folder_holds(monkeypatch):
+    """Reported: `ls` of a VM folder holding nine vApps listed the one sub-folder.
+
+    A vApp is in two hierarchies at once, and this tool builds its path from the compute
+    one — `/dc/host/Cluster/Resources/zpod-cloud` — because that is what it draws against.
+    In VMs & Folders it sits in a folder, which is where the vSphere client shows it and
+    where anybody looking for it would walk, and no prefix walk down `/dc/vm/…` can reach a
+    path that starts `/dc/host/…`.
+    """
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import inventory
+
+    folder = {"tag": "f", "moref": "group-v1", "name": "zPods", "path": "/dc/vm/zPods",
+              "childEntity": []}
+    vapp = {"tag": "va", "moref": "resgroup-9", "name": "zpod-cloud",
+            "path": "/dc/host/cl/Resources/zpod-cloud",
+            "parentFolder": N(_moId="group-v1")}
+
+    def rows(session, tag):
+        return {"f": [folder], "va": [vapp]}.get(tag, [])
+
+    monkeypatch.setattr(inventory, "rows_for", rows)
+    monkeypatch.setattr(inventory, "all_rows", lambda session, tags=None: [folder, vapp])
+
+    listed = inventory.ls(N(), "/dc/vm/zPods")
+    assert [r["name"] for r in listed] == ["zpod-cloud"], listed
+    # And it is reached through `parentFolder`, so a vApp in another folder stays there.
+    vapp["parentFolder"] = N(_moId="group-v2")
+    assert inventory.ls(N(), "/dc/vm/zPods") == []
+
+
+def test_ls_tree_walks_every_container_type(monkeypatch):
+    """Asked for: `ls` answers "what is in here" one level at a time, which is the right
+    answer when you know where you are going and a poor one when you are trying to see the
+    shape of something.
+
+    Built on `inventory.ls` rather than a second walk: whatever one level shows — including
+    the vApps a folder holds, which no path prefix reaches — the tree shows for all of
+    them. And each object once: a vApp is in two hierarchies and a pool's VMs are in a
+    folder as well, so the same object can be arrived at twice.
+    """
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere.cli import find_cmds
+
+    tree = {
+        "/dc/vm": [{"tag": "f", "moref": "group-v1", "name": "zPods", "path": "/dc/vm/zPods"}],
+        "/dc/vm/zPods": [
+            {"tag": "va", "moref": "resgroup-9", "name": "zpod-cloud",
+             "path": "/dc/host/cl/Resources/zpod-cloud"},
+        ],
+        "/dc/host/cl/Resources/zpod-cloud": [
+            {"tag": "vm", "moref": "vm-1", "name": "zcore", "path": "/dc/vm/zPods/zcore",
+             "runtime.powerState": "poweredOn"},
+            # The same VM again, as the folder walk would also find it.
+            {"tag": "vm", "moref": "vm-1", "name": "zcore", "path": "/dc/vm/zPods/zcore"},
+        ],
+    }
+    monkeypatch.setattr(find_cmds.inventory, "ls", lambda session, path: tree.get(path, []))
+
+    printed: list = []
+    monkeypatch.setattr(find_cmds.render, "print_json", printed.append)
+    state = N(as_json=True, moref=False)
+    find_cmds._ls_tree(state, N(), "/dc/vm", 0)
+
+    rows = printed[0]
+    assert [(r["depth"], r["type"], r["name"]) for r in rows] == [
+        (0, "f", "zPods"), (1, "va", "zpod-cloud"), (2, "vm", "zcore")], rows
+
+    # `--depth` stops it: one level is what `ls` itself would have shown.
+    printed.clear()
+    find_cmds._ls_tree(state, N(), "/dc/vm", 1)
+    assert [r["name"] for r in printed[0]] == ["zPods"]
+
+
 def test_there_is_no_unmount_anywhere():
     """A refusal rather than an omission, and the same rule the snapshot commands follow.
 

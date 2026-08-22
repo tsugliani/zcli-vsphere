@@ -4301,6 +4301,58 @@ def test_every_vcenter_worker_can_survive_a_dropped_connection():
         f"four ways to fix it: {unprotected}")
 
 
+def test_every_progress_bar_answers_to_the_bar_setting():
+    """Reported: the storage vMotion pane drew a fixed twelve cells where the host vMotion
+    beside it took the width of the pane — and neither answered to F10's bar width, which
+    governs every bar on every detail page.
+
+    Two rules, because there are two kinds of bar. A *usage* bar is capped: a datastore's
+    fullness is a shape you read at a glance and forty cells is as much shape as it has. A
+    *progress* bar is the subject of the pane it is in — the one thing on screen saying
+    "still working" — so it takes the room it is given. What both obey is a width somebody
+    pinned deliberately.
+    """
+    from zcli_vsphere.config import Settings
+    from zcli_vsphere.tui.panes import progress_bar
+
+    def cells(bar) -> int:
+        return len(bar.plain.split(" ")[0])
+
+    auto = Settings()
+    assert auto.auto_bars
+    # Auto keeps the room, past the ceiling a usage bar would stop at.
+    assert cells(progress_bar(50, 90, settings=auto)) == 90
+    assert cells(progress_bar(50, 10, settings=auto)) == 10
+
+    pinned = Settings(auto_bars=False, bar_width=20)
+    assert cells(progress_bar(50, 90, settings=pinned)) == 20, "a pinned width is a width"
+    # And never wider than the space it was given, wherever it is drawn.
+    assert cells(progress_bar(50, 10, settings=pinned)) == 10
+
+
+def test_every_pane_that_shows_progress_passes_its_settings():
+    """The rule above is only worth having if every caller opts in — which is how the two
+    migration panes came to disagree in the first place."""
+    import ast
+    import pathlib
+
+    import zcli_vsphere.tui as package
+
+    missing = []
+    for path in sorted(pathlib.Path(package.__path__[0]).glob("*.py")):
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "id", "") or getattr(node.func, "attr", "")
+            if name != "progress_bar":
+                continue
+            if not any(kw.arg == "settings" for kw in node.keywords):
+                missing.append(f"{path.name}:{node.lineno}")
+
+    assert not missing, f"these draw a bar that ignores the bar setting: {missing}"
+
+
 def test_no_tui_module_passes_a_rich_style_name():
     """Build-book entry #2, given a mechanism.
 

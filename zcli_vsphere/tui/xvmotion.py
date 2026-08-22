@@ -662,7 +662,7 @@ class XvMotionWizard(ModalScreen[None]):
         label = f" {self.plan.source_env or 'source'} → {self.plan.env_name}  "
         room = max(12, self.query_one("#xvm").size.width - len(label) - 8)
         line = Text(" ")
-        line.append(progress_bar(percent, width=room))
+        line.append(progress_bar(percent, room, settings=self.app.settings))
         line.append(label, style=theme.MUTED)
         if done:
             line = Text(f" {theme.OK} ", style=theme.GREEN)
