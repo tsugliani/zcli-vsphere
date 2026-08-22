@@ -2669,7 +2669,8 @@ ISSUES = [
    fix="The memo is keyed by the file's mtime and size, so a rewritten feed is picked up and an unchanged "
        "one is still not reparsed.",
    why="The test suite found it, but the bug is not a test artefact: the same memo would have ignored a "
-       "<code>zcli-vsphere updates --refresh</code> run in another terminal for as long as the TUI stayed "
+       "<code>zcli-vsphere env version --refresh</code> run in another terminal for as long as the TUI "
+       "stayed "
        "open, which is the normal way to use the two together. Size as well as mtime, because a "
        "filesystem with one-second timestamp granularity would otherwise serve a stale feed for a second.",
    tag="caught-by-test"),

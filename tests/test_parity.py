@@ -623,6 +623,57 @@ def test_every_documented_json_field_exists():
     assert checked >= 3, f"only {checked} documented fields were checked — is the scan working?"
 
 
+def test_the_readme_command_table_is_the_command_tree():
+    """It was typed by hand, and sixteen of its commands did not exist.
+
+    `snap create`, `snap revert`, `snap rm-all` — snapshot *mutations*, in a tool whose
+    test suite forbids them — plus `vm suspend`, `host vms`, `ds ls`, `cluster pools`,
+    `env edit` and an `updates` that had become `env version`. Somebody copying a line out
+    of the reference got `No such command`, which is the worst first five minutes a tool
+    can give anybody.
+
+    Nothing caught it: the other guard here reads `zcli-vsphere …` lines, and a table cell
+    holding `` `add` · `list` `` is not one. So the table is generated now, and this fails
+    when the file on disk is not what the generator would write.
+    """
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    try:
+        import readme_commands
+    finally:
+        sys.path.pop(0)
+
+    text = (root / "README.md").read_text()
+    assert readme_commands.START in text and readme_commands.END in text, (
+        "the README lost its generated command block")
+    on_disk = readme_commands.START + text.split(readme_commands.START, 1)[1].split(
+        readme_commands.END, 1)[0] + readme_commands.END
+
+    assert on_disk == readme_commands.table(), (
+        "the README command table no longer matches the CLI — run: "
+        "uv run python tools/readme_commands.py")
+
+
+def test_every_picture_the_readme_points_at_exists():
+    """A README is read on a web page, where a missing image is a broken icon rather than
+    an error anybody sees locally. Both sets are generated — the TUI shots by the snapshot
+    suite, the CLI ones by `tools/cli_shots.py` — so a renamed capture breaks the page
+    silently."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    referenced = re.findall(r'src="(docs/img/[^"]+)"', (root / "README.md").read_text())
+
+    assert referenced, "the README no longer embeds any screenshots"
+    missing = [name for name in referenced if not (root / name).exists()]
+    assert not missing, (f"the README points at pictures that are not there: {missing} — "
+                         "run: uv run python tools/readme_shots.py")
+
+
 def test_the_documented_exit_codes_are_the_ones_the_code_uses():
     """The README, the website and `errors.py` each had a table, and they disagreed.
 

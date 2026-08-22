@@ -11,7 +11,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-890%20unit%20%C2%B7%2086%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-894%20unit%20%C2%B7%2086%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -30,39 +30,152 @@ precise about what it reaches for. It talks to the vCenter you point it at, and 
 | | |
 | --- | --- |
 | Other registered vCenters | Never contacted. `Ctrl+K` searches them from a **local index** you refresh with `zcli-vsphere index`. An unindexed environment is listed as unindexed, not connected to. |
-| Release data for the update check | A file on disk, from [virten.net](https://www.virten.net). `U` in the TUI or `updates --refresh` is the only thing that fetches it, and its age is always shown next to what it claims. |
+| Release data for the update check | A file on disk, from [virten.net](https://www.virten.net). `U` in the TUI or `env version --refresh` is the only thing that fetches it, and its age is always shown next to what it claims. |
 | Telemetry, analytics, crash reporting | None. There is no code that sends anything anywhere. |
 | The log | Local file. Passwords, session tokens and NFC tickets are redacted **at the sink**, so it is safe to paste. |
 
 ---
 
-## What it looks like
+## The same question, either way
+
+One codebase, two front ends, and the pairing is the whole argument: the pane on the left and
+the command on the right are the same code answering the same question. Learn it in the TUI,
+put it in a runbook as a command — and a test fails the build if a TUI action ever appears
+without a command behind it.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/img/palette.svg" alt="Ctrl+K searching every object type at once" width="100%"></td>
-<td width="50%"><img src="docs/img/host-detail.svg" alt="A host page: state, hardware, load, evacuation" width="100%"></td>
+<th width="50%">TUI — <code>zcli-vsphere tui</code></th>
+<th width="50%">CLI — headless, pipeable, scriptable</th>
 </tr>
 <tr>
-<td><b>Ctrl+K — everything, grouped.</b> VMs, hosts, clusters, vApps, networks, datastores and templates, regrouped
-on every keystroke. Matches names, IP and MAC addresses and guest hostnames. <code>@</code> widens it to every other
-vCenter you have indexed.</td>
-<td><b>Enter — everything known about an object, beside everything you can do to it.</b> Actions declare their own
-preconditions, so one you cannot use says <i>needs on</i> rather than failing when pressed.</td>
+<td><img src="docs/img/explorer-vms.svg" alt="The explorer on VMs and Folders" width="100%"></td>
+<td><img src="docs/img/cli-ls.svg" alt="ls / — the inventory root, one level at a time" width="100%"></td>
 </tr>
 <tr>
-<td><img src="docs/img/templates.svg" alt="The OVA catalogue with two versions of an appliance" width="100%"></td>
-<td><img src="docs/img/vcenter.svg" alt="The vCenter page, with available updates on its own release line" width="100%"></td>
+<td colspan="2"><b>Walking the inventory.</b> <code>1</code> opens the explorer — vSphere's own four hierarchies, because
+a VM lives under a host <i>and</i> under a folder, with <code>Tab</code> between them and children loaded on expand so
+it opens instantly on a large vCenter. <code>ls</code> walks the same tree by path, one level at a time, with the same
+type markers.</td>
 </tr>
 <tr>
-<td><b>An OVA catalogue that outlives your vCenters.</b> Properties are read from the descriptor over a ranged GET —
-about 2 MB, not the gigabyte behind it — and pre-answered once, then reused on every vCenter you sync to.</td>
-<td><b>Newer builds, on each thing's own release line.</b> A 7.0 host is offered 7.0 U3w and never 8.0; a 9.0 vCenter
-is never offered 9.1. Information only — there is no <code>--apply</code>.</td>
+<td><img src="docs/img/vm-detail.svg" alt="A VM's detail page, beside what can be done to it" width="100%"></td>
+<td><img src="docs/img/cli-vm-info.svg" alt="vm info — three sections of the same page" width="100%"></td>
+</tr>
+<tr>
+<td colspan="2"><b>Everything about one object.</b> <code>Enter</code> opens the page, <code>x</code> lists what can be
+done to it; <code>info</code> prints the same sections. That is a page of output in a terminal, so every <code>info</code>
+takes <code>-s "identity, utilisation"</code> — and <code>--section ?</code> says what a given object has. A test
+compares each page against its <code>info</code> command and fails when the page knows something the CLI does not.</td>
+</tr>
+<tr>
+<td><img src="docs/img/palette.svg" alt="Ctrl+K searching every object type at once" width="100%"></td>
+<td><img src="docs/img/cli-find.svg" alt="find — grouped by type" width="100%"></td>
+</tr>
+<tr>
+<td colspan="2"><b>Finding it.</b> <code>Ctrl+K</code> searches VMs, hosts, clusters, vApps, networks, datastores and
+templates at once, regrouped on every keystroke; <code>find</code> is the same search, and takes an IP address or the
+last three octets of a MAC as readily as a name. Both search names, addresses and guest hostnames — never the inventory
+path, which would match everything under a folder.</td>
+</tr>
+<tr>
+<td><img src="docs/img/vcenter.svg" alt="The vCenter page, with newer builds on its own release line" width="100%"></td>
+<td><img src="docs/img/cli-env-version.svg" alt="env version — a tree per environment" width="100%"></td>
+</tr>
+<tr>
+<td colspan="2"><b>What is behind.</b> Every host and vCenter against <em>its own</em> release line — a 7.0 host is
+offered 7.0 U3w and never 8.0. <code>env version</code> draws it as a tree per environment, and <code>-e "a, b"</code>
+draws two. Information only: there is no <code>--apply</code>, and there will not be one.</td>
+</tr>
+<tr>
+<td><img src="docs/img/mount.svg" alt="The mount pane, with what each host answered" width="100%"></td>
+<td><img src="docs/img/cli-ds-mount-plan.svg" alt="ds add --dry-run — the whole plan, nothing done" width="100%"></td>
+</tr>
+<tr>
+<td colspan="2"><b>Mounting NFS on the hosts that lack it.</b> <code>x</code> then <code>m</code> lists the hosts that
+<em>cannot</em> see
+the share — never every host with the mounted ones ticked, because a ticked box reads as something you could untick,
+and unticking means unmount. They run in parallel and each reports in its own words. On the command line the same
+thing has <code>--dry-run</code>, which resolves the whole plan and does nothing.</td>
 </tr>
 </table>
 
 ---
+
+## Unattended
+
+`--json` on any listing or `info` command, and the payload is the point: stable field names,
+`null` where a thing is genuinely unknown, and an `env` field whenever a run spans more than
+one vCenter — a moref is unique inside one vCenter and not across four. Warnings go to
+**stderr**, so a partial answer stays parseable.
+
+```sh
+# every powered-on VM whose tools are not running, across two labs
+zcli-vsphere -e "cloud, timetest" --json vm list \
+  | jq -r '.[] | select(.pwr=="poweredOn" and .tools!="guestToolsRunning") | "\(.env) \(.name)"'
+
+# datastores past 80%, worst first
+zcli-vsphere --json --all-envs ds list \
+  | jq -r 'sort_by(-.used)[] | select(.used > 80) | "\(.env)\t\(.name)\t\(.used)%"'
+
+# what is behind, as a work list for a maintenance window
+zcli-vsphere --json -e "cloud, timetest" env version \
+  | jq -r '.[] | select(.behind > 0) | "\(.env)\t\(.name)\t\(.running) → \(.available)"'
+
+# one section of one object, straight into a check
+zcli-vsphere --json host info esxi11 | jq '.sections.evacuation'
+
+# an address off a firewall log, in one call against every registered vCenter
+zcli-vsphere --all-envs --json find 10.60.60.54 | jq -r '.[] | "\(.env) \(.type) \(.name)"'
+```
+
+For cron and CI there is `--non-interactive`, which never prompts and fails instead of
+asking (it implies `-y`), and `--dry-run`, which resolves the whole plan, prints it and exits
+0 without touching anything. Exit codes are stable and documented [below](#exit-codes) —
+`3` is the connection family, so a wrapper can retry that and not a `2`.
+
+```sh
+# a plan, in full, that changed nothing
+zcli-vsphere --dry-run ds add NFS-06 --server filer.lab --folder /export/NFS-06 --vmknic vmk1
+
+# safe in cron: no prompt, no pager, no colour, and a non-zero exit if it could not run
+zcli-vsphere --non-interactive --json vm list > /var/lib/inventory/vms.json
+```
+
+Credentials come from the encrypted store, or from `ZCLI_VSPHERE_HOST` / `_USER` /
+`_PASSWORD` with nothing registered at all — which is what you want in CI. Precedence is one
+rule with no exceptions: **flag → environment variable → stored config**.
+
+---
+
+## More of both
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/templates.svg" alt="The OVA catalogue with two versions of an appliance" width="100%"></td>
+<td width="50%"><img src="docs/img/logs.svg" alt="The log viewer over the same redacted stream the file gets" width="100%"></td>
+</tr>
+<tr>
+<td><b>An OVA catalogue that outlives your vCenters.</b> Properties are read from the descriptor over a ranged GET —
+about 2 MB, not the gigabyte behind it — and pre-answered once, then reused on every vCenter you sync to.
+<code>template list</code> shows the same catalogue with a synced column per environment.</td>
+<td><b><kbd>F12</kbd> — the log, from inside.</b> The same redacted stream the file gets, last 500 records, with
+<kbd>+</kbd>/<kbd>-</kbd> moving the display threshold. The file stays at DEBUG whatever you set here, so a problem
+you have already hit does not need reproducing under <code>-v</code>.</td>
+</tr>
+<tr>
+<td><img src="docs/img/cli-vm-list.svg" alt="vm list" width="100%"></td>
+<td><img src="docs/img/cli-ds-list.svg" alt="ds list — usage as bars" width="100%"></td>
+</tr>
+<tr>
+<td><b>Lists that draw.</b> Power state as a mark rather than a word, memory as consumed <i>and</i> active because the
+gap is the reclaimable part. <code>--filter</code>, <code>--sort</code> and <code>--limit</code> on every listing;
+<code>--json</code> turns the same rows into a payload.</td>
+<td><b>Usage as a shape.</b> A datastore at 94% is a different thing to notice than one at 41%, and a column of
+percentages makes you do the noticing by arithmetic. Bars are drawn to the width your terminal has, and
+<code>--no-icons</code> / <code>--no-color</code> take them off for a log.</td>
+</tr>
+</table>
 
 ---
 
@@ -266,32 +379,109 @@ with SHA-256 is always written.
 This closes a useful loop: build a nested lab by hand once → `vapp export` → `template add --url file:///…` →
 `template sync` to any other vCenter. Catalog URLs accept `file://`, and a local file counts as already cached.
 
+**Storage that a lab actually needs.** A share exists and only some hosts can see it: `x` then `m` on a datastore
+lists the ones that **cannot** — never every host with the mounted ones ticked, because a ticked box reads as something you
+could untick, and unticking means unmount. Adding one is a five-step wizard (`x` then `+`), including which VMkernel adapter
+each host mounts it through — one for all of them, or one each:
+
+```sh
+zcli-vsphere ds vmknics                       # which adapter is on which subnet, per host
+zcli-vsphere ds mount NFS-02 esxi12           # or no host: every one missing it
+zcli-vsphere --dry-run ds add NFS-06 --server filer.lab \
+    --folder /export/NFS-06 --vmknic vmk1     # the whole plan, nothing done
+```
+
+The vmknic binding is real and was checked on a live host: the same share bound to an adapter on the storage subnet
+mounts, and bound to one on the wrong subnet answers *unable to connect to NFS server*. **There is no unmount, and a
+test enforces it** — a datastore with a running VM on it is not recoverable from this side of the API.
+
+**Moving things.** A host vMotion (`x` then `V`) with vCenter's own pre-flight per candidate, a storage vMotion
+(`x` then `S`) that
+shows what each datastore would be at *once this VM lands on it* rather than leaving you to work it out from two
+numbers already on the row, and a cross-vCenter migration (`vm xvmotion`) for moving between environments. All three
+run the same `CheckRelocate`/`CheckMigrate` pre-flight first, so a refusal arrives before the copy rather than four
+minutes into it.
+
+**Failures say what the host said.** vCenter reports a failed mount as `An error occurred during host configuration:
+.` — a template with an empty slot where the reason should be — and puts the reason in a field beside it, wrapped in
+"Operation failed, diagnostics report:" and finished with a VSI node reference. Every fault in this tool reads that
+field and prints the sentence between the two, so a denied export, a wrong path and an adapter on the wrong subnet
+are three different problems instead of one shrug.
+
+**History, filtered.** `task` and `event` take the whole environment or one object, and the filters are what turn a
+wall of history into an answer:
+
+```sh
+zcli-vsphere task -n 60 --name nas --since 7d      # by task name, in a time window
+zcli-vsphere task --user administrator --message error   # who did it, and what broke
+zcli-vsphere event esxi11 -n 8                     # one object's own history
+```
+
+**`-l` / `--long`, for the detail a row cannot hold.** A terminal is finite, so a detail page keeps its longest
+fields behind a `▸` and a listing leaves out the inventory path. `--long` is a *global* flag — before the command,
+like `-e` — and it opens both: the path column on every listing, and the collapsed fields on every `info`. A physical
+NIC's model name is the usual reason to reach for it:
+
+```sh
+zcli-vsphere host info esxi11 -s physical-nics
+#   vmnic0  ▸ 00:50:56:91:f5:d9  10 Gb  nvmxnet3  2.0.0.31  fw 4   uplink for DSwitch
+
+zcli-vsphere --long host info esxi11 -s physical-nics
+#   vmnic0  ▾ 00:50:56:91:f5:d9  10 Gb  nvmxnet3  2.0.0.31  fw 4   uplink for DSwitch
+#       VMware Inc vmxnet3 Virtual Ethernet Controller
+```
+
+`--json` always carries the expanded values, whatever `--long` says: a payload that hid a field to save width would
+be hiding it from a program that has no width.
+
+**It follows your terminal.** `--theme dark|light|auto`, and `auto` asks the terminal what colour it is actually
+painted, which is the one method that survives ssh. The same three are in `F10`, which also holds icons on or off,
+bar width, whether console URLs are shown in full, and whether the TUI grabs the mouse at all — `--no-mouse` is the
+same setting for one run, for a terminal whose own selection you would rather keep.
+
 ---
 
 ## Command reference
 
-`govc`'s noun-then-verb naming, so if you know govc you can guess the command.
+`govc`'s noun-then-verb naming, so if you know govc you can guess the command. **Generated
+from the command tree** by `tools/readme_commands.py`, and a test fails the build when this
+table and the CLI disagree — an earlier hand-written version had drifted to sixteen
+commands that did not exist.
 
-| Group | Commands |
-| --- | --- |
-| `env` | `add` · `list` · `info` · `test` · `use` · `edit` · `rm` |
-| `template` | `add` · `list` · `info` · `inspect` · `set` · `edit` · `refresh` · `cache` · `status` · `sync` · `force-sync` · `rm` |
-| `vm` | `list` · `info` · `deploy` · `clone` · `on` · `off` · `shutdown` · `restart` · `reset` · `suspend` · `move` · `rm` |
-| `vm net` | `list` · `set` · `connect` · `disconnect` · `add` |
-| `vm disk` | `list` · `grow` · `add` |
-| `vm` (other) | `hw set` · `iso mount|eject` · `props list|set` · `guest info` · `console` · `keys` · `screenshot` · `export` · `tag add|rm|list` · `tasks` · `events` |
-| `snap` | `create` · `tree` · `revert` · `rm` · `rm-all` |
-| `vapp` | `list` · `info` · `on` · `shutdown` · `off` · `suspend` · `restart` · `create` · `add` · `remove` · `order` · `order-set` · `props list|set` · `ip` · `clone` · `export` · `rm` |
-| `host` | `list` · `info` · `vms` · `maint enter|exit` |
-| `cluster` | `list` · `info` · `pools` |
-| `net` | `list` · `info` · `vms` |
-| `ds` | `list` · `info` · `ls` · `vms` |
-| `tag` | `list` · `vms` |
-| `find` | fuzzy search across everything — the CLI counterpart of `Ctrl+K` |
-| `config` | `path` · `show` · `export` · `import` · `rekey` · `macro add|list|rm` |
-| `doctor` | Everything a bug report needs, in one paste-able block |
-| `updates` | Newer builds for the vCenter and its hosts, on their own release lines |
-| `tui` | launch the TUI explicitly |
+`ls` is accepted everywhere `list` is, and the plural spellings (`vm tasks`, `vm events`)
+are accepted as aliases of the singular ones. They are hidden, so they are not listed here.
+
+<!-- commands: generated by tools/readme_commands.py — do not edit by hand -->
+
+| Group | Commands | |
+| --- | --- | --- |
+| *(top level)* | `ls` · `find` · `related` · `inspect` · `event` · `task` · `doctor` · `tui` | browse a path, find anything, see what is related, read the history |
+| `env` | `add` · `list` · `test` · `use` · `rm` · `info` · `version` | the vCenters you have registered, and what each is running |
+| `vm` | `list` · `templates` · `info` · `ssh` · `on` · `shutdown` · `restart` · `off` · `reset` · `console` · `move` · `xvmotion` · `rm` · `clone` · `task` · `event` · `keys` · `screenshot` · `deploy` · `export` | the object most of this tool exists for |
+| `vm snapshot` | `list` · `tree` · `info` | read-only, deliberately — see the design notes |
+| `vm net` | `targets` · `list` · `set` · `connect` · `disconnect` · `add` | a VM's NICs, and what they can be moved onto |
+| `vm disk` | `list` · `grow` · `add` | virtual disks — growing one is refused if it would shrink |
+| `vm hw` | `set` · `iso` | CPU, memory and the CD drive |
+| `vm props` | `list` · `set` | vApp properties *on a VM* — vCenter's overloading, not ours |
+| `vm guest` | `info` | what VMware Tools reports from inside |
+| `vm tag` | `list` · `add` · `rm` | categories and tags, over the REST API |
+| `host` | `list` · `info` · `ssh` | ESXi hosts — nine sections of detail, and a shell on one |
+| `host service` | `list` · `start` · `stop` · `restart` · `enable` · `disable` | SSH, NTP, the lot — start, stop and boot policy |
+| `host maintenance` | `enter` · `exit` | enter with an evacuation plan, exit when it is done |
+| `cluster` | `list` · `info` | DRS, HA and what the cluster is actually carrying |
+| `net` | `list` · `info` | portgroups, standard and distributed |
+| `ds` | `list` · `info` · `mount` · `add` · `vmknics` | datastores, and mounting NFS on the hosts that lack it |
+| `vapp` | `list` · `info` · `on` · `shutdown` · `suspend` · `restart` · `off` · `order` · `order-set` · `add` · `remove` · `ip` · `create` · `clone` · `rm` · `export` | start order first, because that is what a vApp is for |
+| `vapp props` | `list` · `set` | the container's own inherited property set |
+| `pool` | `list` · `info` | resource pools |
+| `alarm` | `list` · `ack` · `clear` | what is red, and acknowledging it |
+| `tag` | `list` · `vms` · `create` · `rm` | the tag catalogue itself |
+| `template` | `add` · `list` · `info` · `inspect` · `set` · `edit` · `refresh` · `rm` · `unsync` · `sync` · `force-sync` · `cache` · `status` | your OVA catalogue, and syncing it into a vCenter |
+| `config` | `path` · `set` · `settings` · `show` | where things live, what is set, and saved keystroke macros |
+| `config macro` | `add` · `list` · `rm` | reusable `vm keys` sequences |
+| `index` | `list` · `refresh` | the local cross-environment search index |
+
+<!-- /commands -->
 
 Full flags, output samples and TUI screens: **[docs/index.html](docs/index.html)**.
 
@@ -383,7 +573,7 @@ column first and an `env` field in `--json`, because a moref is unique within on
 
 ```sh
 # what is behind, on every vCenter and every host of two labs
-zcli-vsphere -e "cloud, timetest" updates
+zcli-vsphere -e "cloud, timetest" env version
 
 # the VM, wherever it lives
 zcli-vsphere -e "cloud, timetest" vm list --filter zbox

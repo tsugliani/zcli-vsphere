@@ -1,4 +1,4 @@
-"""``zcli-vsphere updates`` — newer builds, on each thing's own release line.
+"""``zcli-vsphere env version`` — newer builds, on each thing's own release line.
 
 The CLI half of the TUI's Updates pane, and the same refusal: a 7.0 host is told about
 7.0 U3w and never about 8.0, because "there is a newer major version" is not an update,
@@ -17,7 +17,7 @@ from .. import lifecycle, render, theme
 from ..storage import plural as storage_plural
 
 
-def updates_cmd(
+def version_cmd(
     ctx: typer.Context,
     refresh: bool = typer.Option(
         False, "--refresh", help="Fetch the release feeds from virten.net first."),
@@ -86,7 +86,12 @@ def updates_cmd(
         rows = [r for r in rows if r["available"]]
 
     if state.as_json:
-        render.print_json(rows)
+        # `env`, the name every other payload uses. `_env` is this codebase's internal
+        # marker — `render.row_json` renames it on the way out of every listing, and this
+        # command printing its rows directly kept the underscore, so a script reading
+        # `.env` across two commands got a field from one and nothing from the other.
+        render.print_json([{**{k: v for k, v in row.items() if k != "_env"},
+                            "env": row.get("_env", "")} for row in rows])
         return
 
     known = [f for f in feeds.values() if f]
@@ -302,13 +307,12 @@ def _row(kind: str, name: str, version: str, build, update, feed=None) -> dict:
     }
 
 
-def register(parent: typer.Typer, env_app: typer.Typer) -> None:
-    """`env version`, and the old top-level spelling kept as a hidden alias.
+def register(env_app: typer.Typer) -> None:
+    """`env version`.
 
     Under `env` because that is what it is about: this vCenter and the hosts it manages,
     which is exactly what the `env` group already answers for — `env list`, `env info`,
     `env test`. At the top level it was a verb-shaped name (`update`) for a command that
     has never applied an update and never will.
     """
-    env_app.command("version")(updates_cmd)
-    del parent
+    env_app.command("version")(version_cmd)

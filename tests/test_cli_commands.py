@@ -45,8 +45,11 @@ def run(monkeypatch, argv, *, rows=None, answers=None, session=None, tag_rows=No
     session = session or _session()
 
     # Takes the environment name the multi-environment listings pass, and ignores it:
-    # one stub vCenter answers for whichever is asked for.
-    monkeypatch.setattr(Ctx, "session", lambda self, name=None: session)
+    # one stub vCenter answers for whichever is asked for. Pass a callable instead to
+    # answer differently per environment — which is how "this one is down" gets tested.
+    monkeypatch.setattr(Ctx, "session",
+                        (lambda self, name=None: session(name)) if callable(session)
+                        else (lambda self, name=None: session))
     monkeypatch.setattr(inventory, "resolve", lambda s, ref, tag, many=False: list(rows))
     monkeypatch.setattr(inventory, "resolve_one", lambda s, ref, tag: rows[0])
     # `tag_rows` for the commands that read more than one type — vMotion wants the hosts
@@ -236,6 +239,72 @@ def _catalog(monkeypatch, **templates):
         templates={name: config.Template(name=name, url="file:///x.ova", **kw)
                    for name, kw in templates.items()},
     ))
+
+
+def test_an_unreachable_environment_is_unknown_rather_than_not_synced(monkeypatch):
+    """The two facts lead to opposite next actions.
+
+    `- ` in a column means "this vCenter does not have it" and the answer is to sync it.
+    A vCenter that would not answer knows nothing about the template either way, and
+    printing that as "not synced" invites a sync onto an environment nobody could reach —
+    or, worse, a `--json` consumer that reads `false` and acts on it.
+    """
+    from zcli_vsphere import config
+    from zcli_vsphere.errors import ConnectionFailed
+
+    config.save(config.Config(
+        default_env="up",
+        environments={name: config.Environment(name=name, host=f"{name}.invalid",
+                                               user="u", password="p", insecure=True)
+                      for name in ("up", "down")},
+        templates={"zbox-13.6": config.Template(name="zbox-13.6", url="file:///x.ova")},
+    ))
+
+    def answering(name):
+        if name == "down":
+            raise ConnectionFailed("connection refused")
+        return _session(name or "up")
+
+    result, _done = run(monkeypatch, ["--json", "template", "list", "--all-envs"],
+                        session=answering,
+                        rows=[{"name": "zbox-13.6", "moref": "vm-1", "tag": "tpl"}])
+
+    import json
+
+    # `result.stdout`, not `result.output`: the warning belongs on stderr precisely so
+    # that this parse keeps working, and parsing the combined stream would not notice if
+    # it stopped.
+    payload = json.loads(result.stdout)
+    assert payload[0]["synced"] == {"up": True, "down": None}, (
+        "an environment that would not answer is reported as a definite no")
+    assert "down" in result.stderr and "unreachable" in result.stderr
+
+
+def test_an_unreachable_environment_is_named_beside_the_catalog(monkeypatch):
+    """And it is named on stderr, so the `?` in the column has a reason attached and the
+    JSON on stdout stays parseable."""
+    from zcli_vsphere import config
+    from zcli_vsphere.errors import ConnectionFailed
+
+    config.save(config.Config(
+        default_env="up",
+        environments={name: config.Environment(name=name, host=f"{name}.invalid",
+                                               user="u", password="p", insecure=True)
+                      for name in ("up", "down")},
+        templates={"zbox-13.6": config.Template(name="zbox-13.6", url="file:///x.ova")},
+    ))
+
+    def answering(name):
+        if name == "down":
+            raise ConnectionFailed("connection refused")
+        return _session(name or "up")
+
+    result, _done = run(monkeypatch, ["template", "list", "--all-envs"],
+                        session=answering,
+                        rows=[{"name": "zbox-13.6", "moref": "vm-1", "tag": "tpl"}])
+
+    assert "?" in result.output, "the unknown column is drawn as unknown"
+    assert "down" in result.output and "unreachable" in result.output
 
 
 def test_sync_refuses_a_template_that_is_already_there(monkeypatch):

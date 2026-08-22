@@ -17,6 +17,56 @@ new** page, above the full list read from this file. A test fails if a released 
 no section, and another if a highlight names a picture that does not exist — so the page
 cannot fall behind the file, and the file is still the only place the changelog is written.
 
+## [Unreleased]
+
+### Changed
+
+- **The README's command table is generated from the command tree.** It had been typed by
+  hand and sixteen of its commands did not exist — `snap create`, `snap revert`,
+  `snap rm-all` (snapshot *mutations*, in a tool whose tests forbid them), `vm suspend`,
+  `host vms`, `ds ls`, `cluster pools`, `env edit`, and an `updates` that had become
+  `env version`. Nothing caught it: the existing guard reads `zcli-vsphere …` lines, and a
+  table cell holding `` `add` · `list` `` is not one. `tools/readme_commands.py` writes the
+  table now and a test fails when the file disagrees with the CLI.
+
+- **Four keys that meant two things each.** `u` was both *available updates* and *suspend a
+  vApp* — suspend is `z` now. `x` opened the actions pane everywhere and *exited maintenance
+  mode* on a host — that is `M`. On the host services screen `r` was both *refresh* and
+  *restart the service*, and `e`/`d` were the boot policy where they are edit and delete two
+  screens away — those are `R`, `b` and `B`. In the mount pane `a` selected every host where
+  `a` *adds* on two other screens — select-all is `^A`, the spelling the template manager
+  already used. The guard that should have caught all four walked nine of the twenty-two TUI
+  modules, named in a hand-written list; it discovers them now, and covers 39 screens instead
+  of 20.
+
+- **Errors go to stderr.** `print_error` wrote to stdout, so `2>/dev/null` hid nothing and a
+  failure landed in the middle of a payload someone was piping into jq. They are recorded
+  into `--svg` and `--html` exports either way — a picture of a failing run without the
+  reason it failed is a picture of nothing.
+
+- **`env version --json` says `env`, like every other command.** It emitted the internal
+  `_env` marker, so a script reading `.env` across two commands got a field from one and
+  nothing from the other.
+
+- **`find`, `ls` and `related` say `type` in `--json`, like every other command.** They
+  built their payloads by hand and used `tag`, this codebase's internal name for the same
+  thing — so the first command a script reaches for disagreed with every listing about what
+  the type of an object is called. Both of these are breaking changes for anything already
+  parsing that output; they are made now, before the tool is on PyPI, rather than being
+  frozen by a version number.
+
+- **`--long` says what it does.** Its help described only the inventory-path column; it has
+  also expanded the fields a detail page keeps behind a `▸` — a NIC's model name, the usual
+  reason to reach for it — since 0.2.5.
+
+### Fixed
+
+- **A template on an unreachable vCenter is unknown, not *not synced*.** `template list`
+  turned an environment that would not answer into an empty set, so its column showed the
+  same `-` as a vCenter that genuinely does not have the template, and `--json` reported
+  `false`. The two facts lead to opposite next actions. It is `?` in the table and `null` in
+  the payload now, with the environment named on stderr.
+
 ## [0.2.5] — 2026-08-21
 
 ### Added

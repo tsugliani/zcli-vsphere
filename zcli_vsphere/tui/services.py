@@ -34,19 +34,22 @@ class ServiceScreen(Screen):
 
     BINDINGS = [
         # Starting and stopping a host service is an operation like any other, so it lives
-        # behind `x` — and `e`/`d` stop meaning enable/disable here while meaning edit and
-        # delete two screens away.
+        # behind `x`, where every operation in this app lives.
         Binding("escape,q", "leave", "back", show=False),
         Binding("x", "operations", "actions", show=False),
         Binding("r", "reload", "refresh", show=False),
     ]
 
+    # `r` is refresh on this screen and on eight others, so restart cannot have it; `e`
+    # and `d` are edit and delete two screens away, so the boot policy cannot have those.
+    # The comment above said this had been dealt with while these four still said
+    # otherwise — the operations now use letters that mean nothing else anywhere.
     OPERATIONS = (
         ("s", "start now", "action_start"),
         ("t", "stop now", "action_stop"),
-        ("r", "restart", "action_restart"),
-        ("e", "start with the host", "action_enable"),
-        ("d", "do not start with the host", "action_disable"),
+        ("R", "restart", "action_restart"),
+        ("b", "start with the host", "action_enable"),
+        ("B", "do not start with the host", "action_disable"),
     )
 
     def __init__(self, row: dict, **kw):

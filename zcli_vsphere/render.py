@@ -210,7 +210,11 @@ def err_console() -> Console:
     """
     global _err_console
     if _err_console is None:
-        _err_console = Console(theme=theme.RICH_THEME, stderr=True, highlight=False)
+        # `_Console`, not a plain one: `--svg` and `--html` are pictures of what the
+        # terminal showed, and a terminal shows both streams. A refusal printed to stderr
+        # through an unrecorded console left the failing run — the run most worth
+        # exporting — with a picture of everything except the reason it failed.
+        _err_console = _Console(theme=theme.RICH_THEME, stderr=True, highlight=False)
     return _err_console
 
 
@@ -222,8 +226,11 @@ def forget_console() -> None:
     palette — half the row in one theme and half in the next, since the styles resolved
     per call would already have moved.
     """
-    global _console
+    global _console, _err_console
     _console = None
+    # Both of them: the error console holds a palette too, and one built before
+    # `--theme light` keeps the dark one for the rest of the run.
+    _err_console = None
 
 
 def console(*, no_color: bool = False) -> Console:
@@ -650,8 +657,14 @@ def print_json(payload: Any) -> None:
 
 def print_error(exc, *, verbose: bool = False) -> None:
     """Errors state what failed, what we tried, and what to do next. The vSphere fault
-    text goes on its own line because it is usually the useful part."""
-    out = console()
+    text goes on its own line because it is usually the useful part.
+
+    On **stderr**, like every other diagnostic. It went to stdout for a long time, which
+    meant `2>/dev/null` did not hide it and — worse — a failure under `--json` landed in
+    the document a script was about to parse. `err_console`'s own docstring has stated the
+    rule since it was written; this was the one printer that did not follow it.
+    """
+    out = err_console()
     out.print()
     head = Text("  ✗ ", style="crit")
     head.append(exc.label, style="crit")

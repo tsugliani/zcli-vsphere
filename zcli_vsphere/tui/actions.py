@@ -139,7 +139,11 @@ HOST_ACTIONS = (
         confirm="evacuates or refuses depending on DRS",
         needs="notInMaintenance",
     ),
-    Action("x", "exit maintenance", lambda session, row, value=None: _maintenance(row, False),
+    # `M`, not `x`: `x` is what opened this pane, on every screen in the app, and a key
+    # that opens a pane everywhere and performs an operation once you are in it is exactly
+    # the reflex this design removed. Paired with `m` — lower case enters maintenance,
+    # upper case leaves it.
+    Action("M", "exit maintenance", lambda session, row, value=None: _maintenance(row, False),
            needs="inMaintenance"),
     # Start/stop and enable/disable are four different decisions, so they get a screen
     # rather than four keys on this pane.
@@ -155,7 +159,11 @@ VAPP_ACTIONS = (
         "o", "power off", lambda session, row, value=None: vapps.power_off(row["obj"]),
         confirm="immediate — ignores stop order and stop actions",
     ),
-    Action("u", "suspend", lambda session, row, value=None: vapps.suspend(row["obj"])),
+    # `z`, not `u`: `u` opens the release list on a host and on the vCenter, and a key
+    # that means "what updates are available" on two object types and "suspend this one"
+    # on a third is the drift the keymap rules exist to stop. `z` is nobody's reflex and
+    # reads as sleep, which is what a suspend is.
+    Action("z", "suspend", lambda session, row, value=None: vapps.suspend(row["obj"])),
 )
 
 DATASTORE_ACTIONS = (

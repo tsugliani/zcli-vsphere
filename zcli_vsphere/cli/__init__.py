@@ -216,7 +216,13 @@ def main_callback(
     non_interactive: bool = typer.Option(
         False, "--non-interactive",
         help="Never prompt: fail instead of asking. Implies -y."),
-    long: bool = typer.Option(False, "-l", "--long", help="Add the inventory path column."),
+    long: bool = typer.Option(
+        False, "-l", "--long",
+        # It grew a second job — expanding the fields a detail page keeps behind a `▸`,
+        # a NIC's model name being the one people ask for — and the help still described
+        # only the first, which is how a flag comes to be documented on a website because
+        # nobody could guess it from `--help`.
+        help="Add the inventory path column, and expand collapsed detail fields."),
     moref: bool = typer.Option(False, "-i", "--moref", help="Show managed object references."),
     insecure: bool = typer.Option(None, "--insecure", help="Skip TLS verification."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Resolve and print the plan only."),
@@ -360,7 +366,7 @@ app.command("event")(inv_cmds.events_cmd)
 app.command("task")(inv_cmds.tasks_cmd)
 app.add_typer(inv_cmds.index_app, name="index",
               help="The cross-environment search index.")
-lifecycle_cmds.register(app, env_cmds.app)
+lifecycle_cmds.register(env_cmds.app)
 doctor_cmds.register(app)
 app.command("tui")(tui_cmds.tui_cmd)
 

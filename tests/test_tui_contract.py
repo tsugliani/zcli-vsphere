@@ -692,7 +692,7 @@ def test_the_mount_pane_lists_the_hosts_that_do_not_have_it(monkeypatch):
             await pilot.pause()
             untouched = not asked
 
-            await pilot.press("a")           # all of them
+            await pilot.press("ctrl+a")      # all of them
             await pilot.press("enter")
             for _ in range(20):
                 await pilot.pause()
@@ -4218,42 +4218,33 @@ def test_no_key_means_two_different_things():
 
     from textual.screen import Screen
 
-    from zcli_vsphere.tui import (
-        app as app_module,
-    )
-    from zcli_vsphere.tui import (
-        deploy,
-        detail,
-        envs,
-        panes,
-        services,
-        settings,
-        templates,
-    )
-    from zcli_vsphere.tui import (
-        help as help_module,
-    )
 
-    # One idea, spelled differently per screen. These are deliberate.
+    # One idea, spelled differently per screen. Grouped by the gesture rather than by the
+    # verb, because the verb is each pane's own business and the gesture is what a reader
+    # carries between panes.
     SAME = {
+        # Forward: `enter`, `→`, `>` and Tab all go *into* the thing under the cursor —
+        # into the object, into a setting's values, into the next step of a wizard, into
+        # the next section of a page, into a tree node. Nineteen verbs, one direction.
+        "open_object": "forward", "connect": "forward", "select_cursor": "forward",
+        "run": "forward", "yes": "forward", "submit": "forward", "pick": "forward",
+        "choose": "forward", "open": "forward", "edit": "forward", "zoom": "forward",
+        "advance": "forward", "confirm": "forward", "go": "forward", "migrate": "forward",
+        "mount": "forward", "open_browser": "forward", "expand": "forward",
+        "next_section": "forward", "next_tab": "forward", "next_view": "forward",
+        # Back: `esc`, `q`, `←` and `<` come back out — out of the pane, out of the step,
+        # out of the section, out of the tree node.
         "leave": "back", "close": "back", "cancel": "back", "no": "back",
-        "reload": "refresh", "refresh_view": "refresh",
-        "open": "open", "open_object": "open", "connect": "open", "select_cursor": "open",
-        "next": "move", "prev": "move",
+        "previous_section": "back", "previous_tab": "back", "previous_view": "back",
+        # Moving the cursor without committing to anything.
+        "next": "move", "prev": "move", "up": "move", "down": "move",
+        # The rest: same idea, different pane vocabulary.
+        "reload": "refresh", "refresh_view": "refresh", "preflight": "refresh",
         "toggle_select": "select", "toggle_value": "select", "toggle": "select",
-        "actions": "actions", "operations": "actions",
-        "copy_menu": "identifiers", "identifiers": "identifiers",
-        "run": "open", "yes": "open", "submit": "open", "pick": "open",
-        # Tab walks to the next section wherever a pane has sections: the view bar behind
-        # the settings pane and the tabs inside it are the same gesture, which is why Tab
-        # was asked for there.
-        "next_view": "next_section", "previous_view": "previous_section",
-        # Enter acts on the selection: it opens an object in a list and opens the list of
-        # values for a setting.
-        "choose": "open",
-        # The console pane's links: `w` copies one and `ctrl+y` opens the copy menu,
-        # which is the same idea — put this somewhere I can paste it.
-        "copy_web": "identifiers",
+        "operations": "actions",
+        "copy_menu": "identifiers", "copy_web": "identifiers", "copy": "identifiers",
+        "yank_path": "identifiers",
+        "select_all": "all",
     }
 
     # Two keys that genuinely differ by pane, each because the pane has no other reading
@@ -4266,9 +4257,24 @@ def test_no_key_means_two_different_things():
     #   pane, which has no events and says `vmrc url` on its own footer.
     EXCEPTIONS = {("left", "settings"), ("right", "settings"), ("v", "detail")}
 
+    # Every module in the package, discovered rather than listed. The list this used to
+    # hold named nine of the package's twenty-two, and the four conflicts it missed — `u`
+    # meaning both "available updates" and "suspend", `x` opening the actions pane and
+    # exiting maintenance, `r` refreshing and restarting on one screen, `a` adding on two
+    # screens and selecting-all on a third — were every one of them in a module it did not
+    # walk.
+    # A guard with a hand-written scope is a guard that protects the code somebody
+    # remembered to add to it.
+    import importlib
+    import pkgutil
+
+    import zcli_vsphere.tui as tui_package
+
+    modules = [importlib.import_module(f"zcli_vsphere.tui.{found.name}")
+               for found in pkgutil.iter_modules(tui_package.__path__)]
+
     meanings = collections.defaultdict(set)
-    for module in (app_module, deploy, detail, envs, help_module, panes, services,
-                   settings, templates):
+    for module in modules:
         for name in dir(module):
             obj = getattr(module, name)
             if not isinstance(obj, type) or not issubclass(obj, Screen):

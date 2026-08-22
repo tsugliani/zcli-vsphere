@@ -924,7 +924,7 @@ def _pool_data(session, row: dict) -> dict:
             "swapped_mb": getattr(quick, "swappedMemory", None),
         },
         "pools-and-vapps": [
-            {"name": child.get("name"), "tag": child.get("tag"),
+            {"name": child.get("name"), "type": child.get("tag"),
              "moref": child.get("moref"), "path": child.get("path")}
             for tag in ("rp", "va")
             for child in pageview.children_of(session, row, tag)
@@ -1842,7 +1842,8 @@ def ls_cmd(
     if state.as_json:
         render.print_json(
             [
-                {"tag": r["tag"], "name": r.get("name"), "path": r["path"], "moref": r["moref"]}
+                {"type": r["tag"], "name": r.get("name"), "path": r["path"],
+                 "moref": r["moref"]}
                 for r in rows
             ]
         )
@@ -1890,10 +1891,10 @@ def related_cmd(
 
     if state.as_json:
         render.print_json({
-            "object": {"tag": row["tag"], "name": row.get("name"), "moref": row["moref"],
+            "object": {"type": row["tag"], "name": row.get("name"), "moref": row["moref"],
                        "path": row["path"]},
             "related": [
-                {"tag": tag, "name": r.get("name"), "moref": r["moref"], "path": r["path"]}
+                {"type": tag, "name": r.get("name"), "moref": r["moref"], "path": r["path"]}
                 for tag, rows in groups for r in rows
             ],
         })
@@ -2041,7 +2042,7 @@ def _find_grouped(state, grouped: dict, *, envs: bool = False) -> None:
     if state.as_json:
         render.print_json(
             [
-                {"tag": t, "name": r.get("name"), "path": r["path"], "moref": r["moref"],
+                {"type": t, "name": r.get("name"), "path": r["path"], "moref": r["moref"],
                  **({"env": r["_env"]} if r.get("_env") else {})}
                 for t, rows in grouped.items()
                 for r in rows

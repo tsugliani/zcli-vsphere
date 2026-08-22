@@ -235,7 +235,7 @@ class NicScreen(ModalScreen[None]):
         if self.picking is not None:
             return pane_hints(("type", "filter"), ("⏎", "connect here"), ("↑↓", "move"),
                               ("esc", "back"))
-        return pane_hints(("⏎", "change network"), ("↑↓", "move"), ("r", "refresh"),
+        return pane_hints(("⏎", "change network"), ("↑↓", "move"), ("^R", "refresh"),
                           ("esc", "close"))
 
     def _paint(self) -> None:

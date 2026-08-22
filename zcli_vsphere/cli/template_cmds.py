@@ -12,8 +12,9 @@ from rich.padding import Padding
 from rich.text import Text
 
 from .. import config, inventory, ovf, render, theme
-from ..errors import UsageError
+from ..errors import UsageError, ZcliError
 from ..objects import human_bytes
+from .across import report_unreachable
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -147,15 +148,22 @@ def template_list(
     # Which environments to ask, and what each one has. An environment that will not
     # answer gets a column of question marks rather than ending the listing: the catalog
     # is readable with no vCenter at all, and that must not get worse for having asked.
+    #
+    # `None` is how that is carried, and it had to be: an unreachable environment used to
+    # become an empty set, which draws as the same `-` as a vCenter that genuinely does
+    # not have the template and reports `false` in the payload. The two facts lead to
+    # opposite next actions.
     names = state.env_names(everywhere)
-    synced: dict[str, set[str]] = {}
+    synced: dict[str, set[str] | None] = {}
+    unreachable: list[tuple[str, str]] = []
     for name in names or []:
         try:
             session = state.session(name)
             synced[session.env.name] = {
                 row.get("name", "") for row in inventory.rows_for(session, "tpl")}
-        except Exception:  # noqa: BLE001 - listed as unknown, below
-            synced[name] = set()
+        except Exception as exc:  # noqa: BLE001 - one environment must not end the listing
+            synced[name] = None
+            unreachable.append((name, exc.message if isinstance(exc, ZcliError) else str(exc)))
             continue
 
     if state.as_json:
@@ -171,11 +179,13 @@ def template_list(
                     "single_vm": t.single_vm,
                     # Where it is, by environment: the answer `--all-envs` was asked for
                     # and the payload never carried at all.
-                    "synced": {name: t.name in found for name, found in synced.items()},
+                    "synced": {name: (t.name in found) if found is not None else None
+                               for name, found in synced.items()},
                 }
                 for t in cfg.templates.values()
             ]
         )
+        report_unreachable(unreachable)
         return
 
     out = render.console()
@@ -195,8 +205,9 @@ def template_list(
             session = state.session()
             synced[session.env.name] = {
                 row.get("name", "") for row in inventory.rows_for(session, "tpl")}
-        except Exception:  # noqa: BLE001 - the catalog still lists fine offline
-            pass
+        except Exception as exc:  # noqa: BLE001 - the catalog still lists fine offline
+            unreachable.append(("the current environment",
+                                exc.message if isinstance(exc, ZcliError) else str(exc)))
 
     grid = render.grid(padding=(0, 1))
     grid.add_column("NAME", width=20)
@@ -227,7 +238,8 @@ def template_list(
             str(len(tpl.properties)),
             f"{len(chosen)}/{len(configurable)}" if configurable else theme.DASH,
             human_bytes(cached.stat().st_size) if cached.exists() else theme.DASH,
-            *[Text(f"{theme.OK} synced", style="ok") if tpl.name in found
+            *[Text("?", style="warn") if found is None
+              else Text(f"{theme.OK} synced", style="ok") if tpl.name in found
               else Text(theme.DASH, style="muted") for found in synced.values()],
             *([] if synced else [Text(theme.DASH, style="muted")]),
         )
@@ -242,10 +254,12 @@ def template_list(
                 f"{total} template{'s' if total != 1 else ''} · "
                 + ("DEFAULTS = user-configurable properties you have pre-answered"
                    if len(synced) < 2 else
-                   f"✓ = synced to that vCenter · {len(synced)} environments"),
+                   "✓ = synced to that vCenter · ? = could not ask · "
+                   f"{len(synced)} environments"),
                 style="muted",
     ))
     out.print(Padding(note, (1, 0, 1, 2)))
+    report_unreachable(unreachable)
 
 
 @app.command("info")

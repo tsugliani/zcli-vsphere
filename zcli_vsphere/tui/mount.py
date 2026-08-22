@@ -132,7 +132,10 @@ class MountScreen(ModalScreen[None]):
         Binding("up", "up", "up", show=False),
         Binding("down", "down", "down", show=False),
         Binding("space", "toggle", "select", show=False),
-        Binding("a", "all", "all", show=False),
+        # `ctrl+a` for select-all, the spelling the template manager already uses — `a`
+        # adds an environment and adds a template, and a key that adds on two screens and
+        # selects everything on a third is the drift the keymap rules exist to stop.
+        Binding("ctrl+a", "all", "all", show=False),
         Binding("enter", "mount", "mount", show=False),
     ]
 
@@ -199,7 +202,7 @@ class MountScreen(ModalScreen[None]):
             return
         targets = [row for row in self.hosts if row.get("moref", "") in self.chosen]
         if not targets:
-            self.notify("nothing selected — space picks a host, a picks all of them")
+            self.notify("nothing selected — space picks a host, ^A picks all of them")
             return
         self._mounting = True
         self.query_one("#mount-results", Results).begin(
@@ -261,7 +264,7 @@ class MountScreen(ModalScreen[None]):
             hosts.update(out)
 
         self.query_one("#mount-hints", PaneBar).update(pane_hints(
-            ("↑↓", "host"), ("space", "select"), ("a", "all"),
+            ("↑↓", "host"), ("space", "select"), ("^A", "all"),
             ("enter", "mount"), ("esc", "close")))
 
 
