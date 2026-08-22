@@ -194,3 +194,35 @@ def tasks_cmd(
     _print_activity(state, items, kind="task")
 
 
+def register_for_type(group: typer.Typer, tag: str) -> None:
+    """`task` and `event` on a type's own group, scoped to that type.
+
+    The same callables, with `--type` bound: one implementation, one set of filters, one
+    default. A group that wants these gets exactly what the top-level pair offers, minus
+    the flag it would only ever pass one value to.
+    """
+    for name, command in (("task", tasks_cmd), ("event", events_cmd)):
+        group.command(name)(_scoped_to(command, tag))
+
+
+def _scoped_to(command, tag: str):
+    """`command` with `--type` pre-bound, keeping every other parameter it declares.
+
+    Built from the real signature rather than retyped: a filter added to `tasks_cmd`
+    appears on `vm task` the same day, which is the whole point of doing this rather than
+    writing the eleven lines again.
+    """
+    import functools
+    import inspect
+
+    signature = inspect.signature(command)
+    kept = [p for name, p in signature.parameters.items() if name != "type_"]
+
+    @functools.wraps(command)
+    def scoped(*args, **kwargs):
+        return command(*args, type_=tag, **kwargs)
+
+    scoped.__signature__ = signature.replace(parameters=kept)
+    scoped.__doc__ = (command.__doc__ or "").replace("one object or the whole environment",
+                                                     f"one {tag} or the whole environment")
+    return scoped

@@ -275,7 +275,7 @@ that OVA's OVF properties. It is local and vCenter-independent, so it survives e
 properties are read straight from the OVA descriptor over HTTP, which is the equivalent of `govc import.spec`.
 
 **Sync.** Push a catalogued template into whichever vCenter you are pointed at: import the OVA, bake your default
-OVF property values into it, mark it as a template. `sync` only ever creates; `force-sync` replaces, via
+OVF property values into it, mark it as a template. `sync` only ever creates; `sync --force` replaces, via
 rename → import → delete so a failed transfer never leaves you with neither.
 
 **Deploy.** Clone from a synced template with the OVF properties already filled in from your catalog, overriding
@@ -457,8 +457,9 @@ are accepted as aliases of the singular ones. They are hidden, so they are not l
 | --- | --- | --- |
 | *(top level)* | `ls` · `find` · `related` · `inspect` · `event` · `task` · `doctor` · `tui` | browse a path, find anything, see what is related, read the history |
 | `env` | `add` · `list` · `test` · `use` · `rm` · `info` · `version` | the vCenters you have registered, and what each is running |
-| `vm` | `list` · `templates` · `info` · `on` · `shutdown` · `restart` · `off` · `reset` · `console` · `move` · `xvmotion` · `rm` · `clone` · `task` · `event` · `keys` · `screenshot` · `deploy` · `export` · `ssh` | the object most of this tool exists for |
+| `vm` | `list` · `info` · `on` · `shutdown` · `restart` · `off` · `reset` · `console` · `move` · `xvmotion` · `rm` · `clone` · `task` · `event` · `keys` · `screenshot` · `deploy` · `export` · `ssh` | the object most of this tool exists for |
 | `vm snapshot` | `list` · `tree` · `info` | read-only, deliberately — see the design notes |
+| `vm template` | `list` |  |
 | `vm net` | `targets` · `list` · `set` · `connect` · `disconnect` · `add` | a VM's NICs, and what they can be moved onto |
 | `vm disk` | `list` · `grow` · `add` | virtual disks — growing one is refused if it would shrink |
 | `vm hw` | `set` · `iso` | CPU, memory and the CD drive |
@@ -471,12 +472,13 @@ are accepted as aliases of the singular ones. They are hidden, so they are not l
 | `cluster` | `list` · `info` | DRS, HA and what the cluster is actually carrying |
 | `net` | `list` · `info` | portgroups, standard and distributed |
 | `ds` | `list` · `info` · `mount` · `add` · `vmknics` | datastores, and mounting NFS on the hosts that lack it |
-| `vapp` | `list` · `info` · `on` · `shutdown` · `suspend` · `restart` · `off` · `order` · `order-set` · `add` · `remove` · `ip` · `create` · `clone` · `rm` · `export` | start order first, because that is what a vApp is for |
+| `vapp` | `list` · `info` · `on` · `shutdown` · `suspend` · `restart` · `off` · `order` · `order-set` · `ip` · `create` · `clone` · `rm` · `export` | start order first, because that is what a vApp is for |
+| `vapp vm` | `add` · `rm` |  |
 | `vapp props` | `list` · `set` | the container's own inherited property set |
 | `pool` | `list` · `info` | resource pools |
 | `alarm` | `list` · `ack` · `clear` | what is red, and acknowledging it |
-| `tag` | `list` · `vms` · `create` · `rm` | the tag catalogue itself |
-| `template` | `add` · `list` · `info` · `inspect` · `set` · `edit` · `refresh` · `rm` · `unsync` · `sync` · `force-sync` · `cache` · `status` | your OVA catalogue, and syncing it into a vCenter |
+| `tag` | `list` · `vms` · `add` · `rm` | the tag catalogue itself |
+| `template` | `add` · `list` · `info` · `inspect` · `set` · `edit` · `refresh` · `rm` · `unsync` · `sync` · `cache` · `status` | your OVA catalogue, and syncing it into a vCenter |
 | `config` | `path` · `set` · `settings` · `show` | where things live, what is set, and saved keystroke macros |
 | `config macro` | `add` · `list` · `rm` | reusable `vm keys` sequences |
 | `index` | `list` · `refresh` | the local cross-environment search index |

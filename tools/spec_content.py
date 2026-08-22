@@ -1065,7 +1065,7 @@ $ zcli-vsphere -e cloud vm list --filter zbox
   <span class="m"># matched on the guest hostname, which is `zbox` on all five — the path is
   # never searched, because a folder name is not the object you are looking for</span>
 
-$ zcli-vsphere -e cloud vm list --show ?
+$ zcli-vsphere -e cloud vm list --fields ?
   <span class="y">tags</span>  <span class="m">vSphere tag labels attached to each object · one extra REST call</span></pre>"""),
 
             ("auto-fields", "A table you shape, from the search",

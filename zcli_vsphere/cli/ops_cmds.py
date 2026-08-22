@@ -14,6 +14,7 @@ from rich.text import Text
 from .. import config, inventory, objects, ops, render, theme
 from ..errors import Aborted, Partial, UsageError
 from ..objects import folder_root, human_bytes, plural
+from . import activity_cmds
 
 GB = 1024**3
 
@@ -922,29 +923,12 @@ def register(vm_app: typer.Typer) -> None:
             render.step(out, "power", "poweredOn", "")
         out.print()
 
-    @vm_app.command("task")
-    def vm_tasks(ctx: typer.Context, ref: str = typer.Argument(None),
-                 limit: int = typer.Option(15, "-n", "--limit")) -> None:
-        """Recent tasks, for one object or the whole environment."""
-        from . import state_of
-
-        state = state_of(ctx)
-        session = state.session()
-        entity = inventory.resolve_one(session, ref, "vm")["obj"] if ref else None
-        items = ops.recent_tasks(session, entity, limit)
-        _print_activity(state, items, kind="task")
-
-    @vm_app.command("event")
-    def vm_events(ctx: typer.Context, ref: str = typer.Argument(None),
-                  limit: int = typer.Option(15, "-n", "--limit")) -> None:
-        """Recent events, for one object or the whole environment."""
-        from . import state_of
-
-        state = state_of(ctx)
-        session = state.session()
-        entity = inventory.resolve_one(session, ref, "vm")["obj"] if ref else None
-        items = ops.recent_events(session, entity, limit)
-        _print_activity(state, items, kind="event")
+    # `vm task` and `vm event` are the top-level commands with the type pre-bound, not a
+    # second pair: these were 11 lines each with a default of 15 against the other pair's
+    # 20 and none of the filters `task` grew — `--user`, `--name`, `--since`. A test
+    # asserted only that they *existed*, under a comment claiming they ran "the same code
+    # rather than a second implementation that agrees with it today".
+    activity_cmds.register_for_type(vm_app, "vm")
 
 
 # ── shared output helpers ────────────────────────────────────────────────────

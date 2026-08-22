@@ -154,7 +154,15 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         )
 
     # ── membership ───────────────────────────────────────────────────────────
-    @vapp_app.command("add")
+    #
+    # Under `vapp vm`, because `vapp add`/`vapp remove` sat next to `vapp create`/`vapp rm`
+    # with the opposite blast radius: `remove` took a VM out of the container and `rm`
+    # destroyed the container and everything in it. Two verbs, adjacent, and only one of
+    # them recoverable.
+    vm_members = typer.Typer(no_args_is_help=True)
+    vapp_app.add_typer(vm_members, name="vm", help="Which VMs are in this vApp.")
+
+    @vm_members.command("add")
     def vapp_add(
         ctx: typer.Context,
         ref: str,
@@ -182,8 +190,8 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
             render.step(out, "moved in", member["name"], f"group {group}" if group is not None else "")
         out.print()
 
-    @vapp_app.command("remove")
-    def vapp_remove(
+    @vm_members.command("rm")
+    def vapp_vm_rm(
         ctx: typer.Context,
         ref: str,
         vms: list[str] = typer.Argument(...),

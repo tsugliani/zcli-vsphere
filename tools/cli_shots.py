@@ -130,7 +130,6 @@ REFUSED_VERBS = frozenset({
     # and the website shows `--dry-run` instead.
     "mount", "shutdown", "off", "on", "reset", "restart", "suspend", "resume", "rm",
     "destroy", "delete", "create", "deploy", "clone", "move", "migrate", "sync",
-    "force-sync",
     "maintenance", "evacuate", "revert", "add", "edit", "set", "connect", "disconnect",
     "keys", "acknowledge", "ack", "enter", "exit",
 })

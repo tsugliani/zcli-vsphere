@@ -308,6 +308,10 @@ class AddDatastoreWizard(ModalScreen[None]):
         # horizontal scrolling and would swallow them silently.
         Binding("right", "forward", "next step", show=False, priority=True),
         Binding("left", "back", "previous step", show=False, priority=True),
+        # `>`/`<` too, as the cross-vCenter wizard offers: a wizard whose body is a
+        # scroller cannot always give the arrows away, and one of the two had the pair.
+        Binding("greater_than_sign", "forward", "next step", show=False),
+        Binding("less_than_sign", "back", "previous step", show=False),
         Binding("up", "up", "up", show=False),
         Binding("down", "down", "down", show=False),
         Binding("space", "toggle", "select", show=False),

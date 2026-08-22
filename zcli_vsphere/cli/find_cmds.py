@@ -122,6 +122,8 @@ def find_cmd(
              "Use --fields ? to list what this type offers.",
     ),
     sort: str = typer.Option(None, "--sort", help="Field to sort by. Prefix with - to reverse."),
+    limit: int = typer.Option(0, "-n", "--limit",
+                              help="Stop after this many. 0 is everything."),
     everywhere: bool = typer.Option(
         False, "--all-envs",
         help="Every registered environment, live. -e a,b names a subset instead. "
@@ -171,6 +173,11 @@ def find_cmd(
 
     # Without --fields this is the flat grouped listing it has always been.
     if not fields_ and not sort:
+        if limit:
+            # Per group, not across the listing: `-n 5` on a grouped result means five of
+            # each kind, because a global cut would silently drop whole types depending on
+            # the fixed group order.
+            grouped = {tag: found[:limit] for tag, found in grouped.items()}
         _find_grouped(state, grouped, envs=len(names) > 1)
         _report_unreachable([(name, f"{why} — searched its index instead")
                              for name, why in unreachable])
@@ -184,6 +191,10 @@ def find_cmd(
         reverse = sort.startswith("-")
         sort_key = field_table.parse_keys(sort.lstrip("-"), type_ or "", rows)[0]
     rows = field_table.sorted_rows(rows, sort_key, type_ or "", reverse=reverse)
+    # After the sort, so `-n 5` is the first five of what was asked for rather than five
+    # arbitrary rows put in order.
+    if limit:
+        rows = rows[:limit]
 
     if state.as_json:
         render.print_json([field_table.as_json(r, keys, type_ or "") for r in rows])

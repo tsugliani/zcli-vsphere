@@ -4693,7 +4693,7 @@ ISSUES = [
    cause="There is exactly one — <code>tags</code> — and anything else was silently "
          "ignored: the command succeeded, the column was absent, and nothing said why. "
          "The worst of the three possible behaviours.",
-   fix="<code>--show ?</code> lists what is offered and what it costs, the same question "
+   fix="<code>--fields ?</code> lists what is offered and what it costs, the same question "
        "mark <code>find --fields ?</code> already answers, and an unknown value is a "
        "usage error naming the alternatives.",
    why="Two reports in a row about the same thing — <code>--all-envs</code> that could "

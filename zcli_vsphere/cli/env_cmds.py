@@ -205,8 +205,9 @@ def _ago(stamp: str | None) -> str:
 def env_test(
     ctx: typer.Context,
     name: str = typer.Argument(None),
-    all_envs: bool = typer.Option(False, "--all",
-                                  help="Every registered environment. `--all-envs` too."),
+    all_envs: bool = typer.Option(False, "--all-envs",
+                                  help="Every registered environment. Accepted before the "
+                                       "command too."),
 ) -> None:
     """Probe one environment, several, or every one.
 

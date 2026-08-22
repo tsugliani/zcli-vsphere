@@ -40,6 +40,7 @@ class SvMotionScreen(ModalScreen[None]):
         Binding("down", "next", "next", show=False),
         Binding("up", "prev", "previous", show=False),
         Binding("enter", "go", "move", show=False),
+        Binding("ctrl+y", "copy", "identifiers", show=False),
     ]
 
     def __init__(self, session, row: dict):
@@ -162,6 +163,20 @@ class SvMotionScreen(ModalScreen[None]):
         self.cursor = max(0, self.cursor - 1)
         self._paint()
 
+    def action_copy(self) -> None:
+        """What this pane is about, for a ticket: the VM and the datastore under the
+        cursor. The host vMotion pane has offered this since it existed."""
+        from .detail import CopyScreen
+
+        if not self.plan.targets:
+            return
+        target = self.plan.targets[self.cursor]
+        self.app.push_screen(CopyScreen(
+            f"Storage vMotion · {self.plan.vm}",
+            [("target datastore", target.name), ("target moref", target.moref),
+             ("vm", self.row.get("name", "")), ("vm moref", self.row.get("moref", ""))],
+        ))
+
     def action_close(self) -> None:
         self.dismiss(None)
 
@@ -172,7 +187,8 @@ class SvMotionScreen(ModalScreen[None]):
             return pane_hints(("", "moving …"))
         if self._done:
             return pane_hints(("esc", "close"))
-        return pane_hints(("↑↓", "datastore"), ("enter", "move"), ("esc", "close"))
+        return pane_hints(("↑↓", "datastore"), ("enter", "move"), ("^Y", "identifiers"),
+                          ("esc", "close"))
 
     def _row_text(self, target: svmotion.Target, selected: bool) -> Text:
         moving = self.plan.moving

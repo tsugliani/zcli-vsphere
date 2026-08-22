@@ -226,8 +226,8 @@ def register(app: typer.Typer, vm_app: typer.Typer) -> None:
             out.print(line)
         out.print()
 
-    @tag_app.command("create")
-    def tag_create(
+    @tag_app.command("add")
+    def tag_add(
         ctx: typer.Context,
         label: str = typer.Argument(..., help="category:tag"),
         cardinality: str = typer.Option("SINGLE", "--cardinality"),

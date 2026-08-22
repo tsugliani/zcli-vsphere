@@ -1,4 +1,4 @@
-"""``template sync`` / ``force-sync``, and ``vm deploy``.
+"""``template sync``, and ``vm deploy``.
 
 The two halves of the core workflow: push a catalogued OVA into whichever vCenter you are
 pointed at, then clone from it with the OVF properties already answered.
@@ -127,10 +127,14 @@ def _transfer(plan: importer.Plan, session, *, mark: bool = True) -> object:
 
 
 def register(template_app: typer.Typer, vm_app: typer.Typer) -> None:
-    def _sync(force: bool):
+    def _sync():
         def command(
             ctx: typer.Context,
             names: list[str] = typer.Argument(..., help="Catalogued template names."),
+            force: bool = typer.Option(
+                False, "--force",
+                help="Replace a template that already exists on the target. It is renamed "
+                     "first and destroyed only after the new import succeeds."),
             cluster: str = typer.Option(None, "--cluster"),
             pool: str = typer.Option(None, "--pool"),
             host: str = typer.Option(None, "--host"),
@@ -202,14 +206,14 @@ def register(template_app: typer.Typer, vm_app: typer.Typer) -> None:
                     )
                     return
 
-            # sync only ever creates; force-sync replaces. Refusing here means a mistake
+            # sync only ever creates; --force replaces. Refusing here means a mistake
             # costs nothing rather than a gigabyte and a destroyed template.
             for plan in plans:
                 if plan.replaces is not None and not force:
                     raise UsageError(
                         f"template {plan.entity_name} already exists on {session.env.name}",
                         detail=f"at {plan.replaces['path']}",
-                        hint=f"zcli-vsphere template force-sync {plan.template.name}",
+                        hint=f"zcli-vsphere template sync {plan.template.name} --force",
                     )
 
             if force:
@@ -275,15 +279,13 @@ def register(template_app: typer.Typer, vm_app: typer.Typer) -> None:
             if failed:
                 raise UsageError("sync failed")
 
-        command.__doc__ = (
-            "Replace a template that already exists on the target."
-            if force
-            else "Push catalogued templates to the current environment."
-        )
+        command.__doc__ = "Push catalogued templates to the current environment."
         return command
 
-    template_app.command("sync")(_sync(force=False))
-    template_app.command("force-sync")(_sync(force=True))
+    # One command with a flag, not two commands. `force-sync` was the only hyphenated verb
+    # in the tool and the only place where "the same thing, harder" was a separate name —
+    # and the flag is where the destructive half belongs, beside the confirmation.
+    template_app.command("sync")(_sync())
 
     @template_app.command("cache")
     def template_cache(

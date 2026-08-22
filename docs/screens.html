@@ -4234,7 +4234,7 @@
         <dl>
           <dt>Symptom</dt><dd>Asked how to find out what <code>--show</code> accepts. Its help read <em>Extra columns, e.g. tags</em>, which implies there are others.</dd>
           <dt>Cause</dt><dd>There is exactly one — <code>tags</code> — and anything else was silently ignored: the command succeeded, the column was absent, and nothing said why. The worst of the three possible behaviours.</dd>
-          <dt>Fix</dt><dd><code>--show ?</code> lists what is offered and what it costs, the same question mark <code>find --fields ?</code> already answers, and an unknown value is a usage error naming the alternatives.</dd>
+          <dt>Fix</dt><dd><code>--fields ?</code> lists what is offered and what it costs, the same question mark <code>find --fields ?</code> already answers, and an unknown value is a usage error naming the alternatives.</dd>
           <dt>Why this way</dt><dd class="why">Two reports in a row about the same thing — <code>--all-envs</code> that could not be found and <code>--show</code> that could not be interrogated — are one report about discoverability. A flag whose valid values live only in the source is a flag nobody uses.</dd>
         </dl>
       </article>

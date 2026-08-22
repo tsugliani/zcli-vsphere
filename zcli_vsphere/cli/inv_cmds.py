@@ -32,11 +32,13 @@ def _list_for(spec_tag: str):
         pattern: str = typer.Argument(None, help="Inventory path or glob to scope to."),
         filter_: list[str] = typer.Option(None, "--filter", help="Substring match, repeatable."),
         tag: list[str] = typer.Option(None, "--tag", help="category:tag, ANDed, repeatable."),
-        sort: str = typer.Option(None, "--sort", help="Column to sort by."),
-        limit: int = typer.Option(0, "--limit"),
-        show: list[str] = typer.Option(
-            None, "--show",
-            help="Extra columns, repeatable. Use --show ? to list what is offered."),
+        sort: str = typer.Option(None, "--sort",
+                                 help="Column to sort by. Prefix with - to reverse."),
+        limit: int = typer.Option(0, "-n", "--limit",
+                                  help="Stop after this many. 0 is everything."),
+        fields_: list[str] = typer.Option(
+            None, "--fields",
+            help="Extra columns, repeatable. Use --fields ? to list what is offered."),
         everywhere: bool = typer.Option(
             False, "--all-envs",
             help="Every registered environment, live. -e a,b names a subset instead. "
@@ -46,27 +48,36 @@ def _list_for(spec_tag: str):
 
         state = state_of(ctx)
         spec = TYPES[spec_tag]
-        _check_show(show)
+        _check_fields(fields_)
         # Either position means the same thing; neither wins over the other.
         names = (list(state.cfg.environments) if everywhere or state.all_envs
                  else state.env_list())
 
         def gather(session):
-            return _scoped(session, spec_tag, pattern, filter_, tag, show)
+            return _scoped(session, spec_tag, pattern, filter_, tag, fields_)
 
         rows, total, unreachable = _across(state, names, gather)
 
         if sort:
-            index = {c.header.lower(): c for c in spec.columns}
-            column = index.get(sort.lower())
-            if column is None:
-                from ..errors import UsageError
+            # Through `fields.sorted_rows`, which is what `find --sort` uses: a `-` prefix
+            # reverses and the rows with nothing in that column stay at the end either
+            # way. This had its own two-line sort with neither, so the same flag on two
+            # commands ordered the same rows differently.
+            from .. import fields as field_rules
+            from ..errors import UsageError
 
+            wanted = sort.lstrip("-")
+            index = {c.header.lower(): c.header for c in spec.columns}
+            if wanted.lower() not in index:
                 raise UsageError(
-                    f"unknown sort column: {sort}",
+                    f"unknown sort column: {wanted}",
                     hint="columns: " + ", ".join(c.header.lower() for c in spec.columns),
                 )
-            rows = sorted(rows, key=column.get)
+            # `name` is its own field in that vocabulary; every other column is `col:`.
+            header = index[wanted.lower()]
+            key = "name" if header == "NAME" else f"col:{header}"
+            rows = field_rules.sorted_rows(rows, key, spec_tag,
+                                           reverse=sort.startswith("-"))
         if limit:
             rows = rows[:limit]
 
@@ -86,10 +97,10 @@ def _list_for(spec_tag: str):
     return command
 
 
-# Every extra column `--show` offers, and what it costs. One entry today, and the reason
+# Every extra column `--fields` offers, and what it costs. One entry today, and the reason
 # this is a table rather than a string literal in an `if` is that the option read as
 # though there were several — "e.g. tags" — while anything else was silently ignored.
-SHOW_COLUMNS = {
+EXTRA_COLUMNS = {
     "tags": "vSphere tag labels attached to each object · one extra REST call",
 }
 
@@ -97,7 +108,7 @@ SHOW_COLUMNS = {
 def listed(values) -> list[str]:
     """`a,b`, `"a b"` and `-x a -x b` are the same request.
 
-    One splitter for `--show`, `--section` and anything else that takes a set: a comma is
+    One splitter for `--fields`, `--section` and anything else that takes a set: a comma is
     what anybody types first, and a flag that refuses it teaches nothing — it means
     retyping the line with more flags in it. `--fields` already worked this way, which is
     what made the other two look broken rather than different.
@@ -106,8 +117,8 @@ def listed(values) -> list[str]:
             for part in str(value).replace(" ", ",").split(",") if part.strip()]
 
 
-def _check_show(show: list[str] | None) -> None:
-    """Answer `--show ?`, and refuse what is not on offer.
+def _check_fields(fields_: list[str] | None) -> None:
+    """Answer `--fields ?`, and refuse what is not on offer.
 
     Ignoring an unknown value is the worst of the three possible behaviours: the command
     succeeds, the column is absent, and nothing says why. `--fields ?` on `find` already
@@ -115,25 +126,25 @@ def _check_show(show: list[str] | None) -> None:
     """
     from ..errors import UsageError
 
-    asked = listed(show)
+    asked = listed(fields_)
     if "?" in asked:
         out = render.console()
         out.print()
-        for name, what in SHOW_COLUMNS.items():
+        for name, what in EXTRA_COLUMNS.items():
             line = Text(f"  {name:<8}", style="info")
             line.append(what, style="muted")
             out.print(line)
         out.print()
         raise typer.Exit()
-    unknown = [value for value in asked if value and value not in SHOW_COLUMNS]
+    unknown = [value for value in asked if value and value not in EXTRA_COLUMNS]
     if unknown:
         raise UsageError(
-            f"--show does not offer: {', '.join(unknown)}",
-            hint="--show " + " · --show ".join(SHOW_COLUMNS),
+            f"--fields does not offer: {', '.join(unknown)}",
+            hint="--fields " + " · --fields ".join(EXTRA_COLUMNS),
         )
 
 
-def _scoped(session, spec_tag, pattern, filter_, tag, show):
+def _scoped(session, spec_tag, pattern, filter_, tag, fields_):
     """One environment's rows, scoped and filtered. Returns the rows and the total seen.
 
     Lifted out of the command unchanged so that running it against four environments is
@@ -162,7 +173,7 @@ def _scoped(session, spec_tag, pattern, filter_, tag, show):
             if all(t.id in attached.get(r["moref"], []) for t in wanted)
         ]
 
-    if "tags" in listed(show) or tag:
+    if "tags" in listed(fields_) or tag:
         from .. import rest
 
         client = rest.client_for(session)
@@ -199,7 +210,14 @@ net_app.command("list")(_list_for("pg"))
 ds_app.command("list")(_list_for("ds"))
 vapp_app.command("list")(_list_for("va"))
 pool_app.command("list")(_list_for("rp"))
-vm_app.command("templates")(_list_for("tpl"))
+# `vm template list`, not `vm templates`: the tree was swept singular and this was the
+# one plural left in it. A group of one command is worth the consistency — and `template`
+# at the top level is the *catalog*, which is a different thing from the templates a
+# vCenter is holding.
+_vm_template_app = typer.Typer(no_args_is_help=True)
+_vm_template_app.command("list")(_list_for("tpl"))
+vm_app.add_typer(_vm_template_app, name="template",
+                 help="Templates on this vCenter (the catalog is `template`).")
 
 
 def _ssh_cmd(tag: str):

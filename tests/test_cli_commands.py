@@ -324,7 +324,8 @@ def test_sync_refuses_a_template_that_is_already_there(monkeypatch):
 
     assert result.exit_code != 0
     assert "already exists" in result.output
-    assert "force-sync" in result.output, "the refusal does not name the way through"
+    assert "sync zbox-13.6 --force" in result.output, (
+        "the refusal does not name the way through")
     assert done == []
 
 
@@ -777,16 +778,16 @@ def test_all_envs_is_accepted_on_either_side_of_the_command():
 
 
 def test_show_lists_what_it_offers_and_refuses_the_rest(monkeypatch):
-    """Asked how to know what `--show` accepts. The help said "e.g. tags", which implies
+    """Asked how to know what `--fields` accepts. The help said "e.g. tags", which implies
     others exist, and anything else was silently ignored: the command succeeded, the
     column was absent, and nothing said why.
 
-    `--show ?` is the same question mark `find --fields ?` already answers.
+    `--fields ?` is the same question mark `find --fields ?` already answers.
     """
-    listed, _done = run(monkeypatch, ["vm", "list", "--show", "?"])
+    listed, _done = run(monkeypatch, ["vm", "list", "--fields", "?"])
     assert "tags" in listed.output, listed.output
 
-    refused, _done = run(monkeypatch, ["vm", "list", "--show", "nope"])
+    refused, _done = run(monkeypatch, ["vm", "list", "--fields", "nope"])
     assert refused.exit_code == 2, refused.output
     assert "nope" in refused.output and "tags" in refused.output
 
@@ -1992,6 +1993,12 @@ def test_every_reading_command_answers_for_every_environment_named():
     # synced column per environment, which is checked by its own test.
     local = {("template", "list")}
 
+    # And `env test` measures reachability, so its exit code is the answer rather than a
+    # failure: against two environments that do not resolve, exiting 0 would be the bug.
+    # It joined this listing when `--all` was renamed `--all-envs`, which is the rename
+    # doing its job — the flag means the same thing here as everywhere else now.
+    probes = {("env", "test")}
+
     for path in multi:
         monkeypatch = pytest.MonkeyPatch()
         try:
@@ -2098,7 +2105,8 @@ def test_every_reading_command_answers_for_every_environment_named():
                 result = _multi(monkeypatch, argv, envs=["a", "b"],
                                 rows_by_env={"a": [{**row, "name": "in-a"}],
                                              "b": [{**row, "name": "in-b"}]})
-                assert result.exit_code == 0, f"{argv}: {result.output}"
+                if path not in probes:
+                    assert result.exit_code == 0, f"{argv}: {result.output}"
                 # Every row says which environment it came from, in a column of its own.
                 # Matching the *name* anywhere on the line would pass on `a.invalid`,
                 # which is the vCenter's hostname and not an answer to "which of these
@@ -2128,7 +2136,7 @@ def test_every_reading_command_answers_for_every_environment_named():
 def test_a_set_of_values_is_written_the_same_way_on_every_flag(monkeypatch):
     """Asked for after `--section` learned commas: the same spelling everywhere.
 
-    `--fields` took `a,b` from the start, `--section` learned it, and `--show` refused it
+    `--fields` took `a,b` from the start, `--section` learned it, and `--fields` refused it
     — which reads as broken rather than as different, because there is no reason for one
     flag to be stricter than its neighbour. One splitter behind all three.
     """
@@ -2138,7 +2146,7 @@ def test_a_set_of_values_is_written_the_same_way_on_every_flag(monkeypatch):
     assert listed(["a, b ,"]) == ["a", "b"], "spacing and a trailing comma are not values"
     assert listed(None) == [] and listed([]) == []
 
-    # The tags column is the one thing `--show` offers, and it reads the REST API — which
+    # The tags column is the one thing `--fields` offers, and it reads the REST API — which
     # is the network, and the network is what a unit test does not have.
     from zcli_vsphere import rest
 
@@ -2148,28 +2156,28 @@ def test_a_set_of_values_is_written_the_same_way_on_every_flag(monkeypatch):
 
     row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
            "obj": None, "runtime.powerState": "poweredOn", "_tags": "env:prod"}
-    out, _ = run(monkeypatch, ["vm", "list", "--show", "tags"], rows=[row])
+    out, _ = run(monkeypatch, ["vm", "list", "--fields", "tags"], rows=[row])
     assert "TAGS" in out.output
     # And the comma form reaches the same place rather than being read as one odd value.
-    same, _ = run(monkeypatch, ["vm", "list", "--show", "tags,tags"], rows=[row])
+    same, _ = run(monkeypatch, ["vm", "list", "--fields", "tags,tags"], rows=[row])
     assert "TAGS" in same.output, same.output
 
 
 def test_show_says_what_it_offers_and_refuses_what_it_does_not(monkeypatch):
-    """`--show ?` is the idiom `--fields ?` established. Ignoring an unknown value is the
+    """`--fields ?` is the idiom `--fields ?` established. Ignoring an unknown value is the
     worst option: the command succeeds, the column is absent, and nothing says why."""
     row = {"name": "zbox-01", "moref": "vm-1", "path": "/dc/vm/zbox-01", "tag": "vm",
            "obj": None, "runtime.powerState": "poweredOn"}
 
-    listed_out, _ = run(monkeypatch, ["vm", "list", "--show", "?"], rows=[row])
+    listed_out, _ = run(monkeypatch, ["vm", "list", "--fields", "?"], rows=[row])
     assert "tags" in listed_out.output
 
-    unknown, _ = run(monkeypatch, ["vm", "list", "--show", "widgets"], rows=[row])
+    unknown, _ = run(monkeypatch, ["vm", "list", "--fields", "widgets"], rows=[row])
     assert unknown.exit_code == 2
     assert "widgets" in unknown.output and "tags" in unknown.output, unknown.output
 
     # One bad value in a list is still one bad value, not a silently dropped column.
-    mixed, _ = run(monkeypatch, ["vm", "list", "--show", "tags,widgets"], rows=[row])
+    mixed, _ = run(monkeypatch, ["vm", "list", "--fields", "tags,widgets"], rows=[row])
     assert mixed.exit_code == 2 and "widgets" in mixed.output
 
 
