@@ -15,9 +15,6 @@ from .. import (
     pageview,
     theme,
 )
-from .widgets import (
-    key_hint,
-)
 
 GB = 1024**3
 # Column widths for the per-host cluster table: bar, percentage, and for memory the
@@ -79,53 +76,6 @@ def _bar_cell(pct: float, suffix: str = "", bar_width: int = 6, pad: int = 0,
     if pad:
         out.append(" " * max(1, pad - out.cell_len))
     return out
-def update_rows(update, feed) -> list:
-    """The update block, for either page that shows one.
-
-    One renderer for both because it is one question — an operator should not have to
-    notice which kind of thing they are looking at to read the answer. It answers that one
-    question and stops: which releases, published when, and where to read about them is a
-    second subject, and it has a pane of its own now (`x` then `u`).
-    """
-    from .. import lifecycle
-
-    colour = theme.GREEN if update else theme.MUTED
-    out: list = []
-    for label, value in lifecycle.lines(update, feed):
-        if label == "update" and update:
-            line = Text(f"{theme.UP} {value}", style=colour)
-            # The hint sits on the row it applies to, and names the two keys that get
-            # there: the pane is reached through the actions list like everything else.
-            line.append_text(key_hint("x u", "see every release"))
-            out.append((label, line, None))
-            continue
-        out.append((label, value, colour if label in ("update", "released") else None))
-
-    return out
-def version_line(version, build, feed, prefix: str = "") -> Text:
-    """The version row: what is running, and what that release is called.
-
-    The name goes in parentheses and in the muted grey, because it is a gloss on the build
-    number rather than a second fact — `8.0.3 build 24674346` and `vCenter Server 8.0 U3e`
-    are one thing said twice, and rendering them at equal weight reads as two.
-
-    One function for both pages. The two rows were assembled separately and would have
-    gained the name separately, which is how two pages answering one question drift into
-    two answers.
-    """
-    from .. import lifecycle
-
-    line = Text(f"{prefix}{version}   build {build}".strip(), style=theme.INK)
-    named = lifecycle.running(feed, build)
-    if named:
-        line.append(f"   ({named.name})", style=theme.MUTED)
-    return line
-def _update_row(row: dict) -> list:
-    """The update block under a host's version."""
-    from .. import lifecycle
-
-    feed = lifecycle.cached("esxi")
-    return update_rows(lifecycle.for_host(feed, row), feed)
 def _backing_ref(device) -> str:
     """The portgroup a NIC is attached to, whichever backing it uses.
 

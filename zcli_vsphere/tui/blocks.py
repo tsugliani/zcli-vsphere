@@ -61,12 +61,10 @@ from .layout import (
     _bar_cell,
     _pct,
     _rate,
-    _update_row,
-    update_rows,
-    version_line,
 )
 from .widgets import (
     checkbox,
+    key_hint,
 )
 
 log = mod("blocks")
@@ -158,12 +156,13 @@ class PageBlocks:
         feed = lifecycle.cached("vcenter")
         identity = [
             ("product", row.get("about.name") or "vCenter Server", None),
-            ("version", version_line(version, build, feed), None),
+            ("version", pageview.version_line(version, build, feed), None),
             ("api", row.get("about.apiVersion", "") or theme.DASH, None),
             ("os", row.get("about.osType", "") or theme.DASH, None),
         ]
 
-        identity += update_rows(lifecycle.newer(feed, version, build), feed)
+        identity += pageview.update_rows(lifecycle.newer(feed, version, build), feed,
+                                         hint=key_hint("x u", "see every release"))
 
         connection = [
             ("environment", row.get("env", "") or theme.DASH, None),
@@ -561,44 +560,13 @@ class PageBlocks:
             out.append(("uptime", Text(uptime, style=theme.INK), None))
         return out
     def _host_blocks(self):
-        from .. import lifecycle
-
         row = self.row
         blocks = [
-            (
-                "STATE",
-                [
-                    (
-                        "connection",
-                        row.get("runtime.connectionState", "?"),
-                        theme.state_colour(row.get("runtime.connectionState")),
-                    ),
-                    (
-                        "maintenance",
-                        "yes" if row.get("runtime.inMaintenanceMode") else "no",
-                        theme.WARN_C if row.get("runtime.inMaintenanceMode") else theme.MUTED,
-                    ),
-                    ("version", version_line(row.get("config.product.version", "?"),
-                                              row.get("config.product.build", "?"),
-                                              lifecycle.cached("esxi"), prefix="ESXi "),
-                     None),
-                    *_update_row(row),
-
-                ],
-            ),
-            (
-                "HARDWARE",
-                [
-                    ("model", f"{row.get('summary.hardware.vendor', '')} "
-                              f"{row.get('summary.hardware.model', '')}".strip(), None),
-                    ("cpu", f"{row.get('summary.hardware.numCpuPkgs', 0)} × "
-                            f"{row.get('summary.hardware.cpuModel', '?')}", None),
-                    ("cores", f"{row.get('summary.hardware.numCpuCores', 0)} @ "
-                              f"{row.get('summary.hardware.cpuMhz', 0)} MHz", None),
-                    ("memory", human_bytes(row.get("summary.hardware.memorySize")), None),
-                ],
-            ),
-            ("LOAD", self._host_load(row)),
+            # STATE, HARDWARE and LOAD come from `pageview`; the key hint on the update
+            # row is this surface's and is passed in.
+            *pageview.host_blocks(self.app.session, row,
+                                  bar_cells=self.bar_cells(BARE_RESERVE),
+                                  hint=key_hint("x u", "see every release")),
             ("EVACUATION", self._evacuation_rows(row)),
         ]
 

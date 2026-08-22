@@ -910,52 +910,16 @@ def _evacuation_rows(session, row: dict) -> list:
 
 
 def _host_blocks(row: dict, session):
-    hardware = (
-        f"{row.get('summary.hardware.vendor', '?')} {row.get('summary.hardware.model', '?')}"
-    )
-    cores = row.get("summary.hardware.numCpuCores", 0)
-    packages = row.get("summary.hardware.numCpuPkgs", 0)
+    """The host page. Its first three sections come from `pageview`, which is where the
+    TUI gets the same three — including the release name and the available-update rows,
+    which this surface printed a bare version string instead of."""
+    from .. import pageview
+
     return [
-        (
-            "STATE",
-            [
-                render.kv(
-                    "connection",
-                    row.get("runtime.connectionState", "?"),
-                    style="ok" if row.get("runtime.connectionState") == "connected" else "crit",
-                ),
-                render.kv(
-                    "maintenance",
-                    "yes" if row.get("runtime.inMaintenanceMode") else "no",
-                    style="warn" if row.get("runtime.inMaintenanceMode") else "muted",
-                ),
-                render.kv(
-                    "version",
-                    f"ESXi {row.get('config.product.version', '?')} build {row.get('config.product.build', '?')}",
-                ),
-            ],
-        ),
-        (
-            "HARDWARE",
-            [
-                render.kv("model", hardware),
-                render.kv("cpu", f"{packages} × {row.get('summary.hardware.cpuModel', '?')}"),
-                render.kv("cores", f"{cores} cores @ {row.get('summary.hardware.cpuMhz', 0)} MHz"),
-                render.kv("memory", human_bytes(row.get("summary.hardware.memorySize"))),
-            ],
-        ),
-        (
-            "LOAD",
-            [
-                render.kv("vms", str(len(row.get("vm") or []))),
-                render.kv("datastores", str(len(row.get("datastore") or []))),
-                render.kv("networks", str(len(row.get("network") or []))),
-            ],
-        ),
+        *_as_kv(pageview.host_blocks(session, row, bar_cells=_cli_bar_cells(12))),
         ("EVACUATION", _evacuation_rows(session, row)),
         *_host_config_blocks(session, row),
     ]
-
 
 def _host_config_blocks(session, row: dict) -> list:
     """Network and storage, from the same function the host page draws.

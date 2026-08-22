@@ -636,6 +636,110 @@ def _ds_gaps(session, row: dict) -> list:
             out.append(("mounted on", line, None))
     return out
 
+def update_rows(update, feed, *, hint=None) -> list:
+    """The update block, for either page that shows one.
+
+    One renderer for both because it is one question — an operator should not have to
+    notice which kind of thing they are looking at to read the answer. It answers that one
+    question and stops: which releases, published when, and where to read about them is a
+    second subject, and it has a pane of its own now (`x` then `u`).
+
+    `hint` is that pane's keys, which only one of the two surfaces has. It is passed in
+    rather than built here: a keyboard affordance printed into a command's output is an
+    instruction nobody in that context can follow.
+    """
+    from . import lifecycle
+
+    colour = theme.GREEN if update else theme.MUTED
+    out: list = []
+    for label, value in lifecycle.lines(update, feed):
+        if label == "update" and update:
+            line = Text(f"{theme.UP} {value}", style=colour)
+            if hint is not None:
+                # The hint sits on the row it applies to, and names the keys that get
+                # there: the pane is reached through the actions list like everything else.
+                line.append_text(hint)
+            out.append((label, line, None))
+            continue
+        out.append((label, value, colour if label in ("update", "released") else None))
+
+    return out
+def version_line(version, build, feed, prefix: str = "") -> Text:
+    """The version row: what is running, and what that release is called.
+
+    The name goes in parentheses and in the muted grey, because it is a gloss on the build
+    number rather than a second fact — `8.0.3 build 24674346` and `vCenter Server 8.0 U3e`
+    are one thing said twice, and rendering them at equal weight reads as two.
+
+    One function for both pages. The two rows were assembled separately and would have
+    gained the name separately, which is how two pages answering one question drift into
+    two answers.
+    """
+    from . import lifecycle
+
+    line = Text(f"{prefix}{version}   build {build}".strip(), style=theme.INK)
+    named = lifecycle.running(feed, build)
+    if named:
+        line.append(f"   ({named.name})", style=theme.MUTED)
+    return line
+def host_update_rows(row: dict, *, hint=None) -> list:
+    """The update block under a host's version."""
+    from . import lifecycle
+
+    feed = lifecycle.cached("esxi")
+    return update_rows(lifecycle.for_host(feed, row), feed, hint=hint)
+
+
+def host_blocks(session, row: dict, *, bar_cells: int, hint=None) -> list:
+    """A host's first three sections, for both surfaces.
+
+    Each side had something the other did not, and both are kept:
+
+    * the page's **version row** names the release a build number belongs to — `8.0.3
+      build 24414501` and `ESXi 8.0 Update 3c` are one thing said twice — and carries the
+      available-update rows under it. The command line printed the bare version, so the
+      surface you would use to compare two hosts was the one that could not tell you
+      either was behind.
+    * the command line's **LOAD** counted datastores and networks; the page drew CPU and
+      memory. A count of datastores answers "why can this VM not start here" and the bars
+      answer "should anything else start here", and both belong on a host page.
+    """
+    from . import lifecycle, theme
+    from .objects import _host_cpu_pct, _host_mem_pct
+
+    feed = lifecycle.cached("esxi")
+    connection = row.get("runtime.connectionState")
+    maintenance = row.get("runtime.inMaintenanceMode")
+    load = [(label, theme.bar_pct(pct, bar_cells), theme.gradient(pct))
+            for label, pct in (("cpu", _host_cpu_pct(row)), ("memory", _host_mem_pct(row)))]
+    return [
+        ("STATE", [
+            ("connection", connection or "?", theme.state_colour(connection)),
+            ("maintenance", "yes" if maintenance else "no",
+             theme.WARN_C if maintenance else theme.MUTED),
+            ("version", version_line(row.get("config.product.version", "?"),
+                                     row.get("config.product.build", "?"),
+                                     feed, prefix="ESXi "), None),
+            *host_update_rows(row, hint=hint),
+        ]),
+        ("HARDWARE", [
+            ("model", f"{row.get('summary.hardware.vendor', '')} "
+                      f"{row.get('summary.hardware.model', '')}".strip(), None),
+            ("cpu", f"{row.get('summary.hardware.numCpuPkgs', 0)} × "
+                    f"{row.get('summary.hardware.cpuModel', '?')}", None),
+            ("cores", f"{row.get('summary.hardware.numCpuCores', 0)} @ "
+                      f"{row.get('summary.hardware.cpuMhz', 0)} MHz", None),
+            ("memory", human_bytes(row.get("summary.hardware.memorySize")), None),
+        ]),
+        ("LOAD", [
+            *load,
+            ("vms", str(len(row.get("vm") or [])), None),
+            ("datastores", str(len(row.get("datastore") or [])), None),
+            ("networks", str(len(row.get("network") or [])), None),
+        ]),
+    ]
+
+
 # ── what is worth copying ────────────────────────────────────────────────────
 # Lifted out of `DetailScreen`, where it was a method: the three list screens all wanted
 # this answer and all three got it by constructing a detail Screen and calling a private
