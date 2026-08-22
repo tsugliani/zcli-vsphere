@@ -1160,25 +1160,27 @@ def _attached_vm_block(session, row: dict) -> list:
 
 
 def _net_blocks(row: dict, session):
+    """The portgroup page. The sections come from `pageview`, which is where both
+    surfaces get them; this converts the triples to the pairs the CLI printer takes."""
+    from .. import pageview
+
     return [
-        (
-            "NETWORK",
-            [
-                render.kv("type", row.get("_kind", "std")),
-                render.kv("vlan", row.get("_vlan", theme.DASH)),
-                render.kv("switch", row.get("_switch", theme.DASH)),
-                render.kv("ports", row.get("_ports", theme.DASH)),
-            ],
-        ),
-        (
-            "ATTACHED",
-            [
-                render.kv("vms", str(len(row.get("vm") or []))),
-                render.kv("hosts", str(len(row.get("host") or []))),
-            ],
-        ),
+        *_as_kv(pageview.net_blocks(session, row)),
         *_attached_vm_block(session, row),
     ]
+
+
+def _as_kv(blocks: list) -> list:
+    """A shared `(label, value, style)` block as the `(label, Text)` pairs the CLI prints.
+
+    One line, in one direction, which is why the shared builders return the richer shape:
+    a style thrown away is recoverable from nowhere. An empty label means the line carries
+    its own identifier, which is what `hostview.config_blocks` has meant by it since the
+    host page was merged.
+    """
+    return [(title, [(label or None, _as_cli_text(value, style))
+                     for label, value, style in rows])
+            for title, rows in blocks]
 
 
 def _cluster_live_blocks(row: dict, session) -> list:
@@ -1356,25 +1358,18 @@ def _vapp_member_rows(row: dict, session) -> list:
 
 
 def _vapp_blocks(row: dict, session):
-    entities = row.get("vAppConfig.entityConfig") or []
-    order = sorted(entities, key=lambda e: (e.startOrder or 0))
-    rows = [
-        (
-            "" if i else "order",
-            Text(f"{e.startOrder or 0}  ")
-            + Text(session.path(e.key._moId).rsplit("/", 1)[-1], style="ink")
-            + Text(f"   start {e.startAction or '-'} · stop {e.stopAction or '-'}", style="muted"),
-        )
-        for i, e in enumerate(order)
-    ]
+    """The vApp page. STATE and START ORDER come from `pageview`, which is where the TUI
+    gets the same two — including each member's power state, which this surface built out
+    of `vAppConfig` and did not have."""
     from .. import pageview
 
+    state, start_order = _as_kv(pageview.vapp_blocks(session, row))
     vms = pageview.attached_vms(session, row)
     return [
-        ("STATE", [render.kv("power", row.get("_state", "?"))]),
+        state,
         (f"VIRTUAL MACHINES ({len(vms)})",
          _vapp_member_rows(row, session) or _vm_list_rows(vms)),
-        ("START ORDER", rows),
+        start_order,
         (
             "PROPERTIES",
             [render.kv("count", str(len(row.get("vAppConfig.property") or [])))],

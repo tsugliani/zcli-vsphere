@@ -474,6 +474,74 @@ def reachable_networks(session, row: dict) -> list[dict]:
         return []
 
 
+# ── the pages themselves ─────────────────────────────────────────────────────
+#
+# One builder per object type, for both surfaces. They return the shape the TUI already
+# used — `(SECTION, [(label, value, style), …])` — because it is the richer of the two:
+# the CLI's `render.kv` pair is a triple with the style thrown away, and converting that
+# direction is one line, where the other direction is a guess.
+#
+# The rule for what belongs here: a *section* is data — which rows, in which order, with
+# what in them — and that is the same question on both surfaces. How wide the bar is, how
+# the heading is drawn, whether a list expands on `space`: that is layout, and it stays
+# with the surface. `hostview.config_blocks` has worked this way since the host page
+# gained its nine sections, and this is that pattern applied to the rest.
+
+
+def net_blocks(session, row: dict) -> list:
+    """The portgroup page: what it is, and what is on it.
+
+    The two surfaces disagreed about where the host count goes — the CLI had an ATTACHED
+    section with `vms` and `hosts`, the page put `hosts` in NETWORK and answered "which
+    VMs" with the list rather than a number. The page was right: a count of VMs is not an
+    answer when the list is one section further down.
+    """
+    return [
+        ("NETWORK", [
+            ("type", row.get("_kind", "std"), None),
+            ("vlan", row.get("_vlan", theme.DASH), None),
+            ("switch", row.get("_switch", theme.DASH), None),
+            ("ports", row.get("_ports", theme.DASH), None),
+            ("hosts", str(len(row.get("host") or [])), None),
+        ]),
+    ]
+
+
+def vapp_blocks(session, row: dict) -> list:
+    """The vApp page: what state it is in, and the order it starts in.
+
+    The start order was built twice from two different sources — the command line read
+    `vAppConfig.entityConfig` and resolved each key to a path, the page read
+    `vapps.members()` and had each member's *power state*. The page was right: the order
+    matters because of what is running, and a list of names in order does not say which of
+    them is up.
+
+    No "members" count: it counted `vAppConfig` entries, so an account that cannot read
+    the live object showed `0` above a list of four VMs. The section heading says how many.
+    """
+    from . import theme, vapps
+
+    obj = row.get("obj")
+    members = vapps.members(session, obj) if obj is not None else []
+    # Measured, not guessed: the page hard-coded 24 cells for the name, which is fine for
+    # `zbox13one` and runs `esxi11.netboot.zpodfactory.io` straight into the next word.
+    # Merging the two surfaces is what showed it — the command line meets longer names.
+    width = max((len(entity.name) for entity in members), default=0) + 2
+    order = []
+    for entity in members:
+        glyph, style = theme.power_glyph(entity.power_state)
+        # Both actions. The page showed only `stop`, and "what happens when this vApp is
+        # powered on" is the question the *start* order is named after.
+        order.append((f"group {entity.order}",
+                      f"{glyph} {entity.name:<{width}}"
+                      f"start {entity.start_action} · stop {entity.stop_action}",
+                      theme.hexed(style)))
+    return [
+        ("STATE", [("power", row.get("_state", "?"), None)]),
+        ("START ORDER", order),
+    ]
+
+
 # ── what is worth copying ────────────────────────────────────────────────────
 # Lifted out of `DetailScreen`, where it was a method: the three list screens all wanted
 # this answer and all three got it by constructing a detail Screen and calling a private

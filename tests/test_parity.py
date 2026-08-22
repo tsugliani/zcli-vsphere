@@ -432,6 +432,56 @@ def test_the_cli_shows_every_section_the_tui_does():
         "these sections are on the detail page and not in `info`: " + repr(missing))
 
 
+# Types whose page sections come from one builder in `pageview`, rather than from two that
+# agree today. Each entry is the shared function and the sections it owns; the merge is
+# type by type, and this list is how far it has got.
+SHARED_PAGES = {
+    "pg": ("net_blocks", ("NETWORK",)),
+    "va": ("vapp_blocks", ("STATE", "START ORDER")),
+}
+
+
+def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
+    """The point of one builder is that there is nothing left to drift.
+
+    Both surfaces are asked for the page and the shared sections are compared row by row —
+    labels and values, not just the section names. Comparing names alone is what the other
+    test here does, and it is how `"the same four the pane shows"` sat above a comment in
+    the CLI for months while the page had grown two more.
+
+    Values as *text*: the page may draw a bar where the command line prints a figure, and
+    that is layout. What has to match is which rows there are and what they say.
+    """
+    from zcli_vsphere import pageview
+    from zcli_vsphere.cli import pages
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+
+    builders = {"pg": pages._net_blocks, "va": pages._vapp_blocks}
+    session = DemoSession()
+    checked = 0
+
+    for tag, (shared_name, owned) in SHARED_PAGES.items():
+        rows = rows_for(session, tag)
+        if not rows:
+            continue
+        row = rows[0]
+        shared = dict(getattr(pageview, shared_name)(session, row))
+        assert set(owned) <= set(shared), (
+            f"{shared_name} no longer builds {owned}: {list(shared)}")
+
+        on_cli = dict(builders[tag](row, session))
+        for section in owned:
+            want = [(label or "", str(getattr(value, "plain", value)))
+                    for label, value, _style in shared[section]]
+            got = [(label or "", str(getattr(value, "plain", value)))
+                   for label, value in on_cli[section]]
+            assert got == want, f"{tag}.{section} differs on the command line: {got} != {want}"
+            checked += 1
+
+    assert checked >= 3, f"only {checked} shared sections were compared"
+
+
 def _documented_commands() -> list[tuple[str, str]]:
     """(source, command line) for every `zcli-vsphere …` example in the docs.
 

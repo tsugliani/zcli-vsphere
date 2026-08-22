@@ -716,16 +716,10 @@ class PageBlocks:
     def _net_blocks(self):
         row = self.row
         return [
-            (
-                "NETWORK",
-                [
-                    ("type", row.get("_kind", "std"), None),
-                    ("vlan", row.get("_vlan", theme.DASH), None),
-                    ("switch", row.get("_switch", theme.DASH), None),
-                    ("ports", row.get("_ports", theme.DASH), None),
-                    ("hosts", str(len(row.get("host") or [])), None),
-                ],
-            ),
+            # The sections come from `pageview`, which is where the command line gets the
+            # same ones. What stays here is the layout: the count in the heading, and the
+            # per-NIC table below, which is a page's answer rather than a listing's.
+            *pageview.net_blocks(self.app.session, row),
             # "31 VMs" answers nothing useful. Which thirty-one is the actual question.
             (f"VIRTUAL MACHINES ({len(row.get('vm') or [])})", self._network_vms()),
         ]
@@ -1662,28 +1656,14 @@ class PageBlocks:
             out.append(("", line, None))
         return out
     def _vapp_blocks(self):
-        from .. import vapps
 
         row = self.row
-        members = vapps.members(self.app.session, row["obj"]) if row.get("obj") else []
-        order = []
-        for entity in members:
-            glyph, style = theme.power_glyph(entity.power_state)
-            order.append(
-                (
-                    f"group {entity.order}",
-                    f"{glyph} {entity.name:<24} stop {entity.stop_action}",
-                    theme.hexed(style),
-                )
-            )
+        state, start_order = pageview.vapp_blocks(self.app.session, row)
         vms, count = self._vapp_vms()
         return [
-            # No "members" line: it counted vAppConfig entries, which needs the live
-            # object, so an account or a session that cannot read one showed "0" above a
-            # list of four VMs. The heading below already says how many there are.
-            ("STATE", [("power", row.get("_state", "?"), None)]),
+            state,
             (f"VIRTUAL MACHINES ({count})", vms),
-            ("START ORDER", order),
+            start_order,
         ]
     def _children(self) -> list[tuple[str, list[dict]]]:
         """Every object reachable from this page, grouped by type.
