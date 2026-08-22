@@ -4533,12 +4533,15 @@ def test_the_snapshot_tree_is_drawn_as_a_tree():
     the bar above `post-upgrade` from the root's flag rather than its own parent's, which
     rendered a branch as a straight line.
     """
-    from zcli_vsphere.cli.inv_cmds import _snapshot_shape, _snapshot_tree_text
+    from zcli_vsphere.cli.inv_cmds import _snapshot_tree_text
+    from zcli_vsphere.render import tree_prefixes
 
     snaps = _fake_snaps()
     # The root is a child of the VM name printed above it, so its own children are
     # indented under it — three cells, and a bar where the parent has more coming.
-    assert _snapshot_shape(snaps) == ["└─ ", "   ├─ ", "   │  └─ ", "   └─ "]
+    # `tree_prefixes` is the shared walk now: this shape used to be computed here, by the
+    # one of three tree drawers that got ancestors right, and the other two have it too.
+    assert tree_prefixes(s.depth for s in snaps) == ["└─ ", "   ├─ ", "   │  └─ ", "   └─ "]
 
     lines = _snapshot_tree_text(snaps).plain.splitlines()
     assert lines[0].startswith("  └─ base-install")
@@ -4560,6 +4563,36 @@ def test_the_snapshot_tree_is_drawn_as_a_tree():
     wide = [replace(snaps[0], name="VM Snapshot 8/26/2025, 12:26:52 PM", current=True)]
     line = _snapshot_tree_text(wide).plain.splitlines()[0]
     assert " ← current" in line, repr(line)
+
+
+def test_one_tree_drawer_serves_all_three_listings():
+    """Three listings drew a tree and each computed its own stems — `index list` for one
+    level, `vm snapshot tree` for arbitrary depth, `env version` for two with the stems
+    written out as string literals.
+
+    Two properties, and each was got wrong by at least one of the three:
+
+    * a bar above a node belongs to *that node's ancestor*, not to the root — reading the
+      root's flag drew a branch as a straight line, which is the one thing the drawing
+      exists to show;
+    * the stem and the name share a column, so its width is measured across both. Sizing
+      on names alone steps every later column three cells right per level.
+    """
+    from zcli_vsphere import render
+
+    # A branch: two children of one parent, and a grandchild under the first.
+    assert render.tree_prefixes([0, 1, 2, 1]) == ["└─ ", "   ├─ ", "   │  └─ ", "   └─ "]
+    # Siblings at the root, each with a child: the bar continues past the first.
+    assert render.tree_prefixes([0, 1, 0, 1]) == ["├─ ", "│  └─ ", "└─ ", "   └─ "]
+    assert render.tree_prefixes([0, 0], indent="  ") == ["  ├─ ", "  └─ "]
+
+    # The column is measured over stem-plus-name, so a short name at a shallow depth does
+    # not set a width the deeper rows overflow.
+    stems = render.tree_prefixes([0, 1, 1])
+    # 6 cells of stem at depth 1 plus the 21-character name, not the 3-cell stem at the
+    # root plus the same name — which is the arithmetic that made columns zig-zag.
+    assert render.tree_column(stems, ["vc", "esxi-with-a-long-name", "esxi2"]) == 27
+    assert render.tree_column(stems, ["vc", "a", "b"], minimum=20) == 20
 
 
 def test_snapshot_reading_is_all_there_is(monkeypatch):

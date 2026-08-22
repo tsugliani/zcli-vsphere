@@ -606,6 +606,55 @@ def sections(blocks: list[tuple[str, list[tuple[str, Any]]]], *, width: int = 14
     out.print()
 
 
+def tree_prefixes(depths, indent: str = "") -> list[str]:
+    """The `├─`/`└─`/`│  ` prefix for each row of a depth-first walk.
+
+    Three listings drew a tree and each computed its own stems: `index list` for one
+    level, `vm snapshot tree` for arbitrary depth, `env version` for two with the stems
+    written out as string literals. Only the snapshot one was right about ancestors, and
+    the same alignment bug — see `tree_column` — was found and fixed independently in two
+    of them.
+
+    Given the depth of each row, in the order they are drawn:
+
+    * a row is the **last** of its parent when no row at its own depth follows before a
+      shallower one does;
+    * the bars above it are its **ancestors that are not last** — indexed by depth, not by
+      position. Reading the root's flag instead drew a branch as a straight line, which is
+      the one thing this drawing exists to show.
+    """
+    depths = list(depths)
+    last_at: list[bool] = []
+    out: list[str] = []
+    for index, depth in enumerate(depths):
+        last = True
+        for other in depths[index + 1:]:
+            if other < depth:
+                break
+            if other == depth:
+                last = False
+                break
+        del last_at[depth:]
+        last_at.append(last)
+        bars = "".join("   " if last_at[level] else "│  " for level in range(depth))
+        out.append(f"{indent}{bars}" + ("└─ " if last else "├─ "))
+    return out
+
+
+def tree_column(prefixes, names, *, minimum: int = 0, maximum: int | None = None) -> int:
+    """How wide the first column must be for everything after it to line up.
+
+    The prefix and the name share one column. Sizing that column on the *names* alone —
+    which is the obvious thing to do, and what two of the three tree drawers did — makes
+    every column after it step three cells right per level: a date you cannot read down.
+    Measured on prefix-plus-name, once, here.
+    """
+    width = max((len(prefix) + len(name) for prefix, name
+                 in zip(prefixes, names, strict=True)), default=minimum)
+    width = max(width, minimum)
+    return min(width, maximum) if maximum is not None else width
+
+
 # The columns of a step line. Named rather than repeated in five files, which is how they
 # came to be five different numbers: 30, 34, 38, 38 and 44 cells for the same column, so
 # the same operation reported by two commands lined its asides up differently.

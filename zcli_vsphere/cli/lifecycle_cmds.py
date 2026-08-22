@@ -163,14 +163,23 @@ def _print_tree(out, rows: list[dict], *, notes: bool = False) -> None:
 
     The vCenter's row starts three cells left of its hosts, so its name column is three
     wider than theirs — otherwise everything after the name zig-zags between the two
-    levels, which is exactly the thing a column is for.
+    levels, which is exactly the thing a column is for. `render.tree_column` is where that
+    arithmetic lives now; the stems come from `render.tree_prefixes`, which is the same
+    walk `vm snapshot tree` and `index list` use. This function used to write them out as
+    string literals — `"  └─ "`, `"     ├─ "` — which is a two-level tree by construction.
     """
     groups = _by_environment(rows)
     for position, (env, group) in enumerate(groups):
         vcenters = [row for row in group if row["kind"] == "vCenter"]
         hosts = [row for row in group if row["kind"] != "vCenter"]
+        ordered = vcenters + hosts
         widths = _widths(group)
-        name_width = max(len(row["name"]) for row in group) + 2
+        # vCenter at the root, hosts hanging off it.
+        stems = render.tree_prefixes([0] * len(vcenters) + [1] * len(hosts), indent="  ")
+        # The stem and the name share one column, so its width is measured across both
+        # and each row gets back whatever its own stem did not use. Two cells of gap after
+        # the widest one.
+        column = render.tree_column(stems, [row["name"] for row in ordered]) + 2
 
         if env:
             head = Text("  ")
@@ -184,13 +193,8 @@ def _print_tree(out, rows: list[dict], *, notes: bool = False) -> None:
                                                           for row in behind)))
             out.print(head)
 
-        for row in vcenters:
-            out.print(_branch(row, "  └─ ", name_width + 3, widths))
-            _print_notes(out, row, notes)
-        for index, row in enumerate(hosts):
-            last = index == len(hosts) - 1
-            stem = "     " + ("└─ " if last else "├─ ")
-            out.print(_branch(row, stem, name_width, widths))
+        for row, stem in zip(ordered, stems, strict=True):
+            out.print(_branch(row, stem, column - len(stem), widths))
             _print_notes(out, row, notes)
         if position < len(groups) - 1:
             out.print()

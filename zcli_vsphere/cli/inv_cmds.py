@@ -3102,46 +3102,12 @@ def snapshot_tree(
     out.print(Padding(note, (1, 0, 1, 0)))
 
 
-def _snapshot_shape(snapshots: list) -> list[str]:
-    """The `├─`/`└─` prefix for each row, from the depths the walk recorded.
-
-    A snapshot chain is the one place in this tool where the shape *is* the information:
-    two children of one parent mean a branch somebody made deliberately, and a list sorted
-    by date hides that completely. The flattened tree is depth-first, so a node is the last
-    of its parent when the next node at its own depth does not exist before a shallower one
-    — and the vertical bars above it are the ancestors that are *not* last.
-    """
-    last_at: list[bool] = []
-    out: list[str] = []
-    for index, snap in enumerate(snapshots):
-        last = True
-        for other in snapshots[index + 1:]:
-            if other.depth < snap.depth:
-                break
-            if other.depth == snap.depth:
-                last = False
-                break
-        del last_at[snap.depth:]
-        last_at.append(last)
-        # One column per ancestor, a bar where that ancestor still has children coming.
-        # Indexed by *depth*: the bar above `post-upgrade` belongs to `pre-upgrade`, its
-        # own parent, and reading the root's flag instead drew the branch as a straight
-        # line — which is the one thing this drawing exists to show.
-        bars = "".join("   " if last_at[level] else "│  " for level in range(snap.depth))
-        out.append(bars + ("└─ " if last else "├─ "))
-    return out
-
-
 def _snapshot_tree_text(snapshots: list) -> Text:
     """The tree as a tree, one line per snapshot."""
     out = Text()
-    shape = _snapshot_shape(snapshots)
-    # The prefix and the name share one column, so everything after them lines up however
-    # deep the tree goes: a date that moves three cells right per level is a column you
-    # cannot read down.
-    width = max((len(prefix) + len(snap.name) for snap, prefix
-                 in zip(snapshots, shape, strict=True)), default=20)
-    width = min(max(width, 24), 46)
+    shape = render.tree_prefixes(snap.depth for snap in snapshots)
+    width = render.tree_column(shape, [snap.name for snap in snapshots],
+                               minimum=24, maximum=46)
     for snap, prefix in zip(snapshots, shape, strict=True):
         out.append("  " + prefix, style=theme.LINE)
         room = max(8, width - len(prefix))
@@ -3303,11 +3269,14 @@ def _index_tree(rows: list[dict], indent: str = "    ") -> Text:
     # to breathe under the environment's name, and a blank line alone would cut the two
     # apart rather than space them.
     out = Text(f"{indent}│\n", style=theme.LINE)
-    for index, (tag, count) in enumerate(counts):
+    # One level, from the same function the other two trees use: this drew its own `├`/`└`
+    # from an is-this-the-last-one flag, which is right until a tree gains a second level
+    # and nobody notices it never could.
+    stems = render.tree_prefixes([0] * len(counts), indent=indent)
+    for (tag, count), stem in zip(counts, stems, strict=True):
         spec = TYPES.get(tag)
         label = named(tag, count)
-        last = index == len(counts) - 1
-        out.append(f"{indent}{'└' if last else '├'}─ ", style=theme.LINE)
+        out.append(stem, style=theme.LINE)
         out.append_text(objects.marker(tag))
         out.append(f"{label:<{width}}", style=objects.tint(spec.colour if spec else ""))
         out.append(f"   {count:>4}\n", style=theme.MUTED)
