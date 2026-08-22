@@ -53,7 +53,7 @@ from ..objects import (
 )
 from . import actions as action_table
 from .deploy import DeployRunner
-from .resilient import guarded
+from .resilient import guarded, remade, transient
 from .widgets import (
     HeaderBar,
     KeyHints,
@@ -878,6 +878,8 @@ class EventScreen(ModalScreen[None]):
         try:
             items = ops.recent_events(self.session, self.row.get("obj"), asked)
         except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
+            if transient(exc):
+                raise  # the guard remakes the session and reads the history again
             items = [{"time": None, "user": "", "type": "",
                       "message": f"events unavailable: {fault_text(exc)}"}]
             asked = 0
@@ -3561,7 +3563,9 @@ class DetailScreen(DeployRunner, Screen):
             result = action.run(self.app.session, self.row, value)
             self.app.call_from_thread(self._done, f"{action.label}: {result}", False)
         except Exception as exc:  # noqa: BLE001 - reported in the pane, never a crash
-            message = getattr(exc, "message", None) or str(exc)
+            # `remade` rather than the guard's retry: this runs whatever the actions pane
+            # offers, and half of those destroy something.
+            message = (remade(self, exc) or getattr(exc, "message", None) or str(exc))
             self.app.call_from_thread(self._done, f"{action.label} failed: {message}", True)
 
     def _done(self, message: str, failed: bool) -> None:

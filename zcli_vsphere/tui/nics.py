@@ -24,6 +24,7 @@ from textual.widgets import Input, Static
 from .. import ops, pageview, theme
 from ..errors import fault_text
 from ..hostview import chip
+from . import resilient
 from .widgets import PaneBar, pane_hints, pane_title
 
 
@@ -84,11 +85,14 @@ class NicScreen(ModalScreen[None]):
     # ── reading ──────────────────────────────────────────────────────────────
 
     @work(thread=True, exclusive=True)
+    @resilient.guarded
     def _read(self) -> None:
         try:
             nics = pageview.vm_nics(self.session, self.row.get("obj"))
             networks = pageview.reachable_networks(self.session, self.row)
         except Exception as exc:  # noqa: BLE001 - a pane must not take the app with it
+            if resilient.transient(exc):
+                raise  # the guard remakes the session and reads again
             self.app.call_from_thread(self._loaded, [], [], fault_text(exc))
             return
         self.app.call_from_thread(self._loaded, nics, networks, None)
@@ -117,7 +121,8 @@ class NicScreen(ModalScreen[None]):
                 raise RuntimeError("this VM is not connected to a live vCenter session")
             ops.set_network(self.session, vm, nic.label, network["obj"])
         except Exception as exc:  # noqa: BLE001 - the fault belongs on screen
-            self.app.call_from_thread(self._applied, nic, network, fault_text(exc))
+            self.app.call_from_thread(self._applied, nic, network,
+                                      resilient.remade(self, exc) or fault_text(exc))
             return
         self.app.call_from_thread(self._applied, nic, network, None)
 

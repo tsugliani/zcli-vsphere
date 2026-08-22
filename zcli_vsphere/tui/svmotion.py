@@ -23,6 +23,7 @@ from textual.widgets import Static
 from .. import svmotion, theme
 from ..errors import fault_text
 from ..objects import human_bytes
+from . import resilient
 from .panes import progress_bar
 from .widgets import PaneBar, pane_hints, pane_title, type_marker
 
@@ -85,10 +86,13 @@ class SvMotionScreen(ModalScreen[None]):
     # ── asking vCenter ───────────────────────────────────────────────────────
 
     @work(thread=True, exclusive=True)
+    @resilient.guarded
     def _check(self) -> None:
         try:
             svmotion.check(self.session, self.row["obj"], self.plan)
         except Exception as exc:  # noqa: BLE001 - a pane must not take the app with it
+            if resilient.transient(exc):
+                raise  # a pre-flight is a read: the guard reconnects and asks again
             self.app.call_from_thread(self._checked, fault_text(exc))
             return
         self.app.call_from_thread(self._checked, None)
@@ -124,10 +128,11 @@ class SvMotionScreen(ModalScreen[None]):
 
         try:
             handle = svmotion.move(self.row["obj"], target)
-            for percent in ops.progress(handle):
+            for percent in ops.progress(handle, session=self.session):
                 self.app.call_from_thread(self._progress, percent)
         except Exception as exc:  # noqa: BLE001 - the fault belongs on screen
-            self.app.call_from_thread(self._moved, target, fault_text(exc))
+            self.app.call_from_thread(self._moved, target,
+                                      resilient.remade(self, exc) or fault_text(exc))
             return
         self.app.call_from_thread(self._moved, target, None)
 

@@ -26,7 +26,7 @@ from textual.widgets import Input, Static
 from .. import config, inventory, ops, placement, theme
 from ..objects import TYPES, folder_root
 from .app import ObjectTree
-from .resilient import guarded
+from .resilient import guarded, remade
 from .widgets import Choice, PaneBar, Toggle, pane_hints, pane_title, type_marker
 
 # What a property whose value is empty looks like on the review line. OVF has no "required"
@@ -627,7 +627,10 @@ class DeployRunner:
                 values, answers["networks"], power_on=answers["power_on"],
             )
         except Exception as exc:  # noqa: BLE001 - a failed deploy must say why, not vanish
-            self.app.call_from_thread(self._deploy_done, answers["name"], str(exc), True)
+            # Never the guard's retry: a deploy that got as far as creating the VM and
+            # then lost the socket would be run a second time and make two.
+            self.app.call_from_thread(self._deploy_done, answers["name"],
+                                      remade(self, exc) or str(exc), True)
             return
         session.invalidate("vm")
         self.app.call_from_thread(self._deploy_done, answers["name"], "", False)

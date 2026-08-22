@@ -14,6 +14,18 @@ So every worker that talks to vCenter runs through :func:`guarded`, which reconn
 runs the work again once, and turns anything still failing into one line at the bottom of
 the screen. Once, deliberately — a failure that survives a reconnect is a real failure,
 and retrying a broken vCenter in a loop is how a TUI hangs instead of reporting.
+
+Two things a worker has to do for that to be true, and twenty of them were not:
+
+* **A worker that catches everything itself never lets the guard see anything.** Most panes
+  put the fault in the pane rather than in a toast, which is right — but `except Exception`
+  swallows the dropped socket along with the real refusals, so `@guarded` above it is
+  decoration. Such a handler has to `raise` when :func:`transient` says the fault was the
+  connection.
+* **A worker that *changes* something must not be re-run.** A dropped socket does not say
+  whether the change was applied, and repeating a relocate starts a second relocate. Those
+  call :func:`remade` instead: the session is put back, the work is not repeated, and the
+  operator is told what is and is not known.
 """
 
 from __future__ import annotations
@@ -50,6 +62,39 @@ def guarded(method):
             return None
 
     return wrapper
+
+
+def transient(exc: BaseException) -> bool:
+    """Whether this fault was the connection, and so belongs to the guard.
+
+    Re-exported here so a pane can write `if resilient.transient(exc): raise` without
+    importing the vSphere layer for one predicate — and so the reason for that line has
+    somewhere to be written down.
+    """
+    return is_transient(exc)
+
+
+def remade(screen, exc: BaseException) -> str | None:
+    """Put the session back without repeating the work, for a worker that changes things.
+
+    Returns the sentence to show, or `None` when the fault was not the connection and is
+    the pane's own business as usual.
+
+    The distinction this exists for: a socket that dies between issuing a relocate and
+    hearing about it looks exactly like one that dies before the call is made, and the
+    difference is whether a migration is now running. `@guarded` would run the work again
+    and start a second one. So the connection is remade — otherwise every later action in
+    the pane fails too — and the operator is told what is unknown rather than being shown
+    `RemoteDisconnected` and left to guess.
+    """
+    if not is_transient(exc):
+        return None
+    session = getattr(getattr(screen, "app", None), "session", None)
+    if session is None or not session.recover(exc):
+        return "the connection dropped and could not be remade"
+    log.info("connection was remade; the work was not repeated")
+    return ("the connection dropped while this was running — it has been remade, but "
+            "vCenter may have carried on: check the task list")
 
 
 def _report(self, exc: BaseException) -> None:

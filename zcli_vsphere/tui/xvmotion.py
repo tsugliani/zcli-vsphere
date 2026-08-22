@@ -676,7 +676,7 @@ class XvMotionWizard(ModalScreen[None]):
         from .. import ops
 
         handle = xvmotion.migrate(self.plan)
-        for percent in ops.progress(handle):
+        for percent in ops.progress(handle, session=self.session):
             self.app.call_from_thread(self._progress, percent)
         self.app.call_from_thread(self._progress, 100, True)
 

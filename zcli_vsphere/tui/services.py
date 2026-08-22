@@ -18,7 +18,7 @@ from textual.widgets import DataTable, Static
 
 from .. import ops, theme
 from ..errors import fault_text
-from .resilient import guarded
+from .resilient import guarded, remade, transient
 from .widgets import (
     HeaderBar,
     KeyHints,
@@ -90,6 +90,8 @@ class ServiceScreen(Screen):
         try:
             found = ops.services(self.row["obj"])
         except Exception as exc:  # noqa: BLE001
+            if transient(exc):
+                raise  # the guard remakes the session and reads the list again
             self.app.call_from_thread(self._say, f"cannot read services: {fault_text(exc)}", True)
             return
         self.app.call_from_thread(self._paint, found)
@@ -199,7 +201,8 @@ class ServiceScreen(Screen):
             result = run(self.row["obj"], key)
             self.app.call_from_thread(self._done, result, False)
         except Exception as exc:  # noqa: BLE001 - reported, never a crash
-            self.app.call_from_thread(self._done, f"{verb} {key} failed: {fault_text(exc)}", True)
+            message = remade(self, exc) or fault_text(exc)
+            self.app.call_from_thread(self._done, f"{verb} {key} failed: {message}", True)
 
     def _done(self, message: str, failed: bool) -> None:
         self._busy = False

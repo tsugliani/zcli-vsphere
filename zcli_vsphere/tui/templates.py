@@ -22,7 +22,7 @@ from ..errors import fault_text
 from ..objects import human_bytes
 from .deploy import DeployRunner
 from .panes import progress_bar
-from .resilient import guarded
+from .resilient import guarded, remade, transient
 from .widgets import (
     SPIN_INTERVAL,
     Choice,
@@ -675,7 +675,7 @@ class TemplateScreen(DeployRunner, Screen):
         try:
             result = importer.unsync_template(self.app.session, name)
         except Exception as exc:  # noqa: BLE001 - refusals are reported, not raised
-            self.app.call_from_thread(self._say, str(exc), True)
+            self.app.call_from_thread(self._say, remade(self, exc) or str(exc), True)
             return
         self.app.call_from_thread(self._after_unsync, result)
 
@@ -880,6 +880,8 @@ class TemplateScreen(DeployRunner, Screen):
                     network_map=placement.get("networks") or None,
                 ))
             except Exception as exc:  # noqa: BLE001
+                if transient(exc):
+                    raise  # planning is a read: the guard reconnects and plans again
                 message = str(exc)
                 # Both refusals mean the same thing: vCenter offers more than one answer
                 # and will not pick for us. A network needs choosing as much as a datastore

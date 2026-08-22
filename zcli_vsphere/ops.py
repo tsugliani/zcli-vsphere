@@ -80,12 +80,30 @@ def task(handle, *, timeout: int = 1800, poll: float = 0.4) -> object:
         time.sleep(poll)
 
 
-def progress(handle, *, timeout: int = 1800) -> Iterator[int]:
-    """Yield task progress as a percentage, for a live progress bar."""
+def progress(handle, *, timeout: int = 1800, session=None) -> Iterator[int]:
+    """Yield task progress as a percentage, for a live progress bar.
+
+    Pass `session` and a dropped connection is survived rather than reported. A migration
+    is minutes of holding one socket open while reading `handle.info` every 0.4s, which is
+    exactly the window a load balancer recycles an idle connection in — and the operator
+    was told `RemoteDisconnected` about a migration that was running perfectly well on the
+    other side.
+
+    Re-attaching, not restarting: `relogin()` logs back in on the *same* stub, so the task
+    handle already in hand stays valid and the next `handle.info` reads the same task. That
+    distinction is the whole reason this is safe to do here and not by re-running the
+    worker — running a relocate again would start a second relocate.
+    """
     deadline = time.monotonic() + timeout
     last = -1
     while True:
-        info = handle.info
+        try:
+            info = handle.info
+        except Exception as exc:  # noqa: BLE001 - deciding what it was is the point
+            if session is None or not session.recover(exc):
+                raise
+            log.info("connection was remade; still watching the same task")
+            continue
         if info.state == vim.TaskInfo.State.success:
             yield 100
             return

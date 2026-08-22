@@ -418,6 +418,11 @@ class EnvScreen(Screen):
         if env:
             self._probe(env, save=False, make_default=False)
 
+    # Deliberately not `@guarded`, unlike every other worker that touches vCenter. The
+    # guard hides a dropped connection and tries again; in this pane the connection *is*
+    # the subject — "cannot reach vcsa.lab" is the answer somebody opened the form to get,
+    # and retrying it silently before showing a toast would be the pane failing to do its
+    # one job. Named here because an audit read the missing decorator as an oversight.
     @work(thread=True, exclusive=True, group="probe")
     def _probe(self, env: config.Environment, *, save: bool, make_default: bool) -> None:
         lines = Text()

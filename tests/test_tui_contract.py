@@ -4206,6 +4206,71 @@ def test_a_folder_field_shows_the_name_not_the_path():
     assert folder_labels(ambiguous) == ["a/Templates", "b/Templates"]
 
 
+def test_every_vcenter_worker_can_survive_a_dropped_connection():
+    """`resilient.py` says every worker that talks to vCenter runs through `guarded`. It
+    said that while twenty of thirty-seven could not reconnect at all.
+
+    Twelve had no decorator. The other eight had one and it could never fire: a pane shows
+    its faults in the pane, so it wraps its work in `except Exception` — which catches the
+    dropped socket too, and a guard above a handler that catches everything is decoration.
+    That is the half an audit reading decorators does not see, so this reads the handlers.
+
+    A worker satisfies this by doing one of four things, each of which is a decision:
+
+    * `@guarded` and no catch-all — the guard sees everything;
+    * `@guarded` and a catch-all that re-`raise`s when `transient(exc)` — reads, which are
+      safe to run again;
+    * `remade(self, exc)` — changes, which are not: the session is put back and the work is
+      never repeated, because a dropped socket does not say whether it was applied;
+    * named below, with a reason.
+    """
+    import ast
+    import pathlib
+
+    import zcli_vsphere.tui as package
+
+    # Workers whose subject is not the app's session, each named rather than left to be
+    # re-derived by whoever next runs an audit over the decorators.
+    EXEMPT = {
+        # The environment manager connects to a vCenter you are *adding*. "Cannot reach
+        # vcsa.lab" is the answer the form exists to give; retrying it silently and then
+        # reporting would be the pane failing at its one job.
+        "envs.py:_probe", "envs.py:_connect", "envs.py:_connect_into_tree",
+        # These two fetch over HTTPS from somewhere that is not vCenter — the release feed
+        # and an OVA descriptor — so there is no session to remake.
+        "releases.py:_fetch", "templates.py:_fetch_descriptor",
+    }
+
+    unprotected = []
+    for path in sorted(pathlib.Path(package.__path__[0]).glob("*.py")):
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.FunctionDef):
+                continue
+            decorators = [ast.unparse(d) for d in node.decorator_list]
+            if not any("work(" in d for d in decorators):
+                continue
+            if f"{path.name}:{node.name}" in EXEMPT:
+                continue
+            body = ast.unparse(node)
+            catch_all = any(
+                isinstance(handler.type, ast.Name) and handler.type.id == "Exception"
+                for statement in ast.walk(node) if isinstance(statement, ast.Try)
+                for handler in statement.handlers)
+            guarded = any("guarded" in d for d in decorators)
+            hands_back = "raise" in body and "transient(" in body
+            never_repeats = "remade(" in body or "recover(" in body
+            if never_repeats:
+                continue
+            if guarded and (not catch_all or hands_back):
+                continue
+            unprotected.append(f"{path.name}:{node.lineno} {node.name}")
+
+    assert not unprotected, (
+        "these workers cannot survive a dropped connection — see resilient.py for the "
+        f"four ways to fix it: {unprotected}")
+
+
 def test_no_tui_module_passes_a_rich_style_name():
     """Build-book entry #2, given a mechanism.
 

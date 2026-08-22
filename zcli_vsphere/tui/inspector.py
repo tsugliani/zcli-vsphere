@@ -36,6 +36,7 @@ from textual.widgets import Static
 
 from .. import inspection, theme
 from ..errors import fault_text
+from . import resilient
 from .widgets import PaneBar, pane_hints, pane_title
 
 # How much of a line the name and its type may take before the values start. A property
@@ -125,6 +126,7 @@ class InspectorScreen(ModalScreen[None]):
     # ── reading ──────────────────────────────────────────────────────────────
 
     @work(thread=True, exclusive=True)
+    @resilient.guarded
     def _load(self) -> None:
         """The root object: one describe (no network) and one batched read."""
         obj = inspection.object_of(self.session, self.row)
@@ -136,6 +138,8 @@ class InspectorScreen(ModalScreen[None]):
             values, refused = inspection.read(self.session, obj,
                                               [p.name for p in info.props])
         except Exception as exc:  # noqa: BLE001 - a pane must not take the app with it
+            if resilient.transient(exc):
+                raise  # the guard remakes the session and reads again
             self.app.call_from_thread(self._loaded, None, {}, {}, fault_text(exc))
             return
         self.app.call_from_thread(self._loaded, info, values, refused, None)
@@ -148,6 +152,7 @@ class InspectorScreen(ModalScreen[None]):
         self._rebuild()
 
     @work(thread=True)
+    @resilient.guarded
     def _fetch(self, path: str, obj) -> None:
         """A managed object met in the tree, read the same way the root was."""
         try:
@@ -161,6 +166,8 @@ class InspectorScreen(ModalScreen[None]):
                 for prop in info.props
             ]
         except Exception as exc:  # noqa: BLE001 - one branch failing is not the pane
+            if resilient.transient(exc):
+                raise  # the guard remakes the session and reads the branch again
             self.app.call_from_thread(self._fetched, path, None, fault_text(exc))
             return
         self.app.call_from_thread(self._fetched, path, nodes, None)

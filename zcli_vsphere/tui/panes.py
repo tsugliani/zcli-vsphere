@@ -18,7 +18,7 @@ from textual.widgets import DataTable, Static
 from .. import metrics, ops, theme
 from ..log import mod
 from ..objects import tag_for_vim
-from .resilient import guarded
+from .resilient import guarded, remade
 from .widgets import (
     SPIN_INTERVAL,
     VIEW_BAR,
@@ -211,7 +211,8 @@ class AlarmScreen(Screen):
         try:
             message = action.run(self.app.session, {"obj": alarm})
         except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
-            self.app.call_from_thread(self.notify, str(exc), severity="error")
+            self.app.call_from_thread(self.notify, remade(self, exc) or str(exc),
+                                      severity="error")
             return
         self.app.call_from_thread(self.notify, message)
         self.app.call_from_thread(self.reload)

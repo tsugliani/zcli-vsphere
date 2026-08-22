@@ -34,7 +34,7 @@ from ..objects import (
     is_root_folder,
     is_root_pool,
 )
-from .resilient import guarded
+from .resilient import guarded, transient
 from .widgets import (
     SPIN_INTERVAL,
     VIEW_BAR,
@@ -1963,6 +1963,11 @@ class ZcliApp(App):
             session = connect(env)
             live = inventory_mod.resolve_one(session, row["moref"], row.get("tag"))
         except Exception as exc:  # noqa: BLE001 - the reason belongs on screen
+            if transient(exc):
+                # This one connects to *another* environment, so the guard's reconnect is
+                # beside the point — but its second run is not: it makes the connection
+                # again from scratch, which is exactly what a dropped socket needs.
+                raise
             self.call_from_thread(self.notify, str(exc), severity="error")
             return
         self.call_from_thread(self._arrive, session, live)
