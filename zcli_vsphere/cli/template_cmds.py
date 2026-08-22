@@ -69,14 +69,14 @@ def template_add(
         desc = ovf.fetch(url)
     _apply_descriptor(tpl, desc)
 
-    _step(out, "head", f"{human_bytes(desc.size)}", "accept-ranges: bytes → ranged read" if desc.ranged else "streamed")
-    _step(out, "ovf", f"{desc.name or name}.ovf", "first tar member")
-    _step(out, "parsed", f"{desc.product or name} {desc.version or ''}".strip(),
+    render.step(out, "head", f"{human_bytes(desc.size)}", "accept-ranges: bytes → ranged read" if desc.ranged else "streamed")
+    render.step(out, "ovf", f"{desc.name or name}.ovf", "first tar member")
+    render.step(out, "parsed", f"{desc.product or name} {desc.version or ''}".strip(),
           f"{len(desc.disks)} disk {desc.disk_gb:g} GB · {len(desc.networks)} network")
     configurable = len(desc.configurable)
     with_defaults = len(desc.with_defaults)
     note = f"{with_defaults} with defaults" if with_defaults else "0 with defaults"
-    _step(out, "props", f"{len(desc.properties)} found, {configurable} configurable", note,
+    render.step(out, "props", f"{len(desc.properties)} found, {configurable} configurable", note,
           warn=not with_defaults)
 
     if not desc.single_vm:
@@ -103,16 +103,6 @@ def template_add(
     line.append("   set defaults with: ", style="muted")
     line.append(f"zcli-vsphere template set {name} k=v", style="head")
     out.print(Padding(line, (1, 0, 1, 0)))
-
-
-def _step(out, label: str, text: str, note: str = "", *, warn: bool = False) -> None:
-    line = Text("   ")
-    line.append(theme.OK, style="warn" if warn else "ok")
-    line.append(" ")
-    line.append(f"{label:<10}", style="head")
-    line.append(f"{text:<38}", style="ink")
-    line.append(note, style="warn" if warn else "muted")
-    out.print(line)
 
 
 def _set_value(tpl: config.Template, key: str, value: str) -> str:

@@ -137,11 +137,11 @@ def register(vm_app: typer.Typer, config_app: typer.Typer) -> None:
 
         out = render.console()
         out.print()
-        _step(out, "capture", str(ds_path), "CreateScreenshot_Task")
-        _step(out, "download", str(target), f"{len(png) / 1024:.0f} KB")
-        _step(out, "cleanup", "datastore copy removed", "")
+        render.step(out, "capture", str(ds_path), "CreateScreenshot_Task")
+        render.step(out, "download", str(target), f"{len(png) / 1024:.0f} KB")
+        render.step(out, "cleanup", "datastore copy removed", "")
         if copied:
-            _step(out, "clipboard", "path copied — ready to paste", "")
+            render.step(out, "clipboard", "path copied — ready to paste", "")
         out.print()
 
     # ── macros live in the encrypted config alongside environments ────────────
@@ -260,20 +260,3 @@ def register(vm_app: typer.Typer, config_app: typer.Typer) -> None:
         render.console().print(
             Padding(Text(f"{theme.OK} removed macro {name}", style="ok"), (1, 0, 1, 2))
         )
-
-
-def _step(out, label: str, text: str, note: str = "") -> None:
-    """One line of a multi-step operation: what was done, to what, and an aside.
-
-    The middle column is padded to line the asides up, but padding is a minimum and not a
-    maximum: `{text:<44}` alone put a 90-character path straight against its own size and
-    printed `…/vcsa.png7 KB`. A path is exactly the value most likely to be long, and the
-    aside beside it is the one worth reading.
-    """
-    line = Text("   ")
-    line.append(theme.OK, style="ok")
-    line.append(" ")
-    line.append(f"{label:<10}", style="head")
-    line.append(f"{text:<44}" if len(text) < 44 else f"{text}  ", style="ink")
-    line.append(note, style="muted")
-    out.print(line)

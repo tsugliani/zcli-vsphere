@@ -606,6 +606,40 @@ def sections(blocks: list[tuple[str, list[tuple[str, Any]]]], *, width: int = 14
     out.print()
 
 
+# The columns of a step line. Named rather than repeated in five files, which is how they
+# came to be five different numbers: 30, 34, 38, 38 and 44 cells for the same column, so
+# the same operation reported by two commands lined its asides up differently.
+STEP_LABEL = 10
+STEP_TEXT = 38
+
+
+def step(out, label: str, text: str, note: str = "", *, warn: bool = False) -> None:
+    """One line of a multi-step operation: what was done, to what, and an aside.
+
+    Five copies of this existed — `_ok` in sync and vapp, `_step` in template, ops and
+    keys — with the columns above disagreeing and two of them carrying a bug the fifth's
+    docstring described:
+
+    * **the padding is a minimum and not a maximum.** `{text:<44}` alone put a
+      90-character path straight against its own aside and printed `…/vcsa.png7 KB`. A
+      path is exactly the value most likely to be long, and the aside beside it is the one
+      worth reading;
+    * **and one of them truncated outright** — `{text:<38.38}` in the vApp commands, which
+      is the fault this project has now fixed three times in other columns.
+
+    The mark follows the meaning: a warning line gets the warning glyph rather than a green
+    tick painted orange, which is what four of the five drew.
+    """
+    line = Text("   ")
+    line.append(theme.WARN if warn else theme.OK, style="warn" if warn else "ok")
+    line.append(" ")
+    line.append(f"{label:<{STEP_LABEL}}", style="head")
+    line.append(f"{text:<{STEP_TEXT}}" if len(text) < STEP_TEXT else f"{text}  ",
+                style="ink")
+    line.append(note, style="warn" if warn else "muted")
+    out.print(line)
+
+
 def _as_text(value: Any) -> Text:
     return value if isinstance(value, Text) else Text(str(value))
 

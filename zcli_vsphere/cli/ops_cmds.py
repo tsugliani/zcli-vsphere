@@ -327,8 +327,8 @@ def register(vm_app: typer.Typer) -> None:
         result = ops.set_network(session, row["obj"], nic, target["obj"], connect=connect)
         out = render.console()
         out.print()
-        _step(out, "backing", f"{result['was']} → {result['now']}", result["detail"])
-        _step(out, "reconfig", "ReconfigVM_Task", "applied")
+        render.step(out, "backing", f"{result['was']} → {result['now']}", result["detail"])
+        render.step(out, "reconfig", "ReconfigVM_Task", "applied")
         # A powered-off VM cannot be "connected" now, only at power-on: saying otherwise
         # contradicts what `vm net list` shows a second later.
         if connect is None:
@@ -337,7 +337,7 @@ def register(vm_app: typer.Typer) -> None:
             note = "disconnected"
         else:
             note = "connected" if powered_on else "will connect at power on"
-        _step(out, result["nic"], result["network"], note)
+        render.step(out, result["nic"], result["network"], note)
         out.print(
             Padding(
                 Text("guest-side addressing is unchanged — this only moves the port",
@@ -455,7 +455,7 @@ def register(vm_app: typer.Typer) -> None:
         if not result["changed"]:
             out.print(Padding(Text(f"{disk} is already {new_gb:g} GB", style="muted"), (0, 0, 1, 2)))
             return
-        _step(out, disk, f"{result['from_gb']:.0f} GB → {result['to_gb']:g} GB", "reconfigured")
+        render.step(out, disk, f"{result['from_gb']:.0f} GB → {result['to_gb']:g} GB", "reconfigured")
         out.print(
             Padding(
                 Text(f"{theme.WARN} the guest filesystem is not resized — that part is on you",
@@ -519,9 +519,9 @@ def register(vm_app: typer.Typer) -> None:
             return
         for item in results:
             if item["applied"]:
-                _step(out, item["field"], f"{item['from']} → {item['to']}", "applied live")
+                render.step(out, item["field"], f"{item['from']} → {item['to']}", "applied live")
             else:
-                _step(out, item["field"], f"{item['from']} → {item['to']} skipped",
+                render.step(out, item["field"], f"{item['from']} → {item['to']} skipped",
                       item["reason"] + " · power off and retry", warn=True)
         out.print()
 
@@ -616,7 +616,7 @@ def register(vm_app: typer.Typer) -> None:
         out = render.console()
         out.print()
         for key in changed:
-            _step(out, "set", key, "takes effect at next boot")
+            render.step(out, "set", key, "takes effect at next boot")
         out.print()
 
     # ── guest, console, lifecycle ────────────────────────────────────────────
@@ -917,9 +917,9 @@ def register(vm_app: typer.Typer) -> None:
         out.print()
         ops.clone(source, name, target_folder, pool=pool, datastore=ds_obj,
                   power_on=power_on, linked=linked)
-        _step(out, "clone", name, "linked" if linked else "full clone")
+        render.step(out, "clone", name, "linked" if linked else "full clone")
         if power_on:
-            _step(out, "power", "poweredOn", "")
+            render.step(out, "power", "poweredOn", "")
         out.print()
 
     @vm_app.command("task")
@@ -948,16 +948,6 @@ def register(vm_app: typer.Typer) -> None:
 
 
 # ── shared output helpers ────────────────────────────────────────────────────
-
-
-def _step(out, label: str, text: str, note: str = "", *, warn: bool = False) -> None:
-    line = Text("   ")
-    line.append(theme.WARN if warn else theme.OK, style="warn" if warn else "ok")
-    line.append(" ")
-    line.append(f"{label:<10}", style="head")
-    line.append(f"{text:<34}", style="ink")
-    line.append(note, style="warn" if warn else "muted")
-    out.print(line)
 
 
 def _dry_run(state, verb: str, rows: list[dict]) -> None:

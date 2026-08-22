@@ -3574,6 +3574,37 @@ def test_the_theme_flag_switches_the_palette_for_the_whole_run(monkeypatch):
         render_module.forget_console()
 
 
+def test_a_step_line_pads_but_never_cuts():
+    """Five copies of this printer existed and two carried the fault the fifth documented.
+
+    The middle column is padded so the asides line up, and a value longer than the column
+    has to push its aside right rather than be cut to fit: a path is the value most likely
+    to be long and the aside beside it — a size, a task name — is the one worth reading.
+    One copy truncated at 38 cells outright.
+    """
+    import io
+
+    from rich.console import Console
+
+    from zcli_vsphere import render, theme
+
+    long_path = "/datastore/very-long-folder-name/aaaa/aaaa-screenshot-1.png"
+    assert len(long_path) > render.STEP_TEXT, "pick a value that overflows the column"
+
+    out = Console(file=io.StringIO(), width=200, theme=theme.RICH_THEME)
+    render.step(out, "download", long_path, "7 KB")
+    render.step(out, "kept", "short", "aside")
+    render.step(out, "skipped", "something", "why", warn=True)
+    printed = out.file.getvalue().splitlines()
+
+    assert long_path in printed[0], "the value was cut to fit its column"
+    assert printed[0].rstrip().endswith("7 KB"), "the aside was pushed off the line"
+    assert printed[1].index("aside") > printed[1].index("short") + 10, (
+        "a short value must still be padded, or the asides do not line up")
+    assert theme.WARN in printed[2] and theme.OK not in printed[2], (
+        "a warning line draws the warning mark, not a green tick in orange")
+
+
 def test_no_module_freezes_a_colour_at_import():
     """The failure mode of two palettes: a table built when the module loads, holding the
     colours of whichever palette was in force at the time — which is always the dark one,

@@ -144,7 +144,7 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         counts = {g: len(items) for g, items in vapps.groups(entities)}
         out = render.console()
         out.print()
-        _ok(out, "updated", member["name"], "UpdateVAppConfig")
+        render.step(out, "updated", member["name"], "UpdateVAppConfig")
         out.print(
             Padding(
                 Text("groups now: " + " · ".join(f"{g}:{n}" for g, n in sorted(counts.items())),
@@ -179,7 +179,7 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         out = render.console()
         out.print()
         for member in rows:
-            _ok(out, "moved in", member["name"], f"group {group}" if group is not None else "")
+            render.step(out, "moved in", member["name"], f"group {group}" if group is not None else "")
         out.print()
 
     @vapp_app.command("remove")
@@ -208,7 +208,7 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         out = render.console()
         out.print()
         for member in rows:
-            _ok(out, "moved out", member["name"], "no longer part of any vApp")
+            render.step(out, "moved out", member["name"], "no longer part of any vApp")
         out.print()
 
     # ── properties and IP policy ─────────────────────────────────────────────
@@ -270,7 +270,7 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         out = render.console()
         out.print()
         for key in changed:
-            _ok(out, "set", key, "inherited by members at next boot")
+            render.step(out, "set", key, "inherited by members at next boot")
         out.print()
 
     @vapp_app.command("ip")
@@ -405,10 +405,10 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
 
         out.print()
         if result["destroyed"]:
-            _ok(out, "destroyed", ", ".join(result["destroyed"]), "")
+            render.step(out, "destroyed", ", ".join(result["destroyed"]), "")
         if result["kept"]:
-            _ok(out, "relocated", ", ".join(result["kept"]), "not destroyed")
-        _ok(out, "vApp", row["name"], "removed")
+            render.step(out, "relocated", ", ".join(result["kept"]), "not destroyed")
+        render.step(out, "vApp", row["name"], "removed")
         out.print()
 
     # ── export, for both nouns ───────────────────────────────────────────────
@@ -445,7 +445,7 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                     hint=f"zcli-vsphere {tag if not is_vapp else 'vapp'} export {ref} -o … --shutdown",
                 )
             if running and shutdown:
-                _ok(out, "shutdown", ", ".join(running), "waiting for poweredOff")
+                render.step(out, "shutdown", ", ".join(running), "waiting for poweredOff")
                 stopped = vapps.shutdown_for_export(session, entity, is_vapp=is_vapp)
 
             columns = [
@@ -470,12 +470,12 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 )
 
             for item in result["files"]:
-                _ok(out, "wrote", item["name"], human_bytes(item["bytes"]))
-            _ok(out, "manifest", "SHA-256 per file", "verifies on re-import")
+                render.step(out, "wrote", item["name"], human_bytes(item["bytes"]))
+            render.step(out, "manifest", "SHA-256 per file", "verifies on re-import")
 
             if restore_power and stopped:
                 vapps.restore_power(session, entity, stopped, is_vapp=is_vapp)
-                _ok(out, "restored", ", ".join(stopped), "powered on")
+                render.step(out, "restored", ", ".join(stopped), "powered on")
 
             if state.as_json:
                 render.print_json(result)
@@ -554,16 +554,6 @@ def _print_order(entities, *, title: str) -> None:
             (1, 0, 1, 2),
         )
     )
-
-
-def _ok(out, label: str, text: str, note: str = "") -> None:
-    line = Text("   ")
-    line.append(theme.OK, style="ok")
-    line.append(" ")
-    line.append(f"{label:<11}", style="head")
-    line.append(f"{text:<38.38}", style="ink")
-    line.append(note, style="muted")
-    out.print(line)
 
 
 def _line(out, label: str, text: str, note: str = "", *, style: str = "muted") -> None:

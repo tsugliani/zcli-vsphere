@@ -508,9 +508,9 @@ def register(template_app: typer.Typer, vm_app: typer.Typer) -> None:
                 if power_on and wait_for_ip:
                     address = ops.wait_for_ip(vm)
                     note = address or "no address reported"
-                _ok(out, "clone", target, "CloneVM_Task")
+                render.step(out, "clone", target, "CloneVM_Task")
                 if power_on:
-                    _ok(out, "power", "poweredOn", note)
+                    render.step(out, "power", "poweredOn", note)
                 deployed.append(target)
             except (TaskFailed, UsageError) as exc:
                 failed.append((target, exc))
@@ -532,16 +532,6 @@ def register(template_app: typer.Typer, vm_app: typer.Typer) -> None:
             raise Partial(f"{len(failed)} of {len(names)} failed")
         if failed:
             raise failed[0][1]
-
-
-def _ok(out, label: str, text: str, note: str = "") -> None:
-    line = Text("   ")
-    line.append(theme.OK, style="ok")
-    line.append(" ")
-    line.append(f"{label:<10}", style="head")
-    line.append(f"{text:<30}", style="ink")
-    line.append(note, style="muted")
-    out.print(line)
 
 
 def _warn_replace(plan: importer.Plan, *, yes: bool) -> None:
