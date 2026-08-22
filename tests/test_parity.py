@@ -1378,7 +1378,7 @@ def test_the_resources_section_says_what_a_vm_has_not_what_it_is_using():
     import inspect
 
     from zcli_vsphere.cli import pages
-    from zcli_vsphere.tui.detail import DetailScreen
+    from zcli_vsphere.tui.blocks import PageBlocks
 
     cli = inspect.getsource(pages._vm_blocks)
     resources = cli[cli.index('"RESOURCES"'):cli.index('("NETWORK"')]
@@ -1386,7 +1386,8 @@ def test_the_resources_section_says_what_a_vm_has_not_what_it_is_using():
     for field in ("core/socket", "hot-add"):
         assert field in resources, field
 
-    tui = inspect.getsource(DetailScreen)
+    # The renderers live in `PageBlocks` now, mixed into the screen.
+    tui = inspect.getsource(PageBlocks)
     block = tui[tui.index("resources = ["):tui.index("network, storage = []")]
     assert "theme.bar" not in block, block
     # And the two facts the command line had and the page did not.

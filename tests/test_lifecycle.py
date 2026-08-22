@@ -258,7 +258,7 @@ def test_the_host_detail_says_it_has_no_data_rather_than_nothing(esxi, demo_sess
     """It used to show no row at all, on the grounds that "we have not looked" is not a
     fact worth one — which was right while a separate Updates pane existed to explain the
     absence. With the pane gone, a silent page is the page saying nothing is available."""
-    from zcli_vsphere.tui.detail import _update_row
+    from zcli_vsphere.tui.layout import _update_row
 
     row = {"config.product.version": "8.0.3", "config.product.build": "24022515"}
     lifecycle.forget()
@@ -376,7 +376,7 @@ def test_the_release_name_is_parenthesised_and_muted():
     weight reads as two.
     """
     from zcli_vsphere import theme
-    from zcli_vsphere.tui.detail import version_line
+    from zcli_vsphere.tui.layout import version_line
 
     vcenter = _feed("vcenter")
     named = next(iter(vcenter.releases.values()))

@@ -1015,7 +1015,7 @@ def test_vm_disk_counters_are_the_ones_a_vm_reports():
 
 def test_throughput_uses_the_unit_that_shows_it():
     """10 KB/s rendered as 0.01 MB/s is indistinguishable from idle."""
-    from zcli_vsphere.tui.detail import _rate
+    from zcli_vsphere.tui.layout import _rate
 
     assert _rate(6) == "6 KB/s"
     assert _rate(0) == "0 KB/s"
@@ -1028,7 +1028,8 @@ def test_continued_rows_align_under_the_value_column():
     A blank label means "full width, draws its own alignment" — the topology diagram needs
     that. A continued value needs the opposite, so it says so with `CONTINUED`.
     """
-    from zcli_vsphere.tui.detail import CONTINUED, DetailScreen
+    from zcli_vsphere.tui.detail import DetailScreen
+    from zcli_vsphere.tui.layout import CONTINUED
 
     screen = DetailScreen.__new__(DetailScreen)
     screen._alarm_block = lambda: []
@@ -2061,7 +2062,7 @@ def test_a_page_never_builds_on_the_ui_thread():
 
 def test_short_host_keeps_addresses_intact():
     """Splitting on the first dot turns 10.0.0.50 into "172"."""
-    from zcli_vsphere.tui.detail import short_host
+    from zcli_vsphere.tui.layout import short_host
 
     assert short_host("esxi11.cloud.zpod.io") == "esxi11"
     assert short_host("10.0.0.50") == "10.0.0.50"
@@ -2069,7 +2070,7 @@ def test_short_host_keeps_addresses_intact():
 
 
 def test_plural_agrees_with_its_count():
-    from zcli_vsphere.tui.detail import plural
+    from zcli_vsphere.objects import plural
 
     assert plural(1, "disk") == "1 disk"
     assert plural(3, "disk") == "3 disks"
@@ -4876,9 +4877,12 @@ def test_both_surfaces_read_the_same_two_percentages():
     import inspect
 
     from zcli_vsphere.cli import pages
-    from zcli_vsphere.tui import detail
+    from zcli_vsphere.tui import blocks
 
-    for module in (pages, detail):
+    # `blocks`, not `detail`: the renderers moved out of the screen and this is a claim
+    # about the renderers — both surfaces read the same two percentages rather than
+    # computing their own.
+    for module in (pages, blocks):
         source = inspect.getsource(module)
         assert "vm_cpu_pct" in source and "vm_mem_pct" in source, module.__name__
 
