@@ -471,6 +471,7 @@ def test_ctrl_c_quits_unless_there_is_something_to_copy():
 
     from textual.widgets import Static
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
@@ -491,8 +492,7 @@ def test_ctrl_c_quits_unless_there_is_something_to_copy():
                 app.screen.selections = {target: Selection(Offset(0, 0), Offset(6, 0))}
                 await pilot.pause()
             await pilot.press("ctrl+c")
-            for _ in range(3):
-                await pilot.pause()
+            await settle(pilot)
             return app._running, copied
 
     running, copied = asyncio.run(press_with_selection(False))
@@ -652,6 +652,7 @@ def test_the_mount_pane_lists_the_hosts_that_do_not_have_it(monkeypatch):
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere import mounts
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
@@ -683,8 +684,7 @@ def test_the_mount_pane_lists_the_hosts_that_do_not_have_it(monkeypatch):
             await pilot.pause()
             screen = MountScreen(app.session, row)
             app.push_screen(screen)
-            for _ in range(3):
-                await pilot.pause()
+            await settle(pilot)
             offered = [item["name"] for item in screen.hosts]
 
             # Nothing selected: Enter says so rather than mounting on everything.
@@ -694,7 +694,7 @@ def test_the_mount_pane_lists_the_hosts_that_do_not_have_it(monkeypatch):
 
             await pilot.press("ctrl+a")      # all of them
             await pilot.press("enter")
-            for _ in range(20):
+            for _ in range(200):
                 await pilot.pause()
                 if not screen._mounting:
                     break
@@ -724,6 +724,7 @@ def test_the_add_wizard_asks_in_order_and_refuses_what_cannot_work(monkeypatch):
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere import mounts
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
@@ -740,8 +741,7 @@ def test_the_add_wizard_asks_in_order_and_refuses_what_cannot_work(monkeypatch):
             await pilot.pause()
             wizard = AddDatastoreWizard(app.session)
             app.push_screen(wizard)
-            for _ in range(3):
-                await pilot.pause()
+            await settle(pilot)
 
             # Step 1: 4.1 is offered and refused, so nobody wonders whether it was missed.
             await pilot.press("down", "space")     # NFS 4.1
@@ -796,7 +796,7 @@ def test_the_add_wizard_asks_in_order_and_refuses_what_cannot_work(monkeypatch):
             await pilot.pause()
             recap = wizard.query_one("#add-ds-content").render().plain
             await pilot.press("enter")
-            for _ in range(20):
+            for _ in range(200):
                 await pilot.pause()
                 if wizard._done:
                     break
@@ -832,6 +832,7 @@ def test_the_adapter_step_is_skipped_when_nothing_is_being_bound(monkeypatch):
     """A step that can only be walked past is a step that should not have been shown."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.mount import STEPS, AddDatastoreWizard
@@ -844,8 +845,7 @@ def test_the_adapter_step_is_skipped_when_nothing_is_being_bound(monkeypatch):
             await pilot.pause()
             wizard = AddDatastoreWizard(app.session)
             app.push_screen(wizard)
-            for _ in range(3):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("right")             # to the fields, NFS 3 kept
             wizard.query_one("#nfs-name").value = "NFS-02"
             wizard.query_one("#nfs-server").value = "zcore.example"
@@ -875,6 +875,7 @@ def test_the_theme_setting_repaints_the_app():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere import config, theme
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
@@ -896,15 +897,13 @@ def test_the_theme_setting_repaints_the_app():
             # Through the pane's own save path, not by calling `theme.use` — the question
             # is whether choosing it in the UI repaints, not whether the palette can move.
             screen._save("theme", "light")
-            for _ in range(4):
-                await pilot.pause()
+            await settle(pilot)
             # The screen *underneath* the pane, which is the whole point: reported as "it
             # only applies to the F10 panel — going back to the explorer it still has the
             # old theme, I have to quit and relaunch".
             underneath = str(app.screen_stack[-2].styles.background)
             app.pop_screen()
-            for _ in range(4):
-                await pilot.pause()
+            await settle(pilot)
             # Read off the parsed stylesheet rather than off the palette: the question is
             # whether the CSS went round again.
             painted = next(
@@ -1105,6 +1104,7 @@ def test_footers_do_not_advertise_keys_that_do_nothing():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui import actions as action_table
     from zcli_vsphere.tui.app import ZcliApp
@@ -1150,8 +1150,7 @@ def test_footers_do_not_advertise_keys_that_do_nothing():
         missing: list[str] = []
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 34)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
 
             # Every surface with a footer, reached the way an operator reaches it.
             journeys = [
@@ -1164,8 +1163,7 @@ def test_footers_do_not_advertise_keys_that_do_nothing():
                 app.pop_screen() if len(app.screen_stack) > 2 else None
                 for key in keys:
                     await pilot.press(key)
-                for _ in range(10):
-                    await pilot.pause()
+                await settle(pilot)
                 screen = app.screen
                 bound = bound_keys(screen, app)
                 for hints in screen.query(KeyHints):
@@ -1509,6 +1507,7 @@ def test_a_cluster_shows_vm_names_in_full_and_drops_columns_instead():
     right — the host is in the table above, and a name is what you arrive here knowing."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.detail import DetailScreen
@@ -1530,8 +1529,7 @@ def test_a_cluster_shows_vm_names_in_full_and_drops_columns_instead():
         async with app.run_test(size=(width, 40)) as pilot:
             await pilot.pause()
             app.push_screen(DetailScreen(cluster))
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             rows, _agents = app.screen._cluster_vms()
             return "\n".join(line.plain for _label, line, _style in rows)
 
@@ -1623,7 +1621,13 @@ def test_agents_are_hidden_only_in_hosts_and_clusters():
 
 
 def test_hidden_agents_are_counted_on_the_cluster_page():
-    """"5 VMs" when vCenter says 7 is a discrepancy the reader has to explain away."""
+    """"5 VMs" when vCenter says 7 is a discrepancy the reader has to explain away.
+
+    Still read out of the source, and that is a fixture problem rather than a preference:
+    the demo cluster resolves to no hosts and no VMs — its own snapshot shows `hosts 0` —
+    so the heading this is about never renders. Driving it needs a cluster fixture with
+    members, which is worth having and is not this test's job to invent.
+    """
     import inspect
 
     from zcli_vsphere.tui.detail import DetailScreen
@@ -1924,6 +1928,7 @@ def _vapp_children(lens_key: str) -> list[list[str]]:
     """For each vApp node the tree drew, the tags of its children."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
@@ -1931,8 +1936,7 @@ def _vapp_children(lens_key: str) -> list[list[str]]:
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 40)) as pilot:
             await pilot.press(lens_key)
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
 
             found: list[list[str]] = []
 
@@ -2768,6 +2772,7 @@ def test_the_palette_draws_the_same_bar_whatever_was_on_screen_before():
 
     from textual.widgets import Static
 
+    from tests.pilot import settle
     from zcli_vsphere import objects, theme
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import PALETTE_BAR, ZcliApp
@@ -2777,8 +2782,7 @@ def test_the_palette_draws_the_same_bar_whatever_was_on_screen_before():
         async with app.run_test(size=(100, 30)) as pilot:
             for key in [*before, "ctrl+k", *"h:"]:
                 await pilot.press(key)
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             return app.screen.query_one("#results", Static).render().plain
 
     # Straight to Ctrl+K, or through the Storage list — which sizes bars for its own
@@ -2840,13 +2844,27 @@ def test_a_fixed_width_still_yields_to_the_pane():
     assert theme.bar_cells(100, pinned) == 40, "given room, the request is honoured"
     assert theme.bar_cells(12, pinned) == 12, "in a 12-cell space it takes 12"
 
-    import inspect
+    import asyncio
 
+    from textual.widgets import Static
+
+    from tests.pilot import open_screen, running
     from zcli_vsphere.tui.settings import SettingsScreen
 
-    # The note lives with the preview it belongs to, which is drawn under the tab that
-    # owns those settings and nowhere else.
-    assert "will not fit" in inspect.getsource(SettingsScreen._paint_preview)
+    async def preview() -> str:
+        # Narrow enough that 40 cells cannot be honoured, which is the case the note is
+        # for. Read off the rendered widget: the sentence existing in `_paint_preview` and
+        # the sentence appearing under the bar are different claims, and only the second
+        # one is the promise.
+        async with running(size=(70, 30)) as (app, pilot):
+            app.settings = Settings(auto_bars=False, bar_width=40)
+            screen = await open_screen(app, pilot, SettingsScreen())
+            drawn = screen.query_one("#settings-text", Static).render()
+            return getattr(drawn, "plain", str(drawn))
+
+    line = next(row for row in asyncio.run(preview()).splitlines() if "cells" in row)
+    assert "18 cells" in line, line
+    assert "40 will not fit this terminal" in line, line
 
 
 def test_figures_give_way_before_the_bar_does():
@@ -2946,6 +2964,7 @@ def test_palette_arrows_move_the_cursor_and_enter_opens_it():
 def test_palette_enter_opens_the_selected_row_not_the_first():
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
@@ -2962,8 +2981,7 @@ def test_palette_enter_opens_the_selected_row_not_the_first():
             await pilot.pause()
             wanted = app.screen._flat[app.screen.cursor]["moref"]
             await pilot.press("enter")
-            for _ in range(4):
-                await pilot.pause()
+            await settle(pilot)
             return wanted, getattr(app.screen, "row", {}).get("moref"), type(app.screen).__name__
 
     wanted, opened, screen = asyncio.run(check())
@@ -3018,24 +3036,41 @@ def test_palette_groups_expand_on_a_control_key():
 
 def test_palette_says_what_is_hidden_and_how_to_see_it():
     """A count alone is not an affordance. The group header carries the state marker and
-    the footer names the key — the same convention the vSAN page uses."""
-    import inspect
+    names the key beside it — the same convention the vSAN page uses.
 
+    Read off the drawn list. This used to assert `'f"   ▸ {hidden} hidden"' in source`,
+    which is a claim about a formatting literal: it breaks on a space nobody can see and
+    passes if the header stops being drawn at all.
+    """
+    import asyncio
+
+    from textual.widgets import Static
+
+    from tests.pilot import open_screen, running
     from zcli_vsphere.tui.app import PaletteScreen
 
-    source = inspect.getsource(PaletteScreen._repaint)
-    assert "hidden" in source and "▸" in source and "▾" in source
+    async def drawn() -> list[str]:
+        async with running(size=(100, 30)) as (app, pilot):
+            screen = await open_screen(app, pilot, PaletteScreen())
+            results = screen.query_one("#results", Static).render()
+            return getattr(results, "plain", str(results)).splitlines()
+
+    lines = asyncio.run(drawn())
+    capped = [line for line in lines if "hidden" in line]
+    assert capped, f"no group was capped, so nothing proves the marker: {lines[:6]}"
+
     # The marker sits at the end of the header, not in the left gutter: that column is the
     # row cursor's, and it is the same triangle.
-    assert 'f"   ▸ {hidden} hidden"' in source
-    # And the key sits beside the count, in the bracketed form used everywhere else — the
-    # footer alone left a number with no way to act on it.
-    assert 'key_hint("^O", "expand")' in source
-    assert 'key_hint("^O", "collapse")' in source
+    for line in capped:
+        assert "▸" in line, line
+        assert line.index("▸") > line.index("hidden") - 12, (
+            f"the marker belongs beside the count, not in the cursor column: {line}")
 
-    footer = inspect.getsource(PaletteScreen._paint_footer)
-    assert "↑↓ move" in footer
-    assert "key_hint" not in footer, "the same key twice on one screen reads as two keys"
+    # And the key sits beside the count on the first capped group, in the bracketed form
+    # used everywhere else — a number with no way to act on it is not an affordance.
+    assert "[^O to expand]" in capped[0], capped[0]
+    assert sum("^O" in line for line in capped) == 1, (
+        "the same key on every group is the same key three times on one screen")
 
 
 def test_palette_does_not_research_on_every_arrow_press():
@@ -3075,6 +3110,7 @@ def test_palette_rows_respond_to_the_mouse():
 
     from textual.geometry import Offset
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
@@ -3098,7 +3134,7 @@ def test_palette_rows_respond_to_the_mouse():
             # flake that only appeared in a full run, roughly one time in four.
             pane = screen.query_one("#palette-results")
             visible: list[int] = []
-            for _ in range(20):
+            for _ in range(200):
                 await pilot.pause()
                 top, height = pane.scroll_offset.y, pane.size.height
                 visible = [ln for ln in sorted(screen._row_at) if top <= ln < top + height]
@@ -3115,8 +3151,7 @@ def test_palette_rows_respond_to_the_mouse():
 
             moref = screen._flat[screen.cursor]["moref"]
             await pilot.click("#results", offset=Offset(20, line), times=2)
-            for _ in range(5):
-                await pilot.pause()
+            await settle(pilot)
             return wanted, selected, moref, getattr(app.screen, "row", {}).get("moref")
 
     wanted, selected, moref, opened = asyncio.run(check())
@@ -3231,6 +3266,7 @@ def test_the_picker_navigates_and_opens_by_arrow_and_mouse():
 
     from textual.geometry import Offset
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.detail import DetailScreen
@@ -3245,8 +3281,7 @@ def test_the_picker_navigates_and_opens_by_arrow_and_mouse():
         async with app.run_test(size=(110, 32)) as pilot:
             await pilot.pause()
             app.push_screen(DetailScreen(host))
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("g")
             await pilot.pause()
             picker = app.screen
@@ -3267,8 +3302,7 @@ def test_the_picker_navigates_and_opens_by_arrow_and_mouse():
 
             moref = picker.rows[picker.cursor]["moref"]
             await pilot.click("#picker-list", offset=Offset(20, line), times=2)
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             return wanted, clicked, moref, getattr(app.screen, "row", {}).get("moref")
 
     wanted, clicked, moref, opened = asyncio.run(check())
@@ -3281,6 +3315,7 @@ def test_navigation_chains_from_one_object_to_the_next():
     hop working proves nothing if the page you land on is a dead end."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.detail import DetailScreen
@@ -3295,8 +3330,7 @@ def test_navigation_chains_from_one_object_to_the_next():
         async with app.run_test(size=(110, 32)) as pilot:
             await pilot.pause()
             app.push_screen(DetailScreen(vapp))
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             for _ in range(3):
                 await pilot.press("g")
                 await pilot.pause()
@@ -3304,8 +3338,7 @@ def test_navigation_chains_from_one_object_to_the_next():
                 if not getattr(picker, "rows", None):
                     break
                 await pilot.press("enter")
-                for _ in range(6):
-                    await pilot.pause()
+                await settle(pilot)
                 visited.append((app.screen.row["tag"], app.screen.row["moref"]))
         return visited
 
@@ -3337,6 +3370,7 @@ def test_the_picker_filters_as_you_type():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.detail import DetailScreen
@@ -3350,8 +3384,7 @@ def test_the_picker_filters_as_you_type():
         async with app.run_test(size=(110, 30)) as pilot:
             await pilot.pause()
             app.push_screen(DetailScreen(host))
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("g")
             await pilot.pause()
             picker = app.screen
@@ -3371,8 +3404,7 @@ def test_the_picker_filters_as_you_type():
             # And Enter opens what the cursor is on, from the filtered list.
             wanted = picker.rows[picker.cursor]["moref"]
             await pilot.press("enter")
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             opened = getattr(app.screen, "row", {}).get("moref")
 
             return everything, focused, narrowed, moved, wanted, opened
@@ -3390,6 +3422,7 @@ def test_the_picker_filter_takes_a_type_prefix():
     convention rather than two."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.detail import DetailScreen
@@ -3402,8 +3435,7 @@ def test_the_picker_filter_takes_a_type_prefix():
         async with app.run_test(size=(110, 30)) as pilot:
             await pilot.pause()
             app.push_screen(DetailScreen(rows_for(session, "h")[0]))
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("g")
             await pilot.pause()
             picker = app.screen
@@ -3599,6 +3631,7 @@ def test_no_filter_in_the_app_matches_the_inventory_path():
 def test_the_picker_filter_ignores_the_path():
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.detail import DetailScreen
@@ -3611,8 +3644,7 @@ def test_the_picker_filter_ignores_the_path():
         async with app.run_test(size=(110, 30)) as pilot:
             await pilot.pause()
             app.push_screen(DetailScreen(rows_for(session, "h")[0]))
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("g")
             await pilot.pause()
             picker = app.screen
@@ -3724,6 +3756,7 @@ def test_a_cli_render_cannot_change_what_the_tui_draws():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere import inventory, objects, render
     from zcli_vsphere.demo import DemoSession
 
@@ -3741,8 +3774,7 @@ def test_a_cli_render_cannot_change_what_the_tui_draws():
         async with app.run_test(size=(columns, 30)) as pilot:
             await pilot.pause()
             app.push_screen(ListScreen("ds"))
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             return leaked, objects.bar_cells()
 
     leaked, in_tui = asyncio.run(check(100))
@@ -3760,6 +3792,7 @@ def test_opening_a_page_builds_it_once():
     every open: two builds per page, the second re-reading performance counters."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere import inventory
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.detail import DetailScreen
@@ -3781,12 +3814,10 @@ def test_opening_a_page_builds_it_once():
             async with app.run_test(size=(100, 30)) as pilot:
                 await pilot.pause()
                 app.push_screen(DetailScreen(row))
-                for _ in range(8):
-                    await pilot.pause()
+                await settle(pilot)
                 # Past the 0.2 s debounce, so a stray rebuild would have landed.
                 await asyncio.sleep(0.4)
-                for _ in range(4):
-                    await pilot.pause()
+                await settle(pilot)
                 return len(builds)
         finally:
             DetailScreen.render_all = original
@@ -3818,6 +3849,7 @@ def test_the_template_manager_can_deploy_what_it_synced():
     using it: deploying meant finding the template in the explorer, or the CLI."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.templates import TemplateScreen
 
@@ -3832,14 +3864,11 @@ def test_the_template_manager_can_deploy_what_it_synced():
         async with app.run_test(size=(110, 40)) as pilot:
             await pilot.pause()
             app.push_screen(TemplateScreen())
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("x")
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("d")          # deploy, inside the actions pane
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             name = type(app.screen).__name__
             said = "" if name == "ChildPicker" else app.screen.query_one(
                 "#result").render().plain
@@ -3879,6 +3908,7 @@ def test_the_deploy_form_offers_real_placement_and_prefilled_properties():
     datastore should not have to remember its name, and a typo should not be possible."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.deploy import DeployForm
@@ -3893,8 +3923,7 @@ def test_the_deploy_form_offers_real_placement_and_prefilled_properties():
         async with app.run_test(size=(110, 40)) as pilot:
             await pilot.pause()
             app.push_screen(DeployForm(session, row))
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             form = app.screen
             return {c.label: c.options for c in form.query(Choice)}, row
 
@@ -3943,6 +3972,7 @@ def test_an_ambiguous_sync_asks_instead_of_giving_up(monkeypatch):
     import asyncio
     import types
 
+    from tests.pilot import settle
     from tests.test_tui_snapshot import _seed_catalog
     from zcli_vsphere import importer
     from zcli_vsphere.demo import DemoSession
@@ -3972,14 +4002,11 @@ def test_an_ambiguous_sync_asks_instead_of_giving_up(monkeypatch):
         async with app.run_test(size=(110, 40)) as pilot:
             await pilot.pause()
             app.push_screen(TemplateScreen())
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("x")
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("s")          # sync, inside the actions pane
-            for _ in range(30):
-                await pilot.pause()
+            await settle(pilot)
             asked = type(app.screen).__name__
             if asked != "PlacementForm":
                 return asked, None, calls
@@ -3989,8 +4016,7 @@ def test_an_ambiguous_sync_asks_instead_of_giving_up(monkeypatch):
                 if choice.label == "datastore":
                     choice.index = 1
             await pilot.press("ctrl+s")
-            for _ in range(30):
-                await pilot.pause()
+            await settle(pilot)
             return asked, options, calls
 
     asked, options, made = asyncio.run(check())
@@ -4094,6 +4120,7 @@ def test_the_root_pool_is_not_offered_twice():
     are re-pointed at the cluster."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.deploy import ComputePicker
 
@@ -4105,8 +4132,7 @@ def test_the_root_pool_is_not_offered_twice():
         async with app.run_test(size=(110, 34)) as pilot:
             await pilot.pause()
             app.push_screen(ComputePicker(session))
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             tree = app.screen.query_one("#computetree")
             labels, tags = [], []
             for node in tree.root.children:
@@ -4125,6 +4151,7 @@ def test_choosing_compute_re_offers_the_dependent_fields():
     """The whole point: pick a host, and the datastores narrow to what it can see."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.deploy import PlacementForm
@@ -4138,8 +4165,7 @@ def test_choosing_compute_re_offers_the_dependent_fields():
         async with app.run_test(size=(110, 34)) as pilot:
             await pilot.pause()
             app.push_screen(PlacementForm(session, "sync → demo", "several datastores"))
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             form = app.screen
             datastore = next(c for c in form.query(Choice) if c.label == "datastore")
             before = list(datastore.options)
@@ -4160,6 +4186,7 @@ def test_the_template_folder_is_offered_rather_than_assumed():
     nobody has to work out that it is about to be created."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.deploy import PlacementForm
     from zcli_vsphere.tui.widgets import Choice
@@ -4172,8 +4199,7 @@ def test_the_template_folder_is_offered_rather_than_assumed():
         async with app.run_test(size=(110, 34)) as pilot:
             await pilot.pause()
             app.push_screen(PlacementForm(session, "sync → demo", "", default_folder=wanted))
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             folder = next(c for c in app.screen.query(Choice) if c.label == "folder")
             return folder.value, folder.options, folder.labels
 
@@ -4509,6 +4535,7 @@ def test_the_actions_pane_is_as_wide_as_its_actions():
     import asyncio
     from pathlib import Path
 
+    from tests.pilot import settle
     from zcli_vsphere import inventory
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.detail import DetailScreen
@@ -4524,11 +4551,9 @@ def test_the_actions_pane_is_as_wide_as_its_actions():
         async with app.run_test(size=(width, 30)) as pilot:
             await pilot.pause()
             app.push_screen(DetailScreen(inventory.rows_for(session, "vm")[0]))
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("x")
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             return app.screen.query_one("#actions").size.width
 
     narrow, wide = asyncio.run(check(90)), asyncio.run(check(160))
@@ -4540,44 +4565,34 @@ def test_a_pane_listing_keys_says_how_to_use_them():
     """The detail page still shows what can be done to an object, but those letters only
     work inside the actions pane. A title that does not say so is the same lie a footer
     advertising an unbound key tells."""
-    import inspect
+    import asyncio
 
+    from tests.pilot import open_screen, running
     from zcli_vsphere.tui.detail import DetailScreen
 
-    assert 'border_title = "Actions · x"' in inspect.getsource(DetailScreen.compose)
+    async def title() -> str:
+        async with running() as (app, pilot):
+            row = app.session.cached("vm")[0]
+            screen = await open_screen(app, pilot, DetailScreen(row))
+            return screen.query_one("#actionpane").border_title
+
+    # Read off the widget rather than out of `compose`: a title assigned to a pane that is
+    # never composed reads the same in the source and says nothing on screen.
+    assert asyncio.run(title()) == "Actions · x"
 
 
 def test_a_resource_pool_page_shows_what_a_resource_pool_is():
     """The page used to show a name and nothing else, because the type collected nothing
     else. A pool *is* its two allocations and what draws against them."""
-    import asyncio
-
-    from zcli_vsphere import inventory
-    from zcli_vsphere.demo import DemoSession
+    from tests.pilot import page_text
     from zcli_vsphere.objects import TYPES
-    from zcli_vsphere.tui.detail import DetailScreen
 
     props = TYPES["rp"].props
     for needed in ("config.cpuAllocation", "config.memoryAllocation",
                    "runtime.cpu", "runtime.memory"):
         assert needed in props, needed
 
-    async def check() -> str:
-        from zcli_vsphere.tui.app import ZcliApp
-
-        session = DemoSession()
-        app = ZcliApp(session)
-        async with app.run_test(size=(96, 40)) as pilot:
-            await pilot.pause()
-            row = next(r for r in inventory.rows_for(session, "rp")
-                       if r["name"] == "zpod-workloads")
-            screen = DetailScreen(row)
-            app.push_screen(screen)
-            for _ in range(14):
-                await pilot.pause()
-            return screen._sections().plain
-
-    page = asyncio.run(check())
+    page = page_text("rp", "zpod-workloads", size=(96, 40))
     for expected in ("CPU", "MEMORY", "shares", "reservation", "limit", "in use"):
         assert expected in page, f"{expected!r} missing from the pool page"
     assert "custom 8000" in page, "a share weight somebody set is worth showing as set"
@@ -4607,6 +4622,7 @@ def test_a_pool_lists_what_sits_inside_it():
     """A pool with children that shows none of them is a page you leave to go and look."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere import inventory
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.detail import DetailScreen
@@ -4622,8 +4638,7 @@ def test_a_pool_lists_what_sits_inside_it():
                         if r["name"] == "Resources")
             screen = DetailScreen(root)
             app.push_screen(screen)
-            for _ in range(14):
-                await pilot.pause()
+            await settle(pilot)
             return screen._sections().plain
 
     page = asyncio.run(check())
@@ -4644,6 +4659,7 @@ def test_a_pool_shows_what_the_h5_client_shows():
     """Shares, floor, ceiling, what is spoken for, what is happening — in that order."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere import inventory
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.detail import DetailScreen
@@ -4658,8 +4674,7 @@ def test_a_pool_shows_what_the_h5_client_shows():
             row = next(r for r in inventory.rows_for(session, "rp") if r["name"] == name)
             screen = DetailScreen(row)
             app.push_screen(screen)
-            for _ in range(14):
-                await pilot.pause()
+            await settle(pilot)
             return screen._sections().plain
 
     workloads = asyncio.run(page("zpod-workloads"))
@@ -4694,6 +4709,7 @@ def test_search_offers_fields_only_once_a_type_is_chosen():
     states what it needs."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.search import OptionsScreen, SearchScreen
@@ -4702,8 +4718,7 @@ def test_search_offers_fields_only_once_a_type_is_chosen():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 32)) as pilot:
             await pilot.press(_view_key("search"))
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             search = app.screen
             assert isinstance(search, SearchScreen)
             options = OptionsScreen(search)
@@ -4729,6 +4744,7 @@ def test_search_sorting_reverses_when_you_choose_the_same_field_twice():
     """What clicking a heading twice does in every table anyone has used."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
@@ -4736,8 +4752,7 @@ def test_search_sorting_reverses_when_you_choose_the_same_field_twice():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 32)) as pilot:
             await pilot.press(_view_key("search"))
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             screen = app.screen
             out = [(screen.sort_key, screen.sort_desc)]
             screen.set_sort("path")
@@ -4776,6 +4791,7 @@ def test_a_thin_disk_reads_as_written_against_allocated():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.storage import Policy, VmStorage
     from zcli_vsphere.tui.app import ZcliApp
@@ -4796,8 +4812,7 @@ def test_a_thin_disk_reads_as_written_against_allocated():
             await pilot.pause()
             screen = DetailScreen(row)
             app.push_screen(screen)
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             screen._storage_cache = thin
             return "\n".join(line.plain for _label, line, _style
                               in screen._vm_storage_rows(row.get("obj"))
@@ -4825,6 +4840,7 @@ def test_a_vapp_shows_a_bar_per_member_when_the_pane_can_hold_them():
     open it to find out. A column of percentages makes the reader do that comparison."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.detail import DetailScreen
@@ -4838,8 +4854,7 @@ def test_a_vapp_shows_a_bar_per_member_when_the_pane_can_hold_them():
             await pilot.pause()
             screen = DetailScreen(vapp)
             app.push_screen(screen)
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             rows, count = screen._vapp_vms()
             return "\n".join(line.plain for _l, line, _s in rows), count
 
@@ -5448,6 +5463,7 @@ def test_a_row_carries_the_vcenter_it_came_from():
     opened, nothing else knows which that was."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
 
@@ -5458,8 +5474,7 @@ def test_a_row_carries_the_vcenter_it_came_from():
             other.env.name, other.env.host = "lab", "vcsa.lab.zpod.io"
             app.sessions["lab"] = other
             app.switch_screen(ExplorerScreen())
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             roots = [node.data for node in app.screen.query_one("#tree").root.children]
             return roots, other
 
@@ -5473,6 +5488,7 @@ def _two_vcenter_tree(lens_key: str = ""):
     """The explorer with two connected environments, walked to depth."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
 
@@ -5483,12 +5499,10 @@ def _two_vcenter_tree(lens_key: str = ""):
             other.env.name, other.env.host = "lab", "vcsa.lab.zpod.io"
             app.sessions["lab"] = other
             app.switch_screen(ExplorerScreen())
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             if lens_key:
                 await pilot.press(lens_key)
-                for _ in range(8):
-                    await pilot.pause()
+                await settle(pilot)
 
             def walk(node, out):
                 for child in node.children:
@@ -5542,6 +5556,7 @@ def test_only_pools_and_vapps_start_closed():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.config import Settings
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.objects import EXPANDABLE
@@ -5557,8 +5572,7 @@ def test_only_pools_and_vapps_start_closed():
                 other.env.name, other.env.host = "lab", "vcsa.lab.zpod.io"
                 app.sessions["lab"] = other
                 app.switch_screen(ExplorerScreen())
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
 
             shut: list[str] = []
             opened: list[str] = []
@@ -5586,6 +5600,7 @@ def test_the_settings_arrows_move_the_selection_not_the_scrollbar():
     promises."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.settings import tabs
@@ -5594,8 +5609,7 @@ def test_the_settings_arrows_move_the_selection_not_the_scrollbar():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.press("f10")
-            for _ in range(4):
-                await pilot.pause()
+            await settle(pilot)
             # The cursor walks the settings *in the current section* — the sections are
             # tabs now, and a cursor that wandered out of the one on screen would be the
             # same fault this test was written for, one level up.
@@ -5632,6 +5646,7 @@ def test_toggling_expansion_changes_the_tree():
     """The setting is the thing the tree reads, not a preference recorded beside it."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
 
@@ -5640,8 +5655,7 @@ def test_toggling_expansion_changes_the_tree():
         async with app.run_test(size=(120, 40)) as pilot:
             app.settings = app.settings.model_copy(update={"tree_expanded": expanded})
             app.switch_screen(ExplorerScreen())
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
 
             shut: set[str] = set()
 
@@ -5665,6 +5679,7 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
     happen is the same as the setting not working."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.settings import OPTIONS, SettingsScreen, tab_of, tabs
@@ -5672,8 +5687,7 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
     async def check():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 34)) as pilot:
-            for _ in range(4):
-                await pilot.pause()
+            await settle(pilot)
 
             def closed_clusters() -> int:
                 """Counted on the explorer, not on `app.screen` — with the settings pane
@@ -5692,8 +5706,7 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
 
             before = closed_clusters()
             await pilot.press("f10")
-            for _ in range(4):
-                await pilot.pause()
+            await settle(pilot)
             # Walk to the Clusters toggle and untick it with space. Its section is a tab
             # now, so the walk is to the tab first and then down within it — the same two
             # moves an operator makes.
@@ -5711,16 +5724,14 @@ def test_changing_a_setting_rebuilds_the_view_behind_it():
             for _ in range(target):
                 await pilot.press("down")
             await pilot.press("space")
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             live = closed_clusters()
 
             # `esc` closes. Enter used to, which was a second name for the same thing:
             # everything in this pane is saved the moment it changes, so there was never
             # anything to submit — and Enter is now what opens a value list.
             await pilot.press("escape")
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             # What the assertion means, rather than a stack depth that also counts
             # Textual's own base screen underneath everything.
             still_open = isinstance(app.screen, SettingsScreen)
@@ -5832,6 +5843,7 @@ def test_the_events_pane_takes_the_screen():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import vcenter_row
     from zcli_vsphere.tui.app import ZcliApp
@@ -5841,11 +5853,9 @@ def test_the_events_pane_takes_the_screen():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(width, height)) as pilot:
             app.push_screen(DetailScreen(vcenter_row(app.session)))
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("v")
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             assert isinstance(app.screen, EventScreen)
             pane = app.screen.query_one("#events")
             return pane.size.width, pane.size.height, app.screen.size.width, app.screen.size.height
@@ -5874,6 +5884,7 @@ def test_the_vcenter_can_show_its_events():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import vcenter_row
     from zcli_vsphere.tui.app import ZcliApp
@@ -5883,11 +5894,9 @@ def test_the_vcenter_can_show_its_events():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 34)) as pilot:
             app.push_screen(DetailScreen(row))
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("v")
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             return isinstance(app.screen, EventScreen)
 
     session = DemoSession()
@@ -5928,6 +5937,7 @@ def _property_form(props, inspect=None):
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere import config
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
@@ -5940,8 +5950,7 @@ def _property_form(props, inspect=None):
         async with app.run_test(size=(110, 34)) as pilot:
             form = PropertyForm(template)
             app.push_screen(form)
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             kinds = [type(app.screen.query_one(f"#prop-{i}")).__name__
                      for i in range(len(props))]
             extra = inspect(form, app) if inspect else None
@@ -6074,6 +6083,7 @@ def _events_pane(keys=()):
 
     from textual.widgets import Static
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import vcenter_row
     from zcli_vsphere.tui.app import ZcliApp
@@ -6086,14 +6096,12 @@ def _events_pane(keys=()):
         # and a scrolling test proves nothing.
         async with app.run_test(size=(120, 12)) as pilot:
             app.push_screen(EventScreen(app.session, vcenter_row(app.session)))
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             body = app.screen.query_one("#events-body")
             before = body.scroll_offset.y
             for key in keys:
                 await pilot.press(key)
-                for _ in range(3):
-                    await pilot.pause()
+                await settle(pilot)
             return {
                 "before": before,
                 "after": body.scroll_offset.y,
@@ -6147,6 +6155,7 @@ def test_ctrl_f_focuses_the_filter_on_every_screen_that_has_one():
 
     from textual.widgets import Input
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import vcenter_row
     from zcli_vsphere.tui.app import ZcliApp
@@ -6164,11 +6173,9 @@ def test_ctrl_f_focuses_the_filter_on_every_screen_that_has_one():
                 app.push_screen(EventScreen(app.session, vcenter_row(app.session)))
             else:
                 await pilot.press(storage)  # the explorer is a tree, with no filter box
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press(key)
-            for _ in range(3):
-                await pilot.pause()
+            await settle(pilot)
             return type(app.focused).__name__
 
     for screen, events in (("list view", False), ("events pane", True)):
@@ -6197,6 +6204,7 @@ def test_an_unbound_key_is_logged_and_a_typed_character_is_not():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
@@ -6209,12 +6217,10 @@ def test_an_unbound_key_is_logged_and_a_typed_character_is_not():
         sink = logger.add(lambda m: seen.append(m.record["message"]), level="DEBUG")
         try:
             async with app.run_test(size=(110, 30)) as pilot:
-                for _ in range(4):
-                    await pilot.pause()
+                await settle(pilot)
                 await pilot.press("f7")  # bound by nothing, anywhere
                 await pilot.press(*"hunter2")
-                for _ in range(3):
-                    await pilot.pause()
+                await settle(pilot)
         finally:
             logger.remove(sink)
 
@@ -6327,6 +6333,7 @@ def test_a_detail_page_paints_before_it_has_asked_the_vcenter_anything():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.app import ZcliApp
@@ -6338,11 +6345,9 @@ def test_a_detail_page_paints_before_it_has_asked_the_vcenter_anything():
             row = rows_for(app.session, tag)[0]
             screen = DetailScreen(row)
             app.push_screen(screen)
-            for _ in range(4):
-                await pilot.pause()
+            await settle(pilot)
             fast = screen._fast_sections()
-            for _ in range(40):
-                await pilot.pause()
+            await settle(pilot)
             full = screen._sections()
             return fast.plain, full.plain
 
@@ -6376,6 +6381,7 @@ def test_the_first_paint_of_a_detail_page_touches_no_wire():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.app import ZcliApp
@@ -6408,8 +6414,7 @@ def test_the_first_paint_of_a_detail_page_touches_no_wire():
             row = rows_for(app.session, tag)[0]
             screen = DetailScreen(row)
             app.push_screen(screen)
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             # Cold caches. Warm ones make this test pass for the wrong reason: a block
             # that reads the whole inventory costs nothing once the explorer has already
             # filled it, and the fault being guarded against is exactly the case where it
@@ -6510,6 +6515,7 @@ def test_the_explorer_shows_its_layout_before_the_inventory_arrives():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
 
@@ -6521,8 +6527,7 @@ def test_the_explorer_shows_its_layout_before_the_inventory_arrives():
             # The frame, before waiting for anything.
             chrome = [screen.query("#header"), screen.query("#viewbar"),
                       screen.query("#hints"), screen.query("#treepane")]
-            for _ in range(30):
-                await pilot.pause()
+            await settle(pilot)
             tree = screen.query_one("#tree")
             return [bool(c) for c in chrome], bool(tree.root.children), \
                 screen.query_one("#treepane").loading
@@ -6540,6 +6545,7 @@ def test_the_explorer_collects_its_types_together():
     not, because finishing writes the session's shared path index."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere import inventory
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
@@ -6556,8 +6562,7 @@ def test_the_explorer_collects_its_types_together():
         try:
             app = ZcliApp(DemoSession())
             async with app.run_test(size=(110, 30)) as pilot:
-                for _ in range(30):
-                    await pilot.pause()
+                await settle(pilot)
         finally:
             inventory.prime = real
 
@@ -6580,6 +6585,8 @@ def test_the_release_pane_lists_the_line_for_both_things_that_have_one():
     import asyncio
     import sys
 
+    from tests.pilot import settle
+
     sys.path.insert(0, "tests")
     from test_lifecycle import _feed
 
@@ -6598,15 +6605,13 @@ def test_the_release_pane_lists_the_line_for_both_things_that_have_one():
         async with app.run_test(size=(110, 40)) as pilot:
             screen = ReleaseScreen(row)
             app.push_screen(screen)
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             body = screen._body().plain
             # And the detail follows the cursor rather than being the first release's
             # fields forever.
             first = screen.selected.build
             await pilot.press("down")
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             return body, screen._body().plain, first, screen.selected.build, screen
 
     session = DemoSession()
@@ -6641,6 +6646,7 @@ def test_the_services_pane_reports_a_refusal_as_one_line():
     from pyVmomi import vim
     from textual.widgets import Static
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.app import ZcliApp
@@ -6667,11 +6673,9 @@ def test_the_services_pane_reports_a_refusal_as_one_line():
             # said afterwards.
             screen._fetch = lambda: None
             app.push_screen(screen)
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             screen._execute("stop", "TSM-SSH", refuse)
-            for _ in range(30):
-                await pilot.pause()
+            await settle(pilot)
             painted = app.screen.query_one("#result", Static).render()
             return painted.plain if hasattr(painted, "plain") else str(painted)
 
@@ -6738,19 +6742,18 @@ def test_the_tasks_view_draws_the_columns_the_settings_choose():
 
     from textual.widgets import DataTable
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
     async def headers(chosen):
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(140, 40)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             if chosen is not None:
                 app.settings = app.settings.model_copy(update={"task_columns": chosen})
             await pilot.press("5")
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             table = app.screen.query_one("#tasks", DataTable)
             return [str(column.label) for column in table.columns.values()]
 
@@ -6781,6 +6784,7 @@ def test_the_settings_pane_has_a_tab_per_section():
 
     from textual.widgets import Static
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.settings import OPTIONS, tab_of, tabs
@@ -6794,18 +6798,15 @@ def test_the_settings_pane_has_a_tab_per_section():
     async def walk():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 40)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("f10")
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             screen = app.screen
             seen = [screen.tab]
             shown = [screen.query_one("#settings-text", Static).render().plain]
             for _ in range(len(tabs()) - 1):
                 await pilot.press("tab")
-                for _ in range(4):
-                    await pilot.pause()
+                await settle(pilot)
                 seen.append(screen.tab)
                 shown.append(screen.query_one("#settings-text", Static).render().plain)
             return seen, shown
@@ -6847,6 +6848,7 @@ def test_a_pushed_inventory_change_rebuilds_the_tree():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.watch import Change
@@ -6854,8 +6856,7 @@ def test_a_pushed_inventory_change_rebuilds_the_tree():
     async def push():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 34)) as pilot:
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             screen = app.screen
 
             dropped = []
@@ -6873,8 +6874,13 @@ def test_a_pushed_inventory_change_rebuilds_the_tree():
                 await pilot.pause()
             # Nothing yet — the rebuild is coalesced.
             during = len(builds)
-            for _ in range(20):
+            # Polled rather than settled: what this waits for is a debounce *timer*, and
+            # an app with a timer pending is an app with nothing in flight — which is
+            # exactly what `settle` returns on.
+            for _ in range(200):
                 await pilot.pause()
+                if builds:
+                    break
 
             app.session.invalidate = original
             return dropped, during, len(builds)
@@ -6894,6 +6900,7 @@ def test_the_explorer_stops_watching_when_it_goes_away():
     the app."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
@@ -6908,8 +6915,7 @@ def test_the_explorer_stops_watching_when_it_goes_away():
     async def leave():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 34)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             screen = app.screen
             screen._watchers = [_Watcher(), _Watcher()]
             screen.on_unmount()
@@ -6936,6 +6942,7 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
@@ -6952,14 +6959,12 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
         # Deliberately wide: the fault being tested only shows on a terminal big enough
         # for a pane to be greedy on.
         async with app.run_test(size=(200, 44)) as pilot:
-            for _ in range(14):
-                await pilot.pause()
+            await settle(pilot)
             panes = openable(app)
             out = {}
             for name, screen in panes.items():
                 app.push_screen(screen)
-                for _ in range(10):
-                    await pilot.pause()
+                await settle(pilot)
                 modal = next((w for w in screen.query("*") if "pane-modal" in w.classes), None)
                 if modal is None:
                     out[name] = None
@@ -6996,8 +7001,7 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
                         "hints_bg": background("pane-hints"),
                     }
                 app.pop_screen()
-                for _ in range(4):
-                    await pilot.pause()
+                await settle(pilot)
             return out
 
     measured = asyncio.run(measure())
@@ -7081,6 +7085,7 @@ def test_a_pane_header_and_footer_fill_the_pane():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.settings import SettingsScreen
@@ -7089,12 +7094,10 @@ def test_a_pane_header_and_footer_fill_the_pane():
     async def measure():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(140, 34)) as pilot:
-            for _ in range(14):
-                await pilot.pause()
+            await settle(pilot)
             screen = SettingsScreen()
             app.push_screen(screen)
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             out = []
             for bar in screen.query(PaneBar):
                 drawn = sum(len(segment.text) for segment in bar.render_line(0))
@@ -7119,6 +7122,7 @@ def test_the_wizard_breathes_between_its_header_and_its_footer():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.app import ZcliApp
@@ -7127,16 +7131,13 @@ def test_the_wizard_breathes_between_its_header_and_its_footer():
     async def regions():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 34)) as pilot:
-            for _ in range(14):
-                await pilot.pause()
+            await settle(pilot)
             row = {**rows_for(app.session, "vm")[0], "obj": None}
             screen = XvMotionWizard(app.session, row)
             app.push_screen(screen)
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             screen._say("still needed: a destination environment")
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             return {name: screen.query_one(f"#xvm-{name}").region
                     for name in ("title", "phases", "result", "hints")}
 
@@ -7161,6 +7162,7 @@ def test_a_confirmation_asks_once():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.detail import ConfirmActionScreen
@@ -7168,13 +7170,11 @@ def test_a_confirmation_asks_once():
     async def read():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 30)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             screen = ConfirmActionScreen("destroy zbox-01", "this cannot be undone",
                                          [("disks", "3 · 120 GB")])
             app.push_screen(screen)
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             body = screen.query_one("#confirm-body").query_one("Static").render().plain
             hints = next(w for w in screen.query("*")
                          if "pane-hints" in w.classes).render().plain
@@ -7202,6 +7202,7 @@ def test_ctrl_y_copies_the_object_as_json_in_the_shape_the_cli_prints():
     import asyncio
     import json
 
+    from tests.pilot import settle
     from zcli_vsphere import render
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.objects import TYPES
@@ -7210,19 +7211,16 @@ def test_ctrl_y_copies_the_object_as_json_in_the_shape_the_cli_prints():
     async def copied():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 34)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("ctrl+y")
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             pane = type(app.screen).__name__
             # The object the pane is actually about, taken from the pane rather than
             # guessed at here: the explorer opens on its root, and a test that assumed a
             # VM would compare the right JSON against the wrong object.
             row = getattr(app.screen, "row", None)
             await pilot.press("J")
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             return pane, app.clipboard, row
 
     pane, clipboard, row = asyncio.run(copied())
@@ -7245,6 +7243,7 @@ def test_the_json_key_leaves_the_per_value_keys_alone():
     import asyncio
     import json
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.app import ZcliApp
@@ -7253,16 +7252,13 @@ def test_the_json_key_leaves_the_per_value_keys_alone():
     async def copy(key):
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 34)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             row = rows_for(app.session, "vm")[0]
             items = DetailScreen(row)._copyables()
             app.push_screen(CopyScreen(row["name"], items, row=row))
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press(key)
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
             return app.clipboard, items
 
     first, items = asyncio.run(copy("1"))
@@ -7300,6 +7296,7 @@ def test_every_skeleton_bar_fills_the_width_of_its_pane():
 
     from textual.widgets import Static
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for, vcenter_row
     from zcli_vsphere.tui.app import ZcliApp
@@ -7325,8 +7322,7 @@ def test_every_skeleton_bar_fills_the_width_of_its_pane():
         app = ZcliApp(DemoSession())
         wrong = []
         async with app.run_test(size=(140, 40)) as pilot:
-            for _ in range(14):
-                await pilot.pause()
+            await settle(pilot)
             row = rows_for(app.session, "vm")[0]
             panes = {
                 "help": HelpScreen(),
@@ -7347,8 +7343,7 @@ def test_every_skeleton_bar_fills_the_width_of_its_pane():
             }
             for name, screen in panes.items():
                 app.push_screen(screen)
-                for _ in range(10):
-                    await pilot.pause()
+                await settle(pilot)
                 for widget in screen.query("*"):
                     classes = widget.classes
                     if not ({"pane-title", "pane-hints"} & set(classes)):
@@ -7363,8 +7358,7 @@ def test_every_skeleton_bar_fills_the_width_of_its_pane():
                         wrong.append(f"{name}: {widget.id or type(widget).__name__} "
                                      "is a plain Static")
                 app.pop_screen()
-                for _ in range(4):
-                    await pilot.pause()
+                await settle(pilot)
         return wrong
 
     wrong = asyncio.run(audit())
@@ -7446,6 +7440,7 @@ def _drive_inspector(session, row, *, select=None, keys=()):
     """Open the pane, put the cursor on `select`, press `keys`, snapshot what is left."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.inspector import InspectorScreen
@@ -7453,12 +7448,10 @@ def _drive_inspector(session, row, *, select=None, keys=()):
     async def drive():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(140, 24)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             screen = InspectorScreen(session, row)
             app.push_screen(screen)
-            for _ in range(30):
-                await pilot.pause()
+            await settle(pilot)
             before = _snapshot(screen)
 
             if select is not None:
@@ -7470,8 +7463,7 @@ def _drive_inspector(session, row, *, select=None, keys=()):
                     await pilot.pause()
             for key in keys:
                 await pilot.press(key)
-                for _ in range(10):
-                    await pilot.pause()
+                await settle(pilot)
             return before, _snapshot(screen)
 
     return asyncio.run(drive())
@@ -7644,6 +7636,7 @@ def test_the_type_rides_with_the_name_rather_than_taking_a_column():
     part being read — and on a deep branch it was pushing them off the screen."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.inspector import InspectorScreen
@@ -7654,12 +7647,10 @@ def test_the_type_rides_with_the_name_rather_than_taking_a_column():
     async def painted():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 26)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             screen = InspectorScreen(session, row)
             app.push_screen(screen)
-            for _ in range(30):
-                await pilot.pause()
+            await settle(pilot)
             return screen._body().plain.splitlines()
 
     lines = asyncio.run(painted())
@@ -7678,6 +7669,7 @@ def _vmotion_screen(*, errors_on=()):
     import asyncio
     from types import SimpleNamespace as N
 
+    from tests.pilot import settle
     from zcli_vsphere import inventory, vmotion
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
@@ -7741,16 +7733,13 @@ def _vmotion_screen(*, errors_on=()):
 
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(100, 30)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             screen = VMotionScreen(N(content=N()), row)
             app.push_screen(screen)
-            for _ in range(30):
-                await pilot.pause()
+            await settle(pilot)
             for key in keys:
                 await pilot.press(key)
-                for _ in range(20):
-                    await pilot.pause()
+                await settle(pilot)
             return {"body": screen._body().plain, "title": screen._title(),
                     # The app's own notification list, not `query("Toast")`: toasts
                     # render on a layer the app's query does not reach, so counting
@@ -7837,6 +7826,7 @@ def test_the_vmotion_bar_is_drawn_from_the_task_not_from_a_guess():
     import pytest
     from pyVmomi import vim
 
+    from tests.pilot import settle
     from zcli_vsphere import inventory, vmotion
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
@@ -7866,14 +7856,12 @@ def test_the_vmotion_bar_is_drawn_from_the_task_not_from_a_guess():
 
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(100, 30)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             screen = VMotionScreen(N(content=N()), {
                 "name": "zbox-01", "moref": "vm-1", "tag": "vm", "path": "/x",
                 "runtime.host": "vim.HostSystem:host-1", "obj": N()})
             app.push_screen(screen)
-            for _ in range(30):
-                await pilot.pause()
+            await settle(pilot)
             original = screen._progress
 
             def watch(host, percent, done=False):
@@ -7939,6 +7927,7 @@ def test_the_migration_bar_gets_the_line_to_itself():
     import pytest
     from pyVmomi import vim
 
+    from tests.pilot import settle
     from zcli_vsphere import inventory, vmotion
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
@@ -7979,14 +7968,12 @@ def test_the_migration_bar_gets_the_line_to_itself():
 
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(140, 30)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             screen = VMotionScreen(N(content=N()), {
                 "name": "zbox-01", "moref": "vm-1", "tag": "vm", "path": "/x",
                 "runtime.host": "vim.HostSystem:host-1", "obj": N()})
             app.push_screen(screen)
-            for _ in range(30):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("enter")
             shown = ""
             for _ in range(200):
@@ -8069,6 +8056,7 @@ def test_the_task_spinner_actually_turns():
     from textual.coordinate import Coordinate
     from textual.widgets import DataTable
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui import panes
     from zcli_vsphere.tui.app import ZcliApp
@@ -8081,11 +8069,9 @@ def test_the_task_spinner_actually_turns():
                             lambda style=None: Text(next(frames), style=style or ""))
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 34)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("5")
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             screen = app.screen
             if not getattr(screen, "_spinning", None):
                 return None
@@ -8142,6 +8128,8 @@ def test_the_release_pane_copies_the_url_and_says_what_it_opens():
     import asyncio
     import sys
 
+    from tests.pilot import settle
+
     sys.path.insert(0, "tests")
     from test_lifecycle import _feed
 
@@ -8165,14 +8153,11 @@ def test_the_release_pane_copies_the_url_and_says_what_it_opens():
         async with app.run_test(size=(110, 40)) as pilot:
             screen = ReleaseScreen(vcenter_row(app.session))
             app.push_screen(screen)
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("enter")
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("ctrl+y")
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             copy = app.screen
             first = copy.items[0] if hasattr(copy, "items") else None
             return type(copy).__name__, first, screen.selected
@@ -8205,6 +8190,8 @@ def test_the_release_pane_draws_its_numbers_in_readable_ink():
     import asyncio
     import sys
 
+    from tests.pilot import settle
+
     sys.path.insert(0, "tests")
     from test_lifecycle import _feed
 
@@ -8222,8 +8209,7 @@ def test_the_release_pane_draws_its_numbers_in_readable_ink():
         async with app.run_test(size=(110, 40)) as pilot:
             screen = ReleaseScreen(vcenter_row(app.session))
             app.push_screen(screen)
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             body = screen._body()
             build = str(screen.releases[0].build)
             # Only the list, not the field block under it — which has a field *called*
@@ -8260,6 +8246,8 @@ def test_the_release_pane_shows_only_what_is_newer():
     import asyncio
     import sys
 
+    from tests.pilot import settle
+
     sys.path.insert(0, "tests")
     from test_lifecycle import _feed
 
@@ -8281,8 +8269,7 @@ def test_the_release_pane_shows_only_what_is_newer():
             row["config.product.version"] = "8.0.3"
             screen = ReleaseScreen(row)
             app.push_screen(screen)
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             return [r.build for r in screen.releases], screen._body().plain
 
     from zcli_vsphere.lifecycle import update_of
@@ -8322,6 +8309,8 @@ def test_a_long_release_notes_url_is_cut_to_the_pane():
     import asyncio
     import sys
 
+    from tests.pilot import settle
+
     sys.path.insert(0, "tests")
     from test_lifecycle import _feed
 
@@ -8339,8 +8328,7 @@ def test_a_long_release_notes_url_is_cut_to_the_pane():
         async with app.run_test(size=(140, 40)) as pilot:
             screen = ReleaseScreen(vcenter_row(app.session))
             app.push_screen(screen)
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             return (screen._body().plain, screen.query_one("#releases").size.width,
                     screen.selected.notes_url)
 
@@ -8370,6 +8358,8 @@ def test_the_release_pane_measures_itself_after_it_has_been_laid_out():
     import asyncio
     import sys
 
+    from tests.pilot import settle
+
     sys.path.insert(0, "tests")
     from test_lifecycle import _feed
 
@@ -8387,8 +8377,7 @@ def test_the_release_pane_measures_itself_after_it_has_been_laid_out():
         async with app.run_test(size=(140, 40)) as pilot:
             screen = ReleaseScreen(vcenter_row(app.session))
             app.push_screen(screen)
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             # What is actually on the widget, not what a fresh `_body()` would say — the
             # fault was that those two disagreed.
             return screen.query_one("#releases-list").render().plain, screen._pane_width()
@@ -8411,6 +8400,7 @@ def test_a_host_in_maintenance_carries_one_mark_and_says_what_it_is():
     the second. The name says which state it is in rather than leaving it to a glyph."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere import theme
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
@@ -8419,8 +8409,7 @@ def test_a_host_in_maintenance_carries_one_mark_and_says_what_it_is():
     async def labels():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 34)) as pilot:
-            for _ in range(16):
-                await pilot.pause()
+            await settle(pilot)
             return {row["name"]: app.screen._label("h", row).plain
                     for row in rows_for(app.session, "h")}, {
                 row["name"]: bool(row.get("runtime.inMaintenanceMode"))
@@ -8487,6 +8476,8 @@ def test_a_column_shown_on_its_own_line_uses_a_word_rather_than_a_heading():
     import asyncio
     import sys
 
+    from tests.pilot import settle
+
     sys.path.insert(0, "tests")
     from test_lifecycle import _feed
 
@@ -8504,8 +8495,7 @@ def test_a_column_shown_on_its_own_line_uses_a_word_rather_than_a_heading():
     async def previews():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 34)) as pilot:
-            for _ in range(16):
-                await pilot.pause()
+            await settle(pilot)
             hosts = rows_for(app.session, "h")
             down = next(h for h in hosts if h.get("runtime.inMaintenanceMode"))
             # A host the feed can name, and one it cannot: the demo carries both on
@@ -8585,6 +8575,7 @@ def test_a_greyed_action_cannot_be_run_at_all():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui import actions as action_table
@@ -8594,23 +8585,20 @@ def test_a_greyed_action_cannot_be_run_at_all():
     async def press(keys, maintenance: bool):
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 34)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             row = next(h for h in rows_for(app.session, "h")
                        if bool(h.get("runtime.inMaintenanceMode")) is maintenance)
             chosen = []
             screen = ActionScreen(row, list(action_table.for_row(row)))
             app.push_screen(screen, lambda action: chosen.append(action))
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             # Put the cursor on "enter maintenance" whichever way the list is ordered.
             index = next(i for i, a in enumerate(screen.actions)
                          if a.label == "enter maintenance")
             screen.cursor = index
             for key in keys:
                 await pilot.press(key)
-                for _ in range(8):
-                    await pilot.pause()
+                await settle(pilot)
             return [a.label for a in chosen if a], type(app.screen).__name__
 
     # On a host already in maintenance: neither Enter nor the letter does anything.
@@ -8637,6 +8625,7 @@ def test_every_scrollbar_in_the_app_is_one_cell():
     import asyncio
     import pathlib
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for, vcenter_row
     from zcli_vsphere.tui.app import ZcliApp
@@ -8653,8 +8642,7 @@ def test_every_scrollbar_in_the_app_is_one_cell():
         app = ZcliApp(DemoSession())
         wrong = []
         async with app.run_test(size=(120, 36)) as pilot:
-            for _ in range(14):
-                await pilot.pause()
+            await settle(pilot)
             vm = rows_for(app.session, "vm")[0]
             host = rows_for(app.session, "h")[0]
             panes = {
@@ -8672,8 +8660,7 @@ def test_every_scrollbar_in_the_app_is_one_cell():
             for name, screen in panes.items():
                 if screen is not None:
                     app.push_screen(screen)
-                    for _ in range(12):
-                        await pilot.pause()
+                    await settle(pilot)
                 target = screen or app.screen
                 for widget in target.query("*"):
                     size = (widget.styles.scrollbar_size_vertical,
@@ -8682,8 +8669,7 @@ def test_every_scrollbar_in_the_app_is_one_cell():
                         wrong.append(f"{name}/{widget.id or type(widget).__name__}: {size}")
                 if screen is not None:
                     app.pop_screen()
-                    for _ in range(6):
-                        await pilot.pause()
+                    await settle(pilot)
         return wrong
 
     wrong = asyncio.run(measure())
@@ -8705,6 +8691,7 @@ def test_deploying_from_a_template_opens_the_wizard_rather_than_a_name_prompt():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui import actions as action_table
@@ -8719,16 +8706,13 @@ def test_deploying_from_a_template_opens_the_wizard_rather_than_a_name_prompt():
     async def press_d():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 44)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             row = rows_for(app.session, "tpl")[0]
             assert row["tag"] == "tpl", "a template row that says `vm` gets a VM's actions"
             app.push_screen(DetailScreen(row, open_actions=True))
-            for _ in range(16):
-                await pilot.pause()
+            await settle(pilot)
             await pilot.press("D")
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             pane = app.screen
             shown = pane.query_one("#deploy-body").query("Static")
             return type(pane).__name__, "\n".join(
@@ -8755,6 +8739,7 @@ def test_the_deploy_forms_footer_survives_a_long_property_sheet():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere import config
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
@@ -8771,13 +8756,11 @@ def test_the_deploy_forms_footer_survives_a_long_property_sheet():
     async def measure(size):
         app = ZcliApp(DemoSession())
         async with app.run_test(size=size) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             row = next(r for r in rows_for(app.session, "tpl") if r["name"] == "zbox-13.6")
             screen = DeployForm(app.session, {**row, "obj": None})
             app.push_screen(screen)
-            for _ in range(16):
-                await pilot.pause()
+            await settle(pilot)
             pane = screen.query_one("#deploy").region
             hint = screen.query_one("#deploy-hint").region
             body = screen.query_one("#deploy-body").region
@@ -8813,14 +8796,14 @@ def test_a_rebuild_keeps_the_branches_the_operator_opened_and_closed():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
     async def drive():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 40)) as pilot:
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             screen = app.screen
             tree = screen.query_one("#tree")
 
@@ -8832,12 +8815,10 @@ def test_a_rebuild_keeps_the_branches_the_operator_opened_and_closed():
                           if n.children and n.is_expanded and n.data
                           and n.data.get("tag") not in ("vc", "dc"))
             closed.collapse()
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
 
             screen.build()
-            for _ in range(30):
-                await pilot.pause()
+            await settle(pilot)
             state = {(n.data or {}).get("moref"): n.is_expanded
                      for n in _explorer_walk(tree.root)}
             return state.get(opened.data["moref"]), state.get(closed.data["moref"])
@@ -8854,14 +8835,14 @@ def test_a_rebuild_leaves_the_cursor_where_it_was():
     object you were looking at is the one you lose."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
     async def drive():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 40)) as pilot:
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             screen = app.screen
             tree = screen.query_one("#tree")
             for _ in range(6):
@@ -8871,8 +8852,7 @@ def test_a_rebuild_leaves_the_cursor_where_it_was():
             top = (tree._tree_lines[0].node.data or {}).get("moref")
 
             screen.build()
-            for _ in range(30):
-                await pilot.pause()
+            await settle(pilot)
             return was, top, (tree.cursor_node.data or {}).get("moref")
 
     was, top, now = asyncio.run(drive())
@@ -8892,6 +8872,7 @@ def test_the_deploy_form_starts_from_the_templates_own_placement():
     import asyncio
     from types import SimpleNamespace as N
 
+    from tests.pilot import settle
     from zcli_vsphere import inventory
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
@@ -8911,12 +8892,10 @@ def test_the_deploy_form_starts_from_the_templates_own_placement():
     async def opened():
         app = ZcliApp(session)
         async with app.run_test(size=(120, 44)) as pilot:
-            for _ in range(14):
-                await pilot.pause()
+            await settle(pilot)
             screen = DeployForm(session, template)
             app.push_screen(screen)
-            for _ in range(24):
-                await pilot.pause()
+            await settle(pilot)
             return {
                 "compute": screen.query_one("#deploy-compute").row,
                 "datastore": screen.query_one("#deploy-datastore").value,
@@ -8987,6 +8966,7 @@ def test_the_tree_marks_whatever_has_a_task_running_on_it():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.metrics import RunningTask
@@ -8995,8 +8975,7 @@ def test_the_tree_marks_whatever_has_a_task_running_on_it():
     async def drive():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 40)) as pilot:
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             screen = app.screen
             names = {r["moref"]: r["name"] for r in rows_for(app.session, "vm")}
             drawn = next(ref for ref in screen._node_by_ref if ref in names)
@@ -9006,13 +8985,11 @@ def test_the_tree_marks_whatever_has_a_task_running_on_it():
 
             screen._tasks_changed([RunningTask(name="clone", target=names[drawn],
                                                state="running", progress=42, user="me")])
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             during = screen._node_by_ref[drawn][0].label.plain
 
             screen._tasks_changed([])
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             return before, during, screen._node_by_ref[drawn][0].label.plain
 
     before, during, after = asyncio.run(drive())
@@ -9033,6 +9010,7 @@ def test_a_vm_with_no_host_is_drawn_in_its_cluster_not_beside_the_datacenter():
     import asyncio
     from types import SimpleNamespace as N
 
+    from tests.pilot import settle
     from zcli_vsphere import inventory
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
@@ -9040,8 +9018,7 @@ def test_a_vm_with_no_host_is_drawn_in_its_cluster_not_beside_the_datacenter():
     async def placed():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 40)) as pilot:
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             screen = app.screen
             cluster = inventory.rows_for(app.session, "cl")[0]
             pool = next(r for r in inventory.rows_for(app.session, "rp")
@@ -9076,6 +9053,7 @@ def test_the_marker_on_a_vm_being_created_keeps_turning():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.app import ZcliApp
@@ -9083,8 +9061,7 @@ def test_the_marker_on_a_vm_being_created_keeps_turning():
     async def frames():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 40)) as pilot:
-            for _ in range(20):
-                await pilot.pause()
+            await settle(pilot)
             screen = app.screen
             # A row mid-creation, drawn: no uuid and no host.
             row = dict(rows_for(app.session, "vm")[0])
@@ -9118,6 +9095,7 @@ def test_the_global_keys_work_from_every_screen():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.app import ZcliApp
@@ -9132,8 +9110,7 @@ def test_the_global_keys_work_from_every_screen():
                               ("ctrl+k", "PaletteScreen")):
             app = ZcliApp(DemoSession())
             async with app.run_test(size=(120, 44)) as pilot:
-                for _ in range(14):
-                    await pilot.pause()
+                await settle(pilot)
                 vm = rows_for(app.session, "vm")[0]
                 tpl = rows_for(app.session, "tpl")[0]
                 panes = {
@@ -9148,17 +9125,14 @@ def test_the_global_keys_work_from_every_screen():
                 for name, screen in panes.items():
                     if screen is not None:
                         app.push_screen(screen)
-                        for _ in range(16):
-                            await pilot.pause()
+                        await settle(pilot)
                     await pilot.press(key)
-                    for _ in range(12):
-                        await pilot.pause()
+                    await settle(pilot)
                     if type(app.screen).__name__ != expected:
                         wrong.append(f"{key} from {name}: {type(app.screen).__name__}")
                     while len(app.screen_stack) > 2:
                         app.pop_screen()
-                        for _ in range(4):
-                            await pilot.pause()
+                        await settle(pilot)
         return wrong
 
     wrong = asyncio.run(reachable())
@@ -9189,6 +9163,7 @@ def _paged_events(keys=(), *, history=500, size=(120, 24)):
 
     from textual.widgets import Static
 
+    from tests.pilot import settle
     from zcli_vsphere import ops
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import vcenter_row
@@ -9212,12 +9187,10 @@ def _paged_events(keys=(), *, history=500, size=(120, 24)):
             async with app.run_test(size=size) as pilot:
                 screen = EventScreen(app.session, vcenter_row(app.session))
                 app.push_screen(screen)
-                for _ in range(12):
-                    await pilot.pause()
+                await settle(pilot)
                 for key in keys:
                     await pilot.press(key)
-                    for _ in range(10):
-                        await pilot.pause()
+                    await settle(pilot)
                 return {
                     "asked": asked,
                     "limit": screen.limit,
@@ -9337,6 +9310,7 @@ def _nic_pane(keys=(), *, networks=("VM Network", "zpod-mgmt", "zpod-trunk"),
 
     import pytest
 
+    from tests.pilot import settle
     from zcli_vsphere import ops, pageview
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
@@ -9371,12 +9345,10 @@ def _nic_pane(keys=(), *, networks=("VM Network", "zpod-mgmt", "zpod-trunk"),
                 row = {**rows_for(app.session, "vm")[0], "obj": object()}
                 screen = NicScreen(app.session, row)
                 app.push_screen(screen)
-                for _ in range(12):
-                    await pilot.pause()
+                await settle(pilot)
                 for key in keys:
                     await pilot.press(key)
-                    for _ in range(8):
-                        await pilot.pause()
+                    await settle(pilot)
                 # Everything read from the live app is read *here*: outside this block
                 # the screen is no longer composed and `query_one` finds nothing, which
                 # reads as a missing widget rather than as a closed app.
@@ -9519,6 +9491,7 @@ def test_a_detail_page_stays_within_its_round_trip_budget():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for, vcenter_row
     from zcli_vsphere.tui.app import ZcliApp
@@ -9564,16 +9537,14 @@ def test_a_detail_page_stays_within_its_round_trip_budget():
         session = _Counted()
         app = ZcliApp(session)
         async with app.run_test(size=(140, 40)) as pilot:
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             row = (vcenter_row(session) if tag == "vc" else
                    (rows_for(session, tag) or [None])[0])
             if row is None:
                 return -1
             session.calls = 0
             app.push_screen(DetailScreen(row))
-            for _ in range(30):
-                await pilot.pause()
+            await settle(pilot)
             return session.calls
 
     over = {}
@@ -9732,6 +9703,7 @@ def test_the_view_bar_switches_on_a_click():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
@@ -9745,8 +9717,7 @@ def test_the_view_bar_switches_on_a_click():
             bar = app.screen.query_one("#viewbar")
             start, end, _t = next(hit for hit in bar._hit if hit[2] == target)
             await pilot.click("#viewbar", offset=(end if gap else start + 1, 0))
-            for _ in range(3):
-                await pilot.pause()
+            await settle(pilot)
             return type(app.screen).__name__, getattr(app.screen, "tag", None)
 
     from zcli_vsphere.tui.widgets import VIEW_BAR as _VIEWS
@@ -9785,6 +9756,7 @@ def test_the_settings_pane_adjusts_with_the_arrows_and_lists_the_values_on_enter
 
     from textual.widgets import Static
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.settings import SettingsScreen, tabs
@@ -9800,14 +9772,12 @@ def test_the_settings_pane_adjusts_with_the_arrows_and_lists_the_values_on_enter
             for _ in tabs():
                 previews[app.screen.tab] = "preview" in _settings_text(app.screen)
                 await pilot.press("tab")
-                for _ in range(3):
-                    await pilot.pause()
+                await settle(pilot)
 
             # DATA, on the events row.
             while app.screen.tab != "DATA":
                 await pilot.press("tab")
-                for _ in range(3):
-                    await pilot.pause()
+                await settle(pilot)
 
             steps = [app.settings.event_page]
             for key in ("right", "right", "left"):
@@ -9816,13 +9786,11 @@ def test_the_settings_pane_adjusts_with_the_arrows_and_lists_the_values_on_enter
                 steps.append(app.settings.event_page)
 
             await pilot.press("enter")
-            for _ in range(3):
-                await pilot.pause()
+            await settle(pilot)
             offered = _one_line(app.screen.query_one("#values-list", Static).render().plain)
             await pilot.press("down")
             await pilot.press("enter")
-            for _ in range(3):
-                await pilot.pause()
+            await settle(pilot)
             return previews, steps, offered, app.settings.event_page, type(app.screen).__name__
 
     previews, steps, offered, chosen, back_on = asyncio.run(drive())
@@ -9877,6 +9845,7 @@ def test_the_console_pane_has_the_two_keys_it_advertises():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.detail import ConsoleScreen
@@ -9906,8 +9875,7 @@ def test_the_console_pane_has_the_two_keys_it_advertises():
             app.push_screen(ConsoleScreen("zbox-01", urls))
             await pilot.pause()
             await pilot.press(key)
-            for _ in range(3):
-                await pilot.pause()
+            await settle(pilot)
         return copied, handed
 
     from types import SimpleNamespace as N
@@ -9958,6 +9926,7 @@ def test_the_palette_searches_every_vcenter_open_in_the_tree():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
@@ -9969,12 +9938,10 @@ def test_the_palette_searches_every_vcenter_open_in_the_tree():
             second.env.name = "timetest"
             app.sessions = {"cloud": app.session, "timetest": second}
             await pilot.press("ctrl+k")
-            for _ in range(4):
-                await pilot.pause()
+            await settle(pilot)
             for key in "esxi1":
                 await pilot.press(key)
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             rows = list(app.screen._flat)
             return rows, second
 
@@ -9994,6 +9961,7 @@ def test_one_vcenter_open_means_no_environment_column():
     noise."""
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
@@ -10002,12 +9970,10 @@ def test_one_vcenter_open_means_no_environment_column():
         async with app.run_test(size=(120, 34)) as pilot:
             await pilot.pause()
             await pilot.press("ctrl+k")
-            for _ in range(4):
-                await pilot.pause()
+            await settle(pilot)
             for key in "esxi1":
                 await pilot.press(key)
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             return list(app.screen._flat)
 
     rows = asyncio.run(search())
@@ -10027,14 +9993,14 @@ def test_a_rebuild_does_not_take_the_tree_off_the_screen():
     """
     import asyncio
 
+    from tests.pilot import settle
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
 
     async def watch():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 34)) as pilot:
-            for _ in range(4):
-                await pilot.pause()
+            await settle(pilot)
             screen = app.screen
             pane = screen.query_one("#treepane")
             tree = screen.query_one("#tree")
@@ -10043,8 +10009,7 @@ def test_a_rebuild_does_not_take_the_tree_off_the_screen():
             # What the watcher does when the vCenter says something changed.
             screen._rebuild_from_watch()
             during = (pane.loading, len(tree.root.children))
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             after = (pane.loading, len(tree.root.children))
             return settled, during, after
 
