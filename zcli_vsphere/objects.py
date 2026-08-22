@@ -262,11 +262,18 @@ def human_bytes(value: int | float | None) -> str:
     return f"{float(value) / MB:.0f} MB"
 
 
-def plural(count: int, noun: str) -> str:
+def plural(count: int, noun: str, many: str = "") -> str:
     """`1 host`, `3 hosts`. Defined twice byte-for-byte — in `storage` and in the detail
     screen — while its siblings above it lived here, and written inline eighteen more
-    times, one of which printed `1 tasks` beside a comment complaining about it."""
-    return f"{count} {noun}" + ("" if count == 1 else "s")
+    times, one of which printed `1 tasks` beside a comment complaining about it.
+
+    `many` for the nouns English does not pluralise with an `s`: `plural(6, "child",
+    "children")`. Passing the whole word rather than a suffix, because the ones that need
+    this are the ones that change more than their ending.
+    """
+    if count == 1:
+        return f"{count} {noun}"
+    return f"{count} {many or noun + 's'}"
 
 
 def ago(seconds: float | None, *, never: str = "never") -> str:

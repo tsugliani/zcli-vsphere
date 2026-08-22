@@ -1598,7 +1598,7 @@ def test_every_command_that_takes_sections_takes_them_the_same_way(monkeypatch):
     assert len(found) >= 7, f"only {len(found)} commands take --section: {found}"
 
     for path in found:
-        tag = {"vm": "vm", "host": "h", "cluster": "cl", "net": "pg", "ds": "ds",
+        tag = {"vm": "vm", "host": "h", "cluster": "cl", "network": "pg", "datastore": "ds",
                "vapp": "va", "pool": "rp"}[path[0]]
         row = {"name": "thing", "moref": f"{tag}-1", "path": f"/dc/{tag}/thing",
                "tag": tag, "obj": None, "runtime.connectionState": "connected"}
@@ -2233,7 +2233,7 @@ def test_every_type_can_be_asked_for_each_of_its_sections(monkeypatch):
     """
     import re
 
-    tags = {"vm": "vm", "host": "h", "cluster": "cl", "net": "pg", "ds": "ds",
+    tags = {"vm": "vm", "host": "h", "cluster": "cl", "network": "pg", "datastore": "ds",
             "vapp": "va", "pool": "rp"}
     for group, tag in tags.items():
         row = {"name": "thing", "moref": f"{tag}-1", "path": f"/dc/{tag}/thing",
@@ -3901,7 +3901,10 @@ def test_there_is_no_unmount_anywhere():
         # In prose, saying why — never as a call.
         assert f"{word}(" not in source, f"{word} is called in mounts.py"
 
-    names = {path[-1] for path, _command in leaf_commands() if list(path)[:1] == ["ds"]}
+    # `datastore` is the group; `ds` is its shortcut, and the enumerator walks the real
+    # one. A rule about what a group offers has to read the group, not the alias.
+    names = {path[-1] for path, _command in leaf_commands()
+             if list(path)[:1] == ["datastore"]}
     assert "mount" in names and "add" in names, names
     assert not (names & {"unmount", "remove", "rm", "detach", "delete"}), names
 

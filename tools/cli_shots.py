@@ -41,7 +41,7 @@ SHOTS: list[tuple] = [
     ("host-storage", ["host", "info", "esxi11.cloud.zpod.io", "-s", "storage-devices"], 130),
     ("host-network", ["host", "info", "esxi11.cloud.zpod.io",
                       "-s", "network-topology, vmkernel-ports"], 120),
-    ("ds-info", ["ds", "info", "NFS-01"], 120),
+    ("ds-info", ["datastore", "info", "NFS-01"], 120),
     ("find", ["find", "vcsa"], 110),
     ("updates", ["env", "version"], 120),
     ("events", ["event", "esxi11.cloud.zpod.io", "-n", "8"], 120),
@@ -67,10 +67,10 @@ SHOTS: list[tuple] = [
     ("cluster-info", ["cluster", "info", "Cluster", "-s", "capacity, utilisation, per-host"], 120),
     ("cluster-drs", ["cluster", "info", "Cluster", "-s", "drs, high-availability"], 110),
     # The only lab with vSAN, so this one names its own environment.
-    ("ds-vsan", ["ds", "info", "mgmt-domain-cl01-ds-vsan01", "-s", "vsan"], 110, 0,
+    ("ds-vsan", ["datastore", "info", "mgmt-domain-cl01-ds-vsan01", "-s", "vsan"], 110, 0,
      "vcf910400"),
-    ("ds-list", ["ds", "list"], 110),
-    ("net-list", ["net", "list"], 110),
+    ("ds-list", ["datastore", "list"], 110),
+    ("net-list", ["network", "list"], 110),
     ("host-list", ["host", "list"], 120),
     ("host-evacuation", ["host", "info", "esxi11.cloud.zpod.io", "-s", "evacuation"], 110),
     ("template-list", ["template", "list"], 120),
@@ -84,7 +84,7 @@ SHOTS: list[tuple] = [
     ("index", ["index", "list"], 110),
     ("alarms", ["alarm", "list"], 110),
     ("vapp-info", ["vapp", "list"], 110),
-    ("net-info", ["net", "info", "VM Network"], 110),
+    ("net-info", ["network", "info", "VM Network"], 110),
     ("pool-info", ["pool", "list"], 110),
     # No `--help` shot: Click prints it straight to stdout without going through the
     # console this records, so the picture would be blank. The keymap page shows the TUI's
@@ -99,11 +99,11 @@ SHOTS: list[tuple] = [
     ("no-icons", ["--no-icons", "ls", "/"], 110),
     # Mounting is additive and this one is the read that precedes it; the mount itself is
     # a state change and is never captured — see `REFUSED_VERBS`.
-    ("vmknics", ["ds", "vmknics"], 100),
+    ("vmknics", ["datastore", "vmknics"], 100),
     # `--dry-run` is the only form of a mount a screenshot may be taken of: the verb
     # itself is refused below, and "this one would fail anyway" is exactly the reasoning
     # that shut a vCenter down once already.
-    ("ds-mount-plan", ["--dry-run", "ds", "add", "NFS-06",
+    ("ds-mount-plan", ["--dry-run", "datastore", "add", "NFS-06",
                        "--server", "zcore.cloud.zpod.io",
                        "--folder", "/FILER/STORAGE01/NFS-06", "--vmknic", "vmk0"], 104),
     # Every environment's index, in inventory order, with what the index is for above it.
@@ -139,7 +139,8 @@ REFUSED_VERBS = frozenset({
 # `snapshot` is here rather than above because every leaf under it reads: `list`, `tree`
 # and `info`, and there is deliberately no fourth. Were one ever added it would be called
 # `create`, `revert` or `rm`, and all three are refused by name above.
-GROUPS = frozenset({"vm", "host", "cluster", "ds", "net", "pool", "vapp", "template",
+GROUPS = frozenset({"vm", "host", "cluster", "datastore", "network", "ds", "net",
+                    "pool", "vapp", "template",
                     "env", "alarm", "config", "index", "snapshot"})
 
 

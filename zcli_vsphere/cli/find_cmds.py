@@ -40,19 +40,36 @@ def ls_cmd(
 
     out = render.console()
     out.print()
+    # Two measured columns, because everything after them has to line up. `-i` decides
+    # whether the first is drawn at all — the identifier is a column somebody asks for —
+    # and the second is the path, which is what pushed `2 children` and `● on` to a
+    # different place on every row: they started wherever the path happened to end.
+    #
+    # Measured rather than fixed, and never cut: these are inventory paths, so the widest
+    # is whatever somebody named a folder, and the note beside it is three words.
+    def label(row: dict) -> str:
+        return row.get("name", "") if state.long else row["path"]
+
+    moref_width = max((len(row["moref"]) for row in rows), default=0) + 2
+    label_width = max((len(label(row)) for row in rows), default=0) + 3
+
     for row in rows:
         line = Text("  ")
         if state.moref:
-            line.append(f"{row['moref']:<14}", style="muted")
+            line.append(f"{row['moref']:<{moref_width}}", style="muted")
         line.append_text(objects.marker(row["tag"]))
-        line.append(row["path"] if not state.long else row.get("name", ""))
+        note = Text()
         if row["tag"] in ("f", "dc") and row.get("childEntity") is not None:
-            line.append(f"   {len(row['childEntity'])} children", style="muted")
+            note = Text(plural(len(row["childEntity"]), "child", "children"),
+                        style="muted")
         elif row.get("runtime.powerState"):
             glyph, style = theme.power_glyph(row["runtime.powerState"])
-            line.append("   ")
-            line.append(f"{glyph} {'on' if row['runtime.powerState'] == 'poweredOn' else 'off'}",
+            note = Text(f"{glyph} {'on' if row['runtime.powerState'] == 'poweredOn' else 'off'}",
                         style=style)
+        # Padded only where there is something to line up against; a listing of plain
+        # folders should not carry a column of trailing spaces.
+        line.append(f"{label(row):<{label_width}}" if note.plain else label(row))
+        line.append_text(note)
         out.print(line)
     noun = "entry" if len(rows) == 1 else "entries"
     out.print(Padding(Text(f"{len(rows)} {noun}", style="muted"), (1, 0, 1, 2)))
