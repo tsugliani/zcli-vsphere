@@ -110,8 +110,29 @@ line-length = 100
 target-version = "py313"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "RET"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RET", "C901", "PLR0915"]
 ignore = [
   "E501",   # long lines are checked by line-length, not the linter
   "B008",   # Typer declares options as call-valued defaults; that is its API
 ]
+
+# A ceiling, not a target. Set just above today's worst ordinary function so nothing has
+# to be rewritten to turn it on, and the *next* two-hundred-line function is caught at
+# review rather than at the next audit — which is how the five below got this big.
+#
+# The exempt files are the `register()` closures: a single function holding twenty nested
+# command definitions, whose complexity is the sum of all of them. That is a property of
+# the pattern rather than of any code inside it, and splitting them is a separate change
+# with a separate argument (§6.3 of docs/opus-xhigh-report.md).
+[tool.ruff.lint.mccabe]
+max-complexity = 40
+
+[tool.ruff.lint.pylint]
+max-statements = 120
+
+[tool.ruff.lint.per-file-ignores]
+"zcli_vsphere/cli/ops_cmds.py" = ["C901", "PLR0915"]
+"zcli_vsphere/cli/vapp_cmds.py" = ["C901", "PLR0915"]
+"zcli_vsphere/cli/sync_cmds.py" = ["C901", "PLR0915"]
+"zcli_vsphere/cli/tag_cmds.py" = ["C901", "PLR0915"]
+"zcli_vsphere/cli/keys_cmds.py" = ["C901", "PLR0915"]
