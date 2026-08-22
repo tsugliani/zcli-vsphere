@@ -512,6 +512,90 @@ class Spinner(Static):
         return self._spinner
 
 
+
+class RowActions:
+    """The three keys every screen with a row under a cursor offers: `^Y`, `g`, `x`.
+
+    `ListScreen`, `ExplorerScreen` and `SearchScreen` each had their own copy — byte for
+    byte, docstrings included, forty-four lines of it — and all three inherit `Screen`
+    directly, so nothing stopped one of them drifting.
+
+    A screen joins by defining `_current()`, returning the row under the cursor or `None`,
+    which all three already had. Everything below is the same code they were each keeping.
+
+    Providing an action is not binding it. The search view binds only `^Y` of the three,
+    and deliberately: its filter box is always focused, so `g` and `x` are letters somebody
+    is typing into a query. A mixin that also handed out bindings would have taken that
+    decision away from the screen that made it.
+    """
+
+    def _current(self) -> dict | None:  # pragma: no cover - every user overrides this
+        raise NotImplementedError
+
+    def _sync_id(self) -> None:
+        """Keep the identifier line under the table pointing at the row under the cursor."""
+        row = self._current()
+        line = self.query_one("#idline", IdLine)
+        line.set_object(row["moref"], row["path"]) if row else line.set_object("", "")
+
+    def action_identifiers(self) -> None:
+        """Everything a script or a support ticket needs about this object, in one place.
+
+        Paths, morefs, UUIDs, addresses — read rarely and never worth a key each, which is
+        why they are here rather than spread across the pages that show the object.
+        """
+        from .. import pageview
+        from .detail import CopyScreen
+
+        row = self._current()
+        if not row:
+            return
+        items = pageview.copyables(self.app.session, row)
+        if not items:
+            self.notify("nothing to copy on this object", severity="warning")
+            return
+        self.app.push_screen(CopyScreen(row.get("name", "?"), items, row=row))
+
+    def action_related(self) -> None:
+        """What surrounds the object under the cursor — the detail page's `g`, here.
+
+        Through the same `related` rule the detail page uses, not a second implementation:
+        two answers to "what is related to this" is exactly the drift the keymap exists to
+        prevent, and the relations are a property of the object rather than of the screen
+        that asked.
+        """
+        from .. import related as related_rule
+        from .detail import ChildPicker, DetailScreen
+
+        row = self._current()
+        if not row:
+            return
+        try:
+            groups = related_rule.related(self.app.session, row)
+        except Exception:  # noqa: BLE001 - navigation must never break the tree
+            groups = []
+        if not groups:
+            self.notify("nothing related to open from here", severity="warning")
+            return
+        self.app.push_screen(
+            ChildPicker(row.get("name", "?"), groups, show_path=False),
+            lambda chosen: self.app.push_screen(DetailScreen(chosen)) if chosen else None,
+        )
+
+    def action_actions(self) -> None:
+        """Open the object with its actions already showing.
+
+        Running an operation needs somewhere to report progress and failures, and that is
+        the object's own page — so `x` from a list takes you there rather than acting on
+        something you cannot see. One screen deeper, and the result lands where it belongs.
+        """
+        from .detail import DetailScreen
+
+        row = self._current()
+        if row:
+            self.app.push_screen(DetailScreen(row, open_actions=True))
+
+
 def key_hint(key: str, what: str) -> Text:
     """An inline shortcut, for keys that are not on the bottom bar.
 

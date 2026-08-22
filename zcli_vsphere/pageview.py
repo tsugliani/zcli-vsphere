@@ -464,3 +464,118 @@ def reachable_networks(session, row: dict) -> list[dict]:
                        if net["moref"] in refs and not net.get("_uplink")])
     except Exception:  # noqa: BLE001
         return []
+
+
+# ── what is worth copying ────────────────────────────────────────────────────
+# Lifted out of `DetailScreen`, where it was a method: the three list screens all wanted
+# this answer and all three got it by constructing a detail Screen and calling a private
+# method on it — a 2,557-line widget built to compute a list of strings from a row and a
+# session. Here it is a function over exactly those two things, and the CLI can have it.
+
+def copyables(session, row: dict) -> list[tuple[str, str]]:
+    """Values worth putting on the clipboard, most useful first.
+
+    Ordered by what you actually reach for: an address before a moref, because one goes
+    into an SSH command and the other into a script you are already editing.
+    """
+    items: list[tuple[str, str]] = []
+    tag = row["tag"]
+
+    if tag in ("vm", "tpl"):
+        items += _vm_copyables(row)
+    elif tag == "h":
+        items += _host_copyables(session, row)
+    elif tag == "ds":
+        items.append(("url", getattr(row.get("summary"), "url", "") or ""))
+
+    # What is worth copying about an available update, and the two products differ.
+    # vCenter publishes a release-notes URL; ESXi publishes none and publishes instead
+    # the image profile and the patch identifier — which are the better answer anyway,
+    # because they are strings you type into `esxcli software profile update` and a
+    # baseline rather than a page you read.
+    items += _update_copyables(row)
+
+    items += [
+        ("name", row.get("name", "")),
+        ("path", row.get("path", "")),
+        ("moref", row.get("moref", "")),
+    ]
+    # A blank value is worse than a missing row: it copies nothing and says it copied.
+    seen: set[str] = set()
+    out = []
+    for label, value in items:
+        value = str(value or "").strip()
+        if not value or value in seen:
+            continue
+        seen.add(value)
+        out.append((label, value))
+    return out
+
+
+def _update_copyables(row: dict):
+    """The clipboard entries for this page's available update, if it has one."""
+    from . import lifecycle
+
+    tag = row["tag"]
+    if tag == "h":
+        feed = lifecycle.cached("esxi")
+        update = lifecycle.for_host(feed, row)
+    elif tag == "vc":
+        feed = lifecycle.cached("vcenter")
+        update = lifecycle.newer(feed, row.get("about.version", ""),
+                                 row.get("about.build"))
+    else:
+        return []
+    return lifecycle.copyables(update)
+
+
+def _vm_copyables(row: dict):
+    items = [
+        ("ip address", row.get("guest.ipAddress", "")),
+        ("hostname", row.get("guest.hostName", "")),
+    ]
+    vm = row.get("obj")
+    if vm is None:
+        return items
+
+    try:
+        guest = vm.guest
+        for nic in guest.net or []:
+            for address in (nic.ipConfig.ipAddress if nic.ipConfig else []):
+                items.append(("address", f"{address.ipAddress}/{address.prefixLength}"))
+            if nic.macAddress:
+                items.append(("mac", nic.macAddress))
+    except Exception:  # noqa: BLE001 - a guest without Tools still has the rest
+        pass
+
+    try:
+        for device in ops.nics(vm):
+            if device.macAddress:
+                items.append(("nic mac", device.macAddress))
+    except Exception:  # noqa: BLE001
+        pass
+
+    items.append(("uuid", row.get("config.uuid", "")))
+    return items
+
+
+def _host_copyables(session, row: dict):
+    from . import hostinfo
+
+    items = [("name", row.get("name", ""))]
+    host = row.get("obj")
+    if host is None:
+        return items
+    try:
+        detail = hostinfo.gather(session, host)
+    except Exception:  # noqa: BLE001
+        return items
+
+    for vmk in detail.vmknics:
+        # The management port is the one you were looking for nine times out of ten.
+        label = f"{vmk.device} ip" + (" (management)" if "management" in vmk.services else "")
+        items.append((label, vmk.address))
+        items.append((f"{vmk.device} mac", vmk.mac))
+    for pnic in detail.pnics:
+        items.append((f"{pnic.device} mac", pnic.mac))
+    return items

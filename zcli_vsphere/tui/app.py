@@ -42,6 +42,7 @@ from .widgets import (
     IdLine,
     KeyHints,
     PaneBar,
+    RowActions,
     ViewBar,
     key_hint,
     pane_hints,
@@ -174,7 +175,7 @@ def _row_cells(spec, row) -> list[Text]:
 PANE_FRAME = 6
 
 
-class ListScreen(Screen):
+class ListScreen(RowActions, Screen):
     """One widget for every flat view; the object type is a parameter, not a subclass."""
 
     BINDINGS = [
@@ -335,11 +336,6 @@ class ListScreen(Screen):
             return None
         return self._rows[table.cursor_row]
 
-    def _sync_id(self) -> None:
-        row = self._current()
-        line = self.query_one("#idline", IdLine)
-        line.set_object(row["moref"], row["path"]) if row else line.set_object("", "")
-
     def on_data_table_row_highlighted(self, _event) -> None:
         self._sync_id()
 
@@ -395,62 +391,6 @@ class ListScreen(Screen):
         self.query_one("#rows", DataTable).loading = True
         self._load()
 
-    def action_identifiers(self) -> None:
-        """Everything a script or a support ticket needs about this object, in one place.
-
-        Paths, morefs, UUIDs, addresses — read rarely and never worth a key each, which is
-        why they are here rather than spread across the pages that show the object.
-        """
-        from .detail import CopyScreen, DetailScreen
-
-        row = self._current()
-        if not row:
-            return
-        items = DetailScreen(row)._copyables()
-        if not items:
-            self.notify("nothing to copy on this object", severity="warning")
-            return
-        self.app.push_screen(CopyScreen(row.get("name", "?"), items, row=row))
-
-    def action_related(self) -> None:
-        """What surrounds the object under the cursor — the detail page's `g`, here.
-
-        Through the same `related` rule the detail page uses, not a second implementation:
-        two answers to "what is related to this" is exactly the drift the keymap exists to
-        prevent, and the relations are a property of the object rather than of the screen
-        that asked.
-        """
-        from .. import related as related_rule
-        from .detail import ChildPicker, DetailScreen
-
-        row = self._current()
-        if not row:
-            return
-        try:
-            groups = related_rule.related(self.app.session, row)
-        except Exception:  # noqa: BLE001 - navigation must never break the tree
-            groups = []
-        if not groups:
-            self.notify("nothing related to open from here", severity="warning")
-            return
-        self.app.push_screen(
-            ChildPicker(row.get("name", "?"), groups, show_path=False),
-            lambda chosen: self.app.push_screen(DetailScreen(chosen)) if chosen else None,
-        )
-
-    def action_actions(self) -> None:
-        """Open the object with its actions already showing.
-
-        Running an operation needs somewhere to report progress and failures, and that is
-        the object's own page — so `x` from a list takes you there rather than acting on
-        something you cannot see. One screen deeper, and the result lands where it belongs.
-        """
-        from .detail import DetailScreen
-
-        row = self._current()
-        if row:
-            self.app.push_screen(DetailScreen(row, open_actions=True))
-
 
 class FilterScreen(ModalScreen[str]):
     """A one-line filter prompt, opened by ``/``."""
@@ -488,7 +428,7 @@ class FilterScreen(ModalScreen[str]):
             self.dismiss(self.initial)
 
 
-class ExplorerScreen(Screen):
+class ExplorerScreen(RowActions, Screen):
     """One tree, four hierarchies. The lens is a table lookup, not four tree-builders."""
 
     BINDINGS = [
@@ -1153,62 +1093,6 @@ class ExplorerScreen(Screen):
     def _current(self) -> dict | None:
         node = self.query_one("#tree", Tree).cursor_node
         return node.data if node else None
-
-    def action_identifiers(self) -> None:
-        """Everything a script or a support ticket needs about this object, in one place.
-
-        Paths, morefs, UUIDs, addresses — read rarely and never worth a key each, which is
-        why they are here rather than spread across the pages that show the object.
-        """
-        from .detail import CopyScreen, DetailScreen
-
-        row = self._current()
-        if not row:
-            return
-        items = DetailScreen(row)._copyables()
-        if not items:
-            self.notify("nothing to copy on this object", severity="warning")
-            return
-        self.app.push_screen(CopyScreen(row.get("name", "?"), items, row=row))
-
-    def action_related(self) -> None:
-        """What surrounds the object under the cursor — the detail page's `g`, here.
-
-        Through the same `related` rule the detail page uses, not a second implementation:
-        two answers to "what is related to this" is exactly the drift the keymap exists to
-        prevent, and the relations are a property of the object rather than of the screen
-        that asked.
-        """
-        from .. import related as related_rule
-        from .detail import ChildPicker, DetailScreen
-
-        row = self._current()
-        if not row:
-            return
-        try:
-            groups = related_rule.related(self.app.session, row)
-        except Exception:  # noqa: BLE001 - navigation must never break the tree
-            groups = []
-        if not groups:
-            self.notify("nothing related to open from here", severity="warning")
-            return
-        self.app.push_screen(
-            ChildPicker(row.get("name", "?"), groups, show_path=False),
-            lambda chosen: self.app.push_screen(DetailScreen(chosen)) if chosen else None,
-        )
-
-    def action_actions(self) -> None:
-        """Open the object with its actions already showing.
-
-        Running an operation needs somewhere to report progress and failures, and that is
-        the object's own page — so `x` from a list takes you there rather than acting on
-        something you cannot see. One screen deeper, and the result lands where it belongs.
-        """
-        from .detail import DetailScreen
-
-        row = self._current()
-        if row:
-            self.app.push_screen(DetailScreen(row, open_actions=True))
 
 
 # The palette gives every column the same sixteen cells, so a bar has that minus the

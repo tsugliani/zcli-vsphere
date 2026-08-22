@@ -1048,11 +1048,15 @@ def test_continued_rows_align_under_the_value_column():
 
 
 def test_copy_menu_offers_the_values_worth_pasting():
-    """IPs, MACs and hostnames are what get retyped into SSH commands and tickets."""
-    from zcli_vsphere.tui.detail import DetailScreen
+    """IPs, MACs and hostnames are what get retyped into SSH commands and tickets.
 
-    screen = DetailScreen.__new__(DetailScreen)
-    screen.row = {
+    Against `pageview.copyables` rather than a `DetailScreen`: this used to build a screen
+    with `__new__` to reach a private method on it, which is the shape of the problem the
+    three list screens had — all of them constructed one of these to get a list of strings.
+    """
+    from zcli_vsphere import pageview
+
+    row = {
         "tag": "vm",
         "name": "zbox-01",
         "path": "/Datacenter/vm/zbox-01",
@@ -1063,26 +1067,25 @@ def test_copy_menu_offers_the_values_worth_pasting():
         "obj": None,
     }
 
-    items = dict(screen._copyables())
+    items = dict(pageview.copyables(None, row))
     assert items["ip address"] == "10.60.60.60"
     assert items["hostname"] == "zbox-01.cloud.zpod.io"
     assert items["moref"] == "vm-42"
     # An address is what you reach for; a moref is what a script already has.
-    labels = [label for label, _v in screen._copyables()]
+    labels = [label for label, _v in pageview.copyables(None, row)]
     assert labels.index("ip address") < labels.index("moref")
 
 
 def test_copy_menu_never_offers_a_blank_or_duplicate():
     """Copying an empty string silently puts nothing on the clipboard and claims success."""
-    from zcli_vsphere.tui.detail import DetailScreen
+    from zcli_vsphere import pageview
 
-    screen = DetailScreen.__new__(DetailScreen)
-    screen.row = {
+    row = {
         "tag": "vm", "name": "zbox-01", "path": "/dc/vm/zbox-01", "moref": "vm-42",
         "guest.ipAddress": "", "guest.hostName": None, "config.uuid": "", "obj": None,
     }
 
-    values = [value for _label, value in screen._copyables()]
+    values = [value for _label, value in pageview.copyables(None, row)]
     assert all(value.strip() for value in values), "a blank value must not be offered"
     assert len(values) == len(set(values)), "the same value must not appear twice"
 

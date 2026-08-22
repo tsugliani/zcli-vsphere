@@ -31,6 +31,7 @@ from .widgets import (
     IdLine,
     KeyHints,
     PaneBar,
+    RowActions,
     ViewBar,
     pane_hints,
     pane_title,
@@ -287,7 +288,7 @@ class OptionsScreen(ModalScreen[dict | None]):
         )
 
 
-class SearchScreen(Screen):
+class SearchScreen(RowActions, Screen):
     """Every object, filtered live, in columns you choose."""
 
     view_name = "search"
@@ -584,11 +585,6 @@ class SearchScreen(Screen):
             return None
         return self.rows[table.cursor_row]
 
-    def _sync_id(self) -> None:
-        row = self._current()
-        line = self.query_one("#idline", IdLine)
-        line.set_object(row["moref"], row["path"]) if row else line.set_object("", "")
-
     # ── events ───────────────────────────────────────────────────────────────
 
     def on_input_changed(self, event: Input.Changed) -> None:
@@ -627,18 +623,6 @@ class SearchScreen(Screen):
 
     def action_options(self) -> None:
         self.app.push_screen(OptionsScreen(self))
-
-    def action_identifiers(self) -> None:
-        from .detail import CopyScreen, DetailScreen
-
-        row = self._current()
-        if not row:
-            return
-        items = DetailScreen(row)._copyables()
-        if not items:
-            self.notify("nothing to copy on this object", severity="warning")
-            return
-        self.app.push_screen(CopyScreen(row.get("name", "?"), items, row=row))
 
     def action_leave(self) -> None:
         """Escape clears the filter first, then leaves — two stages, one key, as in every
