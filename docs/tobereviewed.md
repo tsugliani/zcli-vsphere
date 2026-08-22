@@ -1,0 +1,230 @@
+# Everything since 0.2.5, for review
+
+24 commits on `main` since `a38d6d1` — the 0.2.5 tag — plus one merged branch.
+**274 files, +15,966 / −12,017.** Most of that is regenerated artifacts; the code is
+**61 files, +6,667 / −6,189** and the tests **94 files, +1,567 / −856**.
+
+The work is the audit in `docs/opus-xhigh-report.md` — items 1–19 and 21–24 complete,
+item 20 four pairs of thirteen — plus six things reported directly.
+
+Read this in three passes if you are short of time: **§1 what changed for you**, then
+**§2 what changed under it**, then **§3 the three places I was wrong**, which is where a
+second pair of eyes is worth most.
+
+---
+
+## 1 · What changed for somebody using it
+
+### Commands that were renamed
+
+No aliases were kept, at your instruction. Nothing is on PyPI, and a name kept for a
+week-old habit is a name kept forever.
+
+| Was | Is | Why |
+|---|---|---|
+| `net` | `network` (`net` still works, hidden) | a group called `net` reads as an abbreviation of something, and which something is what `--help` is for |
+| `ds` | `datastore` (`ds` still works, hidden) | same |
+| `vm templates` | `vm template list` | the last plural in a tree that was swept singular |
+| `tag create` | `tag add` | `add` everywhere else |
+| `template force-sync` | `template sync --force` | the only hyphenated verb, and the only place "the same thing, harder" was a separate command |
+| `vapp add` / `vapp remove` | `vapp vm add` / `vapp vm rm` | they sat beside `vapp create`/`vapp rm` with the opposite blast radius — one took a VM *out* of the container, the other destroyed the container |
+| `list --show` | `list --fields` | `find` already called it that |
+| `env test --all` | `env test --all-envs` | the spelling the other nine use |
+
+### Commands that were removed
+
+`vapp order`, `vapp order-set`, `vapp vm add --group`. The start-order table is gone from
+both pages, from `vapp info --json`, and from `vapp list`'s `GROUPS` column.
+
+**vCenter still runs a vApp's members in the order the vApp declares** — that is
+`PowerOnVApp_Task`, including delays and wait-for-Tools, and `vapp on` still warns when
+members wait for Tools. This tool no longer reads that table back, prints it, or sets it.
+
+### Flags
+
+- `-n/--limit` on every listing and on `find`, which had none — a broad search across four
+  vCenters printed everything. `0` means everything; `task`/`event` keep 20 because a
+  history has no end. On a grouped `find` the limit is **per group**: a global cut would
+  drop whole types depending on the fixed group order.
+- `list --sort` takes a `-` prefix to reverse and keeps empty rows last, through the same
+  code `find --sort` uses. It had its own two-line sort with neither.
+- `-l/--long`'s help now mentions what it actually does — it grew a second job (expanding
+  the fields a detail page collapses) and its help described only the first.
+
+### New
+
+- **`ls --tree`**, with `--depth N`. Built on `inventory.ls`, so whatever one level shows
+  the tree shows for all of them.
+- **`find` takes a moref**, matched exactly. `vm-10` deliberately does not match `vm-1040`.
+- **`ls` of a folder shows the vApps in it.** A vApp is in two hierarchies and this tool
+  builds its path from the compute one, so no prefix walk down `/dc/vm/…` could reach it.
+  `parentFolder` is the edge the path does not carry.
+
+### Output that moved
+
+- **Every footer gained one space per gap.** `KeyHints` (full screens) put two spaces
+  between pairs and `pane_hints` (popups) put three; a pane opened over a screen changed
+  the rhythm of the bottom line. All 86 pictures were regenerated for this.
+- **Errors go to stderr.** `2>/dev/null` used to hide nothing, and a failure landed inside
+  a payload being piped to jq. They are still recorded into `--svg` and `--html`.
+- **`ls` lines its last column up**, says `1 child` rather than `1 children`, and measures
+  the moref column instead of a fixed 14 cells.
+- **Four keys changed**, each because it meant two things: vApp suspend `u`→`z`, host
+  exit-maintenance `x`→`M`, host services `r`/`e`/`d`→`R`/`b`/`B`, mount select-all
+  `a`→`^A`. New: `>`/`<` in the add-datastore wizard, `^Y` in the storage vMotion pane.
+- **Every progress bar answers to the bar setting.** The storage vMotion pane drew a fixed
+  twelve cells beside a host vMotion that took the pane. Two rules, and this is the one
+  place they differ: a *usage* bar is capped at forty because a datastore's fullness is a
+  shape you read at a glance; a *progress* bar is the subject of its pane and takes the
+  room. Both obey a width you pin.
+
+### JSON — breaking, and worth checking against anything you script
+
+- `env version --json` emits `env`, not the internal `_env`.
+- `find`, `ls` and `related` emit `type`, not `tag`, like every other payload.
+- `template list --json` emits `null` for an environment that would not answer, where it
+  used to emit `false` — which is the same word as "this vCenter does not have it" and
+  leads to the opposite action.
+- `vapp info --json` no longer carries `start-order`.
+
+### Pages that changed content (item 20)
+
+Four of thirteen builder pairs are now one function serving both surfaces.
+
+| Page | The command line gains | The page gains |
+|---|---|---|
+| portgroup | — | — (loses `ATTACHED`, a VM count above the VM list) |
+| vApp | — | — (both lose the start order) |
+| datastore | host **names**, each mount's accessibility, and which host in the cluster cannot see it | `uncommitted` |
+| host | the release name and `↑ … 14 behind` | `datastores` and `networks` counts |
+
+The host page is two rows taller, so one evacuation line now sits below the fold at 34
+rows. Nothing is lost; the page scrolls.
+
+---
+
+## 2 · What changed underneath
+
+### Files that moved
+
+`cli/inv_cmds.py` was 3,664 lines covering nine subjects, with section markers already
+drawn between them. It is 205 lines now, and those markers were the seams:
+
+    pages.py 1669 · snapshot_cmds 360 · ds_cmds 291 · find_cmds 276 · index_cmds 241
+    activity_cmds 180 · inspect_cmds 186 · alarm_cmds 161 · host_cmds 121 · apps.py 29
+
+`tui/detail.py` was 3,669 with `DetailScreen` at 2,473 lines and 91 methods, 42 of them
+renderers. It is 1,915, with `blocks.py` (1,702, a `PageBlocks` mixin) and `layout.py`
+(146, the vocabulary both halves lay out in). A mixin rather than free functions: these
+read `self.row`, `self.app.session` and the width of the pane, and turning them into
+functions means inventing a context object — that question is what item 20 is answering,
+one page at a time.
+
+**The command tree is identical** across the split — compared by walking it before and
+after, 141 entries including the hidden aliases. (It is 118 commands today, after the
+renames and the removals below.)
+
+### One implementation instead of several
+
+| Was | Now | Where the drift was |
+|---|---|---|
+| 5 step-line printers | `render.step` | five column widths; two truncated; one's docstring described the bug the others had |
+| 3 tree drawers | `render.tree_prefixes` + `tree_column` | only one got ancestor bars right; two hit the same column bug independently |
+| 2 `plural` + 18 inline | `objects.plural` | one printed `1 tasks` under a comment complaining about it |
+| 4 "how long ago" | `objects.ago` | three different threshold sets |
+| 2 spinners | the shared one | 1/10 beside 1/12, under a comment saying there is one |
+| 9 duplicate screen methods | `RowActions` mixin | three screens, no shared base |
+| `DetailScreen(row)._copyables()` | `pageview.copyables` | a 2,557-line Screen built to compute a list of strings |
+
+### Reliability
+
+- **20 of 37 TUI workers could not reconnect.** Twelve had no `@guarded`; eight had one
+  that could never fire, because a pane that shows its faults in the pane wraps its work
+  in `except Exception` and swallows the dropped socket too. Reads re-raise and are run
+  again; **changes never are** — a socket that dies between issuing a relocate and hearing
+  about it looks exactly like one that dies before, and re-running `_run_deploy` makes a
+  second VM. Those call `remade()`: session back, work not repeated, operator told what is
+  unknown.
+- **Migrations re-attach rather than restart.** `relogin()` logs back in on the same stub,
+  so the task handle stays valid and `ops.progress` keeps reading the same task.
+- **48 handlers dropped a page section silently.** `log.absent()` records them at DEBUG,
+  named, so the log viewer can answer "why is there no evacuation section on this host".
+- **Five `getattr` defaults that shadowed a declared one** now read the attribute.
+
+### Tests
+
+**903 unit tests (928 collected including the vcsim tier), in random order. The
+suite went from 336s to 220s.**
+
+`settle(pilot)` replaced 173 hand-tuned wait loops with **fourteen different values of N**
+— each a guess about how many frames a screen takes. Six loops keep their own poll and say
+why: five wait for a state that arrives while the app is quiet, one waits for a debounce
+timer, which is what an app with nothing in flight has pending.
+
+New guards, each mutation-tested by putting the fault back:
+
+- Rich style names under Textual (two halves — a scan of `tui/`, and the descriptor
+  lambdas' returnable literals, because the fixture never took the bad branch)
+- every worker can survive a dropped connection (reads decorators *and* handlers)
+- no key means two things — now 22 modules, 39 screens, 181 bindings, discovered rather
+  than listed
+- the modal skeleton's pane padding and bar colours
+- the README's command table equals the command tree
+- every picture the README points at exists
+- shared page sections match row by row on both surfaces
+- one definition each for the shared formatters
+
+`pyproject.toml` gained `C901` and `PLR0915` at 40/120 — ceilings set just above today's
+worst ordinary function, with the five `register()` closures exempt by name.
+
+---
+
+## 3 · Three places I was wrong
+
+Worth your attention more than anything above.
+
+1. **`across()` was the wrong fix for `template list`.** The audit said route through it;
+   it raises for a single environment, and the catalog must list with no vCenter reachable
+   at all. The loop stayed and learned the distinction instead.
+2. **`placement_summary` was not dead**, as the audit claimed — it is called. What was
+   dead was its parameter.
+3. **`test_no_info_section_carries_a_drawing` does not forbid bars on the command line.**
+   I said twice that it blocked the remaining item-20 merges. It polices the **`--json`
+   payload**; the printed pages have always had bars on both surfaces. Nothing was
+   blocking those merges, and the merge commit that said so is wrong in the repository.
+
+And one where the audit's estimate was off: it expected ~30 convertible `getsource`
+assertions. Measured, four are about drawn text; most of the rest are structural claims
+and correct as they are, and some assert text the demo fixture cannot produce — the
+cluster page's "N agent VMs hidden" needs a cluster with members, and the fixture's
+cluster resolves to none.
+
+---
+
+## 4 · What is not done
+
+**Item 20, nine pairs of thirteen.** The VM page (62 CLI / 116 TUI lines) and the cluster
+page (24 / 109 — the most divergent, where the page has four times the content), plus the
+evacuation rows, the vSAN rows, the breakdown rows and the VM-listing rows, each a pair of
+its own.
+
+**`docs/shortcuts.md` still claims to be current and is not.** It opens "checked against
+the code" and predates `S`, `m`, `+`, `b` and `Shift+Q`. Generate it or delete it.
+
+**`TODO.md` says "615 tests, and almost none of them runs a command".** There are 903, and
+`test_cli_commands.py` has 136.
+
+---
+
+## How to review this
+
+    git log --oneline a38d6d1..HEAD          # 24 commits, each one item
+    git show <sha>                            # every message says why, not what
+
+The riskiest commits are the two splits — `5a40f3c` (`inv_cmds`) and `7dfa74a`
+(`DetailScreen`) — because they moved the most code without changing behaviour; the
+command tree and 86 snapshots are the evidence they did not.
+
+The most consequential for you are `8d4ae7b` (the renames), `61b88e5` (the vApp start
+order) and `15e6a45` (the host page's new rows), because those change what you type and
+what you see.
