@@ -4206,6 +4206,109 @@ def test_a_folder_field_shows_the_name_not_the_path():
     assert folder_labels(ambiguous) == ["a/Templates", "b/Templates"]
 
 
+def test_no_tui_module_passes_a_rich_style_name():
+    """Build-book entry #2, given a mechanism.
+
+    The column descriptors in `objects.py` return style *names* — `ok`, `muted` — because
+    one descriptor table feeds both surfaces. Rich resolves a name through a `Theme`; the
+    CLI console is built with `theme.RICH_THEME` and Textual's console has no theme at all,
+    so the same name means a colour on one surface and nothing on the other.
+
+    "Nothing" takes two forms, and the quiet one is why this test exists:
+
+    * Anywhere the style is resolved eagerly — a Rich `Table` column, a `DataTable` cell —
+      it is `rich.errors.MissingStyle: Failed to get style 'ok'`, a crash on the frame that
+      first draws it. That is how it was found: the explorer rendered a coloured cell.
+    * Anywhere it is not — `Static(Text(..., style="ok"))` — there is no error at all. The
+      text simply renders uncoloured, and a snapshot only catches it if that pane happens
+      to be captured with that value in it.
+
+    `theme.hexed()` is the answer and thirteen sites use it. Nothing made the fourteenth
+    obligatory, and the bug was reintroduced in `tui/mount.py` this month.
+    """
+    import ast
+    import pathlib
+
+    import zcli_vsphere.tui as tui_package
+    from zcli_vsphere import theme
+
+    names = set(theme.RICH_THEME.styles) - {"none"}
+    offenders: list[str] = []
+
+    for path in sorted(pathlib.Path(tui_package.__path__[0]).glob("*.py")):
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            for keyword in node.keywords:
+                if keyword.arg != "style" or not isinstance(keyword.value, ast.Constant):
+                    continue
+                value = keyword.value.value
+                if not isinstance(value, str):
+                    continue
+                # `bold`, `dim`, `reverse` and a `#rrggbb` are Rich's own vocabulary and
+                # need no theme. Only the words this app invented do.
+                named = [word for word in value.split() if word in names]
+                if named:
+                    offenders.append(f"{path.name}:{node.lineno} style={value!r}")
+
+    assert not offenders, (
+        "Rich style names do not resolve under Textual — pass them through theme.hexed(): "
+        + ", ".join(offenders))
+
+
+def test_every_style_a_descriptor_returns_can_be_hexed():
+    """The other half: the names arrive at runtime, so no scan of `tui/` can see them.
+
+    A descriptor's `style=` is a lambda over the row, which is exactly why one table can
+    feed both surfaces — but `theme.hexed()` maps an unknown name to `INK` rather than
+    raising, so a descriptor returning a name that is not in `STYLE_HEX` paints its column
+    the ordinary text colour and says nothing. Same silent failure, one level further back.
+
+    Read from the lambda's own source rather than by calling it: a first version evaluated
+    each lambda against the demo fixture and passed while a deliberately broken descriptor
+    sat in the tree, because the fixture has no cluster with DRS enabled and the bad branch
+    was never taken. What a lambda *can* return is a property of the code, not of the data
+    that happens to be around.
+    """
+    import ast
+    import pathlib
+
+    from zcli_vsphere import objects, theme
+
+    def returned(node) -> list[str]:
+        """The string literals this expression can evaluate to, where that is knowable."""
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return [node.value]
+        if isinstance(node, ast.IfExp):
+            return returned(node.body) + returned(node.orelse)
+        if isinstance(node, ast.BoolOp):
+            return [name for value in node.values for name in returned(value)]
+        # A call — `theme.gradient(...)` — returns a hex and is the sanctioned way to give
+        # a column a continuous colour. Nothing to check.
+        return []
+
+    source = pathlib.Path(objects.__file__).read_text()
+    unmappable: list[str] = []
+    checked = 0
+
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call):
+            continue
+        for keyword in node.keywords:
+            if keyword.arg != "style" or not isinstance(keyword.value, ast.Lambda):
+                continue
+            for name in returned(keyword.value.body):
+                checked += 1
+                if name not in theme.STYLE_HEX:
+                    unmappable.append(f"objects.py:{keyword.value.lineno} -> {name!r}")
+
+    assert checked, "no descriptor style lambdas were read — has the shape changed?"
+    assert not unmappable, (
+        "theme.hexed() maps these to INK and the column loses its colour in the TUI — "
+        f"add them to theme.STYLE_HEX: {sorted(set(unmappable))}")
+
+
 def test_no_key_means_two_different_things():
     """The check that would have caught the whole mess, at the moment each one appeared.
 
