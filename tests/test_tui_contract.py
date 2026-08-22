@@ -3357,7 +3357,7 @@ def test_related_is_reachable_from_the_cli_too():
     import typer.main
 
     from zcli_vsphere.cli import app as cli_app
-    from zcli_vsphere.cli.inv_cmds import related_cmd
+    from zcli_vsphere.cli.find_cmds import related_cmd
 
     assert "related" in typer.main.get_command(cli_app).commands
     assert "related.related(" in inspect.getsource(related_cmd)
@@ -3702,7 +3702,7 @@ def test_every_surface_filters_by_the_same_rule():
     from zcli_vsphere.tui.detail import ChildPicker
 
     for source in (
-        inspect.getsource(inv_cmds.list_cmd if hasattr(inv_cmds, "list_cmd") else inv_cmds),
+        inspect.getsource(inv_cmds),
         inspect.getsource(ops_cmds),
         inspect.getsource(app_module.ListScreen),
         inspect.getsource(ChildPicker._filter),
@@ -4875,10 +4875,10 @@ def test_both_surfaces_read_the_same_two_percentages():
     twice — the CLI drew a bar from one formula and the TUI from another once already."""
     import inspect
 
-    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.cli import pages
     from zcli_vsphere.tui import detail
 
-    for module in (inv_cmds, detail):
+    for module in (pages, detail):
         source = inspect.getsource(module)
         assert "vm_cpu_pct" in source and "vm_mem_pct" in source, module.__name__
 
@@ -4890,14 +4890,14 @@ def test_the_parts_of_a_vm_s_space_are_the_same_colour_on_both_surfaces():
     import inspect
 
     from zcli_vsphere import theme
-    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.cli import pages
     from zcli_vsphere.tui import detail
 
     assert set(theme.STORAGE_PART) == {"disks", "snapshots", "swap", "other"}
     assert len(set(theme.STORAGE_PART.values())) == 4, "one colour each, none shared"
 
     for module, source in ((detail, inspect.getsource(detail.DetailScreen._vm_storage_rows)),
-                           (inv_cmds, inspect.getsource(inv_cmds._vm_storage_rows))):
+                           (pages, inspect.getsource(pages._vm_storage_rows))):
         assert "theme.STORAGE_PART[part]" in source, module.__name__
         assert "theme.SWAP" in source, f"{module.__name__}: the swap row too"
         assert "theme.DISK" in source, f"{module.__name__}: and the allocation"

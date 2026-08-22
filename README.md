@@ -457,7 +457,7 @@ are accepted as aliases of the singular ones. They are hidden, so they are not l
 | --- | --- | --- |
 | *(top level)* | `ls` · `find` · `related` · `inspect` · `event` · `task` · `doctor` · `tui` | browse a path, find anything, see what is related, read the history |
 | `env` | `add` · `list` · `test` · `use` · `rm` · `info` · `version` | the vCenters you have registered, and what each is running |
-| `vm` | `list` · `templates` · `info` · `ssh` · `on` · `shutdown` · `restart` · `off` · `reset` · `console` · `move` · `xvmotion` · `rm` · `clone` · `task` · `event` · `keys` · `screenshot` · `deploy` · `export` | the object most of this tool exists for |
+| `vm` | `list` · `templates` · `info` · `on` · `shutdown` · `restart` · `off` · `reset` · `console` · `move` · `xvmotion` · `rm` · `clone` · `task` · `event` · `keys` · `screenshot` · `deploy` · `export` · `ssh` | the object most of this tool exists for |
 | `vm snapshot` | `list` · `tree` · `info` | read-only, deliberately — see the design notes |
 | `vm net` | `targets` · `list` · `set` · `connect` · `disconnect` · `add` | a VM's NICs, and what they can be moved onto |
 | `vm disk` | `list` · `grow` · `add` | virtual disks — growing one is refused if it would shrink |

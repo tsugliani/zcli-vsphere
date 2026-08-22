@@ -7,6 +7,7 @@ carrying its own exit code — tracebacks only appear under ``-v``.
 
 from __future__ import annotations
 
+import importlib
 import shlex
 import sys
 from dataclasses import dataclass, field
@@ -323,14 +324,29 @@ def state_of(ctx: typer.Context) -> Ctx:
     return ctx.obj  # type: ignore[return-value]
 
 
-# Command groups are registered here to keep import order obvious.
+# A module of commands attaches them to the group in `apps.py` when it loads, so importing
+# it *is* the registration — and registration order is the order they appear in `--help`.
+#
+# Which makes the order load-bearing, and an alphabetical import block the wrong place to
+# keep it: `ds_cmds` sorts before `inv_cmds`, so `ds mount` came out in front of `ds list`
+# the first time this file was split. Written out, in the order a reader meets them.
+for _module in ("inv_cmds", "pages", "find_cmds", "activity_cmds", "host_cmds",
+                "ds_cmds", "alarm_cmds", "snapshot_cmds", "index_cmds", "inspect_cmds"):
+    importlib.import_module(f".{_module}", __name__)
+
 from . import (  # noqa: E402
+    activity_cmds,
+    apps,
     doctor_cmds,
     env_cmds,
+    find_cmds,
+    index_cmds,
+    inspect_cmds,
     inv_cmds,
     keys_cmds,
     lifecycle_cmds,
     ops_cmds,
+    snapshot_cmds,  # noqa: F401 - registers `vm snapshot` on import
     sync_cmds,
     tag_cmds,
     template_cmds,
@@ -339,33 +355,37 @@ from . import (  # noqa: E402
 )
 
 app.add_typer(env_cmds.app, name="env", help="Manage vSphere connections.")
-app.add_typer(inv_cmds.vm_app, name="vm", help="Virtual machines.")
-app.add_typer(inv_cmds.host_app, name="host", help="Hosts.")
-app.add_typer(inv_cmds.cluster_app, name="cluster", help="Clusters.")
-app.add_typer(inv_cmds.net_app, name="net", help="Networks.")
-app.add_typer(inv_cmds.ds_app, name="ds", help="Datastores.")
-app.add_typer(inv_cmds.vapp_app, name="vapp", help="vApps (VirtualApp containers).")
-app.add_typer(inv_cmds.pool_app, name="pool", help="Resource pools.")
-app.add_typer(inv_cmds.alarm_app, name="alarm", help="Triggered alarms.")
+app.add_typer(apps.vm_app, name="vm", help="Virtual machines.")
+app.add_typer(apps.host_app, name="host", help="Hosts.")
+app.add_typer(apps.cluster_app, name="cluster", help="Clusters.")
+app.add_typer(apps.net_app, name="net", help="Networks.")
+app.add_typer(apps.ds_app, name="ds", help="Datastores.")
+app.add_typer(apps.vapp_app, name="vapp", help="vApps (VirtualApp containers).")
+app.add_typer(apps.pool_app, name="pool", help="Resource pools.")
+app.add_typer(apps.alarm_app, name="alarm", help="Triggered alarms.")
 
 # Mutating commands are attached after the read-only ones so `vm list` stays first in help.
-ops_cmds.register(inv_cmds.vm_app)
-keys_cmds.register(inv_cmds.vm_app, env_cmds.config_app)
-sync_cmds.register(template_cmds.app, inv_cmds.vm_app)
-vapp_cmds.register(inv_cmds.vapp_app, inv_cmds.vm_app)
-tag_cmds.register(app, inv_cmds.vm_app)
+ops_cmds.register(apps.vm_app)
+keys_cmds.register(apps.vm_app, env_cmds.config_app)
+sync_cmds.register(template_cmds.app, apps.vm_app)
+vapp_cmds.register(apps.vapp_app, apps.vm_app)
+tag_cmds.register(app, apps.vm_app)
 app.add_typer(template_cmds.app, name="template", help="Your OVA template catalog.")
 app.add_typer(env_cmds.config_app, name="config", help="Configuration store.")
-app.command("ls")(inv_cmds.ls_cmd)
-app.command("find")(inv_cmds.find_cmd)
-app.command("related")(inv_cmds.related_cmd)
-app.command("inspect")(inv_cmds.inspect_cmd)
-app.command("event")(inv_cmds.events_cmd)
+app.command("ls")(find_cmds.ls_cmd)
+app.command("find")(find_cmds.find_cmd)
+app.command("related")(find_cmds.related_cmd)
+app.command("inspect")(inspect_cmds.inspect_cmd)
+app.command("event")(activity_cmds.events_cmd)
 # The twin, at the same level. `vm tasks` remains the per-group spelling and runs the
 # same code — what was inconsistent was having only one of the pair at the top.
-app.command("task")(inv_cmds.tasks_cmd)
-app.add_typer(inv_cmds.index_app, name="index",
+app.command("task")(activity_cmds.tasks_cmd)
+app.add_typer(index_cmds.index_app, name="index",
               help="The cross-environment search index.")
+# Last in its group's help, as it was: a shell is the escape hatch, not the first thing
+# somebody reaches for.
+apps.vm_app.command("ssh")(inv_cmds._ssh_cmd("vm"))
+apps.host_app.command("ssh")(inv_cmds._ssh_cmd("h"))
 lifecycle_cmds.register(env_cmds.app)
 doctor_cmds.register(app)
 app.command("tui")(tui_cmds.tui_cmd)

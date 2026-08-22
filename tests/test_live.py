@@ -663,17 +663,17 @@ def test_both_surfaces_carry_the_same_sections(live_session):
     import io
     from contextlib import redirect_stdout
 
-    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.cli import pages
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.detail import DetailScreen
 
     builders = {
-        "vm": inv_cmds._vm_blocks,
-        "h": inv_cmds._host_blocks,
-        "cl": inv_cmds._cluster_blocks,
-        "ds": inv_cmds._ds_blocks,
-        "pg": inv_cmds._net_blocks,
-        "rp": inv_cmds._pool_blocks,
+        "vm": pages._vm_blocks,
+        "h": pages._host_blocks,
+        "cl": pages._cluster_blocks,
+        "ds": pages._ds_blocks,
+        "pg": pages._net_blocks,
+        "rp": pages._pool_blocks,
     }
 
     def named(title) -> str:

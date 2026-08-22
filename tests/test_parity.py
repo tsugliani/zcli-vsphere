@@ -330,11 +330,11 @@ def test_maintenance_mode_is_one_implementation():
     import inspect
 
     from zcli_vsphere import ops
-    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.cli import host_cmds
     from zcli_vsphere.tui import actions
 
     assert "EnterMaintenanceMode_Task" in inspect.getsource(ops.maintenance)
-    for module in (actions, inv_cmds):
+    for module in (actions, host_cmds):
         source = inspect.getsource(module)
         assert "ops.maintenance(" in source, module.__name__
         assert "EnterMaintenanceMode_Task" not in source, f"{module.__name__} drives it itself"
@@ -383,7 +383,7 @@ def _tui_sections(session, row: dict) -> list[str]:
 
 def _cli_sections(session, row: dict, builder) -> list[str]:
     """The same, from the CLI's block builder for that type."""
-    from zcli_vsphere.cli.inv_cmds import _section_names
+    from zcli_vsphere.cli.pages import _section_names
 
     return [name.replace("-", " ") for name in _section_names(builder(row, session))]
 
@@ -402,18 +402,18 @@ def test_the_cli_shows_every_section_the_tui_does():
     Runs against the demo fixture, which is why it covers the types the fixture has real
     objects for; the host's configuration sections need a real host and are checked live.
     """
-    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.cli import pages
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
 
     builders = {
-        "vm": inv_cmds._vm_blocks,
-        "h": inv_cmds._host_blocks,
-        "ds": inv_cmds._ds_blocks,
-        "pg": inv_cmds._net_blocks,
-        "cl": inv_cmds._cluster_blocks,
-        "va": inv_cmds._vapp_blocks,
-        "rp": inv_cmds._pool_blocks,
+        "vm": pages._vm_blocks,
+        "h": pages._host_blocks,
+        "ds": pages._ds_blocks,
+        "pg": pages._net_blocks,
+        "cl": pages._cluster_blocks,
+        "va": pages._vapp_blocks,
+        "rp": pages._pool_blocks,
     }
 
     session = DemoSession()
@@ -558,17 +558,17 @@ def test_every_documented_json_field_exists():
     import re
 
     from zcli_vsphere import hostinfo, hostview
-    from zcli_vsphere.cli import inv_cmds
-    from zcli_vsphere.cli.inv_cmds import _section_names
+    from zcli_vsphere.cli import pages
+    from zcli_vsphere.cli.pages import _section_names
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.objects import TYPES
 
     session = DemoSession()
-    builders = {"vm": inv_cmds._vm_blocks, "h": inv_cmds._host_blocks,
-                "cl": inv_cmds._cluster_blocks, "ds": inv_cmds._ds_blocks,
-                "pg": inv_cmds._net_blocks, "va": inv_cmds._vapp_blocks,
-                "rp": inv_cmds._pool_blocks}
+    builders = {"vm": pages._vm_blocks, "h": pages._host_blocks,
+                "cl": pages._cluster_blocks, "ds": pages._ds_blocks,
+                "pg": pages._net_blocks, "va": pages._vapp_blocks,
+                "rp": pages._pool_blocks}
 
     def keys_for(tag: str) -> set[str]:
         spec = TYPES[tag]
@@ -1244,7 +1244,7 @@ def test_no_info_section_carries_a_drawing():
     Walks the fixture rather than a live vCenter, which is why the types it covers are the
     ones the fixture has objects for.
     """
-    from zcli_vsphere.cli.inv_cmds import SECTION_DATA
+    from zcli_vsphere.cli.pages import SECTION_DATA
     from zcli_vsphere.demo import DemoSession
 
     session = DemoSession()
@@ -1377,10 +1377,10 @@ def test_the_resources_section_says_what_a_vm_has_not_what_it_is_using():
     """
     import inspect
 
-    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.cli import pages
     from zcli_vsphere.tui.detail import DetailScreen
 
-    cli = inspect.getsource(inv_cmds._vm_blocks)
+    cli = inspect.getsource(pages._vm_blocks)
     resources = cli[cli.index('"RESOURCES"'):cli.index('("NETWORK"')]
     assert "theme.bar" not in resources and "bar_pct" not in resources, resources
     for field in ("core/socket", "hot-add"):

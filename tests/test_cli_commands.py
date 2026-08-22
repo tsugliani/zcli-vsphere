@@ -3152,7 +3152,7 @@ def test_every_bar_on_a_detail_page_takes_the_width_and_the_gradient(monkeypatch
     from rich.console import Console
 
     from zcli_vsphere import config, render, storage, theme
-    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.cli import pages
 
     mount = storage.Mount(path="/", capacity=23_500_000_000, free=3_300_000_000)
     monkeypatch.setattr(storage, "vm_storage",
@@ -3163,7 +3163,7 @@ def test_every_bar_on_a_detail_page_takes_the_width_and_the_gradient(monkeypatch
         monkeypatch.setattr(render, "console",
                             lambda *a, **kw: Console(width=columns, force_terminal=False))
         monkeypatch.setattr(config, "settings", lambda: settings)
-        rows = inv_cmds._vm_mount_rows(object(), {"obj": object()})
+        rows = pages._vm_mount_rows(object(), {"obj": object()})
         value = rows[0][1]
         return value, sum(value.plain.count(glyph)
                           for glyph in (theme.BAR_FULL, theme.BAR_EMPTY))
@@ -3197,7 +3197,7 @@ def test_every_bar_on_a_detail_page_takes_the_width_and_the_gradient(monkeypatch
         monkeypatch.setattr(render, "console",
                             lambda *a, **kw: Console(width=columns, force_terminal=False))
         monkeypatch.setattr(config, "settings", lambda: settings)
-        sections = dict(inv_cmds._ds_blocks(row, None))
+        sections = dict(pages._ds_blocks(row, None))
         used = next(value for label, value in sections["CAPACITY"] if label == "used")
         return used, sum(used.plain.count(glyph)
                          for glyph in (theme.BAR_FULL, theme.BAR_EMPTY))
@@ -4395,7 +4395,7 @@ def test_the_index_tree_wears_the_same_type_markers_as_the_explorer():
         # The TUI's name still works and is the same function underneath.
         assert tui_marker(tag, True).plain == icon.plain
 
-    from zcli_vsphere.cli.inv_cmds import _index_tree
+    from zcli_vsphere.cli.index_cmds import _index_tree
 
     tree = _index_tree([{"tag": "vm"}, {"tag": "vm"}, {"tag": "h"}]).plain
     # Plural by count, from the descriptor: two VMs and one host, not "1 hosts".
@@ -4571,7 +4571,7 @@ def test_the_snapshot_tree_is_drawn_as_a_tree():
     the bar above `post-upgrade` from the root's flag rather than its own parent's, which
     rendered a branch as a straight line.
     """
-    from zcli_vsphere.cli.inv_cmds import _snapshot_tree_text
+    from zcli_vsphere.cli.snapshot_cmds import _snapshot_tree_text
     from zcli_vsphere.render import tree_prefixes
 
     snaps = _fake_snaps()
@@ -4638,11 +4638,11 @@ def test_snapshot_reading_is_all_there_is(monkeypatch):
     no delete, on either surface. A revert on the wrong VM is unrecoverable and takes
     everything written since with it.
     """
-    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.cli import apps
 
     # Aliases excluded: `ls` is `list` under a second name, and the question here is which
     # *operations* are offered rather than how many ways there are to spell them.
-    offered = {command.name for command in inv_cmds.snap_app.registered_commands
+    offered = {command.name for command in apps.snap_app.registered_commands
                if not command.hidden}
     assert offered == {"list", "tree", "info"}, offered
 
@@ -4706,9 +4706,9 @@ def test_the_snapshot_tree_spans_environments(monkeypatch):
 
 
 def _snap_group():
-    from zcli_vsphere.cli import inv_cmds
+    from zcli_vsphere.cli import apps
 
-    return inv_cmds.snap_app
+    return apps.snap_app
 
 
 def test_snapshot_json_is_values_and_the_listing_spans_environments(monkeypatch):
