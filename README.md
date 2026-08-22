@@ -363,16 +363,19 @@ zcli-vsphere vm keys --filter zbox "systemctl restart sshd" @enter -y
 saved `--macro`. Since the keyboard API is send-only, `vm screenshot` closes the loop.
 
 **vApps as first-class citizens.** `vim.VirtualApp` containers — the thing that makes a nested lab boot in the right
-order — with the start/stop order table front and centre:
+order:
 
 ```sh
 zcli-vsphere vapp list
-zcli-vsphere vapp info zpod-vapp-01          # resources, order table, IP policy, properties
-zcli-vsphere vapp order zpod-vapp-01         # members, grouped by start order
-zcli-vsphere vapp on zpod-vapp-01            # ordered power-on, reported group by group
-zcli-vsphere vapp shutdown zpod-vapp-01      # reverse order, honours per-VM stop actions
-zcli-vsphere vapp order-set zpod-vapp-01 --vm zpod-vcsa --group 2 --wait-for-tools
+zcli-vsphere vapp info zpod-vapp-01          # resources, members, IP policy, properties
+zcli-vsphere vapp on zpod-vapp-01            # vCenter starts the members in the vApp's own order
+zcli-vsphere vapp shutdown zpod-vapp-01      # and stops them in reverse, per-VM stop actions honoured
+zcli-vsphere vapp vm add zpod-vapp-01 zbox-07
 ```
+
+The order itself is vCenter's: `PowerOnVApp_Task` honours what the vApp declares, including
+the delays and the wait-for-Tools flags. This tool does not read that table back or offer to
+set it — `--dry-run` names the members it would act on, which is the part worth confirming.
 
 Note that `vapp` (the container) and `vm props` (vApp *properties* on a VM) are different things wearing the same
 name — VMware's overloading, not ours. A vApp container has its own inherited property set at `vapp props`.
@@ -486,7 +489,7 @@ both spellings invites you to wonder how they differ.
 | `cluster` | `list` · `info` | DRS, HA and what the cluster is actually carrying |
 | `network` | `list` · `info` |  |
 | `datastore` | `list` · `info` · `mount` · `add` · `vmknics` |  |
-| `vapp` | `list` · `info` · `on` · `shutdown` · `suspend` · `restart` · `off` · `order` · `order-set` · `ip` · `create` · `clone` · `rm` · `export` | start order first, because that is what a vApp is for |
+| `vapp` | `list` · `info` · `on` · `shutdown` · `suspend` · `restart` · `off` · `ip` · `create` · `clone` · `rm` · `export` | start order first, because that is what a vApp is for |
 | `vapp vm` | `add` · `rm` |  |
 | `vapp props` | `list` · `set` | the container's own inherited property set |
 | `pool` | `list` · `info` | resource pools |

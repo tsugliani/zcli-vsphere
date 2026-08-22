@@ -1,6 +1,6 @@
 """vApp (``vim.VirtualApp``) operations, and OVF export for VMs and vApps.
 
-A vApp is a resource pool that knows its contents are a system: start order, stop actions,
+A vApp is a resource pool that knows its contents are a system: stop actions,
 shared properties, one power switch. vCenter drives the sequencing, so these functions
 report the order rather than reimplementing it.
 
@@ -100,14 +100,6 @@ def members(session, vapp) -> list[Entity]:
     return out
 
 
-def groups(entities: list[Entity]) -> list[tuple[int, list[Entity]]]:
-    """Members grouped by start order, in start sequence."""
-    buckets: dict[int, list[Entity]] = {}
-    for entity in entities:
-        buckets.setdefault(entity.order, []).append(entity)
-    return sorted(buckets.items())
-
-
 def power_on(vapp) -> str:
     """``PowerOnVApp_Task`` — vCenter honours the start order and delays."""
     task(vapp.PowerOnVApp_Task())
@@ -151,53 +143,6 @@ def state_of(session, vapp) -> str:
     if all(s == POWER_OFF for s in states):
         return POWER_OFF
     return "partial"
-
-
-def set_order(
-    vapp,
-    entity_moref: str,
-    *,
-    order: int | None = None,
-    start_action: str | None = None,
-    start_delay: int | None = None,
-    wait_for_tools: bool | None = None,
-    stop_action: str | None = None,
-    stop_delay: int | None = None,
-) -> str:
-    """Edit one member's start/stop configuration via ``UpdateVAppConfig``.
-
-    The existing entry is copied and amended rather than rebuilt, so untouched fields keep
-    their values — a spec that omits a field resets it.
-    """
-    config = vapp.vAppConfig
-    existing = {e.key._moId: e for e in (config.entityConfig or [])} if config else {}
-    entry = existing.get(entity_moref)
-    if entry is None:
-        raise UsageError(
-            "that VM is not a member of this vApp",
-            detail="members: " + ", ".join(e.key.name for e in (config.entityConfig or [])),
-        )
-
-    if start_action is not None and start_action not in START_ACTIONS:
-        raise UsageError(f"unknown start action: {start_action}",
-                         hint="one of: " + ", ".join(START_ACTIONS))
-    if stop_action is not None and stop_action not in STOP_ACTIONS:
-        raise UsageError(f"unknown stop action: {stop_action}",
-                         hint="one of: " + ", ".join(STOP_ACTIONS))
-
-    updated = vim.vApp.EntityConfigInfo(
-        key=entry.key,
-        tag=entry.tag,
-        startOrder=entry.startOrder if order is None else order,
-        startDelay=entry.startDelay if start_delay is None else start_delay,
-        startAction=entry.startAction if start_action is None else start_action,
-        waitingForGuest=entry.waitingForGuest if wait_for_tools is None else wait_for_tools,
-        stopAction=entry.stopAction if stop_action is None else stop_action,
-        stopDelay=entry.stopDelay if stop_delay is None else stop_delay,
-        destroyWithParent=entry.destroyWithParent,
-    )
-    vapp.UpdateVAppConfig(spec=vim.vApp.VAppConfigSpec(entityConfig=[updated]))
-    return "order updated"
 
 
 def set_ip_policy(vapp, policy: str, protocol: str = "IPv4") -> str:

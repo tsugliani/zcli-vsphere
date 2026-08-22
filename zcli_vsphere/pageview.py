@@ -508,38 +508,15 @@ def net_blocks(session, row: dict) -> list:
 
 
 def vapp_blocks(session, row: dict) -> list:
-    """The vApp page: what state it is in, and the order it starts in.
+    """The vApp page's shared sections.
 
-    The start order was built twice from two different sources — the command line read
-    `vAppConfig.entityConfig` and resolved each key to a path, the page read
-    `vapps.members()` and had each member's *power state*. The page was right: the order
-    matters because of what is running, and a list of names in order does not say which of
-    them is up.
-
-    No "members" count: it counted `vAppConfig` entries, so an account that cannot read
-    the live object showed `0` above a list of four VMs. The section heading says how many.
+    One, for now. The start order was the other, and it is gone from both surfaces along
+    with the commands that read and set it: a group number, a power mark, two actions and
+    two delays per member is a level of detail nothing here needed. vCenter still honours
+    the order a vApp declares — `PowerOnVApp_Task` does that — and this tool no longer
+    reports on it.
     """
-    from . import theme, vapps
-
-    obj = row.get("obj")
-    members = vapps.members(session, obj) if obj is not None else []
-    # Measured, not guessed: the page hard-coded 24 cells for the name, which is fine for
-    # `zbox13one` and runs `esxi11.netboot.zpodfactory.io` straight into the next word.
-    # Merging the two surfaces is what showed it — the command line meets longer names.
-    width = max((len(entity.name) for entity in members), default=0) + 2
-    order = []
-    for entity in members:
-        glyph, style = theme.power_glyph(entity.power_state)
-        # Both actions. The page showed only `stop`, and "what happens when this vApp is
-        # powered on" is the question the *start* order is named after.
-        order.append((f"group {entity.order}",
-                      f"{glyph} {entity.name:<{width}}"
-                      f"start {entity.start_action} · stop {entity.stop_action}",
-                      theme.hexed(style)))
-    return [
-        ("STATE", [("power", row.get("_state", "?"), None)]),
-        ("START ORDER", order),
-    ]
+    return [("STATE", [("power", row.get("_state", "?"), None)])]
 
 
 # ── what is worth copying ────────────────────────────────────────────────────

@@ -33,7 +33,15 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
             entities = vapps.members(session, row["obj"])
 
             if state.dry_run:
-                _print_order(entities, title=f"would {verb}")
+                # What it would act on, by name. This used to print the start-order table,
+                # which is the feature that went: vCenter still runs a vApp's members in
+                # the order the vApp declares, and this tool no longer reads it back.
+                out = render.console()
+                out.print()
+                out.print(Padding(Text(f"would {verb}", style="bold"), (0, 0, 1, 2)))
+                for entity in entities:
+                    _line(out, "", entity.name, entity.power_state)
+                out.print()
                 return
 
             if destructive and not (yes or state.yes):
@@ -41,9 +49,9 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                 out.print()
                 out.print(Padding(Text(f"{theme.WARN} {verb}: {warning}", style="warn"),
                                   (0, 0, 1, 2)))
-                for group, items in vapps.groups(entities):
-                    line = Text(f"    group {group}   ")
-                    line.append(", ".join(e.name for e in items), style="ink")
+                for entity in entities:
+                    line = Text("    ")
+                    line.append(entity.name, style="ink")
                     out.print(line)
                 out.print()
                 if not typer.confirm(f"  Continue with {len(entities)} VM(s)?", default=False):
@@ -51,11 +59,6 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
 
             out = render.console()
             out.print()
-            # Report the sequence vCenter is honouring; stop runs in reverse.
-            order = vapps.groups(entities)
-            if verb in ("shutdown", "power off"):
-                order = list(reversed(order))
-
             waits = [e for e in entities if e.wait_for_tools]
             if waits and verb == "power on":
                 # vCenter blocks on each group's Tools timeout, so a lab of appliances
@@ -71,15 +74,11 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                     )
                 )
             result = fn(row["obj"])
-            for group, items in order:
-                line = Text("   ")
-                line.append(theme.OK, style="ok")
-                line.append(f" group {group}   ", style="head")
-                line.append(f"{', '.join(e.name for e in items):<40}", style="ink")
-                line.append(", ".join(sorted({e.stop_action if verb != "power on"
-                                              else e.start_action for e in items})),
-                            style="muted")
-                out.print(line)
+            # One line per member. vCenter still runs them in the order the vApp declares —
+            # that is `PowerOnVApp_Task`'s job and nothing here changes it — but this tool
+            # no longer reads that order back or offers to set it.
+            for entity in entities:
+                render.step(out, verb.split()[0], entity.name, entity.power_state)
             line = Text("  ")
             line.append(f"{theme.OK} {row['name']}", style="ok")
             line.append(f" {result}", style="muted")
@@ -100,59 +99,6 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
     # ── order ────────────────────────────────────────────────────────────────
     # `vapp order NAME` and `vapp order set NAME` cannot share a Typer group: Click reads
     # the positional NAME as a subcommand name and fails. Two flat commands instead.
-    @vapp_app.command("order")
-    def order_show(ctx: typer.Context, ref: str) -> None:
-        """Show the start/stop order table."""
-        from . import state_of
-
-        state = state_of(ctx)
-        session = state.session()
-        row = _vapp(state, ref)
-        entities = vapps.members(session, row["obj"])
-
-        if state.as_json:
-            render.print_json([e.__dict__ for e in entities])
-            return
-        _print_order(entities, title=f"{row['name']} · start order")
-
-    @vapp_app.command("order-set")
-    def order_set(
-        ctx: typer.Context,
-        ref: str,
-        vm: str = typer.Option(..., "--vm"),
-        group: int = typer.Option(None, "--group"),
-        start_action: str = typer.Option(None, "--start-action"),
-        start_delay: int = typer.Option(None, "--start-delay"),
-        wait_for_tools: bool = typer.Option(None, "--wait-for-tools/--no-wait-for-tools"),
-        stop_action: str = typer.Option(None, "--stop-action"),
-        stop_delay: int = typer.Option(None, "--stop-delay"),
-    ) -> None:
-        """Change one member's place in the order."""
-        from . import state_of
-
-        state = state_of(ctx)
-        session = state.session()
-        row = _vapp(state, ref)
-        member = inventory.resolve_one(session, vm, "vm")
-
-        vapps.set_order(
-            row["obj"], member["moref"], order=group, start_action=start_action,
-            start_delay=start_delay, wait_for_tools=wait_for_tools,
-            stop_action=stop_action, stop_delay=stop_delay,
-        )
-        entities = vapps.members(session, row["obj"])
-        counts = {g: len(items) for g, items in vapps.groups(entities)}
-        out = render.console()
-        out.print()
-        render.step(out, "updated", member["name"], "UpdateVAppConfig")
-        out.print(
-            Padding(
-                Text("groups now: " + " · ".join(f"{g}:{n}" for g, n in sorted(counts.items())),
-                     style="muted"),
-                (1, 0, 1, 2),
-            )
-        )
-
     # ── membership ───────────────────────────────────────────────────────────
     #
     # Under `vapp vm`, because `vapp add`/`vapp remove` sat next to `vapp create`/`vapp rm`
@@ -167,7 +113,6 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         ctx: typer.Context,
         ref: str,
         vms: list[str] = typer.Argument(...),
-        group: int = typer.Option(None, "--group"),
     ) -> None:
         """Move existing VMs into a vApp."""
         from . import state_of
@@ -178,16 +123,13 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
         rows = [inventory.resolve_one(session, name, "vm") for name in vms]
 
         vapps.add_members(row["obj"], [r["obj"] for r in rows])
-        if group is not None:
-            for member in rows:
-                vapps.set_order(row["obj"], member["moref"], order=group)
         session.invalidate("vm")
         session.invalidate("va")
 
         out = render.console()
         out.print()
         for member in rows:
-            render.step(out, "moved in", member["name"], f"group {group}" if group is not None else "")
+            render.step(out, "moved in", member["name"], "")
         out.print()
 
     @vm_members.command("rm")
@@ -523,44 +465,6 @@ def _default_pool(session):
         "several clusters — say which pool to use",
         detail=", ".join(r.get("name", "") for r in clusters),
         hint="--pool NAME",
-    )
-
-
-def _print_order(entities, *, title: str) -> None:
-    out = render.console()
-    out.print()
-    out.print(Padding(Text(title, style="bold"), (0, 0, 1, 2)))
-    if not entities:
-        out.print(Padding(Text("this vApp has no members", style="muted"), (0, 0, 1, 2)))
-        return
-
-    grid = render.grid(padding=(0, 1))
-    grid.add_column("GRP", width=4, justify="right")
-    grid.add_column("VM", width=22)
-    grid.add_column("PWR", width=6)
-    grid.add_column("START", width=9)
-    grid.add_column("WAIT FOR", width=12)
-    grid.add_column("STOP", width=15)
-    grid.add_column("DELAY", width=7, justify="right")
-    for entity in entities:
-        glyph, style = theme.power_glyph(entity.power_state)
-        grid.add_row(
-            str(entity.order),
-            Text(entity.name, style="ink"),
-            Text(glyph, style=style),
-            entity.start_action,
-            Text("tools" if entity.wait_for_tools else f"{entity.start_delay}s",
-                 style="ok" if entity.wait_for_tools else "muted"),
-            entity.stop_action,
-            f"{entity.stop_delay}s",
-        )
-    out.print(Padding(grid, (0, 0, 0, 2)))
-    order = [str(g) for g, _ in vapps.groups(entities)]
-    out.print(
-        Padding(
-            Text("stop runs in reverse group order: " + " → ".join(reversed(order)), style="muted"),
-            (1, 0, 1, 2),
-        )
     )
 
 

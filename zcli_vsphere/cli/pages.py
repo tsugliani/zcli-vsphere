@@ -770,32 +770,22 @@ def _pool_data(session, row: dict) -> dict:
 
 
 def _vapp_data(session, row: dict) -> dict:
-    """A vApp's sections, in values — including the start order, which is a list."""
+    """A vApp's sections, in values.
+
+    No `start-order`: the payload carried the whole `entityConfig` — a group number, both
+    actions and both delays per member — for a section that no longer exists on either
+    surface. vCenter still runs the members in the order the vApp declares; this tool has
+    stopped reading it back.
+    """
     from .. import pageview
 
     obj = row.get("obj")
     config = getattr(obj, "vAppConfig", None) if obj is not None else None
-    entities = list(getattr(config, "entityConfig", None) or [])
     by_moref = {vm.get("moref"): vm for vm in pageview.attached_vms(session, row)}
-
-    order = []
-    for entity in sorted(entities, key=lambda e: (e.startOrder or 0)):
-        moref = getattr(entity.key, "_moId", None)
-        vm = by_moref.get(moref, {})
-        order.append({
-            "order": entity.startOrder,
-            "vm": vm.get("name"),
-            "moref": moref,
-            "start_action": entity.startAction,
-            "stop_action": entity.stopAction,
-            "start_delay": entity.startDelay,
-            "stop_delay": entity.stopDelay,
-        })
 
     return {
         "state": {"power": row.get("_state") or row.get("summary.vAppState")},
         "virtual-machines": _vm_list_data(list(by_moref.values())),
-        "start-order": order,
         "properties": [
             {"key": prop.id, "value": prop.value, "label": prop.label,
              "description": prop.description}
@@ -1358,18 +1348,20 @@ def _vapp_member_rows(row: dict, session) -> list:
 
 
 def _vapp_blocks(row: dict, session):
-    """The vApp page. STATE and START ORDER come from `pageview`, which is where the TUI
-    gets the same two — including each member's power state, which this surface built out
-    of `vAppConfig` and did not have."""
+    """The vApp page. Its sections come from `pageview`, which is where the TUI gets them.
+
+    No start order: the section is gone from both surfaces, and so is the command that
+    was its subject. vCenter still honours the order a vApp declares — that is
+    `PowerOnVApp_Task`'s job — this tool simply does not read it back or offer to set it.
+    """
     from .. import pageview
 
-    state, start_order = _as_kv(pageview.vapp_blocks(session, row))
+    (state,) = _as_kv(pageview.vapp_blocks(session, row))
     vms = pageview.attached_vms(session, row)
     return [
         state,
         (f"VIRTUAL MACHINES ({len(vms)})",
          _vapp_member_rows(row, session) or _vm_list_rows(vms)),
-        start_order,
         (
             "PROPERTIES",
             [render.kv("count", str(len(row.get("vAppConfig.property") or [])))],

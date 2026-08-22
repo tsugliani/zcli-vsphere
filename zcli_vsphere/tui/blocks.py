@@ -1658,12 +1658,11 @@ class PageBlocks:
     def _vapp_blocks(self):
 
         row = self.row
-        state, start_order = pageview.vapp_blocks(self.app.session, row)
+        (state,) = pageview.vapp_blocks(self.app.session, row)
         vms, count = self._vapp_vms()
         return [
             state,
             (f"VIRTUAL MACHINES ({count})", vms),
-            start_order,
         ]
     def _children(self) -> list[tuple[str, list[dict]]]:
         """Every object reachable from this page, grouped by type.
