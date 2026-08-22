@@ -18,6 +18,7 @@ from pyVmomi import vim
 
 from .config import Environment
 from .errors import ZcliError
+from .objects import plural
 from .vsphere import connect
 
 # Privileges needed for the sync and deploy workflows.
@@ -101,7 +102,7 @@ def _scope(session) -> str:
             count = len(view.view)
         finally:
             view.Destroy()
-        parts.append(f"{count} {label}{'s' if count != 1 else ''}")
+        parts.append(plural(count, label))
     return " · ".join(parts)
 
 

@@ -46,6 +46,7 @@ from ..objects import FIT_MAX as NAME_MAX
 from ..objects import (
     TYPES,
     human_bytes,
+    plural,
     shares_text,
     vm_consumed_pct,
     vm_cpu_pct,
@@ -370,10 +371,6 @@ def short_host(name: str) -> str:
     """
     first = name.split(".")[0]
     return name if first.isdigit() else first
-
-
-def plural(count: int, noun: str) -> str:
-    return f"{count} {noun}" + ("" if count == 1 else "s")
 
 
 def _backing_ref(device) -> str:
@@ -2203,7 +2200,7 @@ class DetailScreen(DeployRunner, Screen):
 
         memory = Text(f"{plan.memory_needed / 1024:.0f} GB", style=theme.INK)
         memory.append(f" needed · {plan.memory_free / 1024:.0f} GB free on "
-                      f"{plan.peers} other host{'s' if plan.peers != 1 else ''}",
+                      f"{plural(plan.peers, 'other host')}",
                       style=theme.MUTED)
         if not plan.fits:
             memory.append("   will not fit", style=theme.RED)
@@ -2648,7 +2645,7 @@ class DetailScreen(DeployRunner, Screen):
             return []
 
         rows = []
-        line = Text(f"{len(status.nodes)} node{'s' if len(status.nodes) != 1 else ''}",
+        line = Text(plural(len(status.nodes), "node"),
                     style=theme.INK)
         unhealthy = [n for n in status.nodes if n.health != "healthy"]
         if unhealthy:
@@ -2673,8 +2670,7 @@ class DetailScreen(DeployRunner, Screen):
                               style=theme.GREEN), None))
 
         if status.resync_objects:
-            resync = Text(f"{status.resync_objects} object"
-                          f"{'s' if status.resync_objects != 1 else ''}", style=theme.ORANGE)
+            resync = Text(plural(status.resync_objects, "object"), style=theme.ORANGE)
             if status.resync_bytes:
                 resync.append(f" · {human_bytes(status.resync_bytes)} left",
                               style=theme.ORANGE)
@@ -2695,8 +2691,7 @@ class DetailScreen(DeployRunner, Screen):
             bar.append(f"  {status.used_pct:.0f}%", style=theme.MUTED)
             rows.append(("raw capacity", bar, None))
             rows.append((CONTINUED,
-                         Text(f"across {status.disks} capacity device"
-                              f"{'s' if status.disks != 1 else ''} · "
+                         Text(f"across {plural(status.disks, 'capacity device')} · "
                               f"{human_bytes(status.free)} free — before the policy's "
                               f"replicas, which is what a VM's own figures already "
                               f"account for", style=theme.MUTED), None))

@@ -13,7 +13,7 @@ from rich.text import Text
 
 from .. import config, inventory, ovf, render, theme
 from ..errors import UsageError, ZcliError
-from ..objects import human_bytes
+from ..objects import human_bytes, plural
 from .across import report_unreachable
 
 app = typer.Typer(no_args_is_help=True)
@@ -241,7 +241,7 @@ def template_list(
 
     note = _objects.marker("tpl")
     note.append_text(Text(
-                f"{total} template{'s' if total != 1 else ''} · "
+                f"{plural(total, 'template')} · "
                 + ("DEFAULTS = user-configurable properties you have pre-answered"
                    if len(synced) < 2 else
                    "✓ = synced to that vCenter · ? = could not ask · "

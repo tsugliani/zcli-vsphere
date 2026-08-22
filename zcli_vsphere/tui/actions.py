@@ -37,6 +37,31 @@ class Action:
     key_label: str = ""
 
 
+@dataclass
+class ScreenAction:
+    """An entry in the shared actions pane that a *screen* runs, not the session.
+
+    The services pane and the template manager both offer operations on something that is
+    not an inventory object — a host service, a catalog entry — so they dispatch to one of
+    their own methods rather than to `Action.run(session, row)`. Both defined this class
+    inside the method that used it, identically, which is where the "three places, only
+    one of them is the dataclass" note below comes from.
+
+    The fields the pane reads are here with the defaults it expects, so an entry cannot
+    reach `ActionScreen` missing one.
+    """
+
+    key: str
+    label: str
+    method: str  # the name of the method on the screen that opened the pane
+    needs: str | tuple[str, ...] | None = None
+    confirm: str | None = None
+    prompt: str | None = None
+    note: str = ""
+    opens: str | None = None
+    key_label: str = ""
+
+
 def shown_key(action) -> str:
     """The key as it appears on a keycap.
 

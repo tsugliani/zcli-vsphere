@@ -23,7 +23,7 @@ from textual.widgets import DataTable, Input, Static
 
 from .. import fields as field_table
 from .. import inventory, objects, theme
-from ..objects import PALETTE_ORDER, TYPES
+from ..objects import PALETTE_ORDER, TYPES, plural
 from .resilient import guarded
 from .widgets import (
     VIEW_BAR,
@@ -548,7 +548,7 @@ class SearchScreen(RowActions, Screen):
         text = f"  {len(self.rows)} of {self._total} objects"
         if self.scope != "here":
             envs = len({row.get("_env") for row in self.rows if row.get("_env")})
-            text += f" · {envs} environment{'s' if envs != 1 else ''}"
+            text += f" · {plural(envs, 'environment')}"
             if self._unindexed:
                 text += f" · not indexed: {', '.join(self._unindexed)}"
         if spec:

@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pyVmomi import vim
 
 from .log import mod
+from .objects import plural
 
 log = mod("storage")
 
@@ -510,10 +511,6 @@ def _flat_nodes(nodes):
     for node in nodes or []:
         yield node
         yield from _flat_nodes(node.childSnapshotList)
-
-
-def plural(count: int, noun: str) -> str:
-    return f"{count} {noun}" + ("" if count == 1 else "s")
 
 
 # ── SPBM ─────────────────────────────────────────────────────────────────────

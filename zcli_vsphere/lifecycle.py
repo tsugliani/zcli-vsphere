@@ -206,14 +206,9 @@ class Feed:
         return bool(self.written) and self.age <= ttl
 
     def age_text(self) -> str:
-        if not self.written:
-            return "never fetched"
-        seconds = int(self.age)
-        if seconds < 5400:
-            return f"{max(seconds // 60, 1)}m ago"
-        if seconds < 172800:
-            return f"{seconds // 3600}h ago"
-        return f"{seconds // 86400}d ago"
+        from .objects import ago
+
+        return ago(self.age if self.written else None, never="never fetched")
 
 
 def esxi_notes(name: str) -> str:

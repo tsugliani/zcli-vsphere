@@ -20,6 +20,7 @@ from textual.widgets import DataTable, Input, Static
 from .. import config, importer, inventory, ovf, theme
 from ..errors import fault_text
 from ..objects import human_bytes
+from . import actions as action_table
 from .deploy import DeployRunner
 from .panes import progress_bar
 from .resilient import guarded, remade, transient
@@ -817,13 +818,7 @@ class TemplateScreen(DeployRunner, Screen):
         """The catalog's own operations, in the same pane every object type uses."""
         from .detail import ActionScreen
 
-        class _Op:
-            def __init__(self, key, label, method):
-                self.key, self.label, self.method = key, label, method
-                self.needs = self.confirm = self.prompt = None
-                self.note = ""
-
-        entries = [_Op(*op) for op in self.OPERATIONS]
+        entries = [action_table.ScreenAction(*op) for op in self.OPERATIONS]
         self.app.push_screen(
             ActionScreen({"name": "templates", "tag": "tpl"}, entries),
             lambda op: getattr(self, op.method)() if op else None,

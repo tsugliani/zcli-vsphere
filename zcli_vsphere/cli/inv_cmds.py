@@ -9,7 +9,7 @@ from rich.padding import Padding
 from rich.text import Text
 
 from .. import inventory, objects, render, theme
-from ..objects import TYPES, human_bytes
+from ..objects import TYPES, human_bytes, plural
 from .across import across as _across
 from .across import report_unreachable as _report_unreachable
 
@@ -1070,7 +1070,7 @@ def _evacuation_rows(session, row: dict) -> list:
                                  + (f" · {plan.stopped} off" if plan.stopped else "")),
         render.kv("memory", f"{plan.memory_needed / 1024:.0f} GB needed · "
                             f"{plan.memory_free / 1024:.0f} GB free on {plan.peers} other "
-                            f"host{'s' if plan.peers != 1 else ''}"
+                            f"host{'' if plan.peers == 1 else 's'}"
                             + ("" if plan.fits else "   will not fit"),
                   "" if plan.fits else "crit"),
     ]
@@ -2081,7 +2081,7 @@ def _find_grouped(state, grouped: dict, *, envs: bool = False) -> None:
     # looks unfinished.
     groups = len(grouped)
     summary = (f"{total} match{'es' if total != 1 else ''} "
-               f"in {groups} group{'s' if groups != 1 else ''}")
+               f"in {plural(groups, 'group')}")
     out.print(Padding(Text(summary, style="muted"), (1, 0, 1, 2)))
 
 

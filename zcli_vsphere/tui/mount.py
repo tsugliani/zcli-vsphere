@@ -29,16 +29,14 @@ from textual.widgets import Checkbox, Input, Static
 from .. import mounts, theme
 from ..errors import fault_text
 from .resilient import guarded
-from .widgets import PaneBar, pane_hints, pane_title
+from .widgets import SPIN_INTERVAL, PaneBar, pane_hints, pane_title, spinner_frame
 
 # The wizard's steps, in the order they are asked. The recap is a step of its own because
 # a mount that lands on four hosts is worth reading back before it starts.
 STEPS = ("protocol", "share", "hosts", "adapters", "recap")
 
-SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
-
-def _tick(state: str, frame: int = 0) -> Text:
+def _tick(state: str) -> Text:
     """The mark in front of a host's line: waiting, trying, done, failed.
 
     The colours are the palette's own hexes rather than Rich style *names*: Rich resolves
@@ -51,7 +49,10 @@ def _tick(state: str, frame: int = 0) -> Text:
     if state == "failed":
         return Text(f"{theme.FAIL} ", style=theme.RED)
     if state == "busy":
-        return Text(f"{SPINNER[frame % len(SPINNER)]} ", style=theme.AMBER)
+        # The app's spinner, not one of this pane's own: it used to keep a ten-frame
+        # braille string turning at 1/10 beside the shared one at 1/12, and two marks a
+        # few frames apart on one screen read as two different kinds of waiting.
+        return spinner_frame(theme.AMBER) + Text(" ")
     return Text("  ")
 
 
@@ -67,7 +68,6 @@ class Results(Static):
         super().__init__(**kw)
         self.rows: list[dict] = []
         self.share_name = ""
-        self._frame = 0
         self._timer = None
 
     def begin(self, share_name: str, hosts: list[str]) -> None:
@@ -75,7 +75,7 @@ class Results(Static):
         self.rows = [{"host": name, "state": "busy", "detail": ""} for name in hosts]
         self._paint()
         if self._timer is None:
-            self._timer = self.set_interval(1 / 10, self._spin)
+            self._timer = self.set_interval(SPIN_INTERVAL, self._spin)
 
     def landed(self, outcome) -> None:
         for row in self.rows:
@@ -95,7 +95,7 @@ class Results(Static):
         self._stop()
 
     def _spin(self) -> None:
-        self._frame += 1
+        # The frame comes from the clock inside `spinner_frame`; this only has to repaint.
         self._paint()
 
     def _paint(self) -> None:
@@ -105,7 +105,7 @@ class Results(Static):
         width = max(len(row["host"]) for row in self.rows)
         out = Text()
         for row in self.rows:
-            out.append_text(_tick(row["state"], self._frame))
+            out.append_text(_tick(row["state"]))
             out.append(f"{row['host']:<{width + 2}}", style=theme.INK)
             if row["state"] == "busy":
                 out.append(f'Mounting datastore "{self.share_name}" …', style=theme.MUTED)

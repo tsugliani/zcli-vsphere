@@ -21,6 +21,7 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Input, Static
 
 from .. import config, probe, theme
+from ..objects import ago
 from ..vsphere import connect
 from .widgets import (
     HeaderBar,
@@ -572,13 +573,9 @@ class EnvScreen(Screen):
 
 
 def _ago(stamp: str | None) -> str:
+    """When this environment last answered. The formatting is shared with the two cache
+    displays — four copies of it existed, with three different sets of thresholds."""
     if not stamp:
         return "never"
-    seconds = (dt.datetime.now(dt.UTC) - dt.datetime.fromisoformat(stamp)).total_seconds()
-    if seconds < 60:
-        return f"{seconds:.0f}s ago"
-    if seconds < 3600:
-        return f"{seconds / 60:.0f}m ago"
-    if seconds < 86400:
-        return f"{seconds / 3600:.0f}h ago"
-    return f"{seconds / 86400:.0f}d ago"
+    then = dt.datetime.fromisoformat(stamp)
+    return ago((dt.datetime.now(dt.UTC) - then).total_seconds())

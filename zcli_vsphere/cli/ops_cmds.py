@@ -13,7 +13,7 @@ from rich.text import Text
 
 from .. import config, inventory, objects, ops, render, theme
 from ..errors import Aborted, Partial, UsageError
-from ..objects import folder_root, human_bytes
+from ..objects import folder_root, human_bytes, plural
 
 GB = 1024**3
 
@@ -879,7 +879,7 @@ def register(vm_app: typer.Typer) -> None:
             committed = row.get("summary.storage.committed") or 0
             detail_lines.append(
                 f"{row['name']}: {human_bytes(committed)} of disk"
-                + (f", {count} snapshot{'s' if count != 1 else ''}" if count else "")
+                + (f", {plural(count, 'snapshot')}" if count else "")
             )
         _confirm(state, "DESTROY — disks and snapshots are lost", rows,
                  "\n    ".join(detail_lines), yes=yes)
@@ -1076,11 +1076,7 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
             out.print(Padding(drawn, (0, 0, 0, 1)))
             continue
         out.print(line)
-    # `1 tasks` — the listing every other summary in this tool pluralises properly, and
-    # the one you notice because a single task is what a per-object listing usually has.
-    count = len(items)
-    out.print(Padding(Text(f"{count} {kind}{'s' if count != 1 else ''}", style="muted"),
-                      (1, 0, 1, 2)))
+    out.print(Padding(Text(plural(len(items), kind), style="muted"), (1, 0, 1, 2)))
 
 
 def _parse_size(text: str) -> float:

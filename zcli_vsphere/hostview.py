@@ -11,6 +11,7 @@ from __future__ import annotations
 from rich.text import Text
 
 from . import hostinfo, theme
+from .objects import plural
 
 
 def chip(label: str, colour: str = theme.CYAN) -> Text:
@@ -123,7 +124,7 @@ def _hba_line(hba, widths: list[int]) -> Text:
     out.append(f"{hba.protocol or theme.DASH:<{protocol_w}}", style=theme.CYAN)
     out.append(f"{hba.model:<{model_w}}", style=theme.INK)
     if hba.devices:
-        out.append(f"{hba.devices} device{'s' if hba.devices != 1 else ''}", style=theme.CYAN)
+        out.append(plural(hba.devices, "device"), style=theme.CYAN)
     else:
         out.append("no devices", style=theme.MUTED)
     if hba.status and hba.status not in ("unknown", "—"):
@@ -156,7 +157,7 @@ def _partition_count(lun) -> str:
     count = getattr(lun, "partitions", None)
     if not count:
         return ""
-    return f"({count} partition{'s' if count != 1 else ''})"
+    return f"({plural(count, 'partition')})"
 
 
 def _lun_line(lun, widths: list[int]) -> Text:

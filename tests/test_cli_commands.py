@@ -3574,6 +3574,44 @@ def test_the_theme_flag_switches_the_palette_for_the_whole_run(monkeypatch):
         render_module.forget_console()
 
 
+def test_the_shared_formatters_have_one_definition_each():
+    """Small helpers duplicate quietly, because each copy is two lines and obviously right.
+
+    `plural` was defined twice byte-for-byte and written inline eighteen more times — one
+    of which printed `1 tasks`, under a comment complaining that it did. "How long ago"
+    had four copies with three different sets of thresholds, so the same age read
+    differently depending on which pane you were looking at.
+
+    They live in `objects.py`, where `human_bytes` and `size_gb` already were. This walks
+    the package for a second definition, and for the inline form that is how the second
+    definition usually starts.
+    """
+    import ast
+    import pathlib
+
+    import zcli_vsphere
+
+    root = pathlib.Path(zcli_vsphere.__file__).parent
+    shared = {"plural", "ago", "human_bytes", "size_gb"}
+    copies: list[str] = []
+    inline: list[str] = []
+
+    for path in sorted(root.rglob("*.py")):
+        source = path.read_text()
+        tree = ast.parse(source)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name in shared:
+                if path.name != "objects.py":
+                    copies.append(f"{path.relative_to(root)}:{node.lineno} {node.name}")
+        for number, line in enumerate(source.splitlines(), 1):
+            # `f"{n} thing{'s' if n != 1 else ''}"` — plural(), spelled out.
+            if "'s' if" in line and "!= 1" in line:
+                inline.append(f"{path.relative_to(root)}:{number}")
+
+    assert not copies, f"these shadow a shared formatter — import it instead: {copies}"
+    assert not inline, f"these spell out plural(): {inline}"
+
+
 def test_a_step_line_pads_but_never_cuts():
     """Five copies of this printer existed and two carried the fault the fifth documented.
 

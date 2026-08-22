@@ -58,14 +58,9 @@ class Index:
         return bool(self.written) and self.age <= ttl
 
     def age_text(self) -> str:
-        seconds = int(self.age)
-        if seconds < 90:
-            return f"{seconds}s ago"
-        if seconds < 5400:
-            return f"{seconds // 60}m ago"
-        if seconds < 172800:
-            return f"{seconds // 3600}h ago"
-        return f"{seconds // 86400}d ago"
+        from .objects import ago
+
+        return ago(self.age)
 
 
 def directory() -> Path:

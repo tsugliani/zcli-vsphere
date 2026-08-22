@@ -10,6 +10,7 @@ from rich.text import Text
 
 from .. import config, index, probe, render, theme
 from ..errors import UsageError
+from ..objects import ago
 
 app = typer.Typer(no_args_is_help=True)
 config_app = typer.Typer(no_args_is_help=True)
@@ -192,17 +193,12 @@ def env_list(ctx: typer.Context) -> None:
 
 
 def _ago(stamp: str | None) -> str:
+    """When this environment last answered. The formatting is shared with the two cache
+    displays — four copies of it existed, with three different sets of thresholds."""
     if not stamp:
         return "never"
     then = dt.datetime.fromisoformat(stamp)
-    seconds = (dt.datetime.now(dt.UTC) - then).total_seconds()
-    if seconds < 60:
-        return f"{seconds:.0f}s ago"
-    if seconds < 3600:
-        return f"{seconds / 60:.0f}m ago"
-    if seconds < 86400:
-        return f"{seconds / 3600:.0f}h ago"
-    return f"{seconds / 86400:.0f}d ago"
+    return ago((dt.datetime.now(dt.UTC) - then).total_seconds())
 
 
 @app.command("test")

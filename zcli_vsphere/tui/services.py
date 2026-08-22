@@ -18,6 +18,7 @@ from textual.widgets import DataTable, Static
 
 from .. import ops, theme
 from ..errors import fault_text
+from . import actions as action_table
 from .resilient import guarded, remade, transient
 from .widgets import (
     HeaderBar,
@@ -159,13 +160,7 @@ class ServiceScreen(Screen):
         """What can be done to the selected service, in the shared pane."""
         from .detail import ActionScreen
 
-        class _Op:
-            def __init__(self, key, label, method):
-                self.key, self.label, self.method = key, label, method
-                self.needs = self.confirm = self.prompt = None
-                self.note = ""
-
-        entries = [_Op(*op) for op in self.OPERATIONS]
+        entries = [action_table.ScreenAction(*op) for op in self.OPERATIONS]
         self.app.push_screen(
             ActionScreen({"name": "service", "tag": "h"}, entries),
             lambda op: getattr(self, op.method)() if op else None,
