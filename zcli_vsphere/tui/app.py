@@ -537,7 +537,7 @@ class ExplorerScreen(RowActions, Screen):
 
         for name, session in (self.app.sessions or
                               ({"": self.app.session} if self.app.session else {})).items():
-            if not getattr(session, "supports_updates", False):
+            if not session.supports_updates:
                 continue
             watcher = watch.InventoryWatcher(session)
             try:
@@ -559,7 +559,7 @@ class ExplorerScreen(RowActions, Screen):
 
         for session in (self.app.sessions or
                         ({"": self.app.session} if self.app.session else {})).values():
-            if not getattr(session, "supports_updates", False):
+            if not session.supports_updates:
                 continue
             watcher = metrics.TaskWatcher(session)
             try:

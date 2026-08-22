@@ -3600,9 +3600,9 @@ def test_the_shared_formatters_have_one_definition_each():
         source = path.read_text()
         tree = ast.parse(source)
         for node in ast.walk(tree):
-            if isinstance(node, ast.FunctionDef) and node.name in shared:
-                if path.name != "objects.py":
-                    copies.append(f"{path.relative_to(root)}:{node.lineno} {node.name}")
+            if (isinstance(node, ast.FunctionDef) and node.name in shared
+                    and path.name != "objects.py"):
+                copies.append(f"{path.relative_to(root)}:{node.lineno} {node.name}")
         for number, line in enumerate(source.splitlines(), 1):
             # `f"{n} thing{'s' if n != 1 else ''}"` — plural(), spelled out.
             if "'s' if" in line and "!= 1" in line:

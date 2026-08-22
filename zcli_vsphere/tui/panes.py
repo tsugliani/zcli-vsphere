@@ -354,7 +354,7 @@ class TaskScreen(Screen):
         choices, and letting it also carry order means a config written by hand can put
         ENDED before STARTED.
         """
-        wanted = set(getattr(self.app.settings, "task_columns", ()) or ())
+        wanted = set(self.app.settings.task_columns or ())
         chosen = [column for column in self.COLUMNS if column[0] in wanted]
         # Never nothing. An empty table is indistinguishable from a broken one, and a
         # config with every column off is a config somebody will arrive at by accident.

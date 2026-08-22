@@ -182,3 +182,21 @@ def tail(level: str = "DEBUG") -> list[Entry]:
 def mod(name: str):
     """Module-tagged logger: ``mod("sync.lease").info(...)``."""
     return logger.bind(mod=name)
+
+
+def absent(where: str, exc: BaseException) -> None:
+    """A page section that could not be read, recorded where it can be found later.
+
+    Both surfaces build their pages section by section, and a section that raises is
+    dropped so the rest of the page still draws — which is right, and leaves a page that
+    is indistinguishable from an object with nothing to say. There was no trace of it at
+    any level, so the log viewer and `--log-file`, which exist for exactly this question,
+    could not answer it.
+
+    DEBUG, because it is not a failure of the command: the page was produced. It is the
+    line that turns "why is there no evacuation section on this host" from a mystery into
+    a fault message.
+    """
+    from .errors import fault_text
+
+    logger.bind(mod="page").debug(f"{where} unavailable: {fault_text(exc)}")

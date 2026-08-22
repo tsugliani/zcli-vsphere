@@ -590,9 +590,13 @@ def bar_cells(available: int, settings: object | None = None) -> int:
     width takes what it asked for, and both are clamped — including by ``available``, so a
     fixed 40 on an 80-column terminal shrinks instead of overrunning the line.
     """
+    # Read directly: `Settings` declares both of these with defaults, and a `getattr`
+    # default here is a second one that will disagree with the first the day either
+    # changes. `settings is None` is the real case — a caller that has none — and that is
+    # what the branch is for.
     wanted = available
-    if settings is not None and not getattr(settings, "auto_bars", True):
-        wanted = getattr(settings, "bar_width", BAR_MIN)
+    if settings is not None and not settings.auto_bars:
+        wanted = settings.bar_width
     return max(BAR_MIN, min(BAR_MAX, wanted, max(available, BAR_MIN)))
 
 

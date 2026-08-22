@@ -17,6 +17,7 @@ from dataclasses import dataclass, field, replace
 from pyVmomi import vim
 
 from . import telemetry
+from .log import absent as log_absent
 from .log import mod
 
 GB = 1024**3
@@ -372,7 +373,8 @@ def gather(session, host) -> HostDetail:
             # knows, in `config.uplink`, which the same batch collects.
             if row.get("_uplink"):
                 uplink_keys.add(key)
-    except Exception:  # noqa: BLE001 - names are a nicety; keys still render
+    except Exception as exc:  # noqa: BLE001 - names are a nicety; keys still render
+        log_absent("gather", exc)
         pass
 
     for vnic in network.vnic or []:
@@ -660,7 +662,8 @@ def evacuation(session, host: dict) -> Evacuation:
                 fetched = session.collect_for(running, ("config.hardware.device",))
             devices = {ref: (row.get("config.hardware.device") or [])
                        for ref, row in fetched.items()}
-        except Exception:  # noqa: BLE001 - fall back to per-VM reads rather than no answer
+        except Exception as exc:  # noqa: BLE001 - fall back to per-VM reads rather than no answer
+            log_absent("evacuation", exc)
             devices = {}
 
     for vm in on_this_host:
@@ -706,7 +709,8 @@ def _stranded(session, vm, peer_networks: set, peer_stores: set, ops,
                 what, connected = ops.cdrom_attachment(device)
                 if connected:
                     return f"connected {what.rsplit('/', 1)[-1][:28]}"
-        except Exception:  # noqa: BLE001 - a device we cannot read is not a blocker
+        except Exception as exc:  # noqa: BLE001 - a device we cannot read is not a blocker
+            log_absent("stranded", exc)
             pass
 
     stores = _refs(vm.get("datastore"))

@@ -9,6 +9,7 @@ from rich.padding import Padding
 from rich.text import Text
 
 from .. import inventory, objects, render, theme
+from ..log import absent as log_absent
 from ..objects import TYPES, human_bytes, plural
 from .across import across as _across
 from .across import report_unreachable as _report_unreachable
@@ -386,7 +387,8 @@ def _vm_property_rows(vm) -> list:
         return []
     try:
         properties = ops.vapp_properties(vm)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("vm property rows", exc)
         return []
     return [render.kv(key, "(withheld)" if "password" in key.lower() else (value or theme.DASH))
             for key, value, _label in properties]
@@ -500,7 +502,8 @@ def _ds_data(session, row: dict) -> dict:
         try:
             vms = [v for v in inventory.rows_for(session, "vm") if v["moref"] in refs]
             breakdown = storage_info.datastore_breakdown(session, row, vms)
-        except Exception:  # noqa: BLE001 - a section that cannot be read is absent, not fatal
+        except Exception as exc:  # noqa: BLE001 - a section that cannot be read is absent, not fatal
+            log_absent("ds data", exc)
             breakdown = None
         if breakdown is not None:
             out["where-the-space-went"] = {
@@ -583,7 +586,8 @@ def _vm_data(session, row: dict) -> dict:
     if row.get("runtime.powerState") == "poweredOn" and vm is not None:
         try:
             live = metrics.vm_metrics(session, vm)
-        except Exception:  # noqa: BLE001 - counters never break a payload
+        except Exception as exc:  # noqa: BLE001 - counters never break a payload
+            log_absent("vm data", exc)
             live = None
         if live is not None:
             out["utilisation"] = {
@@ -600,7 +604,8 @@ def _vm_data(session, row: dict) -> dict:
     if vm is not None:
         try:
             cards = list(ops.nics(vm))
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("vm data", exc)
             cards = []
         out["network"] = [
             {
@@ -615,7 +620,8 @@ def _vm_data(session, row: dict) -> dict:
 
         try:
             info = storage_info.vm_storage(session, vm)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("vm data", exc)
             info = None
         if info is not None:
             out["storage"] = {
@@ -640,7 +646,8 @@ def _vm_data(session, row: dict) -> dict:
 
         try:
             properties = ops.vapp_properties(vm)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("vm data", exc)
             properties = []
         if properties:
             out["ovf-properties"] = {
@@ -691,7 +698,8 @@ def _host_data(session, row: dict) -> dict:
     }
     try:
         plan = hostinfo.evacuation(session, row)
-    except Exception:  # noqa: BLE001 - a section that cannot be read is absent
+    except Exception as exc:  # noqa: BLE001 - a section that cannot be read is absent
+        log_absent("host data", exc)
         plan = None
     if plan is not None:
         out["evacuation"] = {
@@ -709,7 +717,8 @@ def _host_data(session, row: dict) -> dict:
         return out
     try:
         detail = hostinfo.gather(session, obj)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("host data", exc)
         return out
 
     out["network-topology"] = [
@@ -820,7 +829,8 @@ def _cluster_data(session, row: dict) -> dict:
 
     try:
         live = metrics.cluster_metrics(session, row) if obj is not None else None
-    except Exception:  # noqa: BLE001 - counters never break a payload
+    except Exception as exc:  # noqa: BLE001 - counters never break a payload
+        log_absent("cluster data", exc)
         live = None
     if live is not None:
         out["utilisation"] = {
@@ -1060,7 +1070,8 @@ def _evacuation_rows(session, row: dict) -> list:
 
     try:
         plan = hostinfo.evacuation(session, row)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("evacuation rows", exc)
         return []
     if not plan.peers:
         return [render.kv("evacuation", "no other host in this cluster", "warn")]
@@ -1171,7 +1182,8 @@ def _breakdown_rows(session, row: dict) -> list:
     try:
         vms = [v for v in inventory.rows_for(session, "vm") if v["moref"] in refs]
         breakdown = storage_info.datastore_breakdown(session, row, vms)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("breakdown rows", exc)
         return []
     if not breakdown.used:
         return []
@@ -1209,7 +1221,8 @@ def _vsan_rows(session, row: dict) -> list:
 
     try:
         status = storage_info.vsan_status(session, hosts, esa=esa)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("vsan rows", exc)
         return []
     if not status.nodes:
         return []
@@ -1468,7 +1481,8 @@ def _vapp_member_rows(row: dict, session) -> list:
         return []
     try:
         rows = [r for r in inventory.rows_for(session, "vm") if r["moref"] in refs]
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("vapp member rows", exc)
         return []
 
     rows.sort(key=lambda r: r.get("name", "").lower())
@@ -2318,7 +2332,8 @@ def _vm_flag_rows(session, row) -> list:
     if obj is not None:
         try:
             info = storage_info.vm_storage(session, obj)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("vm flag rows", exc)
             info = None
         if info is not None and info.snapshots:
             oldest = max(s.age_days for s in info.snapshots)
@@ -2461,7 +2476,8 @@ def _vm_mount_rows(session, row) -> list:
         return []
     try:
         info = storage_info.vm_storage(session, obj)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("vm mount rows", exc)
         return []
     if not info.mounts:
         return [] if not info.tools_running else [render.kv("", "no filesystems reported")]
@@ -2730,7 +2746,8 @@ def _since(text: str) -> datetime:
     for shape in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%Y-%m-%d"):
         try:
             return datetime.strptime(text, shape).replace(tzinfo=UTC)
-        except ValueError:
+        except ValueError as exc:
+            log_absent("since", exc)
             continue
     raise UsageError(f"cannot read {text!r} as a time",
                      detail="relative: 30m, 2h, 7d, 1w — or a date: 2026-08-21, "

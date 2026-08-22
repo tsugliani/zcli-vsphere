@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from rich.text import Text
 
 from . import inventory, ops, theme
+from .log import absent as log_absent
 from .objects import is_agent
 
 
@@ -40,7 +41,8 @@ def address_silence(vm, tools_running: bool) -> tuple[str, str | None]:
         return "unknown — VMware Tools is not running", theme.MUTED
     try:
         adapters = list(ops.nics(vm))
-    except Exception:  # noqa: BLE001 - the page must not die for a device list
+    except Exception as exc:  # noqa: BLE001 - the page must not die for a device list
+        log_absent("address silence", exc)
         adapters = []
     if not adapters:
         return "none — this VM has no network adapter", theme.MUTED
@@ -100,7 +102,8 @@ def attached_vms(session, row: dict) -> list[dict]:
     try:
         rows = [r for r in inventory.rows_for(session, "vm") if r["moref"] in refs]
         rows += [r for r in inventory.rows_for(session, "tpl") if r["moref"] in refs]
-    except Exception:  # noqa: BLE001 - the rest of the page is still worth showing
+    except Exception as exc:  # noqa: BLE001 - the rest of the page is still worth showing
+        log_absent("attached vms", exc)
         return []
     return _named(rows)
 
@@ -110,7 +113,8 @@ def children_of(session, row: dict, tag: str) -> list[dict]:
     me = row.get("moref")
     try:
         rows = inventory.rows_for(session, tag)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("children of", exc)
         return []
     return _named([child for child in rows
                    if getattr(child.get("parent"), "_moId", None) == me])
@@ -129,7 +133,8 @@ def cluster_vms(session, row: dict) -> tuple[list[dict], int]:
         everything = [r for r in inventory.rows_for(session, "vm")
                       if r.get("runtime.host") is not None
                       and r["runtime.host"]._moId in hosts]
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("cluster vms", exc)
         return [], 0
     rows = [r for r in everything if not is_agent(r)]
     return _named(rows), len(everything) - len(rows)
@@ -141,7 +146,8 @@ def cluster_hosts(session, row: dict) -> list[dict]:
     try:
         return _named([r for r in inventory.rows_for(session, "h")
                        if r.get("path", "").startswith(prefix)])
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("cluster hosts", exc)
         return []
 
 
@@ -449,7 +455,8 @@ def reachable_networks(session, row: dict) -> list[dict]:
         return []
     try:
         hosts = {r["moref"]: r for r in inventory.rows_for(session, "h")}
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("reachable networks", exc)
         return []
     entry = hosts.get(getattr(host, "_moId", ""))
     refs = {getattr(ref, "_moId", None) for ref in (entry.get("network") if entry else []) or []}
@@ -462,7 +469,8 @@ def reachable_networks(session, row: dict) -> list[dict]:
         # the guest ends up on a network that cannot reach anything.
         return _named([net for net in inventory.rows_for(session, "pg")
                        if net["moref"] in refs and not net.get("_uplink")])
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("reachable networks", exc)
         return []
 
 
@@ -545,14 +553,16 @@ def _vm_copyables(row: dict):
                 items.append(("address", f"{address.ipAddress}/{address.prefixLength}"))
             if nic.macAddress:
                 items.append(("mac", nic.macAddress))
-    except Exception:  # noqa: BLE001 - a guest without Tools still has the rest
+    except Exception as exc:  # noqa: BLE001 - a guest without Tools still has the rest
+        log_absent("vm copyables", exc)
         pass
 
     try:
         for device in ops.nics(vm):
             if device.macAddress:
                 items.append(("nic mac", device.macAddress))
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("vm copyables", exc)
         pass
 
     items.append(("uuid", row.get("config.uuid", "")))
@@ -568,7 +578,8 @@ def _host_copyables(session, row: dict):
         return items
     try:
         detail = hostinfo.gather(session, host)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        log_absent("host copyables", exc)
         return items
 
     for vmk in detail.vmknics:

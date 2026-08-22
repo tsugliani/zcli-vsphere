@@ -41,6 +41,7 @@ from ..errors import fault_text
 from ..hostview import (
     chips,
 )
+from ..log import absent as log_absent
 from ..log import mod
 from ..objects import FIT_MAX as NAME_MAX
 from ..objects import (
@@ -835,8 +836,8 @@ class EventScreen(ModalScreen[None]):
         # The saved page size, unless this screen was opened with one of its own.
         settings = getattr(self.app, "settings", None)
         if settings is not None:
-            self.limit = max(self.limit, getattr(settings, "event_page",
-                                                  config.EVENT_PAGE_MIN))
+            # `settings.event_page`, not a second default beside the declared one.
+            self.limit = max(self.limit, settings.event_page)
         self.query_one("#events-list", Static).update(
             Text(" reading…", style=theme.MUTED))
         self.query_one("#events-body", EventBody).focus()
@@ -1084,7 +1085,7 @@ class ConsoleScreen(ModalScreen[None]):
             )
 
     def _body(self) -> Text:
-        full = bool(getattr(self.app.settings, "full_urls", False))
+        full = bool(self.app.settings.full_urls)
         out = Text()
         out.append("\n VMware Remote Console\n", style=f"bold {theme.CYAN}")
         out.append("   opens the VMRC desktop app, if it is installed\n", style=theme.MUTED)
@@ -1476,7 +1477,8 @@ class DetailScreen(DeployRunner, Screen):
             # they appeared in the Alarms view and on no page at all.
             alarms = (metrics.vcenter_alarms(self.app.session) if obj is None
                       else metrics.alarms_for(self.app.session, obj))
-        except Exception:  # noqa: BLE001 - never let an alarm read break the page
+        except Exception as exc:  # noqa: BLE001 - never let an alarm read break the page
+            log_absent("alarm block", exc)
             return []
 
         colours = {"critical": theme.RED, "warning": theme.AMBER,
@@ -1778,7 +1780,8 @@ class DetailScreen(DeployRunner, Screen):
 
         try:
             flagged = self._vm_flags(vm, self._storage_info(vm) if vm is not None else None)
-        except Exception:  # noqa: BLE001 - a flag that cannot be read is not an error
+        except Exception as exc:  # noqa: BLE001 - a flag that cannot be read is not an error
+            log_absent("vm blocks", exc)
             flagged = []
 
         return [
@@ -1835,7 +1838,8 @@ class DetailScreen(DeployRunner, Screen):
             return []
         try:
             return ops.cdroms(vm)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("cdroms", exc)
             return []
 
     def _cdrom_rows(self, vm) -> list:
@@ -1980,7 +1984,8 @@ class DetailScreen(DeployRunner, Screen):
         """"across 2 disks, both thin" — the fact the three figures follow from."""
         try:
             disks = list(ops.disks(vm))
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("disk note", exc)
             return ""
         if not disks:
             return ""
@@ -2001,7 +2006,8 @@ class DetailScreen(DeployRunner, Screen):
         """
         try:
             info = self._storage_info(vm)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("guest filesystems", exc)
             return []
 
         if not info.mounts:
@@ -2186,7 +2192,8 @@ class DetailScreen(DeployRunner, Screen):
         try:
             with telemetry.span("block.host.evacuation"):
                 plan = hostinfo.evacuation(self.app.session, row)
-        except Exception:  # noqa: BLE001 - a pre-flight that fails is not an error page
+        except Exception as exc:  # noqa: BLE001 - a pre-flight that fails is not an error page
+            log_absent("evacuation rows", exc)
             return []
         if not plan.peers:
             return [("", Text("no other host in this cluster to move anything to",
@@ -2339,7 +2346,8 @@ class DetailScreen(DeployRunner, Screen):
             return [("", Text("no VMs in this vApp", style=theme.MUTED), None)], 0
         try:
             rows = [r for r in inventory.rows_for(self.app.session, "vm") if r["moref"] in refs]
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("vapp vms", exc)
             return [], 0
 
         rows.sort(key=lambda r: r.get("name", "").lower())
@@ -2398,7 +2406,8 @@ class DetailScreen(DeployRunner, Screen):
         try:
             stores = [r for r in inventory.rows_for(self.app.session, "ds")
                       if r["moref"] in refs]
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("pod blocks", exc)
             stores = []
 
         short = {r.get("name", "?"): "{} / {}".format(
@@ -2490,7 +2499,8 @@ class DetailScreen(DeployRunner, Screen):
         try:
             names = {r["moref"]: r.get("name", "?")
                      for r in inventory.rows_for(self.app.session, "h")}
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("ds hosts", exc)
             names = {}
 
         rows = [("hosts", str(len(mounts)), None)]
@@ -2525,7 +2535,8 @@ class DetailScreen(DeployRunner, Screen):
             vms = [v for v in inventory.rows_for(self.app.session, "vm")
                    if v["moref"] in refs]
             breakdown = storage_info.datastore_breakdown(self.app.session, row, vms)
-        except Exception:  # noqa: BLE001 - the capacity block above still stands
+        except Exception as exc:  # noqa: BLE001 - the capacity block above still stands
+            log_absent("ds breakdown rows", exc)
             return []
 
         parts = breakdown.parts()
@@ -2589,7 +2600,8 @@ class DetailScreen(DeployRunner, Screen):
         balance: list = []
         try:
             clusters = inventory.rows_for(self.app.session, "cl")
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("vsan rows", exc)
             return []
 
         for cluster in clusters:
@@ -2639,7 +2651,8 @@ class DetailScreen(DeployRunner, Screen):
             hosts = [r for r in inventory.rows_for(self.app.session, "h")
                      if r.get("path", "").startswith(prefix)]
             status = storage_info.vsan_status(self.app.session, hosts, esa=esa)
-        except Exception:  # noqa: BLE001 - the rest of the page is still worth showing
+        except Exception as exc:  # noqa: BLE001 - the rest of the page is still worth showing
+            log_absent("vsan health rows", exc)
             return []
         if not status.nodes:
             return []
@@ -2706,7 +2719,8 @@ class DetailScreen(DeployRunner, Screen):
                 vsan = getattr(config, "vsanConfigInfo", None)
                 if vsan is not None and vsan.enabled:
                     return bool(getattr(vsan, "vsanEsaEnabled", False))
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("vsan esa", exc)
             pass
         return False
 
@@ -2725,7 +2739,8 @@ class DetailScreen(DeployRunner, Screen):
             hosts = [r for r in inventory.rows_for(self.app.session, "h")
                      if r.get("path", "").startswith(prefix)]
             balance = storage_info.vsan_disk_balance(self.app.session, hosts)
-        except Exception:  # noqa: BLE001 - the rest of the page is still worth showing
+        except Exception as exc:  # noqa: BLE001 - the rest of the page is still worth showing
+            log_absent("vsan balance rows", exc)
             return []
         if not balance:
             return []
@@ -2858,7 +2873,8 @@ class DetailScreen(DeployRunner, Screen):
 
         try:
             return {r["moref"]: r.get("name", "?") for r in inventory.rows_for(self.app.session, "pg")}
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("network names", exc)
             return {}
 
     def _disk_line(self, device, this_store: str) -> Text:
@@ -2944,7 +2960,8 @@ class DetailScreen(DeployRunner, Screen):
         try:
             hosts = inventory.rows_for(self.app.session, "h")
             clusters = inventory.rows_for(self.app.session, "cl")
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            log_absent("ds gaps", exc)
             return []
 
         out = []
@@ -3099,7 +3116,8 @@ class DetailScreen(DeployRunner, Screen):
                 for r in inventory.rows_for(self.app.session, "h")
                 if r.get("path", "").startswith(prefix)
             }
-        except Exception:  # noqa: BLE001 - the rest of the page is still worth showing
+        except Exception as exc:  # noqa: BLE001 - the rest of the page is still worth showing
+            log_absent("cluster vms", exc)
             return [], 0
 
         rows, agents = self._cluster_vms_rows()
@@ -3397,7 +3415,8 @@ class DetailScreen(DeployRunner, Screen):
                 subprocess.call(command.split())
             except FileNotFoundError:
                 print("ssh is not on PATH", flush=True)
-            except KeyboardInterrupt:
+            except KeyboardInterrupt as exc:
+                log_absent("run ssh", exc)
                 pass
         self._say(f"back from {command}")
 
@@ -3629,7 +3648,8 @@ class DetailScreen(DeployRunner, Screen):
 
         try:
             return related.related(self.app.session, self.row)
-        except Exception:  # noqa: BLE001 - navigation must never break the page
+        except Exception as exc:  # noqa: BLE001 - navigation must never break the page
+            log_absent("children", exc)
             return []
 
     def action_copy_menu(self) -> None:
