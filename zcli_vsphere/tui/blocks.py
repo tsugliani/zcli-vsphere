@@ -1208,22 +1208,15 @@ class PageBlocks:
         return out
     def _cluster_blocks(self):
         row = self.row
-        summary = row.get("summary")
-
-        capacity = [
-            ("hosts", str(getattr(summary, "numHosts", 0)), None),
-            ("cpu", f"{getattr(summary, 'totalCpu', 0) / 1000:.0f} GHz total", None),
-            ("memory", f"{getattr(summary, 'totalMemory', 0) / 1024**3:.0f} GB total", None),
-            ("evc", getattr(summary, "currentEVCModeKey", None) or theme.DASH, None),
-        ]
+        (_capacity_title, capacity), = pageview.cluster_capacity(row)
 
         if self.live() is None:
-            return [("CAPACITY", capacity)]
+            return [(_capacity_title, capacity)]
 
         try:
             live = metrics.cluster_metrics(self.app.session, row)
         except Exception as exc:  # noqa: BLE001
-            return [("CAPACITY", capacity),
+            return [(_capacity_title, capacity),
                     ("UTILISATION", [("error", str(exc), theme.RED)])]
 
         cells = self.bar_cells_for(LABEL, [
@@ -1309,7 +1302,7 @@ class PageBlocks:
             # reader has to explain to themselves.
             heading += f"   {agents} agent VMs hidden"
         return [
-            ("CAPACITY", capacity),
+            (_capacity_title, capacity),
             ("UTILISATION", usage),
             ("PER HOST", per_host),
             (heading, vms),

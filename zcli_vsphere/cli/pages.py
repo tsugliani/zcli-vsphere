@@ -1192,15 +1192,10 @@ def _as_cli_text(value, style) -> Text:
 
 
 def _cluster_blocks(row: dict, session):
+    from .. import pageview
+
     return [
-        (
-            "CAPACITY",
-            [
-                render.kv("hosts", str(row.get("summary.numHosts", 0))),
-                render.kv("cpu", f"{row.get('summary.totalCpu', 0) / 1000:.0f} GHz"),
-                render.kv("memory", human_bytes(row.get("summary.totalMemory"))),
-            ],
-        ),
+        *_as_kv(pageview.cluster_capacity(row)),
         (
             "SERVICES",
             [
@@ -1211,7 +1206,6 @@ def _cluster_blocks(row: dict, session):
                     else "off",
                 ),
                 render.kv("ha", "on" if row.get("configuration.dasConfig.enabled") else "off"),
-                render.kv("evc", row.get("summary.currentEVCModeKey") or theme.DASH),
             ],
         ),
         *_cluster_live_blocks(row, session),

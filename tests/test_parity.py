@@ -440,6 +440,7 @@ SHARED_PAGES = {
     "va": ("vapp_blocks", ("STATE",)),
     "ds": ("ds_blocks", ("CAPACITY", "ATTACHED")),
     "h": ("host_blocks", ("STATE", "HARDWARE", "LOAD")),
+    "cl": ("cluster_capacity", ("CAPACITY",)),
 }
 
 
@@ -473,7 +474,8 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
     from zcli_vsphere.inventory import rows_for
 
     builders = {"pg": pages._net_blocks, "va": pages._vapp_blocks,
-                "ds": pages._ds_blocks, "h": pages._host_blocks}
+                "ds": pages._ds_blocks, "h": pages._host_blocks,
+                "cl": pages._cluster_blocks}
     session = DemoSession()
     checked = 0
 
@@ -484,7 +486,10 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
         row = rows[0]
         # `ds_blocks` needs to be told how wide its bar is; the others take the row.
         extra = {"bar_cells": 12} if shared_name in ("ds_blocks", "host_blocks") else {}
-        shared = dict(getattr(pageview, shared_name)(session, row, **extra))
+        # `cluster_capacity` reads the row and nothing else — no session, no bar.
+        build = getattr(pageview, shared_name)
+        shared = dict(build(row) if shared_name == "cluster_capacity"
+                      else build(session, row, **extra))
         assert set(owned) <= set(shared), (
             f"{shared_name} no longer builds {owned}: {list(shared)}")
 
@@ -499,7 +504,7 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
             assert got == want, f"{tag}.{section} differs on the command line: {got} != {want}"
             checked += 1
 
-    assert checked >= 7, f"only {checked} shared sections were compared"
+    assert checked >= 8, f"only {checked} shared sections were compared"
 
 
 def _documented_commands() -> list[tuple[str, str]]:

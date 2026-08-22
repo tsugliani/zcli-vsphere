@@ -5,7 +5,7 @@
 **61 files, +6,667 / −6,189** and the tests **94 files, +1,567 / −856**.
 
 The work is the audit in `docs/opus-xhigh-report.md` — items 1–19 and 21–24 complete,
-item 20 four pairs of thirteen — plus six things reported directly.
+item 20 five pairs of thirteen — plus six things reported directly.
 
 Read this in three passes if you are short of time: **§1 what changed for you**, then
 **§2 what changed under it**, then **§3 the three places I was wrong**, which is where a
@@ -89,7 +89,7 @@ members wait for Tools. This tool no longer reads that table back, prints it, or
 
 ### Pages that changed content (item 20)
 
-Four of thirteen builder pairs are now one function serving both surfaces.
+Five of thirteen builder pairs are now one function serving both surfaces.
 
 | Page | The command line gains | The page gains |
 |---|---|---|
@@ -97,6 +97,7 @@ Four of thirteen builder pairs are now one function serving both surfaces.
 | vApp | — | — (both lose the start order) |
 | datastore | host **names**, each mount's accessibility, and which host in the cluster cannot see it | `uncommitted` |
 | host | the release name and `↑ … 14 behind` | `datastores` and `networks` counts |
+| cluster | an `evc` row it did not have | `memory —` rather than `0 GB total` on an empty cluster |
 
 The host page is two rows taller, so one evacuation line now sits below the fold at 34
 rows. Nothing is lost; the page scrolls.
@@ -203,10 +204,16 @@ cluster resolves to none.
 
 ## 4 · What is not done
 
-**Item 20, nine pairs of thirteen.** The VM page (62 CLI / 116 TUI lines) and the cluster
-page (24 / 109 — the most divergent, where the page has four times the content), plus the
+**Item 20, eight pairs of thirteen.** The VM page (62 CLI / 116 TUI lines) and the rest of
+the cluster page — its CAPACITY is shared, its UTILISATION and PER HOST are not — plus the
 evacuation rows, the vSAN rows, the breakdown rows and the VM-listing rows, each a pair of
 its own.
+
+The cluster page is where the next real finding is likely to be: the two surfaces read the
+same four properties from *different shapes* — the page off the `summary` managed object,
+the command line off the flattened row — which is how one of them came to carry `evc` and
+the other did not, and which made the first version of the shared builder print zeros on
+one surface.
 
 **`docs/shortcuts.md` still claims to be current and is not.** It opens "checked against
 the code" and predates `S`, `m`, `+`, `b` and `Shift+Q`. Generate it or delete it.

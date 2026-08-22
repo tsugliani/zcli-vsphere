@@ -740,6 +740,32 @@ def host_blocks(session, row: dict, *, bar_cells: int, hint=None) -> list:
     ]
 
 
+def cluster_capacity(row: dict) -> list:
+    """What a cluster is, in four numbers, for both surfaces.
+
+    The two read the same four properties from *different shapes* — the page off the
+    `summary` managed object, the command line off the flattened row — which is how one of
+    them came to carry `evc` and the other did not, and would have made a shared builder
+    that read only one of them print zeros on the other surface.
+    """
+    from . import theme
+
+    def prop(name: str, default=None):
+        """`summary.numHosts`, whether the row flattened it or kept the object."""
+        flat = row.get(f"summary.{name}")
+        if flat is not None:
+            return flat
+        return getattr(row.get("summary"), name, default)
+
+    memory = prop("totalMemory", 0) or 0
+    return [("CAPACITY", [
+        ("hosts", str(prop("numHosts", 0) or 0), None),
+        ("cpu", f"{(prop('totalCpu', 0) or 0) / 1000:.0f} GHz total", None),
+        ("memory", f"{human_bytes(memory)} total" if memory else theme.DASH, None),
+        ("evc", prop("currentEVCModeKey") or theme.DASH, None),
+    ])]
+
+
 # ── what is worth copying ────────────────────────────────────────────────────
 # Lifted out of `DetailScreen`, where it was a method: the three list screens all wanted
 # this answer and all three got it by constructing a detail Screen and calling a private
