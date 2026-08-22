@@ -7,6 +7,7 @@ from rich.padding import Padding
 from rich.text import Text
 
 from .. import inventory, objects, render, theme
+from ..log import absent as log_absent
 from ..objects import TYPES, plural
 from .across import across as _across
 from .across import report_unreachable as _report_unreachable
@@ -20,12 +21,19 @@ SECTION_HELP = "Only these sections, repeatable. `--section ?` lists them."
 def ls_cmd(
     ctx: typer.Context,
     path: str = typer.Argument("/", help="Inventory path to list."),
+    tree: bool = typer.Option(False, "--tree",
+                              help="Everything below this path, as a tree."),
+    depth: int = typer.Option(0, "--depth",
+                              help="How far down --tree goes. 0 is all the way."),
 ) -> None:
-    """Walk one level of the inventory path tree."""
+    """Walk one level of the inventory path tree, or all of it with `--tree`."""
     from . import state_of
 
     state = state_of(ctx)
     session = state.session()
+    if tree:
+        _ls_tree(state, session, path, depth)
+        return
     rows = inventory.ls(session, path)
 
     if state.as_json:
@@ -40,22 +48,113 @@ def ls_cmd(
 
     out = render.console()
     out.print()
+    # Two measured columns, because everything after them has to line up. `-i` decides
+    # whether the first is drawn at all — the identifier is a column somebody asks for —
+    # and the second is the path, which is what pushed `2 children` and `● on` to a
+    # different place on every row: they started wherever the path happened to end.
+    #
+    # Measured rather than fixed, and never cut: these are inventory paths, so the widest
+    # is whatever somebody named a folder, and the note beside it is three words.
+    def label(row: dict) -> str:
+        return row.get("name", "") if state.long else row["path"]
+
+    moref_width = max((len(row["moref"]) for row in rows), default=0) + 2
+    label_width = max((len(label(row)) for row in rows), default=0) + 3
+
     for row in rows:
         line = Text("  ")
         if state.moref:
-            line.append(f"{row['moref']:<14}", style="muted")
+            line.append(f"{row['moref']:<{moref_width}}", style="muted")
         line.append_text(objects.marker(row["tag"]))
-        line.append(row["path"] if not state.long else row.get("name", ""))
+        note = Text()
         if row["tag"] in ("f", "dc") and row.get("childEntity") is not None:
-            line.append(f"   {len(row['childEntity'])} children", style="muted")
+            note = Text(plural(len(row["childEntity"]), "child", "children"),
+                        style="muted")
         elif row.get("runtime.powerState"):
             glyph, style = theme.power_glyph(row["runtime.powerState"])
-            line.append("   ")
-            line.append(f"{glyph} {'on' if row['runtime.powerState'] == 'poweredOn' else 'off'}",
+            note = Text(f"{glyph} {'on' if row['runtime.powerState'] == 'poweredOn' else 'off'}",
                         style=style)
+        # Padded only where there is something to line up against; a listing of plain
+        # folders should not carry a column of trailing spaces.
+        line.append(f"{label(row):<{label_width}}" if note.plain else label(row))
+        line.append_text(note)
         out.print(line)
     noun = "entry" if len(rows) == 1 else "entries"
     out.print(Padding(Text(f"{len(rows)} {noun}", style="muted"), (1, 0, 1, 2)))
+
+
+def _ls_tree(state, session, path: str, depth: int) -> None:
+    """Everything below a path, as a tree.
+
+    `ls` answers "what is in here", one level at a time, which is the right answer when
+    you know where you are going and a poor one when you are trying to see the shape of
+    something. The explorer draws that shape and the command line could not.
+
+    Built on `inventory.ls` rather than a second walk of its own: whatever `ls` shows for
+    one level — including the vApps a folder holds, which live in the other hierarchy and
+    no path prefix reaches — this shows for all of them. A container is anything the
+    descriptor table calls one, so the types it descends into are the same types the
+    explorer's lenses do, and a type added there is a type this walks.
+    """
+    from ..objects import TYPES
+
+    seen: set[str] = set()
+    flat: list[tuple[int, dict]] = []
+
+    def walk(where: str, level: int) -> None:
+        if depth and level >= depth:
+            return
+        try:
+            children = inventory.ls(session, where)
+        except Exception as exc:  # noqa: BLE001 - one unreadable branch is not the tree
+            log_absent(f"ls {where}", exc)
+            return
+        for row in children:
+            # A vApp is in two hierarchies and a pool holds VMs that are also in a folder,
+            # so the same object can be reached twice. Drawn once, under whichever parent
+            # got there first.
+            if row["moref"] in seen:
+                continue
+            seen.add(row["moref"])
+            flat.append((level, row))
+            if TYPES[row["tag"]].container:
+                walk(row["path"], level + 1)
+
+    walk(path, 0)
+
+    if state.as_json:
+        render.print_json([{"depth": level, "type": row["tag"], "name": row.get("name"),
+                            "path": row["path"], "moref": row["moref"]}
+                           for level, row in flat])
+        return
+
+    out = render.console()
+    out.print()
+    if not flat:
+        out.print(Padding(Text("nothing below this path", style="muted"), (0, 0, 1, 2)))
+        return
+
+    stems = render.tree_prefixes([level for level, _row in flat], indent="  ")
+    names = [row.get("name", "") for _level, row in flat]
+    # The stem and the name share a column, so everything after them lines up however deep
+    # the tree goes — the same arithmetic `env version` and `vm snapshot tree` use.
+    column = render.tree_column(stems, names) + 2
+    kind = max(len(TYPES[row["tag"]].label) for _level, row in flat) + 2
+    moref = max(len(row["moref"]) for _level, row in flat) + 2
+    for (_level, row), stem in zip(flat, stems, strict=True):
+        line = Text(stem, style=theme.LINE)
+        if state.moref:
+            line.append(f"{row['moref']:<{moref}}", style="muted")
+        line.append_text(objects.marker(row["tag"]))
+        line.append(f"{row.get('name', ''):<{column - len(stem)}}", style="ink")
+        # The type in its own column, so the power marks line up down the page rather
+        # than sitting wherever each word happened to end.
+        line.append(f"{TYPES[row['tag']].label.lower():<{kind}}", style="muted")
+        if row.get("runtime.powerState"):
+            glyph, style = theme.power_glyph(row["runtime.powerState"])
+            line.append(glyph, style=style)
+        out.print(line)
+    out.print(Padding(Text(plural(len(flat), "object"), style="muted"), (1, 0, 1, 2)))
 
 
 def related_cmd(

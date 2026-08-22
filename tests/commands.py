@@ -36,6 +36,11 @@ def leaf_commands(*, aliases: bool = False) -> list[tuple[list[str], object]]:
         subs = getattr(cmd, "commands", None)
         if subs:
             for name, sub in subs.items():
+                # A hidden *group* is an alias for a visible one — `ds` for `datastore` —
+                # so everything under it is a second spelling rather than a second
+                # command. Walking into it counted every listing twice.
+                if not aliases and getattr(sub, "hidden", False) and getattr(sub, "commands", None):
+                    continue
                 yield from walk(sub, (*path, name))
             return
         yield list(path), cmd

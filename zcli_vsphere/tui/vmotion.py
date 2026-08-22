@@ -156,7 +156,7 @@ class VMotionScreen(ModalScreen[None]):
             # The bar then takes the width, which is what makes it readable at a glance
             # from across the room — the one thing on screen saying "still working".
             room = max(12, self.query_one("#vmotion").size.width - 12)
-            line.append(progress_bar(percent, width=room))
+            line.append(progress_bar(percent, room, settings=self.app.settings))
         self.query_one("#vmotion-result", Static).update(line)
 
     def _moved(self, host: vmotion.Host, error: str | None) -> None:

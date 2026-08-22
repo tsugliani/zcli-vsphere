@@ -641,7 +641,7 @@ def test_every_documented_json_field_exists():
         return names
 
     # The types a documented `--json` pipeline reads, by the command that produces them.
-    by_command = {"vm": "vm", "host": "h", "cluster": "cl", "ds": "ds", "net": "pg",
+    by_command = {"vm": "vm", "host": "h", "cluster": "cl", "datastore": "ds", "network": "pg",
                   "vapp": "va", "pool": "rp", "template": "tpl"}
 
     # The whole documented line this time, pipe and all — `_documented_commands` stops at

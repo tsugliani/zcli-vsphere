@@ -245,7 +245,12 @@ class SvMotionScreen(ModalScreen[None]):
         result = self.query_one("#svmotion-result", Static)
         if self._moving:
             bar = Text("  ")
-            bar.append_text(progress_bar(self._percent))
+            # The width of the pane, like the host vMotion beside it — this drew a fixed
+            # twelve cells, which is what a table cell gets, in a pane whose whole job at
+            # that moment is to say "still working".
+            room = max(12, self.query_one("#svmotion").size.width - 30)
+            bar.append_text(progress_bar(self._percent, room,
+                                         settings=self.app.settings))
             bar.append(f"  moving to {self._target.name if self._target else '?'} …",
                        style=theme.MUTED)
             result.update(bar)

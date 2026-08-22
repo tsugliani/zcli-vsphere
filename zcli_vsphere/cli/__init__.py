@@ -358,8 +358,8 @@ app.add_typer(env_cmds.app, name="env", help="Manage vSphere connections.")
 app.add_typer(apps.vm_app, name="vm", help="Virtual machines.")
 app.add_typer(apps.host_app, name="host", help="Hosts.")
 app.add_typer(apps.cluster_app, name="cluster", help="Clusters.")
-app.add_typer(apps.net_app, name="net", help="Networks.")
-app.add_typer(apps.ds_app, name="ds", help="Datastores.")
+app.add_typer(apps.net_app, name="network", help="Networks.")
+app.add_typer(apps.ds_app, name="datastore", help="Datastores.")
 app.add_typer(apps.vapp_app, name="vapp", help="vApps (VirtualApp containers).")
 app.add_typer(apps.pool_app, name="pool", help="Resource pools.")
 app.add_typer(apps.alarm_app, name="alarm", help="Triggered alarms.")
@@ -406,8 +406,16 @@ def _alias(command, name: str, *, hidden: bool = True):
     return other
 
 
+# Short names for the two groups whose full ones are worth typing out in help and not
+# worth typing out at a prompt. The full name is the command — a group called `net` reads
+# as an abbreviation of something, and which something is exactly what a reader of
+# `--help` is trying to find out — and the short one is the shortcut it stays available
+# as, the same bargain `ls` makes with `list`.
+GROUP_SHORTCUTS = {"network": "net", "datastore": "ds"}
+
+
 def _add_aliases(group) -> None:
-    """`ls` for every `list`.
+    """`ls` for every `list`, and the short name for the groups that have one.
 
     Walked over the command tree rather than written out sixteen times: `ls` is muscle
     memory from every shell anybody has used, and a listing that answers to it in nine
@@ -421,7 +429,15 @@ def _add_aliases(group) -> None:
     for registered in list(group.registered_commands):
         if registered.name == "list":
             group.registered_commands.append(_alias(registered, "ls"))
-    for sub in group.registered_groups:
+    for sub in list(group.registered_groups):
+        short = GROUP_SHORTCUTS.get(sub.name or "")
+        if short:
+            import copy
+
+            other = copy.copy(sub)
+            other.name = short
+            other.hidden = True
+            group.registered_groups.append(other)
         _add_aliases(sub.typer_instance)
 
 

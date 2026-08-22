@@ -89,12 +89,26 @@ def _clock(when, *, date: bool = True) -> Text:
     return Text(stamp(when) if date else f"{when:%H:%M:%S}", style=theme.MUTED)
 
 
-def progress_bar(percent: float, width: int = 12) -> Text:
+def progress_bar(percent: float, width: int = 12, *, settings: object | None = None) -> Text:
     """A bar that stays legible at 0% and 100%.
 
     Deliberately not the usage gradient: a task at 90% is nearly *done*, which is good news,
     whereas a datastore at 90% is nearly full. Same number, opposite meaning.
+
+    `width` is the room the caller has, and `settings` decides what to do with it. Without
+    it a progress bar answered to nothing: F10's bar width governed the bars on every
+    detail page and none of the ones that *move*, and the storage vMotion pane drew a fixed
+    twelve cells beside a host vMotion that took the whole pane.
+
+    Not `theme.bar_cells` outright, and this is the one place the two kinds of bar differ:
+    that rule caps a usage bar at `BAR_MAX`, because a datastore's fullness is a shape you
+    read at a glance and forty cells is as much shape as it has. A migration bar is the
+    subject of the pane it is in — the one thing on screen saying "still working" — and
+    takes the room it is given. So a *fixed* width is honoured, since somebody who pinned
+    bars to twenty cells meant all of them, and auto keeps the room.
     """
+    if settings is not None:
+        width = theme.bar_cells(width, settings) if not settings.auto_bars else width
     percent = max(0.0, min(100.0, float(percent)))
     filled = round(percent / 100 * width)
     bar = Text()
@@ -327,24 +341,28 @@ class TaskScreen(Screen):
     # The state glyph is not in here. It is the first thing the eye lands on and it is one
     # cell wide; making it optional would be offering to turn off the thing the view is
     # for.
+    # Each builder takes the task *and* the settings: the progress cell is a bar, and a
+    # bar that ignores the app's bar setting is the inconsistency this had. The others
+    # take it and ignore it, which is cheaper than two shapes of builder.
     COLUMNS = (
-        ("task", "TASK", lambda t: Text(t.name, style=theme.INK)),
-        ("object", "OBJECT", lambda t: Text(t.target, style=theme.INK)),
+        ("task", "TASK", lambda t, s: Text(t.name, style=theme.INK)),
+        ("object", "OBJECT", lambda t, s: Text(t.target, style=theme.INK)),
         ("progress", "PROGRESS",
-         lambda t: progress_bar(t.progress) if t.state in ("running", "queued")
+         lambda t, s: progress_bar(t.progress, settings=s) if t.state in ("running", "queued")
          else Text(t.error if t.error else "", style=theme.RED)),
         ("state", "STATE",
-         lambda t: Text(t.state, style=theme.role(TASK_COLOUR.get(t.state, "MUTED")))),
-        ("user", "USER", lambda t: Text(short_user(t.user), style=theme.MUTED)),
-        ("started", "STARTED", lambda t: _clock(t.started or t.queued)),
-        ("ended", "ENDED", lambda t: _clock(t.completed, date=False)),
+         lambda t, s: Text(t.state, style=theme.role(TASK_COLOUR.get(t.state, "MUTED")))),
+        ("user", "USER", lambda t, s: Text(short_user(t.user), style=theme.MUTED)),
+        ("started", "STARTED", lambda t, s: _clock(t.started or t.queued)),
+        ("ended", "ENDED", lambda t, s: _clock(t.completed, date=False)),
         # Computed, because vCenter reports the two timestamps and no duration, and
         # subtracting them in your head is not reading a table. "DURATION" rather than
         # "TOOK": the column is running time on a task still going and total time on one
         # that has finished, and the past tense only ever described half of that.
         ("duration", "DURATION",
-         lambda t: Text(theme.human_duration(t.seconds),
-                        style=theme.CYAN if t.state in ("running", "queued") else theme.MUTED)),
+         lambda t, s: Text(theme.human_duration(t.seconds),
+                           style=theme.CYAN if t.state in ("running", "queued")
+                           else theme.MUTED)),
     )
 
     def _columns(self):
@@ -480,7 +498,8 @@ class TaskScreen(Screen):
                 }.get(task.state, ("·", theme.MUTED))
                 cell = Text(f" {glyph}", style=colour)
 
-            rows.append([cell, *(build(task) for _key, _header, build in columns)])
+            rows.append([cell, *(build(task, self.app.settings)
+                                 for _key, _header, build in columns)])
         size_columns(table, self.HEADERS, rows)
         for row in rows:
             table.add_row(*row)

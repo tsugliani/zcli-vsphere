@@ -503,7 +503,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
               "add_datastore_wizard_picks_the_adapters",
               "add_datastore_wizard_reads_the_plan_back",
               "add_datastore_wizard_ends_with_a_result_per_host"],
-             """<pre class="term">$ zcli-vsphere -e cloud ds mount NFS-02
+             """<pre class="term">$ zcli-vsphere -e cloud datastore mount NFS-02
 
   <span class="m">mounting</span> NFS-02  <span class="m">zcore.cloud.zpod.io:/FILER/STORAGE01/NFS-02  NFS</span>
 
@@ -512,7 +512,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
 
   <span class="g">2 mounted</span>
 
-$ zcli-vsphere -e cloud ds add NFS-05 --server zcore.cloud.zpod.io --folder /FILER/STORAGE01/NFS-05
+$ zcli-vsphere -e cloud datastore add NFS-05 --server zcore.cloud.zpod.io --folder /FILER/STORAGE01/NFS-05
 
   esxi11.cloud.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
   esxi12.cloud.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
@@ -558,7 +558,7 @@ $ zcli-vsphere -e cloud ds add NFS-05 --server zcore.cloud.zpod.io --folder /FIL
              role and — the useful part — how many members <em>that host</em> can see.
              <code>QuerySyncingVsanObjects</code> gives the resync queue.""",
              [],
-             """<pre class="term">$ zcli-vsphere -e vcf910400 ds info mgmt-domain-cl01-ds-vsan01
+             """<pre class="term">$ zcli-vsphere -e vcf910400 datastore info mgmt-domain-cl01-ds-vsan01
   <span class="m">VSAN</span>
     architecture  ESA (express storage)
     nodes         3   <span class="g">all healthy</span>
@@ -603,7 +603,7 @@ $ zcli-vsphere -e cloud ds add NFS-05 --server zcore.cloud.zpod.io --folder /FIL
              one network you must not place a VM on, and vCenter lists it beside the real
              ones. VLAN 0 reads <code>untagged</code>.""",
              ["network_list"],
-             """<pre class="term">$ zcli-vsphere -e cloud net list
+             """<pre class="term">$ zcli-vsphere -e cloud network list
   <span class="m">NAME                  TYPE    VLAN        SWITCH                 PORTS  HOSTS   VMS</span>
   DSwitch-DVUplinks-20  <span class="y">uplink</span>  0-4094      DSwitch                   12      3     0
   VM Network            dvpg    untagged    DSwitch                  128      3     7</pre>"""),

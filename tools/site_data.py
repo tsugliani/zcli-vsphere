@@ -100,7 +100,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="mount_pane_shows_what_each_host_said",
                 cli="ds-mount-plan",
                 keys="x, then m",
-                command="zcli-vsphere --dry-run ds add NFS-06 --server zcore --folder /F/NFS-06",
+                command="zcli-vsphere --dry-run datastore add NFS-06 --server zcore --folder /F/NFS-06",
                 note="""The reason a failure is readable at all: vCenter reports one as
                 <em>an error occurred during host configuration: .</em> and hides what the
                 host said in a field beside it. Every fault in this tool reads that field
@@ -181,7 +181,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="mount_pane_shows_what_each_host_said",
                 cli="ds-mount-plan",
                 keys="x, then m",
-                command="zcli-vsphere --dry-run ds add NFS-06 --server zcore --folder /F/NFS-06",
+                command="zcli-vsphere --dry-run datastore add NFS-06 --server zcore --folder /F/NFS-06",
                 note="""There is no unmount, and a test enforces it: a datastore with a
                 running VM on it is not recoverable from this side of the API.""",
             ),
@@ -198,7 +198,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="add_datastore_wizard_reads_the_plan_back",
                 cli="vmknics",
                 keys="x, then +",
-                command="zcli-vsphere ds vmknics",
+                command="zcli-vsphere datastore vmknics",
             ),
             Case(
                 slug="rel-024-faults",
@@ -495,8 +495,8 @@ RELEASES: tuple[Release, ...] = (
 # being left out, so the guard can tell "nothing to show" from "nobody looked".
 PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "find-explorer": ("explorer_hosts_and_clusters", "ls", "zcli-vsphere ls /"),
-    "find-lenses": ("explorer_storage", "ds-list", "zcli-vsphere ds list"),
-    "find-lists": ("network_list", "net-list", "zcli-vsphere net list"),
+    "find-lenses": ("explorer_storage", "ds-list", "zcli-vsphere datastore list"),
+    "find-lists": ("network_list", "net-list", "zcli-vsphere network list"),
     "find-palette": ("palette_groups_every_type", "find", "zcli-vsphere find vcsa"),
     # The capture is a name search; the page is about addresses. Retaking it needs the
     # lab, which was unreachable when this was written — so the page states what the
@@ -526,19 +526,19 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "storage-vm": ("detail_screen_vm", "vm-storage",
                    'zcli-vsphere vm info vcsa -s "storage, guest-filesystems"'),
     "storage-mount": ("mount_pane_shows_what_each_host_said", "ds-mount-plan",
-                      'zcli-vsphere --dry-run ds add NFS-06 --server zcore --folder /F/NFS-06'),
+                      'zcli-vsphere --dry-run datastore add NFS-06 --server zcore --folder /F/NFS-06'),
     "storage-datastore": ("detail_screen_datastore", "ds-info",
-                          "zcli-vsphere ds info NFS-01"),
+                          "zcli-vsphere datastore info NFS-01"),
     "storage-vsan": ("detail_screen_datastore", "ds-vsan",
-                     "zcli-vsphere ds info mgmt-domain-cl01-ds-vsan01 -s vsan"),
+                     "zcli-vsphere datastore info mgmt-domain-cl01-ds-vsan01 -s vsan"),
     "storage-policy": ("detail_screen_vm", "vm-storage",
                        "zcli-vsphere vm info vcsa -s storage"),
     "storage-snapshots": ("detail_screen_vm", "snapshot-tree",
                           "zcli-vsphere -e vcf910400 vm snapshot tree"),
-    "storage-balance": ("datastore_list", "ds-list", "zcli-vsphere ds list"),
+    "storage-balance": ("datastore_list", "ds-list", "zcli-vsphere datastore list"),
     "storage-host": ("vcenter_detail", "host-storage",
                      "zcli-vsphere host info esxi11 -s storage-devices"),
-    "net-standard": ("network_list", "net-info", "zcli-vsphere net info 'VM Network'"),
+    "net-standard": ("network_list", "net-info", "zcli-vsphere network info 'VM Network'"),
     "net-topology": ("vcenter_detail", "host-network",
                      'zcli-vsphere host info esxi11 -s "network-topology, vmkernel-ports"'),
     "net-vm": ("every_pane_has_a_picture[nics.NicScreen]", "vm-network",
@@ -563,7 +563,7 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "deploy-catalog": ("template_manager", "template-list", "zcli-vsphere template list"),
     "deploy-sync": ("sync_in_progress", "template-list", "zcli-vsphere template list"),
     "deploy-deploy": ("deploy_wizard", "vm-list", "zcli-vsphere vm list --limit 8"),
-    "deploy-placement": ("compute_picker", "ds-list", "zcli-vsphere ds list"),
+    "deploy-placement": ("compute_picker", "ds-list", "zcli-vsphere datastore list"),
     "deploy-properties": ("template_property_sheet", "vm-info",
                           "zcli-vsphere vm info vcsa"),
     "lifecycle-updates": ("host_detail_update_block", "updates", "zcli-vsphere env version"),
@@ -601,9 +601,9 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "look-bars": ("host_list_marks_what_is_behind", "host-list", "zcli-vsphere host list"),
     # The rest of the pages that had a screen and no command.
     "read-vm": ("detail_screen_vm", "vm-info", "zcli-vsphere vm info vcsa"),
-    "read-datastore": ("detail_screen_datastore", "ds-info", "zcli-vsphere ds info NFS-01"),
+    "read-datastore": ("detail_screen_datastore", "ds-info", "zcli-vsphere datastore info NFS-01"),
     "read-vapp": ("detail_screen_vapp", "vapp-info", "zcli-vsphere vapp list"),
-    "net-list": ("network_list", "net-list", "zcli-vsphere net list"),
+    "net-list": ("network_list", "net-list", "zcli-vsphere network list"),
     "op-alarms": ("alarm_pane", "alarms", "zcli-vsphere alarm list"),
     "deploy-add": ("template_add_form", "template-list", "zcli-vsphere template list"),
     "deploy-wizard": ("deploy_wizard", "template-list", "zcli-vsphere template list"),
@@ -841,7 +841,7 @@ TOPICS: tuple[Page, ...] = (
                 tui="detail_screen_datastore",
                 cli="ds-info",
                 keys="Enter on a datastore",
-                command="zcli-vsphere ds info NFS-01",
+                command="zcli-vsphere datastore info NFS-01",
             ),
             Case(
                 slug="inspect",

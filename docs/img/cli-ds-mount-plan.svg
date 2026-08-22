@@ -19,71 +19,71 @@
         font-weight: 700;
     }
 
-    .terminal-2011817412-matrix {
+    .terminal-1063774388-matrix {
         font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-2011817412-title {
+    .terminal-1063774388-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-2011817412-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-2011817412-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-2011817412-r3 { fill: #ced6e0 }
-.terminal-2011817412-r4 { fill: #737e8c }
-.terminal-2011817412-r5 { fill: #a98cd8 }
-.terminal-2011817412-r6 { fill: #8fa3c4 }
+    .terminal-1063774388-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-1063774388-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-1063774388-r3 { fill: #ced6e0 }
+.terminal-1063774388-r4 { fill: #737e8c }
+.terminal-1063774388-r5 { fill: #a98cd8 }
+.terminal-1063774388-r6 { fill: #8fa3c4 }
     </style>
 
     <defs>
-    <clipPath id="terminal-2011817412-clip-terminal">
+    <clipPath id="terminal-1063774388-clip-terminal">
       <rect x="0" y="0" width="1267.8" height="365.0" />
     </clipPath>
-    <clipPath id="terminal-2011817412-line-0">
+    <clipPath id="terminal-1063774388-line-0">
     <rect x="0" y="1.5" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-1">
+<clipPath id="terminal-1063774388-line-1">
     <rect x="0" y="25.9" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-2">
+<clipPath id="terminal-1063774388-line-2">
     <rect x="0" y="50.3" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-3">
+<clipPath id="terminal-1063774388-line-3">
     <rect x="0" y="74.7" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-4">
+<clipPath id="terminal-1063774388-line-4">
     <rect x="0" y="99.1" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-5">
+<clipPath id="terminal-1063774388-line-5">
     <rect x="0" y="123.5" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-6">
+<clipPath id="terminal-1063774388-line-6">
     <rect x="0" y="147.9" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-7">
+<clipPath id="terminal-1063774388-line-7">
     <rect x="0" y="172.3" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-8">
+<clipPath id="terminal-1063774388-line-8">
     <rect x="0" y="196.7" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-9">
+<clipPath id="terminal-1063774388-line-9">
     <rect x="0" y="221.1" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-10">
+<clipPath id="terminal-1063774388-line-10">
     <rect x="0" y="245.5" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-11">
+<clipPath id="terminal-1063774388-line-11">
     <rect x="0" y="269.9" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-12">
+<clipPath id="terminal-1063774388-line-12">
     <rect x="0" y="294.3" width="1268.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2011817412-line-13">
+<clipPath id="terminal-1063774388-line-13">
     <rect x="0" y="318.7" width="1268.8" height="24.65"/>
             </clipPath>
     </defs>
@@ -95,24 +95,24 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-2011817412-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-1063774388-clip-terminal)">
     
-    <g class="terminal-2011817412-matrix">
-    <text class="terminal-2011817412-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-2011817412-line-0)">$&#160;</text><text class="terminal-2011817412-r2" x="24.4" y="20" textLength="1024.8" clip-path="url(#terminal-2011817412-line-0)">zcli-vsphere&#160;-e&#160;cloud&#160;--dry-run&#160;ds&#160;add&#160;NFS-06&#160;--server&#160;zcore.cloud.zpod.io&#160;--folder&#160;</text><text class="terminal-2011817412-r3" x="1268.8" y="20" textLength="12.2" clip-path="url(#terminal-2011817412-line-0)">
-</text><text class="terminal-2011817412-r2" x="0" y="44.4" textLength="451.4" clip-path="url(#terminal-2011817412-line-1)">/FILER/STORAGE01/NFS-06&#160;--vmknic&#160;vmk0</text><text class="terminal-2011817412-r3" x="1268.8" y="44.4" textLength="12.2" clip-path="url(#terminal-2011817412-line-1)">
-</text><text class="terminal-2011817412-r3" x="1268.8" y="68.8" textLength="12.2" clip-path="url(#terminal-2011817412-line-2)">
-</text><text class="terminal-2011817412-r4" x="24.4" y="93.2" textLength="146.4" clip-path="url(#terminal-2011817412-line-3)">would&#160;mount&#160;</text><text class="terminal-2011817412-r2" x="170.8" y="93.2" textLength="73.2" clip-path="url(#terminal-2011817412-line-3)">NFS-06</text><text class="terminal-2011817412-r3" x="1268.8" y="93.2" textLength="12.2" clip-path="url(#terminal-2011817412-line-3)">
-</text><text class="terminal-2011817412-r3" x="1268.8" y="117.6" textLength="12.2" clip-path="url(#terminal-2011817412-line-4)">
-</text><text class="terminal-2011817412-r4" x="48.8" y="142" textLength="122" clip-path="url(#terminal-2011817412-line-5)">server&#160;&#160;&#160;&#160;</text><text class="terminal-2011817412-r3" x="170.8" y="142" textLength="524.6" clip-path="url(#terminal-2011817412-line-5)">zcore.cloud.zpod.io:/FILER/STORAGE01/NFS-06</text><text class="terminal-2011817412-r3" x="1268.8" y="142" textLength="12.2" clip-path="url(#terminal-2011817412-line-5)">
-</text><text class="terminal-2011817412-r4" x="48.8" y="166.4" textLength="122" clip-path="url(#terminal-2011817412-line-6)">protocol&#160;&#160;</text><text class="terminal-2011817412-r5" x="170.8" y="166.4" textLength="36.6" clip-path="url(#terminal-2011817412-line-6)">NFS</text><text class="terminal-2011817412-r3" x="1268.8" y="166.4" textLength="12.2" clip-path="url(#terminal-2011817412-line-6)">
-</text><text class="terminal-2011817412-r4" x="48.8" y="190.8" textLength="122" clip-path="url(#terminal-2011817412-line-7)">access&#160;&#160;&#160;&#160;</text><text class="terminal-2011817412-r3" x="170.8" y="190.8" textLength="122" clip-path="url(#terminal-2011817412-line-7)">read-write</text><text class="terminal-2011817412-r3" x="1268.8" y="190.8" textLength="12.2" clip-path="url(#terminal-2011817412-line-7)">
-</text><text class="terminal-2011817412-r3" x="1268.8" y="215.2" textLength="12.2" clip-path="url(#terminal-2011817412-line-8)">
-</text><text class="terminal-2011817412-r3" x="48.8" y="239.6" textLength="268.4" clip-path="url(#terminal-2011817412-line-9)">esxi11.cloud.zpod.io&#160;&#160;</text><text class="terminal-2011817412-r6" x="317.2" y="239.6" textLength="97.6" clip-path="url(#terminal-2011817412-line-9)">via&#160;vmk0</text><text class="terminal-2011817412-r3" x="1268.8" y="239.6" textLength="12.2" clip-path="url(#terminal-2011817412-line-9)">
-</text><text class="terminal-2011817412-r3" x="48.8" y="264" textLength="268.4" clip-path="url(#terminal-2011817412-line-10)">esxi12.cloud.zpod.io&#160;&#160;</text><text class="terminal-2011817412-r6" x="317.2" y="264" textLength="97.6" clip-path="url(#terminal-2011817412-line-10)">via&#160;vmk0</text><text class="terminal-2011817412-r3" x="1268.8" y="264" textLength="12.2" clip-path="url(#terminal-2011817412-line-10)">
-</text><text class="terminal-2011817412-r3" x="48.8" y="288.4" textLength="268.4" clip-path="url(#terminal-2011817412-line-11)">esxi13.cloud.zpod.io&#160;&#160;</text><text class="terminal-2011817412-r6" x="317.2" y="288.4" textLength="97.6" clip-path="url(#terminal-2011817412-line-11)">via&#160;vmk0</text><text class="terminal-2011817412-r3" x="1268.8" y="288.4" textLength="12.2" clip-path="url(#terminal-2011817412-line-11)">
-</text><text class="terminal-2011817412-r3" x="1268.8" y="312.8" textLength="12.2" clip-path="url(#terminal-2011817412-line-12)">
-</text><text class="terminal-2011817412-r4" x="24.4" y="337.2" textLength="378.2" clip-path="url(#terminal-2011817412-line-13)">3&#160;host(s)&#160;·&#160;nothing&#160;was&#160;changed</text><text class="terminal-2011817412-r3" x="1268.8" y="337.2" textLength="12.2" clip-path="url(#terminal-2011817412-line-13)">
-</text><text class="terminal-2011817412-r3" x="1268.8" y="361.6" textLength="12.2" clip-path="url(#terminal-2011817412-line-14)">
+    <g class="terminal-1063774388-matrix">
+    <text class="terminal-1063774388-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-1063774388-line-0)">$&#160;</text><text class="terminal-1063774388-r2" x="24.4" y="20" textLength="1110.2" clip-path="url(#terminal-1063774388-line-0)">zcli-vsphere&#160;-e&#160;cloud&#160;--dry-run&#160;datastore&#160;add&#160;NFS-06&#160;--server&#160;zcore.cloud.zpod.io&#160;--folder&#160;</text><text class="terminal-1063774388-r3" x="1268.8" y="20" textLength="12.2" clip-path="url(#terminal-1063774388-line-0)">
+</text><text class="terminal-1063774388-r2" x="0" y="44.4" textLength="451.4" clip-path="url(#terminal-1063774388-line-1)">/FILER/STORAGE01/NFS-06&#160;--vmknic&#160;vmk0</text><text class="terminal-1063774388-r3" x="1268.8" y="44.4" textLength="12.2" clip-path="url(#terminal-1063774388-line-1)">
+</text><text class="terminal-1063774388-r3" x="1268.8" y="68.8" textLength="12.2" clip-path="url(#terminal-1063774388-line-2)">
+</text><text class="terminal-1063774388-r4" x="24.4" y="93.2" textLength="146.4" clip-path="url(#terminal-1063774388-line-3)">would&#160;mount&#160;</text><text class="terminal-1063774388-r2" x="170.8" y="93.2" textLength="73.2" clip-path="url(#terminal-1063774388-line-3)">NFS-06</text><text class="terminal-1063774388-r3" x="1268.8" y="93.2" textLength="12.2" clip-path="url(#terminal-1063774388-line-3)">
+</text><text class="terminal-1063774388-r3" x="1268.8" y="117.6" textLength="12.2" clip-path="url(#terminal-1063774388-line-4)">
+</text><text class="terminal-1063774388-r4" x="48.8" y="142" textLength="122" clip-path="url(#terminal-1063774388-line-5)">server&#160;&#160;&#160;&#160;</text><text class="terminal-1063774388-r3" x="170.8" y="142" textLength="524.6" clip-path="url(#terminal-1063774388-line-5)">zcore.cloud.zpod.io:/FILER/STORAGE01/NFS-06</text><text class="terminal-1063774388-r3" x="1268.8" y="142" textLength="12.2" clip-path="url(#terminal-1063774388-line-5)">
+</text><text class="terminal-1063774388-r4" x="48.8" y="166.4" textLength="122" clip-path="url(#terminal-1063774388-line-6)">protocol&#160;&#160;</text><text class="terminal-1063774388-r5" x="170.8" y="166.4" textLength="36.6" clip-path="url(#terminal-1063774388-line-6)">NFS</text><text class="terminal-1063774388-r3" x="1268.8" y="166.4" textLength="12.2" clip-path="url(#terminal-1063774388-line-6)">
+</text><text class="terminal-1063774388-r4" x="48.8" y="190.8" textLength="122" clip-path="url(#terminal-1063774388-line-7)">access&#160;&#160;&#160;&#160;</text><text class="terminal-1063774388-r3" x="170.8" y="190.8" textLength="122" clip-path="url(#terminal-1063774388-line-7)">read-write</text><text class="terminal-1063774388-r3" x="1268.8" y="190.8" textLength="12.2" clip-path="url(#terminal-1063774388-line-7)">
+</text><text class="terminal-1063774388-r3" x="1268.8" y="215.2" textLength="12.2" clip-path="url(#terminal-1063774388-line-8)">
+</text><text class="terminal-1063774388-r3" x="48.8" y="239.6" textLength="268.4" clip-path="url(#terminal-1063774388-line-9)">esxi11.cloud.zpod.io&#160;&#160;</text><text class="terminal-1063774388-r6" x="317.2" y="239.6" textLength="97.6" clip-path="url(#terminal-1063774388-line-9)">via&#160;vmk0</text><text class="terminal-1063774388-r3" x="1268.8" y="239.6" textLength="12.2" clip-path="url(#terminal-1063774388-line-9)">
+</text><text class="terminal-1063774388-r3" x="48.8" y="264" textLength="268.4" clip-path="url(#terminal-1063774388-line-10)">esxi12.cloud.zpod.io&#160;&#160;</text><text class="terminal-1063774388-r6" x="317.2" y="264" textLength="97.6" clip-path="url(#terminal-1063774388-line-10)">via&#160;vmk0</text><text class="terminal-1063774388-r3" x="1268.8" y="264" textLength="12.2" clip-path="url(#terminal-1063774388-line-10)">
+</text><text class="terminal-1063774388-r3" x="48.8" y="288.4" textLength="268.4" clip-path="url(#terminal-1063774388-line-11)">esxi13.cloud.zpod.io&#160;&#160;</text><text class="terminal-1063774388-r6" x="317.2" y="288.4" textLength="97.6" clip-path="url(#terminal-1063774388-line-11)">via&#160;vmk0</text><text class="terminal-1063774388-r3" x="1268.8" y="288.4" textLength="12.2" clip-path="url(#terminal-1063774388-line-11)">
+</text><text class="terminal-1063774388-r3" x="1268.8" y="312.8" textLength="12.2" clip-path="url(#terminal-1063774388-line-12)">
+</text><text class="terminal-1063774388-r4" x="24.4" y="337.2" textLength="378.2" clip-path="url(#terminal-1063774388-line-13)">3&#160;host(s)&#160;·&#160;nothing&#160;was&#160;changed</text><text class="terminal-1063774388-r3" x="1268.8" y="337.2" textLength="12.2" clip-path="url(#terminal-1063774388-line-13)">
+</text><text class="terminal-1063774388-r3" x="1268.8" y="361.6" textLength="12.2" clip-path="url(#terminal-1063774388-line-14)">
 </text>
     </g>
     </g>

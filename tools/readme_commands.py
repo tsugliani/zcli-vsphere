@@ -72,6 +72,10 @@ def _tree():
         subs = getattr(command, "commands", None)
         if subs:
             for name, sub in subs.items():
+                # A hidden group is a shortcut for a visible one — `ds` for `datastore` —
+                # and listing both invites the reader to wonder how they differ.
+                if getattr(sub, "hidden", False):
+                    continue
                 yield from walk(sub, (*path, name))
             return
         if not getattr(command, "hidden", False) and path:
