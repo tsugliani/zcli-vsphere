@@ -23,7 +23,7 @@ from textual.widgets import Static
 
 from .. import config, log, theme
 from ..config import EVENT_PAGE_MIN
-from .widgets import PaneBar, pane_hints, type_marker
+from .widgets import PaneBar, pane_hints, pane_title, type_marker
 
 
 @dataclass(frozen=True)
@@ -239,8 +239,7 @@ class ValueScreen(ModalScreen[object]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="values", classes="pane-modal"):
-            yield PaneBar(Text(f" {self.title_text}", style=f"bold {theme.INK}"),
-                          classes="pane-title")
+            yield PaneBar(pane_title(self.title_text), classes="pane-title")
             # `VerticalScroll`, as every other pane body is: a plain `Vertical` inside an
             # auto-height modal collapsed to nothing, and the pane rendered as an empty
             # frame over the page behind it.
@@ -323,7 +322,8 @@ class SettingsScreen(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="settings", classes="pane-modal"):
-            yield PaneBar(Text(" Settings", style=f"bold {theme.INK}"), id="settings-title", classes="pane-title")
+            yield PaneBar(pane_title("Settings"), id="settings-title",
+                          classes="pane-title")
             # One tab per view. Headings were enough while there were nine settings; the
             # list grows with every view that gains one, and a pane you scroll past three
             # groups to reach the fourth is a pane that hides its own contents.

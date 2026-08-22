@@ -128,11 +128,11 @@ class KeyHints(Static):
         self.refresh()
 
     def render(self) -> Text:
-        line = Text(" ")
-        for key, label in self._hints:
-            line.append(key, style=theme.AMBER)
-            line.append(f" {label}  ", style=theme.MUTED)
-        return line
+        # Through `pane_hints`, not beside it: this bar and a popup's footer were two
+        # renderings of the same idea with different spacing — two spaces between pairs
+        # here, three there — so a pane opened over a screen changed the rhythm of the
+        # line at the bottom of the terminal.
+        return pane_hints(*self._hints)
 
 
 class Toggle(Static, can_focus=True):

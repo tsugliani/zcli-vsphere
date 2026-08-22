@@ -15,7 +15,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from .. import theme
-from .widgets import PaneBar
+from .widgets import PaneBar, pane_hints, pane_title
 
 SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
     (
@@ -97,11 +97,12 @@ class HelpScreen(ModalScreen[None]):
     def compose(self) -> ComposeResult:
         with Vertical(id="help", classes="pane-modal"):
             yield PaneBar(
-                Text(" Keys", style=f"bold {theme.INK}"), id="help-title", classes="pane-title"
+                pane_title("Keys"), id="help-title", classes="pane-title"
             )
             with VerticalScroll(id="help-body", classes="pane-body"):
                 yield Static(self._body())
-            yield PaneBar(Text(" esc close", style=theme.MUTED), id="help-hint", classes="pane-hints")
+            yield PaneBar(pane_hints(("esc", "close")), id="help-hint",
+                          classes="pane-hints")
 
     def _body(self) -> Text:
         out = Text()

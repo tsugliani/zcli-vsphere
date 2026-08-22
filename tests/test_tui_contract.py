@@ -6900,6 +6900,10 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
                         found = next((w for w in pane.query("*") if kind in w.classes), None)
                         return tuple(found.styles.padding) if found is not None else None
 
+                    def background(kind, pane=screen):
+                        found = next((w for w in pane.query("*") if kind in w.classes), None)
+                        return str(found.styles.background) if found is not None else None
+
                     hints = next((w for w in screen.query("*")
                                   if "pane-hints" in w.classes), None)
                     bottom = modal.region.y + modal.region.height
@@ -6911,6 +6915,17 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
                         "title": padding("pane-title"),
                         "body": padding("pane-body"),
                         "hints": padding("pane-hints"),
+                        # The pane's own padding, and the three backgrounds. Both are how
+                        # two panes drifted while every measurement above still agreed:
+                        # `#help` painted its title bar in `$zc-bar` where every other pane
+                        # uses `$zc-raised`, and `#computepick` and `#picker` set
+                        # `padding: 0 1` on the pane itself — which insets the title bar
+                        # and the footer so they stop reaching the border, and those two
+                        # widgets exist to span the pane.
+                        "pane_padding": tuple(modal.styles.padding),
+                        "title_bg": background("pane-title"),
+                        "body_bg": background("pane-body"),
+                        "hints_bg": background("pane-hints"),
                     }
                 app.pop_screen()
                 for _ in range(4):
@@ -6966,6 +6981,26 @@ def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
                 f"{name}'s {part} padding {got[part]} differs from help's {reference[part]}")
         assert got["body"][0] >= 1 and got["body"][3] >= 2, (
             f"{name}'s body has no breathing room: {got['body']}")
+        assert got["pane_padding"] == (0, 0, 0, 0), (
+            f"{name} pads the pane itself ({got['pane_padding']}), which insets its title "
+            "bar and footer away from the border — the air belongs to .pane-body")
+
+    # And they are the same colour. A confirmation is the one deliberate exception: its
+    # title bar is amber because the pane exists to make somebody stop, and that is a
+    # decision rather than drift — so it is named here instead of being allowed by a
+    # comparison loose enough to let the next one through.
+    amber_titles = {"detail.ConfirmActionScreen", "envs.ConfirmScreen"}
+    for name, got in measured.items():
+        assert got["body_bg"] == reference["body_bg"], (
+            f"{name}'s body is {got['body_bg']}, not {reference['body_bg']}")
+        assert got["hints_bg"] == reference["hints_bg"], (
+            f"{name}'s footer is {got['hints_bg']}, not {reference['hints_bg']}")
+        if name in amber_titles:
+            assert got["title_bg"] != reference["title_bg"], (
+                f"{name} is meant to be marked out by its title bar and no longer is")
+        else:
+            assert got["title_bg"] == reference["title_bg"], (
+                f"{name}'s title bar is {got['title_bg']}, not {reference['title_bg']}")
 
 
 def test_a_pane_header_and_footer_fill_the_pane():

@@ -417,31 +417,19 @@ HelpScreen {
     background: $zc-panel 75%;
 }
 
+/* Height only. Border, background, the title bar and the footer come from
+   `.pane-modal`, `.pane-title` and `.pane-hints` — this pane used to re-declare all four,
+   including a title bar in `$zc-bar` where every other pane gets `$zc-raised` and a
+   `border-top` on the footer that no other pane has. The keys overlay looked like a
+   different application's dialog, which for the pane that documents the keymap is the
+   worst one to have looking different. */
 #help {
     height: 80%;
-    border: solid $zc-line;
-    background: $zc-panel;
 }
 
 /* Fixed height, so the body takes the slack — see `.pane-body`. */
 #help-body {
     height: 1fr;
-}
-
-#help-title {
-    height: 1;
-    background: $zc-bar;
-    color: $zc-ink;
-}
-
-#help-body {
-    background: $zc-panel;
-}
-
-#help-hint {
-    height: 1;
-    color: $zc-muted;
-    border-top: solid $zc-line;
 }
 
 #prompt-input {
@@ -485,27 +473,17 @@ ValueScreen {
     max-height: 20;
 }
 
+/* Width and the two heights. Everything else — border, background, the title bar, the
+   footer — comes from the shared classes, which this pane used to restate. */
 #copy {
     width: 76;
     height: auto;
     max-height: 80%;
-    border: solid $zc-line;
-    background: $zc-panel;
-}
-
-#copy-title {
-    height: 1;
-    background: $zc-raised;
 }
 
 #copy-body {
     height: auto;
     max-height: 24;
-}
-
-#copy-hint {
-    height: 1;
-    background: $zc-raised;
 }
 
 
@@ -552,13 +530,13 @@ ValueScreen {
     width: auto;
 }
 
+/* Width and height only: the border, background and padding come from `.pane-modal`.
+   This pane inset itself by a cell, which stopped its title bar and footer reaching the
+   border — the two pieces of the skeleton whose whole job is to span the pane. */
 #computepick {
     width: 66;
     height: auto;
     max-height: 70%;
-    border: solid $zc-line;
-    background: $zc-panel;
-    padding: 0 1;
 }
 
 #computepick-title, #computepick-hint {
@@ -567,11 +545,11 @@ ValueScreen {
     margin: 0 -1;
 }
 
+/* `padding: 0` here removed the line of air `.pane-body` gives every other pane's
+   content, so the tree started against the title bar. */
 #computetree {
     height: auto;
     max-height: 100%;
-    background: $zc-panel;
-    padding: 0;
 }
 
 /* Border, background and padding come from `.pane-modal`; this sets the two things that
@@ -604,13 +582,11 @@ ValueScreen {
     background: $zc-selected;
 }
 
+/* Same: width and height, and the skeleton for the rest. */
 #picker {
     width: 76;
     height: auto;
     max-height: 80%;
-    border: solid $zc-line;
-    background: $zc-panel;
-    padding: 0 1;
 }
 
 #picker-body {

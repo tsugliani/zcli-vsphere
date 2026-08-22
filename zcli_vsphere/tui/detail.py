@@ -450,8 +450,8 @@ class ChildPicker(ModalScreen[dict | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="picker", classes="pane-modal"):
-            yield PaneBar(Text(f" {self.title_text} · {self.subtitle}",
-                              style=f"bold {theme.INK}"), id="picker-title", classes="pane-title")
+            yield PaneBar(pane_title(f"{self.title_text} · {self.subtitle}"),
+                          id="picker-title", classes="pane-title")
             yield Input(placeholder="filter…", id="picker-input")
             body = VerticalScroll(Static(id="picker-list"), id="picker-body", classes="pane-body")
             # Clicking a scrollable container gives it focus, and it would then eat the
@@ -900,7 +900,7 @@ class EventScreen(ModalScreen[None]):
         width = body.size.width or int(self.app.size.width * 0.9)
         body.update(pageview.event_lines(shown, width, query))
 
-        title = Text(f" {self.row.get('name', '?')} · events", style=f"bold {theme.INK}")
+        title = pane_title(f"{self.row.get('name', '?')} · events")
         if query:
             # What was hidden, not just what is left: a filtered pane that says only its
             # own count reads as an object with very little history.
@@ -957,13 +957,16 @@ class CopyScreen(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="copy", classes="pane-modal"):
-            yield PaneBar(Text(f" Copy · {self.title_text}", style=f"bold {theme.INK}"),
+            yield PaneBar(pane_title(f"Copy · {self.title_text}"),
                          id="copy-title", classes="pane-title")
             with VerticalScroll(id="copy-body", classes="pane-body"):
                 yield Static(self._body())
-            yield PaneBar(Text(f" press a key to copy   {self.JSON_KEY} json   esc close",
-                              style=theme.MUTED),
-                         id="copy-hint", classes="pane-hints")
+            # `pane_hints`, not a sentence in the muted style: this pane spelled its keys
+            # in the label colour, which is the one thing a footer must not do — the
+            # letter you are being asked to press looked like the words around it.
+            yield PaneBar(pane_hints(("a-z", "copy that line"), (self.JSON_KEY, "json"),
+                                     ("esc", "close")),
+                          id="copy-hint", classes="pane-hints")
 
     def as_json(self) -> str:
         """This object as `zcli-vsphere --json` gives it.

@@ -22,7 +22,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from .. import config, log, theme
-from .widgets import PaneBar, pane_hints
+from .widgets import PaneBar, pane_hints, pane_title
 
 # loguru's own scheme, in this app's palette: debug recedes, info is ordinary text,
 # success and warning and error escalate. Kept as a table rather than an if-chain so a
@@ -112,7 +112,7 @@ class LogScreen(ModalScreen[None]):
         # the bottom every second while they are reading further up is unusable.
         at_end = body.scroll_offset.y >= body.max_scroll_y - 1
 
-        title = Text(" Logs  ", style=f"bold {theme.INK}")
+        title = pane_title("Logs  ")
         title.append(f"{self.level}",
                      style=theme.role(LEVEL_COLOUR.get(self.level, "INK")))
         title.append(f" and above · {len(entries)} of {len(log.TAIL)} buffered",
