@@ -955,18 +955,6 @@ VAPP_PROPS = (
 )
 
 
-def vapp_group_count(row: dict) -> int | None:
-    """How many start-order groups a vApp has, or `null` when it declares none."""
-    entities = _g(row, "vAppConfig.entityConfig", []) or []
-    orders = {e.startOrder for e in entities if e.startOrder is not None}
-    return len(orders) or None
-
-
-def vapp_groups(row: dict) -> str:
-    count = vapp_group_count(row)
-    return str(count) if count else theme.DASH
-
-
 def vapp_state(row: dict) -> str:
     """A vApp has no power state of its own; ``_state`` is joined in by enrich_vapps."""
     state = _g(row, "_state", "")
@@ -1000,8 +988,6 @@ VAPP = ObjectType(
                raw=lambda r: _g(r, "_state")),
         Column("VMS", 5, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
                raw=lambda r: len(_g(r, "vm", []) or [])),
-        Column("GROUPS", 7, vapp_groups, align="right",
-               raw=vapp_group_count),
         Column("PROPS", 6, lambda r: str(len(_g(r, "vAppConfig.property", []) or [])),
                align="right", raw=lambda r: len(_g(r, "vAppConfig.property", []) or [])),
     ),

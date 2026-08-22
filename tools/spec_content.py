@@ -376,8 +376,8 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
             ("read-vapp", "A vApp",
              """A vApp is deployed as one thing and read as one thing, so its members carry
              a CPU and a memory bar each — three where the pane has room, two where it does
-             not, none on a narrow one. Then the start order, group by group, with the stop
-             action each member is configured for.""",
+             not, none on a narrow one. The start order is vCenter's business: it honours
+             what the vApp declares on power-on, and this page no longer restates it.""",
              ["detail_screen_vapp"],
              ""),
 

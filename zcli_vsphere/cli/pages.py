@@ -770,32 +770,22 @@ def _pool_data(session, row: dict) -> dict:
 
 
 def _vapp_data(session, row: dict) -> dict:
-    """A vApp's sections, in values — including the start order, which is a list."""
+    """A vApp's sections, in values.
+
+    No `start-order`: the payload carried the whole `entityConfig` — a group number, both
+    actions and both delays per member — for a section that no longer exists on either
+    surface. vCenter still runs the members in the order the vApp declares; this tool has
+    stopped reading it back.
+    """
     from .. import pageview
 
     obj = row.get("obj")
     config = getattr(obj, "vAppConfig", None) if obj is not None else None
-    entities = list(getattr(config, "entityConfig", None) or [])
     by_moref = {vm.get("moref"): vm for vm in pageview.attached_vms(session, row)}
-
-    order = []
-    for entity in sorted(entities, key=lambda e: (e.startOrder or 0)):
-        moref = getattr(entity.key, "_moId", None)
-        vm = by_moref.get(moref, {})
-        order.append({
-            "order": entity.startOrder,
-            "vm": vm.get("name"),
-            "moref": moref,
-            "start_action": entity.startAction,
-            "stop_action": entity.stopAction,
-            "start_delay": entity.startDelay,
-            "stop_delay": entity.stopDelay,
-        })
 
     return {
         "state": {"power": row.get("_state") or row.get("summary.vAppState")},
         "virtual-machines": _vm_list_data(list(by_moref.values())),
-        "start-order": order,
         "properties": [
             {"key": prop.id, "value": prop.value, "label": prop.label,
              "description": prop.description}
@@ -1160,25 +1150,27 @@ def _attached_vm_block(session, row: dict) -> list:
 
 
 def _net_blocks(row: dict, session):
+    """The portgroup page. The sections come from `pageview`, which is where both
+    surfaces get them; this converts the triples to the pairs the CLI printer takes."""
+    from .. import pageview
+
     return [
-        (
-            "NETWORK",
-            [
-                render.kv("type", row.get("_kind", "std")),
-                render.kv("vlan", row.get("_vlan", theme.DASH)),
-                render.kv("switch", row.get("_switch", theme.DASH)),
-                render.kv("ports", row.get("_ports", theme.DASH)),
-            ],
-        ),
-        (
-            "ATTACHED",
-            [
-                render.kv("vms", str(len(row.get("vm") or []))),
-                render.kv("hosts", str(len(row.get("host") or []))),
-            ],
-        ),
+        *_as_kv(pageview.net_blocks(session, row)),
         *_attached_vm_block(session, row),
     ]
+
+
+def _as_kv(blocks: list) -> list:
+    """A shared `(label, value, style)` block as the `(label, Text)` pairs the CLI prints.
+
+    One line, in one direction, which is why the shared builders return the richer shape:
+    a style thrown away is recoverable from nowhere. An empty label means the line carries
+    its own identifier, which is what `hostview.config_blocks` has meant by it since the
+    host page was merged.
+    """
+    return [(title, [(label or None, _as_cli_text(value, style))
+                     for label, value, style in rows])
+            for title, rows in blocks]
 
 
 def _cluster_live_blocks(row: dict, session) -> list:
@@ -1356,25 +1348,20 @@ def _vapp_member_rows(row: dict, session) -> list:
 
 
 def _vapp_blocks(row: dict, session):
-    entities = row.get("vAppConfig.entityConfig") or []
-    order = sorted(entities, key=lambda e: (e.startOrder or 0))
-    rows = [
-        (
-            "" if i else "order",
-            Text(f"{e.startOrder or 0}  ")
-            + Text(session.path(e.key._moId).rsplit("/", 1)[-1], style="ink")
-            + Text(f"   start {e.startAction or '-'} · stop {e.stopAction or '-'}", style="muted"),
-        )
-        for i, e in enumerate(order)
-    ]
+    """The vApp page. Its sections come from `pageview`, which is where the TUI gets them.
+
+    No start order: the section is gone from both surfaces, and so is the command that
+    was its subject. vCenter still honours the order a vApp declares — that is
+    `PowerOnVApp_Task`'s job — this tool simply does not read it back or offer to set it.
+    """
     from .. import pageview
 
+    (state,) = _as_kv(pageview.vapp_blocks(session, row))
     vms = pageview.attached_vms(session, row)
     return [
-        ("STATE", [render.kv("power", row.get("_state", "?"))]),
+        state,
         (f"VIRTUAL MACHINES ({len(vms)})",
          _vapp_member_rows(row, session) or _vm_list_rows(vms)),
-        ("START ORDER", rows),
         (
             "PROPERTIES",
             [render.kv("count", str(len(row.get("vAppConfig.property") or [])))],

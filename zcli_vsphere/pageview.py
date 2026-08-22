@@ -474,6 +474,51 @@ def reachable_networks(session, row: dict) -> list[dict]:
         return []
 
 
+# ── the pages themselves ─────────────────────────────────────────────────────
+#
+# One builder per object type, for both surfaces. They return the shape the TUI already
+# used — `(SECTION, [(label, value, style), …])` — because it is the richer of the two:
+# the CLI's `render.kv` pair is a triple with the style thrown away, and converting that
+# direction is one line, where the other direction is a guess.
+#
+# The rule for what belongs here: a *section* is data — which rows, in which order, with
+# what in them — and that is the same question on both surfaces. How wide the bar is, how
+# the heading is drawn, whether a list expands on `space`: that is layout, and it stays
+# with the surface. `hostview.config_blocks` has worked this way since the host page
+# gained its nine sections, and this is that pattern applied to the rest.
+
+
+def net_blocks(session, row: dict) -> list:
+    """The portgroup page: what it is, and what is on it.
+
+    The two surfaces disagreed about where the host count goes — the CLI had an ATTACHED
+    section with `vms` and `hosts`, the page put `hosts` in NETWORK and answered "which
+    VMs" with the list rather than a number. The page was right: a count of VMs is not an
+    answer when the list is one section further down.
+    """
+    return [
+        ("NETWORK", [
+            ("type", row.get("_kind", "std"), None),
+            ("vlan", row.get("_vlan", theme.DASH), None),
+            ("switch", row.get("_switch", theme.DASH), None),
+            ("ports", row.get("_ports", theme.DASH), None),
+            ("hosts", str(len(row.get("host") or [])), None),
+        ]),
+    ]
+
+
+def vapp_blocks(session, row: dict) -> list:
+    """The vApp page's shared sections.
+
+    One, for now. The start order was the other, and it is gone from both surfaces along
+    with the commands that read and set it: a group number, a power mark, two actions and
+    two delays per member is a level of detail nothing here needed. vCenter still honours
+    the order a vApp declares — `PowerOnVApp_Task` does that — and this tool no longer
+    reports on it.
+    """
+    return [("STATE", [("power", row.get("_state", "?"), None)])]
+
+
 # ── what is worth copying ────────────────────────────────────────────────────
 # Lifted out of `DetailScreen`, where it was a method: the three list screens all wanted
 # this answer and all three got it by constructing a detail Screen and calling a private
