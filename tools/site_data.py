@@ -560,6 +560,12 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     # No TUI half: data sets are a CLI feature so far, and an empty string is how this
     # table says "nothing to show" rather than "nobody looked".
     "op-datasets": ("", "guest-datasets", "zcli-vsphere vm guest list guestset01"),
+    # The bundle read back, and the beacon the *guest* wrote. Both are readings: the shot
+    # list refuses a mutating verb, and `set-all` is one however it is spelled.
+    "op-datasets-bulk": ("", "guest-bundle",
+                         "zcli-vsphere vm guest get-all guestset02 -d com.zpod.fw"),
+    "op-datasets-guest": ("", "guest-beacon",
+                          "zcli-vsphere vm guest get-all guestset01 -d com.zpod.beacon"),
     "op-tasks": ("task_pane", "tasks", "zcli-vsphere task -n 8"),
     "op-xvmotion": ("every_pane_has_a_picture[xvmotion.XvMotionWizard]", "host-list",
                     "zcli-vsphere host list"),

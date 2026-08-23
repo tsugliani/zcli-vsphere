@@ -874,6 +874,250 @@ root@edge01:~# vmtoolsd --cmd &#x27;datasets-get-entry {"dataset":"com.example.e
              over the vSphere Automation REST API through the client that already exists for
              tags. The paths and field names were read from the vCenter&#x27;s own metamodel
              rather than from documentation, and confirmed by calling them.</p>"""),
+
+            ("op-datasets-bulk", "A firewall you cannot reach",
+             """Configuring a machine you cannot reach is never <em>one</em> key. It is a
+             VLAN id, two interface names, a management subnet and the packet filter — and
+             they are only useful together, because an appliance holding an address with no
+             gateway is worse off than one holding nothing: the first looks configured.
+             <strong><code>vm guest set-all</code></strong> is that unit. One command, one
+             bundle, one report saying what became of every key in it.<br><br>
+             The example below is the case at its sharpest. The rule being delivered is the
+             one that <em>opens management ssh</em> — so there is no path to the box until
+             it has been applied, and no way to apply it except this one.<br><br>
+             Three sources, applied in this order — <code>--from-json</code>, then
+             <code>--from-env-file</code>, then <code>--set</code> — so the last wins and a
+             bundle can be overridden on the command line without a second file. Values are
+             strings and are never coerced: <code>{"vlan_id": 4093}</code> is refused by
+             name, because writing <code>"4093"</code> on somebody's behalf would make the
+             guest's comparison a coincidence rather than a contract.<br><br>
+             <strong>This feature has no TUI pane, by decision.</strong> It exists to be
+             driven by something that is not a person — a pipeline, a boot script, a
+             Terraform output — and a form to fill in is the wrong shape for that.""",
+             [],
+             """<div class="cmds"><table><tbody>
+             <tr><td>vm guest set-all <span class="df">VM --set k=v</span></td><td>Repeatable. One entry per flag, written in the order given.</td></tr>
+             <tr><td>vm guest set-all <span class="df">VM --from-json f.json</span></td><td>A flat <code>{"key": "value"}</code> object. <code>-</code> reads stdin.</td></tr>
+             <tr><td>vm guest set-all <span class="df">VM --from-env-file f.env</span></td><td><code>KEY=value</code> lines, comments skipped. One line, one value.</td></tr>
+             <tr><td>vm guest set <span class="df">VM KEY --from-file f</span></td><td>Update one key. A file is how a multi-line value arrives whole.</td></tr>
+             <tr><td>vm guest get-all <span class="df">VM -d SET</span></td><td>Read the bundle back. Nothing is ever truncated.</td></tr>
+             <tr><td>vm guest delete <span class="df">VM [KEY] -d SET</span></td><td>One entry, or the whole data set. Confirms; honours <code>--dry-run</code>.</td></tr>
+             </tbody></table></div>
+
+             <p class="aside"><strong>Create.</strong> The whole filter arrives in one
+             command, before the appliance has ever had a route.</p>
+             <pre class="term">$ zcli-vsphere -e cloud vm guest set-all guestset02 --from-json fw.json <span class="m">\\</span>
+      --dataset com.zpod.fw --description "edge firewall bootstrap"
+
+   <span class="g">✓</span> <span class="m">dataset   </span>com.zpod.fw                           <span class="m">created</span>
+
+  <span class="m">KEY              SIZE  RESULT</span>
+  vlan_id           4 B  <span class="g">✓</span> written
+  wan_if            4 B  <span class="g">✓</span> written
+  lan_if            4 B  <span class="g">✓</span> written
+  mgmt_cidr        13 B  <span class="g">✓</span> written
+  nft_rules       230 B  <span class="g">✓</span> written
+
+   <span class="g">✓</span> <span class="m">guest     </span>READ_ONLY                             <span class="m">the guest can read these</span>
+
+<span class="m">  5 entries · 255 B</span></pre>
+
+             <p class="aside"><strong>Read, from inside, with no network of any kind.</strong>
+             Typed into the console with <code>vm keys</code> and read back with
+             <code>vm screenshot</code>, which is the only honest way to show it: neither
+             half of this involves an address.</p>
+             <pre class="term">root@edge:~# vmtoolsd --cmd &#x27;datasets-get-entry {"dataset":"com.zpod.fw","keys":["vlan_id","wan_if","lan_if","mgmt_cidr"]}&#x27;
+{ "result": true, "entries": [
+{ "vlan_id" : "4093" },
+{ "wan_if" : "eth0" },
+{ "lan_if" : "eth1" },
+{ "mgmt_cidr" : "10.60.60.0/24" }]  }
+
+root@edge:~# vmtoolsd --cmd &#x27;…"keys":["nft_rules"]}&#x27; | sed &#x27;s/\\\\n/\\n/g&#x27;
+table inet filter {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    ct state established,related accept
+    iifname "lo" accept
+    ip saddr 10.60.60.0/24 tcp dport 22 accept comment "management ssh"
+  }
+}</pre>
+
+             <p class="aside"><strong>Update — the first question anybody automating this
+             asks.</strong> Move management to another subnet from the command line, then
+             read it again inside. No restart, no reboot, no Tools reload: the guest sees
+             the new value on its next call.</p>
+             <pre class="term">$ zcli-vsphere vm guest set-all guestset02 -d com.zpod.fw --set mgmt_cidr=10.60.71.0/24
+$ zcli-vsphere vm guest set guestset02 nft_rules --from-file rule2.nft -d com.zpod.fw
+
+   <span class="g">✓</span> <span class="m">key       </span>nft_rules                             <span class="m">230 bytes</span>
+
+<span class="m"># and immediately, inside the guest</span>
+root@edge:~# vmtoolsd --cmd &#x27;…"keys":["mgmt_cidr"]}&#x27;
+{ "result": true, "entries": [
+{ "mgmt_cidr" : "10.60.71.0/24" }]  }
+    ip saddr <span class="g">10.60.71.0/24</span> tcp dport 22 accept comment "management ssh"</pre>
+
+             <p class="aside"><strong>Delete.</strong> Both forms confirm and list what is
+             about to go, because something inside a guest may be reading it at boot and
+             there is no undo.</p>
+             <pre class="term">$ zcli-vsphere vm guest delete guestset02 vlan_id -d com.zpod.fw -y
+
+   <span class="g">✓</span> <span class="m">deleted   </span>com.zpod.fw/vlan_id</pre>
+
+             <p class="aside"><strong>The CI shape.</strong> Whatever computed the addresses
+             already holds them as an object, so it pipes them in rather than building a
+             command line — and a partial write exits non-zero, so the pipeline stops rather
+             than booting an appliance against half a configuration.</p>
+             <pre class="term">$ terraform output -json net | zcli-vsphere vm guest set-all edge07 --from-json -
+$ zcli-vsphere vm guest set-all edge07 --from-json base.json --set hostname=edge07
+$ zcli-vsphere --json vm guest set-all edge07 --from-json base.json
+{
+  "vm": "edge07", "moref": "vm-3012", "dataset": "com.zpod.fw",
+  "dataset_state": "created", "guest_readable": true, "written": 6,
+  "results": [
+    { "key": "address", "written": true, "bytes": 14, "lines": 1, "error": null },
+    …
+  ]
+}</pre>
+             <p class="aside">The run stops at the first refusal and every key after it is
+             reported <em>not attempted</em>, by name — <code>4 of 6</code> does not say
+             which four.</p>
+
+             <p class="aside"><strong>What it costs.</strong> There is no batch call: the
+             metamodel offers <code>entries.set(vm, data_set, key, value)</code> and nothing
+             wider, so a bundle of <em>n</em> keys is <em>n</em> round trips. Measured
+             against a lab vCenter that is about <strong>13 keys a second</strong> — 50 keys
+             in ~3 s, 200 in ~16 s. The spinner counts and names the key it is on, because
+             sixteen seconds of a line that does not move cannot be told from a hang.</p>
+
+             <p class="aside"><strong>The ceilings, bisected rather than read.</strong> A key
+             is <strong>4096 bytes</strong>, a value is <strong>1 MB exactly</strong>
+             (1 048 576 accepted, 1 048 577 refused), a description is <strong>4096
+             bytes</strong> — each accepted at the number and refused one byte over, against
+             8.0.3 build 25413364. One of the three was wrong in this tool: the description
+             had been 1024, from the metamodel's own field documentation, so it was refusing
+             descriptions vCenter accepts — a limit invented on the operator's behalf, which
+             is the same class of fault as one silently exceeded.</p>
+             <p class="aside">Checking them here rather than sending them is not
+             belt-and-braces. vCenter's answer to any of the three is the same sentence —
+             <code>Data set operation on Virtual Machine &#x27;vm-3012:2c8f…&#x27; failed due to
+             invalid argument.</code> — naming neither the field, nor the ceiling, nor the
+             size that was sent. On a command holding three strings that is a guess.</p>
+             <p class="aside"><strong>Nothing caps the total.</strong> Forty 1 MB entries
+             went into one data set without a refusal — 40 MB on one VM's vCenter object,
+             <code>used</code> climbing linearly the whole way. The per-entry ceilings are
+             the only limits this API enforces; how much configuration belongs on a VM
+             object is a judgement it will not make for you.</p>
+             <p class="aside"><strong>And the guest gets it whole.</strong> This was the
+             failure worth ruling out: a value that writes fine from vCenter and truncates
+             on the way through the backdoor would corrupt a config blob inside a machine
+             nobody can reach, silently. It does not. 64 KB, 256 KB and 1 MB values were
+             each written from the command line and read back with <code>vmtoolsd</code>
+             inside the guest, and the <strong>md5 computed in the guest matched the one
+             computed locally</strong> every time — the 1 MB value arriving in 63 ms,
+             byte-exact, end marker intact.</p>"""),
+
+            ("op-datasets-guest", "The guest writing back",
+             """The channel runs both ways, and the other direction is the one nobody
+             tries. A data set created with <code>--guest-access READ_WRITE</code> can be
+             written <em>by the guest</em>, with
+             <code>vmtoolsd --cmd &#x27;datasets-set-entry …&#x27;</code> — so an appliance can
+             report the address it chose, a build can say it finished, and a machine with no
+             route to anything can still tell vCenter what happened to it.<br><br>
+             It works, and this page is the measurement. Everything below was run against a
+             lab: the guest wrote, the command line read, and the numbers are what came
+             back.""",
+             [],
+             """<p class="aside"><strong>The command, and its shape.</strong>
+             <code>datasets-set-entry</code> is the sibling of
+             <code>datasets-get-entry</code> — the other four spellings anybody would guess
+             (<code>update-</code>, <code>put-</code>, <code>add-</code>,
+             <code>write-entry</code>) are all <em>Unknown command</em>. Its payload is an
+             <em>array of objects</em>, which the get form's <code>"keys"</code> list does
+             not prepare you for, and getting it wrong returns
+             <code>invalid-argument</code> with no hint as to why.</p>
+             <pre class="term"><span class="m"># set up from the host: the guest may write only if you say so</span>
+$ zcli-vsphere vm guest set guestset01 magic_token 0 -d com.zpod.beacon <span class="m">\\</span>
+      --guest-access READ_WRITE
+
+<span class="m"># and then, inside the guest, over no network</span>
+root@zbox:~# vmtoolsd --cmd &#x27;datasets-set-entry {"dataset":"com.zpod.beacon","entries":[{"key":"magic_token","value":"41"}]}&#x27;
+{ "result": true}</pre>
+
+             <p class="aside"><strong>Watching it change.</strong> A loop in the guest
+             writes a fresh number every ten seconds; the command line reads it from vCenter.
+             <code>age</code> is the gap between the guest's own clock at the moment it wrote
+             and the host's when it read.</p>
+             <pre class="term"><span class="m"># in the guest</span>
+root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
+[1] 30569
+
+<span class="m"># on the command line, once every four seconds</span>
+21:16:54  magic_token= 49  written_at=1787512608  age=6s
+21:16:58  magic_token= <span class="g">13</span>  written_at=1787512618  age=<span class="g">0s</span>
+21:17:02  magic_token= 13  written_at=1787512618  age=4s
+21:17:06  magic_token= 13  written_at=1787512618  age=8s
+21:17:10  magic_token= <span class="g">96</span>  written_at=1787512628  age=2s
+21:17:18  magic_token= <span class="g">86</span>  written_at=1787512638  age=<span class="g">0s</span>
+21:17:30  magic_token= <span class="g">15</span>  written_at=1787512648  age=2s
+21:17:42  magic_token= <span class="g">31</span>  written_at=1787512658  age=4s</pre>
+
+             <p class="aside"><strong>How fast, and is anything cached?</strong> Polled hard
+             from the host — every 200 ms, each read a real round trip of about 60 ms — a
+             guest write shows up <strong>within the poll resolution</strong>. The lag
+             column below is measured against the guest's own timestamp, which is truncated
+             to whole seconds, so it is an upper bound: the true figure is smaller.
+             <strong>Nothing is cached.</strong> Four reads 60 ms apart returned the same
+             value while the guest was between writes, and the next distinct value appeared
+             the moment it existed.</p>
+             <pre class="term">  host clock      magic_token  written_at   lag
+  21:18:28.853           19   1787512708   +0.85s
+  21:18:38.900           66   1787512718   +0.90s
+
+  two reads back to back, for staleness:
+    read 1  21:18:47.143  66  (61 ms)
+    read 2  21:18:47.204  66  (60 ms)
+    read 3  21:18:47.264  66  (63 ms)
+    read 4  21:18:47.328  66  (60 ms)</pre>
+
+             <p class="aside"><strong>What the guest may not do.</strong> Three refusals,
+             each clear and each immediate — this direction has none of the silence that
+             makes <code>guest=NONE</code> such a trap:</p>
+             <pre class="term"><span class="m"># guest=READ_ONLY — the ordinary default</span>
+{ "result": false, "error-id": "access-denied", "error-message": "datasets-set-entry: Access denied…" }
+
+<span class="m"># guest=NONE</span>
+{ "result": false, "error-id": "access-denied", … }
+
+<span class="m"># a data set the host never created</span>
+{ "result": false, "error-id": "dataset-not-found", … }</pre>
+             <p class="aside">So <strong>the guest cannot create a data set</strong> — only
+             write into one the host has already made. That is the right way round: the
+             container and its access control stay the operator's, and a compromised guest
+             cannot invent a namespace on the VM object.</p>
+
+             <p class="aside"><strong>Two things to design around.</strong> First,
+             <strong>a guest-written value carries no provenance</strong>. vCenter records
+             the name, description, access, byte total and keys — and nothing about who
+             wrote what, or when. A value from the guest is indistinguishable from one the
+             command line wrote, so if that distinction matters, put it in a separate data
+             set or encode it in the value.</p>
+             <p class="aside">Second, <strong>reading several keys is several round
+             trips</strong>, so a bundle read while the guest is writing can be torn — this
+             was caught happening: <code>written_at</code> had moved on while
+             <code>magic_token</code> still read the previous value. If you need a
+             consistent snapshot, write one key holding the whole document, or write a
+             generation counter last and re-read when it changes.</p>
+
+             <p class="aside"><strong>The guest's ceiling is far lower than the host's, and
+             it is not a value limit.</strong> Bisected: <strong>65 404 bytes</strong>
+             accepted, one more refused — and that number is 64 KiB minus the JSON envelope,
+             so it moves with the length of your data set name and key. Over it, Tools fails
+             on the channel rather than on the data — <code>VSockOut: Unable to receive the
+             result of the RPCI command</code> — and, checked afterwards from vCenter,
+             <strong>writes nothing at all</strong>: no partial entry, no truncated value.
+             The host side takes 1 MB in the same field.</p>"""),
         ],
     ),
 

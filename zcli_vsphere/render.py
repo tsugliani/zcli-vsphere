@@ -566,12 +566,18 @@ def working(message: str, *, quiet: bool = False):
 
     Silent under ``--json`` and ``--quiet``, because a status line writes to stdout and
     would land in the middle of a payload someone is piping into jq.
+
+    **Yields a callable that rewrites the line.** For the work that turned out to have a
+    total after all: `vm guest set-all` is one round trip per key — the API has no batch
+    write — so two hundred keys is eighteen seconds against a lab, and a spinner that says
+    `writing 200 entries` for all of it cannot be told from one that has hung. The caller
+    counts; this only redraws. Existing callers ignore the value and are unchanged.
     """
     if quiet:
-        yield
+        yield lambda _text: None
         return
-    with console().status(f"[muted]{message}[/muted]", spinner="dots"):
-        yield
+    with console().status(f"[muted]{message}[/muted]", spinner="dots") as status:
+        yield lambda text: status.update(f"[muted]{text}[/muted]")
 
 
 def panel(title: str, subtitle: Any = "") -> Panel:

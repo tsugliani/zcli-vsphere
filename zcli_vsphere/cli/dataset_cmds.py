@@ -17,7 +17,7 @@ from rich.padding import Padding
 from rich.text import Text
 
 from .. import datasets, inventory, render, theme
-from ..errors import Aborted, UsageError
+from ..errors import Aborted, TaskFailed, UsageError
 
 # The access levels, offered in help text the same way everywhere.
 _ACCESS_HELP = "NONE, READ_ONLY or READ_WRITE."
@@ -125,6 +125,113 @@ def _print_entries(row: dict, entries: list, found: list, dataset: str | None) -
                            style="muted"), (1 if blind else 0, 0, 1, 2)))
 
 
+def _bundle_grid(items, cell, header: str) -> object:
+    """The key column of a bundle, measured over its own keys so nothing is cut.
+
+    `cell(key, value)` supplies whatever goes beside each key, and `header` names it —
+    the plan shows the value, the report shows what became of it. Shared by the two because
+    they are read against each other: the report is the answer to the plan, and a key that
+    moved column between them would be read as a different key.
+    """
+    grid = render.grid(padding=(0, 1))
+    grid.add_column("KEY", width=render.pad_column([key for key, _ in items], minimum=8))
+    grid.add_column("SIZE", justify="right", width=8)
+    grid.add_column(header, no_wrap=False, overflow="fold")
+    for key, value in items:
+        grid.add_row(Text(key, style="ink"),
+                     Text(f"{len(value.encode())} B", style="muted"),
+                     cell(key, value))
+    return grid
+
+
+def _summary(items, total: int) -> str:
+    """`6 entries · 512 B`, the line both shapes end on."""
+    return (f"{len(items)} entr" + ("y" if len(items) == 1 else "ies")
+            + f" · {total} B")
+
+
+def _set_all_plan(state, row: dict, dataset: str, items, total: int) -> None:
+    """`--dry-run` for the bundle: every key, its size, and nothing sent.
+
+    Worth more here than on the single-key `set`, because a bundle is usually built by
+    something else — a JSON file, a pipe out of a CI job — and this is the only way to read
+    back what that thing actually produced before it lands on a machine nobody can reach.
+    """
+    if state.as_json:
+        render.print_json({"dry_run": True, "action": "set-all", **_identity(row),
+                           "dataset": dataset, "bytes": total,
+                           "entries": [{"key": key, "bytes": len(value.encode()),
+                                        "lines": len(value.splitlines()) or 1}
+                                       for key, value in items]})
+        return
+    out = render.console()
+    out.print()
+    out.print(Padding(Text("would set ", style="bold") + Text(dataset, style="ink")
+                      + Text("   created if it does not exist", style="muted"), (0, 0, 1, 2)))
+    out.print(Padding(_bundle_grid(items, _preview, "VALUE"), (0, 0, 1, 2)))
+    out.print(Padding(Text(f"{_summary(items, total)} · nothing was changed", style="muted"),
+                      (0, 0, 1, 2)))
+
+
+def _preview(_key: str, value: str) -> Text:
+    """The first line of a value, and how many more there are.
+
+    A bundle holds an SSH key and a config blob beside a netmask, and printing those whole
+    turns the plan into the file it came from. The count is the part that matters — a
+    multi-line value that arrived as one line is the mistake this is read to catch — so it
+    is stated rather than left to be inferred from the drawing.
+    """
+    lines = value.splitlines() or [""]
+    head = Text(lines[0], style="accent", no_wrap=True, overflow="ellipsis")
+    if len(lines) > 1:
+        head.append(f"  +{len(lines) - 1} more line" + ("" if len(lines) == 2 else "s"),
+                    style="muted")
+    return head
+
+
+def _set_all_report(row: dict, dataset: str, what: str, item, results) -> None:
+    """One line per key: what was written, what was refused, what never went.
+
+    The third of those is the reason this is a table rather than a tally. A run that stops
+    halfway leaves the operator needing to know exactly where it stopped, and "4 of 6" does
+    not say which four.
+    """
+    out = render.console()
+    out.print()
+    render.step(out, "dataset", dataset, what)
+    outcome = {result.key: result for result in results}
+
+    def cell(key: str, _value: str) -> Text:
+        result = outcome[key]
+        if result.ok:
+            return Text(f"{theme.OK} written", style="ok")
+        if result.error == "not attempted":
+            return Text(f"{theme.DASH} not attempted — the run stopped before this",
+                        style="muted")
+        # vCenter's own sentence. It is the whole reason this was run here rather than
+        # in the client.
+        return Text(f"{theme.FAIL} {result.error}", style="crit")
+
+    out.print()
+    out.print(Padding(
+        _bundle_grid([(r.key, r.value) for r in results], cell, "RESULT"), (0, 0, 1, 2)))
+    render.step(out, "guest", item.guest,
+                "the guest can read these" if item.guest_readable
+                else "the guest is refused every entry", warn=not item.guest_readable)
+    blind = datasets.guest_blind(item)
+    if blind:
+        out.print()
+    _warn_blind(out, blind)
+
+    # The tally counts what *landed*, not what was asked for: on a run that stopped
+    # halfway, "7 entries" would be the plan and this line is the outcome.
+    written = [result for result in results if result.ok]
+    tally = _summary(written, sum(len(result.value.encode()) for result in written))
+    if len(written) != len(results):
+        tally = f"{len(written)} of {len(results)} · {tally}"
+    out.print(Padding(Text(tally, style="muted"), (1, 0, 1, 2)))
+
+
 def _delete_plan(state, row: dict, dataset: str, going: list[str], whole: bool) -> None:
     """`--dry-run` for both shapes of delete: what would go, and nothing touched."""
     if state.as_json:
@@ -161,6 +268,18 @@ def _confirm_delete(row: dict, dataset: str, going: list[str], whole: bool) -> N
 
 
 def register(guest_app: typer.Typer) -> None:
+    """Hang the data set commands off `vm guest`.
+
+    Split in two along the line that matters when reading them: the three that only read,
+    and the three that change something. Not for tidiness — the writing half is where the
+    confirmations, the `--dry-run` branches and the guest-access warning live, and it had
+    grown past the point where one function held it all.
+    """
+    _register_reading(guest_app)
+    _register_writing(guest_app)
+
+
+def _register_reading(guest_app: typer.Typer) -> None:
     @guest_app.command("list")
     def guest_list(ctx: typer.Context, ref: str) -> None:
         """The data sets on a VM, with the access control that decides who can read them."""
@@ -236,6 +355,7 @@ def register(guest_app: typer.Typer) -> None:
             return
         _print_entries(row, entries, found, dataset)
 
+def _register_writing(guest_app: typer.Typer) -> None:
     @guest_app.command("set")
     def guest_set(
         ctx: typer.Context,
@@ -323,6 +443,132 @@ def register(guest_app: typer.Typer) -> None:
         if datasets.guest_blind(item):
             out.print()
 
+    @guest_app.command("set-all")
+    def guest_set_all(
+        ctx: typer.Context,
+        ref: str,
+        pairs: list[str] = typer.Option(None, "--set", metavar="KEY=VALUE",
+                                        help="One entry. Repeat for as many as you like."),
+        from_json: Path = typer.Option(None, "--from-json", metavar="FILE",
+                                       help='A flat {"key": "value"} object, or - for stdin.'),
+        from_env_file: Path = typer.Option(None, "--from-env-file", metavar="FILE",
+                                           help="KEY=value lines, or - for stdin."),
+        dataset: str = typer.Option(datasets.DEFAULT_SET, "--dataset", "-d",
+                                    help="Data set to write into; created if absent."),
+        description: str = typer.Option("", "--description",
+                                        help="Set only when the data set is created."),
+        host_access: str = typer.Option(None, "--host-access", help=_ACCESS_HELP),
+        guest_access: str = typer.Option(None, "--guest-access", help=_ACCESS_HELP),
+        omit_from_snapshot: bool = typer.Option(
+            False, "--omit-from-snapshot",
+            help="Do not carry this data set into snapshots or clones."),
+    ) -> None:
+        """Write many entries in one command — the shape the feature exists for.
+
+        Configuring a machine you cannot reach is never one key. It is an address, a
+        netmask, a gateway, resolvers and a hostname, and they are only useful together, so
+        they should arrive together:
+
+            vm guest set-all edge01 --set address=10.0.0.5/24 --set gateway=10.0.0.1
+            terraform output -json net | vm guest set-all edge01 --from-json -
+            vm guest set-all edge01 --from-json base.json --set hostname=edge07
+            vm guest set-all edge01 --from-env-file ./bootstrap.env --dry-run
+
+        A script or a CI job already holds its answer as a JSON object, which is why that is
+        the file shape: it can pipe one in rather than build a command line. The three
+        sources combine and are applied in the order above — ``--from-json``, then
+        ``--from-env-file``, then ``--set`` — so an override on the command line wins over
+        the bundle it came with.
+
+        Values are strings and are never coerced: a JSON number or a nested object is
+        refused by name, because a data set stores nothing but strings and guessing an
+        encoding on somebody's behalf is how a guest ends up parsing quotes off a value.
+
+        There is no batch call in the API, so this is one round trip per key. Everything
+        checkable is checked before the first one goes out, and a refusal from vCenter stops
+        the run and names every key that never went — an appliance holding an address with
+        no gateway is worse off than one holding nothing, because the first looks
+        configured.
+
+        **What it costs, measured against a lab vCenter:** about 13 keys a second, so 50
+        keys take ~3 seconds and 200 take ~16. The spinner counts as it goes and names the
+        key it is on, because a bundle of a few hundred is long enough that a still line
+        cannot be told from a hung one.
+
+        **The ceilings, bisected against a live vCenter rather than read:** a key is 4096
+        bytes, a value is 1 MB exactly, a description is 4096 bytes — each accepted at the
+        number and refused one byte over. vCenter's own answer to any of them is the same
+        sentence and it names neither the field nor the size, so this refuses them here, by
+        name, before anything is sent. Nothing caps the *total*: 40 MB went into one data
+        set without complaint, and how much configuration belongs on a VM object is a
+        judgement the API will not make for you.
+        """
+        from . import state_of
+
+        state = state_of(ctx)
+        datasets.check_access(*(a for a in (host_access, guest_access) if a))
+
+        stdin_used = [flag for flag, path in (("--from-json", from_json),
+                                              ("--from-env-file", from_env_file))
+                      if path is not None and str(path) == "-"]
+        if len(stdin_used) > 1:
+            raise UsageError("only one source can read stdin",
+                             detail=" and ".join(stdin_used) + " both asked for it")
+
+        items = datasets.merge(
+            datasets.entries_from_json(_source(from_json)) if from_json is not None else [],
+            datasets.entries_from_env(_source(from_env_file))
+            if from_env_file is not None else [],
+            datasets.entries_from_pairs(pairs),
+        )
+        if not items:
+            raise UsageError(
+                "nothing to set",
+                hint=f"vm guest set-all {ref} --set key=value   ·   --from-json f.json")
+
+        # Before the VM is even resolved: a bundle that cannot be written is a bundle the
+        # operator should hear about without a round trip having happened.
+        datasets.check_entries(items)
+
+        row = _resolve(state, ref)
+        session = state.session()
+        total = sum(len(value.encode()) for _key, value in items)
+
+        if state.dry_run:
+            _set_all_plan(state, row, dataset, items, total)
+            return
+
+        item, what = datasets.ensure(session, row["moref"], dataset,
+                                     description=description, host=host_access,
+                                     guest=guest_access,
+                                     omit_from_snapshot_and_clone=omit_from_snapshot or None)
+        with render.working(f"writing {len(items)} entries into {dataset}",
+                            quiet=state.as_json) as say:
+            results = datasets.put_many(
+                session, row["moref"], dataset, items,
+                # One round trip per key, so the count is the only thing that says the
+                # command is still moving. The key is on the line too: when a bundle stops,
+                # the name it stopped on is the first thing worth knowing.
+                progress=lambda done, total, key:
+                    say(f"writing {dataset} · {done + 1}/{total} · {key}"))
+        item = datasets.info(session, row["moref"], dataset)
+        failed = [r for r in results if not r.ok]
+
+        if state.as_json:
+            render.print_json({**_identity(row), "dataset": dataset, "dataset_state": what,
+                               "guest_readable": item.guest_readable,
+                               "written": sum(1 for r in results if r.ok),
+                               "results": [r.as_json() for r in results]})
+        else:
+            _set_all_report(row, dataset, what, item, results)
+        if failed:
+            # Exit non-zero on a partial write, so a CI job that pipes a bundle in does not
+            # go on to boot the appliance. The report above has already named every key.
+            raise TaskFailed(
+                f"{len(failed)} of {len(results)} entries were not written to {dataset}",
+                detail=failed[0].error if failed[0].error != "not attempted" else None,
+                hint=f"zcli-vsphere vm guest get-all {row['name']} -d {dataset}")
+
     @guest_app.command("delete")
     def guest_delete(
         ctx: typer.Context,
@@ -381,6 +627,11 @@ def register(guest_app: typer.Typer) -> None:
         if whole:
             render.step(out, "deleted", dataset, "the data set itself")
         out.print()
+
+
+def _source(path: Path) -> str:
+    """A bundle's text, from a file or from stdin. `-` is stdin, as it is on `set`."""
+    return sys.stdin.read() if str(path) == "-" else _read(path)
 
 
 def _read(path: Path) -> str:

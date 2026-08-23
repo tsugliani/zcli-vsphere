@@ -167,10 +167,32 @@ def test_oversized_fields_are_named_rather_than_sent(kwargs, word):
 
 
 def test_size_limits_are_counted_in_bytes_not_characters():
-    """A description of 600 accented characters is over the 1024-*byte* limit. Counting
+    """A description of accented characters is twice its length in *bytes*. Counting
     characters would let it through to a 400 nobody could explain."""
     with pytest.raises(UsageError):
         datasets._validate(description="é" * (datasets.MAX_DESCRIPTION // 2 + 1))
+
+
+@pytest.mark.parametrize("field", ["key", "value", "description"])
+def test_the_limits_are_inclusive_because_that_is_what_vcenter_does(field):
+    """Bisected against a live vCenter (8.0.3 build 25413364): 4096, 1048576 and 4096 are
+    each *accepted*, and one more byte is refused. An off-by-one here would refuse a value
+    vCenter takes, which is a limit invented on the operator's behalf — and there is nothing
+    in the API's answer that would ever reveal it, because the 400 for an oversized value
+    and the message this tool prints instead say different things.
+    """
+    limit = getattr(datasets, f"MAX_{field.upper()}")
+    datasets._validate(**{field: "x" * limit})            # exactly the ceiling: fine
+    with pytest.raises(UsageError):
+        datasets._validate(**{field: "x" * (limit + 1)})  # one over: named, not sent
+
+
+def test_the_description_limit_is_the_measured_one_not_the_documented_one():
+    """The metamodel documents 1024 and vCenter accepts 4096. This tool refused a 2000-byte
+    description that would have been written — the failure nobody reports, because it looks
+    like the tool being careful."""
+    assert datasets.MAX_DESCRIPTION == 4096
+    datasets._validate(description="d" * 2000)
 
 
 def test_an_old_vcenter_says_so_instead_of_failing_obscurely(monkeypatch):
@@ -254,8 +276,12 @@ def test_ensure_corrects_an_existing_set_when_told_to(fake):
 # ── the CLI ──────────────────────────────────────────────────────────────────
 
 
-def run(monkeypatch, argv, *, answers=None, client=None):
-    """Invoke the CLI as the console script does, against a stubbed vCenter."""
+def run(monkeypatch, argv, *, answers=None, client=None, stdin=None):
+    """Invoke the CLI as the console script does, against a stubbed vCenter.
+
+    `stdin` is what a pipe would carry — the shape a CI job uses to feed a bundle in, and
+    the only way to test `-` as a source without a file standing in for the pipe.
+    """
     import typer
     from typer.testing import CliRunner
 
@@ -280,7 +306,7 @@ def run(monkeypatch, argv, *, answers=None, client=None):
     def _entry() -> None:
         main()
 
-    return CliRunner().invoke(wrapper, [])
+    return CliRunner().invoke(wrapper, [], input=stdin)
 
 
 @pytest.fixture
@@ -398,3 +424,226 @@ def test_set_reads_a_value_from_a_file_whole(monkeypatch, stub, tmp_path):
                  client=stub)
     assert result.exit_code == 0
     assert stub.sets[datasets.DEFAULT_SET]["entries"]["motd"] == "line one\nline two\n"
+
+
+# ── setting many keys at once ────────────────────────────────────────────────
+#
+# The feature exists for configuring a machine that has no network, and that is never one
+# key: an address without a gateway is worse than nothing, because it looks configured.
+# So the bundle is the unit, and these guard the two things that follow from it — a bundle
+# is validated whole before any of it is sent, and a bundle that fails part-way says
+# exactly where it stopped.
+
+
+def test_a_bundle_is_written_key_by_key_in_the_order_given(monkeypatch, stub):
+    """There is no batch call — `entries.set` takes one key — so the only thing this can
+    promise about the order is the one the operator wrote."""
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01",
+                               "--set", "address=10.0.0.5/24",
+                               "--set", "gateway=10.0.0.1",
+                               "--set", "hostname=edge01"], client=stub)
+    assert result.exit_code == 0
+    written = [path.rsplit("/", 1)[-1] for method, path, _b, _p in stub.calls
+               if method == "PUT"]
+    assert written == ["address", "gateway", "hostname"]
+    assert stub.sets[datasets.DEFAULT_SET]["entries"]["gateway"] == "10.0.0.1"
+
+
+def test_a_value_may_contain_the_separator(monkeypatch, stub):
+    """`--set` splits on the first `=` only, or a URL with a query string is a parse
+    error rather than a value."""
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01",
+                               "--set", "url=https://example/x?a=b&c=d"], client=stub)
+    assert result.exit_code == 0
+    assert stub.sets[datasets.DEFAULT_SET]["entries"]["url"] == "https://example/x?a=b&c=d"
+
+
+def test_a_multi_line_value_survives_a_json_bundle(monkeypatch, stub, tmp_path):
+    """An SSH public key and a small config blob are what a bundle carries beside the
+    addresses, and JSON is the only one of the three sources that can hold them."""
+    blob = "ssh-ed25519 AAAA...\n# second line\n"
+    path = tmp_path / "net.json"
+    path.write_text(jsonlib.dumps({"authorized_keys": blob, "hostname": "edge01"}))
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01",
+                               "--from-json", str(path)], client=stub)
+    assert result.exit_code == 0
+    assert stub.sets[datasets.DEFAULT_SET]["entries"]["authorized_keys"] == blob
+
+
+def test_a_json_number_is_refused_by_name_rather_than_coerced(monkeypatch, stub, tmp_path):
+    """`{"vlan": 100}` is written by somebody who believes vCenter stores integers. Writing
+    `"100"` for them would work today and make the guest's comparison a coincidence."""
+    path = tmp_path / "net.json"
+    path.write_text(jsonlib.dumps({"address": "10.0.0.5", "vlan": 100}))
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01",
+                               "--from-json", str(path)], client=stub)
+    assert result.exit_code == 2
+    assert "vlan" in result.output and "number" in result.output
+    assert not [c for c in stub.calls if c[0] == "PUT"], "it wrote the good keys anyway"
+
+
+def test_a_nested_object_is_refused_the_same_way(monkeypatch, stub, tmp_path):
+    path = tmp_path / "net.json"
+    path.write_text(jsonlib.dumps({"net": {"address": "10.0.0.5"}}))
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01",
+                               "--from-json", str(path)], client=stub)
+    assert result.exit_code == 2
+    assert "net" in result.output and "object" in result.output
+
+
+def test_a_bundle_arrives_on_stdin(monkeypatch, stub):
+    """The CI shape: something upstream emits JSON and this consumes it, with no file in
+    between and no command line to build."""
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01", "--from-json", "-"],
+                 client=stub, stdin=jsonlib.dumps({"address": "10.0.0.7/24"}))
+    assert result.exit_code == 0, result.output
+    assert stub.sets[datasets.DEFAULT_SET]["entries"]["address"] == "10.0.0.7/24"
+
+
+def test_an_env_file_is_read_as_key_and_value(monkeypatch, stub, tmp_path):
+    """Comments and blank lines are skipped; quotes are not, because this is not a shell
+    and stripping them would hand the guest a value nobody wrote."""
+    path = tmp_path / "bootstrap.env"
+    path.write_text("# the edge\n\naddress=10.0.0.5/24\nmotd=\"quoted\"\n")
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01",
+                               "--from-env-file", str(path)], client=stub)
+    assert result.exit_code == 0
+    entries = stub.sets[datasets.DEFAULT_SET]["entries"]
+    assert entries["address"] == "10.0.0.5/24"
+    assert entries["motd"] == '"quoted"'
+
+
+def test_a_command_line_override_beats_the_file_it_came_with(monkeypatch, stub, tmp_path):
+    """The invocation this ordering exists for: one bundle, one machine's worth of
+    difference, and no second file."""
+    path = tmp_path / "base.json"
+    path.write_text(jsonlib.dumps({"hostname": "edge00", "gateway": "10.0.0.1"}))
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01",
+                               "--from-json", str(path), "--set", "hostname=edge07"],
+                 client=stub)
+    assert result.exit_code == 0
+    entries = stub.sets[datasets.DEFAULT_SET]["entries"]
+    assert entries["hostname"] == "edge07" and entries["gateway"] == "10.0.0.1"
+    # ...and the override does not reorder the bundle around itself.
+    assert [p.rsplit("/", 1)[-1] for m, p, _b, _q in stub.calls if m == "PUT"] == [
+        "hostname", "gateway"]
+
+
+def test_the_same_key_twice_is_written_once_with_the_last_value(monkeypatch, stub):
+    """One rule everywhere: last wins, within a source as well as across two. The guard is
+    that it is *one* write — writing the key twice would leave the entry's history
+    depending on the order two round trips happened to complete in."""
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01",
+                               "--set", "address=10.0.0.5", "--set", "address=10.0.0.6"],
+                 client=stub)
+    assert result.exit_code == 0
+    assert [p for m, p, _b, _q in stub.calls if m == "PUT"] == [
+        f"{ROOT}/{datasets.DEFAULT_SET}/entries/address"]
+    assert stub.sets[datasets.DEFAULT_SET]["entries"]["address"] == "10.0.0.6"
+
+
+def test_an_oversized_value_stops_the_bundle_before_the_first_round_trip(monkeypatch, stub):
+    """The reason a bundle is checked whole: found on the sixth key, five are already
+    written and the data set reads as complete to a guest booting against it."""
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01",
+                               "--set", "address=10.0.0.5",
+                               "--set", "blob=" + "x" * (datasets.MAX_VALUE + 1)],
+                 client=stub)
+    assert result.exit_code == 2
+    assert not [c for c in stub.calls if c[0] == "PUT"]
+    assert "address" not in stub.sets[datasets.DEFAULT_SET]["entries"] or \
+        stub.sets[datasets.DEFAULT_SET]["entries"]["address"] == "10.0.0.5/24"
+
+
+def test_a_refusal_stops_the_run_and_names_what_never_went(monkeypatch, stub):
+    """The half-written set is the failure mode. vCenter refuses the second key; the third
+    must be reported as never attempted rather than quietly missing, and the command must
+    exit non-zero so a CI job does not go on to boot the appliance."""
+    original = stub.request
+    refused = {"error_type": "INVALID_ARGUMENT",
+               "messages": [{"default_message": "The data set is full."}]}
+
+    def flaky(method, path, *, json=None, params=None):
+        if method == "PUT" and path.endswith("/gateway"):
+            stub.calls.append((method, path, json, params))
+            return 400, refused, ""
+        return original(method, path, json=json, params=params)
+
+    monkeypatch.setattr(stub, "request", flaky)
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01",
+                               "--set", "address=10.0.0.5/24",
+                               "--set", "gateway=10.0.0.1",
+                               "--set", "hostname=edge01"], client=stub)
+
+    assert result.exit_code != 0
+    assert "The data set is full." in result.output
+    assert "hostname" in result.output and "not attempted" in result.output
+    assert "hostname" not in stub.sets[datasets.DEFAULT_SET]["entries"], (
+        "it carried on past the refusal")
+    assert stub.sets[datasets.DEFAULT_SET]["entries"]["address"] == "10.0.0.5/24"
+
+
+def test_set_all_json_reports_every_key_and_what_became_of_it(monkeypatch, stub):
+    """A program that pipes a bundle in has to be able to read back which keys landed —
+    a tally of "4 of 6" does not say which four."""
+    result = run(monkeypatch, ["--json", "vm", "guest", "set-all", "guestset01",
+                               "--set", "address=10.0.0.5/24", "--set", "gateway=10.0.0.1"],
+                 client=stub)
+    payload = jsonlib.loads(result.stdout)
+    assert payload["vm"] == "guestset01" and payload["written"] == 2
+    assert [r["key"] for r in payload["results"]] == ["address", "gateway"]
+    assert all(r["written"] is True and r["error"] is None for r in payload["results"])
+    assert payload["results"][0]["bytes"] == len("10.0.0.5/24")
+
+
+def test_set_all_dry_run_sends_nothing_and_shows_the_plan(monkeypatch, stub):
+    """A bundle is usually built by something else, so this is the only way to read back
+    what that thing produced before it lands on a machine nobody can reach."""
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01", "--dry-run",
+                               "--set", "address=10.0.0.5/24",
+                               "--set", "authorized_keys=ssh-ed25519 AAAA\nsecond line"],
+                 client=stub)
+    assert result.exit_code == 0
+    assert not [c for c in stub.calls if c[0] in ("PUT", "POST")]
+    assert "nothing was changed" in result.output
+    assert "address" in result.output and "authorized_keys" in result.output
+    # A multi-line value that arrived as one line is what this plan is read to catch.
+    assert "+1 more line" in result.output
+
+
+def test_set_all_into_a_blind_data_set_warns_like_set_does(monkeypatch, stub):
+    """The same failure, and it is worse in bulk: a whole configuration written, accepted,
+    read back, and invisible to the guest it was written for."""
+    stub.sets[datasets.DEFAULT_SET]["info"]["guest"] = "NONE"
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01",
+                               "--set", "address=10.0.0.5"], client=stub)
+    assert result.exit_code == 0
+    assert "guest access is NONE" in result.output
+    assert "--guest-access READ_ONLY" in result.output
+
+
+def test_set_all_with_no_source_says_so(monkeypatch, stub):
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01"], client=stub)
+    assert result.exit_code == 2
+    assert "nothing to set" in result.output
+
+
+def test_only_one_source_may_read_stdin(monkeypatch, stub):
+    """Both would consume the same pipe and the second would get an empty string, which
+    reads as "the file was empty" rather than as the mistake it is."""
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01",
+                               "--from-json", "-", "--from-env-file", "-"],
+                 client=stub, stdin="{}")
+    assert result.exit_code == 2
+    assert "stdin" in result.output
+
+
+def test_a_bundle_never_truncates_a_key_or_a_value(monkeypatch, stub):
+    """The standing rule, on a table that is new. A data set key can be long, and the
+    column is measured over the keys in the bundle rather than a number chosen here."""
+    long_key = "interfaces.eth0.ipv4.address.primary"
+    result = run(monkeypatch, ["vm", "guest", "set-all", "guestset01", "--dry-run",
+                               "--set", f"{long_key}=10.0.0.5/24", "--set", "a=1"],
+                 client=stub)
+    assert long_key in result.output
+    assert "…" not in result.output

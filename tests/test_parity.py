@@ -976,10 +976,13 @@ ONE_SURFACE_ONLY = {
     "auto-playbooks": "shell snippets somebody would copy, not a command with output",
     "look-icons": "the icon fallback is a property of the TUI's own drawing",
     "lifecycle": "a topic landing page, whose children carry both",
-    # Not a property of the feature, unlike the four above: data sets have no TUI surface
-    # yet. Written here rather than left as a passing test so the gap is visible — the
-    # page gains its second picture when the pane exists.
-    "op-datasets": "no TUI surface yet — a pane is owed, and this line goes when it lands",
+    # Not a gap any more, and no longer written as one: data sets get no TUI pane *by
+    # decision*. The feature exists to be driven by something that is not a person — a
+    # pipeline, a boot script, a Terraform output — and a form to fill in is the wrong
+    # shape for that. So this is a property of the feature, like the four above it.
+    "op-datasets": "a CLI-driven automation feature by decision — no pane is owed",
+    "op-datasets-bulk": "a CLI-driven automation feature by decision — no pane is owed",
+    "op-datasets-guest": "a CLI-driven automation feature by decision — no pane is owed",
 }
 
 

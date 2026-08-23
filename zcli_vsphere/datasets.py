@@ -53,6 +53,19 @@ The defaults are deliberately asymmetric — ``host=READ_WRITE`` because the ope
 author, ``guest=READ_ONLY`` because a guest that can rewrite its own configuration is a
 guest that can lie to the next thing that reads it.
 
+**There is no batch write.** The metamodel offers ``entries.set(vm, data_set, key, value)``
+and nothing wider, so a bundle of six keys is six round trips — checked against the lab's
+own metamodel rather than assumed::
+
+    com.vmware.vcenter.vm.data_sets          get, create, update, list, delete
+    com.vmware.vcenter.vm.data_sets.entries  set, get, list, delete
+
+That makes a partial write the hazard of setting many keys at once, and an appliance
+holding an address with no gateway is worse off than one holding nothing, because the first
+looks configured. So :func:`check_entries` refuses everything refusable before the first
+call goes out, and :func:`put_many` stops on the first refusal vCenter makes and names
+every key that never went.
+
 **What this refuses to do.** There is no way to read a data set's entries *as the guest
 would see them* from here — the host-side and guest-side views are separate access paths
 and vCenter will not answer for the other one. So a data set whose ``guest`` access has
@@ -81,12 +94,36 @@ ACCESS = ("NONE", "READ_ONLY", "READ_WRITE")
 # about who wrote it.
 DEFAULT_SET = "com.zcli.vsphere"
 
-# Straight from the metamodel's own field documentation. Checked here rather than sent,
-# because vCenter's answer to an oversized key is a 400 with the byte count and not the
-# name of the thing that was too long.
+# Checked here rather than sent, and this is the reason: vCenter's answer to anything
+# oversized is the *same* sentence whichever field it was —
+#
+#     "Data set operation on Virtual Machine 'vm-3012:2c8f…' failed due to invalid argument."
+#
+# It names the VM, and then neither the key, nor the field, nor the ceiling, nor the size
+# that was sent. So the limits live here and the refusal is written locally, where it can
+# say which key and what the number is.
+#
+# **Measured against a live vCenter, not read.** Each was bisected by writing at the
+# boundary until it refused (8.0.3 build 25413364), and one of the three was wrong:
+#
+#     key           4096 B accepted, 4097 refused
+#     value      1048576 B accepted, 1048577 refused   (1 MB exactly)
+#     description   4096 B accepted, 4097 refused
+#
+# The description had been 1024 here, from the metamodel's field documentation, and this
+# tool was refusing descriptions that vCenter accepts — a limit invented on the operator's
+# behalf, which is the same class of fault as one silently exceeded.
 MAX_KEY = 4096
 MAX_VALUE = 1024 * 1024
-MAX_DESCRIPTION = 1024
+MAX_DESCRIPTION = 4096
+
+# **There is no aggregate cap worth relying on.** Forty 1 MB entries went into one data set
+# without a refusal — 40 MB on one VM's vCenter object, `used` climbing linearly the whole
+# way — so nothing on the vCenter side stops a script filling it. The per-entry ceilings
+# above are the only limits this API enforces; the judgement about how much configuration
+# belongs on a VM object is the operator's, and this is a bad place to discover that it was
+# the wrong one.
+MAX_TESTED_TOTAL = 40 * 1024 * 1024
 
 # Data sets are a vSphere 8.0 U2 feature and additionally need the *virtual machine* to be
 # on hardware version 20 or newer. The second half catches people out: the vCenter supports
@@ -401,6 +438,184 @@ def put(session, moref: str, name: str, key: str, value: str) -> None:
     log.info(f"{moref}: set {name}/{key} ({len(value.encode())} bytes)")
 
 
+def check_entries(items) -> None:
+    """Validate a whole bundle before a single byte of it is sent.
+
+    There is no batch call — the metamodel offers ``entries.set(vm, data_set, key, value)``
+    and nothing wider — so a bundle of six keys is six round trips, and the sixth is where
+    an over-long value would be found if each were checked as it went. That leaves five
+    keys written and a data set the guest reads as complete when it is not.
+
+    Everything checkable without vCenter is therefore checked up front — an empty key, and
+    the two size limits, in bytes. What is left to fail mid-flight is what only vCenter can
+    refuse, and :func:`put_many` stops on the first of those and says which keys never went.
+    """
+    for key, value in items:
+        if not key:
+            raise UsageError("a key cannot be empty",
+                             hint="an empty key is legal JSON and is not a data set entry")
+        _validate(key=key, value=value)
+
+
+@dataclass(frozen=True)
+class Written:
+    """What became of one key in a bundle. ``error`` is empty when it was written."""
+
+    key: str
+    value: str
+    error: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return not self.error
+
+    def as_json(self) -> dict:
+        return {"key": self.key, "written": self.ok, "bytes": len(self.value.encode()),
+                "lines": len(self.value.splitlines()) or 1,
+                "error": self.error or None}
+
+
+def put_many(session, moref: str, name: str, items, *, progress=None) -> list[Written]:
+    """Write a bundle of entries, in order, stopping at the first refusal.
+
+    **Stopping is the point.** Carrying on past a refusal writes the rest of the bundle
+    into a data set the operator will be told failed, and the guest boots against half a
+    network configuration — an address with no gateway is worse than no address at all,
+    because the first one looks configured. So the first failure ends the run, and every
+    key after it comes back unwritten and named rather than silently absent.
+
+    Returns one :class:`Written` per key in the bundle, including the ones never attempted,
+    so a caller can report the whole plan against what happened to it.
+
+    `progress(done, total, key)` is called before each write. There is no batch call, so a
+    bundle of two hundred keys is two hundred round trips — about eighteen seconds against
+    a lab vCenter, measured — and a caller that shows nothing for that long is
+    indistinguishable from one that has hung.
+    """
+    items = list(items)
+    done: list[Written] = []
+    for index, (key, value) in enumerate(items):
+        if progress is not None:
+            progress(index, len(items), key)
+        try:
+            put(session, moref, name, key, value)
+        except Exception as exc:  # noqa: BLE001 - reported per key, then re-raised by the caller
+            from .errors import fault_text
+
+            log.warning(f"{moref}: {name}/{key} refused — {fault_text(exc)}")
+            done.append(Written(key=key, value=value, error=fault_text(exc) or str(exc)))
+            done += [Written(key=k, value=v, error="not attempted")
+                     for k, v in items[index + 1:]]
+            return done
+        done.append(Written(key=key, value=value))
+    return done
+
+
+# ── reading a bundle out of what a script can emit ───────────────────────────
+
+
+def entries_from_json(text: str) -> list[tuple[str, str]]:
+    """A flat ``{"key": "value"}`` object, in the order it was written.
+
+    The shape a script or a CI job already emits, which is why it is the one accepted.
+    Values must be **strings** and are never coerced: JSON has a number type and a data set
+    has not, so ``{"vlan": 100}`` is a bundle whose author believes vCenter stores integers.
+    Writing ``"100"`` for them would work today and make the guest's ``[ "$vlan" = "100" ]``
+    a coincidence rather than a contract. Refused, by name and by type.
+    """
+    import json as jsonlib
+
+    try:
+        data = jsonlib.loads(text)
+    except ValueError as exc:
+        raise UsageError(f"not valid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise UsageError(f"expected a JSON object of key/value pairs, got {_kind(data)}",
+                         hint='{"address": "10.0.0.5/24", "gateway": "10.0.0.1"}')
+    out: list[tuple[str, str]] = []
+    for key, value in data.items():
+        if not isinstance(value, str):
+            raise UsageError(f'the value for "{key}" is {_kind(value)}, not a string',
+                             detail="a data set entry is a string; vCenter stores nothing "
+                                    "else and this will not guess an encoding for you",
+                             hint=f'write it as "{key}": "…"')
+        out.append((key, value))
+    return out
+
+
+def entries_from_env(text: str) -> list[tuple[str, str]]:
+    """``KEY=value`` lines, the shape an ``.env`` file and ``printenv`` already have.
+
+    Blank lines and ``#`` comments are skipped, the value is everything after the first
+    ``=`` and is never stripped of anything but the line ending, and quotes are left alone —
+    a value of ``"10.0.0.5"`` here has quotes in it, because this is not a shell and
+    pretending otherwise is how a guest ends up parsing them off.
+
+    One line is one value, so nothing multi-line fits: that is what ``--from-json`` is for.
+    """
+    out: list[tuple[str, str]] = []
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, sep, value = raw.partition("=")
+        if not sep:
+            raise UsageError(f"line {number} is not KEY=value: {line}")
+        key = key.strip()
+        if not key:
+            raise UsageError(f"line {number} has no key before the =")
+        out.append((key, value))
+    return out
+
+
+def entries_from_pairs(pairs) -> list[tuple[str, str]]:
+    """``key=value`` as typed on the command line, split on the **first** ``=`` only.
+
+    So ``--set url=https://x/?a=b`` is one pair and not a parse error, and ``--set motd=``
+    is a deliberate empty value rather than a missing one.
+    """
+    out: list[tuple[str, str]] = []
+    for pair in pairs or ():
+        key, sep, value = pair.partition("=")
+        if not sep:
+            raise UsageError(f"--set takes key=value, got {pair!r}",
+                             hint="--set address=10.0.0.5/24")
+        if not key.strip():
+            raise UsageError(f"--set has no key before the =: {pair!r}")
+        out.append((key.strip(), value))
+    return out
+
+
+def merge(*sources) -> list[tuple[str, str]]:
+    """Several bundles into one: last value wins, first position holds.
+
+    The order matters because the useful invocation is a file plus an override —
+    ``--from-json base.json --set hostname=edge07`` — and the override has to win. Position
+    is kept from where the key first appeared so the report reads in the order of the file
+    somebody wrote, rather than reordering itself around whichever key was overridden.
+
+    One rule, applied within a source as well as across them: a key given twice anywhere is
+    written once, with the last value. The alternative — refusing a repeat inside one source
+    and honouring it across two — is a distinction the operator cannot see in what they
+    typed, and it would make a generated command line fail for a reason nothing shows.
+    """
+    order: list[str] = []
+    values: dict[str, str] = {}
+    for source in sources:
+        for key, value in source or ():
+            if key not in values:
+                order.append(key)
+            values[key] = value
+    return [(key, values[key]) for key in order]
+
+
+def _kind(value) -> str:
+    """What a JSON value is, in the words the file used rather than Python's."""
+    return {bool: "a boolean", int: "a number", float: "a number", type(None): "null",
+            list: "an array", dict: "an object", str: "a string"}.get(
+                type(value), type(value).__name__)
+
+
 def delete(session, moref: str, name: str, key: str) -> None:
     """Remove one entry. The data set stays, even when it is left empty."""
     _ask(session, "DELETE", f"{_root(moref)}/{name}/entries/{key}")
@@ -421,6 +636,7 @@ def delete_set(session, moref: str, name: str, *, force: bool = True) -> None:
 
 
 __all__ = ["ACCESS", "DEFAULT_SET", "MAX_KEY", "MAX_VALUE", "MIN_HARDWARE", "DataSet",
-           "Entry", "all_entries", "check_access", "create", "delete", "delete_set",
-           "ensure", "entries", "get", "guest_blind", "info", "keys", "names", "put",
-           "sets", "update"]
+           "Entry", "Written", "all_entries", "check_access", "check_entries", "create",
+           "delete", "delete_set", "ensure", "entries", "entries_from_env",
+           "entries_from_json", "entries_from_pairs", "get", "guest_blind", "info", "keys",
+           "merge", "names", "put", "put_many", "sets", "update"]

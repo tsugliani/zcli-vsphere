@@ -110,6 +110,14 @@ SHOTS: list[tuple] = [
     # `GUEST` is what decides whether the feature does anything at all, and the one set to
     # NONE is there so the warning is in the shot rather than described beside it.
     ("guest-datasets", ["vm", "guest", "list", "guestset01"], 118),
+    # The other half of the bulk write: one `vm guest set-all` put this whole firewall
+    # configuration on the VM, and this is it read back — including the nft rule, which is
+    # the multi-line value most likely to have arrived as one line, and which happens to be
+    # the rule that opens management ssh on a box you cannot yet reach.
+    ("guest-bundle", ["vm", "guest", "get-all", "guestset02", "-d", "com.zpod.fw"], 118),
+    # The other direction. Both keys here were written *by the guest* with
+    # `vmtoolsd --cmd datasets-set-entry`, over no network, and read back from vCenter.
+    ("guest-beacon", ["vm", "guest", "get-all", "guestset01", "-d", "com.zpod.beacon"], 118),
     # Every environment's index, in inventory order, with what the index is for above it.
     ("index-refresh", ["index", "refresh", "--all-envs"], 110),
     # There was a `vm shutdown vcsa -y` here, captured for the power section on the
@@ -159,15 +167,22 @@ DRY_RUN_SAFE = frozenset({"mount", "add"})
 
 
 def is_read_only(argv: list[str]) -> tuple[bool, str]:
-    """Whether a shot only reads. Returns the offending word when it does not."""
+    """Whether a shot only reads. Returns the offending word when it does not.
+
+    A hyphenated verb is judged on its **first** word, because that is where the action is:
+    `set-all` writes exactly as `set` does, and matching the whole token let it through
+    this list the day it was added. `get-all` is unaffected — `get` is not a refused verb,
+    and it is not refused for being hyphenated but for what it does.
+    """
     dry = "--dry-run" in argv
     for word in argv:
         if word.startswith("-"):
             continue
         if word.lower() in GROUPS:
             continue
-        if word.lower() in REFUSED_VERBS:
-            if dry and word.lower() in DRY_RUN_SAFE:
+        action = word.lower().split("-", 1)[0]
+        if action in REFUSED_VERBS:
+            if dry and action in DRY_RUN_SAFE:
                 continue
             return False, word
     return True, ""

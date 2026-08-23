@@ -52,7 +52,37 @@ cannot fall behind the file, and the file is still the only place the changelog 
   build — so it goes over the vSphere Automation API through the client that already exists
   for tags.
 
+- **`vm guest set-all` — a whole configuration in one command.** Configuring a machine you
+  cannot reach is never one key: it is a VLAN id, two interface names, a management subnet
+  and the packet filter, and an appliance holding an address with no gateway is worse off
+  than one holding nothing, because the first looks configured. Three sources, applied in
+  that order so the last wins: repeated `--set key=value`, `--from-json` (a flat
+  `{"key": "value"}` object, `-` for stdin — the shape a CI job already emits), and
+  `--from-env-file`. `--dry-run` prints the plan with each value's size and line count;
+  `--json` reports per key.
+
+  Values are strings and are never coerced — a JSON number or a nested object is refused by
+  name, because writing `"4093"` on somebody's behalf makes the guest's comparison a
+  coincidence rather than a contract. There is no batch call in the API, so this is one
+  round trip per key: everything checkable is checked before the first one goes out, the run
+  stops at the first refusal, every key after it is reported *not attempted* by name, and a
+  partial write exits non-zero so a pipeline does not go on to boot the appliance.
+
+- **The guest can write back, and now it is documented.** A data set created with
+  `--guest-access READ_WRITE` accepts writes from inside the VM with
+  `vmtoolsd --cmd 'datasets-set-entry …'`, so an appliance can report the address it chose
+  or a build can say it finished — with no route to anything. Measured rather than assumed:
+  a guest write is visible to the command line **within the poll resolution** (~250 ms) and
+  **nothing is cached**; the guest **cannot create** a data set, only write into one the
+  host made; `READ_ONLY` and `NONE` both refuse it loudly with `access-denied`, so this
+  direction has none of the silence that makes `guest=NONE` a trap; and a guest-written
+  value carries **no provenance** — vCenter records nothing about who wrote it.
+
 ### Changed
+
+- **The spinner counts.** `render.working` now yields a callable that rewrites its line, and
+  `vm guest set-all` uses it. At about 13 keys a second a two-hundred-key bundle is sixteen
+  seconds, and a status line that never changes cannot be told from a hung command.
 
 - **The README's command table is generated from the command tree.** It had been typed by
   hand and sixteen of its commands did not exist — `snap create`, `snap revert`,
@@ -93,6 +123,20 @@ cannot fall behind the file, and the file is still the only place the changelog 
   reason to reach for it — since 0.2.5.
 
 ### Fixed
+
+- **A data set description may be 4096 bytes, not 1024.** The limit was taken from the
+  metamodel's own field documentation and it is wrong: bisected against a live vCenter,
+  4096 is accepted and 4097 refused. This tool had been refusing descriptions vCenter would
+  have written — a limit invented on the operator's behalf, which is the same class of fault
+  as one silently exceeded. The other two were right and are now pinned by a guard that
+  asserts each is *inclusive*: a key is 4096 bytes and a value is 1 MB exactly.
+
+  Measured at the same time, and worth knowing before you automate against it: **nothing
+  caps the total** — forty 1 MB entries went into one data set without a refusal — and the
+  **guest's** ceiling is far lower and is not a value limit at all. 65 404 bytes is accepted
+  and one more is refused, which is 64 KiB minus the JSON envelope, so it moves with the
+  length of your data set name and key. Over it, Tools fails on the channel rather than the
+  data and writes nothing at all.
 
 - **One rule for naming an object, wherever you type it.** `host vmknics esxi11` resolved
   and `host info esxi11` answered `no object named "esxi11"` — on the same vCenter, for the

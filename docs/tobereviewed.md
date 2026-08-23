@@ -209,6 +209,75 @@ address while `172`, `172.20` and `172.20.244` are all `NotFound`. Verified by h
 both labs, read-only — `host info esxi11` and `host vmknics esxi11` on `cloud`,
 `host info 172.20.244.50` on `lab-a`, and `host info 172` refused there.
 
+### Data sets, driven hard against the lab
+
+`vm guest set-all` is the bulk half the feature was missing, and the interesting part of
+this work is not the command — it is what probing it found. Everything below was measured
+on `cloud` against `guestset01`/`guestset02`, not reasoned about.
+
+**Three limits, bisected. One of them was wrong.** A key is 4096 bytes and a value is 1 MB
+exactly — both accepted *at* the number and refused one byte over, so the constants were
+right and are now pinned by a guard that asserts inclusivity. The description was 1024 here,
+taken from the metamodel's field documentation, and vCenter accepts **4096**: the tool had
+been refusing descriptions that would have been written. A limit invented on the operator's
+behalf is the same class of fault as one silently exceeded, and it is the harder one to
+notice, because it looks like the tool being careful.
+
+Checking them locally is not belt-and-braces. vCenter's answer to any of the three is one
+sentence — `Data set operation on Virtual Machine 'vm-3012:2c8f…' failed due to invalid
+argument.` — naming neither the field nor the ceiling nor the size sent.
+
+**No aggregate cap.** Forty 1 MB entries went into a single data set without a refusal,
+`used` climbing linearly to 40 MB on one VM's vCenter object. Nothing on the vCenter side
+stops a script filling it.
+
+**The guest gets large values whole.** This was the failure worth ruling out, because a
+value that writes fine and truncates on the way through the backdoor would corrupt a config
+blob inside a machine nobody can reach. 64 KB, 256 KB and 1 MB were each written from the
+command line and read back with `vmtoolsd`, and the md5 computed *in the guest* matched the
+one computed locally every time — 1 MB arriving in 63 ms.
+
+**One round trip per key, so the spinner counts now.** ~13 keys/second: 50 keys in ~3 s,
+200 in ~16 s. `render.working` yields a callable that rewrites its line; sixteen seconds of
+a line that does not move is indistinguishable from a hang. Existing callers ignore the
+yielded value and are unchanged.
+
+### The other direction: the guest writing back
+
+Nobody had tried it. It works, and the shape is not guessable.
+
+`datasets-set-entry` is the sibling of `datasets-get-entry` — `update-`, `put-`, `add-` and
+`write-entry` are all *Unknown command*. Its payload is an **array of objects**,
+`{"entries":[{"key":…,"value":…}]}`, which the get form's `"keys"` list does not prepare you
+for; the obvious shapes return `invalid-argument` with no hint. Note the asymmetry: the
+*guest* side has a batch write and the host-side REST does not.
+
+Four findings a reader needs before building on it:
+
+* **Propagation is sub-second and nothing is cached.** Polled every 200 ms from the host
+  (each read a real round trip, ~60 ms) while a loop in the guest rewrote a token every ten
+  seconds, the new value appeared within the poll resolution. Four reads 60 ms apart
+  returned the same value with no staleness.
+* **The guest cannot create a data set** — `dataset-not-found`. It may only write into one
+  the host made, which is the right way round: the container and its access control stay the
+  operator's.
+* **The refusals are loud.** `READ_ONLY` and `NONE` both answer `access-denied` immediately,
+  so this direction has none of the silence that makes `guest=NONE` a trap in the other one.
+* **No provenance.** vCenter records the name, description, access, byte total and keys, and
+  nothing about who wrote what or when. A guest-written value is indistinguishable from one
+  the command line wrote.
+
+And one hazard found by accident while watching the token change: **reading several keys is
+several round trips**, so a bundle read while the guest is writing can be torn — `written_at`
+had moved on while `magic_token` still read the previous value. That is this client's
+behaviour, not a vCenter property, and the answer is to write one key holding the whole
+document or a generation counter last.
+
+The guest's write ceiling is **65 404 bytes**, bisected — 64 KiB minus the JSON envelope, so
+it moves with the data set name and key length. Over it Tools fails on the channel
+(`VSockOut: Unable to receive the result of the RPCI command`) and, checked afterwards from
+vCenter, writes nothing at all. No partial entry. The host side takes 1 MB in the same field.
+
 ### Output that moved
 
 - **Every footer gained one space per gap.** `KeyHints` (full screens) put two spaces
@@ -392,9 +461,11 @@ cluster resolves to none.
 
 ## 4 · What is not done
 
-**Data sets have no TUI surface.** The commands and the website page are there; the pane
-is not, so `op-datasets` is the one page on the site showing a single surface, and it is
-named in `ONE_SURFACE_ONLY` with that reason rather than left to pass quietly.
+**Data sets have no TUI pane, and will not get one.** That was a gap in the last pass and
+is now a decision: the feature exists to be driven by something that is not a person, and a
+form to fill in is the wrong shape for a pipeline. The three `op-datasets*` pages are named
+in `ONE_SURFACE_ONLY` with that reason, worded as a property of the feature rather than as
+an apology.
 
 
 **Item 20 is done** — all thirteen. One thing inside it was deliberately *not* merged and
