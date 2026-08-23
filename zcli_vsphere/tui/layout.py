@@ -51,12 +51,6 @@ NET_COL = 9
 CONTINUED = pageview.CONTINUED
 def _pct(part: float, whole: float) -> float:
     return 0.0 if not whole else max(0.0, min(100.0, part / whole * 100))
-def _rate(kbps: float) -> str:
-    """Throughput in the unit that shows it. A busy-enough guest doing 10 KB/s reads as
-    ``0.01 MB/s``, which is indistinguishable from idle at a glance."""
-    if kbps >= 1024:
-        return f"{kbps / 1024:.2f} MB/s"
-    return f"{kbps:.0f} KB/s"
 def _bar_cell(pct: float, suffix: str = "", bar_width: int = 6, pad: int = 0,
               colour: str = "") -> Text:
     """A bar and its percentage as a fixed-width table cell, with no label of its own.

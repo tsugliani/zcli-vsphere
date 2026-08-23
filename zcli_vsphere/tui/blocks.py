@@ -60,7 +60,6 @@ from .layout import (
     _backing_ref,
     _bar_cell,
     _pct,
-    _rate,
 )
 from .widgets import (
     checkbox,
@@ -486,79 +485,17 @@ class PageBlocks:
             rows.append(("", line, None))
         return rows
     def _vm_utilisation(self, vm):
-        """Live CPU, memory, storage and throughput for one VM.
+        """UTILISATION, from `pageview`. What stays here is the fit: the prose gives way
+        before the bar does, and only this surface knows how wide its pane is."""
+        def layout(long, short):
+            figures = self.fit_figures(LABEL, long, short)
+            # LABEL is the width `_sections` gives a label; these rows carry one, unlike
+            # the full-width filesystem rows below.
+            return figures, self.bar_cells_for(LABEL, figures)
 
-        Each bar is a percentage of that VM's *own* allocation, which is the only reading
-        that means anything here: 80% of two vCPUs and 80% of thirty-two are the same
-        colour and the same problem.
-        """
-        if self.row.get("runtime.powerState") != "poweredOn":
-            # A powered-off VM reports zeroes, and a dashboard of empty bars reads as
-            # "idle" rather than "off".
-            return []
-
-        try:
-            live = metrics.vm_metrics(self.app.session, vm)
-        except Exception as exc:  # noqa: BLE001 - counters must never break the page
-            return [("", Text(f"counters unavailable: {fault_text(exc)}", style=theme.MUTED), None)]
-
-        consumed = f"{live.consumed_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB"
-        head = [
-            f"{live.cpu_mhz / 1000:.2f} / {live.cpu_max_mhz / 1000:.2f} GHz",
-            f"{live.active_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB",
-        ]
-        # "on the host" is the gloss on a number that routinely exceeds 100%; useful, but
-        # the first thing to go when the line will not fit.
-        figures = self.fit_figures(LABEL, [*head, f"{consumed} on the host"],
-                                   [*head, consumed])
-        # LABEL is the width _sections gives a label; these rows carry one, unlike the
-        # full-width filesystem rows above.
-        cells = self.bar_cells_for(LABEL, figures)
-
-        def row(label, pct, detail, flat=False):
-            # `flat` opts out of the usage gradient. A VM consuming all of its configured
-            # memory is the normal steady state, not a warning — the same argument as the
-            # task progress bar. Red that is always on stops meaning anything. The real
-            # memory-pressure signals here are active%, ballooning and swapping.
-            colour = theme.CYAN if flat else theme.gradient(pct)
-            line = Text(f"{theme.bar_pct(pct, cells)}  ", style=colour)
-            line.append(detail, style=theme.MUTED)
-            return (label, line, None)
-
-        out = [
-            row("cpu", live.cpu_pct, figures[0]),
-            row("mem active", live.active_pct, figures[1]),
-            row("mem consumed", live.consumed_pct, figures[2], flat=True),
-        ]
-
-        throughput = Text()
-        throughput.append(f"net {_rate(live.net_kbps):<11}", style=theme.MAC)
-        throughput.append(f"disk r {_rate(live.disk_read_kbps):<11}", style=theme.CYAN)
-        throughput.append(f"w {_rate(live.disk_write_kbps):<11}", style=theme.CYAN)
-        if live.latency_ms:
-            # Latency is the number that says whether the storage is coping. Thresholds
-            # are the usual ones: 20 ms is where guests start noticing.
-            colour = (theme.GREEN if live.latency_ms < 10
-                      else theme.ORANGE if live.latency_ms < 20 else theme.RED)
-            throughput.append(f"{live.latency_ms:.0f} ms", style=colour)
-        out.append(("throughput", throughput, None))
-
-        # Ballooning or swapping means the host is under memory pressure and taking it out
-        # on this guest. Silence is the normal case, so these rows only appear when they
-        # have something to say.
-        if live.balloon_mb or live.swapped_mb:
-            pressure = Text()
-            pressure.append(f"balloon {live.balloon_mb:,.0f} MB", style=theme.ORANGE)
-            pressure.append(f"   swapped {live.swapped_mb:,.0f} MB",
-                            style=theme.RED if live.swapped_mb else theme.MUTED)
-            out.append(("pressure", pressure, None))
-
-        if live.uptime_s:
-            days, rest = divmod(live.uptime_s, 86400)
-            hours, minutes = divmod(rest // 60, 60)
-            uptime = f"{days}d {hours}h {minutes}m" if days else f"{hours}h {minutes}m"
-            out.append(("uptime", Text(uptime, style=theme.INK), None))
-        return out
+        (_title, rows), = pageview.vm_utilisation(self.app.session, self.row,
+                                                  vm=vm, layout=layout)
+        return rows
     def _host_blocks(self):
         row = self.row
         blocks = [

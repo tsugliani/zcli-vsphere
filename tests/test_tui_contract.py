@@ -1015,7 +1015,7 @@ def test_vm_disk_counters_are_the_ones_a_vm_reports():
 
 def test_throughput_uses_the_unit_that_shows_it():
     """10 KB/s rendered as 0.01 MB/s is indistinguishable from idle."""
-    from zcli_vsphere.tui.layout import _rate
+    from zcli_vsphere.pageview import _rate
 
     assert _rate(6) == "6 KB/s"
     assert _rate(0) == "0 KB/s"

@@ -111,7 +111,7 @@ def _vm_blocks(row: dict, session) -> list:
                 render.kv("annotation", (row.get("config.annotation") or "").split("\n")[0]),
             ],
         ),
-        ("UTILISATION", _vm_utilisation_rows(session, row)),
+        *_vm_utilisation_block(session, row),
         ("VMWARE TOOLS", [(label or None, _as_cli_text(value, style))
                           for label, value, style in pageview.tools_rows(row, vm)]),
         (
@@ -146,39 +146,14 @@ def _vm_blocks(row: dict, session) -> list:
     ]
 
 
-def _vm_utilisation_rows(session, row: dict) -> list:
-    """Live counters for one VM, as percentages of its own allocation.
+def _vm_utilisation_block(session, row: dict) -> list:
+    """UTILISATION, from `pageview`. The terminal has one width and no pane to measure, so
+    the figures never give way and the bar is sized from what is left of the line."""
+    from .. import pageview
 
-    A powered-off VM reports zeroes, and a row of empty bars reads as idle rather than
-    off — so it says nothing at all, exactly as the page does.
-    """
-    from .. import metrics
-    from ..errors import fault_text
-
-    vm = row.get("obj")
-    if vm is None or row.get("runtime.powerState") != "poweredOn":
-        return []
-    try:
-        live = metrics.vm_metrics(session, vm)
-    except Exception as exc:  # noqa: BLE001 - counters must never break a page
-        return [render.kv("counters", f"unavailable: {fault_text(exc)}", "muted")]
-
-    cells = _cli_bar_cells(30)
-
-    def bar(pct, detail, flat=False):
-        return (Text(f"{theme.bar_pct(pct, cells)}  ",
-                     style=theme.CYAN if flat else theme.gradient(pct))
-                + Text(detail, style="muted"))
-
-    return [
-        ("cpu", bar(live.cpu_pct,
-                    f"{live.cpu_mhz / 1000:.2f} / {live.cpu_max_mhz / 1000:.2f} GHz")),
-        ("mem active", bar(live.active_pct,
-                           f"{live.active_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB")),
-        ("mem consumed", bar(live.consumed_pct,
-                             f"{live.consumed_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB"
-                             " on the host", flat=True)),
-    ]
+    return _as_kv(pageview.vm_utilisation(
+        session, row, vm=row.get("obj"),
+        layout=lambda long, _short: (long, _cli_bar_cells(30))))
 
 
 def _vm_nic_rows(session, vm) -> list:

@@ -443,9 +443,10 @@ SHARED_PAGES = (
     ("ds", "vsan_blocks", ("VSAN",)),
     ("h", "host_blocks", ("STATE", "HARDWARE", "LOAD")),
     ("cl", "cluster_capacity", ("CAPACITY",)),
+    ("vm", "vm_utilisation", ("UTILISATION",)),
 )
 
-def _layout_for(name: str) -> dict:
+def _layout_for(name: str, row: dict) -> dict:
     """The layout arguments a shared builder takes, as the command line passes them.
 
     Layout is a parameter and data is not, so only the builders that draw something have
@@ -454,7 +455,13 @@ def _layout_for(name: str) -> dict:
     width falls, so it has to be asked at the width the command line asks at.
     """
     from zcli_vsphere import config, render
+    from zcli_vsphere.cli import pages
 
+    if name == "vm_utilisation":
+        # The two decisions the page makes together and the command line does not make at
+        # all: it always has room for the long form, and its bar is what the line leaves.
+        return {"vm": row.get("obj"),
+                "layout": lambda long, _short: (long, pages._cli_bar_cells(30))}
     if name == "vsan_blocks":
         return {"bar_cells": 12, "width": render.console().width - 4,
                 "settings": config.settings()}
@@ -494,7 +501,7 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
 
     builders = {"pg": pages._net_blocks, "va": pages._vapp_blocks,
                 "ds": pages._ds_blocks, "h": pages._host_blocks,
-                "cl": pages._cluster_blocks}
+                "cl": pages._cluster_blocks, "vm": pages._vm_blocks}
     session = DemoSession()
     checked = 0
 
@@ -503,7 +510,7 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
         if not rows:
             continue
         row = rows[0]
-        extra = _layout_for(shared_name)
+        extra = _layout_for(shared_name, row)
         # `cluster_capacity` reads the row and nothing else — no session, no bar.
         build = getattr(pageview, shared_name)
         shared = dict(build(row) if shared_name == "cluster_capacity"
@@ -522,7 +529,7 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
             assert got == want, f"{tag}.{section} differs on the command line: {got} != {want}"
             checked += 1
 
-    assert checked >= 10, f"only {checked} shared sections were compared"
+    assert checked >= 11, f"only {checked} shared sections were compared"
 
 
 def _documented_commands() -> list[tuple[str, str]]:

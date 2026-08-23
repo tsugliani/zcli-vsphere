@@ -1041,6 +1041,100 @@ def cluster_capacity(row: dict) -> list:
     ])]
 
 
+def _rate(kbps: float) -> str:
+    """Throughput in the unit that shows it. A busy-enough guest doing 10 KB/s reads as
+    ``0.01 MB/s``, which is indistinguishable from idle at a glance."""
+    if kbps >= 1024:
+        return f"{kbps / 1024:.2f} MB/s"
+    return f"{kbps:.0f} KB/s"
+
+
+def vm_utilisation(session, row: dict, *, vm, layout) -> list:
+    """Live CPU, memory, storage and throughput for one VM, for both surfaces.
+
+    Each bar is a percentage of that VM's *own* allocation, which is the only reading that
+    means anything here: 80% of two vCPUs and 80% of thirty-two are the same colour and
+    the same problem. A powered-off VM reports zeroes, and a row of empty bars reads as
+    "idle" rather than "off", so it says nothing at all.
+
+    The command line had the three bars and stopped there. It gains **throughput** — the
+    network and disk rates and the storage latency, which is the number that says whether
+    the storage is coping — **pressure**, which appears only when the host is ballooning or
+    swapping this guest, and **uptime**. Those are the rows you go looking for when the
+    three bars have told you something is wrong, and they were on one surface only.
+
+    `layout(long, short)` is the one thing that is layout here, and it is two decisions
+    that cannot be separated: given the two forms of the figures it returns the form to
+    print *and* how many cells the bar gets, because the prose has to give way before the
+    bar does and the bar cannot be measured until the prose is settled. The command line
+    always has the long form and a bar sized from the terminal; the page measures its pane.
+    """
+    from . import metrics
+    from .errors import fault_text
+
+    if vm is None or row.get("runtime.powerState") != "poweredOn":
+        return [("UTILISATION", [])]
+    try:
+        live = metrics.vm_metrics(session, vm)
+    except Exception as exc:  # noqa: BLE001 - counters must never break a page
+        return [("UTILISATION", [(BLANK, Text(
+            f"counters unavailable: {fault_text(exc)}", style=theme.MUTED), None)])]
+
+    consumed = f"{live.consumed_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB"
+    head = [
+        f"{live.cpu_mhz / 1000:.2f} / {live.cpu_max_mhz / 1000:.2f} GHz",
+        f"{live.active_mb / 1024:.1f} / {live.total_mb / 1024:.1f} GB",
+    ]
+    # "on the host" is the gloss on a number that routinely exceeds 100%; useful, but the
+    # first thing to go when the line will not fit.
+    figures, cells = layout([*head, f"{consumed} on the host"], [*head, consumed])
+
+    def bar(label, pct, detail, flat=False):
+        # `flat` opts out of the usage gradient. A VM consuming all of its configured
+        # memory is the normal steady state, not a warning — the same argument as the task
+        # progress bar. Red that is always on stops meaning anything. The real
+        # memory-pressure signals here are active%, ballooning and swapping.
+        colour = theme.CYAN if flat else theme.gradient(pct)
+        line = Text(f"{theme.bar_pct(pct, cells)}  ", style=colour)
+        line.append(detail, style=theme.MUTED)
+        return (label, line, None)
+
+    out = [
+        bar("cpu", live.cpu_pct, figures[0]),
+        bar("mem active", live.active_pct, figures[1]),
+        bar("mem consumed", live.consumed_pct, figures[2], flat=True),
+    ]
+
+    throughput = Text()
+    throughput.append(f"net {_rate(live.net_kbps):<11}", style=theme.MAC)
+    throughput.append(f"disk r {_rate(live.disk_read_kbps):<11}", style=theme.CYAN)
+    throughput.append(f"w {_rate(live.disk_write_kbps):<11}", style=theme.CYAN)
+    if live.latency_ms:
+        # Latency is the number that says whether the storage is coping. Thresholds are
+        # the usual ones: 20 ms is where guests start noticing.
+        colour = (theme.GREEN if live.latency_ms < 10
+                  else theme.ORANGE if live.latency_ms < 20 else theme.RED)
+        throughput.append(f"{live.latency_ms:.0f} ms", style=colour)
+    out.append(("throughput", throughput, None))
+
+    # Ballooning or swapping means the host is under memory pressure and taking it out on
+    # this guest. Silence is the normal case, so these rows only appear when they have
+    # something to say.
+    if live.balloon_mb or live.swapped_mb:
+        pressure = Text()
+        pressure.append(f"balloon {live.balloon_mb:,.0f} MB", style=theme.ORANGE)
+        pressure.append(f"   swapped {live.swapped_mb:,.0f} MB",
+                        style=theme.RED if live.swapped_mb else theme.MUTED)
+        out.append(("pressure", pressure, None))
+
+    if live.uptime_s:
+        days, rest = divmod(live.uptime_s, 86400)
+        hours, minutes = divmod(rest // 60, 60)
+        uptime = f"{days}d {hours}h {minutes}m" if days else f"{hours}h {minutes}m"
+        out.append(("uptime", Text(uptime, style=theme.INK), None))
+    return [("UTILISATION", out)]
+
+
 def evacuation_rows(session, row: dict) -> list:
     """What entering maintenance mode would involve, before you ask for it.
 
