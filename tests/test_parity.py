@@ -443,6 +443,7 @@ SHARED_PAGES = (
     ("ds", "vsan_blocks", ("VSAN",)),
     ("h", "host_blocks", ("STATE", "HARDWARE", "LOAD")),
     ("cl", "cluster_capacity", ("CAPACITY",)),
+    ("cl", "cluster_load", ("UTILISATION", "PER HOST")),
     ("vm", "vm_utilisation", ("UTILISATION",)),
     ("vm", "vm_blocks", ("IDENTITY", "UTILISATION", "VMWARE TOOLS", "PLACEMENT",
                          "RESOURCES", "NETWORK", "STORAGE", "GUEST FILESYSTEMS",
@@ -477,7 +478,7 @@ def _layout_for(name: str, row: dict, session) -> dict:
         # all: it always has room for the long form, and its bar is what the line leaves.
         return {"vm": row.get("obj"),
                 "layout": lambda long, _short: (long, pages._cli_bar_cells(30))}
-    if name == "vsan_blocks":
+    if name in ("vsan_blocks", "cluster_load"):
         return {"bar_cells": 12, "width": render.console().width - 4,
                 "settings": config.settings()}
     if name in ("ds_blocks", "ds_breakdown", "host_blocks"):
@@ -544,7 +545,7 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
             assert got == want, f"{tag}.{section} differs on the command line: {got} != {want}"
             checked += 1
 
-    assert checked >= 20, f"only {checked} shared sections were compared"
+    assert checked >= 22, f"only {checked} shared sections were compared"
 
 
 def _documented_commands() -> list[tuple[str, str]]:

@@ -5,7 +5,7 @@
 **61 files, +6,667 / −6,189** and the tests **94 files, +1,567 / −856**.
 
 The work is the audit in `docs/opus-xhigh-report.md` — items 1–19 and 21–24 complete,
-item 20 eleven pairs of thirteen — plus six things reported directly.
+item 20 twelve pairs of thirteen — plus six things reported directly.
 
 Read this in three passes if you are short of time: **§1 what changed for you**, then
 **§2 what changed under it**, then **§3 the three places I was wrong**, which is where a
@@ -89,7 +89,7 @@ members wait for Tools. This tool no longer reads that table back, prints it, or
 
 ### Pages that changed content (item 20)
 
-Eleven of thirteen builder pairs are now one function serving both surfaces.
+Twelve of thirteen builder pairs are now one function serving both surfaces.
 
 | Page | The command line gains | The page gains |
 |---|---|---|
@@ -103,6 +103,7 @@ Eleven of thirteen builder pairs are now one function serving both surfaces.
 | VM (the page) | the `state` row (power **and** the host it is on), every **disk** by size, provisioning and datastore, the guest filesystems in the page's shape, and `flags` from the one chip renderer | **PLACEMENT** — the host's full name and the folder, neither of which was anywhere on it — and the `annotation` |
 | VM · storage totals | the disk note (`across 17 disks, all thin`), `quiesced` on a snapshot, an elided rather than cut snapshot name, the policy's rules as chips, and a named reason when the read fails | the committed figure as a fallback when there is no live object |
 | cluster | an `evc` row it did not have | `memory —` rather than `0 GB total` on an empty cluster |
+| cluster · utilisation and per host | the sentence separating `consumed` from `active`, the per-host **table** with a header, a bar per metric and a **network** column, and the note that the percentages are of each host's own memory. Its host figures were absolute GB and are now percentages with the GB beside them | — |
 
 The host page is two rows taller, so one evacuation line now sits below the fold at 34
 rows. Nothing is lost; the page scrolls.
@@ -209,9 +210,11 @@ cluster resolves to none.
 
 ## 4 · What is not done
 
-**Item 20, two pairs of thirteen.** The rest of the cluster page — its CAPACITY is shared,
-its UTILISATION and PER HOST are not — and the VM-listing rows. The VM page, its utilisation
-and storage rows, the breakdown rows, the vSAN rows and the evacuation rows are done.
+**Item 20, one pair of thirteen.** The VM-listing rows: `_vm_list_rows` on the command
+line against the page's `_datastore_vms`, `_vapp_vms`, `_network_vms` and `_cluster_vms`.
+Only part of that is genuinely one listing — the power glyph, the name and the address are
+the same three columns in all five, and what follows them is not: disks on a datastore,
+NICs on a portgroup, gauges in a vApp, the host in a cluster. Everything else is done.
 
 The vSAN merge is the one to look at against a real cluster: the demo fixture has a vSAN
 datastore and no vSAN-enabled cluster behind it, so the parity guard compares two empty

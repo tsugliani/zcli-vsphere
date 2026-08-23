@@ -103,20 +103,6 @@ def info_width(screen_width: int) -> int:
 
 
 
-def _gauge(label: str, pct: float, suffix: str = "", width: int = 6) -> Text:
-    """One labelled bar, coloured by the shared usage gradient.
-
-    Three of these sit side by side on a host row, so it is deliberately narrow: the
-    comparison being made is between hosts down the column, not between metrics across it.
-    """
-    out = Text(f"{label} ", style=theme.MUTED)
-    out.append(theme.bar_pct(pct, width), style=theme.gradient(pct))
-    if suffix:
-        out.append(f" {suffix:>4}", style=theme.MUTED)
-    out.append("  ")
-    return out
-
-
 def _action_note(action, usable: bool, limit: int = 0) -> tuple[str, str]:
     """What follows an action's name: why it cannot run, or what running it means.
 
@@ -1100,10 +1086,6 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
         # the page is up, so the extra screen costs no extra keystroke.
         self._open_actions = open_actions
         self._busy = False
-        # Set by any block that picks a layout from the pane width, so a resize knows
-        # whether it has to redraw or can leave the page alone.
-        self._host_table_width: int | None = None
-        self._host_table_one_line = True
         self._resize_timer = None
         self._built_for_width: int | None = None
         # Datastore pages collapse their per-VM disk lists; `e` toggles them.
@@ -1528,32 +1510,6 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
         line.append(filename.split("] ")[-1] if "] " in filename else filename,
                     style=theme.MUTED if here else theme.LINE)
         return line
-
-
-
-
-
-
-
-    def _host_rows_narrow(self, hosts):
-        """The same four metrics over two lines, for a pane too narrow for the table.
-
-        The continuation is indented two cells rather than aligned under the value column:
-        matching that column costs sixteen more and puts the line straight back off the
-        edge. What has to line up is the same metric down the column, host against host.
-        """
-        rows = []
-        for name, sample, consumed_pct, active_pct in hosts:
-            first = _gauge("cpu", sample.cpu_pct, width=5)
-            first.append(f"net {sample.net_kbps / 1024:>5.1f} MB/s", style=theme.MAC)
-
-            second = Text("  ")
-            second.append(_gauge("cons", consumed_pct, f"{sample.mem_consumed_gb:.0f}G", width=5))
-            second.append(_gauge("act", active_pct, f"{sample.mem_active_gb:.0f}G", width=5))
-
-            rows.append((name, first, None))
-            rows.append(("", second, None))
-        return rows
 
 
 

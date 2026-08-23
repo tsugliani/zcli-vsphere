@@ -9,28 +9,15 @@ one imports it and the two import each other.
 
 from __future__ import annotations
 
-from rich.text import Text
-
 from .. import (
     pageview,
-    theme,
 )
 
 GB = 1024**3
-# Column widths for the per-host cluster table: bar, percentage, and for memory the
-# absolute GB alongside it.
-# What sits beside a bar in a section row and cannot be given to it: the label column, the
-# section indent, the percentage, and the figures that follow. Two shapes cover every row
-# on these pages — one with trailing figures, one without.
 # "  62%  " between a bar and the figures that follow it, and the three cells the section
 # renderer puts in front of a full-width row.
 PCT_CELL = 7
 SECTION_INDENT = 3
-# What each kind of storage-policy fact looks like. FTT is the one an operator scans for,
-# so it takes the accent; the level it implies sits beside it in the informational hue;
-# a rule that trades away a guarantee is warned about rather than listed.
-# Role names rather than colours: this is built at import, and the palette is chosen
-# after that — `theme.role` resolves them where they are drawn.
 # The label column _sections gives a row that has one: its floor of fourteen plus the two
 # cells of gutter. Sections whose labels run longer measure their own; the utilisation
 # blocks that use this one do not.
@@ -38,37 +25,11 @@ LABEL = 16
 # A row of label · bar · percentage and nothing after it. Both earlier guesses at this
 # number were a cell or two short, which is how the bar ended up one cell over the pane.
 BARE_RESERVE = SECTION_INDENT + LABEL + len(" 100%")
-# Everything in a per-host cell that is not the bar: the percentage and its gutter, plus
-# the "123G" a memory cell carries. Column width is one of these plus the bar.
-CPU_FIGURES = 6
-MEM_FIGURES = 11
-NET_COL = 9
 # A blank label means "full width, this row does its own alignment" — the topology diagram
 # and the attached-VM lists rely on it. A label of one space is the other case: a value
 # continued onto another line, which should sit under the value column above it.
 # Both markers come from `pageview`, which is where the builders that emit them live.
 CONTINUED = pageview.CONTINUED
-def _pct(part: float, whole: float) -> float:
-    return 0.0 if not whole else max(0.0, min(100.0, part / whole * 100))
-def _bar_cell(pct: float, suffix: str = "", bar_width: int = 6, pad: int = 0,
-              colour: str = "") -> Text:
-    """A bar and its percentage as a fixed-width table cell, with no label of its own.
-
-    Used where a column header names the metric, so repeating it on every row would be
-    thirteen wasted cells per host and one more thing between the eye and the numbers.
-
-    ``colour`` opts out of the usage gradient, for a column where a high number is the
-    normal state rather than a warning — consumed memory being the case that matters.
-    """
-    out = Text()
-    # Three digits is all a percentage needs, and the cell it saves becomes the gutter
-    # between this column and the next.
-    out.append(theme.bar_pct(pct, bar_width), style=colour or theme.gradient(pct))
-    if suffix:
-        out.append(f" {suffix:>4}", style=theme.MUTED)
-    if pad:
-        out.append(" " * max(1, pad - out.cell_len))
-    return out
 def _backing_ref(device) -> str:
     """The portgroup a NIC is attached to, whichever backing it uses.
 

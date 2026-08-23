@@ -1593,6 +1593,178 @@ def vm_utilisation(session, row: dict, *, vm, layout) -> list:
     return [("UTILISATION", out)]
 
 
+# Everything in a per-host cell that is not the bar: the percentage and its gutter, plus
+# the "123G" a memory cell carries. Column width is one of these plus the bar.
+CPU_FIGURES = 6
+MEM_FIGURES = 11
+NET_COL = 9
+
+
+def _load_pct(part: float, whole: float) -> float:
+    return 0.0 if not whole else max(0.0, min(100.0, part / whole * 100))
+
+
+def bar_cell(pct: float, suffix: str = "", bar_width: int = 6, pad: int = 0,
+             colour: str = "") -> Text:
+    """A bar and its percentage as a fixed-width table cell, with no label of its own.
+
+    Used where a column header names the metric, so repeating it on every row would be
+    thirteen wasted cells per host and one more thing between the eye and the numbers.
+
+    ``colour`` opts out of the usage gradient, for a column where a high number is the
+    normal state rather than a warning — consumed memory being the case that matters.
+    """
+    out = Text()
+    # Three digits is all a percentage needs, and the cell it saves becomes the gutter
+    # between this column and the next.
+    out.append(theme.bar_pct(pct, bar_width), style=colour or theme.gradient(pct))
+    if suffix:
+        out.append(f" {suffix:>4}", style=theme.MUTED)
+    if pad:
+        out.append(" " * max(1, pad - out.cell_len))
+    return out
+
+
+def _gauge(label: str, pct: float, suffix: str = "", width: int = 6) -> Text:
+    """One labelled bar, coloured by the shared usage gradient.
+
+    Three of these sit side by side on a host row, so it is deliberately narrow: the
+    comparison being made is between hosts down the column, not between metrics across it.
+    """
+    out = Text(f"{label} ", style=theme.MUTED)
+    out.append(theme.bar_pct(pct, width), style=theme.gradient(pct))
+    if suffix:
+        out.append(f" {suffix:>4}", style=theme.MUTED)
+    out.append("  ")
+    return out
+
+
+def host_table_fit(hosts, *, width: int, settings=None) -> tuple[int, int, bool]:
+    """`(bar cells, the width the one-line table needs, whether it fits)`.
+
+    Three bars share a host row, so the space is split three ways before the setting and
+    the bounds are applied — otherwise each bar would claim the whole pane.
+    """
+    offset = 3 + max([14] + [len(name) for name, *_ in hosts]) + 2
+    share = (width - offset - NET_COL - CPU_FIGURES - 2 * MEM_FIGURES) // 3
+    cells = theme.bar_cells(share, settings)
+    needed = offset + NET_COL + CPU_FIGURES + 2 * MEM_FIGURES + 3 * cells
+    return cells, needed, width >= needed
+
+
+def _host_rows(hosts, cells: int) -> list:
+    """One row per host: HOST · CPU · MEM CONSUMED · MEM ACTIVE · NET."""
+    cpu_col, mem_col = cells + CPU_FIGURES, cells + MEM_FIGURES
+    header = Text(
+        f"{'CPU':<{cpu_col}}{'MEM CONSUMED':<{mem_col}}{'MEM ACTIVE':<{mem_col}}NET",
+        style=theme.MUTED,
+    )
+    rows = [("HOST", header, None)]
+    for name, sample, consumed_pct, active_pct in hosts:
+        line = bar_cell(sample.cpu_pct, bar_width=cells, pad=cpu_col)
+        line.append(bar_cell(consumed_pct, f"{sample.mem_consumed_gb:.0f}G",
+                             bar_width=cells, pad=mem_col))
+        line.append(bar_cell(active_pct, f"{sample.mem_active_gb:.0f}G",
+                             bar_width=cells, pad=mem_col))
+        line.append(f"{sample.net_kbps / 1024:>4.1f} MB/s", style=theme.MAC)
+        rows.append((name, line, None))
+    return rows
+
+
+def _host_rows_narrow(hosts) -> list:
+    """The same four metrics over two lines, for a pane too narrow for the table.
+
+    The continuation is indented two cells rather than aligned under the value column:
+    matching that column costs sixteen more and puts the line straight back off the edge.
+    What has to line up is the same metric down the column, host against host.
+    """
+    rows = []
+    for name, sample, consumed_pct, active_pct in hosts:
+        first = _gauge("cpu", sample.cpu_pct, width=5)
+        first.append(f"net {sample.net_kbps / 1024:>5.1f} MB/s", style=theme.MAC)
+
+        second = Text("  ")
+        second.append(_gauge("cons", consumed_pct, f"{sample.mem_consumed_gb:.0f}G", width=5))
+        second.append(_gauge("act", active_pct, f"{sample.mem_active_gb:.0f}G", width=5))
+
+        rows.append((name, first, None))
+        rows.append((BLANK, second, None))
+    return rows
+
+
+def cluster_load(session, row: dict, *, bar_cells: int, width: int, settings=None) -> list:
+    """UTILISATION and PER HOST — what a cluster is doing, for both surfaces.
+
+    Both read the same roll-up. What differed was how much of it reached the reader.
+
+    The command line printed four rows and then a flat list of hosts — a name, a CPU
+    percentage and two GB figures. It gains:
+
+    * the sentence under the four rows. `consumed` and `active` are the pair this section
+      exists for and the gap between them is the answer; two figures in a column and no
+      word about what separates them is a reading exercise;
+    * the per-host **table**, with a header naming its columns, a **bar** in each — the
+      whole point of the pair is a gap, and a gap is something you should be able to *see*
+      — and the **network** column, which it did not have at all;
+    * the note that says the percentages are of each host's own memory, not of the
+      cluster's, which is the misreading the column invites.
+
+    It also loses one thing worth naming: its host figures were absolute GB and are now
+    percentages with the GB beside them. Comparing four hosts by arithmetic is what the
+    bars are there to stop.
+
+    `width` is what the surface has for a full-width row; the table gives way to a
+    two-line form when it genuinely will not fit, because a wrapped row is worse than a
+    deliberate second line.
+    """
+    from . import metrics
+
+    try:
+        live = metrics.cluster_metrics(session, row)
+    except Exception as exc:  # noqa: BLE001 - a page is still worth drawing without its counters
+        return [("UTILISATION", [("error", Text(str(exc), style=theme.RED), None)]),
+                ("PER HOST", [])]
+    if not live.total_mem_gb:
+        return [("UTILISATION", []), ("PER HOST", [])]
+
+    usage = [
+        ("cpu",
+         Text(f"{theme.bar_pct(live.cpu_pct, bar_cells)}  ",
+              style=theme.gradient(live.cpu_pct))
+         + Text(f"{live.used_cpu_mhz / 1000:.1f} / {live.total_cpu_mhz / 1000:.0f} GHz",
+                style=theme.MUTED), None),
+        ("mem consumed",
+         Text(f"{theme.bar_pct(live.consumed_pct, bar_cells)}  ",
+              style=theme.gradient(live.consumed_pct))
+         + Text(f"{live.consumed_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
+                style=theme.MUTED), None),
+        ("mem active",
+         Text(f"{theme.bar_pct(live.active_pct, bar_cells)}  ",
+              style=theme.gradient(live.active_pct))
+         + Text(f"{live.active_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
+                style=theme.MUTED), None),
+        ("network", f"{live.net_kbps / 1024:.1f} MB/s across the cluster", None),
+        (BLANK,
+         Text("consumed is what hosts handed out; active is what guests are touching "
+              "— a wide gap means reclaimable memory", style=theme.MUTED), None),
+    ]
+
+    # Every host in a cluster shares a domain, so the short name is what distinguishes
+    # them — and those cells are what the gauges need.
+    hosts = [
+        (short_host(name), sample,
+         _load_pct(sample.mem_consumed_gb, memory_gb),
+         _load_pct(sample.mem_active_gb, memory_gb))
+        for name, sample, _capacity, memory_gb in live.hosts
+    ]
+    cells, _needed, one_line = host_table_fit(hosts, width=width, settings=settings)
+    per_host = _host_rows(hosts, cells) if one_line else _host_rows_narrow(hosts)
+    per_host.append((BLANK,
+                     Text(f"% of each host's own memory · total {live.total_mem_gb:.0f} GB",
+                          style=theme.MUTED), None))
+    return [("UTILISATION", usage), ("PER HOST", per_host)]
+
+
 def evacuation_rows(session, row: dict) -> list:
     """What entering maintenance mode would involve, before you ask for it.
 

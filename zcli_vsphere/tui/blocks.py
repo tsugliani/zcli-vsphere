@@ -42,16 +42,11 @@ from ..objects import (
 )
 from .layout import (
     BARE_RESERVE,
-    CPU_FIGURES,
     GB,
     LABEL,
-    MEM_FIGURES,
-    NET_COL,
     PCT_CELL,
     SECTION_INDENT,
     _backing_ref,
-    _bar_cell,
-    _pct,
 )
 from .widgets import (
     checkbox,
@@ -343,12 +338,12 @@ class PageBlocks:
         for vm in rows:
             line = self._vm_head(vm, width)
             if gauges:
-                line.append(_bar_cell(vm_cpu_pct(vm), bar_width=cells, pad=cells + PCT_CELL))
-                line.append(_bar_cell(vm_mem_pct(vm), bar_width=cells, pad=cells + PCT_CELL))
+                line.append(pageview.bar_cell(vm_cpu_pct(vm), bar_width=cells, pad=cells + PCT_CELL))
+                line.append(pageview.bar_cell(vm_mem_pct(vm), bar_width=cells, pad=cells + PCT_CELL))
             if gauges and columns > 2:
                 # Flat, not the gradient: a VM consuming all of its configured memory is
                 # normal, and a column that is always red stops meaning anything.
-                line.append(_bar_cell(vm_consumed_pct(vm), bar_width=cells,
+                line.append(pageview.bar_cell(vm_consumed_pct(vm), bar_width=cells,
                                       pad=cells + PCT_CELL, colour=theme.CYAN))
             line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ", style=theme.MUTED)
             memory = vm.get("config.hardware.memoryMB", 0) or 0
@@ -557,93 +552,17 @@ class PageBlocks:
                 out.append(("", self._disk_line(device, this_store), None))
         return out
     def _cluster_blocks(self):
+        """The cluster page. CAPACITY, UTILISATION and PER HOST come from `pageview`; the
+        VM list, DRS and HA are still this surface's, and so are the two widths."""
         row = self.row
         (_capacity_title, capacity), = pageview.cluster_capacity(row)
-
         if self.live() is None:
             return [(_capacity_title, capacity)]
 
-        try:
-            live = metrics.cluster_metrics(self.app.session, row)
-        except Exception as exc:  # noqa: BLE001
-            return [(_capacity_title, capacity),
-                    ("UTILISATION", [("error", str(exc), theme.RED)])]
-
-        cells = self.bar_cells_for(LABEL, [
-            f"{live.used_cpu_mhz / 1000:.1f} / {live.total_cpu_mhz / 1000:.0f} GHz",
-            f"{live.consumed_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
-            f"{live.active_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
-        ])
-        usage = [
-            (
-                "cpu",
-                Text(f"{theme.bar_pct(live.cpu_pct, cells)}  ",
-                     style=theme.gradient(live.cpu_pct))
-                + Text(f"{live.used_cpu_mhz / 1000:.1f} / {live.total_cpu_mhz / 1000:.0f} GHz",
-                       style=theme.MUTED),
-                None,
-            ),
-            (
-                "mem consumed",
-                Text(f"{theme.bar_pct(live.consumed_pct, cells)}  ",
-                     style=theme.gradient(live.consumed_pct))
-                + Text(f"{live.consumed_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
-                       style=theme.MUTED),
-                None,
-            ),
-            (
-                "mem active",
-                Text(f"{theme.bar_pct(live.active_pct, cells)}  ",
-                     style=theme.gradient(live.active_pct))
-                + Text(f"{live.active_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
-                       style=theme.MUTED),
-                None,
-            ),
-            ("network", f"{live.net_kbps / 1024:.1f} MB/s across the cluster", None),
-            (
-                "",
-                Text("consumed is what hosts handed out; active is what guests are touching "
-                     "— a wide gap means reclaimable memory", style=theme.MUTED),
-                None,
-            ),
-        ]
-
-        # Consumed and active each get their own bar. Read as bare numbers they meant
-        # comparing hosts by arithmetic; the whole point of the pair is the gap between
-        # them, and a gap is something you should be able to see.
-        # Every host in a cluster shares a domain, so the short name is what distinguishes
-        # them — and those cells are what the gauges need.
-        hosts = [
-            (
-                short_host(name),
-                sample,
-                _pct(sample.mem_consumed_gb, memory_gb),
-                _pct(sample.mem_active_gb, memory_gb),
-            )
-            for name, sample, _capacity, memory_gb in live.hosts
-        ]
-
-        # One row per host when the pane is wide enough to hold the four columns, which is
-        # how the numbers are meant to be read; two lines only when it genuinely will not
-        # fit, because a wrapped row is worse than a deliberate second line.
-        # Three bars share this row, so the space is split three ways before the setting
-        # and the bounds are applied — otherwise each bar would claim the whole pane.
-        offset = 3 + max([14] + [len(name) for name, *_ in hosts]) + 2
-        share = (self.content_width() - offset - NET_COL - CPU_FIGURES - 2 * MEM_FIGURES) // 3
-        cells = theme.bar_cells(share, self.app.settings)
-        self._host_table_width = offset + NET_COL + CPU_FIGURES + 2 * MEM_FIGURES + 3 * cells
-        self._host_table_one_line = self.content_width() >= self._host_table_width
-        per_host = (
-            self._host_rows(hosts, cells) if self._host_table_one_line
-            else self._host_rows_narrow(hosts)
-        )
-
-        per_host.append((
-            "",
-            Text(f"% of each host's own memory · total {live.total_mem_gb:.0f} GB",
-                 style=theme.MUTED),
-            None,
-        ))
+        load = pageview.cluster_load(
+            self.app.session, row,
+            bar_cells=self.bar_cells_for(LABEL, ["1000.0 / 1000 GHz"]),
+            width=self.content_width(), settings=self.app.settings)
 
         vms, agents = self._cluster_vms()
         heading = f"VIRTUAL MACHINES ({len(vms)})"
@@ -653,8 +572,7 @@ class PageBlocks:
             heading += f"   {agents} agent VMs hidden"
         return [
             (_capacity_title, capacity),
-            ("UTILISATION", usage),
-            ("PER HOST", per_host),
+            *load,
             (heading, vms),
             ("DRS", self._drs_rows()),
             ("HIGH AVAILABILITY", self._ha_rows()),
@@ -720,23 +638,6 @@ class PageBlocks:
                 line.append(hosts.get(vm["runtime.host"]._moId, ""), style=theme.MUTED)
             out.append(("", line, None))
         return out, agents
-    def _host_rows(self, hosts, cells: int):
-        """One row per host: HOST · CPU · MEM CONSUMED · MEM ACTIVE · NET."""
-        cpu_col, mem_col = cells + CPU_FIGURES, cells + MEM_FIGURES
-        header = Text(
-            f"{'CPU':<{cpu_col}}{'MEM CONSUMED':<{mem_col}}{'MEM ACTIVE':<{mem_col}}NET",
-            style=theme.MUTED,
-        )
-        rows = [("HOST", header, None)]
-        for name, sample, consumed_pct, active_pct in hosts:
-            line = _bar_cell(sample.cpu_pct, bar_width=cells, pad=cpu_col)
-            line.append(_bar_cell(consumed_pct, f"{sample.mem_consumed_gb:.0f}G",
-                                  bar_width=cells, pad=mem_col))
-            line.append(_bar_cell(active_pct, f"{sample.mem_active_gb:.0f}G",
-                                  bar_width=cells, pad=mem_col))
-            line.append(f"{sample.net_kbps / 1024:>4.1f} MB/s", style=theme.MAC)
-            rows.append((name, line, None))
-        return rows
     def _drs_rows(self):
         """DRS configuration as vCenter stores it, decoded — shared with `cluster info`."""
         return pageview.drs_rows(self.live())

@@ -157,10 +157,6 @@ def _vm_property_rows(vm) -> list:
             for key, value, _label in properties]
 
 
-def _pct(used, total) -> float:
-    return (used / total * 100) if total else 0.0
-
-
 def _section_names(blocks) -> list[str]:
     """A section's name for the command line: its heading, as something typeable.
 
@@ -961,49 +957,15 @@ def _as_kv(blocks: list) -> list:
 def _cluster_live_blocks(row: dict, session) -> list:
     """Utilisation, the per-host table, the VMs, and the DRS and HA configuration.
 
-    Everything the cluster page shows and `cluster info` did not. The metrics come from
-    the same roll-up the page uses and the DRS and HA rows from the same decoder, so the
-    two surfaces cannot drift into disagreeing about what a cluster is set to.
+    Everything the cluster page shows and `cluster info` did not. UTILISATION and PER HOST
+    come from `pageview` now; the DRS and HA rows come from the same decoder, so the two
+    surfaces cannot drift into disagreeing about what a cluster is set to.
     """
-    from .. import metrics, pageview
+    from .. import config, pageview
 
-    blocks: list = []
-    try:
-        live = metrics.cluster_metrics(session, row)
-    except Exception as exc:  # noqa: BLE001
-        blocks.append(("UTILISATION", [render.kv("error", str(exc), "crit")]))
-        live = None
-
-    if live is not None and live.total_mem_gb:
-        cells = _cli_bar_cells(24)
-        blocks.append((
-            "UTILISATION",
-            [
-                ("cpu", Text(f"{theme.bar_pct(live.cpu_pct, cells)}  ",
-                             style=theme.gradient(live.cpu_pct))
-                 + Text(f"{live.used_cpu_mhz / 1000:.1f} / {live.total_cpu_mhz / 1000:.0f} GHz",
-                        style="muted")),
-                ("mem consumed", Text(f"{theme.bar_pct(live.consumed_pct, cells)}  ",
-                                      style=theme.gradient(live.consumed_pct))
-                 + Text(f"{live.consumed_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
-                        style="muted")),
-                ("mem active", Text(f"{theme.bar_pct(live.active_pct, cells)}  ",
-                                    style=theme.gradient(live.active_pct))
-                 + Text(f"{live.active_mem_gb:.0f} / {live.total_mem_gb:.0f} GB",
-                        style="muted")),
-                render.kv("network", f"{live.net_kbps / 1024:.1f} MB/s across the cluster"),
-            ],
-        ))
-        width = max([8] + [len(name) for name, *_ in live.hosts])
-        blocks.append((
-            "PER HOST",
-            [(None,
-              Text(f"{name[:width]:<{width + 2}}", style=theme.INK)
-              + Text(f"{sample.cpu_pct:>3.0f}% cpu   ", style=theme.gradient(sample.cpu_pct))
-              + Text(f"{sample.mem_consumed_gb:>5.0f} GB consumed   ", style="muted")
-              + Text(f"{sample.mem_active_gb:>5.0f} GB active", style="muted"))
-             for name, sample, _capacity, _memory_gb in live.hosts],
-        ))
+    blocks = list(_as_kv(pageview.cluster_load(
+        session, row, bar_cells=_cli_bar_cells(24),
+        width=render.console().width - 4, settings=config.settings())))
 
     vms, agents = pageview.cluster_vms(session, row)
     heading = f"VIRTUAL MACHINES ({len(vms)})"
