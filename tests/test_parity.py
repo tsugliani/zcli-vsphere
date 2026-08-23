@@ -548,6 +548,38 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
     assert checked >= 22, f"only {checked} shared sections were compared"
 
 
+def test_every_vm_listing_starts_from_the_same_three_columns():
+    """The one shared section the row-by-row guard above cannot name.
+
+    Every VM list on either surface puts a heading with a *count* over itself —
+    `VIRTUAL MACHINES (13)` — so there is no fixed section name to look it up by. This
+    names the builders instead. Five listings across two surfaces: a datastore's, a
+    portgroup's, a vApp's, a cluster's and the command line's plain one. What follows the
+    first three columns is what each is for and differs; the three themselves do not, and
+    no surface draws them itself any more.
+    """
+    import inspect
+
+    from zcli_vsphere import pageview
+    from zcli_vsphere.cli import pages
+    from zcli_vsphere.tui import blocks
+
+    for surface in (pages._attached_vm_block, pages._cluster_live_blocks,
+                    pages._pool_children_blocks, pages._vapp_blocks,
+                    blocks.PageBlocks._datastore_vms, blocks.PageBlocks._network_vms,
+                    blocks.PageBlocks._cluster_blocks, blocks.PageBlocks._vapp_blocks):
+        source = inspect.getsource(surface)
+        assert "power_glyph" not in source, (
+            f"{surface.__qualname__} draws a VM row itself")
+        assert "pageview." in source, surface.__qualname__
+
+    # And the three columns are drawn once.
+    head = inspect.getsource(pageview.vm_head)
+    assert "power_glyph" in head and "guest.ipAddress" in head
+    for builder in (pageview.vm_list_rows, pageview.vapp_member_rows):
+        assert "vm_head(" in inspect.getsource(builder)
+
+
 def _documented_commands() -> list[tuple[str, str]]:
     """(source, command line) for every `zcli-vsphere …` example in the docs.
 

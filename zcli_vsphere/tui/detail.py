@@ -1463,23 +1463,6 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
         return [d for d in self._disk_cache.get(vm.get("moref", ""), [])
                 if isinstance(d, vim.VirtualEthernetCard)]
 
-    def _vm_head(self, vm, width: int = 26) -> Text:
-        """One VM, with the columns after it lined up regardless of how long its name is."""
-        glyph, style = theme.power_glyph(vm.get("runtime.powerState", ""))
-        line = Text()
-        line.append(f"{glyph} ", style=theme.hexed(style))
-        name = vm.get("name", "")
-        line.append(f"{name[:width - 1]:<{width}}", style=theme.INK)
-        address = vm.get("guest.ipAddress")
-        line.append(f"{address or theme.DASH:<16}", style=theme.IP if address else theme.MUTED)
-        return line
-
-
-
-
-
-
-
     def _heading_with_hint(self, title: str, key: str, what: str) -> Text:
         """A section heading followed by the shortcut that opens what is inside it."""
         heading = Text(title, style=f"bold {theme.CYAN}")

@@ -30,16 +30,12 @@ from .. import (
 )
 from ..log import absent as log_absent
 from ..log import mod
-from ..objects import FIT_MAX as NAME_MAX
 from ..objects import (
     human_bytes,
     plural,
     shares_text,
     short_host,  # noqa: F401
-    vm_consumed_pct,
-    vm_cpu_pct,
-    vm_mem_pct,
-)
+    )
 from .layout import (
     BARE_RESERVE,
     GB,
@@ -291,66 +287,6 @@ class PageBlocks:
         objs = [r["obj"] for r in rows if r.get("obj") is not None]
         for moref, row in self.app.session.collect_for(objs, ("config.hardware.device",)).items():
             self._disk_cache[moref] = list(row.get("config.hardware.device") or [])
-    def _vapp_vms(self):
-        """The VMs inside this vApp — the thing a vApp actually is.
-
-        With a bar each for CPU and memory where the pane can hold them. A vApp is a
-        handful of VMs that were deployed together and are read together: "which member is
-        working" is the question you open one to answer, and a column of percentages makes
-        you do the comparison yourself. Falls back to the plain sizes on a narrow pane,
-        the same way the cluster's per-host table does.
-        """
-
-        refs = {getattr(v, "_moId", "") for v in (self.row.get("vm") or [])}
-        if not refs:
-            return [("", Text("no VMs in this vApp", style=theme.MUTED), None)], 0
-        try:
-            rows = [r for r in inventory.rows_for(self.app.session, "vm") if r["moref"] in refs]
-        except Exception as exc:  # noqa: BLE001
-            log_absent("vapp vms", exc)
-            return [], 0
-
-        rows.sort(key=lambda r: r.get("name", "").lower())
-        width = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 40)
-
-        # What _vm_head draws before the bars start: the power glyph, the name, and the
-        # address column. Measured from the same numbers rather than guessed, because a
-        # header that is two cells out is worse than no header.
-        prefix = 2 + width + 16
-        figures = 15  # "  2 vCPU    8 GB"
-        spare = self.content_width() - SECTION_INDENT - prefix - figures
-        # Three bars where they fit, two where they do not, none on a narrow pane.
-        # Consumed goes first of the three: it is the steady state, and the pair that
-        # answers "is this member working" is CPU and active.
-        columns = 3 if spare >= 3 * (theme.BAR_MIN + PCT_CELL) else 2
-        cells = theme.bar_cells(spare // columns - PCT_CELL, self.app.settings)
-        gauges = spare >= 2 * (theme.BAR_MIN + PCT_CELL)
-
-        out = []
-        if gauges:
-            head = Text(" " * prefix)
-            names = ["CPU", "MEM ACTIVE", "MEM CONSUMED"][:columns]
-            for name in names:
-                head.append(f"{name:<{cells + PCT_CELL}}", style=theme.MUTED)
-            head.append(f"{'SIZE':>{figures}}", style=theme.MUTED)
-            out.append(("", head, None))
-
-        for vm in rows:
-            line = self._vm_head(vm, width)
-            if gauges:
-                line.append(pageview.bar_cell(vm_cpu_pct(vm), bar_width=cells, pad=cells + PCT_CELL))
-                line.append(pageview.bar_cell(vm_mem_pct(vm), bar_width=cells, pad=cells + PCT_CELL))
-            if gauges and columns > 2:
-                # Flat, not the gradient: a VM consuming all of its configured memory is
-                # normal, and a column that is always red stops meaning anything.
-                line.append(pageview.bar_cell(vm_consumed_pct(vm), bar_width=cells,
-                                      pad=cells + PCT_CELL, colour=theme.CYAN))
-            line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ", style=theme.MUTED)
-            memory = vm.get("config.hardware.memoryMB", 0) or 0
-            size = f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory:.0f} MB"
-            line.append(f"{size:>7}", style=theme.MUTED)
-            out.append(("", line, None))
-        return out, len(rows)
     def _pod_blocks(self):
         """A datastore cluster: what it holds, how full it is, and how SDRS treats it."""
 
@@ -480,7 +416,7 @@ class PageBlocks:
 
         out = []
         for vm in rows:
-            out.append(("", self._vm_head(vm), None))
+            out.append(("", pageview.vm_head(vm), None))
             for device in cards.get(vm["moref"], []):
                 network = names.get(_backing_ref(device), "?")
                 here = network == this_network
@@ -526,7 +462,7 @@ class PageBlocks:
         width = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 40)
         out = []
         for vm in rows:
-            head = self._vm_head(vm, width)
+            head = pageview.vm_head(vm, width)
             disks = self._disks_for(vm)
 
             if not self._disks_expanded:
@@ -564,7 +500,9 @@ class PageBlocks:
             bar_cells=self.bar_cells_for(LABEL, ["1000.0 / 1000 GHz"]),
             width=self.content_width(), settings=self.app.settings)
 
-        vms, agents = self._cluster_vms()
+        vms, agents = pageview.cluster_vm_rows(
+            self.app.session, row,
+            width=self.content_width() - SECTION_INDENT - LABEL - 2)
         heading = f"VIRTUAL MACHINES ({len(vms)})"
         if agents:
             # Hidden, but not silently: "5 VMs" when vCenter says 7 is a discrepancy the
@@ -580,64 +518,6 @@ class PageBlocks:
     def _cluster_vms_rows(self):
         """(VM rows, hidden agent count) — shared by the page and the open-child picker."""
         return pageview.cluster_vms(self.app.session, self.row)
-    def _cluster_vms(self):
-        """Every VM in the cluster, by name, with the host it is running on.
-
-        The per-host table answers "how loaded is each host"; this answers "what is in
-        here", which is the other half of opening a cluster. Sorted by name rather than
-        grouped by host, because you arrive knowing a VM name far more often than you
-        arrive knowing which host it landed on.
-
-        Returns ``(rows, hidden_agent_count)``.
-        """
-
-        prefix = self.row.get("path", "").rstrip("/") + "/"
-        try:
-            hosts = {
-                r["moref"]: short_host(r.get("name", ""))
-                for r in inventory.rows_for(self.app.session, "h")
-                if r.get("path", "").startswith(prefix)
-            }
-        except Exception as exc:  # noqa: BLE001 - the rest of the page is still worth showing
-            log_absent("cluster vms", exc)
-            return [], 0
-
-        rows, agents = self._cluster_vms_rows()
-
-        # The name is measured against the names in it rather than truncated at a number
-        # somebody picked — `vcfinstaller.vcf910latest.zpod.io` was cut at twenty-five
-        # characters on a pane with room for all of it. Where the pane genuinely cannot
-        # hold every column, the columns give way from the right rather than the name
-        # doing so: the host is already in the table above, and what an operator arrives
-        # here knowing is a name.
-        name_col = min(NAME_MAX, max([0] + [len(r.get("name", "")) for r in rows])) + 2
-        host_col = max([0] + [len(h) for h in hosts.values()])
-        budget = self.content_width() - SECTION_INDENT - LABEL - 2 - name_col
-        show_host = budget >= 16 + 9 + 9 + host_col
-        show_size = budget >= 16 + 9 + 9
-        show_cpu = budget >= 16 + 9
-
-        out = []
-        for vm in sorted(rows, key=lambda r: r.get("name", "").lower()):
-            glyph, style = theme.power_glyph(vm.get("runtime.powerState", ""))
-            line = Text(f"{glyph} ", style=theme.hexed(style))
-            line.append(f"{vm.get('name', '')[:name_col]:<{name_col}}", style=theme.INK)
-            address = vm.get("guest.ipAddress")
-            line.append(f"{address or theme.DASH:<16}",
-                        style=theme.IP if address else theme.MUTED)
-            if show_cpu:
-                line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ",
-                            style=theme.MUTED)
-            if show_size:
-                # A 160 MB vCLS agent reading "0 GB" looks like missing data rather than a
-                # small VM, so anything under a gigabyte keeps its own unit.
-                memory = vm.get("config.hardware.memoryMB", 0) or 0
-                size = f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory:.0f} MB"
-                line.append(f"{size:>7}  ", style=theme.MUTED)
-            if show_host:
-                line.append(hosts.get(vm["runtime.host"]._moId, ""), style=theme.MUTED)
-            out.append(("", line, None))
-        return out, agents
     def _drs_rows(self):
         """DRS configuration as vCenter stores it, decoded — shared with `cluster info`."""
         return pageview.drs_rows(self.live())
@@ -779,7 +659,9 @@ class PageBlocks:
 
         row = self.row
         (state,) = pageview.vapp_blocks(self.app.session, row)
-        vms, count = self._vapp_vms()
+        vms, count = pageview.vapp_member_rows(
+            self.app.session, row, width=self.content_width() - SECTION_INDENT,
+            settings=self.app.settings)
         return [
             state,
             (f"VIRTUAL MACHINES ({count})", vms),

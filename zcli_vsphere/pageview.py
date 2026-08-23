@@ -21,6 +21,7 @@ from rich.text import Text
 
 from . import inventory, ops, theme
 from .log import absent as log_absent
+from .objects import FIT_MAX as NAME_MAX
 from .objects import human_bytes, is_agent, plural, short_host
 
 # What a row's label means when it is not a label. The two surfaces spell these the same
@@ -1593,6 +1594,160 @@ def vm_utilisation(session, row: dict, *, vm, layout) -> list:
     return [("UTILISATION", out)]
 
 
+def vm_head(vm: dict, width: int = 26) -> Text:
+    """One VM's first three columns: power, name, address.
+
+    Every VM listing on either surface starts with these — a datastore's, a portgroup's, a
+    vApp's, a cluster's, and the command line's plain one — and each had written them out.
+    The columns after them are what the listings are actually *for* and differ; these do
+    not, and lining them up regardless of how long a name is is the whole job.
+    """
+    glyph, style = theme.power_glyph(vm.get("runtime.powerState", ""))
+    line = Text(f"{glyph} ", style=theme.hexed(style))
+    line.append(f"{vm.get('name', '')[:width - 1]:<{width}}", style=theme.INK)
+    address = vm.get("guest.ipAddress")
+    line.append(f"{address or theme.DASH:<16}", style=theme.IP if address else theme.MUTED)
+    return line
+
+
+def vm_size(vm: dict) -> str:
+    """A VM's memory, in the unit it is legible in.
+
+    A 160 MB vCLS agent reading "0 GB" looks like missing data rather than a small VM. The
+    page had this rule and the command line printed `{mb / 1024:.0f} GB` regardless, so
+    every agent VM in a cluster listing was a zero.
+    """
+    memory = vm.get("config.hardware.memoryMB", 0) or 0
+    return f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory:.0f} MB"
+
+
+def vm_list_rows(rows: list[dict], *, width: int, hosts: dict | None = None) -> list:
+    """A list of VMs: power, name, address, vCPU, size, and where it is running.
+
+    The columns give way from the right as the width falls, and the name never does: the
+    host is in the table above it on a cluster page, and what an operator arrives here
+    knowing is a name. The name column is measured against the names in it rather than cut
+    at a number somebody picked — `vcfinstaller.vcf910latest.zpod.io` was cut at
+    twenty-five characters on a pane with room for all of it.
+
+    Two copies of this existed with the same columns and neither of the same rules: the
+    command line's cut the name at a fixed 44, never dropped a column, printed every size
+    in gigabytes, and had no host column at all. It gains all four.
+    """
+    if not rows:
+        return []
+    hosts = hosts or {}
+    name_col = min(NAME_MAX, max([0] + [len(r.get("name", "")) for r in rows])) + 2
+    host_col = max([0] + [len(h) for h in hosts.values()])
+    budget = width - name_col
+    show_host = bool(hosts) and budget >= 16 + 9 + 9 + host_col
+    show_size = budget >= 16 + 9 + 9
+    show_cpu = budget >= 16 + 9
+
+    out = []
+    for vm in sorted(rows, key=lambda r: r.get("name", "").lower()):
+        line = vm_head(vm, name_col)
+        if show_cpu:
+            line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ", style=theme.MUTED)
+        if show_size:
+            line.append(f"{vm_size(vm):>7}  ", style=theme.MUTED)
+        if show_host:
+            line.append(hosts.get(getattr(vm.get("runtime.host"), "_moId", ""), ""),
+                        style=theme.MUTED)
+        out.append((BLANK, line, None))
+    return out
+
+
+def vapp_member_rows(session, row: dict, *, width: int, settings=None) -> tuple[list, int]:
+    """The VMs inside this vApp, with a bar each for CPU and memory where they fit.
+
+    A vApp is a handful of VMs that were deployed together and are read together: "which
+    member is working" is the question you open one to answer, and a column of percentages
+    makes you do the comparison yourself. Falls back to the plain sizes on a narrow pane,
+    the same way the cluster's per-host table does.
+
+    Consumed goes third of the three: it is the steady state, and the pair that answers
+    the question is CPU and active. It is drawn flat rather than on the usage gradient,
+    because a VM consuming all of its configured memory is normal and a column that is
+    always red stops meaning anything.
+
+    The command line gains the **address** column — the same three columns every other VM
+    listing on either surface starts with — and the `SIZE` heading over the two figures at
+    the end, which it drew unlabelled.
+
+    Returns ``(rows, member count)``.
+    """
+    from .objects import vm_consumed_pct, vm_cpu_pct, vm_mem_pct
+
+    refs = {getattr(v, "_moId", "") for v in (row.get("vm") or [])}
+    if not refs:
+        return [(BLANK, Text("no VMs in this vApp", style=theme.MUTED), None)], 0
+    try:
+        rows = [r for r in inventory.rows_for(session, "vm") if r["moref"] in refs]
+    except Exception as exc:  # noqa: BLE001
+        log_absent("vapp member rows", exc)
+        return [], 0
+
+    rows.sort(key=lambda r: r.get("name", "").lower())
+    name_col = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 40)
+
+    # What `vm_head` draws before the bars start: the power glyph, the name, and the
+    # address column. Measured from the same numbers rather than guessed, because a header
+    # that is two cells out is worse than no header.
+    prefix = 2 + name_col + 16
+    figures = 15  # "  2 vCPU    8 GB"
+    spare = width - prefix - figures
+    # Three bars where they fit, two where they do not, none on a narrow pane.
+    columns = 3 if spare >= 3 * (theme.BAR_MIN + PCT_CELL) else 2
+    cells = theme.bar_cells(spare // columns - PCT_CELL, settings)
+    gauges = spare >= 2 * (theme.BAR_MIN + PCT_CELL)
+
+    out = []
+    if gauges:
+        head = Text(" " * prefix)
+        for name in ["CPU", "MEM ACTIVE", "MEM CONSUMED"][:columns]:
+            head.append(f"{name:<{cells + PCT_CELL}}", style=theme.MUTED)
+        head.append(f"{'SIZE':>{figures}}", style=theme.MUTED)
+        out.append((BLANK, head, None))
+
+    for vm in rows:
+        line = vm_head(vm, name_col)
+        if gauges:
+            line.append(bar_cell(vm_cpu_pct(vm), bar_width=cells, pad=cells + PCT_CELL))
+            line.append(bar_cell(vm_mem_pct(vm), bar_width=cells, pad=cells + PCT_CELL))
+        if gauges and columns > 2:
+            line.append(bar_cell(vm_consumed_pct(vm), bar_width=cells,
+                                 pad=cells + PCT_CELL, colour=theme.CYAN))
+        line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ", style=theme.MUTED)
+        line.append(f"{vm_size(vm):>7}", style=theme.MUTED)
+        out.append((BLANK, line, None))
+    return out, len(rows)
+
+
+def cluster_vm_rows(session, row: dict, *, width: int) -> tuple[list, int]:
+    """Every VM in the cluster, by name, with the host it is running on.
+
+    The per-host table answers "how loaded is each host"; this answers "what is in here",
+    which is the other half of opening a cluster. Sorted by name rather than grouped by
+    host, because you arrive knowing a VM name far more often than you arrive knowing
+    which host it landed on.
+
+    Returns ``(rows, hidden agent count)``.
+    """
+    prefix = row.get("path", "").rstrip("/") + "/"
+    try:
+        hosts = {r["moref"]: short_host(r.get("name", ""))
+                 for r in inventory.rows_for(session, "h")
+                 if r.get("path", "").startswith(prefix)}
+    except Exception as exc:  # noqa: BLE001 - the rest of the page is still worth showing
+        log_absent("cluster vm rows", exc)
+        return [], 0
+    rows, agents = cluster_vms(session, row)
+    return vm_list_rows(rows, width=width, hosts=hosts), agents
+
+
+# "  62%  " between a bar and the figures that follow it.
+PCT_CELL = 7
 # Everything in a per-host cell that is not the bar: the percentage and its gutter, plus
 # the "123G" a memory cell carries. Column width is one of these plus the bar.
 CPU_FIGURES = 6

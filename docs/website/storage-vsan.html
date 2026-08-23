@@ -7,7 +7,7 @@
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>v0.2.5</em></b>
-      <span>903 unit tests · 32 live</span>
+      <span>904 unit tests · 32 live</span>
       <button class="theme-toggle" type="button">◐ light</button></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
 <a class="topic" data-page="index" href="index.html"><span>Overview</span><em>What this is, and what it is for</em></a>
@@ -236,18 +236,30 @@
     </g>
 </svg></div><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e vcf910400 datastore info mgmt-domain-cl01-ds-vsan01 -s vsan</span>
 
-  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> mgmt-domain-cl01-ds-vsan01 </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">────────────────────────────────────────────╮</span>
-  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01</span>                  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
-  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╰─────────────────────────────────────────────────────────────────────────╯</span>
-                                                                             
-  <span style="color: var(--c-5fb6b6); font-weight: bold">VSAN</span>                                                                       
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">architecture  ESA (express storage)</span>                                      
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">nodes         </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">3   all healthy</span>                                            
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">partition     </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">✓ every node sees all 3</span>                                    
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">resyncing     </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">✓ nothing — safe to take a host out</span>                        
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">raw capacity  </span><span style="color: var(--c-b7c065); text-decoration-color: var(--c-b7c065)">███░░░░░░░</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)"> 909.9 GB of 2.5 TB  36%</span>                         
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> mgmt-domain-cl01-ds-vsan01 </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">─────────────────────────────────────────────────────────────────────────────╮</span>
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01</span>                                                   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╰──────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
+                                                                                                              
+  <span style="color: var(--c-5fb6b6); font-weight: bold">VSAN</span>                                                                                                        
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">cluster           mgmt-domain-cl01</span>                                                                        
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">architecture      ESA (express storage)</span>                                                                   
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">enabled           </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">yes</span>                                                                                     
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">auto-claim disks  no</span>                                                                                      
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">nodes             </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">3 nodes</span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">   all healthy</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)"> · master esxi11</span>                                                   
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">partition         </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">✓ every node sees all 3</span>                                                                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">resyncing         </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">✓ nothing — safe to take a host out</span>                                                     
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">raw capacity      </span><span style="color: var(--c-b7c065); text-decoration-color: var(--c-b7c065)">██████████████░░░░░░░░░░░░░░░░░░░░░░░░░░</span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)"> 913.2 GB of 2.5 TB</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  36%</span>                        
+                      <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">across 6 capacity devices · 1.6 TB free — before the policy&#x27;s replicas, which is what a </span>
+                      <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">VM&#x27;s own figures already account for</span>                                                    
+                      <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">the health check catalogue, dedup savings and per-object compliance are reported only by</span>
+                      <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">the vSAN Management API, which this tool does not speak</span>                                 
+                                                                                                              
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  HOST / STORAGE POOL   USED                                       DISKS  SPREAD ACROSS DISKS</span>             
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  ▸ esxi11              </span><span style="color: var(--c-b7c065); background-color: var(--c-2b333f)">█████████████</span><span style="color: var(--c-ced6e0); background-color: var(--c-2b333f)">                       </span><span style="color: var(--c-b7c065); text-decoration-color: var(--c-b7c065)">  36%  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2       26% →  37%   </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">11 pts</span>            
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  ▸ esxi12              </span><span style="color: var(--c-b7c065); background-color: var(--c-2b333f)">█████████████</span><span style="color: var(--c-ced6e0); background-color: var(--c-2b333f)">                       </span><span style="color: var(--c-b7c065); text-decoration-color: var(--c-b7c065)">  36%  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2       24% →  37%   </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">13 pts</span>            
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  ▸ esxi13              </span><span style="color: var(--c-b7c065); background-color: var(--c-2b333f)">█████████████</span><span style="color: var(--c-ced6e0); background-color: var(--c-2b333f)">                       </span><span style="color: var(--c-b7c065); text-decoration-color: var(--c-b7c065)">  36%  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2       34% →  36%   </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)"> 2 pts</span>            
 
-</pre></div><div class="cliview pic"><svg class="rich-terminal" viewBox="0 0 958 367.2" xmlns="http://www.w3.org/2000/svg">
+</pre></div><div class="cliview pic"><svg class="rich-terminal" viewBox="0 0 1360 660.0" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -268,95 +280,143 @@
         font-weight: 700;
     }
 
-    .storage-vsan-storage-vsan-shot-c-terminal-2399953721-matrix {
+    .storage-vsan-storage-vsan-shot-c-terminal-1042729604-matrix {
         font-family: 'zmono', monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .storage-vsan-storage-vsan-shot-c-terminal-2399953721-title {
+    .storage-vsan-storage-vsan-shot-c-terminal-1042729604-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .storage-vsan-storage-vsan-shot-c-terminal-2399953721-r1 { fill: var(--c-61bc8d);font-weight: bold }
-.storage-vsan-storage-vsan-shot-c-terminal-2399953721-r2 { fill: var(--c-ced6e0);font-weight: bold }
-.storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3 { fill: var(--c-ced6e0) }
-.storage-vsan-storage-vsan-shot-c-terminal-2399953721-r4 { fill: var(--c-2b333f) }
-.storage-vsan-storage-vsan-shot-c-terminal-2399953721-r5 { fill: var(--c-2b333f);font-weight: bold }
-.storage-vsan-storage-vsan-shot-c-terminal-2399953721-r6 { fill: var(--c-737e8c) }
-.storage-vsan-storage-vsan-shot-c-terminal-2399953721-r7 { fill: var(--c-5fb6b6);font-weight: bold }
-.storage-vsan-storage-vsan-shot-c-terminal-2399953721-r8 { fill: var(--c-61bc8d) }
-.storage-vsan-storage-vsan-shot-c-terminal-2399953721-r9 { fill: var(--c-b7c065) }
+    .storage-vsan-storage-vsan-shot-c-terminal-1042729604-r1 { fill: var(--c-61bc8d);font-weight: bold }
+.storage-vsan-storage-vsan-shot-c-terminal-1042729604-r2 { fill: var(--c-ced6e0);font-weight: bold }
+.storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3 { fill: var(--c-ced6e0) }
+.storage-vsan-storage-vsan-shot-c-terminal-1042729604-r4 { fill: var(--c-2b333f) }
+.storage-vsan-storage-vsan-shot-c-terminal-1042729604-r5 { fill: var(--c-2b333f);font-weight: bold }
+.storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6 { fill: var(--c-737e8c) }
+.storage-vsan-storage-vsan-shot-c-terminal-1042729604-r7 { fill: var(--c-5fb6b6);font-weight: bold }
+.storage-vsan-storage-vsan-shot-c-terminal-1042729604-r8 { fill: var(--c-61bc8d) }
+.storage-vsan-storage-vsan-shot-c-terminal-1042729604-r9 { fill: var(--c-b7c065) }
     </style>
 
     <defs>
-    <clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-clip-terminal">
-      <rect x="0" y="0" width="938.4" height="316.2" />
+    <clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-clip-terminal">
+      <rect x="0" y="0" width="1341.0" height="609.0" />
     </clipPath>
-    <clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-0">
-    <rect x="0" y="1.5" width="939.4" height="24.65"/>
+    <clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-0">
+    <rect x="0" y="1.5" width="1342" height="24.65"/>
             </clipPath>
-<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-1">
-    <rect x="0" y="25.9" width="939.4" height="24.65"/>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-1">
+    <rect x="0" y="25.9" width="1342" height="24.65"/>
             </clipPath>
-<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-2">
-    <rect x="0" y="50.3" width="939.4" height="24.65"/>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-2">
+    <rect x="0" y="50.3" width="1342" height="24.65"/>
             </clipPath>
-<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-3">
-    <rect x="0" y="74.7" width="939.4" height="24.65"/>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-3">
+    <rect x="0" y="74.7" width="1342" height="24.65"/>
             </clipPath>
-<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-4">
-    <rect x="0" y="99.1" width="939.4" height="24.65"/>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-4">
+    <rect x="0" y="99.1" width="1342" height="24.65"/>
             </clipPath>
-<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-5">
-    <rect x="0" y="123.5" width="939.4" height="24.65"/>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-5">
+    <rect x="0" y="123.5" width="1342" height="24.65"/>
             </clipPath>
-<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-6">
-    <rect x="0" y="147.9" width="939.4" height="24.65"/>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-6">
+    <rect x="0" y="147.9" width="1342" height="24.65"/>
             </clipPath>
-<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-7">
-    <rect x="0" y="172.3" width="939.4" height="24.65"/>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-7">
+    <rect x="0" y="172.3" width="1342" height="24.65"/>
             </clipPath>
-<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-8">
-    <rect x="0" y="196.7" width="939.4" height="24.65"/>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-8">
+    <rect x="0" y="196.7" width="1342" height="24.65"/>
             </clipPath>
-<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-9">
-    <rect x="0" y="221.1" width="939.4" height="24.65"/>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-9">
+    <rect x="0" y="221.1" width="1342" height="24.65"/>
             </clipPath>
-<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-10">
-    <rect x="0" y="245.5" width="939.4" height="24.65"/>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-10">
+    <rect x="0" y="245.5" width="1342" height="24.65"/>
             </clipPath>
-<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-11">
-    <rect x="0" y="269.9" width="939.4" height="24.65"/>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-11">
+    <rect x="0" y="269.9" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-12">
+    <rect x="0" y="294.3" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-13">
+    <rect x="0" y="318.7" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-14">
+    <rect x="0" y="343.1" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-15">
+    <rect x="0" y="367.5" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-16">
+    <rect x="0" y="391.9" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-17">
+    <rect x="0" y="416.3" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-18">
+    <rect x="0" y="440.7" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-19">
+    <rect x="0" y="465.1" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-20">
+    <rect x="0" y="489.5" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-21">
+    <rect x="0" y="513.9" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-22">
+    <rect x="0" y="538.3" width="1342" height="24.65"/>
+            </clipPath>
+<clipPath id="storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-23">
+    <rect x="0" y="562.7" width="1342" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#171c24" style="fill:var(--c-171c24)" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="956" height="365.2" rx="8"/>
+    <rect fill="#171c24" style="fill:var(--c-171c24)" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1358" height="658" rx="8"/>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57" style="fill:var(--c-ff5f57)"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e" style="fill:var(--c-febc2e)"/>
             <circle cx="44" cy="0" r="7" fill="#28c840" style="fill:var(--c-28c840)"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-clip-terminal)">
-    
-    <g class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-matrix">
-    <text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r1" x="0" y="20" textLength="24.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-0)">$&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r2" x="24.4" y="20" textLength="915" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-0)">zcli-vsphere&#160;-e&#160;vcf910400&#160;datastore&#160;info&#160;mgmt-domain-cl01-ds-vsan01&#160;-s&#160;vsan</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="20" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-0)">
-</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="44.4" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-1)">
-</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r4" x="24.4" y="68.8" textLength="24.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-2)">╭─</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r5" x="48.8" y="68.8" textLength="341.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-2)">&#160;mgmt-domain-cl01-ds-vsan01&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r4" x="390.4" y="68.8" textLength="524.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-2)">───────────────────────────────────────────</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r4" x="915" y="68.8" textLength="24.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-2)">─╮</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="68.8" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-2)">
-</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r4" x="24.4" y="93.2" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-3)">│</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r6" x="48.8" y="93.2" textLength="658.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-3)">/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r4" x="927.2" y="93.2" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-3)">│</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="93.2" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-3)">
-</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r4" x="24.4" y="117.6" textLength="915" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-4)">╰─────────────────────────────────────────────────────────────────────────╯</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="117.6" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-4)">
-</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="142" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-5)">
-</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r7" x="24.4" y="166.4" textLength="48.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-6)">VSAN</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="166.4" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-6)">
-</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r6" x="48.8" y="190.8" textLength="427" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-7)">architecture&#160;&#160;ESA&#160;(express&#160;storage)</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="190.8" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-7)">
-</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r6" x="48.8" y="215.2" textLength="170.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-8)">nodes&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r8" x="219.6" y="215.2" textLength="183" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-8)">3&#160;&#160;&#160;all&#160;healthy</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="215.2" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-8)">
-</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r6" x="48.8" y="239.6" textLength="170.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-9)">partition&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r8" x="219.6" y="239.6" textLength="280.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-9)">✓&#160;every&#160;node&#160;sees&#160;all&#160;3</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="239.6" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-9)">
-</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r6" x="48.8" y="264" textLength="170.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-10)">resyncing&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r8" x="219.6" y="264" textLength="427" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-10)">✓&#160;nothing&#160;—&#160;safe&#160;to&#160;take&#160;a&#160;host&#160;out</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="264" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-10)">
-</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r6" x="48.8" y="288.4" textLength="170.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-11)">raw&#160;capacity&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r9" x="219.6" y="288.4" textLength="122" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-11)">███░░░░░░░</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r6" x="341.6" y="288.4" textLength="292.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-11)">&#160;909.9&#160;GB&#160;of&#160;2.5&#160;TB&#160;&#160;36%</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="288.4" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-11)">
-</text><text class="storage-vsan-storage-vsan-shot-c-terminal-2399953721-r3" x="939.4" y="312.8" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-2399953721-line-12)">
+    <g transform="translate(9, 41)" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-clip-terminal)">
+    <rect fill="#2b333f" style="fill:var(--c-2b333f)" x="341.6" y="513.9" width="158.6" height="24.65" shape-rendering="crispEdges"/><rect fill="#2b333f" style="fill:var(--c-2b333f)" x="500.2" y="513.9" width="280.6" height="24.65" shape-rendering="crispEdges"/><rect fill="#2b333f" style="fill:var(--c-2b333f)" x="341.6" y="538.3" width="158.6" height="24.65" shape-rendering="crispEdges"/><rect fill="#2b333f" style="fill:var(--c-2b333f)" x="500.2" y="538.3" width="280.6" height="24.65" shape-rendering="crispEdges"/><rect fill="#2b333f" style="fill:var(--c-2b333f)" x="341.6" y="562.7" width="158.6" height="24.65" shape-rendering="crispEdges"/><rect fill="#2b333f" style="fill:var(--c-2b333f)" x="500.2" y="562.7" width="280.6" height="24.65" shape-rendering="crispEdges"/>
+    <g class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-matrix">
+    <text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r1" x="0" y="20" textLength="24.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-0)">$&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r2" x="24.4" y="20" textLength="915" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-0)">zcli-vsphere&#160;-e&#160;vcf910400&#160;datastore&#160;info&#160;mgmt-domain-cl01-ds-vsan01&#160;-s&#160;vsan</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="20" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-0)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="44.4" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-1)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r4" x="24.4" y="68.8" textLength="24.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-2)">╭─</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r5" x="48.8" y="68.8" textLength="341.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-2)">&#160;mgmt-domain-cl01-ds-vsan01&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r4" x="390.4" y="68.8" textLength="927.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-2)">────────────────────────────────────────────────────────────────────────────</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r4" x="1317.6" y="68.8" textLength="24.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-2)">─╮</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="68.8" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-2)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r4" x="24.4" y="93.2" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-3)">│</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="48.8" y="93.2" textLength="658.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-3)">/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r4" x="1329.8" y="93.2" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-3)">│</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="93.2" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-3)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r4" x="24.4" y="117.6" textLength="1317.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-4)">╰──────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="117.6" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-4)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="142" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-5)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r7" x="24.4" y="166.4" textLength="48.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-6)">VSAN</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="166.4" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-6)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="48.8" y="190.8" textLength="414.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-7)">cluster&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;mgmt-domain-cl01</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="190.8" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-7)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="48.8" y="215.2" textLength="475.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-8)">architecture&#160;&#160;&#160;&#160;&#160;&#160;ESA&#160;(express&#160;storage)</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="215.2" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-8)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="48.8" y="239.6" textLength="219.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-9)">enabled&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r8" x="268.4" y="239.6" textLength="36.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-9)">yes</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="239.6" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-9)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="48.8" y="264" textLength="244" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-10)">auto-claim&#160;disks&#160;&#160;no</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="264" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-10)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="48.8" y="288.4" textLength="219.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-11)">nodes&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="268.4" y="288.4" textLength="85.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-11)">3&#160;nodes</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r8" x="353.8" y="288.4" textLength="170.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-11)">&#160;&#160;&#160;all&#160;healthy</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="524.6" y="288.4" textLength="195.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-11)">&#160;·&#160;master&#160;esxi11</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="288.4" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-11)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="48.8" y="312.8" textLength="219.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-12)">partition&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r8" x="268.4" y="312.8" textLength="280.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-12)">✓&#160;every&#160;node&#160;sees&#160;all&#160;3</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="312.8" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-12)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="48.8" y="337.2" textLength="219.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-13)">resyncing&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r8" x="268.4" y="337.2" textLength="427" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-13)">✓&#160;nothing&#160;—&#160;safe&#160;to&#160;take&#160;a&#160;host&#160;out</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="337.2" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-13)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="48.8" y="361.6" textLength="219.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-14)">raw&#160;capacity&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r9" x="268.4" y="361.6" textLength="488" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-14)">██████████████░░░░░░░░░░░░░░░░░░░░░░░░░░</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="756.4" y="361.6" textLength="231.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-14)">&#160;913.2&#160;GB&#160;of&#160;2.5&#160;TB</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="988.2" y="361.6" textLength="61" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-14)">&#160;&#160;36%</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="361.6" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-14)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="268.4" y="386" textLength="1073.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-15)">across&#160;6&#160;capacity&#160;devices&#160;·&#160;1.6&#160;TB&#160;free&#160;—&#160;before&#160;the&#160;policy&#x27;s&#160;replicas,&#160;which&#160;is&#160;what&#160;a&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="386" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-15)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="268.4" y="410.4" textLength="439.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-16)">VM&#x27;s&#160;own&#160;figures&#160;already&#160;account&#160;for</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="410.4" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-16)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="268.4" y="434.8" textLength="1073.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-17)">the&#160;health&#160;check&#160;catalogue,&#160;dedup&#160;savings&#160;and&#160;per-object&#160;compliance&#160;are&#160;reported&#160;only&#160;by</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="434.8" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-17)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="268.4" y="459.2" textLength="671" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-18)">the&#160;vSAN&#160;Management&#160;API,&#160;which&#160;this&#160;tool&#160;does&#160;not&#160;speak</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="459.2" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-18)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="483.6" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-19)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="48.8" y="508" textLength="1134.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-20)">&#160;&#160;HOST&#160;/&#160;STORAGE&#160;POOL&#160;&#160;&#160;USED&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;DISKS&#160;&#160;SPREAD&#160;ACROSS&#160;DISKS</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="508" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-20)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="48.8" y="532.4" textLength="292.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-21)">&#160;&#160;▸&#160;esxi11&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r9" x="341.6" y="532.4" textLength="158.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-21)">█████████████</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r9" x="780.8" y="532.4" textLength="85.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-21)">&#160;&#160;36%&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="866.2" y="532.4" textLength="85.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-21)">2&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="951.6" y="532.4" textLength="170.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-21)">&#160;26%&#160;→&#160;&#160;37%&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r8" x="1122.4" y="532.4" textLength="73.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-21)">11&#160;pts</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="532.4" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-21)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="48.8" y="556.8" textLength="292.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-22)">&#160;&#160;▸&#160;esxi12&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r9" x="341.6" y="556.8" textLength="158.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-22)">█████████████</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r9" x="780.8" y="556.8" textLength="85.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-22)">&#160;&#160;36%&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="866.2" y="556.8" textLength="85.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-22)">2&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="951.6" y="556.8" textLength="170.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-22)">&#160;24%&#160;→&#160;&#160;37%&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r8" x="1122.4" y="556.8" textLength="73.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-22)">13&#160;pts</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="556.8" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-22)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="48.8" y="581.2" textLength="292.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-23)">&#160;&#160;▸&#160;esxi13&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r9" x="341.6" y="581.2" textLength="158.6" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-23)">█████████████</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r9" x="780.8" y="581.2" textLength="85.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-23)">&#160;&#160;36%&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="866.2" y="581.2" textLength="85.4" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-23)">2&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r6" x="951.6" y="581.2" textLength="170.8" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-23)">&#160;34%&#160;→&#160;&#160;36%&#160;&#160;&#160;</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r8" x="1122.4" y="581.2" textLength="73.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-23)">&#160;2&#160;pts</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="581.2" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-23)">
+</text><text class="storage-vsan-storage-vsan-shot-c-terminal-1042729604-r3" x="1342" y="605.6" textLength="12.2" clip-path="url(#storage-vsan-storage-vsan-shot-c-terminal-1042729604-line-24)">
 </text>
     </g>
     </g>

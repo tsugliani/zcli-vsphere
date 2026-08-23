@@ -861,31 +861,6 @@ def _host_config_blocks(session, row: dict) -> list:
             for title, rows in hostview.config_blocks(detail, nics_expanded=long)]
 
 
-def _vm_list_rows(rows: list[dict]) -> list:
-    """A list of VMs, the way both surfaces list them: power, name, address, size.
-
-    The page draws these with bars where it has room; on a terminal the same facts are the
-    figures themselves. What matters for the two to agree is that the *set* is the same
-    and every VM carries the same fields, which is what the parity test checks.
-    """
-    if not rows:
-        return []
-    width = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 44)
-    out = []
-    for vm in rows:
-        glyph, style = theme.power_glyph(vm.get("runtime.powerState", ""))
-        line = Text(f"{glyph} ", style=theme.hexed(style))
-        line.append(f"{vm.get('name', '')[:width]:<{width}}", style=theme.INK)
-        address = vm.get("guest.ipAddress")
-        line.append(f"{address or theme.DASH:<16}",
-                    style=theme.IP if address else theme.MUTED)
-        line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU  ", style=theme.MUTED)
-        memory = vm.get("config.hardware.memoryMB") or 0
-        line.append(f"{memory / 1024:>5.0f} GB", style=theme.MUTED)
-        out.append((None, line))
-    return out
-
-
 def _ds_blocks(row: dict, session):
     """The datastore page. Its first four sections come from `pageview`, which is where the
     TUI gets the same four; every bar's width is this surface's business, and so is what
@@ -914,8 +889,10 @@ def _attached_vm_block(session, row: dict) -> list:
     vms = pageview.attached_vms(session, row)
     # The same words the page uses when there are none: two surfaces describing the same
     # emptiness differently is the small end of the same problem.
-    rows = _vm_list_rows(vms) or [(None, Text("nothing attached", style="muted"))]
-    return [(f"VIRTUAL MACHINES ({len(vms)})", rows)]
+    rows = _as_kv([("", pageview.vm_list_rows(
+        vms, width=render.console().width - 4))])[0][1]
+    return [(f"VIRTUAL MACHINES ({len(vms)})",
+             rows or [(None, Text("nothing attached", style="muted"))])]
 
 
 def _net_blocks(row: dict, session):
@@ -967,11 +944,12 @@ def _cluster_live_blocks(row: dict, session) -> list:
         session, row, bar_cells=_cli_bar_cells(24),
         width=render.console().width - 4, settings=config.settings())))
 
-    vms, agents = pageview.cluster_vms(session, row)
+    vms, agents = pageview.cluster_vm_rows(session, row,
+                                           width=render.console().width - 4)
     heading = f"VIRTUAL MACHINES ({len(vms)})"
     if agents:
         heading += f"   {agents} agent VMs hidden"
-    blocks.append((heading, _vm_list_rows(vms)))
+    blocks.append((heading, _as_kv([("", vms)])[0][1]))
 
     obj = row.get("obj")
     if obj is not None:
@@ -1031,63 +1009,6 @@ def _cli_bar_cells(reserved: int) -> int:
     return theme.bar_cells(_cli_spare(reserved), config.settings())
 
 
-def _vapp_member_rows(row: dict, session) -> list:
-    """The vApp's VMs with a CPU and a memory bar each — what the TUI page shows, from the
-    same two helpers, because "which member is working" is the question either way."""
-    refs = {getattr(v, "_moId", "") for v in (row.get("vm") or [])}
-    if not refs:
-        return []
-    try:
-        rows = [r for r in inventory.rows_for(session, "vm") if r["moref"] in refs]
-    except Exception as exc:  # noqa: BLE001
-        log_absent("vapp member rows", exc)
-        return []
-
-    rows.sort(key=lambda r: r.get("name", "").lower())
-    width = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 40)
-    # The bars share what is left after the names and the figures — the same arithmetic
-    # render._size_bars does for a table. Consumed is the one that goes when there is not
-    # room for three: it is the steady state, and the pair that answers "is this member
-    # working" is CPU and active.
-    from .. import config
-
-    # The glyph and the name in front, the vCPU count and the memory size behind; what is
-    # left is shared between the bars, each of which carries its own "  100%" — the seven
-    # cells the first version divided the room without subtracting, which is how a
-    # three-bar row wrapped on a 130-column terminal.
-    figures = 7
-    spare = _cli_spare(2 + width + len("   16 vCPU   128 GB"))
-    columns = 3 if spare >= 3 * (theme.BAR_MIN + figures) else 2
-    cells = theme.bar_cells(spare // columns - figures, config.settings())
-
-    names = ["CPU", "MEM ACTIVE", "MEM CONSUMED"][:columns]
-    head = Text(" " * (width + 2), style="muted")
-    for name in names:
-        head.append(f"{name:<{cells + figures}}", style="muted")
-    out = [("", head)]
-    for vm in rows:
-        cpu, mem = objects.vm_cpu_pct(vm), objects.vm_mem_pct(vm)
-        glyph, style = theme.power_glyph(vm.get("runtime.powerState", ""))
-        line = Text(f"{glyph} ", style=style)
-        line.append(f"{vm.get('name', '')[:width - 1]:<{width}}", style="ink")
-        line.append(theme.bar(cpu, cells), style=theme.gradient(cpu))
-        line.append(f"{cpu:>4.0f}%  ", style="muted")
-        line.append(theme.bar(mem, cells), style=theme.gradient(mem))
-        line.append(f"{mem:>4.0f}%  ", style="muted")
-        if columns > 2:
-            # Flat, like the TUI: a VM consuming all of its configured memory is normal,
-            # and a column that is always red stops meaning anything.
-            consumed = objects.vm_consumed_pct(vm)
-            line.append(theme.bar(consumed, cells), style="info")
-            line.append(f"{consumed:>4.0f}%  ", style="muted")
-        line.append(f"{vm.get('config.hardware.numCPU', 0):>3} vCPU", style="muted")
-        memory = vm.get("config.hardware.memoryMB", 0) or 0
-        size = f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory:.0f} MB"
-        line.append(f"{size:>9}", style="muted")
-        out.append(("", line))
-    return out
-
-
 def _vapp_blocks(row: dict, session):
     """The vApp page. Its sections come from `pageview`, which is where the TUI gets them.
 
@@ -1095,14 +1016,14 @@ def _vapp_blocks(row: dict, session):
     was its subject. vCenter still honours the order a vApp declares — that is
     `PowerOnVApp_Task`'s job — this tool simply does not read it back or offer to set it.
     """
-    from .. import pageview
+    from .. import config, pageview
 
     (state,) = _as_kv(pageview.vapp_blocks(session, row))
-    vms = pageview.attached_vms(session, row)
+    members, count = pageview.vapp_member_rows(
+        session, row, width=render.console().width - 4, settings=config.settings())
     return [
         state,
-        (f"VIRTUAL MACHINES ({len(vms)})",
-         _vapp_member_rows(row, session) or _vm_list_rows(vms)),
+        (f"VIRTUAL MACHINES ({count})", _as_kv([("", members)])[0][1]),
         (
             "PROPERTIES",
             [render.kv("count", str(len(row.get("vAppConfig.property") or [])))],
@@ -1130,7 +1051,8 @@ def _pool_children_blocks(session, row: dict) -> list:
         blocks.append((f"POOLS AND VAPPS ({len(pools)})",
                        [(None, Text(child.get("name", "?"), style=theme.INK))
                         for child in pools]))
-    blocks.append((f"VIRTUAL MACHINES ({len(vms)})", _vm_list_rows(vms)))
+    blocks.append((f"VIRTUAL MACHINES ({len(vms)})", _as_kv([("", pageview.vm_list_rows(
+        vms, width=render.console().width - 4))])[0][1]))
     return blocks
 
 

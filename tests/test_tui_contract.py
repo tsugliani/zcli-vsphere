@@ -944,8 +944,6 @@ def test_datastore_disks_collapse_to_one_line_per_vm():
     """
     from types import SimpleNamespace
 
-    from rich.text import Text
-
     from zcli_vsphere.tui.detail import DetailScreen
 
     def disk(store, gb):
@@ -963,7 +961,6 @@ def test_datastore_disks_collapse_to_one_line_per_vm():
     screen = DetailScreen.__new__(DetailScreen)
     screen.row = {"name": "NFS-01"}
     screen._attached_rows = lambda: [{"name": "vcsa", "moref": "vm-1"}]
-    screen._vm_head = lambda vm, width=26: Text(f"{vm['name']} ")
     screen._load_devices = lambda rows: None
     screen._disks_for = lambda vm: disks
 
@@ -1494,9 +1491,9 @@ def test_cluster_vm_list_is_sorted_by_name():
     """You arrive at a cluster knowing a VM name far more often than knowing its host."""
     import inspect
 
-    from zcli_vsphere.tui.detail import DetailScreen
+    from zcli_vsphere import pageview
 
-    source = inspect.getsource(DetailScreen._cluster_vms)
+    source = inspect.getsource(pageview.vm_list_rows)
     assert 'key=lambda r: r.get("name", "").lower()' in source
     # Grouping by host would answer a question the per-host table already answers.
     assert "sorted(rows" in source
@@ -1509,6 +1506,7 @@ def test_a_cluster_shows_vm_names_in_full_and_drops_columns_instead():
     import asyncio
 
     from tests.pilot import settle
+    from zcli_vsphere import pageview
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.detail import DetailScreen
@@ -1531,7 +1529,9 @@ def test_a_cluster_shows_vm_names_in_full_and_drops_columns_instead():
             await pilot.pause()
             app.push_screen(DetailScreen(cluster))
             await settle(pilot)
-            rows, _agents = app.screen._cluster_vms()
+            rows, _agents = pageview.cluster_vm_rows(
+                app.session, cluster,
+                width=app.screen.content_width() - 3 - 16 - 2)
             return "\n".join(line.plain for _label, line, _style in rows)
 
     try:
@@ -4903,6 +4903,7 @@ def test_a_vapp_shows_a_bar_per_member_when_the_pane_can_hold_them():
     import asyncio
 
     from tests.pilot import settle
+    from zcli_vsphere import pageview
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.detail import DetailScreen
@@ -4917,7 +4918,9 @@ def test_a_vapp_shows_a_bar_per_member_when_the_pane_can_hold_them():
             screen = DetailScreen(vapp)
             app.push_screen(screen)
             await settle(pilot)
-            rows, count = screen._vapp_vms()
+            rows, count = pageview.vapp_member_rows(
+                app.session, vapp, width=screen.content_width() - 3,
+                settings=app.settings)
             return "\n".join(line.plain for _l, line, _s in rows), count
 
     wide, count = asyncio.run(render(160))
@@ -4937,15 +4940,16 @@ def test_both_surfaces_read_the_same_two_percentages():
     twice — the CLI drew a bar from one formula and the TUI from another once already."""
     import inspect
 
+    from zcli_vsphere import pageview
     from zcli_vsphere.cli import pages
     from zcli_vsphere.tui import blocks
 
-    # `blocks`, not `detail`: the renderers moved out of the screen and this is a claim
-    # about the renderers — both surfaces read the same two percentages rather than
-    # computing their own.
+    # One builder now, and both surfaces call it — which is the strongest form of "they
+    # cannot compute it two ways", since there is only one place left that computes it.
+    source = inspect.getsource(pageview.vapp_member_rows)
+    assert "vm_cpu_pct" in source and "vm_mem_pct" in source
     for module in (pages, blocks):
-        source = inspect.getsource(module)
-        assert "vm_cpu_pct" in source and "vm_mem_pct" in source, module.__name__
+        assert "vapp_member_rows" in inspect.getsource(module), module.__name__
 
 
 def test_the_parts_of_a_vm_s_space_are_the_same_colour_on_both_surfaces():

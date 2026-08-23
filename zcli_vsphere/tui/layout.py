@@ -15,8 +15,9 @@ from .. import (
 
 GB = 1024**3
 # "  62%  " between a bar and the figures that follow it, and the three cells the section
-# renderer puts in front of a full-width row.
-PCT_CELL = 7
+# renderer puts in front of a full-width row. The first comes from `pageview`, which is
+# where the listings that budget against it now live.
+PCT_CELL = pageview.PCT_CELL
 SECTION_INDENT = 3
 # The label column _sections gives a row that has one: its floor of fourteen plus the two
 # cells of gutter. Sections whose labels run longer measure their own; the utilisation
