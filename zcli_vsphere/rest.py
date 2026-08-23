@@ -98,7 +98,18 @@ class RestClient:
         # A non-2xx is worth seeing without -v; the body still stays at DEBUG.
         (log.warning if status >= 400 else log.info)(message)
 
-    def call(self, method: str, path: str, *, json: Any = None, params: Any = None) -> Any:
+    def request(self, method: str, path: str, *, json: Any = None,
+                params: Any = None) -> tuple[int, Any, str]:
+        """The unjudged form: status, decoded body, and the raw text.
+
+        `call` below folds every 4xx into one sentence, which is the right answer for tags —
+        there is nothing useful to say about a failed tag attach beyond that it failed. The
+        data set endpoints are the opposite: vCenter answers them with a *typed* error
+        (`UNSUPPORTED`, `UNAUTHORIZED`, `NOT_FOUND`) and a sentence naming the missing
+        privilege or the unsupported hardware version, and the whole difference between a
+        usable error and a shrug is keeping that structure instead of stringifying it into
+        a `detail=`. So the transport lives here and the judgement lives in the caller.
+        """
         client = self._open()
         started = time.monotonic()
         if json is not None:
@@ -106,17 +117,22 @@ class RestClient:
         response = client.request(method, path, json=json, params=params)
         self._log(method, path, response.status_code, started)
 
-        if response.status_code == 404:
-            return None
-        if response.status_code >= 400:
-            raise TaskFailed(
-                f"{method} {path} failed",
-                detail=f"HTTP {response.status_code} {response.text[:160]}",
-            )
         if not response.content:
-            return None
-        payload = response.json()
+            return response.status_code, None, ""
+        try:
+            payload = response.json()
+        except ValueError:
+            return response.status_code, None, response.text
         log.debug(f"res {path} {str(payload)[:400]}")
+        return response.status_code, payload, response.text
+
+    def call(self, method: str, path: str, *, json: Any = None, params: Any = None) -> Any:
+        status, payload, text = self.request(method, path, json=json, params=params)
+
+        if status == 404:
+            return None
+        if status >= 400:
+            raise TaskFailed(f"{method} {path} failed", detail=f"HTTP {status} {text[:160]}")
         return payload
 
     def close(self) -> None:

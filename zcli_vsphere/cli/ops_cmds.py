@@ -641,7 +641,7 @@ def register(vm_app: typer.Typer) -> None:
 
     # ── guest, console, lifecycle ────────────────────────────────────────────
     guest_app = typer.Typer(no_args_is_help=True)
-    vm_app.add_typer(guest_app, name="guest", help="Guest OS and Tools.")
+    vm_app.add_typer(guest_app, name="guest", help="Guest OS, Tools and data sets.")
 
     @guest_app.command("info")
     def guest_info(ctx: typer.Context, ref: str) -> None:
@@ -701,6 +701,14 @@ def register(vm_app: typer.Typer) -> None:
                 ),
             ]
         )
+
+    # Data sets hang under `guest` rather than in a group of their own because this is where
+    # an operator looks for "what the guest can see" — and they are the only thing here that
+    # reaches a guest with no network at all. Registered after `info` so the command that
+    # was already there keeps its place at the top of the help.
+    from . import dataset_cmds
+
+    dataset_cmds.register(guest_app)
 
     @vm_app.command("console")
     def vm_console(

@@ -106,6 +106,10 @@ SHOTS: list[tuple] = [
     ("ds-mount-plan", ["--dry-run", "datastore", "add", "NFS-06",
                        "--server", "zcore.cloud.zpod.io",
                        "--folder", "/FILER/STORAGE01/NFS-06", "--vmknic", "vmk0"], 104),
+    # Data sets, read rather than written. The access columns are the point of the picture:
+    # `GUEST` is what decides whether the feature does anything at all, and the one set to
+    # NONE is there so the warning is in the shot rather than described beside it.
+    ("guest-datasets", ["vm", "guest", "list", "guestset01"], 118),
     # Every environment's index, in inventory order, with what the index is for above it.
     ("index-refresh", ["index", "refresh", "--all-envs"], 110),
     # There was a `vm shutdown vcsa -y` here, captured for the power section on the

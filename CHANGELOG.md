@@ -19,6 +19,39 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ## [Unreleased]
 
+### Added
+
+- **vSphere Data Sets — configuring a machine you cannot reach.** `vm guest set`, `get`,
+  `list`, `delete` and `get-all` write key/value data onto a VM's vCenter object, and
+  VMware Tools inside the guest reads it over the hypervisor backdoor with
+  `vmtoolsd --cmd 'datasets-get-entry …'`. No route, no port, no address, no credential.
+  The case it answers is the one with no other good answer: an appliance cloned from a
+  template has no address yet, and the thing that would give it one is the thing that needs
+  a network to arrive.
+
+  Two details are worth knowing before the first use, because both fail in the direction
+  that looks like success:
+
+  * **Every data set declares who may read it, from the host side and from the guest side**,
+    each `NONE` / `READ_ONLY` / `READ_WRITE`. A data set created with `guest=NONE` accepts
+    the write, reads back correctly from vCenter and prints a green tick, and the guest is
+    refused every entry in it. `vm guest set` defaults it to `READ_ONLY` and every reading
+    command says so out loud when it is not. Measured, not assumed: at `NONE` the guest can
+    still *list* the data set's name and description — `NONE` protects the contents, not the
+    existence, so a description is not a place for a secret.
+  * **The VM needs virtual hardware version 20 or newer**, on top of vCenter and ESXi 8.0
+    U2. A VM cloned from an older template answers `The operation is not supported.` and
+    names neither cause; this says which, and that a vCenter without the feature is a
+    different error again.
+
+  `--json` on every reading command, `--from-file` (and `-` for stdin) for values with
+  newlines in them, `--dry-run` and a confirmation on `delete`, and `get` writes the value
+  byte-exact with nothing added so `ADDR=$(zcli-vsphere vm guest get edge01 address)` works.
+
+  This is a **REST-only** API — there is no `DataSetsManager` anywhere in pyVmomi, in any
+  build — so it goes over the vSphere Automation API through the client that already exists
+  for tags.
+
 ### Changed
 
 - **The README's command table is generated from the command tree.** It had been typed by

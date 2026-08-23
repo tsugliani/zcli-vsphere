@@ -810,6 +810,70 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
              Over ssh there is no local browser and no local VMRC, so both keys copy
              instead — Textual writes OSC 52, which reaches the machine your terminal is
              on rather than the one the app is running on.</p>"""),
+
+            ("op-datasets", "Configuring a machine you cannot reach",
+             """Everything above assumes you can get <em>to</em> the guest — a console, a
+             keyboard, an address. <strong>Data sets</strong> are for the case where you
+             cannot, which is the ordinary case for anything freshly cloned: an appliance has
+             no address yet, and the thing that would give it one is the thing that needs a
+             network to arrive.<br><br>
+             A data set is a bag of key/value strings stored on the VM's <em>vCenter
+             object</em>. VMware Tools inside the guest reads it over the hypervisor
+             backdoor with <code>vmtoolsd</code>. No route, no port, no address, no
+             credential, no listening service — the data is already inside the machine
+             before it has a network at all. Write the address, the gateway and the
+             resolvers from here; have a boot script in the appliance read them and
+             configure itself.<br><br>
+             <strong>The access control is the feature.</strong> Every data set declares who
+             may read it from the host side and from the guest side, each <code>NONE</code>,
+             <code>READ_ONLY</code> or <code>READ_WRITE</code>. One created with
+             <code>guest=NONE</code> takes the write, reads back correctly from vCenter,
+             prints a green tick — and the guest is refused every entry in it. That is why
+             <strong>GUEST</strong> is a column rather than a detail, and why every reading
+             command says so out loud when it is set to <code>NONE</code>.""",
+             [],
+             """<div class="cmds"><table><tbody>
+             <tr><td>vm guest set <span class="df">VM KEY VALUE</span></td><td>Write a key. Creates the data set on first use, readable by the guest.</td></tr>
+             <tr><td>vm guest get <span class="df">VM KEY</span></td><td>The value, byte-exact and nothing else, so it substitutes.</td></tr>
+             <tr><td>vm guest list <span class="df">VM</span></td><td>The data sets, with the access control that decides who can read them.</td></tr>
+             <tr><td>vm guest get-all <span class="df">VM</span></td><td>Every key and value on the VM.</td></tr>
+             <tr><td>vm guest delete <span class="df">VM [KEY]</span></td><td>One entry, or the whole data set. Confirms; honours <code>--dry-run</code>.</td></tr>
+             </tbody></table></div>
+             <pre class="term">$ zcli-vsphere -e cloud vm guest set guestset01 address 10.60.60.57/24 <span class="m">\\</span>
+      --dataset com.example.edge --description "edge appliance bootstrap"
+
+   <span class="g">✓</span> <span class="m">dataset   </span>com.example.edge                      <span class="m">created</span>
+   <span class="g">✓</span> <span class="m">key       </span>address                               <span class="m">14 bytes</span>
+   <span class="g">✓</span> <span class="m">guest     </span>READ_ONLY                             <span class="m">the guest can read this</span>
+
+<span class="m"># and inside the guest, over no network of any kind</span>
+root@edge01:~# vmtoolsd --cmd &#x27;datasets-get-entry {"dataset":"com.example.edge","keys":["address"]}&#x27;
+{ "result": true, "entries": [
+{ "address" : "10.60.60.57/24" }]  }</pre>
+             <p class="aside">The second half is the proof, and it was captured that way —
+             typed into the console with <code>vm keys</code>, which drives the virtual
+             keyboard and needs no network either, and read back with
+             <code>vm screenshot</code>. A multi-line value and one carrying
+             <code>a="b"; c$d, e|f &amp; g&#x27;h #10 (x)</code> both arrived byte-exact. Use
+             <code>--from-file</code> (or <code>-</code> for stdin) for anything with
+             newlines in it, and quote the rest.</p>
+             <p class="aside"><strong>Two preconditions, and the second one catches people
+             out.</strong> vCenter and ESXi must be 8.0 U2 or newer — <em>and the VM must be
+             on virtual hardware version 20 or newer</em>. Anything cloned from an older
+             template is not, and vCenter answers <code>The operation is not supported.</code>
+             naming neither cause. Both VMs behind the picture above deployed at
+             <code>vmx-14</code> and had to be upgraded before the API would answer at all,
+             so this tool&#x27;s error says which of the two it is — and a vCenter without the
+             feature is a third, different sentence again.</p>
+             <p class="aside"><code>NONE</code> protects the contents and not the existence:
+             a guest denied access can still list a data set&#x27;s <em>name and
+             description</em>. Measured from inside a guest rather than assumed — so a
+             description is a label, not somewhere to put a secret.</p>
+             <p class="aside">This is the one API in the tool with no SOAP surface at all.
+             There is no <code>DataSetsManager</code> in pyVmomi, in any build, so it goes
+             over the vSphere Automation REST API through the client that already exists for
+             tags. The paths and field names were read from the vCenter&#x27;s own metamodel
+             rather than from documentation, and confirmed by calling them.</p>"""),
         ],
     ),
 

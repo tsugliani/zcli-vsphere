@@ -82,6 +82,38 @@ members wait for Tools. This tool no longer reads that table back, prints it, or
   None`, which is the host's five configuration sections and the cluster's DRS and HA
   rows. Two probes and a guard that walks the real thing.
 
+- **vSphere Data Sets**, under `vm guest`: `set`, `get`, `list`, `delete`, `get-all`. Key/
+  value data written onto the VM's vCenter object and read *inside* the guest by VMware
+  Tools over the backdoor — no route, no address, no credential. The case worth having it
+  for is configuring a machine you cannot reach: a firewall or routing appliance cloned
+  from a template has no address yet, and the thing that would give it one needs a network
+  to arrive.
+
+  Three things a reviewer should look at:
+
+  * **It is REST-only.** There is no data set API in the Web Services surface and so none
+    in pyVmomi — `dir(vim.vm)` has nothing, and the 9.1.0.0 type registry has three
+    unrelated `dataSets*` strings and no manager. It goes through `rest.py`'s client, and
+    the paths and field names were read from the lab vCenter's own metamodel
+    (`/rest/com/vmware/vapi/metadata/metamodel/service/id:com.vmware.vcenter.vm.data_sets`)
+    rather than from documentation. `rest.py` grew one additive method, `request()`, which
+    returns the status and body without judging them — `call()` folds every 4xx into one
+    sentence, which is right for tags and wrong here, where vCenter sends a typed error
+    naming the missing privilege or the unsupported hardware version.
+  * **The access control is the whole feature, and its failure is silent.** `guest=NONE`
+    accepts the write, reads back fine from vCenter, and delivers nothing. Verified from
+    inside a guest rather than reasoned about: at `NONE`, `datasets-list` still returns the
+    name and description and only the *entries* are refused with `access-denied`. So the
+    docstring's first draft — "invisible inside the guest" — was wrong, and the corrected
+    version says what was actually observed.
+  * **Virtual hardware 20 is a second precondition** nobody mentions alongside "8.0 U2".
+    Both zbox-derived test VMs deployed at `vmx-14` and had to be upgraded before the API
+    would answer at all. `vm info` shows the version; the error now names it.
+
+  Verified end to end on `cloud`: written from the CLI, read from inside the guest with
+  `vmtoolsd`, confirmed by console screenshot. A multi-line value and one carrying
+  `a="b"; c$d, e|f & g'h #10 (x)` both arrived byte-exact.
+
 ### `vm ssh` — three reported at once, and they were three different faults
 
 1. **A Python warning printed over the top of the session it interrupted.**

@@ -18,7 +18,7 @@ import pytest
 from pyVmomi import vim
 
 from tests.conftest_live import assert_ours, named, run_prefix, track
-from zcli_vsphere import inventory, ops, rest, vapps
+from zcli_vsphere import datasets, inventory, ops, rest, vapps
 
 pytestmark = pytest.mark.live
 
@@ -955,3 +955,134 @@ def test_the_events_pane_pages_against_a_real_vcenter(live_session):
     assert len(many) == 1200, f"a paged read returned {len(many)}"
     paged = [item["time"] for item in many if item["time"]]
     assert paged == sorted(paged, reverse=True), "the paged read is out of order"
+
+
+# ── data sets ────────────────────────────────────────────────────────────────
+
+
+@pytest.fixture(scope="module")
+def dataset_vm(live_session, target, mutating):
+    """A VM on hardware new enough to hold data sets.
+
+    Its own rather than `scratch_vm` because the hardware version *is* the precondition:
+    data sets need virtual hardware 20, and a VM created without naming a version inherits
+    the host's default. That default is 21 on this lab and was 14 on the template the
+    feature was first tried against — exactly the difference that makes a test pass in one
+    place and fail incomprehensibly in another.
+    """
+    name = named("dsvm")
+    spec = vim.vm.ConfigSpec(
+        name=name,
+        memoryMB=128,
+        numCPUs=1,
+        guestId="otherGuest",
+        version=f"vmx-{datasets.MIN_HARDWARE + 1}",
+        files=vim.vm.FileInfo(vmPathName=f"[{target['datastore']['name']}]"),
+    )
+    vm = ops.task(
+        target["cluster"]["obj"].parent.parent.vmFolder.CreateVM_Task(
+            config=spec, pool=target["cluster"]["obj"].resourcePool
+        )
+    )
+    track("vm", vm)
+    live_session.invalidate("vm")
+    return vm
+
+
+@mutating
+def test_data_sets_round_trip_against_a_real_vcenter(live_session, dataset_vm):
+    """The whole contract in one pass, because none of it exists in pyVmomi to be typed.
+
+    Data sets are REST-only, so every field name and the shape of the entry body are
+    agreements with a running vCenter and nothing else. This is the test that would have
+    caught sending `{"value": …}` instead of a bare string, or spelling the access fields
+    anything other than `host` and `guest`.
+    """
+    moref = dataset_vm._moId
+    name = named("ds")
+    assert_ours(name)
+
+    if datasets.names(live_session, moref) is None:  # pragma: no cover - defensive
+        pytest.skip("this vCenter has no data sets")
+
+    datasets.create(live_session, moref, name, description="live suite",
+                    host="READ_WRITE", guest="READ_ONLY")
+    try:
+        assert name in datasets.names(live_session, moref)
+
+        # The two values most likely to be mangled by something well-meaning on the way
+        # through: one with newlines, one with every shell metacharacter to hand.
+        awkward = {
+            "address": "10.0.0.5/24",
+            "motd": "line one\nline two\nline three\n",
+            "note": 'punctuation: a="b"; c$d, e|f & g\'h #10 (x)',
+        }
+        for key, value in awkward.items():
+            datasets.put(live_session, moref, name, key, value)
+
+        for key, value in awkward.items():
+            assert datasets.get(live_session, moref, name, key) == value, f"{key} came back changed"
+
+        item = datasets.info(live_session, moref, name)
+        assert item.host == "READ_WRITE"
+        assert item.guest == "READ_ONLY" and item.guest_readable
+        assert sorted(item.keys) == sorted(awkward)
+        # vCenter counts key and value bytes together; the exact total is its business,
+        # but it must grow with the content rather than stay at zero.
+        assert item.used >= sum(len(k) + len(v) for k, v in awkward.items())
+
+        datasets.delete(live_session, moref, name, "note")
+        assert "note" not in datasets.keys(live_session, moref, name)
+    finally:
+        datasets.delete_set(live_session, moref, name)
+
+    assert name not in datasets.names(live_session, moref)
+
+
+@mutating
+def test_guest_access_none_is_visible_to_the_host_side(live_session, dataset_vm):
+    """`guest=NONE` is the setting that makes the feature silently do nothing, so the
+    reporting of it has to be right against a real vCenter rather than a stub: the entry is
+    written, reads back fine from here, and the guest is refused it."""
+    moref = dataset_vm._moId
+    name = named("dsblind")
+    assert_ours(name)
+
+    datasets.create(live_session, moref, name, description="host only",
+                    host="READ_WRITE", guest="NONE")
+    try:
+        datasets.put(live_session, moref, name, "apikey", "not-for-the-guest")
+        item = datasets.info(live_session, moref, name)
+
+        assert not item.guest_readable
+        assert datasets.guest_blind([item]) == [name]
+        # The trap in full: everything on this side succeeds.
+        assert datasets.get(live_session, moref, name, "apikey") == "not-for-the-guest"
+
+        # And the remedy works without recreating it.
+        fixed, what = datasets.ensure(live_session, moref, name, guest="READ_ONLY")
+        assert fixed.guest_readable and "guest" in what
+    finally:
+        datasets.delete_set(live_session, moref, name)
+
+
+@mutating
+def test_a_virtual_machine_too_old_for_data_sets_says_which(live_session, target, mutating):
+    """The error an operator is most likely to meet first, and the one that used to arrive
+    as `The operation is not supported.` with nothing to act on."""
+    from zcli_vsphere.errors import UsageError
+
+    name = named("dsold")
+    spec = vim.vm.ConfigSpec(
+        name=name, memoryMB=128, numCPUs=1, guestId="otherGuest", version="vmx-14",
+        files=vim.vm.FileInfo(vmPathName=f"[{target['datastore']['name']}]"),
+    )
+    vm = ops.task(
+        target["cluster"]["obj"].parent.parent.vmFolder.CreateVM_Task(
+            config=spec, pool=target["cluster"]["obj"].resourcePool))
+    track("vm", vm)
+
+    with pytest.raises(UsageError) as caught:
+        datasets.names(live_session, vm._moId)
+    assert "cannot hold data sets" in str(caught.value)
+    assert str(datasets.MIN_HARDWARE) in (caught.value.detail or "")

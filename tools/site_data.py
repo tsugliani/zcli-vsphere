@@ -557,6 +557,9 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "op-svmotion": ("svmotion_pane_shows_what_the_move_would_cost", "tasks-filtered",
                     "zcli-vsphere task --name relocate"),
     "op-console": ("every_pane_has_a_picture[detail.ConsoleScreen]", "", ""),
+    # No TUI half: data sets are a CLI feature so far, and an empty string is how this
+    # table says "nothing to show" rather than "nobody looked".
+    "op-datasets": ("", "guest-datasets", "zcli-vsphere vm guest list guestset01"),
     "op-tasks": ("task_pane", "tasks", "zcli-vsphere task -n 8"),
     "op-xvmotion": ("every_pane_has_a_picture[xvmotion.XvMotionWizard]", "host-list",
                     "zcli-vsphere host list"),
