@@ -1346,94 +1346,16 @@ def _vm_cdrom_rows(row: dict) -> list:
     return out
 
 
-def _vm_snapshot_rows(info) -> list:
-    """The tree, read-only. No create, revert or delete on either surface: a snapshot
-    operation on the wrong VM is unrecoverable."""
-    from .. import storage as storage_info
-
-    if info is None or not info.snapshots:
-        return []
-    oldest = max(s.age_days for s in info.snapshots)
-    head = Text(human_bytes(info.snapshot_bytes), style=theme.SNAPSHOT)
-    head.append(f"   {storage_info.plural(len(info.snapshots), 'snapshot')}", style="muted")
-    head.append(f" · oldest {oldest} days",
-                style="crit" if oldest > 90 else "warn" if oldest > 7 else "muted")
-    rows = [("snapshots", head)]
-    for snapshot in info.snapshots:
-        line = Text("  " * snapshot.depth)
-        line.append(f"{theme.CURSOR if snapshot.current else ' '} ", style="accent")
-        line.append(f"{snapshot.name[:33]:<35}", style="ink" if snapshot.current else "muted")
-        line.append(f"{snapshot.created:%Y-%m-%d %H:%M}  " if snapshot.created else "",
-                    style="muted")
-        line.append(f"{snapshot.age_days:>4}d  ",
-                    style="crit" if snapshot.age_days > 90 else
-                    "warn" if snapshot.age_days > 7 else "muted")
-        if snapshot.size is not None:
-            line.append(f"{human_bytes(snapshot.size):>9}  ", style=theme.SNAPSHOT)
-        line.append("with memory" if snapshot.has_memory else "disk only", style="muted")
-        rows.append(("", line))
-    return rows
-
-
 def _vm_storage_rows(session, row) -> list:
-    """The same three named quantities the TUI shows, for the same reason.
-
-    "Committed" alone invites the reading that a 50 GB VM is using 102 GB of disk by
-    mistake, when it is the replica count its storage policy asks for.
-    """
+    """STORAGE's totals, from `pageview`. The terminal has no pane to measure, so the bar
+    takes what the line leaves once the figures beside it have had their cells."""
+    from .. import pageview
     from .. import storage as storage_info
 
-    obj = row.get("obj")
-    if obj is None:
-        return [render.kv("committed", human_bytes(row.get("summary.storage.committed")))]
-
-    try:
-        info = storage_info.vm_storage(session, obj)
-    except Exception:  # noqa: BLE001
-        return [render.kv("committed", human_bytes(row.get("summary.storage.committed")))]
-
-    ceiling = info.ceiling
-    pct = info.written_pct
-    figures = f"{human_bytes(info.written)} of {human_bytes(info.configured)}"
-    cells = _cli_bar_cells(len(figures) + 8)
-
-    bar = Text()
-    bar.append(theme.bar(pct, cells), style=theme.gradient(pct))
-    bar.append(f" {figures}", style="ink")
-    bar.append(f"  {pct:.0f}%", style="muted")
-
-    # The disks and nothing else; swap is not disk usage and gets its own line.
-    rows = [
-        ("allocated", Text(human_bytes(info.configured), style=theme.DISK)),
-        ("written", bar),
-    ]
-    if info.swap:
-        swap = Text(human_bytes(info.swap), style=theme.SWAP)
-        swap.append("   memory that is not reserved, while the VM runs", style="muted")
-        rows.append(("swap", swap))
-    terms = info.ceiling_terms()
-    if len(terms) > 1 or ceiling > info.configured * 1.01:
-        # Where the maximum comes from. Without it, three thin disks totalling 28 GB
-        # reporting 104 GB reads as a bug rather than as a swap file.
-        sum_line = Text()
-        for index, (what, amount, part) in enumerate(terms):
-            if index:
-                sum_line.append("  +  ", style="muted")
-            colour = theme.STORAGE_PART[part]
-            sum_line.append(human_bytes(amount), style=colour)
-            sum_line.append(f" {what}", style=colour)
-        sum_line.append("  =  ", style="muted")
-        sum_line.append(human_bytes(ceiling), style="accent")
-        rows.append(("maximum", sum_line))
-    rows += _vm_snapshot_rows(info)
-    if info.policy:
-        # Name and rules on separate lines for the same reason the TUI puts the rules in
-        # chips: one is what the policy is called, the others are what it does.
-        rows.append(render.kv("policy", info.policy.name))
-        tags = info.policy.tags()
-        if tags:
-            rows.append(render.kv("", "  ·  ".join(text for text, _kind in tags), "muted"))
-    return rows
+    return _as_kv([("", pageview.vm_storage_rows(
+        row, vm=row.get("obj"),
+        read=lambda: storage_info.vm_storage(session, row["obj"]),
+        cells_for=lambda figures: _cli_bar_cells(len(figures) + 8)))])[0][1]
 
 
 def _vm_mount_rows(session, row) -> list:

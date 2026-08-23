@@ -31,7 +31,6 @@ SECTION_INDENT = 3
 # a rule that trades away a guarantee is warned about rather than listed.
 # Role names rather than colours: this is built at import, and the palette is chosen
 # after that — `theme.role` resolves them where they are drawn.
-POLICY_COLOURS = {"ftt": "AMBER", "raid": "BLUE", "plain": "MUTED", "warn": "ORANGE"}
 # The label column _sections gives a row that has one: its floor of fourteen plus the two
 # cells of gutter. Sections whose labels run longer measure their own; the utilisation
 # blocks that use this one do not.

@@ -1041,6 +1041,171 @@ def cluster_capacity(row: dict) -> list:
     ])]
 
 
+# What a storage policy's rules are coloured by. A table built once, at import, so the
+# roles are resolved when a palette has been chosen rather than before.
+POLICY_COLOURS = {"ftt": "AMBER", "raid": "BLUE", "plain": "MUTED", "warn": "ORANGE"}
+
+
+def _disk_note(vm) -> str:
+    """"across 2 disks, both thin" — the fact the three figures follow from."""
+    if vm is None:
+        return ""
+    try:
+        disks = list(ops.disks(vm))
+    except Exception as exc:  # noqa: BLE001
+        log_absent("disk note", exc)
+        return ""
+    if not disks:
+        return ""
+    thin = sum(1 for d in disks if getattr(d.backing, "thinProvisioned", False))
+    noun = "disk" if len(disks) == 1 else "disks"
+    if thin == len(disks):
+        shape = "thin" if len(disks) == 1 else "all thin"
+    elif not thin:
+        shape = "thick" if len(disks) == 1 else "all thick"
+    else:
+        shape = f"{thin} thin, {len(disks) - thin} thick"
+    return f"across {len(disks)} {noun}, {shape}"
+
+
+def vm_snapshot_rows(info) -> list:
+    """The tree, read-only: when each was taken, how old, and what it is holding.
+
+    No create, no revert, no delete — on either surface. A snapshot operation on the wrong
+    VM is unrecoverable, and this tool has no business making it two keystrokes away.
+
+    The page's version of this won: it elides a long snapshot name where the command line
+    cut it mid-word, it pads the date column when a snapshot has no date so the ages stay
+    in a column, and it says `quiesced` — which is the difference between a snapshot the
+    guest's filesystem is consistent in and one it is not.
+    """
+    if info is None or not info.snapshots:
+        return []
+
+    oldest = max(snapshot.age_days for snapshot in info.snapshots)
+    head = Text(human_bytes(info.snapshot_bytes), style=theme.SNAPSHOT)
+    head.append(f"   {plural(len(info.snapshots), 'snapshot')}", style=theme.MUTED)
+    head.append(f" · oldest {oldest} days",
+                style=theme.RED if oldest > 90 else
+                theme.ORANGE if oldest > 7 else theme.MUTED)
+    rows = [("snapshots", head, None)]
+
+    for snapshot in info.snapshots:
+        line = Text("  " * snapshot.depth)
+        line.append(f"{theme.CURSOR if snapshot.current else ' '} ", style=theme.AMBER)
+        line.append(f"{theme.elide(snapshot.name, 33):<35}",
+                    style=theme.INK if snapshot.current else theme.MUTED)
+        when = snapshot.created
+        line.append(f"{when:%Y-%m-%d %H:%M}  " if when else " " * 18, style=theme.MUTED)
+        line.append(f"{snapshot.age_days:>4}d  ",
+                    style=theme.RED if snapshot.age_days > 90 else
+                    theme.ORANGE if snapshot.age_days > 7 else theme.MUTED)
+        if snapshot.size is not None:
+            line.append(f"{human_bytes(snapshot.size):>9}  ", style=theme.SNAPSHOT)
+        # With memory is the difference between a revert that resumes and one that boots,
+        # and it is the difference between a small file and one the size of RAM.
+        line.append("with memory" if snapshot.has_memory else "disk only", style=theme.MUTED)
+        if snapshot.quiesced:
+            line.append("  quiesced", style=theme.MUTED)
+        rows.append((CONTINUED, line, None))
+    return rows
+
+
+def vm_storage_rows(row: dict, *, vm, read, cells_for) -> list:
+    """What the VM occupies, on one axis, with each number named for what it is.
+
+    The page used to show ``committed / (committed + uncommitted)`` as a percentage bar.
+    That is not a usage figure: for any thick-provisioned VM it sits near 100% and turns
+    red, and on vSAN the committed side silently includes every replica the policy demands.
+    A 50 GB disk reporting "96% of 106 GB" told nobody anything.
+
+    Three figures replace it, and thin provisioning is precisely the case where they
+    differ: what the guest was promised, what the datastore has actually handed over, and
+    what it would owe if every thin disk filled. They are three points on one axis, so they
+    are drawn on one — a bar filled to what is written, with the other two marked where
+    they fall.
+
+    Each side had something the other did not. The command line gains the page's disk note
+    — "across 2 disks, all thin", which is the fact the three figures follow from — the
+    page's snapshot tree, and the policy's rules as chips rather than a sentence with
+    interpuncts in it. The page gains the command line's fallback: a row built from cached
+    properties with no live object shows the committed figure rather than nothing, which is
+    what the first paint of a page has to work with.
+
+    `read()` hands back the storage reading; the page has one cached per page build and the
+    command line does not. `cells_for(figures)` is the bar's width, measured against the
+    figures beside it, which is the only part of this that is layout.
+    """
+    from .errors import fault_text
+    from .hostview import chips
+
+    try:
+        info = read()
+    except Exception as exc:  # noqa: BLE001 - a page still stands without its storage
+        if vm is None:
+            # Nothing live to ask. The collected properties still carry a committed
+            # figure, and one number beats an apology.
+            return [("committed", human_bytes(row.get("summary.storage.committed")), None)]
+        return [(BLANK, Text(f"storage unreadable: {fault_text(exc)}",
+                             style=theme.MUTED), None)]
+
+    ceiling = info.ceiling
+    pct = info.written_pct
+
+    allocated = Text(human_bytes(info.configured), style=theme.DISK)
+    note = _disk_note(vm)
+    if note:
+        allocated.append(f"   {note}", style=theme.MUTED)
+    rows = [("allocated", allocated, None)]
+
+    # The disks and nothing else. The swap object is not disk usage by any reading an
+    # operator means, and on a VM with more memory than disk it is the majority of every
+    # other figure vSphere reports — so it gets its own line below.
+    figures = f"{human_bytes(info.written)} of {human_bytes(info.configured)}"
+    # The bar keeps the usage gradient: its colour answers "how full", which is a different
+    # question from "which part of the VM is this" — that is what the figures below are
+    # coloured for.
+    bar = Text(theme.bar(pct, cells_for(figures)), style=theme.gradient(pct))
+    bar.append(f" {figures}", style=theme.INK)
+    bar.append(f"  {pct:.0f}%", style=theme.MUTED)
+    rows.append(("written", bar, None))
+
+    if info.swap:
+        swap = Text(human_bytes(info.swap), style=theme.SWAP)
+        swap.append("   memory that is not reserved, while the VM runs", style=theme.MUTED)
+        rows.append(("swap", swap, None))
+
+    terms = info.ceiling_terms()
+    if len(terms) > 1 or ceiling > info.configured * 1.01:
+        # Where the maximum comes from, rather than a caret pointing at it: the figure is
+        # mostly the swap object for any VM with more memory than disk, and a mark on the
+        # axis said "this is how far the disks could grow", which it is not.
+        sum_line = Text()
+        for index, (what, amount, part) in enumerate(terms):
+            if index:
+                sum_line.append("  +  ", style=theme.MUTED)
+            colour = theme.STORAGE_PART[part]
+            sum_line.append(human_bytes(amount), style=colour)
+            sum_line.append(f" {what}", style=colour)
+        sum_line.append("  =  ", style=theme.MUTED)
+        sum_line.append(human_bytes(ceiling), style=theme.AMBER)
+        rows.append(("maximum", sum_line, None))
+
+    rows += vm_snapshot_rows(info)
+
+    if info.policy:
+        rows.append(("policy", Text(info.policy.name, style=theme.INK), None))
+        tags = info.policy.tags()
+        if tags:
+            # The rules on their own line as chips: the name is what the policy is called,
+            # these are what it does, and running them into one sentence made the reader
+            # parse a line they should be able to scan.
+            rows.append((CONTINUED,
+                         chips([(text, theme.role(POLICY_COLOURS[kind]))
+                                for text, kind in tags]), None))
+    return rows
+
+
 def _rate(kbps: float) -> str:
     """Throughput in the unit that shows it. A busy-enough guest doing 10 KB/s reads as
     ``0.01 MB/s``, which is indistinguishable from idle at a glance."""
