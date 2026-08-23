@@ -81,6 +81,68 @@ members wait for Tools. This tool no longer reads that table back, prints it, or
   nothing on it — misses every section a builder puts behind `if row.get("obj") is not
   None`, which is the host's five configuration sections and the cluster's DRS and HA
   rows. Two probes and a guard that walks the real thing.
+
+### `vm ssh` — three reported at once, and they were three different faults
+
+1. **A Python warning printed over the top of the session it interrupted.**
+
+       resource_tracker: There appear to be 8 leaked semaphore objects to clean up
+
+   Eight is not a pool anybody here sized. It is one loguru handler: the always-on
+   rotating file sink is added with `enqueue=True`, so every record goes to a writer
+   thread through a `multiprocessing.SimpleQueue` — two semaphores for the queue, five for
+   the confirmation `Event`, one for its `Lock` — on every run of every command, with a
+   resource-tracker child watching them. The interpreter cleans that up on the way out.
+   `vm ssh` and `host ssh` are the two commands that have no way out: they end in
+   `os.execvp`, which is the right way to open a shell and runs no atexit hook and no
+   finalizer at all.
+
+   **The half nobody saw is the one worth knowing about.** The writer thread dies with the
+   process image, so every record still queued at the exec was lost — the log of a run
+   ending in `vm ssh`, which is the file an operator is asked to send in, stopped short of
+   the hand-off every time, losing exactly the lines that say which object was resolved
+   and where the session was sent. Measured: zero times out of five did the last record
+   reach the file. `log.handoff()` drains and closes, immediately before the exec and
+   nowhere else. Not a warnings filter — the warning was correct.
+
+2. **No `-u/--user` on the command line.** The TUI's `h` asks who to connect as, and the
+   reason it asks is that sending the command straight to ssh meant a VM went out as
+   whoever's local account launched it. The command line had no equivalent and so did
+   exactly the thing the TUI was changed to stop doing. `-u/--user` now exists on both
+   `vm ssh` and `host ssh`, and its default is *not a second rule*: it comes from
+   `ops.ssh_address`, the same function the TUI's box is prefilled from. `root` for a
+   host; nothing for a VM, leaving ssh its own default rather than inventing an account in
+   somebody else's guest.
+
+3. **The TUI's ssh "just shows `back from ssh <user>@<address>`".** It did — whatever
+   happened. `subprocess.call`'s return value was discarded, so a refused connection and
+   an hour of work ended on the same line, in the same green. And ssh writes *why* onto
+   the normal screen, which Textual's resume immediately covers with the app's alternate
+   screen: the one sentence explaining it was on screen for a few milliseconds. A failure
+   now holds the terminal until it has been read, and is reported with its exit status in
+   the colour of a failure.
+
+   Two more found while reproducing it. Both surfaces built `f"ssh {user}@{address}"` and
+   called `.split()` on it — a username with a space became `ssh a b@address`, which is a
+   connection to a host called `a` running a remote command on it; the argv is a list
+   from `ops.ssh_argv` now, and `--print` is that same list through `shlex.join`. And
+   pressing enter on a VM's deliberately-blank box did nothing and said nothing, which
+   reads exactly like a broken key: `PromptScreen` returns `None` for escape and `""` for
+   an empty answer now, so the two can be told apart and only one of them is silent.
+
+**Reproduced before each fix and verified after, by hand.** The semaphore warning against
+the lab; the TUI hand-off in a real pty with a stand-in for ssh, which is the only way to
+see what the terminal actually shows across a suspend. **Twelve guards**, each one
+mutation-tested against the code it replaces: three for the leak — two of them running a
+process that logs and then replaces itself with `execvp`, since nothing in-process
+distinguishes a released semaphore from one about to be released — four driving `vm ssh`
+and `host ssh` and capturing the *exec* rather than the printed line, and five driving the
+pane through `pilot` and reading what it left on screen.
+
+**Not done, and deliberate:** the README badge and the generated pages were not rebuilt.
+Three other agents had uncommitted work in the tree, and every one of those tools renders
+from the current tree.
+
 ### Output that moved
 
 - **Every footer gained one space per gap.** `KeyHints` (full screens) put two spaces

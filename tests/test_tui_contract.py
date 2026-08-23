@@ -5181,6 +5181,161 @@ def test_ssh_goes_somewhere_defensible_or_says_why_not():
         assert command == "" and why in reason
 
 
+def _ssh_from_the_pane(monkeypatch, *, typed: str, exit_code=0, missing=False):
+    """Press `h` on a running VM's page, answer the prompt, and report what came of it.
+
+    The screen is driven rather than the method called: the fault this guards is in what
+    the operator is left looking at after the session ends, and only the screen knows that.
+
+    Both halves are watched. `subprocess.call` is what ssh was actually asked to do, and
+    `print` is what the terminal was shown while the app had let go of it — capsys cannot
+    see that, because a running Textual app owns `sys.stdout`.
+    """
+    import asyncio
+    import builtins
+    import subprocess
+
+    from tests.pilot import running, settle
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    seen: list[list[str]] = []
+    shown: list[str] = []
+
+    def call(argv, *_a, **_kw):
+        seen.append(list(argv))
+        if missing:
+            raise FileNotFoundError(2, "No such file or directory: 'ssh'")
+        return exit_code
+
+    real_print = builtins.print
+    monkeypatch.setattr(subprocess, "call", call)
+    monkeypatch.setattr(builtins, "print",
+                        lambda *a, **kw: shown.append(" ".join(str(x) for x in a)))
+
+    async def run():
+        async with running() as (app, pilot):
+            row = next(r for r in app.session.cached("vm")
+                       if r.get("guest.ipAddress")
+                       and r.get("runtime.powerState") == "poweredOn")
+            app.push_screen(DetailScreen(row))
+            await settle(pilot)
+            page = app.screen
+            await pilot.press("h")
+            await settle(pilot)
+            for key in typed:
+                await pilot.press("space" if key == " " else key)
+            await pilot.press("enter")
+            await settle(pilot)
+            return page.query_one("#result").render()
+
+    said = asyncio.run(run())
+    monkeypatch.setattr(builtins, "print", real_print)
+    return seen, said.plain, _style_of(said), "\n".join(shown)
+
+
+def _style_of(content) -> str:
+    """The colour the result line was painted in, whatever Textual wraps it in today."""
+    spans = getattr(content, "spans", None)
+    if spans:
+        return str(spans[0].style)
+    return str(getattr(content, "style", ""))
+
+
+def test_a_refused_ssh_says_so_instead_of_reporting_a_round_trip(monkeypatch):
+    """Reported against a lab VM whose address the operator's machine cannot route to:
+    opening ssh from the TUI "just shows `back from ssh <user>@<address>`".
+
+    That is what it did, whatever happened. `subprocess.call`'s return value was thrown
+    away, so a refused connection and an hour of work ended on the same line — and in the
+    same green, since the message went through `_say` with no `warn`. Worse, ssh writes
+    *why* onto the normal screen and Textual's resume immediately covers that screen with
+    the app's alternate one, so the single sentence explaining it was visible for a few
+    milliseconds and then gone. The operator is told the truth now, in the colour of a
+    failure, and a failure holds the screen so ssh's own message can be read first."""
+    from zcli_vsphere import theme
+
+    seen, said, style, printed = _ssh_from_the_pane(monkeypatch, typed="root",
+                                                    exit_code=255)
+
+    assert seen and seen[0][0] == "ssh", "the session never ran"
+    assert "255" in said, f"a refused connection must say so, not {said!r}"
+    assert "back from" not in said, f"a failure reported as a round trip: {said!r}"
+    assert style == theme.RED, "a failed connection must not be reported in the ok colour"
+    assert "press enter to return" in printed, (
+        "ssh's own message is about to be covered by the app; the screen must be held")
+
+
+def test_a_session_that_worked_still_reports_a_round_trip(monkeypatch):
+    """The other half: a clean exit is the ordinary case and must stay quiet and green."""
+    from zcli_vsphere import theme
+
+    seen, said, style, printed = _ssh_from_the_pane(monkeypatch, typed="root")
+
+    assert seen == [["ssh", "root@10.60.60.2"]], seen
+    assert said.strip() == "back from ssh root@10.60.60.2", said
+    assert style == theme.GREEN
+    assert "press enter" not in printed, "a session that worked must not hold the screen"
+
+
+def test_the_tui_hands_ssh_an_argument_list_and_not_a_split_string(monkeypatch):
+    """The box has always accepted anything, and the command was a string put back through
+    `split()`. `ssh a b@address` is a connection to a host called `a` running the remote
+    command `b@address` — a machine nobody named, running something nobody typed."""
+    seen, said, _style, _printed = _ssh_from_the_pane(monkeypatch, typed="a b")
+    assert seen == [["ssh", "a b@10.60.60.2"]], (
+        f"a username with a space must stay one argument, not {seen!r}")
+
+    # And `shlex.join` quotes what a shell would need quoting, so the line the pane echoes
+    # is one that can be pasted back rather than one that would be re-split differently.
+    assert "'a b@10.60.60.2'" in said, said
+
+
+def test_ssh_that_is_not_installed_says_that_rather_than_nothing(monkeypatch):
+    from zcli_vsphere import theme
+
+    _seen, said, style, _printed = _ssh_from_the_pane(monkeypatch, typed="root",
+                                                      missing=True)
+    assert "not on PATH" in said, said
+    assert style == theme.RED
+
+
+def test_an_empty_ssh_prompt_is_answered_rather_than_ignored(monkeypatch):
+    """A VM's box opens blank by design. Pressing enter on it ran the callback's `else
+    None` branch — the pane closed, nothing happened, and nothing was said, which reads
+    exactly like a broken key. Escape still says nothing, because cancelling is an answer;
+    telling the two apart is why the prompt returns `None` for one and `""` for the other."""
+    seen, said, _style, _printed = _ssh_from_the_pane(monkeypatch, typed="")
+    assert seen == [], "an empty box must not connect as nobody"
+    assert "no user given" in said, f"an empty answer was ignored silently: {said!r}"
+
+
+def test_escaping_the_ssh_prompt_says_nothing(monkeypatch):
+    import asyncio
+    import subprocess
+
+    from tests.pilot import running, settle
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    monkeypatch.setattr(subprocess, "call",
+                        lambda *a, **k: pytest.fail("escape must not connect"))
+
+    async def run():
+        async with running() as (app, pilot):
+            row = next(r for r in app.session.cached("vm")
+                       if r.get("guest.ipAddress")
+                       and r.get("runtime.powerState") == "poweredOn")
+            app.push_screen(DetailScreen(row))
+            await settle(pilot)
+            page = app.screen
+            await pilot.press("h")
+            await settle(pilot)
+            await pilot.press("escape")
+            await settle(pilot)
+            return page.query_one("#result").render().plain
+
+    assert asyncio.run(run()).strip() == "", "cancelling is an answer, and needs no report"
+
+
 def test_ssh_address_suggests_a_user_rather_than_assuming_one():
     """The TUI's `h` action asks before connecting — it needs the address and a default to
     prefill separately, not a finished command, so it can let the operator confirm or

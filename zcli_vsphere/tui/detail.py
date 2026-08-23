@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import contextlib
 import json
+import shlex
 
 from pyVmomi import vim
 from rich.text import Text
 from textual import events, work
-from textual.app import ComposeResult
+from textual.app import ComposeResult, SuspendNotSupported
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.message import Message
@@ -145,8 +146,14 @@ def _spaced(name: str) -> str:
 
 
 
-class PromptScreen(ModalScreen[str]):
-    """A one-line prompt for actions that need a value."""
+class PromptScreen(ModalScreen[str | None]):
+    """A one-line prompt for actions that need a value.
+
+    Cancelling returns ``None`` and an empty box returns ``""``. They used to be the same
+    empty string, so a caller could not tell "I changed my mind" from "I pressed enter and
+    nothing happened" — and the one action whose box starts empty answered both by doing
+    nothing at all, silently.
+    """
 
     BINDINGS = [Binding("escape", "cancel", "cancel", show=False)]
 
@@ -170,7 +177,7 @@ class PromptScreen(ModalScreen[str]):
         self.dismiss(event.value)
 
     def action_cancel(self) -> None:
-        self.dismiss("")
+        self.dismiss(None)
 
 
 class ConfirmActionScreen(ModalScreen[bool]):
@@ -1533,30 +1540,76 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
             self._say(why or "nothing to connect to", warn=True)
             return
 
-        self.app.push_screen(
-            PromptScreen("ssh as", default_user),
-            lambda user: self._run_ssh(address, user) if user else None,
-        )
+        self.app.push_screen(PromptScreen("ssh as", default_user), self._ssh_answer)
 
-    def _run_ssh(self, address: str, user: str) -> None:
-        """Hand the terminal to ssh, and take it back when the session ends.
+    def _ssh_answer(self, user: str | None) -> None:
+        """What the prompt came back with. ``None`` is escape, and says nothing."""
+        if user is None:
+            return
+        if not user:
+            self._say("no user given — nothing to connect as", warn=True)
+            return
+        self._run_ssh(user)
+
+    def _run_ssh(self, user: str) -> None:
+        """Hand the terminal to ssh, and report what actually came of it.
 
         Textual's suspend restores the terminal properly first — without it ssh inherits a
         screen in raw mode and the session is unusable.
+
+        Two things were wrong with taking it back afterwards. The exit status was thrown
+        away, so a refused connection and a worked-for-an-hour session both ended on the
+        same green `back from ssh user@address` — the only line an operator saw when the
+        address was one their machine cannot route to, which is the report this comes from.
+        And ssh writes *why* onto the normal screen, which resuming immediately covers with
+        the app's alternate screen: the one sentence that explains it was on screen for a
+        few milliseconds. So a failure now holds the screen until it has been read, and is
+        said in the colour of a failure.
+
+        The argv is a list from :func:`ops.ssh_argv` rather than a string split on spaces.
+        `"a b"` typed into the box used to become `ssh a b@address` — a connection to a
+        host called `a`, running `b@address` on it.
         """
         import subprocess
+        import sys
 
-        command = f"ssh {user}@{address}"
-        with self.app.suspend():
-            print(f"\n{command}\n", flush=True)
+        argv, why = ops.ssh_argv(self.row, user)
+        if not argv:
+            self._say(why or "nothing to connect to", warn=True)
+            return
+
+        line = shlex.join(argv)
+        code: int | None = 0
+        problem = ""
+        with contextlib.ExitStack() as terminal:
+            # Best-effort, and entered through a stack rather than a plain `with` so that
+            # an environment which cannot give the terminal up — a headless driver, which
+            # is also what a test drives — still runs the hand-off instead of taking the
+            # app down with `SuspendNotSupported` out of a key handler. The child inherits
+            # the same descriptors either way; what suspend buys is the raw-mode screen
+            # being restored first, without which the session is unusable.
+            with contextlib.suppress(SuspendNotSupported):
+                terminal.enter_context(self.app.suspend())
+            print(f"\n{line}\n", flush=True)
             try:
-                subprocess.call(command.split())
+                code = subprocess.call(argv)
             except FileNotFoundError:
-                print("ssh is not on PATH", flush=True)
+                code, problem = None, "ssh is not on PATH"
             except KeyboardInterrupt as exc:
                 log_absent("run ssh", exc)
-                pass
-        self._say(f"back from {command}")
+                code, problem = None, "interrupted"
+            if code:
+                print(f"\nssh exited {code} — press enter to return ", end="", flush=True)
+                if sys.stdin.isatty():
+                    with contextlib.suppress(EOFError, KeyboardInterrupt):
+                        input()
+
+        if problem:
+            self._say(f"{line} — {problem}", warn=True)
+        elif code:
+            self._say(f"ssh exited {code} · {line}", warn=True)
+        else:
+            self._say(f"back from {line}")
 
     def action_events(self) -> None:
         """What vCenter has recorded about this object lately.
