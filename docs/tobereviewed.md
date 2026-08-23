@@ -175,6 +175,40 @@ pane through `pilot` and reading what it left on screen.
 Three other agents had uncommitted work in the tree, and every one of those tools renders
 from the current tree.
 
+### `host info esxi11` and `host vmknics esxi11` disagreed about the same host
+
+Reported: one resolved and the other did not, on the same vCenter, in the same session.
+`host vmknics` reached the host through `_host_rows`, which carried a short-name fallback
+written for it; `host info` reached it through `inventory.resolve_one`, which did not. So
+the spellings a host answered to depended on which subcommand you typed.
+
+**Your correction was the fix.** I had it as *short name versus FQDN*, and you said it is
+"the name the host has been added with in vcenter" — which is right and is a different
+rule. The name is a property of whoever registered the host, not of the host: `cloud` was
+built with DNS and holds `esxi11.cloud.zpod.io`, `lab-a` was not and holds
+`172.20.244.50`. A rule phrased as "hosts are FQDNs, strip the domain" is wrong on the
+second lab and wrong for every other type, since a VM or a datastore can be registered with
+a dotted name just as easily.
+
+So there is one rule, `inventory.names_the_same`, and it is on the resolver rather than on
+hosts — which is what puts it in front of all 77 resolving call sites. It accepts the
+registered name exactly, or the part before the first dot when the registered name is a
+dotted hostname. The trap it must not fall into already had a guard: `objects.short_host`
+refuses to shorten a name whose first label is all digits, because the naive split turns
+`172.20.244.50` into `172` and hands three characters of an address the authority to name a
+host. `_host_rows` is now four lines and resolves like everything else.
+
+Exact beats short, so a host genuinely registered as `esxi11` is that host rather than a
+candidate beside `esxi11.cloud.zpod.io`; two hosts registered `esxi11.a.io` and
+`esxi11.b.io` both answer to `esxi11` and stay an `Ambiguous` naming both, which is the
+refusal the resolver already had.
+
+**Six guards**, and the two that matter are the pair the brief asked for: a dotted host
+resolves under both spellings to one row, and an IP-registered host resolves under its
+address while `172`, `172.20` and `172.20.244` are all `NotFound`. Verified by hand against
+both labs, read-only — `host info esxi11` and `host vmknics esxi11` on `cloud`,
+`host info 172.20.244.50` on `lab-a`, and `host info 172` refused there.
+
 ### Output that moved
 
 - **Every footer gained one space per gap.** `KeyHints` (full screens) put two spaces
@@ -288,6 +322,7 @@ renames and the removals below.)
 | 2 spinners | the shared one | 1/10 beside 1/12, under a comment saying there is one |
 | 9 duplicate screen methods | `RowActions` mixin | three screens, no shared base |
 | `DetailScreen(row)._copyables()` | `pageview.copyables` | a 2,557-line Screen built to compute a list of strings |
+| 2 name-matching rules | `inventory.names_the_same` | `host vmknics esxi11` resolved and `host info esxi11` did not |
 
 ### Reliability
 

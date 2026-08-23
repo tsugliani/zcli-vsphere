@@ -94,6 +94,26 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ### Fixed
 
+- **One rule for naming an object, wherever you type it.** `host vmknics esxi11` resolved
+  and `host info esxi11` answered `no object named "esxi11"` — on the same vCenter, for the
+  same host, in the same session. `host vmknics` carried a short-name fallback of its own
+  and the shared resolver did not, so which spellings a host answered to depended on which
+  subcommand you reached for.
+
+  The frame that fixes it is that a name in vCenter is whatever the host was *registered*
+  as, and that is a property of whoever added it rather than of the host: one lab holds
+  `esxi11.cloud.zpod.io` and another holds `172.20.244.50`. So the rule is now
+  `inventory.names_the_same`, it is the only one in the tool, and it accepts the registered
+  name exactly or — when that name is a dotted hostname — the part before the first dot.
+  An address is never shortened, so an IP-registered host answers to `172.20.244.50` and
+  `172` is still not found; two hosts registered `esxi11.a.io` and `esxi11.b.io` both answer
+  to `esxi11` and stay an error naming both, which is the resolver's existing refusal to
+  guess. Exact beats short: a host really registered as `esxi11` is that host.
+
+  It is on the resolver rather than on hosts, so `vm`, `datastore`, `network`, `cluster`,
+  `pool` and the rest get it too — all 77 call sites — and an appliance registered as
+  `appliance.corp.example` answers to `appliance` for the same reason a host does.
+
 - **A template on an unreachable vCenter is unknown, not *not synced*.** `template list`
   turned an environment that would not answer into an empty set, so its column showed the
   same `-` as a vCenter that genuinely does not have the template, and `--json` reported

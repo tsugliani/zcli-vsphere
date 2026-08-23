@@ -32,6 +32,91 @@ def test_resolve_by_moref(demo_session):
     assert inventory.resolve(demo_session, "vm-1042")[0]["name"] == "zbox-13.6"
 
 
+def test_a_dotted_name_answers_to_its_first_label(demo_session):
+    """The reported bug: `host vmknics esxi11` resolved and `host info esxi11` did not.
+
+    Both spellings have to reach the same row, because the operator's `esxi11` and
+    vCenter's `esxi11.cloud.zpod.io` are the same host — the domain is in the name only
+    because that is how somebody registered it.
+    """
+    full = inventory.resolve_one(demo_session, "esxi11.cloud.zpod.io", "h")
+    assert inventory.resolve_one(demo_session, "esxi11", "h")["moref"] == full["moref"]
+
+
+def test_an_ip_registered_host_answers_to_its_address_and_nothing_shorter(demo_session):
+    """A host added by address is `172.20.244.50` and is not `172`.
+
+    Splitting on the first dot would hand three characters of an address the authority to
+    name a host — and on a /16 lab it would name several. The address itself still
+    resolves, which is the only spelling that vCenter was given.
+    """
+    rows = demo_session.cached("h")
+    rows.append({**rows[0], "moref": "host-99", "name": "172.20.244.50",
+                 "path": "/zpod-dc01/host/zpod-cl01/172.20.244.50"})
+    try:
+        assert inventory.resolve_one(demo_session, "172.20.244.50", "h")["moref"] == "host-99"
+        for prefix in ("172", "172.20", "172.20.244"):
+            with pytest.raises(NotFound):
+                inventory.resolve(demo_session, prefix, "h")
+    finally:
+        rows.pop()
+
+
+def test_two_hosts_sharing_a_first_label_stay_ambiguous(demo_session):
+    """One rule, and it still refuses to guess. `esxi11` in two domains is a question."""
+    rows = demo_session.cached("h")
+    rows.append({**rows[0], "moref": "host-98", "name": "esxi11.other.zpod.io",
+                 "path": "/zpod-dc01/host/zpod-cl01/esxi11.other.zpod.io"})
+    try:
+        with pytest.raises(Ambiguous) as caught:
+            inventory.resolve(demo_session, "esxi11", "h")
+        named = {moref for moref, _path, _extra in caught.value.candidates}
+        assert named == {"host-20", "host-98"}, named
+        # ...and the full name each was registered with still picks exactly one out.
+        assert inventory.resolve_one(
+            demo_session, "esxi11.other.zpod.io", "h")["moref"] == "host-98"
+    finally:
+        rows.pop()
+
+
+def test_an_exact_registration_wins_over_a_shortened_one(demo_session):
+    """A host really registered as `esxi11` is that host, not a candidate beside
+    `esxi11.cloud.zpod.io`. Exact is checked first and stops there."""
+    rows = demo_session.cached("h")
+    rows.append({**rows[0], "moref": "host-97", "name": "esxi11",
+                 "path": "/zpod-dc01/host/zpod-cl01/esxi11"})
+    try:
+        assert inventory.resolve_one(demo_session, "esxi11", "h")["moref"] == "host-97"
+    finally:
+        rows.pop()
+
+
+def test_the_two_paths_that_disagreed_now_agree(demo_session):
+    """`host vmknics` went through `_host_rows` and `host info` through `resolve_one`, and
+    only the first had a short-name rule. There is one rule now, so both land on the row.
+
+    Driven through `_host_rows` itself rather than a stubbed CLI run, because the stub in
+    `test_cli_commands` replaces the resolver — which is the thing under test here.
+    """
+    from zcli_vsphere.cli.ds_cmds import _host_rows
+
+    through_info = inventory.resolve_one(demo_session, "esxi11", "h")
+    (through_vmknics,) = _host_rows(demo_session, ["esxi11"])
+    assert through_vmknics["moref"] == through_info["moref"] == "host-20"
+
+
+def test_the_rule_is_not_only_for_hosts(demo_session):
+    """`names_the_same` is on the resolver, so every type that can be registered with a
+    dotted name gets it — the asymmetry was never really about hosts."""
+    rows = demo_session.cached("vm")
+    rows.append({**rows[0], "moref": "vm-9998", "name": "appliance.corp.example",
+                 "path": "/zpod-dc01/vm/Workloads/appliance.corp.example"})
+    try:
+        assert inventory.resolve_one(demo_session, "appliance", "vm")["moref"] == "vm-9998"
+    finally:
+        rows.pop()
+
+
 def test_resolve_by_absolute_path(demo_session):
     hits = inventory.resolve(demo_session, "/zpod-dc01/vm/Infrastructure/zbox-13.6")
     assert hits[0]["moref"] == "vm-1042"

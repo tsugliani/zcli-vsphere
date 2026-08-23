@@ -4,6 +4,11 @@ Every command that takes a name goes through :func:`resolve`, which accepts a na
 inventory path, a moref, or a glob — and refuses to guess when a bare name is ambiguous.
 vSphere allows duplicate names across folders and datacenters, so silently taking the
 first match is how the wrong VM gets destroyed.
+
+What counts as "the name" is :func:`names_the_same`, and it is deliberately the *only*
+answer to that question in the tool. Commands used to carry their own: `host vmknics`
+accepted `esxi11` for `esxi11.cloud.zpod.io` and `host info` did not, so the same host had
+two spellings depending on which subcommand you reached for.
 """
 
 from __future__ import annotations
@@ -19,7 +24,7 @@ from pyVmomi import vim
 from . import telemetry
 from .errors import Ambiguous, NotFound, UsageError
 from .log import mod
-from .objects import TYPES, ObjectType, enrich_networks, enrich_vapps
+from .objects import TYPES, ObjectType, enrich_networks, enrich_vapps, short_host
 
 log = mod("inventory")
 
@@ -44,6 +49,32 @@ def is_path(ref: str) -> bool:
 
 def is_glob(ref: str) -> bool:
     return any(ch in ref for ch in "*?[")
+
+
+def names_the_same(name: str, ref: str) -> bool:
+    """The one rule for "did the operator mean this object by that name".
+
+    An object's ``name`` in vCenter is whatever it was *registered* as, and that is not a
+    property of the object — it is a property of whoever added it. The same ESXi host is
+    ``esxi11.cloud.zpod.io`` on one vCenter and ``172.20.244.50`` on another, because one
+    lab was built with DNS and the other was not. So a rule of the form "hosts are FQDNs,
+    strip the domain" is wrong twice over: it is not true of every estate, and it is not
+    true of every type — a VM, a datastore or a portgroup can be registered with a dotted
+    name just as easily.
+
+    Hence: the registered name exactly, or — when the registered name is a dotted
+    *hostname* — the part before the first dot. ``short_host`` is what draws that line, and
+    it exists because the naive split turns ``172.20.244.50`` into ``172`` and makes the
+    resolver claim a host by three characters of its address. It refuses to shorten a name
+    whose first label is all digits, so an IP-registered host answers to its address and to
+    nothing shorter.
+
+    Exact beats short, and this is only reached when nothing matched exactly: a host really
+    registered as ``esxi11`` is that host, not a candidate alongside
+    ``esxi11.cloud.zpod.io``. Two hosts registered ``esxi11.a.io`` and ``esxi11.b.io`` both
+    answer to ``esxi11`` and stay ambiguous, which is `resolve`'s existing refusal to guess.
+    """
+    return bool(name) and short_host(name) == ref
 
 
 _cache_only = threading.local()
@@ -280,6 +311,8 @@ def resolve(session, ref: str, tag: str | None = None, *, many: bool = False) ->
         )
 
     hits = [r for r in candidates if r.get("name") == ref]
+    if not hits:
+        hits = [r for r in candidates if names_the_same(r.get("name") or "", ref)]
     if not hits:
         raise NotFound(
             f'no object named "{ref}" on {session.env.name}', near=_near(candidates, ref)

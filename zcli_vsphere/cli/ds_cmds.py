@@ -20,30 +20,15 @@ SECTION_HELP = "Only these sections, repeatable. `--section ?` lists them."
 def _host_rows(session, wanted: list[str] | None, *, missing_from=None) -> list[dict]:
     """The hosts named, or every host that is missing this datastore.
 
-    Named hosts are resolved rather than matched on the string, so `esxi11` reaches
-    `esxi11.cloud.zpod.io` the way it does everywhere else in this tool.
+    Named hosts go through `inventory.resolve_one` and nothing else. This used to keep its
+    own short-name fallback, which is why `host vmknics esxi11` worked while
+    `host info esxi11` answered "no object named esxi11" on the same vCenter — the rule
+    lives in `inventory.names_the_same` now, where every command gets it.
     """
     from .. import mounts
-    from ..errors import NotFound
 
     if wanted:
-        rows = inventory.rows_for(session, "h")
-        found = []
-        for name in wanted:
-            try:
-                found.append(inventory.resolve_one(session, name, "h"))
-                continue
-            except NotFound:
-                # `esxi12` for `esxi12.cloud.zpod.io`: a host's name is its FQDN and
-                # nobody types the domain when every host in the cluster shares it. Only
-                # when it is unambiguous — two hosts starting the same way is a question,
-                # not a guess.
-                short = [row for row in rows
-                         if row.get("name", "").split(".", 1)[0] == name.strip()]
-                if len(short) != 1:
-                    raise
-                found.append(short[0])
-        return found
+        return [inventory.resolve_one(session, name.strip(), "h") for name in wanted]
     if missing_from is not None:
         return mounts.hosts_without(session, missing_from)
     return inventory.rows_for(session, "h")
