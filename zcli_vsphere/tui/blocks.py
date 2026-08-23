@@ -24,7 +24,6 @@ from .. import (
     hostview,
     inventory,
     metrics,
-    ops,
     pageview,
     telemetry,
     theme,
@@ -43,7 +42,6 @@ from ..objects import (
 )
 from .layout import (
     BARE_RESERVE,
-    CONTINUED,
     CPU_FIGURES,
     GB,
     LABEL,
@@ -139,7 +137,7 @@ class PageBlocks:
         `about` on the session — so opening this page costs no round trip. The counts are
         read from the caches the tree has already filled for the same reason.
         """
-        from .. import inventory, lifecycle
+        from .. import lifecycle
 
         row = self.row
         session = self.app.session
@@ -175,195 +173,30 @@ class PageBlocks:
 
         return [("VCENTER", identity), ("CONNECTION", connection), ("INVENTORY", scope)]
     def _vm_blocks(self):
-        row = self.row
-        # A row without a live managed object (fixture data, or a stale cache entry) still
-        # has every collected property, so show those rather than failing outright.
+        """The VM page, from `pageview`. What stays here is the three measurements a pane
+        can make and a terminal cannot — see `VmLayout` — and the storage reading, cached
+        for the whole page build so nine rows across three sections cost one call."""
         vm = self.live()
-        glyph, style = theme.power_glyph(row.get("runtime.powerState", ""))
 
-        host_name = ""
-        host_ref = row.get("runtime.host")
-        if host_ref is not None:
-            with contextlib.suppress(Exception):
-                hosts = {r["moref"]: r.get("name", "")
-                         for r in inventory.rows_for(self.app.session, "h")}
-                host_name = short_host(hosts.get(getattr(host_ref, "_moId", None), ""))
-
-        state = f"{glyph} {row.get('runtime.powerState', '?')}"
-        if host_name:
-            state += f" ({host_name})"
-
-        identity = [
-            ("state", state, theme.hexed(style)),
-            ("guest os", row.get("config.guestFullName") or theme.DASH, None),
-            ("hostname", row.get("guest.hostName") or theme.DASH, None),
-            ("ip", row.get("guest.ipAddress") or theme.DASH,
-             theme.IP if row.get("guest.ipAddress") else theme.MUTED),
-            ("hardware", f"{row.get('config.version', '?')} · {row.get('config.firmware', '?')}", None),
-        ]
-
-        tools_block = pageview.tools_rows(row, vm, continued=CONTINUED)
-
-        cpu = row.get("config.hardware.numCPU", 0)
-        memory = row.get("config.hardware.memoryMB", 0)
-        # The shape of the machine, and only that — what it is *using* is UTILISATION,
-        # two sections above. Cores per socket and the hot-add flags were on the command
-        # line and not here, which is the drift the parity rule exists to catch.
-        cores = row.get("config.hardware.numCoresPerSocket", 1)
-        resources = [
-            ("cpu", f"{cpu} vCPU · {cores} core/socket", None),
-            ("memory", f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory} MB", None),
-            ("hot-add",
-             f"cpu {'enabled' if row.get('config.cpuHotAddEnabled') else 'disabled'}"
-             f" · memory {'enabled' if row.get('config.memoryHotAddEnabled') else 'disabled'}",
-             None),
-        ]
-
-        network, storage = [], []
-        if vm is None:
-            return [
-                ("IDENTITY", identity),
-                ("VMWARE TOOLS", tools_block),
-                ("RESOURCES", resources),
-            ]
-
-        # Devices need the live object; a template that was just deleted would raise here.
-        try:
-            cards = list(ops.nics(vm))
-            # Measured, like everywhere else: a 21-character portgroup name ran straight
-            # into the backing type with no space at all.
-            net_width = min(max(
-                (len(ops.network_name(self.app.session, d)) for d in cards), default=18
-            ) + 2, 34)
-            for device in cards:
-                connected = bool(device.connectable and device.connectable.connected)
-                line = Text()
-                line.append(f"{ops.network_name(self.app.session, device):<{net_width}}",
-                            style=theme.INK)
-                line.append(f"{ops.backing_kind(device):<6}", style=theme.MUTED)
-                line.append(f"{device.macAddress or theme.DASH:<19}", style=theme.MAC)
-                line.append(
-                    "connected" if connected else "disconnected",
-                    style=theme.state_colour("connected" if connected else "disconnected"),
-                )
-                network.append((ops.nic_label(device), line, None))
-            for device in ops.disks(vm):
-                backing = device.backing
-                thin = getattr(backing, "thinProvisioned", False)
-                filename = getattr(backing, "fileName", "") or ""
-                # "[NFS-01] vm/vm.vmdk" — the datastore matters because one VM's disks can
-                # live on several, and that is invisible from a single "committed" figure.
-                store = filename.split("]")[0].lstrip("[") if "]" in filename else theme.DASH
-                line = Text()
-                line.append(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ",
-                            style=theme.DISK)
-                line.append(f"{'thin' if thin else 'thick':<6}", style=theme.MUTED)
-                line.append(f"{store:<18}", style=theme.CYAN)
-                line.append(filename.split("] ")[-1] if "] " in filename else "",
-                            style=theme.MUTED)
-                storage.append((ops.disk_label(device), line, None))
-        except Exception as exc:  # noqa: BLE001 - a partial view beats an empty screen
-            network.append(("error", str(exc), theme.RED))
-
-        properties = [
-            (key, "(withheld)" if "password" in key.lower() else (value or theme.DASH), None)
-            for key, value, _label in ops.vapp_properties(vm)
-        ] if vm is not None else []
-
-        try:
-            flagged = self._vm_flags(vm, self._storage_info(vm) if vm is not None else None)
-        except Exception as exc:  # noqa: BLE001 - a flag that cannot be read is not an error
-            log_absent("vm blocks", exc)
-            flagged = []
-
-        return [
-            ("IDENTITY", flagged + identity),
-            ("UTILISATION", self._vm_utilisation(vm)),
-            ("VMWARE TOOLS", tools_block),
-            ("RESOURCES", resources),
-            ("NETWORK", network),
-            # A blank line between the totals and the disks that make them up: they are
-            # two different readings, and running them together invites reading a
-            # per-disk size as if it were one of the figures above.
-            ("STORAGE", self._vm_storage_rows(vm)
-             + ([("", Text(""), None)] if storage else []) + storage
-             + self._cdrom_rows(vm)),
-            ("GUEST FILESYSTEMS", self._guest_filesystems(vm)),
-            ("OVF PROPERTIES", properties),
-        ]
-    def _cdroms(self, vm) -> list:
-        if vm is None:
-            return []
-        try:
-            return ops.cdroms(vm)
-        except Exception as exc:  # noqa: BLE001
-            log_absent("cdroms", exc)
-            return []
-    def _cdrom_rows(self, vm) -> list:
-        """One row per CD device that is attached to something."""
-        out = []
-        for index, device in enumerate(self._cdroms(vm), start=1):
-            what, connected = ops.cdrom_attachment(device)
-            if not what:
-                continue
-            line = Text(what if connected else f"{what} (disconnected)",
-                        style=theme.AMBER if connected else theme.MUTED)
-            if connected:
-                line.append("   pins this VM to its host", style=theme.MUTED)
-            out.append((f"cdrom{index}", line, None))
-        return out
-    def _vm_storage_rows(self, vm):
-        """STORAGE's totals, from `pageview`. The reading is cached per page build here and
-        nowhere else, and the bar is measured against the figures it shares its line with."""
-        return pageview.vm_storage_rows(
-            self.row, vm=vm, read=lambda: self._storage_info(vm),
-            cells_for=lambda figures: self.bar_cells_for(LABEL, [figures]))
-    def _guest_filesystems(self, vm):
-        """The only storage percentage that means anything: what the guest reports.
-
-        Everything else on this page is an allocation figure. This is usage.
-        """
-        try:
-            info = self._storage_info(vm)
-        except Exception as exc:  # noqa: BLE001
-            log_absent("guest filesystems", exc)
-            return []
-
-        if not info.mounts:
-            if info.tools_running:
-                return [("", Text("Tools is running but reports no filesystems",
-                                  style=theme.MUTED), None)]
-            return [("", Text("needs VMware Tools", style=theme.MUTED), None)]
-
-        width = min(max(len(m.path) for m in info.mounts) + 1, 24)
-        figures = self.fit_figures(
-            width,
-            {m.path: f"{human_bytes(m.used)} used of {human_bytes(m.capacity)}"
-             for m in info.mounts},
-            {m.path: f"{human_bytes(m.used)} / {human_bytes(m.capacity)}"
-             for m in info.mounts},
-        )
-        cells = self.bar_cells_for(width, figures.values())
-        rows = []
-        for mount in sorted(info.mounts, key=lambda m: m.path):
-            line = Text(f"{mount.path[:width - 1]:<{width}}", style=theme.INK)
-            line.append(f"{theme.bar_pct(mount.pct, cells)}  ",
-                        style=theme.gradient(mount.pct))
-            line.append(figures[mount.path], style=theme.MUTED)
-            rows.append(("", line, None))
-        return rows
-    def _vm_utilisation(self, vm):
-        """UTILISATION, from `pageview`. What stays here is the fit: the prose gives way
-        before the bar does, and only this surface knows how wide its pane is."""
-        def layout(long, short):
+        def utilisation(long, short):
             figures = self.fit_figures(LABEL, long, short)
             # LABEL is the width `_sections` gives a label; these rows carry one, unlike
             # the full-width filesystem rows below.
             return figures, self.bar_cells_for(LABEL, figures)
 
-        (_title, rows), = pageview.vm_utilisation(self.app.session, self.row,
-                                                  vm=vm, layout=layout)
-        return rows
+        def mounts(width, long, short):
+            figures = self.fit_figures(width, long, short)
+            return figures, self.bar_cells_for(width, figures.values())
+
+        return pageview.vm_blocks(
+            self.app.session, self.row, vm=vm,
+            read=lambda: self._storage_info(vm),
+            layout=pageview.VmLayout(
+                utilisation=utilisation,
+                storage_bar=lambda figures: self.bar_cells_for(LABEL, [figures]),
+                mounts=mounts,
+            ),
+        )
     def _host_blocks(self):
         row = self.row
         blocks = [
@@ -472,7 +305,6 @@ class PageBlocks:
         you do the comparison yourself. Falls back to the plain sizes on a narrow pane,
         the same way the cluster's per-host table does.
         """
-        from .. import inventory
 
         refs = {getattr(v, "_moId", "") for v in (self.row.get("vm") or [])}
         if not refs:
@@ -526,7 +358,6 @@ class PageBlocks:
         return out, len(rows)
     def _pod_blocks(self):
         """A datastore cluster: what it holds, how full it is, and how SDRS treats it."""
-        from .. import inventory
 
         row = self.row
         capacity = row.get("summary.capacity", 0) or 0
@@ -676,7 +507,6 @@ class PageBlocks:
         return out
     def _network_names(self) -> dict[str, str]:
         """moref -> portgroup name, from the inventory cache rather than per-NIC lookups."""
-        from .. import inventory
 
         try:
             return {r["moref"]: r.get("name", "?") for r in inventory.rows_for(self.app.session, "pg")}
@@ -842,7 +672,6 @@ class PageBlocks:
 
         Returns ``(rows, hidden_agent_count)``.
         """
-        from .. import inventory
 
         prefix = self.row.get("path", "").rstrip("/") + "/"
         try:

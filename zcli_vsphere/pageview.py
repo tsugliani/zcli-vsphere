@@ -1045,6 +1045,299 @@ def cluster_capacity(row: dict) -> list:
 # roles are resolved when a palette has been chosen rather than before.
 POLICY_COLOURS = {"ftt": "AMBER", "raid": "BLUE", "plain": "MUTED", "warn": "ORANGE"}
 
+GB = 1024**3
+
+
+@dataclass
+class VmLayout:
+    """The three measurements only the surface drawing a VM page can make.
+
+    Three and not one, because three of its sections put a bar beside prose and the prose
+    is what gives way first — so the width of the bar cannot be decided until the figures
+    are, and the figures are decided differently on a pane that was measured and on a
+    terminal that was not.
+
+    * `utilisation(long, short)` -> `(figures, cells)`
+    * `storage_bar(figures)` -> `cells`
+    * `mounts(width, long, short)` -> `(figures, cells)`, keyed by mount path
+    """
+
+    utilisation: object
+    storage_bar: object
+    mounts: object
+
+
+def _vm_host_name(session, row: dict) -> str:
+    """The full name of the host this VM is on, from the inventory cache."""
+    ref = row.get("runtime.host")
+    if ref is None:
+        return ""
+    try:
+        hosts = {r["moref"]: r.get("name", "")
+                 for r in inventory.rows_for(session, "h")}
+    except Exception as exc:  # noqa: BLE001
+        log_absent("vm host name", exc)
+        return ""
+    return hosts.get(getattr(ref, "_moId", None), "")
+
+
+def vm_flag_rows(row: dict, vm, read) -> list:
+    """What is unusual about this VM, before anything else about it.
+
+    A snapshot nobody remembers taking, a CD device pinning the VM to one host, a question
+    the VM is blocked on. Each is invisible in every list and each turns a routine
+    operation into an incident — so they go at the top of the page rather than in the
+    section they technically belong to.
+
+    Both surfaces had these three; the command line drew its own chips by hand, with its
+    own padding and its own colour names, which is two chip renderers for one idea.
+    """
+    from .hostview import chips
+
+    out: list[tuple[str, str]] = []
+    try:
+        info = read()
+    except Exception as exc:  # noqa: BLE001 - a flag that cannot be read is not an error
+        log_absent("vm flag rows", exc)
+        info = None
+
+    if info is not None and info.snapshots:
+        oldest = max(snapshot.age_days for snapshot in info.snapshots)
+        # Age is the warning, not the snapshot: one taken this morning is a backup, one
+        # from last year is a datastore leak nobody is watching.
+        colour = (theme.RED if oldest > 90 else
+                  theme.ORANGE if oldest > 7 else theme.SNAPSHOT)
+        out.append((f"{plural(len(info.snapshots), 'SNAPSHOT').upper()} · {oldest}d", colour))
+
+    for device in _cdroms(vm):
+        what, connected = ops.cdrom_attachment(device)
+        if what and connected:
+            # Loud on purpose: this is why the VM will not vMotion.
+            out.append((f"CDROM · {what.rsplit('/', 1)[-1]}", theme.AMBER))
+
+    if row.get("runtime.question") is not None:
+        out.append(("BLOCKED ON A QUESTION", theme.RED))
+
+    return [("flags", chips(out), None)] if out else []
+
+
+def _cdroms(vm) -> list:
+    if vm is None:
+        return []
+    try:
+        return list(ops.cdroms(vm))
+    except Exception as exc:  # noqa: BLE001
+        log_absent("cdroms", exc)
+        return []
+
+
+def vm_cdrom_rows(vm) -> list:
+    """One row per CD device that is attached to something."""
+    out = []
+    for index, device in enumerate(_cdroms(vm), start=1):
+        what, connected = ops.cdrom_attachment(device)
+        if not what:
+            continue
+        line = Text(what if connected else f"{what} (disconnected)",
+                    style=theme.AMBER if connected else theme.MUTED)
+        if connected:
+            line.append("   pins this VM to its host", style=theme.MUTED)
+        out.append((f"cdrom{index}", line, None))
+    return out
+
+
+def vm_nic_rows(session, vm) -> list:
+    """The VM's network cards: where, how, and connected."""
+    if vm is None:
+        return []
+    try:
+        cards = list(ops.nics(vm))
+    except Exception as exc:  # noqa: BLE001 - a partial view beats an empty page
+        return [("error", Text(str(exc), style=theme.RED), None)]
+    # Measured, like everywhere else: a 21-character portgroup name ran straight into the
+    # backing type with no space at all.
+    width = min(max((len(ops.network_name(session, d)) for d in cards), default=18) + 2, 34)
+    out = []
+    for device in cards:
+        connected = bool(device.connectable and device.connectable.connected)
+        line = Text(f"{ops.network_name(session, device):<{width}}", style=theme.INK)
+        line.append(f"{ops.backing_kind(device):<6}", style=theme.MUTED)
+        line.append(f"{device.macAddress or theme.DASH:<19}", style=theme.MAC)
+        line.append("connected" if connected else "disconnected",
+                    style=theme.state_colour("connected" if connected else "disconnected"))
+        out.append((ops.nic_label(device), line, None))
+    return out
+
+
+def vm_disk_rows(vm) -> list:
+    """One row per virtual disk: how big, how provisioned, and where it lives.
+
+    The datastore matters because one VM's disks can live on several, and that is
+    invisible from a single "committed" figure — which is all the command line had.
+    """
+    if vm is None:
+        return []
+    try:
+        disks = list(ops.disks(vm))
+    except Exception as exc:  # noqa: BLE001
+        log_absent("vm disk rows", exc)
+        return []
+    out = []
+    for device in disks:
+        backing = device.backing
+        thin = getattr(backing, "thinProvisioned", False)
+        filename = getattr(backing, "fileName", "") or ""
+        # "[NFS-01] vm/vm.vmdk"
+        store = filename.split("]")[0].lstrip("[") if "]" in filename else theme.DASH
+        line = Text(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ", style=theme.DISK)
+        line.append(f"{'thin' if thin else 'thick':<6}", style=theme.MUTED)
+        line.append(f"{store:<18}", style=theme.CYAN)
+        line.append(filename.split("] ")[-1] if "] " in filename else "", style=theme.MUTED)
+        out.append((ops.disk_label(device), line, None))
+    return out
+
+
+def vm_property_rows(vm) -> list:
+    """The OVF properties a VM was deployed with. A password is never printed."""
+    if vm is None:
+        return []
+    try:
+        properties = ops.vapp_properties(vm)
+    except Exception as exc:  # noqa: BLE001
+        log_absent("vm property rows", exc)
+        return []
+    return [(key, "(withheld)" if "password" in key.lower() else (value or theme.DASH), None)
+            for key, value, _label in properties]
+
+
+def vm_mount_rows(read, layout) -> list:
+    """The only storage percentage on a VM page that means anything: what the guest reports.
+
+    Everything else there is an allocation figure. This is usage.
+
+    The page's shape won. The command line put the mount path in the *label* column, which
+    is measured across the whole page and capped — so one `/var/log/journal` widened every
+    row on the page and was then cut anyway. Here the path is inside the line, which is
+    what the full-width row is for. The command line also gains the two sentences that
+    tell the empty case apart: a guest with no Tools and a guest whose Tools reports
+    nothing are different problems.
+    """
+    try:
+        info = read()
+    except Exception as exc:  # noqa: BLE001
+        log_absent("vm mount rows", exc)
+        return []
+
+    if not info.mounts:
+        if info.tools_running:
+            return [(BLANK, Text("Tools is running but reports no filesystems",
+                                 style=theme.MUTED), None)]
+        return [(BLANK, Text("needs VMware Tools", style=theme.MUTED), None)]
+
+    width = min(max(len(m.path) for m in info.mounts) + 1, 24)
+    figures, cells = layout(
+        width,
+        {m.path: f"{human_bytes(m.used)} used of {human_bytes(m.capacity)}"
+         for m in info.mounts},
+        {m.path: f"{human_bytes(m.used)} / {human_bytes(m.capacity)}"
+         for m in info.mounts},
+    )
+    rows = []
+    for mount in sorted(info.mounts, key=lambda m: m.path):
+        line = Text(f"{mount.path[:width - 1]:<{width}}", style=theme.INK)
+        line.append(f"{theme.bar_pct(mount.pct, cells)}  ", style=theme.gradient(mount.pct))
+        line.append(figures[mount.path], style=theme.MUTED)
+        rows.append((BLANK, line, None))
+    return rows
+
+
+def vm_blocks(session, row: dict, *, vm, read, layout: VmLayout) -> list:
+    """Every section of a VM page that both surfaces show, in the page's order.
+
+    The largest of the thirteen pairs, and the one where each surface had most of what the
+    other was missing. What the command line gains:
+
+    * the **state** row — power, and the host it is running on, which is the first thing
+      you look for and was in the panel's subtitle in words and nowhere as a fact;
+    * every **disk**, by size, provisioning and *datastore*. A VM's disks can live on
+      several, and that is invisible from the single `committed` figure it printed;
+    * the **guest filesystem** rows in the page's shape, with the path inside the line
+      rather than in the label column — which is measured across the whole page and
+      capped, so one long mount path widened every row and was cut anyway — and the two
+      sentences that tell "no Tools" apart from "Tools reports nothing";
+    * `flags` drawn by the one chip renderer instead of its own.
+
+    What the page gains:
+
+    * **PLACEMENT** — the host's full name and the folder. The page's title is the icon,
+      the name and the type; neither of these was anywhere on it, and the full name is
+      what goes into an SSH command where `short_host` does not;
+    * the **annotation**, which is where an estate keeps the answer to "what is this for".
+
+    The `hardware` row is the page's spelling — `vmx-19 · bios` under one label — rather
+    than the command line's `bios · hardware vmx-19` under `firmware`. One row carrying two
+    facts wants the shorter form; `--json` is unaffected, since a VM's payload is built
+    from values rather than from these rows.
+
+    `IDS` stays on the command line alone. It is the page's `^Y` pane, and a pane is what a
+    terminal does not have.
+    """
+    cpu = row.get("config.hardware.numCPU", 0)
+    cores = row.get("config.hardware.numCoresPerSocket", 1)
+    memory = row.get("config.hardware.memoryMB", 0)
+    glyph, style = theme.power_glyph(row.get("runtime.powerState", ""))
+
+    host_name = _vm_host_name(session, row)
+    state = f"{glyph} {row.get('runtime.powerState', '?')}"
+    if host_name:
+        state += f" ({short_host(host_name)})"
+
+    identity = vm_flag_rows(row, vm, read) + [
+        ("state", state, theme.hexed(style)),
+        ("guest os", row.get("config.guestFullName") or theme.DASH, None),
+        ("hostname", row.get("guest.hostName") or theme.DASH, None),
+        ("ip", row.get("guest.ipAddress") or theme.DASH,
+         theme.IP if row.get("guest.ipAddress") else theme.MUTED),
+        ("hardware", f"{row.get('config.version', '?')} · {row.get('config.firmware', '?')}",
+         None),
+        ("annotation", (row.get("config.annotation") or "").split("\n")[0], None),
+    ]
+
+    disks = vm_disk_rows(vm)
+    (_utilisation, utilisation), = vm_utilisation(session, row, vm=vm,
+                                                  layout=layout.utilisation)
+    return [
+        ("IDENTITY", identity),
+        ("UTILISATION", utilisation),
+        ("VMWARE TOOLS", tools_rows(row, vm)),
+        ("PLACEMENT", [
+            ("host", host_name or theme.DASH, None),
+            ("folder", row.get("path", "").rsplit("/", 1)[0], None),
+        ]),
+        # What the VM *has*, not what it is using: the bars were here as well as in
+        # UTILISATION two sections above, saying the same thing twice from the same
+        # counters — and the second telling was the rougher one, against a nominal 2 GHz
+        # per vCPU rather than the host's real clock.
+        ("RESOURCES", [
+            ("cpu", f"{cpu} vCPU · {cores} core/socket", None),
+            ("memory", f"{memory / 1024:.0f} GB" if memory >= 1024 else f"{memory} MB",
+             None),
+            ("hot-add",
+             f"cpu {'enabled' if row.get('config.cpuHotAddEnabled') else 'disabled'}"
+             f" · memory {'enabled' if row.get('config.memoryHotAddEnabled') else 'disabled'}",
+             None),
+        ]),
+        ("NETWORK", vm_nic_rows(session, vm)),
+        # A blank line between the totals and the disks that make them up: they are two
+        # different readings, and running them together invites reading a per-disk size as
+        # if it were one of the figures above.
+        ("STORAGE",
+         vm_storage_rows(row, vm=vm, read=read, cells_for=layout.storage_bar)
+         + ([(BLANK, Text(""), None)] if disks else []) + disks + vm_cdrom_rows(vm)),
+        ("GUEST FILESYSTEMS", vm_mount_rows(read, layout.mounts)),
+        ("OVF PROPERTIES", vm_property_rows(vm)),
+    ]
+
 
 def _disk_note(vm) -> str:
     """"across 2 disks, both thin" — the fact the three figures follow from."""

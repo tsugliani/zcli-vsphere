@@ -444,9 +444,12 @@ SHARED_PAGES = (
     ("h", "host_blocks", ("STATE", "HARDWARE", "LOAD")),
     ("cl", "cluster_capacity", ("CAPACITY",)),
     ("vm", "vm_utilisation", ("UTILISATION",)),
+    ("vm", "vm_blocks", ("IDENTITY", "UTILISATION", "VMWARE TOOLS", "PLACEMENT",
+                         "RESOURCES", "NETWORK", "STORAGE", "GUEST FILESYSTEMS",
+                         "OVF PROPERTIES")),
 )
 
-def _layout_for(name: str, row: dict) -> dict:
+def _layout_for(name: str, row: dict, session) -> dict:
     """The layout arguments a shared builder takes, as the command line passes them.
 
     Layout is a parameter and data is not, so only the builders that draw something have
@@ -454,9 +457,21 @@ def _layout_for(name: str, row: dict) -> dict:
     against is a comparison of two different pages. The vSAN table drops columns as the
     width falls, so it has to be asked at the width the command line asks at.
     """
-    from zcli_vsphere import config, render
+    from zcli_vsphere import config, pageview, render
+    from zcli_vsphere import storage as storage_info
     from zcli_vsphere.cli import pages
 
+    if name == "vm_blocks":
+        vm = row.get("obj")
+        return {
+            "vm": vm,
+            "read": lambda: storage_info.vm_storage(session, vm),
+            "layout": pageview.VmLayout(
+                utilisation=lambda long, _short: (long, pages._cli_bar_cells(30)),
+                storage_bar=lambda figures: pages._cli_bar_cells(len(figures) + 8),
+                mounts=lambda _width, long, _short: (long, pages._cli_bar_cells(34)),
+            ),
+        }
     if name == "vm_utilisation":
         # The two decisions the page makes together and the command line does not make at
         # all: it always has room for the long form, and its bar is what the line leaves.
@@ -510,7 +525,7 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
         if not rows:
             continue
         row = rows[0]
-        extra = _layout_for(shared_name, row)
+        extra = _layout_for(shared_name, row, session)
         # `cluster_capacity` reads the row and nothing else — no session, no bar.
         build = getattr(pageview, shared_name)
         shared = dict(build(row) if shared_name == "cluster_capacity"
@@ -529,7 +544,7 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
             assert got == want, f"{tag}.{section} differs on the command line: {got} != {want}"
             checked += 1
 
-    assert checked >= 11, f"only {checked} shared sections were compared"
+    assert checked >= 20, f"only {checked} shared sections were compared"
 
 
 def _documented_commands() -> list[tuple[str, str]]:
@@ -1473,23 +1488,25 @@ def test_the_resources_section_says_what_a_vm_has_not_what_it_is_using():
     obviously wrong.
 
     RESOURCES is the shape of the machine — vCPU, cores per socket, memory, hot-add — and
-    both surfaces now say exactly that.
+    both surfaces now say exactly that. One builder says it, so this reads the source of
+    the section rather than of each surface's copy — and then checks the drawn page, which
+    is the assertion the source one cannot make.
     """
     import inspect
+    import sys
 
-    from zcli_vsphere.cli import pages
-    from zcli_vsphere.tui.blocks import PageBlocks
+    from tests.pilot import page_text
+    from zcli_vsphere import pageview
 
-    cli = inspect.getsource(pages._vm_blocks)
-    resources = cli[cli.index('"RESOURCES"'):cli.index('("NETWORK"')]
-    assert "theme.bar" not in resources and "bar_pct" not in resources, resources
+    source = inspect.getsource(pageview.vm_blocks)
+    section = source[source.index('("RESOURCES"'):source.index('("NETWORK"')]
+    assert "theme.bar" not in section and "bar_pct" not in section, section
+    for field in ("core/socket", "hot-add"):
+        assert field in section, field
+
+    sys.path.insert(0, "tests")
+    drawn = page_text("vm")
+    resources = drawn[drawn.index("RESOURCES"):drawn.index("STORAGE")]
+    assert "█" not in resources and "░" not in resources, resources
     for field in ("core/socket", "hot-add"):
         assert field in resources, field
-
-    # The renderers live in `PageBlocks` now, mixed into the screen.
-    tui = inspect.getsource(PageBlocks)
-    block = tui[tui.index("resources = ["):tui.index("network, storage = []")]
-    assert "theme.bar" not in block, block
-    # And the two facts the command line had and the page did not.
-    for field in ("core/socket", "hot-add"):
-        assert field in block, field

@@ -82,66 +82,29 @@ def vm_info(
 
 
 def _vm_blocks(row: dict, session) -> list:
-    """Every section the VM page has, in the page's order.
+    """The VM page, from `pageview`, plus `IDS` — which is the page's `^Y` pane, printed
+    inline because a terminal has no pane to open.
 
-    Reported as a rule after the host: the page is the source of truth for how much is
-    known about an object and the CLI has to carry all of it, because the CLI is the
-    surface you can diff between two VMs and feed to something else.
+    The three widths are the terminal's: nothing here has a pane to measure, so the prose
+    never gives way and each bar takes what its own line leaves. The storage reading is
+    memoised for the length of the page, which it was not — `flags`, `STORAGE` and
+    `GUEST FILESYSTEMS` each asked vCenter for it separately, three round trips for one
+    answer.
     """
+    import functools
+
     from .. import pageview
+    from .. import storage as storage_info
 
     vm = row.get("obj")
-    cpu = row.get("config.hardware.numCPU", 0)
-    cores = row.get("config.hardware.numCoresPerSocket", 1)
-    memory_mb = row.get("config.hardware.memoryMB", 0)
-    host = row.get("runtime.host")
-    host_name = session.path(host._moId).rsplit("/", 1)[-1] if host else theme.DASH
-
+    read = functools.cache(lambda: storage_info.vm_storage(session, vm))
+    layout = pageview.VmLayout(
+        utilisation=lambda long, _short: (long, _cli_bar_cells(30)),
+        storage_bar=lambda figures: _cli_bar_cells(len(figures) + 8),
+        mounts=lambda _width, long, _short: (long, _cli_bar_cells(34)),
+    )
     return [
-        (
-            "IDENTITY",
-            _vm_flag_rows(session, row) + [
-                render.kv("guest os", row.get("config.guestFullName", theme.DASH)),
-                render.kv("hostname", row.get("guest.hostName", theme.DASH)),
-                render.kv("ip", row.get("guest.ipAddress", theme.DASH)),
-                render.kv(
-                    "firmware",
-                    f"{row.get('config.firmware', '?')} · hardware {row.get('config.version', '?')}",
-                ),
-                render.kv("annotation", (row.get("config.annotation") or "").split("\n")[0]),
-            ],
-        ),
-        *_vm_utilisation_block(session, row),
-        ("VMWARE TOOLS", [(label or None, _as_cli_text(value, style))
-                          for label, value, style in pageview.tools_rows(row, vm)]),
-        (
-            "PLACEMENT",
-            [
-                render.kv("host", host_name),
-                render.kv("folder", row.get("path", "").rsplit("/", 1)[0]),
-            ],
-        ),
-        # What the VM *has*, not what it is using: the bars were here as well as in
-        # UTILISATION two sections above, saying the same thing twice from the same
-        # counters — and the second telling was the rougher one, against a nominal
-        # 2 GHz per vCPU rather than the host's real clock.
-        (
-            "RESOURCES",
-            [
-                render.kv("cpu", f"{cpu} vCPU · {cores} core/socket"),
-                render.kv("memory", f"{memory_mb / 1024:.0f} GB" if memory_mb >= 1024
-                          else f"{memory_mb} MB"),
-                render.kv(
-                    "hot-add",
-                    f"cpu {'enabled' if row.get('config.cpuHotAddEnabled') else 'disabled'}"
-                    f" · memory {'enabled' if row.get('config.memoryHotAddEnabled') else 'disabled'}",
-                ),
-            ],
-        ),
-        ("NETWORK", _vm_nic_rows(session, vm)),
-        ("STORAGE", _vm_storage_rows(session, row) + _vm_cdrom_rows(row)),
-        ("GUEST FILESYSTEMS", _vm_mount_rows(session, row)),
-        ("OVF PROPERTIES", _vm_property_rows(vm)),
+        *_as_kv(pageview.vm_blocks(session, row, vm=vm, read=read, layout=layout)),
         ("IDS", _identity(row) + [render.kv("uuid", row.get("config.uuid", theme.DASH))]),
     ]
 

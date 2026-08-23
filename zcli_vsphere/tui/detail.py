@@ -33,11 +33,7 @@ from .. import (
     telemetry,
     theme,
 )
-from .. import storage as storage_mod
 from ..errors import fault_text
-from ..hostview import (
-    chips,
-)
 from ..log import absent as log_absent
 from ..log import mod
 from ..objects import (
@@ -1444,42 +1440,6 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
             with telemetry.span("page.prefetch"):
                 self._live = session.prefetch(obj, self.PREFETCH.get(self.row["tag"], ()))
         return self._live
-
-
-
-
-    def _vm_flags(self, vm, info) -> list:
-        """The things about a VM you want to know before you touch it, as chips.
-
-        A snapshot nobody remembers taking, a CD device pinning the VM to one host, a
-        question the VM is blocked on. Each is invisible in every list and each turns a
-        routine operation into an incident — so they go at the top of the page rather than
-        in the section they technically belong to.
-        """
-        chips_out: list[tuple[str, str]] = []
-
-        if info is not None and info.snapshots:
-            oldest = max(snapshot.age_days for snapshot in info.snapshots)
-            # Age is the warning, not the snapshot: one taken this morning is a backup,
-            # one from last year is a datastore leak nobody is watching.
-            colour = (theme.RED if oldest > 90 else
-                      theme.ORANGE if oldest > 7 else theme.SNAPSHOT)
-            label = storage_mod.plural(len(info.snapshots), "SNAPSHOT").upper()
-            chips_out.append((f"{label} · {oldest}d", colour))
-
-        for device in self._cdroms(vm):
-            what, connected = ops.cdrom_attachment(device)
-            if what and connected:
-                # Loud on purpose: this is why the VM will not vMotion.
-                name = what.rsplit("/", 1)[-1] if "/" in what else what
-                chips_out.append((f"CDROM · {name}", theme.AMBER))
-
-        if self.row.get("runtime.question") is not None:
-            chips_out.append(("BLOCKED ON A QUESTION", theme.RED))
-
-        if not chips_out:
-            return []
-        return [("flags", chips(chips_out), None)]
 
 
 

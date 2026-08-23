@@ -5,7 +5,7 @@
 **61 files, +6,667 / −6,189** and the tests **94 files, +1,567 / −856**.
 
 The work is the audit in `docs/opus-xhigh-report.md` — items 1–19 and 21–24 complete,
-item 20 ten pairs of thirteen — plus six things reported directly.
+item 20 eleven pairs of thirteen — plus six things reported directly.
 
 Read this in three passes if you are short of time: **§1 what changed for you**, then
 **§2 what changed under it**, then **§3 the three places I was wrong**, which is where a
@@ -89,7 +89,7 @@ members wait for Tools. This tool no longer reads that table back, prints it, or
 
 ### Pages that changed content (item 20)
 
-Ten of thirteen builder pairs are now one function serving both surfaces.
+Eleven of thirteen builder pairs are now one function serving both surfaces.
 
 | Page | The command line gains | The page gains |
 |---|---|---|
@@ -100,6 +100,7 @@ Ten of thirteen builder pairs are now one function serving both surfaces.
 | datastore · vSAN | which cluster it belongs to, auto-claim, checksum, the master node, who sees what when partitioned, what the raw figure excludes — and the **per-host disk-balance table**, which `--long` expands the way `b` expands it on the page | — |
 | host | the release name and `↑ … 14 behind` | `datastores` and `networks` counts |
 | VM · utilisation | `throughput` (net, disk read/write, storage latency), `pressure` when the host is ballooning or swapping this guest, and `uptime` | — |
+| VM (the page) | the `state` row (power **and** the host it is on), every **disk** by size, provisioning and datastore, the guest filesystems in the page's shape, and `flags` from the one chip renderer | **PLACEMENT** — the host's full name and the folder, neither of which was anywhere on it — and the `annotation` |
 | VM · storage totals | the disk note (`across 17 disks, all thin`), `quiesced` on a snapshot, an elided rather than cut snapshot name, the policy's rules as chips, and a named reason when the read fails | the committed figure as a fallback when there is no live object |
 | cluster | an `evc` row it did not have | `memory —` rather than `0 GB total` on an empty cluster |
 
@@ -208,10 +209,9 @@ cluster resolves to none.
 
 ## 4 · What is not done
 
-**Item 20, three pairs of thirteen.** The rest of the VM page (62 CLI / 116 TUI lines), the
-rest of the cluster page — its CAPACITY is shared, its UTILISATION and PER HOST are not —
-and the VM-listing rows. The VM's utilisation and storage rows, the breakdown rows, the
-vSAN rows and the evacuation rows are done.
+**Item 20, two pairs of thirteen.** The rest of the cluster page — its CAPACITY is shared,
+its UTILISATION and PER HOST are not — and the VM-listing rows. The VM page, its utilisation
+and storage rows, the breakdown rows, the vSAN rows and the evacuation rows are done.
 
 The vSAN merge is the one to look at against a real cluster: the demo fixture has a vSAN
 datastore and no vSAN-enabled cluster behind it, so the parity guard compares two empty

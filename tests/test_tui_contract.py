@@ -2887,8 +2887,9 @@ def test_figures_give_way_before_the_bar_does():
     source = inspect.getsource(DetailScreen.fit_figures)
     assert "theme.BAR_MIN" in source, "the prose goes only once the bar is at its floor"
 
-    for method in (DetailScreen._guest_filesystems, DetailScreen._vm_utilisation,
-                   DetailScreen._pod_blocks):
+    # The VM page's three fits are handed to the shared builder from here; the pod page
+    # still measures its own.
+    for method in (DetailScreen._vm_blocks, DetailScreen._pod_blocks):
         assert "fit_figures" in inspect.getsource(method)
 
 
@@ -4850,6 +4851,7 @@ def test_a_thin_disk_reads_as_written_against_allocated():
     import asyncio
 
     from tests.pilot import settle
+    from zcli_vsphere import pageview
     from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.storage import Policy, VmStorage
     from zcli_vsphere.tui.app import ZcliApp
@@ -4872,8 +4874,10 @@ def test_a_thin_disk_reads_as_written_against_allocated():
             app.push_screen(screen)
             await settle(pilot)
             screen._storage_cache = thin
-            return "\n".join(line.plain for _label, line, _style
-                              in screen._vm_storage_rows(row.get("obj"))
+            rows = pageview.vm_storage_rows(
+                row, vm=row.get("obj"), read=lambda: thin,
+                cells_for=lambda figures: screen.bar_cells_for(16, [figures]))
+            return "\n".join(line.plain for _label, line, _style in rows
                               if hasattr(line, "plain"))
 
     text = asyncio.run(render())
@@ -4963,8 +4967,8 @@ def test_the_parts_of_a_vm_s_space_are_the_same_colour_on_both_surfaces():
     assert "theme.STORAGE_PART[part]" in source
     assert "theme.SWAP" in source, "the swap row too"
     assert "theme.DISK" in source, "and the allocation"
-    for surface in (detail.DetailScreen._vm_storage_rows, pages._vm_storage_rows):
-        assert "pageview.vm_storage_rows" in inspect.getsource(surface)
+    assert "pageview.vm_blocks" in inspect.getsource(pages._vm_blocks)
+    assert "pageview.vm_blocks" in inspect.getsource(detail.DetailScreen._vm_blocks)
 
 
 def test_a_snapshot_is_shown_and_never_offered():
@@ -5050,11 +5054,11 @@ def test_a_vm_blocked_on_a_question_is_collected_and_flagged():
     property has to be collected, or the flag can never fire."""
     import inspect
 
+    from zcli_vsphere import pageview
     from zcli_vsphere.objects import TYPES
-    from zcli_vsphere.tui import detail
 
     assert "runtime.question" in TYPES["vm"].props
-    assert "runtime.question" in inspect.getsource(detail.DetailScreen._vm_flags)
+    assert "runtime.question" in inspect.getsource(pageview.vm_flag_rows)
 
 
 def test_the_alarm_pane_offers_what_vsphere_can_actually_do():
