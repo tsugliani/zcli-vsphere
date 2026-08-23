@@ -21,7 +21,7 @@ from rich.text import Text
 
 from . import inventory, ops, theme
 from .log import absent as log_absent
-from .objects import human_bytes, is_agent, short_host
+from .objects import human_bytes, is_agent, plural, short_host
 
 # What a row's label means when it is not a label. The two surfaces spell these the same
 # way in the builders and differently in their printers, which is what the converters are
@@ -764,6 +764,55 @@ def cluster_capacity(row: dict) -> list:
         ("memory", f"{human_bytes(memory)} total" if memory else theme.DASH, None),
         ("evc", prop("currentEVCModeKey") or theme.DASH, None),
     ])]
+
+
+def evacuation_rows(session, row: dict) -> list:
+    """What entering maintenance mode would involve, before you ask for it.
+
+    vCenter tells you a VM cannot be migrated at the moment it fails to migrate it, with
+    the host half evacuated and DRS retrying. The reasons that account for almost all of it
+    are knowable in advance, which is what this reads.
+
+    Written twice, and the two had drifted into different sentences for the same facts —
+    one said "no other host in this cluster", the other added "to move anything to"; one
+    noted that powered-off VMs stay registered and the other did not; one elided a long VM
+    name and the other cut it. The page's wording won everywhere it said more.
+    """
+    from . import hostinfo, theme
+
+    try:
+        plan = hostinfo.evacuation(session, row)
+    except Exception as exc:  # noqa: BLE001 - a pre-flight that fails is not an error page
+        log_absent("evacuation rows", exc)
+        return []
+    if not plan.peers:
+        return [(BLANK, Text("no other host in this cluster to move anything to",
+                             style=theme.ORANGE), None)]
+
+    vms = Text(f"{plan.running} running", style=theme.INK)
+    if plan.stopped:
+        vms.append(f" · {plan.stopped} off", style=theme.MUTED)
+        vms.append("   powered-off VMs stay registered here", style=theme.MUTED)
+    rows = [("vms to move", vms, None)]
+
+    memory = Text(f"{plan.memory_needed / 1024:.0f} GB", style=theme.INK)
+    memory.append(f" needed · {plan.memory_free / 1024:.0f} GB free on "
+                  f"{plural(plan.peers, 'other host')}", style=theme.MUTED)
+    if not plan.fits:
+        memory.append("   will not fit", style=theme.RED)
+    rows.append(("memory", memory, theme.GREEN if plan.fits else None))
+
+    if not plan.blocked:
+        rows.append(("blocked", Text(f"{theme.OK} nothing stops these VMs moving",
+                                     style=theme.GREEN), None))
+        return rows
+
+    rows.append(("blocked", Text(f"{len(plan.blocked)} cannot move", style=theme.RED), None))
+    for name, why in plan.blocked[:8]:
+        line = Text(f"{theme.elide(name, 30):<32}", style=theme.INK)
+        line.append(why, style=theme.ORANGE)
+        rows.append((CONTINUED, line, None))
+    return rows
 
 
 # ── what is worth copying ────────────────────────────────────────────────────

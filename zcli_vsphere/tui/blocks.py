@@ -595,53 +595,13 @@ class PageBlocks:
             blocks.append((title, rows))
         return blocks
     def _evacuation_rows(self, row):
-        """What entering maintenance mode would involve, before you ask for it.
-
-        Slow-pass only. It reads the cluster, its peers and every VM on this host — it
-        does not happen to need *this* host's managed object, which is why withholding
-        that was not enough to keep it off the first paint.
-
-        vCenter tells you a VM cannot be migrated at the moment it fails to migrate it,
-        with the host half evacuated and DRS retrying. The reasons that account for almost
-        all of it are knowable in advance.
-        """
+        """The shared pre-flight, held off the first paint: it reads the cluster, its peers
+        and every VM on this host, which is slow enough to matter on the opening frame."""
         if self._slow_blocked():
             return []
-        try:
-            with telemetry.span("block.host.evacuation"):
-                plan = hostinfo.evacuation(self.app.session, row)
-        except Exception as exc:  # noqa: BLE001 - a pre-flight that fails is not an error page
-            log_absent("evacuation rows", exc)
-            return []
-        if not plan.peers:
-            return [("", Text("no other host in this cluster to move anything to",
-                              style=theme.ORANGE), None)]
+        with telemetry.span("block.host.evacuation"):
+            return pageview.evacuation_rows(self.app.session, row)
 
-        vms = Text(f"{plan.running} running", style=theme.INK)
-        if plan.stopped:
-            vms.append(f" · {plan.stopped} off", style=theme.MUTED)
-            vms.append("   powered-off VMs stay registered here", style=theme.MUTED)
-        rows = [("vms to move", vms, None)]
-
-        memory = Text(f"{plan.memory_needed / 1024:.0f} GB", style=theme.INK)
-        memory.append(f" needed · {plan.memory_free / 1024:.0f} GB free on "
-                      f"{plural(plan.peers, 'other host')}",
-                      style=theme.MUTED)
-        if not plan.fits:
-            memory.append("   will not fit", style=theme.RED)
-        rows.append(("memory", memory, theme.GREEN if plan.fits else None))
-
-        if not plan.blocked:
-            rows.append(("blocked", Text(f"{theme.OK} nothing stops these VMs moving",
-                                         style=theme.GREEN), None))
-            return rows
-
-        rows.append(("blocked", Text(f"{len(plan.blocked)} cannot move", style=theme.RED), None))
-        for name, why in plan.blocked[:8]:
-            line = Text(f"{theme.elide(name, 30):<32}", style=theme.INK)
-            line.append(why, style=theme.ORANGE)
-            rows.append((" ", line, None))
-        return rows
     def _ds_blocks(self):
         row = self.row
         return [

@@ -5,7 +5,7 @@
 **61 files, +6,667 / −6,189** and the tests **94 files, +1,567 / −856**.
 
 The work is the audit in `docs/opus-xhigh-report.md` — items 1–19 and 21–24 complete,
-item 20 five pairs of thirteen — plus six things reported directly.
+item 20 six pairs of thirteen — plus six things reported directly.
 
 Read this in three passes if you are short of time: **§1 what changed for you**, then
 **§2 what changed under it**, then **§3 the three places I was wrong**, which is where a
@@ -89,7 +89,7 @@ members wait for Tools. This tool no longer reads that table back, prints it, or
 
 ### Pages that changed content (item 20)
 
-Five of thirteen builder pairs are now one function serving both surfaces.
+Six of thirteen builder pairs are now one function serving both surfaces.
 
 | Page | The command line gains | The page gains |
 |---|---|---|
@@ -204,10 +204,11 @@ cluster resolves to none.
 
 ## 4 · What is not done
 
-**Item 20, eight pairs of thirteen.** The VM page (62 CLI / 116 TUI lines) and the rest of
-the cluster page — its CAPACITY is shared, its UTILISATION and PER HOST are not — plus the
-evacuation rows, the vSAN rows, the breakdown rows and the VM-listing rows, each a pair of
-its own.
+**Item 20, seven pairs of thirteen.** The VM page (62 CLI / 116 TUI lines), the rest of the
+cluster page — its CAPACITY is shared, its UTILISATION and PER HOST are not — and the vSAN
+rows, the breakdown rows and the VM-listing rows, each a pair of its own. The evacuation
+rows are done: the two had drifted into different sentences for the same facts, and the
+page's wording won everywhere it said more.
 
 The cluster page is where the next real finding is likely to be: the two surfaces read the
 same four properties from *different shapes* — the page off the `summary` managed object,

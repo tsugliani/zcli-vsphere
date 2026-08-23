@@ -880,34 +880,11 @@ def _info_for(tag: str, blocks):
 
 
 def _evacuation_rows(session, row: dict) -> list:
-    """The same pre-flight the host page shows: what maintenance mode would involve."""
-    from .. import hostinfo
+    """The same pre-flight the host page shows, from the same function."""
+    from .. import pageview
 
-    try:
-        plan = hostinfo.evacuation(session, row)
-    except Exception as exc:  # noqa: BLE001
-        log_absent("evacuation rows", exc)
-        return []
-    if not plan.peers:
-        return [render.kv("evacuation", "no other host in this cluster", "warn")]
-
-    rows = [
-        render.kv("vms to move", f"{plan.running} running"
-                                 + (f" · {plan.stopped} off" if plan.stopped else "")),
-        render.kv("memory", f"{plan.memory_needed / 1024:.0f} GB needed · "
-                            f"{plan.memory_free / 1024:.0f} GB free on {plan.peers} other "
-                            f"host{'' if plan.peers == 1 else 's'}"
-                            + ("" if plan.fits else "   will not fit"),
-                  "" if plan.fits else "crit"),
-    ]
-    if not plan.blocked:
-        rows.append(render.kv("blocked", f"{theme.OK} nothing stops these VMs moving", "ok"))
-        return rows
-    rows.append(render.kv("blocked", f"{len(plan.blocked)} cannot move", "crit"))
-    for name, why in plan.blocked[:8]:
-        rows.append(("", Text(f"{name[:30]:<32}", style="ink") + Text(why, style="warn")))
-    return rows
-
+    return [(label, value) for label, value in
+            _as_kv([("", pageview.evacuation_rows(session, row))])[0][1]]
 
 def _host_blocks(row: dict, session):
     """The host page. Its first three sections come from `pageview`, which is where the
