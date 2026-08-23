@@ -100,12 +100,16 @@ def snapshot_list(
         return
 
     width = max(len(str(item.get("_env") or "")) for item in rows) if len(names) > 1 else 0
+    # Measured over the VMs in the listing rather than cut at 32: a VM name is the only
+    # thing on the line that says *which* VM is carrying the snapshots, and it is the
+    # value most likely to be long — `vcfinstaller.vcf910latest.zpod.io` is 33.
+    vm_column = render.pad_column((item["vm"] or "?" for item in rows), minimum=34)
     for item in rows:
         line = Text("  ")
         if width:
             line.append(f"{item.get('_env', ''):<{width + 2}}", style="accent")
         line.append_text(objects.marker("vm"))
-        line.append(f"{item['vm'] or '?':<32.31}", style="ink")
+        line.append(f"{item['vm'] or '?':<{vm_column}}", style="ink")
         line.append(f"{item['snapshots']:>3} ", style=theme.SNAPSHOT)
         line.append(f"{'snapshot' if item['snapshots'] == 1 else 'snapshots':<10}",
                     style="muted")
@@ -253,15 +257,17 @@ def _snapshot_tree_text(snapshots: list) -> Text:
     """The tree as a tree, one line per snapshot."""
     out = Text()
     shape = render.tree_prefixes(snap.depth for snap in snapshots)
-    width = render.tree_column(shape, [snap.name for snap in snapshots],
-                               minimum=24, maximum=46)
+    # No maximum. The cap was 46, which cut `Before VCF 9.1 upgrade — rollback point`
+    # short in the one column that tells two snapshots of the same VM apart; the columns
+    # after it move right instead, which is what a terminal that runs out of room is for.
+    width = render.tree_column(shape, [snap.name for snap in snapshots], minimum=24)
     for snap, prefix in zip(snapshots, shape, strict=True):
         out.append("  " + prefix, style=theme.LINE)
         room = max(8, width - len(prefix))
-        # Padded one wider than it truncates, so a name of exactly the column width still
-        # has a gap after it: `VM Snapshot 8/26/2025, 12:26:52 PM← current` was one row of
-        # this, and it is the third time this fault has been written in this codebase.
-        out.append(f"{snap.name:<{room + 1}.{room}}",
+        # Padded one wider than the column, so a name of exactly that width still has a
+        # gap after it: `VM Snapshot 8/26/2025, 12:26:52 PM← current` was one row of this,
+        # and it is the third time this fault has been written in this codebase.
+        out.append(f"{snap.name:<{room + 1}}",
                    style=f"bold {theme.INK}" if snap.current else theme.MUTED)
         out.append("← current  " if snap.current else "           ", style=theme.AMBER)
         out.append(f"{snap.created:%Y-%m-%d %H:%M}  " if snap.created else " " * 18,

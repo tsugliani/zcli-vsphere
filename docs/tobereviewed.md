@@ -77,6 +77,36 @@ members wait for Tools. This tool no longer reads that table back, prints it, or
   place they differ: a *usage* bar is capped at forty because a datastore's fullness is a
   shape you read at a glance; a *progress* bar is the subject of its pane and takes the
   room. Both obey a width you pin.
+- **Nothing on the command line cuts a value any more, and every column has a gap after
+  it.** Two reports — `network list --moref` printing `dvportgroup-1…`, and `vm net list`
+  printing `Segment-Lab-Lab-Admindvpg` — turned out to be the same fault with and without
+  the ellipsis: a column width somebody chose rather than measured. The moref column was a
+  hard fourteen in three places at once (both width budgets and the column itself), which
+  is a number from when the morefs to hand were `vm-24` and `datacenter-3`; it is measured
+  now, like `ENV` beside it.
+
+  The sweep that followed found the same shape in fifteen more places, in four spellings:
+  `{name:<32.31}` in the snapshot listing, both `find` listings and the task listing;
+  `[:N]` on a cell handed to a grid whose widths are already floors, in `tag list`,
+  `keys macro list` and both template listings; a hand-written header string over
+  hand-padded fields in `vm net list`, `vm disk list` and `find --fields`, which is where
+  the missing gap came from; and `min(40, …)` capping the measured name column in every VM
+  listing on both surfaces, in a function whose own docstring says the name never gives
+  way. `find --fields` was the worst of them: it asked vCenter for a column and printed the
+  first forty characters of it. `host list`'s `ST` said `disconnec` and `notRespon`.
+
+  What is kept, and why: the Textual panes. A pane has nothing to its right to grow into,
+  so `theme.elide` and the fixed widths under `zcli_vsphere/tui/` are a layout decision
+  rather than a cut — the command palette draws four columns inside one `Static` and would
+  otherwise lose its alignment to a single long path. Also kept: capping a *list* at eight
+  or twelve rows with the count stated above it, `uuid[:8]` as a short identifier, and the
+  abbreviations that are words rather than cuts (`ok`, `mnt`, `full`, `part`).
+
+  Three guards, all mutation-tested. One runs `network list --moref` with an over-long
+  moref, name and switch and requires all three whole; one runs `vm net list` with a
+  43-character portgroup and requires a blank cell before every column the header names;
+  one reads the syntax tree of everything outside `tui/` and fails on a format spec that
+  ends in a precision, which is what a string truncation looks like.
 
 ### JSON — breaking, and worth checking against anything you script
 

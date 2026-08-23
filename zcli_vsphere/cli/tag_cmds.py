@@ -101,7 +101,10 @@ def register(app: typer.Typer, vm_app: typer.Typer) -> None:
                 (row["cardinality"] or "") if first else "",
                 Text(row["name"], style="ink"),
                 str(row["objects"]),
-                Text((row["description"] or "")[:29], style="muted"),
+                # Whole: `render.grid` widths are floors, so the column grows to hold a
+                # description and gives way first when the terminal cannot. Cutting it
+                # here defeated that — the column was padded to exactly what it cut at.
+                Text(row["description"] or "", style="muted"),
             ]
             if several:
                 cells.insert(0, Text(where, style="accent"))

@@ -223,7 +223,9 @@ def template_list(
         cached = config.cache_dir() / f"{tpl.name}.ova"
         grid.add_row(
             Text(tpl.name, style="bold"),
-            tpl.description[:23],
+            # Whole: the grid's widths are floors, and what a template *is* is the
+            # question this listing answers.
+            tpl.description,
             human_bytes(tpl.size),
             str(len(tpl.properties)),
             f"{len(chosen)}/{len(configurable)}" if configurable else theme.DASH,
@@ -320,7 +322,9 @@ def template_info(ctx: typer.Context, name: str) -> None:
             prop.type,
             value,
             Text(prop.ova_default or theme.DASH, style="muted"),
-            Text(prop.label[:21], style="muted"),
+            # Whole: an OVF property label is written as a sentence and is the only
+            # human-readable name a key like `guestinfo.cis.appliance.net.addr` has.
+            Text(prop.label, style="muted"),
         )
     out.print(Padding(grid, (0, 0, 0, 2)))
 

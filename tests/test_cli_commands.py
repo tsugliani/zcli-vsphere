@@ -3295,6 +3295,161 @@ def test_no_listing_declares_a_ceiling_it_cannot_grow_past():
         f"built a table by hand instead of through render.grid: {offenders}")
 
 
+def test_a_listing_never_cuts_a_value_the_terminal_has_room_for(monkeypatch):
+    """Reported: `network list --moref` printed `dvportgroup-1…` beside `network-11738`.
+
+    The moref column was a hard fourteen, in three places at once — `_text_widths` budgeted
+    it, `_size_bars` budgeted it, and `render.table` declared it as a `width=` on the
+    column. Fourteen was chosen when the morefs to hand were `vm-24` and `datacenter-3`;
+    morefs are not one length, and a vCenter that has been running a while hands out
+    `dvportgroup-11738`, which is seventeen. So the column was cut on every row, on every
+    terminal, however much room there was to its right — and a cut moref is worse than no
+    moref column at all, because the whole value is an identifier you paste into the next
+    command.
+
+    Measured over its rows now, like `ENV` beside it and like every column in the spec.
+
+    This is the third column in this codebase found padded to exactly the width it cut at,
+    so the guard is written over the shape rather than over the one column: an over-long
+    moref, an over-long name and an over-long switch in one table, on a terminal with room
+    for all three.
+    """
+    from zcli_vsphere import render
+
+    monkeypatch.setenv("COLUMNS", "220")
+    render.forget_console()
+
+    moref, name = "dvportgroup-11738", "zpod-vcflicense-nested-segment"
+    switch = "DSwitch-Datacenter-Production-vrack"
+    rows = [
+        {"name": name, "moref": moref, "tag": "pg", "path": f"/dc/network/{name}",
+         "_kind": "dvpg", "_switch": switch, "_ports": "17",
+         "host": [1, 2, 3, 4], "vm": [1, 2]},
+        # A short moref beside it: the column is measured over the whole listing, so the
+        # narrow rows must not pull the wide one back down.
+        {"name": "Local PortGroup", "moref": "network-11738", "tag": "pg",
+         "path": "/dc/network/Local PortGroup", "_kind": "std",
+         "_switch": "Local vSwitch", "host": [1], "vm": []},
+    ]
+
+    result, _done = run(monkeypatch, ["network", "list", "--moref"], rows=rows)
+    assert result.exit_code == 0, result.output
+    for value in (moref, "network-11738", name, switch):
+        assert value in result.output, f"{value!r} was cut:\n{result.output}"
+    assert "…" not in result.output, result.output
+
+    # And it is still a column: both names start in the same place, so the short moref
+    # is padded out to the long one rather than every row finding its own margin.
+    drawn = {value: line for value in (name, "Local PortGroup")
+             for line in result.output.splitlines() if value in line}
+    assert len(drawn) == 2, result.output
+    assert len({line.index(value) for value, line in drawn.items()}) == 1, drawn
+
+
+def test_a_column_always_leaves_a_gap_before_the_next_one(monkeypatch):
+    """Reported on `vm net list`: `Segment-Lab-Lab-Admindvpg`.
+
+    Nothing was cut. The portgroup name is 21 characters, the NETWORK field was padded to
+    21, and the backing after it began on the next cell — so the two values read as one
+    word that exists nowhere. It is the same root cause as the truncations, and it is the
+    fault this codebase already documents twice: a column padded to exactly the width it
+    was sized for, with no gap left over.
+
+    Three commands drew a table by hand-padding fields under a header written as one
+    string — `vm net list`, `vm disk list`, `find --fields`. Two guesses in two places
+    that have to agree, and a gap every line has to remember. They go through
+    `render.grid` now, where the widths are floors and the padding belongs to the table.
+
+    The check is the general one rather than one about portgroups: the columns start where
+    the header says they start, and the cell before each of them is blank on every row.
+    """
+    import re
+
+    from zcli_vsphere import ops, render
+
+    monkeypatch.setenv("COLUMNS", "200")
+    render.forget_console()
+
+    long_network = "mgmt-domain-cl01-vds01-pg-vsan-and-then-some"
+    card = N(macAddress="00:50:56:91:57:4f",
+             connectable=N(connected=True), backing=None)
+
+    monkeypatch.setattr(ops, "nics", lambda obj: [card])
+    monkeypatch.setattr(ops, "nic_label", lambda device: "nic0")
+    monkeypatch.setattr(ops, "network_name", lambda session, device: long_network)
+    monkeypatch.setattr(ops, "backing_kind", lambda device: "dvpg")
+
+    result, _done = run(monkeypatch, ["vm", "net", "list", "zbox-01"])
+    assert result.exit_code == 0, result.output
+
+    # (a) the value is whole, even though it is far past the width the column declared.
+    assert long_network in result.output, result.output
+
+    # (b) and something separates it from the value after it.
+    assert f"{long_network} " in result.output, (
+        f"{long_network!r} ran straight into the next column:\n{result.output}")
+
+    drawn = [line for line in result.output.splitlines() if line.strip()]
+    header, row = drawn[0], drawn[1]
+    assert header.split() == ["NIC", "TYPE", "MAC", "STATE", "NETWORK", "BACKING"], header
+    for start in [match.start() for match in re.finditer(r"\S+", header)][1:]:
+        assert row[start - 1] == " ", (
+            f"column at {start} has no gap before it: {row[start - 4:start + 4]!r}")
+
+
+def test_no_command_line_column_pads_to_the_width_it_cuts_at():
+    """The guard for the above over the source, because it is a shape and not a column.
+
+    `f"{name:<32.31}"` is what it looks like: a precision on a *string* is a truncation,
+    written beside a padding one cell wider, so the value is cut to exactly the column it
+    is padded to and nothing about the drawn line looks wrong. It was in four commands —
+    the snapshot listing, both find listings, the task listing — with a different number
+    in each, and `[:N]` on a cell handed to `render.grid` was the same fault spelled
+    differently in four more: the grid's widths are floors and grow, and the value had
+    already been cut before it ever reached one.
+
+    Read off the syntax tree rather than by grepping, so a number in a docstring
+    describing the fault is not mistaken for the fault.
+
+    Scoped to what prints on a terminal. A Textual pane has nothing to its right to grow
+    into, so `theme.elide` and the fixed widths under `zcli_vsphere/tui/` are a layout
+    decision rather than a cut, and stay — the command palette draws four columns in one
+    `Static` and would otherwise lose its alignment to a single long path.
+    """
+    import ast
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).resolve().parent.parent / "zcli_vsphere"
+    # A precision that ends the spec, with no type character after it: `<32.31` and `.44`
+    # cut a string, while `>4.0f` rounds a number and `>7.2%` is a percentage.
+    cuts = re.compile(r"\.\d+s?$")
+
+    offenders = []
+    for path in sorted(root.rglob("*.py")):
+        if path.parent.name == "tui":
+            continue
+        for node in ast.walk(ast.parse(path.read_text())):
+            if not isinstance(node, ast.FormattedValue) or node.format_spec is None:
+                continue
+            # Only the literal parts: `<{room + 1}` computes its width and cannot cut.
+            spec = "".join(part.value for part in node.format_spec.values
+                           if isinstance(part, ast.Constant))
+            if cuts.search(spec):
+                offenders.append(f"{path.relative_to(root)}:{node.lineno}: {{:{spec}}}")
+
+    assert not offenders, (
+        "a value cut to a fixed width on the command line — measure the column over its "
+        f"rows with render.pad_column instead: {offenders}")
+
+    # `theme.elide` says so in its own docstring: it is for the panes that draw several
+    # columns inside one `Static`. Anything printing to a terminal has the terminal.
+    callers = sorted(path.relative_to(root) for path in root.rglob("*.py")
+                     if path.parent.name != "tui" and path.name != "theme.py"
+                     and "elide(" in path.read_text())
+    assert not callers, f"theme.elide is for panes, not for the command line: {callers}"
+
+
 def test_a_chosen_set_of_fields_comes_back_as_values():
     """`find --fields name,capacity,free --json` answered `"capacity": "1006.9 GB"`.
 

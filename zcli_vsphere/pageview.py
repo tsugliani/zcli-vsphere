@@ -21,7 +21,6 @@ from rich.text import Text
 
 from . import inventory, ops, theme
 from .log import absent as log_absent
-from .objects import FIT_MAX as NAME_MAX
 from .objects import human_bytes, is_agent, plural, short_host
 
 # What a row's label means when it is not a label. The two surfaces spell these the same
@@ -1384,10 +1383,17 @@ def vm_snapshot_rows(info) -> list:
                 theme.ORANGE if oldest > 7 else theme.MUTED)
     rows = [("snapshots", head, None)]
 
+    # Measured over the names, and over the indent as well, so a child's date lands under
+    # its parent's — the arithmetic `render.tree_column` does for the trees. It was a
+    # hard 33, which is one character short of vCenter's own default name
+    # (`VM Snapshot 8/26/2025, 12:26:52 PM`), so the commonest snapshot in any vCenter
+    # was the one that printed cut.
+    name_col = max([35, *(2 * s.depth + len(s.name) + 2 for s in info.snapshots)])
+
     for snapshot in info.snapshots:
         line = Text("  " * snapshot.depth)
         line.append(f"{theme.CURSOR if snapshot.current else ' '} ", style=theme.AMBER)
-        line.append(f"{theme.elide(snapshot.name, 33):<35}",
+        line.append(f"{snapshot.name:<{name_col - 2 * snapshot.depth}}",
                     style=theme.INK if snapshot.current else theme.MUTED)
         when = snapshot.created
         line.append(f"{when:%Y-%m-%d %H:%M}  " if when else " " * 18, style=theme.MUTED)
@@ -1604,7 +1610,12 @@ def vm_head(vm: dict, width: int = 26) -> Text:
     """
     glyph, style = theme.power_glyph(vm.get("runtime.powerState", ""))
     line = Text(f"{glyph} ", style=theme.hexed(style))
-    line.append(f"{vm.get('name', '')[:width - 1]:<{width}}", style=theme.INK)
+    # The width is a floor. It was `name[:width - 1]` padded to `width`, which is the
+    # shape that cuts: a column sized to what fits and every value trimmed to reach it.
+    # A name longer than the column pushes the address right on its own row instead —
+    # and since every caller measures the column over all its rows, that only happens
+    # when the pane itself has run out, which is the pane's business rather than ours.
+    line.append(f"{vm.get('name', ''):<{width - 1}} ", style=theme.INK)
     address = vm.get("guest.ipAddress")
     line.append(f"{address or theme.DASH:<16}", style=theme.IP if address else theme.MUTED)
     return line
@@ -1637,7 +1648,11 @@ def vm_list_rows(rows: list[dict], *, width: int, hosts: dict | None = None) -> 
     if not rows:
         return []
     hosts = hosts or {}
-    name_col = min(NAME_MAX, max([0] + [len(r.get("name", "")) for r in rows])) + 2
+    # No cap. `NAME_MAX` is the *listing* column's floor, chosen against one environment;
+    # applied here as a ceiling it cut the one column this docstring promises never gives
+    # way. The budget below is what gives way — a longer name spends the width, and vCPU,
+    # then size, then the host column drop off the right in that order.
+    name_col = max([0] + [len(r.get("name", "")) for r in rows]) + 2
     host_col = max([0] + [len(h) for h in hosts.values()])
     budget = width - name_col
     show_host = bool(hosts) and budget >= 16 + 9 + 9 + host_col
@@ -1689,7 +1704,10 @@ def vapp_member_rows(session, row: dict, *, width: int, settings=None) -> tuple[
         return [], 0
 
     rows.sort(key=lambda r: r.get("name", "").lower())
-    name_col = min(max((len(r.get("name", "")) for r in rows), default=20) + 1, 40)
+    # Measured, uncapped: the gauges below are sized from whatever is left, and drop from
+    # three to two to none as a long name spends the row. A cut member name would be the
+    # worse trade — the names are why you opened the vApp.
+    name_col = max((len(r.get("name", "")) for r in rows), default=20) + 1
 
     # What `vm_head` draws before the bars start: the power glyph, the name, and the
     # address column. Measured from the same numbers rather than guessed, because a header
@@ -1962,8 +1980,12 @@ def evacuation_rows(session, row: dict) -> list:
         return rows
 
     rows.append(("blocked", Text(f"{len(plan.blocked)} cannot move", style=theme.RED), None))
-    for name, why in plan.blocked[:8]:
-        line = Text(f"{theme.elide(name, 30):<32}", style=theme.INK)
+    # Eight rows at most, with the count above saying how many there are — but each name
+    # whole. Which VM is blocked is the answer; a cut name is a riddle beside a reason.
+    shown = plan.blocked[:8]
+    name_col = max([32, *(len(name) + 2 for name, _why in shown)])
+    for name, why in shown:
+        line = Text(f"{name:<{name_col}}", style=theme.INK)
         line.append(why, style=theme.ORANGE)
         rows.append((CONTINUED, line, None))
     return rows

@@ -577,7 +577,11 @@ def host_state(row: dict) -> str:
     if _g(row, "runtime.inMaintenanceMode"):
         return "mnt"
     state = _g(row, "runtime.connectionState", "")
-    return "ok" if state == "connected" else state[:9]
+    # `ok` and `mnt` are abbreviations — words chosen to be short. `state[:9]` was not:
+    # it printed `disconnec` and `notRespon`, which are the two states a host listing is
+    # read to find. The column's declared four cells are a floor, so `ST` grows to hold
+    # the whole word on the rare row that has one and stays four wide otherwise.
+    return "ok" if state == "connected" else state
 
 
 def host_state_long(row: dict) -> str:
@@ -713,8 +717,11 @@ def drs_cell(row: dict) -> str:
     if not _g(row, "configuration.drsConfig.enabled"):
         return "off"
     behaviour = str(_g(row, "configuration.drsConfig.defaultVmBehavior", ""))
+    # The three vSphere knows are abbreviated by name. Anything else is a value this tool
+    # has not met, and `behaviour[:4]` turned it into four characters of nonsense rather
+    # than admitting so — the column's five cells are a floor and can hold the whole word.
     return {"fullyAutomated": "full", "partiallyAutomated": "part", "manual": "man"}.get(
-        behaviour, behaviour[:4]
+        behaviour, behaviour
     )
 
 

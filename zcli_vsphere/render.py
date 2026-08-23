@@ -266,6 +266,24 @@ def _env_width(rows: list[dict]) -> int:
     return max([len(r.get("_env", "")) for r in rows] + [len("ENV")])
 
 
+def _moref_width(rows: list[dict]) -> int:
+    """As wide as the longest moref, because morefs are not one length.
+
+    This column was a hard fourteen, everywhere, on every terminal: `_text_widths` and
+    `_size_bars` both budgeted `14` for it and `table` declared `width=14`. So
+    `dvportgroup-11738` printed as `dvportgroup-1…` on a 200-column terminal with sixty
+    cells to spare — and a cut moref is worse than no moref at all, because the whole
+    value is an identifier you paste into the next command. Fourteen fits `network-11738`
+    and `resgroup-v9401`; it does not fit a distributed portgroup on any vCenter that has
+    been running a while.
+
+    Measured, like `ENV` beside it and like every column in the spec. Morefs are short
+    enough that measuring them costs nothing on a wide terminal and the elastic name
+    column gives way on a narrow one.
+    """
+    return max([len(r.get("moref", "")) for r in rows] + [len("MOREF")])
+
+
 def _text_widths(spec: ObjectType, rows: list[dict], *, moref: bool, tags: bool,
                  long: bool, envs: bool) -> dict[str, int]:
     """How wide each text column should actually be, given the terminal there is.
@@ -298,7 +316,7 @@ def _text_widths(spec: ObjectType, rows: list[dict], *, moref: bool, tags: bool,
             needed[column.header] = longest
 
     columns = len(spec.columns) + bool(moref) + bool(tags) + bool(long) + bool(envs)
-    reserved = ((14 if moref else 0) + (RESERVE_TAGS if tags else 0)
+    reserved = ((_moref_width(rows) if moref else 0) + (RESERVE_TAGS if tags else 0)
                 + (RESERVE_PATH if long else 0) + (_env_width(rows) if envs else 0))
     # What a bar column needs at its narrowest, so widening the text never squeezes one
     # out of existence.
@@ -352,7 +370,7 @@ def _size_bars(spec: ObjectType, rows: list[dict], *, moref: bool, tags: bool,
     fixed = sum((widths or {}).get(c.header,
                                    objects.column_width(c, rows) if c.fit else c.width)
                 for c in spec.columns if not c.grow)
-    reserved = ((14 if moref else 0) + (RESERVE_TAGS if tags else 0)
+    reserved = ((_moref_width(rows) if moref else 0) + (RESERVE_TAGS if tags else 0)
                 + (RESERVE_PATH if long else 0) + (_env_width(rows) if envs else 0))
     spare = console().width - fixed - reserved - 2 * columns
     cells = theme.bar_cells(spare // len(growers) - objects.USAGE_SUFFIX, config.settings())
@@ -469,7 +487,7 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
         # different, and reading it after the name is reading it too late.
         grid.add_column("ENV", width=_env_width(rows), no_wrap=True, style="info")
     if moref:
-        grid.add_column("MOREF", width=14, no_wrap=True)
+        grid.add_column("MOREF", width=_moref_width(rows), no_wrap=True)
     for column in spec.columns:
         grid.add_column(
             column.header,
@@ -653,6 +671,25 @@ def tree_column(prefixes, names, *, minimum: int = 0, maximum: int | None = None
                  in zip(prefixes, names, strict=True)), default=minimum)
     width = max(width, minimum)
     return min(width, maximum) if maximum is not None else width
+
+
+def pad_column(values, *, minimum: int = 0, gutter: int = 2) -> int:
+    """How wide a hand-drawn column must be to hold every value whole, plus a gutter.
+
+    The counterpart to `tree_column` for the listings that are not trees, and the answer
+    to the fault this codebase keeps rewriting: a column padded to a number somebody
+    picked, and every value cut to that number so the columns after it still line up.
+    `{name:<32.31}` was written in four commands, `[:29]` in four more, and each of them
+    chose a different number for the same kind of value.
+
+    A column measured over its own rows cannot cut, costs the same line of code, and lines
+    up better — the padding was only ever there to keep the aside beside it readable, and
+    that works whatever the widest value turns out to be.
+
+    `minimum` keeps the layout the column was designed for when every value is short, so a
+    listing of four-character names does not collapse into a stripe down the left edge.
+    """
+    return max([minimum, *(len(str(value)) + gutter for value in values)])
 
 
 # The columns of a step line. Named rather than repeated in five files, which is how they

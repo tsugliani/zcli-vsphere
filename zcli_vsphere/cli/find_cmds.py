@@ -193,6 +193,11 @@ def related_cmd(
     if not groups:
         out.print(Padding(Text("nothing related to this object", style="muted"), (0, 0, 1, 2)))
         return
+    # One width across every group, measured, so the paths line up down the whole answer
+    # and no name is cut to reach them. This was a flat 32 — enough for a datastore, not
+    # for the portgroups and VMs that make up most of what is related to anything.
+    name_column = render.pad_column(
+        (r.get("name", "") for _tag, rows in groups for r in rows), minimum=32)
     for tag, rows in groups:
         spec = TYPES.get(tag)
         head = Text("  ")
@@ -203,7 +208,7 @@ def related_cmd(
         for related_row in rows:
             line = Text("    ")
             line.append_text(objects.marker(tag))
-            line.append(f"{related_row.get('name', ''):<32.31}")
+            line.append(f"{related_row.get('name', ''):<{name_column}}")
             line.append(related_row["path"], style="muted")
             out.print(line)
     total = sum(len(rows) for _tag, rows in groups)
@@ -299,19 +304,21 @@ def find_cmd(
         render.print_json([field_table.as_json(r, keys, type_ or "") for r in rows])
         return
 
+    # `widths` measures and bounds at forty, which is the right *floor* — one long value
+    # should not set the layout for every row. It was applied as `[:width]` to the heading
+    # and to every value, which made it a ceiling: `--fields` asked for a column and the
+    # column answered with the first forty characters of it. Floors through `render.grid`,
+    # which grows them when the terminal has room and gives the widest back when it does
+    # not. The pane keeps the bound as a bound — it has no terminal to grow into.
     widths = field_table.widths(rows, keys, type_ or "")
     out = render.console()
     out.print()
-    header = Text("  ")
+    grid = render.grid()
     for key, width in zip(keys, widths, strict=True):
-        header.append(f"{field_table.heading(type_ or '', key)[:width]:<{width + 2}}",
-                      style="table.header")
-    out.print(header)
+        grid.add_column(field_table.heading(type_ or "", key), width=width)
     for row in rows:
-        line = Text("  ")
-        for key, width in zip(keys, widths, strict=True):
-            line.append(f"{field_table.value(row, key, type_ or '')[:width]:<{width + 2}}")
-        out.print(line)
+        grid.add_row(*[field_table.value(row, key, type_ or "") for key in keys])
+    out.print(Padding(grid, (0, 0, 0, 2)))
     noun = "object" if len(rows) == 1 else "objects"
     out.print(Padding(Text(f"{len(rows)} {noun}", style="muted"), (1, 0, 1, 2)))
 
@@ -357,6 +364,11 @@ def _find_grouped(state, grouped: dict, *, envs: bool = False) -> None:
     # it is a riddle.
     width = max([4, *(len(row.get("_env", "")) for rows in grouped.values()
                       for row in rows)]) if envs else 0
+    # Measured across every group, so the paths line up down the whole result and a name
+    # long enough to be worth searching for survives being found. This was a flat 28 cut
+    # to 27 — which is to say, the search told you a name matched and then withheld it.
+    name_column = render.pad_column(
+        (row.get("name", "") for rows in grouped.values() for row in rows), minimum=28)
     for tag, rows in grouped.items():
         total += len(rows)
         for row in rows:
@@ -364,9 +376,7 @@ def _find_grouped(state, grouped: dict, *, envs: bool = False) -> None:
             if envs:
                 line.append(f"{row.get('_env', ''):<{width + 2}}", style="accent")
             line.append_text(objects.marker(tag))
-            # Truncate one cell shorter than the field is wide, so a full-length name
-            # keeps a gutter instead of touching the power glyph beside it.
-            line.append(f"{row.get('name', ''):<28.27}")
+            line.append(f"{row.get('name', ''):<{name_column}}")
             if row.get("runtime.powerState"):
                 glyph, style = theme.power_glyph(row["runtime.powerState"])
                 line.append(f"{glyph} ", style=style)

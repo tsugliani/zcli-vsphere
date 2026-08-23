@@ -80,14 +80,21 @@ def alarm_list(
     out = render.console()
     out.print()
     width = max((len(getattr(a, "env", "") or "") for a in alarms), default=0)
+    # vCenter's own alarm definitions are sentences — `Host connection and power state`
+    # is 32, `vSphere Health detected new issues in your environment` is 54 — and the
+    # entity beside it is a full inventory name. Both were cut at a number, which meant
+    # the two columns an alarm listing exists to show were the two it withheld.
+    name_column = render.pad_column((a.name for a in alarms), minimum=40)
+    entity_column = render.pad_column((a.entity for a in alarms), minimum=24)
     for alarm in alarms:
         line = Text("  ")
         if width:
             line.append(f"{getattr(alarm, 'env', '') or '':<{width + 2}}", style="accent")
         line.append(f"{alarm.severity:<9}",
                     style={"critical": "crit", "warning": "warn"}.get(alarm.severity, "muted"))
-        line.append(f"{alarm.name[:38]:<40}", style="muted" if alarm.acknowledged else "ink")
-        line.append(f"{alarm.entity[:22]:<24}", style="muted")
+        line.append(f"{alarm.name:<{name_column}}",
+                    style="muted" if alarm.acknowledged else "ink")
+        line.append(f"{alarm.entity:<{entity_column}}", style="muted")
         line.append(alarm.key, style="info")
         if alarm.acknowledged:
             line.append(f"   acknowledged by {alarm.acknowledged_by or '?'}", style="muted")
@@ -162,9 +169,13 @@ def alarm_clear(
     out.print()
     out.print(Padding(Text(f"{theme.WARN} this clears by kind, not by row — "
                            f"{len(also)} alarm(s):", style="warn"), (0, 0, 1, 2)))
-    for other in also[:12]:
+    # Twelve rows at most — this is a confirmation prompt, and the count above says how
+    # many there are. The *name* on each of them is whole: it is what you read to decide.
+    shown = also[:12]
+    name_column = render.pad_column((other.name for other in shown), minimum=42)
+    for other in shown:
         out.print(Text(f"    {other.severity:<9}", style="muted")
-                  + Text(f"{other.name[:40]:<42}", style="ink")
+                  + Text(f"{other.name:<{name_column}}", style="ink")
                   + Text(other.entity, style="muted"))
     if not (yes or state.yes) and not _typer.confirm(f"\n  Clear {len(also)} alarm(s)?",
                                                      default=False):

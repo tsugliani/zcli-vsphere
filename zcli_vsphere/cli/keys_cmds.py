@@ -242,8 +242,11 @@ def register(vm_app: typer.Typer, config_app: typer.Typer) -> None:
             grid.add_row(
                 Text(macro.name, style="bold"),
                 str(len(macro.items)),
-                macro.description[:33],
-                Text(" ".join(macro.items)[:39], style="muted"),
+                # Whole, both of them: `render.grid` widths are floors and the sequence
+                # is the entire point of a saved macro. Cut at 39, a five-key sequence
+                # read as a four-key one with a fragment on the end.
+                macro.description,
+                Text(" ".join(macro.items), style="muted"),
             )
         out.print(Padding(grid, (0, 0, 1, 2)))
 

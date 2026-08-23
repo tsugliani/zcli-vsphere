@@ -288,21 +288,32 @@ def register(vm_app: typer.Typer) -> None:
 
         out = render.console()
         out.print()
-        out.print(Padding(Text("NIC   TYPE      MAC                 STATE         NETWORK              BACKING",
-                               style="table.header"), (0, 0, 0, 2)))
+        # Reported: `Segment-Lab-Lab-Admindvpg`. The portgroup name is 21 characters, the
+        # column was padded to 21, and the backing that followed it touched the last
+        # letter — the same fault as a cut value and read worse, because it invents a word.
+        #
+        # A hand-written header string over hand-padded fields cannot avoid that: the
+        # widths are two guesses in two places that have to agree, and the gap between
+        # columns is something every line has to remember. Through `render.grid` the
+        # widths are floors, the gap belongs to the table, and neither is a guess.
+        grid = render.grid()
+        grid.add_column("NIC", width=4)
+        grid.add_column("TYPE", width=8)
+        grid.add_column("MAC", width=18)
+        grid.add_column("STATE", width=12)
+        grid.add_column("NETWORK", width=19)
+        grid.add_column("BACKING", width=7)
         for item in payload:
-            line = Text("  ")
-            line.append(f"{item['nic']:<6}", style="ink")
-            line.append(f"{item['type']:<10}", style="muted")
-            line.append(f"{item['mac'] or theme.DASH:<20}")
-            line.append(
-                f"{'connected' if item['connected'] else 'disconnected':<14}",
-                style="ok" if item["connected"] else "muted",
+            grid.add_row(
+                Text(item["nic"], style="ink"),
+                Text(item["type"], style="muted"),
+                Text(item["mac"] or theme.DASH),
+                Text("connected" if item["connected"] else "disconnected",
+                     style="ok" if item["connected"] else "muted"),
+                Text(item["network"], style="ink"),
+                Text(item["backing"], style="head"),
             )
-            line.append(f"{item['network']:<21}", style="ink")
-            line.append(item["backing"], style="head")
-            out.print(line)
-        out.print()
+        out.print(Padding(grid, (0, 0, 1, 2)))
 
     @net_app.command("set")
     def net_set(
@@ -420,17 +431,25 @@ def register(vm_app: typer.Typer) -> None:
 
         out = render.console()
         out.print()
-        out.print(Padding(Text("DEV    SIZE      PROV   MODE          FILE", style="table.header"),
-                          (0, 0, 0, 2)))
+        # The same table `vm net list` was: a header written as one string over fields
+        # padded to numbers that have to match it. `Hard disk 10` is twelve characters in
+        # a seven-cell column and `independent_persistent` is twenty-two in a fourteen —
+        # both run into the column after them. Floors and a table-owned gap instead.
+        grid = render.grid()
+        grid.add_column("DEV", width=5)
+        grid.add_column("SIZE", width=8, justify="right")
+        grid.add_column("PROV", width=5)
+        grid.add_column("MODE", width=12)
+        grid.add_column("FILE", width=4)
         for item in payload:
-            line = Text("  ")
-            line.append(f"{item['disk']:<7}", style="ink")
-            line.append(f"{item['size_gb']:>6.0f} GB  ")
-            line.append(f"{'thin' if item['thin'] else 'thick':<7}", style="muted")
-            line.append(f"{item['mode']:<14}", style="muted")
-            line.append(item["file"], style="muted")
-            out.print(line)
-        out.print()
+            grid.add_row(
+                Text(item["disk"], style="ink"),
+                Text(f"{item['size_gb']:>.0f} GB"),
+                Text("thin" if item["thin"] else "thick", style="muted"),
+                Text(item["mode"], style="muted"),
+                Text(item["file"], style="muted"),
+            )
+        out.print(Padding(grid, (0, 0, 1, 2)))
 
     @disk_app.command("grow")
     def disk_grow(
@@ -1011,6 +1030,12 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
     # Which vCenter each line came from, when a run covers several. Only then: a column
     # of the same name on every row of a single-environment listing is noise.
     stamp = max((len(item.get("env") or "") for item in items), default=0)
+    # `ReconfigVM_Task` fits thirty; `InitiateFileTransferFromGuest_Task` does not, and a
+    # target is an inventory name, which has no length limit worth guessing at. Both were
+    # cut to a constant — on a task listing, where the name *is* the row.
+    tasks = items if kind == "task" else []
+    name_column = render.pad_column((item["name"] for item in tasks), minimum=30)
+    target_column = render.pad_column((item["target"] or "" for item in tasks), minimum=20)
     for item in reversed(items):
         line = Text("  ")
         if stamp:
@@ -1020,8 +1045,8 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
             line.append(mark, style=style)
             when = item["start"] or item["queued"]
             line.append(f" {pageview.stamp(when)}  ", style="muted")
-            line.append(f"{item['name']:<30.30}", style="ink")
-            line.append(f"{item['target'] or '':<20.20}", style="muted")
+            line.append(f"{item['name']:<{name_column}}", style="ink")
+            line.append(f"{item['target'] or '':<{target_column}}", style="muted")
             # How long it took, computed from the two timestamps the collector already
             # returns. The TUI grew this column at the same time; a duration that exists on
             # one surface and not the other is the drift the parity rules exist to stop.
