@@ -346,6 +346,7 @@ from . import (  # noqa: E402
     keys_cmds,
     lifecycle_cmds,
     ops_cmds,
+    pages,
     snapshot_cmds,  # noqa: F401 - registers `vm snapshot` on import
     sync_cmds,
     tag_cmds,
@@ -442,6 +443,11 @@ def _add_aliases(group) -> None:
 
 
 _add_aliases(app)
+
+# After everything else, and after the aliases: these are named from the pages themselves,
+# and the one thing they must not do is take a name away from a command that acts. Last is
+# the only position from which that can be checked.
+pages.register_sections()
 
 
 # Global options that may be written after the subcommand as well as before it. Value is

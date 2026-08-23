@@ -13,7 +13,7 @@ import typer
 from rich.padding import Padding
 from rich.text import Text
 
-from .. import inventory, objects, render, theme
+from .. import inventory, log, objects, render, theme
 from ..log import absent as log_absent
 from ..objects import TYPES, human_bytes
 from .apps import (
@@ -48,7 +48,12 @@ def vm_info(
     ref: str,
     section: list[str] = typer.Option(None, "--section", "-s", help=SECTION_HELP),
 ) -> None:
-    """Everything about one VM, in fixed sections."""
+    """Everything about one VM, in fixed sections.
+
+    `--section` narrows it, and `--section ?` says what there is to narrow to. Every
+    section is also a command of its own — `vm storage zbox-01` is `vm info zbox-01 -s
+    storage`, down to the byte — for the ones you reach for often enough to want a name.
+    """
     from . import state_of
 
     state = state_of(ctx)
@@ -805,7 +810,19 @@ def _info_for(tag: str, blocks):
         out.print(Padding(render.panel(row.get("name", "?"), row.get("path", "")), (0, 0, 0, 2)))
         render.sections(built)
 
+    command.__doc__ = _INFO_DOC.format(what=TYPES[tag].label.lower())
     return command
+
+
+# Written once and formatted per type, because six of the seven `info` commands came from
+# one factory and so had no help at all — `host info --help` printed its two options and
+# nothing about what it was for.
+_INFO_DOC = """Everything about one {what}, in fixed sections.
+
+    `--section` narrows it, and `--section ?` says what there is to narrow to. Every
+    section is also a command of its own — `host load esxi11` is `host info esxi11 -s
+    load`, down to the byte — for the ones you reach for often enough to want a name.
+    """
 
 
 def _evacuation_rows(session, row: dict) -> list:
@@ -1026,8 +1043,10 @@ def _vapp_blocks(row: dict, session):
     ]
 
 
-host_app.command("info")(_info_for("h", _host_blocks))
-ds_app.command("info")(_info_for("ds", _ds_blocks))
+_host_info = _info_for("h", _host_blocks)
+_ds_info = _info_for("ds", _ds_blocks)
+host_app.command("info")(_host_info)
+ds_app.command("info")(_ds_info)
 
 
 def _pool_children_blocks(session, row: dict) -> list:
@@ -1125,7 +1144,8 @@ def _pool_blocks(row: dict, session) -> list:
     return blocks + _pool_children_blocks(session, row)
 
 
-pool_app.command("info")(_info_for("rp", _pool_blocks))
+_pool_info = _info_for("rp", _pool_blocks)
+pool_app.command("info")(_pool_info)
 
 
 def _vm_flag_rows(session, row) -> list:
@@ -1231,6 +1251,157 @@ def _vm_mount_rows(session, row) -> list:
     ]
 
 
-net_app.command("info")(_info_for("pg", _net_blocks))
-cluster_app.command("info")(_info_for("cl", _cluster_blocks))
-vapp_app.command("info")(_info_for("va", _vapp_blocks))
+_net_info = _info_for("pg", _net_blocks)
+_cluster_info = _info_for("cl", _cluster_blocks)
+_vapp_info = _info_for("va", _vapp_blocks)
+net_app.command("info")(_net_info)
+cluster_app.command("info")(_cluster_info)
+vapp_app.command("info")(_vapp_info)
+
+
+# ── a command per section ────────────────────────────────────────────────────
+#
+# `host esxi11 -s load` is the spelling somebody types the second time; the first time
+# they want `host load esxi11`, because that is how every other verb on the group reads.
+# So every section a page can draw is also a command, and it is the *same* command:
+# `info` with `--section` already bound, so the two cannot print different things.
+#
+# The names are asked of the builders rather than listed here. A list would be right on
+# the day it was written and wrong the first time a section is added — which is the
+# failure this file has had twice already, once for the host's five configuration
+# sections and once for the cluster's DRS and HA rows.
+
+
+class _Blank:
+    """An object that answers every attribute with `None`.
+
+    Stands in for a managed object while the sections are being *named*. Several builders
+    put their block behind `if row.get("obj") is not None` — the host's five configuration
+    sections and the cluster's DRS and HA rows are all gated that way — so probing with no
+    object at all names only the sections that survive a missing one.
+    """
+
+    def __getattr__(self, name):  # noqa: D105 - the whole class is the docstring
+        return None
+
+
+class _ProbeSession:
+    """A session with one row of every type, parented onto the object being probed.
+
+    Enough for the builders that ask *what is inside this* — a pool's nested pools and
+    vApps are a section only when there are some — and no more: nothing here reaches a
+    vCenter, and a builder that wants more than this raises and is skipped.
+    """
+
+    env = _Blank()
+
+    def cached(self, tag: str, builder=None) -> list[dict]:
+        import types
+
+        return [{"tag": tag, "name": "probe", "moref": f"{tag}-probe",
+                 "path": f"/probe/{tag}", "obj": _Blank(),
+                 "parent": types.SimpleNamespace(_moId=_PROBE_MOREF)}]
+
+    def collect(self, *_args, **_kwargs) -> list[dict]:
+        return []
+
+
+_PROBE_MOREF = "probe-1"
+
+
+def _probe_sections(tag: str, blocks) -> list[str]:
+    """Every section this type's page can name, asked of the builder that draws them.
+
+    Twice, because no single probe reaches all of them: with a blank managed object the
+    gated sections build, and without one the builders that dereference it — the VM page
+    reads `guestFamily` off the guest — get through instead. The union in first-seen order
+    is the answer, and a probe that raises contributes nothing rather than taking the
+    command line down with it.
+
+    Whether this stays complete is not left to reading: a guard walks the real fixture and
+    fails if a page draws a section with no command behind it.
+    """
+    names: list[str] = []
+    # Silenced: a builder records every section it could not read, which is the right thing
+    # to do for a reader waiting on that page and is a dozen lines of noise on stderr when
+    # nothing is being drawn and only the headings are wanted.
+    with log.quiet():
+        for obj, session in ((_Blank(), _ProbeSession()), (None, None)):
+            row = {"tag": tag, "name": "probe", "moref": _PROBE_MOREF, "path": "/probe",
+                   "obj": obj, "config.cpuAllocation": obj, "config.memoryAllocation": obj}
+            try:
+                built = blocks(row, session)
+            except Exception:  # noqa: BLE001 - a probe that fails names nothing
+                continue
+            for name in _section_names(built):
+                if name and name not in names:
+                    names.append(name)
+    # `_info_for` appends it to every type; `_vm_blocks` carries its own.
+    if "ids" not in names:
+        names.append("ids")
+    return names
+
+
+def _section_cmd(info, name: str):
+    """`info` with `--section` bound to one section, as a command of its own.
+
+    Built from `info`'s own signature rather than retyped, the way `activity_cmds` binds
+    `--type`: a flag added to `info` tomorrow is on all sixty of these the same day, and
+    the output cannot drift from `info -s <section>` because it *is* that call.
+    """
+    import functools
+    import inspect
+
+    signature = inspect.signature(info)
+    kept = [p for pname, p in signature.parameters.items() if pname != "section"]
+
+    @functools.wraps(info)
+    def one(*args, **kwargs):
+        return info(*args, section=[name], **kwargs)
+
+    one.__signature__ = signature.replace(parameters=kept)
+    one.__doc__ = f"The {name.replace('-', ' ').upper()} section, the same as `info -s {name}`."
+    # Set after `wraps`, which copies `info`'s own `__dict__` over the top. The mark is how
+    # the guard tells a section command from a command that happens to be hidden.
+    one.__zcli_section__ = name
+    return one
+
+
+# Every type with an `info`, the group it hangs off, and the builder its sections come
+# from. One table, so a type added here gets its section commands with it.
+PAGES = {
+    "vm": (vm_app, vm_info, _vm_blocks),
+    "h": (host_app, _host_info, _host_blocks),
+    "ds": (ds_app, _ds_info, _ds_blocks),
+    "cl": (cluster_app, _cluster_info, _cluster_blocks),
+    "pg": (net_app, _net_info, _net_blocks),
+    "rp": (pool_app, _pool_info, _pool_blocks),
+    "va": (vapp_app, _vapp_info, _vapp_blocks),
+}
+
+
+def section_names(tag: str) -> list[str]:
+    """The sections `tag`'s page can draw, by name. Public because the guards read it."""
+    return _probe_sections(tag, PAGES[tag][2])
+
+
+def register_sections() -> None:
+    """Register the section commands, hidden.
+
+    Hidden because there are sixty of them and `--help` has ten useful lines: a group
+    whose listing is buried under `guest-filesystems` and `where-the-space-went` is worse
+    at the job `--help` has. They are named in `info`'s own help instead, which is where
+    somebody reading about sections already is.
+
+    Called after every other command is registered rather than at import, so a section
+    whose name is already a verb on that group can be seen and left alone — a section
+    command must never take a name away from something that acts.
+    """
+    for tag, (group, info, _blocks) in PAGES.items():
+        taken = {command.name for command in group.registered_commands}
+        taken |= {sub.name for sub in group.registered_groups}
+        for name in section_names(tag):
+            if name in taken:
+                log.mod("cli").debug(f"section {name!r} on {tag} is already a command")
+                continue
+            group.command(name, hidden=True)(_section_cmd(info, name))

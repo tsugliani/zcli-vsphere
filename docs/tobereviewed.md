@@ -68,6 +68,19 @@ members wait for Tools. This tool no longer reads that table back, prints it, or
   page. Two of those three were not being read at all: a gateway is a property of the
   TCP/IP stack a port sits on rather than of the port, and a VLAN is a property of the
   portgroup behind it, so both read as absent from the vnic itself.
+- **Every section is a command.** `host load esxi11` is `host info esxi11 -s load`, down
+  to the byte — it *is* that call, with `--section` bound by a factory built from `info`'s
+  own signature, so a flag added to `info` arrives on all sixty of them the same day.
+  `pool cpu`, `cluster drs`, `vm storage`, `host vmkernel-ports`: seven types, every
+  section each of them can draw. Hidden from `--help`, because ten more lines per group
+  would bury `list` and `info`; named in `info`'s own help instead, which is where
+  somebody reading about sections already is.
+
+  The names are asked of the page builders rather than listed anywhere. That mattered
+  immediately: the obvious version of the probe — build the page for an object with
+  nothing on it — misses every section a builder puts behind `if row.get("obj") is not
+  None`, which is the host's five configuration sections and the cluster's DRS and HA
+  rows. Two probes and a guard that walks the real thing.
 ### Output that moved
 
 - **Every footer gained one space per gap.** `KeyHints` (full screens) put two spaces

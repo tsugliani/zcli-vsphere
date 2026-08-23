@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import sys
 from collections import deque
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -200,3 +201,20 @@ def absent(where: str, exc: BaseException) -> None:
     from .errors import fault_text
 
     logger.bind(mod="page").debug(f"{where} unavailable: {fault_text(exc)}")
+
+
+@contextmanager
+def quiet():
+    """Silence this package's logging for the length of the block.
+
+    For work that runs a page builder for something other than its output — naming the
+    sections a page can draw, at startup, before anybody has asked for anything. The
+    builders record every section they could not read, which is exactly right when a
+    reader is waiting for that page and is twelve lines of noise on stderr when nothing is
+    being drawn at all.
+    """
+    logger.disable("zcli_vsphere")
+    try:
+        yield
+    finally:
+        logger.enable("zcli_vsphere")

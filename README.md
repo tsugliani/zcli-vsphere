@@ -11,7 +11,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-907%20unit%20%C2%B7%2086%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-910%20unit%20%C2%B7%2086%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -326,6 +326,12 @@ zcli-vsphere --json host info esxi11 | jq .sections.vmkernel-ports
 
 An ambiguous prefix is refused rather than guessed — a host has both `storage-adapters` and `storage-devices`. A
 test compares each detail page against its `info` command and fails when the page knows something the CLI does not.
+
+Every section is also a command of its own, for the ones you reach for often enough to want a name — `host load
+esxi11` is `host info esxi11 -s load`, down to the byte, and `pool cpu`, `cluster drs` and `vm storage` are the same
+bargain. They are hidden from `--help` rather than absent from it: ten more lines per group would bury `list` and
+`info`, which are what somebody reading `--help` came for. The names come from the pages themselves, so a section
+added tomorrow is a command the same day.
 
 **How it compares, honestly.** PowerCLI, `govc` and a drawer of pyVmomi scripts are not going away, and this does not
 replace them: `govc` has 400+ commands across ~35 namespaces (roles, SSO, KMS, content library, `host.esxcli`

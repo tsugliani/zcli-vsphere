@@ -2222,6 +2222,139 @@ def test_find_shapes_its_table_with_fields_and_sort(monkeypatch):
     assert unknown.exit_code == 2 and "nope" in unknown.output
 
 
+def _section_probe_row(tag: str) -> dict:
+    """A row good enough for a page to draw against, for whichever type."""
+    return {"name": "thing", "moref": f"{tag}-1", "path": f"/dc/{tag}/thing",
+            "tag": tag, "obj": None, "runtime.connectionState": "connected",
+            "runtime.powerState": "poweredOn"}
+
+
+# The seven types with an `info`, by the group their commands hang off.
+SECTION_GROUPS = {"vm": "vm", "h": "host", "cl": "cluster", "pg": "network",
+                  "ds": "datastore", "va": "vapp", "rp": "pool"}
+
+
+def _without_timestamps(text: str) -> str:
+    """The output with the clock blanked, and nothing else touched.
+
+    A refusal is printed twice — once rendered and once logged with the time in front — so
+    two runs of the same command a millisecond apart differ in the second copy. Blanked
+    rather than dropped: the logged copy carries the message as well as the time, and
+    throwing the line away would stop this comparing the half of the output that says what
+    went wrong.
+    """
+    import re
+
+    return re.sub(r"\d{2}:\d{2}:\d{2}\.\d{3}", "--:--:--.---", text)
+
+
+def test_every_section_is_also_a_command(monkeypatch):
+    """The report: `host info esxi11 -s vmkernel-ports` is the fourth thing you type in a
+    row and there is no shorter way to say it.
+
+    So every section a page can draw is a command too, and this is what "too" has to mean:
+    the same command, with `--section` bound. Not a second implementation that prints the
+    same thing today — the output is compared byte for byte, including the refusal when a
+    section is asked for on an object that has not got one.
+
+    The names are not listed here either. They come from `pages.section_names`, which asks
+    the builders; if that ever names fewer sections than the group has commands, or more,
+    this fails before anything is compared.
+    """
+    from zcli_vsphere.cli import apps, pages
+
+    # Every name up front, before a single command runs: `run` stubs `inventory.rows_for`
+    # for the length of the test, and a builder that asks what is *inside* this object —
+    # a pool's nested pools — names its section only when the answer is not empty. Asking
+    # after the first invocation asks a different question than the registration did.
+    derived = {tag: pages.section_names(tag) for tag in SECTION_GROUPS}
+
+    for tag, group in SECTION_GROUPS.items():
+        sections = derived[tag]
+        assert sections, f"{group}: no sections were derived at all"
+
+        typer_app = getattr(apps, {"vm": "vm_app", "h": "host_app", "cl": "cluster_app",
+                                   "pg": "net_app", "ds": "ds_app", "va": "vapp_app",
+                                   "rp": "pool_app"}[tag])
+        registered = {command.name: command for command in typer_app.registered_commands
+                      if getattr(command.callback, "__zcli_section__", None)}
+        assert set(registered) == set(sections), (
+            f"{group}: sections {sorted(sections)} but commands {sorted(registered)}")
+        for name, command in registered.items():
+            assert command.hidden, (
+                f"{group} {name} is visible — ten of these bury `list` and `info`")
+
+        row = _section_probe_row(tag)
+        for name in sections:
+            direct, _ = run(monkeypatch, [group, name, "thing"], rows=[row])
+            through, _ = run(monkeypatch, [group, "info", "thing", "-s", name],
+                             rows=[row])
+            assert direct.exit_code == through.exit_code, (
+                f"{group} {name}: exit {direct.exit_code} against {through.exit_code} "
+                f"for `info -s {name}`")
+            assert _without_timestamps(direct.output) == _without_timestamps(through.output), (
+                f"{group} {name} does not print what `info -s {name}` prints:\n"
+                f"{direct.output}\n---\n{through.output}")
+
+
+def test_every_section_command_takes_what_info_takes(monkeypatch):
+    """`--json` and the global flags, because the point is that it *is* `info`.
+
+    Built from `info`'s signature rather than retyped, so this is really asking whether
+    that still holds: a flag added to `info` has to arrive on all sixty of these without
+    anybody editing sixty things.
+    """
+    import inspect
+
+    from zcli_vsphere.cli import apps, pages
+
+    for tag, group in SECTION_GROUPS.items():
+        info_params = set(inspect.signature(pages.PAGES[tag][1]).parameters) - {"section"}
+        typer_app = getattr(apps, {"vm": "vm_app", "h": "host_app", "cl": "cluster_app",
+                                   "pg": "net_app", "ds": "ds_app", "va": "vapp_app",
+                                   "rp": "pool_app"}[tag])
+        for command in typer_app.registered_commands:
+            if not getattr(command.callback, "__zcli_section__", None):
+                continue
+            assert set(inspect.signature(command.callback).parameters) == info_params, (
+                f"{group} {command.name} does not take what `{group} info` takes")
+
+    # And it reaches the payload: `--json` after the command, which is where anybody types
+    # it, hoisted the way it is for every other command in the tool.
+    row = _section_probe_row("h")
+    out, _ = run(monkeypatch, ["host", "state", "thing", "--json"], rows=[row])
+    assert out.exit_code == 0, out.output
+    assert '"sections"' in out.output, out.output
+
+
+def test_a_section_added_to_a_builder_gets_a_command(monkeypatch):
+    """The half that cannot be checked by comparing two lists that are both derived.
+
+    A section is added to a page builder here, and the command for it has to appear
+    without a name being written anywhere — which is the property that stops the next
+    section from being the one that silently has no command.
+    """
+    from zcli_vsphere.cli import apps, pages
+
+    group, info, blocks = pages.PAGES["h"]
+    before = list(apps.host_app.registered_commands)
+
+    def with_another(row, session):
+        from rich.text import Text
+        return [*blocks(row, session), ("BATTERIES", [("charge", Text("full"))])]
+
+    monkeypatch.setitem(pages.PAGES, "h", (group, info, with_another))
+    try:
+        assert "batteries" in pages.section_names("h")
+        pages.register_sections()
+        added = {command.name for command in apps.host_app.registered_commands}
+        assert "batteries" in added, "a section was added to a builder and got no command"
+    finally:
+        # Registered into the live app, so it has to come back out: every other test in
+        # this file walks the same command tree.
+        apps.host_app.registered_commands[:] = before
+
+
 def test_every_type_can_be_asked_for_each_of_its_sections(monkeypatch):
     """The variation this needed: not one section on one type, but every section on every
     type that has an `info`.
