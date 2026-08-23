@@ -440,13 +440,27 @@ SHARED_PAGES = (
     ("va", "vapp_blocks", ("STATE",)),
     ("ds", "ds_blocks", ("CAPACITY", "ATTACHED")),
     ("ds", "ds_breakdown", ("WHERE THE SPACE WENT",)),
+    ("ds", "vsan_blocks", ("VSAN",)),
     ("h", "host_blocks", ("STATE", "HARDWARE", "LOAD")),
     ("cl", "cluster_capacity", ("CAPACITY",)),
 )
 
-# Which of them are told how wide a bar is. The rest take the row and, mostly, a session:
-# layout is a parameter and data is not, so only the ones that draw a bar have one.
-BAR_BUILDERS = ("ds_blocks", "ds_breakdown", "host_blocks")
+def _layout_for(name: str) -> dict:
+    """The layout arguments a shared builder takes, as the command line passes them.
+
+    Layout is a parameter and data is not, so only the builders that draw something have
+    any — but a builder given *different* layout than the surface it is being compared
+    against is a comparison of two different pages. The vSAN table drops columns as the
+    width falls, so it has to be asked at the width the command line asks at.
+    """
+    from zcli_vsphere import config, render
+
+    if name == "vsan_blocks":
+        return {"bar_cells": 12, "width": render.console().width - 4,
+                "settings": config.settings()}
+    if name in ("ds_blocks", "ds_breakdown", "host_blocks"):
+        return {"bar_cells": 12}
+    return {}
 
 
 def _no_bar(value) -> str:
@@ -489,7 +503,7 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
         if not rows:
             continue
         row = rows[0]
-        extra = {"bar_cells": 12} if shared_name in BAR_BUILDERS else {}
+        extra = _layout_for(shared_name)
         # `cluster_capacity` reads the row and nothing else — no session, no bar.
         build = getattr(pageview, shared_name)
         shared = dict(build(row) if shared_name == "cluster_capacity"
@@ -508,7 +522,7 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
             assert got == want, f"{tag}.{section} differs on the command line: {got} != {want}"
             checked += 1
 
-    assert checked >= 9, f"only {checked} shared sections were compared"
+    assert checked >= 10, f"only {checked} shared sections were compared"
 
 
 def _documented_commands() -> list[tuple[str, str]]:

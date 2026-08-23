@@ -685,6 +685,232 @@ def ds_breakdown(session, row: dict, *, bar_cells: int) -> list:
     return [("WHERE THE SPACE WENT", rows)]
 
 
+def _vsan_cluster(session, row: dict) -> tuple[dict | None, bool]:
+    """The cluster backing this vSAN datastore, and whether it runs ESA.
+
+    Three copies of this search existed — one in each surface's vSAN block and a third in
+    the TUI's `_vsan_esa`, which is how the architecture could be read one way for the
+    heading and another for the rows.
+    """
+    if row.get("summary.type") != "vsan":
+        return None, False
+    try:
+        clusters = inventory.rows_for(session, "cl")
+    except Exception as exc:  # noqa: BLE001
+        log_absent("vsan cluster", exc)
+        return None, False
+    for cluster in clusters:
+        config = getattr(cluster.get("obj"), "configurationEx", None)
+        vsan = getattr(config, "vsanConfigInfo", None)
+        if vsan is not None and vsan.enabled:
+            return cluster, bool(getattr(vsan, "vsanEsaEnabled", False))
+    return None, False
+
+
+def vsan_blocks(session, row: dict, *, bar_cells: int, width: int = 0,
+                settings=None, expanded: bool = False) -> list:
+    """The vSAN section of a datastore page, for both surfaces.
+
+    Deduplication and compression live in the vSAN Management SDK — a separate endpoint
+    this tool does not speak — so they are named as unavailable rather than guessed at.
+
+    The command line had the health half and none of the rest, so it gains: which cluster
+    this datastore belongs to, whether auto-claim and checksum are on, the master node,
+    which node sees what when the cluster is partitioned, what a resync means for taking a
+    host out, what the raw capacity figure does *not* include, the sentence naming the
+    limit above — and the per-host disk-balance table, which is the one thing on this page
+    that predicts a write failure before it happens. It loses nothing: every row it had is
+    here, in the page's wording, which said more in all four cases.
+
+    `width` and `settings` are the balance table's layout: how many cells the row content
+    has after the surface's own indent, and the operator's bar-width setting. `expanded`
+    opens the per-disk-group lines — `b` on the page, `--long` on the command line.
+    """
+
+    cluster, esa = _vsan_cluster(session, row)
+    if cluster is None:
+        return [("VSAN", [])]
+
+    config = getattr(cluster.get("obj"), "configurationEx", None)
+    vsan = getattr(config, "vsanConfigInfo", None)
+    default = getattr(vsan, "defaultConfig", None)
+    rows = [
+        ("cluster", cluster.get("name", "?"), None),
+        ("architecture", "ESA (express storage)" if esa else "OSA (original)", None),
+        ("enabled", "yes", theme.GREEN),
+        ("auto-claim disks",
+         "yes" if getattr(default, "autoClaimStorage", False) else "no", None),
+    ]
+    checksum = getattr(default, "checksumEnabled", None)
+    if checksum is not None:
+        rows.append(("checksum", "yes" if checksum else "no",
+                     theme.state_colour(bool(checksum))))
+
+    rows += _vsan_health_rows(session, cluster, esa=esa, bar_cells=bar_cells)
+    rows.append((
+        CONTINUED,
+        Text("the health check catalogue, dedup savings and per-object compliance "
+             "are reported only by the vSAN Management API, which this tool does "
+             "not speak", style=theme.MUTED),
+        None,
+    ))
+    rows += _vsan_balance_rows(session, cluster, esa=esa, width=width,
+                               settings=settings, expanded=expanded)
+    return [("VSAN", rows)]
+
+
+def _vsan_health_rows(session, cluster: dict, *, esa: bool, bar_cells: int) -> list:
+    """What you watch during maintenance: are all the nodes there, and is it rebuilding.
+
+    A vSAN partition is the condition that halves your availability while every VM keeps
+    running, so the membership check is stated even when it passes — a silent check is one
+    nobody knows is being made.
+    """
+    from . import storage as storage_info
+
+    try:
+        status = storage_info.vsan_status(session, cluster_hosts(session, cluster), esa=esa)
+    except Exception as exc:  # noqa: BLE001 - the rest of the page is still worth showing
+        log_absent("vsan health rows", exc)
+        return []
+    if not status.nodes:
+        return []
+
+    rows = []
+    line = Text(plural(len(status.nodes), "node"), style=theme.INK)
+    unhealthy = [n for n in status.nodes if n.health != "healthy"]
+    if unhealthy:
+        line.append(f" · {len(unhealthy)} not healthy: "
+                    + ", ".join(f"{n.host} ({n.health})" for n in unhealthy[:3]),
+                    style=theme.RED)
+    else:
+        line.append("   all healthy", style=theme.GREEN)
+    master = next((n.host for n in status.nodes if n.state == "master"), "")
+    if master:
+        line.append(f" · master {short_host(master)}", style=theme.MUTED)
+    rows.append(("nodes", line, None))
+
+    if status.partitioned:
+        seen = ", ".join(f"{short_host(n.host)} sees {n.members}" for n in status.nodes)
+        rows.append(("partition",
+                     Text(f"{theme.WARN} nodes disagree about membership — {seen}",
+                          style=theme.RED), None))
+    else:
+        rows.append(("partition",
+                     Text(f"{theme.OK} every node sees all {len(status.nodes)}",
+                          style=theme.GREEN), None))
+
+    if status.resync_objects:
+        resync = Text(plural(status.resync_objects, "object"), style=theme.ORANGE)
+        if status.resync_bytes:
+            resync.append(f" · {human_bytes(status.resync_bytes)} left", style=theme.ORANGE)
+        resync.append("   a host taken out now would rebuild twice", style=theme.MUTED)
+        rows.append(("resyncing", resync, None))
+    else:
+        rows.append(("resyncing",
+                     Text(f"{theme.OK} nothing — safe to take a host out",
+                          style=theme.GREEN), None))
+
+    if status.capacity:
+        bar = Text(theme.bar(status.used_pct, bar_cells),
+                   style=theme.gradient(status.used_pct))
+        bar.append(f" {human_bytes(status.used)} of {human_bytes(status.capacity)}",
+                   style=theme.INK)
+        bar.append(f"  {status.used_pct:.0f}%", style=theme.MUTED)
+        rows.append(("raw capacity", bar, None))
+        rows.append((CONTINUED,
+                     Text(f"across {plural(status.disks, 'capacity device')} · "
+                          f"{human_bytes(status.free)} free — before the policy's "
+                          f"replicas, which is what a VM's own figures already "
+                          f"account for", style=theme.MUTED), None))
+    return rows
+
+
+# The balance table's column budget. Named widths rather than numbers in a format string:
+# this is the one table on either surface that has overrun its pane twice, both times
+# because a column was added to the header and not to the sum.
+_BAL_LABEL, _BAL_PCT, _BAL_DISKS, _BAL_PTS = 22, 7, 7, 6
+_BAL_SPREAD, _BAL_UUID = 15, 11
+
+
+def _vsan_balance_rows(session, cluster: dict, *, esa: bool, width: int,
+                       settings=None, expanded: bool = False) -> list:
+    """Per-host capacity usage, and how evenly it sits across that host's disks.
+
+    The host figure alone hides the thing that bites: a rebuild targets a *disk*, so one
+    device at 90% while its neighbours sit at 30% refuses writes long before the host
+    looks full. vSAN health calls the gap disk balance and flags it at 30%.
+    """
+    from . import storage as storage_info
+
+    if width <= 0:
+        return []
+    try:
+        balance = storage_info.vsan_disk_balance(session, cluster_hosts(session, cluster))
+    except Exception as exc:  # noqa: BLE001 - the rest of the page is still worth showing
+        log_absent("vsan balance rows", exc)
+        return []
+    if not balance:
+        return []
+
+    # These rows carry no label and take the full width, so the space left is smaller than
+    # it looks — and a wrapped bar is worse than a short one. The optional columns give way
+    # before the bar does. `width` is what the surface has after its own indent; the two
+    # cells here are this table's.
+    available = width - 2 - _BAL_LABEL - _BAL_PCT - _BAL_DISKS - _BAL_PTS
+    show_spread = available - _BAL_SPREAD >= 10
+    show_uuid = show_spread and available - _BAL_SPREAD - _BAL_UUID >= 12
+    spent = (_BAL_SPREAD if show_spread else 0) + (_BAL_UUID if show_uuid else 0)
+    bar_width = theme.bar_cells(available - spent, settings)
+
+    # ESA claims every device into one pool per host; only OSA has disk groups, and a
+    # column headed for the wrong architecture is a column that teaches the wrong thing.
+    grouping = "STORAGE POOL" if esa else "DISK GROUP"
+    header = (f"{f'HOST / {grouping}':<{_BAL_LABEL}}{'USED':<{bar_width + _BAL_PCT}}"
+              f"{'DISKS':<{_BAL_DISKS}}")
+    header += "SPREAD ACROSS DISKS" if show_spread else "SPREAD"
+    rows = [(BLANK, Text(""), None), (BLANK, Text("  " + header, style=theme.MUTED), None)]
+    for entry in balance:
+        # A disclosure triangle on the row, not just a hint in the heading: a hint tells
+        # you a key exists, a triangle tells you *this line* has more behind it.
+        mark = "▾" if expanded else "▸"
+        rows.append((BLANK, _balance_line(
+            f"{mark} {short_host(entry.host)}", entry, indent=2, bold=True,
+            width=bar_width, spread=show_spread), None))
+        if not expanded:
+            continue
+        # The group is the unit that fails and rebuilds, so it is the layer between "this
+        # host is fine" and "this disk is nearly full" — indented to say so.
+        for number, group in enumerate(entry.group_list, start=1):
+            # The uuid, not the device name: four identical drives in a host share a model
+            # and even a serial suffix, so only the group uuid is unique.
+            rows.append((BLANK, _balance_line(
+                f"group {number}", group, indent=6, width=bar_width, spread=show_spread,
+                note=group.uuid[:8] if show_uuid else ""), None))
+    return rows
+
+
+def _balance_line(label: str, entry, *, indent: int, width: int, bold: bool = False,
+                  note: str = "", spread: bool = True) -> Text:
+    """One row of the balance table — a host or one of its disk groups."""
+    pad = " " * indent
+    line = Text(f"{pad}{label:<{24 - indent}}", style=theme.INK if bold else theme.MUTED)
+    # Eighth-block resolution: every disk group on a healthy cluster sits between 16% and
+    # 35%, and a whole-cell bar draws all of them the same.
+    line.append_text(theme.bar_text(entry.pct, width, theme.gradient(entry.pct)))
+    line.append(f"{entry.pct:>4.0f}%  ", style=theme.gradient(entry.pct))
+    line.append(f"{entry.disks:<7}", style=theme.MUTED)
+    if spread:
+        line.append(f"{entry.low:>3.0f}% → {entry.high:>3.0f}%   ", style=theme.MUTED)
+    # 30 points is where vSAN health raises it; 15 is where it is worth a look.
+    colour = (theme.GREEN if entry.spread < 15
+              else theme.ORANGE if entry.spread < 30 else theme.RED)
+    line.append(f"{entry.spread:>2.0f} pts", style=colour)
+    if note:
+        line.append(f"   {note}", style=theme.LINE)
+    return line
+
+
 def update_rows(update, feed, *, hint=None) -> list:
     """The update block, for either page that shows one.
 

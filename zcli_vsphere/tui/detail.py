@@ -1549,29 +1549,6 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
 
 
 
-    def _balance_line(self, label: str, entry, *, indent: int, width: int,
-                      bold: bool = False, note: str = "", spread: bool = True) -> Text:
-        """One row of the balance table — a host or one of its disk groups."""
-        pad = " " * indent
-        line = Text(f"{pad}{label:<{24 - indent}}", style=theme.INK if bold else theme.MUTED)
-        # Eighth-block resolution: every disk group on a healthy cluster sits between 16%
-        # and 35%, and a whole-cell bar draws all of them the same.
-        line.append_text(theme.bar_text(entry.pct, width, theme.gradient(entry.pct)))
-        line.append(f"{entry.pct:>4.0f}%  ", style=theme.gradient(entry.pct))
-        line.append(f"{entry.disks:<7}", style=theme.MUTED)
-        if spread:
-            line.append(f"{entry.low:>3.0f}% → {entry.high:>3.0f}%   ", style=theme.MUTED)
-        # 30 points is where vSAN health raises it; 15 is where it is worth a look.
-        colour = (theme.GREEN if entry.spread < 15
-                  else theme.ORANGE if entry.spread < 30 else theme.RED)
-        line.append(f"{entry.spread:>2.0f} pts", style=colour)
-        if note:
-            line.append(f"   {note}", style=theme.LINE)
-        return line
-
-
-
-
     def _disk_line(self, device, this_store: str) -> Text:
         """One disk, dimmed when it lives on some other datastore.
 

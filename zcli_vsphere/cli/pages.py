@@ -927,62 +927,6 @@ def _host_config_blocks(session, row: dict) -> list:
             for title, rows in hostview.config_blocks(detail, nics_expanded=long)]
 
 
-def _vsan_rows(session, row: dict) -> list:
-    """Health, membership, resync and raw capacity — the same four the pane shows."""
-    from .. import inventory
-    from .. import storage as storage_info
-
-    if row.get("summary.type") != "vsan":
-        return []
-    esa = False
-    hosts: list = []
-    for cluster in inventory.rows_for(session, "cl"):
-        config = getattr(cluster.get("obj"), "configurationEx", None)
-        vsan = getattr(config, "vsanConfigInfo", None)
-        if vsan is None or not vsan.enabled:
-            continue
-        esa = bool(getattr(vsan, "vsanEsaEnabled", False))
-        prefix = cluster.get("path", "").rstrip("/") + "/"
-        hosts = [h for h in inventory.rows_for(session, "h")
-                 if h.get("path", "").startswith(prefix)]
-        break
-    if not hosts:
-        return []
-
-    try:
-        status = storage_info.vsan_status(session, hosts, esa=esa)
-    except Exception as exc:  # noqa: BLE001
-        log_absent("vsan rows", exc)
-        return []
-    if not status.nodes:
-        return []
-
-    unhealthy = [n for n in status.nodes if n.health != "healthy"]
-    rows = [
-        render.kv("architecture", "ESA (express storage)" if esa else "OSA (original)"),
-        render.kv("nodes", f"{len(status.nodes)}" + ("   all healthy" if not unhealthy else
-                  "   " + ", ".join(f"{n.host} ({n.health})" for n in unhealthy[:3])),
-                  "ok" if not unhealthy else "crit"),
-        render.kv("partition",
-                  f"{theme.WARN} nodes disagree about membership" if status.partitioned
-                  else f"{theme.OK} every node sees all {len(status.nodes)}",
-                  "crit" if status.partitioned else "ok"),
-        render.kv("resyncing",
-                  (f"{status.resync_objects} objects · "
-                   f"{human_bytes(status.resync_bytes)} left") if status.resync_objects
-                  else f"{theme.OK} nothing — safe to take a host out",
-                  "warn" if status.resync_objects else "ok"),
-    ]
-    if status.capacity:
-        rows.append(("raw capacity",
-                     Text(theme.bar(status.used_pct, objects.bar_cells()),
-                          style=theme.gradient(status.used_pct))
-                     + Text(f" {human_bytes(status.used)} of "
-                            f"{human_bytes(status.capacity)}  {status.used_pct:.0f}%",
-                            style="muted")))
-    return rows
-
-
 def _vm_list_rows(rows: list[dict]) -> list:
     """A list of VMs, the way both surfaces list them: power, name, address, size.
 
@@ -1009,14 +953,19 @@ def _vm_list_rows(rows: list[dict]) -> list:
 
 
 def _ds_blocks(row: dict, session):
-    """The datastore page. Its first two sections come from `pageview`, which is where the
-    TUI gets the same two; the bar's width is this surface's business."""
-    from .. import pageview
+    """The datastore page. Its first four sections come from `pageview`, which is where the
+    TUI gets the same four; every bar's width is this surface's business, and so is what
+    `--long` means here — on the vSAN table it opens the per-disk-group lines the page
+    opens with `b`."""
+    from .. import config, pageview
 
     return [
         *_as_kv(pageview.ds_blocks(session, row, bar_cells=_cli_bar_cells(12))),
         *_as_kv(pageview.ds_breakdown(session, row, bar_cells=_cli_bar_cells(16))),
-        ("VSAN", _vsan_rows(session, row)),
+        *_as_kv(pageview.vsan_blocks(
+            session, row, bar_cells=_cli_bar_cells(24),
+            width=render.console().width - 4, settings=config.settings(),
+            expanded=bool(getattr(session, "_zcli_long", False)))),
         *_attached_vm_block(session, row),
     ]
 

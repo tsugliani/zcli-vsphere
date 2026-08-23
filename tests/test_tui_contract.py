@@ -2530,11 +2530,11 @@ def test_disk_groups_are_labelled_by_something_unique():
     """
     import inspect
 
+    from zcli_vsphere import pageview
     from zcli_vsphere.storage import _device_name
-    from zcli_vsphere.tui.detail import DetailScreen
 
     # The uuid is what reaches the screen.
-    assert "group.uuid[:8]" in inspect.getsource(DetailScreen._vsan_balance_rows)
+    assert "group.uuid[:8]" in inspect.getsource(pageview._vsan_balance_rows)
 
     # And the device shortener keeps the end of the serial, where drives differ.
     raw = "t10.NVMe____WUS4CB032D7P3E4_________________________0020651083EE1400:2"
@@ -2569,12 +2569,15 @@ def test_balance_columns_yield_before_the_bar_does():
     """
     import inspect
 
+    from zcli_vsphere import pageview
     from zcli_vsphere.tui.detail import DetailScreen
 
-    source = inspect.getsource(DetailScreen._vsan_balance_rows)
-    assert "self.content_width()" in source, "the budget comes from the widget"
+    source = inspect.getsource(pageview._vsan_balance_rows)
     assert "show_spread" in source and "show_uuid" in source
     assert "theme.bar_cells(" in source, "and the bar takes what the columns leave"
+    # The budget is shared; the width it is budgeting against is the surface's own, and
+    # on this one it is the measured widget rather than the terminal.
+    assert "self.content_width()" in inspect.getsource(DetailScreen._ds_blocks)
 
 
 def test_eighth_blocks_distinguish_values_a_plain_bar_rounds_together():
@@ -2615,14 +2618,15 @@ def test_disk_groups_collapse_by_default():
     """
     import inspect
 
+    from zcli_vsphere import pageview
     from zcli_vsphere.tui.detail import DetailScreen
 
     source = inspect.getsource(DetailScreen.on_key)
     assert 'event.key == "b"' in source
     assert "_groups_expanded" in source
 
-    rows = inspect.getsource(DetailScreen._vsan_balance_rows)
-    assert "if not self._groups_expanded:" in rows, "groups are hidden until asked for"
+    rows = inspect.getsource(pageview._vsan_balance_rows)
+    assert "if not expanded:" in rows, "groups are hidden until asked for"
     assert "indent=6" in rows, "and indented under their host when shown"
 
 
@@ -2635,12 +2639,13 @@ def test_the_expand_hint_lives_in_the_block_heading():
     """
     import inspect
 
+    from zcli_vsphere import pageview
     from zcli_vsphere.tui.detail import DetailScreen
 
     heading = inspect.getsource(DetailScreen._vsan_heading)
     assert "collapse" in heading and "expand" in heading
 
-    rows = inspect.getsource(DetailScreen._vsan_balance_rows)
+    rows = inspect.getsource(pageview._vsan_balance_rows)
     # The hint text, not the word: `_groups_expanded` is the state and belongs here.
     assert "to expand" not in rows and "to collapse" not in rows, (
         "the hint must not be in a row or a header"
@@ -2656,8 +2661,7 @@ def test_bar_width_follows_the_terminal():
     from zcli_vsphere.config import Settings
     from zcli_vsphere.tui.detail import DetailScreen
 
-    source = inspect.getsource(DetailScreen._vsan_balance_rows)
-    assert "self.content_width()" in source
+    assert "self.content_width()" in inspect.getsource(DetailScreen._ds_blocks)
 
     auto = Settings()
     assert auto.auto_bars, "auto-size is the default — one layout for every terminal"
@@ -2676,10 +2680,11 @@ def test_collapsed_rows_say_so_on_the_row():
     """
     import inspect
 
+    from zcli_vsphere import pageview
     from zcli_vsphere.tui.detail import DetailScreen
 
-    balance = inspect.getsource(DetailScreen._vsan_balance_rows)
-    assert '"▾" if self._groups_expanded else "▸"' in balance
+    balance = inspect.getsource(pageview._vsan_balance_rows)
+    assert '"▾" if expanded else "▸"' in balance
 
     vms = inspect.getsource(DetailScreen._datastore_vms)
     assert '"▸ "' in vms and '"▾ "' in vms, "the VM rows that `e` opens need it too"
@@ -2734,7 +2739,7 @@ def test_widths_are_measured_from_the_widget_not_the_terminal():
     assert "info_width(self.app.size.width)" in source, "with the estimate as a fallback"
 
     # The consumers use the measurement.
-    for method in (DetailScreen._vsan_balance_rows, DetailScreen._cluster_blocks):
+    for method in (DetailScreen._ds_blocks, DetailScreen._cluster_blocks):
         assert "self.content_width()" in inspect.getsource(method)
 
 
@@ -5330,12 +5335,12 @@ def test_the_vsan_block_states_what_it_cannot_reach():
     assuming the page is complete."""
     import inspect
 
-    from zcli_vsphere.tui.detail import DetailScreen
+    from zcli_vsphere import pageview
 
-    source = inspect.getsource(DetailScreen._vsan_rows)
+    source = inspect.getsource(pageview.vsan_blocks)
     assert "vSAN Management API" in source
 
-    health = inspect.getsource(DetailScreen._vsan_health_rows)
+    health = inspect.getsource(pageview._vsan_health_rows)
     for expected in ("nodes", "partition", "resyncing", "raw capacity"):
         assert expected in health
     # The capacity figure is raw, before replication — a distinction that matters, since

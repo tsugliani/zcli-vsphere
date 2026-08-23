@@ -5,7 +5,7 @@
 **61 files, +6,667 / −6,189** and the tests **94 files, +1,567 / −856**.
 
 The work is the audit in `docs/opus-xhigh-report.md` — items 1–19 and 21–24 complete,
-item 20 seven pairs of thirteen — plus six things reported directly.
+item 20 eight pairs of thirteen — plus six things reported directly.
 
 Read this in three passes if you are short of time: **§1 what changed for you**, then
 **§2 what changed under it**, then **§3 the three places I was wrong**, which is where a
@@ -89,7 +89,7 @@ members wait for Tools. This tool no longer reads that table back, prints it, or
 
 ### Pages that changed content (item 20)
 
-Seven of thirteen builder pairs are now one function serving both surfaces.
+Eight of thirteen builder pairs are now one function serving both surfaces.
 
 | Page | The command line gains | The page gains |
 |---|---|---|
@@ -97,6 +97,7 @@ Seven of thirteen builder pairs are now one function serving both surfaces.
 | vApp | — | — (both lose the start order) |
 | datastore | host **names**, each mount's accessibility, and which host in the cluster cannot see it | `uncommitted` |
 | datastore · where the space went | the two sentences under the bars — how many VMs were read, and what the unattributed remainder is | — |
+| datastore · vSAN | which cluster it belongs to, auto-claim, checksum, the master node, who sees what when partitioned, what the raw figure excludes — and the **per-host disk-balance table**, which `--long` expands the way `b` expands it on the page | — |
 | host | the release name and `↑ … 14 behind` | `datastores` and `networks` counts |
 | cluster | an `evc` row it did not have | `memory —` rather than `0 GB total` on an empty cluster |
 
@@ -205,11 +206,14 @@ cluster resolves to none.
 
 ## 4 · What is not done
 
-**Item 20, six pairs of thirteen.** The VM page (62 CLI / 116 TUI lines), the rest of the
-cluster page — its CAPACITY is shared, its UTILISATION and PER HOST are not — and the vSAN
-rows and the VM-listing rows, each a pair of its own. The breakdown rows are done, and the
-evacuation rows: the two had drifted into different sentences for the same facts, and the
-page's wording won everywhere it said more.
+**Item 20, five pairs of thirteen.** The VM page (62 CLI / 116 TUI lines), the rest of the
+cluster page — its CAPACITY is shared, its UTILISATION and PER HOST are not — and the
+VM-listing rows, the VM storage rows and the VM utilisation rows, each a pair of its own.
+The breakdown rows, the vSAN rows and the evacuation rows are done.
+
+The vSAN merge is the one to look at against a real cluster: the demo fixture has a vSAN
+datastore and no vSAN-enabled cluster behind it, so the parity guard compares two empty
+sections. It was checked by hand against `vcf910400` instead, collapsed and `--long`.
 
 The cluster page is where the next real finding is likely to be: the two surfaces read the
 same four properties from *different shapes* — the page off the `summary` managed object,

@@ -604,6 +604,15 @@ class PageBlocks:
 
     def _ds_blocks(self):
         row = self.row
+        # VSAN is shared as well; what stays here is the heading, which carries this
+        # surface's key hint, and the four layout numbers the table budgets against.
+        (_vsan_title, vsan_rows), = pageview.vsan_blocks(
+            self.app.session, row,
+            bar_cells=self.bar_cells_for(LABEL, ["100.0 TB of 100.0 TB"]),
+            width=self.content_width() - SECTION_INDENT,
+            settings=self.app.settings,
+            expanded=self._groups_expanded,
+        )
         return [
             # CAPACITY and ATTACHED come from `pageview`, which is where the command line
             # gets the same two. The bar's width is this pane's business and is passed in.
@@ -613,7 +622,7 @@ class PageBlocks:
             *pageview.ds_breakdown(
                 self.app.session, row,
                 bar_cells=self.bar_cells_for(LABEL, ["100.0 GB  100%"])),
-            (self._vsan_heading(), self._vsan_rows()),
+            (self._vsan_heading(), vsan_rows),
             (
                 self._heading_with_hint(
                     f"VIRTUAL MACHINES ({len(row.get('vm') or [])})",
@@ -814,216 +823,6 @@ class PageBlocks:
             "VSAN", "b",
             ("collapse" if self._groups_expanded else "expand") + " disk groups",
         )
-    def _vsan_rows(self):
-        """vSAN settings, limited to what the core API actually exposes.
-
-        Deduplication and compression live in the vSAN Management SDK — a separate endpoint
-        this tool does not speak — so they are named as unavailable rather than guessed at.
-        """
-        if self.row.get("summary.type") != "vsan":
-            return []
-
-        from .. import inventory
-
-        rows = []
-        balance: list = []
-        try:
-            clusters = inventory.rows_for(self.app.session, "cl")
-        except Exception as exc:  # noqa: BLE001
-            log_absent("vsan rows", exc)
-            return []
-
-        for cluster in clusters:
-            config = getattr(cluster.get("obj"), "configurationEx", None)
-            vsan = getattr(config, "vsanConfigInfo", None)
-            if vsan is None or not vsan.enabled:
-                continue
-            default = getattr(vsan, "defaultConfig", None)
-            esa = getattr(vsan, "vsanEsaEnabled", None)
-            rows += [
-                ("cluster", cluster.get("name", "?"), None),
-                ("architecture", "ESA (express storage)" if esa else "OSA (original)", None),
-                ("enabled", "yes", theme.GREEN),
-                ("auto-claim disks",
-                 "yes" if getattr(default, "autoClaimStorage", False) else "no", None),
-            ]
-            checksum = getattr(default, "checksumEnabled", None)
-            if checksum is not None:
-                rows.append(("checksum", "yes" if checksum else "no",
-                             theme.state_colour(bool(checksum))))
-            balance = self._vsan_balance_rows(cluster)
-            break
-
-        if rows:
-            rows += self._vsan_health_rows(cluster, esa=bool(esa))
-            rows.append((
-                CONTINUED,
-                Text("the health check catalogue, dedup savings and per-object compliance "
-                     "are reported only by the vSAN Management API, which this tool does "
-                     "not speak", style=theme.MUTED),
-                None,
-            ))
-        return rows + balance
-    def _vsan_health_rows(self, cluster, *, esa: bool):
-        """What you watch during maintenance: are all the nodes there, and is it rebuilding.
-
-        A vSAN partition is the condition that halves your availability while every VM
-        keeps running, so the membership check is stated even when it passes — a silent
-        check is one nobody knows is being made.
-        """
-        from .. import inventory
-        from .. import storage as storage_info
-
-        prefix = cluster.get("path", "").rstrip("/") + "/"
-        try:
-            hosts = [r for r in inventory.rows_for(self.app.session, "h")
-                     if r.get("path", "").startswith(prefix)]
-            status = storage_info.vsan_status(self.app.session, hosts, esa=esa)
-        except Exception as exc:  # noqa: BLE001 - the rest of the page is still worth showing
-            log_absent("vsan health rows", exc)
-            return []
-        if not status.nodes:
-            return []
-
-        rows = []
-        line = Text(plural(len(status.nodes), "node"),
-                    style=theme.INK)
-        unhealthy = [n for n in status.nodes if n.health != "healthy"]
-        if unhealthy:
-            line.append(f" · {len(unhealthy)} not healthy: "
-                        + ", ".join(f"{n.host} ({n.health})" for n in unhealthy[:3]),
-                        style=theme.RED)
-        else:
-            line.append("   all healthy", style=theme.GREEN)
-        master = next((n.host for n in status.nodes if n.state == "master"), "")
-        if master:
-            line.append(f" · master {short_host(master)}", style=theme.MUTED)
-        rows.append(("nodes", line, None))
-
-        if status.partitioned:
-            seen = ", ".join(f"{short_host(n.host)} sees {n.members}" for n in status.nodes)
-            rows.append(("partition",
-                         Text(f"{theme.WARN} nodes disagree about membership — {seen}",
-                              style=theme.RED), None))
-        else:
-            rows.append(("partition",
-                         Text(f"{theme.OK} every node sees all {len(status.nodes)}",
-                              style=theme.GREEN), None))
-
-        if status.resync_objects:
-            resync = Text(plural(status.resync_objects, "object"), style=theme.ORANGE)
-            if status.resync_bytes:
-                resync.append(f" · {human_bytes(status.resync_bytes)} left",
-                              style=theme.ORANGE)
-            resync.append("   a host taken out now would rebuild twice", style=theme.MUTED)
-            rows.append(("resyncing", resync, None))
-        else:
-            rows.append(("resyncing",
-                         Text(f"{theme.OK} nothing — safe to take a host out",
-                              style=theme.GREEN), None))
-
-        if status.capacity:
-            cells = self.bar_cells_for(LABEL, [f"{human_bytes(status.used)} of "
-                                               f"{human_bytes(status.capacity)}"])
-            bar = Text(theme.bar(status.used_pct, cells),
-                       style=theme.gradient(status.used_pct))
-            bar.append(f" {human_bytes(status.used)} of {human_bytes(status.capacity)}",
-                       style=theme.INK)
-            bar.append(f"  {status.used_pct:.0f}%", style=theme.MUTED)
-            rows.append(("raw capacity", bar, None))
-            rows.append((CONTINUED,
-                         Text(f"across {plural(status.disks, 'capacity device')} · "
-                              f"{human_bytes(status.free)} free — before the policy's "
-                              f"replicas, which is what a VM's own figures already "
-                              f"account for", style=theme.MUTED), None))
-        return rows
-    def _vsan_esa(self) -> bool:
-        from .. import inventory
-
-        try:
-            for cluster in inventory.rows_for(self.app.session, "cl"):
-                config = getattr(cluster.get("obj"), "configurationEx", None)
-                vsan = getattr(config, "vsanConfigInfo", None)
-                if vsan is not None and vsan.enabled:
-                    return bool(getattr(vsan, "vsanEsaEnabled", False))
-        except Exception as exc:  # noqa: BLE001
-            log_absent("vsan esa", exc)
-            pass
-        return False
-    def _vsan_balance_rows(self, cluster):
-        """Per-host capacity usage, and how evenly it sits across that host's disks.
-
-        The host figure alone hides the thing that bites: a rebuild targets a *disk*, so
-        one device at 90% while its neighbours sit at 30% refuses writes long before the
-        host looks full. vSAN health calls the gap disk balance and flags it at 30%.
-        """
-        from .. import inventory
-        from .. import storage as storage_info
-
-        prefix = cluster.get("path", "").rstrip("/") + "/"
-        try:
-            hosts = [r for r in inventory.rows_for(self.app.session, "h")
-                     if r.get("path", "").startswith(prefix)]
-            balance = storage_info.vsan_disk_balance(self.app.session, hosts)
-        except Exception as exc:  # noqa: BLE001 - the rest of the page is still worth showing
-            log_absent("vsan balance rows", exc)
-            return []
-        if not balance:
-            return []
-
-        # Budget the row against the pane. These rows are indented to the value column,
-        # so the space left is smaller than it looks — and a wrapped bar is worse than a
-        # short one. The optional columns give way before the bar does.
-        LABEL, PCT, DISKS, PTS = 22, 7, 7, 6   # noqa: N806 - a width budget reads as one
-        SPREAD, UUID = 15, 11                  # noqa: N806
-        # The section renderer indents a blank-label row by three, and this table adds two
-        # of its own. Both were missing from the first budget, which overran by exactly
-        # that much at narrow widths.
-        INDENT = 5                             # noqa: N806
-        # Full width, not indented to the value column: this is a table with its own
-        # header, so the label column would cost nineteen cells to repeat what the header
-        # already says — and at 100 columns that was the difference between fitting and
-        # wrapping every row.
-        available = self.content_width() - INDENT - LABEL - PCT - DISKS - PTS
-
-        show_spread = available - SPREAD >= 10
-        show_uuid = show_spread and available - SPREAD - UUID >= 12
-        # What is left after the figures is offered to the bar; theme.bar_cells applies
-        # the setting and the bounds. The pane measurement behind `available` comes from
-        # the terminal size Textual reports — the same value `tput cols` would give,
-        # refreshed on resize.
-        spent = (SPREAD if show_spread else 0) + (UUID if show_uuid else 0)
-        bar_width = theme.bar_cells(available - spent, self.app.settings)
-
-        # ESA claims every device into one pool per host; only OSA has disk groups, and a
-        # column headed for the wrong architecture is a column that teaches the wrong thing.
-        grouping = "STORAGE POOL" if self._vsan_esa() else "DISK GROUP"
-        header = (f"{f'HOST / {grouping}':<{LABEL}}{'USED':<{bar_width + PCT}}"
-                  f"{'DISKS':<{DISKS}}")
-        if show_spread:
-            header += "SPREAD ACROSS DISKS"
-        else:
-            header += "SPREAD"
-        rows = [("", Text(""), None), ("", Text("  " + header, style=theme.MUTED), None)]
-        for entry in balance:
-            # A disclosure triangle on the row, not just a hint in the heading: a hint
-            # tells you a key exists, a triangle tells you *this line* has more behind it.
-            mark = "▾" if self._groups_expanded else "▸"
-            rows.append(("", self._balance_line(
-                f"{mark} {short_host(entry.host)}", entry, indent=2, bold=True,
-                width=bar_width, spread=show_spread), None))
-            if not self._groups_expanded:
-                continue
-            # The group is the unit that fails and rebuilds, so it is the layer between
-            # "this host is fine" and "this disk is nearly full" — indented to say so.
-            for number, group in enumerate(entry.group_list, start=1):
-                # The uuid, not the device name: four identical drives in a host share a
-                # model and even a serial suffix, so only the group uuid is unique.
-                rows.append(("", self._balance_line(
-                    f"group {number}", group, indent=6, width=bar_width,
-                    spread=show_spread,
-                    note=group.uuid[:8] if show_uuid else ""), None))
-        return rows
     def _network_vms(self):
         """Which NIC connects each VM here, with its MAC — and the VM's other NICs faded.
 
