@@ -161,7 +161,7 @@ renames and the removals below.)
 
 ### Tests
 
-**903 unit tests (928 collected including the vcsim tier), in random order. The
+**904 unit tests (929 collected including the vcsim tier), in random order. The
 suite went from 336s to 220s.**
 
 `settle(pilot)` replaced 173 hand-tuned wait loops with **fourteen different values of N**
@@ -179,7 +179,8 @@ New guards, each mutation-tested by putting the fault back:
 - the modal skeleton's pane padding and bar colours
 - the README's command table equals the command tree
 - every picture the README points at exists
-- shared page sections match row by row on both surfaces
+- shared page sections match row by row on both surfaces — 22 of them now, up from 8
+- no surface draws a VM listing row itself
 - one definition each for the shared formatters
 
 `pyproject.toml` gained `C901` and `PLR0915` at 40/120 — ceilings set just above today's
@@ -224,16 +225,17 @@ The vSAN merge is the one to look at against a real cluster: the demo fixture ha
 datastore and no vSAN-enabled cluster behind it, so the parity guard compares two empty
 sections. It was checked by hand against `vcf910400` instead, collapsed and `--long`.
 
-The cluster page is where the next real finding is likely to be: the two surfaces read the
-same four properties from *different shapes* — the page off the `summary` managed object,
-the command line off the flattened row — which is how one of them came to carry `evc` and
-the other did not, and which made the first version of the shared builder print zeros on
-one surface.
+The reading-two-shapes hazard is worth remembering rather than closing: the cluster's four
+capacity properties are on the `summary` managed object for the page and flattened onto the
+row for the command line, which is how one of them came to carry `evc` and the other did
+not, and which made the first version of that shared builder print zeros on one surface.
+Every builder that could hit it now reads either shape, and the demo fixture would not have
+caught any of them.
 
 **`docs/shortcuts.md` still claims to be current and is not.** It opens "checked against
 the code" and predates `S`, `m`, `+`, `b` and `Shift+Q`. Generate it or delete it.
 
-**`TODO.md` says "615 tests, and almost none of them runs a command".** There are 903, and
+**`TODO.md` says "615 tests, and almost none of them runs a command".** There are 904, and
 `test_cli_commands.py` has 136.
 
 ---
