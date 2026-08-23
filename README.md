@@ -11,7 +11,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-910%20unit%20%C2%B7%2086%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-951%20unit%20%C2%B7%2086%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -511,7 +511,7 @@ both spellings invites you to wonder how they differ.
 | `vm disk` | `list` · `grow` · `add` | virtual disks — growing one is refused if it would shrink |
 | `vm hw` | `set` · `iso` | CPU, memory and the CD drive |
 | `vm props` | `list` · `set` | vApp properties *on a VM* — vCenter's overloading, not ours |
-| `vm guest` | `info` | what VMware Tools reports from inside |
+| `vm guest` | `info` · `list` · `get` · `get-all` · `set` · `delete` | what VMware Tools reports from inside |
 | `vm tag` | `list` · `add` · `rm` | categories and tags, over the REST API |
 | `host` | `list` · `info` · `vmknics` · `ssh` | ESXi hosts — nine sections of detail, and a shell on one |
 | `host service` | `list` · `start` · `stop` · `restart` · `enable` · `disable` | SSH, NTP, the lot — start, stop and boot policy |

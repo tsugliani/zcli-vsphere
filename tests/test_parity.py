@@ -976,6 +976,10 @@ ONE_SURFACE_ONLY = {
     "auto-playbooks": "shell snippets somebody would copy, not a command with output",
     "look-icons": "the icon fallback is a property of the TUI's own drawing",
     "lifecycle": "a topic landing page, whose children carry both",
+    # Not a property of the feature, unlike the four above: data sets have no TUI surface
+    # yet. Written here rather than left as a passing test so the gap is visible — the
+    # page gains its second picture when the pane exists.
+    "op-datasets": "no TUI surface yet — a pane is owed, and this line goes when it lands",
 }
 
 

@@ -357,6 +357,11 @@ cluster resolves to none.
 
 ## 4 · What is not done
 
+**Data sets have no TUI surface.** The commands and the website page are there; the pane
+is not, so `op-datasets` is the one page on the site showing a single surface, and it is
+named in `ONE_SURFACE_ONLY` with that reason rather than left to pass quietly.
+
+
 **Item 20 is done** — all thirteen. One thing inside it was deliberately *not* merged and
 is the gap worth a decision: a datastore's VM list shows each VM's **disks** on the page
 and its vCPU and memory on the command line, and a portgroup's shows each VM's **NICs** on
