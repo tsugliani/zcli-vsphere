@@ -927,32 +927,6 @@ def _host_config_blocks(session, row: dict) -> list:
             for title, rows in hostview.config_blocks(detail, nics_expanded=long)]
 
 
-def _breakdown_rows(session, row: dict) -> list:
-    """The same decomposition the datastore page shows, from one batched read."""
-    from .. import inventory
-    from .. import storage as storage_info
-
-    refs = {getattr(v, "_moId", None) for v in (row.get("vm") or [])}
-    if not refs:
-        return []
-    try:
-        vms = [v for v in inventory.rows_for(session, "vm") if v["moref"] in refs]
-        breakdown = storage_info.datastore_breakdown(session, row, vms)
-    except Exception as exc:  # noqa: BLE001
-        log_absent("breakdown rows", exc)
-        return []
-    if not breakdown.used:
-        return []
-
-    rows = []
-    for label, size, part in breakdown.parts():
-        pct = size / breakdown.used * 100
-        rows.append((label, Text(theme.bar(pct, objects.bar_cells()),
-                                 style=theme.STORAGE_PART[part])
-                     + Text(f" {human_bytes(size)}  {pct:.0f}%", style="muted")))
-    return rows
-
-
 def _vsan_rows(session, row: dict) -> list:
     """Health, membership, resync and raw capacity — the same four the pane shows."""
     from .. import inventory
@@ -1041,7 +1015,7 @@ def _ds_blocks(row: dict, session):
 
     return [
         *_as_kv(pageview.ds_blocks(session, row, bar_cells=_cli_bar_cells(12))),
-        ("WHERE THE SPACE WENT", _breakdown_rows(session, row)),
+        *_as_kv(pageview.ds_breakdown(session, row, bar_cells=_cli_bar_cells(16))),
         ("VSAN", _vsan_rows(session, row)),
         *_attached_vm_block(session, row),
     ]

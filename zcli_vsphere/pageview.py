@@ -636,6 +636,55 @@ def _ds_gaps(session, row: dict) -> list:
             out.append(("mounted on", line, None))
     return out
 
+def ds_breakdown(session, row: dict, *, bar_cells: int) -> list:
+    """What is using this datastore, by what the space actually is — for both surfaces.
+
+    vSphere reports usage as one number. This takes it apart from the VMs' own file
+    layouts — the same classification each VM page makes — because the categories an
+    operator can act on are not vSAN's internal ones: a snapshot can be deleted, a swap
+    file cannot, and "not attributable to a VM" is its own answer.
+
+    The command line gains the two sentences under the bars. Both were on the page only,
+    and both answer a question the figures raise and do not settle: whether a VM on two
+    datastores has been counted twice, and what the leftover is. A decomposition that
+    does not add up is read as a bug in the tool until something says otherwise.
+    """
+    from . import storage as storage_info
+
+    refs = {getattr(v, "_moId", None) for v in (row.get("vm") or [])}
+    if not refs:
+        return [("WHERE THE SPACE WENT", [])]
+    try:
+        vms = [v for v in inventory.rows_for(session, "vm") if v["moref"] in refs]
+        breakdown = storage_info.datastore_breakdown(session, row, vms)
+    except Exception as exc:  # noqa: BLE001 - the capacity block above still stands
+        log_absent("ds breakdown rows", exc)
+        return [("WHERE THE SPACE WENT", [])]
+
+    parts = breakdown.parts()
+    if not parts or not breakdown.used:
+        return [("WHERE THE SPACE WENT", [])]
+
+    rows = []
+    for label, size, part in parts:
+        pct = size / breakdown.used * 100
+        line = Text(theme.bar(pct, bar_cells), style=theme.STORAGE_PART[part])
+        line.append(f" {human_bytes(size)}", style=theme.INK)
+        line.append(f"  {pct:.0f}%", style=theme.MUTED)
+        rows.append((label, line, None))
+
+    rows.append((CONTINUED,
+                 Text(f"{breakdown.vms} VMs read · a VM's files are counted where they "
+                      f"live, so one spanning two datastores is not counted twice",
+                      style=theme.MUTED), None))
+    if breakdown.unattributed:
+        rows.append((CONTINUED,
+                     Text("what is left is vSAN's own objects, templates, and anything "
+                          "this datastore does not list as a VM", style=theme.MUTED),
+                     None))
+    return [("WHERE THE SPACE WENT", rows)]
+
+
 def update_rows(update, feed, *, hint=None) -> list:
     """The update block, for either page that shows one.
 

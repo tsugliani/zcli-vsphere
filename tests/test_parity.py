@@ -432,16 +432,21 @@ def test_the_cli_shows_every_section_the_tui_does():
         "these sections are on the detail page and not in `info`: " + repr(missing))
 
 
-# Types whose page sections come from one builder in `pageview`, rather than from two that
-# agree today. Each entry is the shared function and the sections it owns; the merge is
-# type by type, and this list is how far it has got.
-SHARED_PAGES = {
-    "pg": ("net_blocks", ("NETWORK",)),
-    "va": ("vapp_blocks", ("STATE",)),
-    "ds": ("ds_blocks", ("CAPACITY", "ATTACHED")),
-    "h": ("host_blocks", ("STATE", "HARDWARE", "LOAD")),
-    "cl": ("cluster_capacity", ("CAPACITY",)),
-}
+# Page sections that come from one builder in `pageview`, rather than from two that agree
+# today. Each entry is the object type, the shared function, and the sections it owns; the
+# merge is section by section, so one type appears as many times as it has been merged.
+SHARED_PAGES = (
+    ("pg", "net_blocks", ("NETWORK",)),
+    ("va", "vapp_blocks", ("STATE",)),
+    ("ds", "ds_blocks", ("CAPACITY", "ATTACHED")),
+    ("ds", "ds_breakdown", ("WHERE THE SPACE WENT",)),
+    ("h", "host_blocks", ("STATE", "HARDWARE", "LOAD")),
+    ("cl", "cluster_capacity", ("CAPACITY",)),
+)
+
+# Which of them are told how wide a bar is. The rest take the row and, mostly, a session:
+# layout is a parameter and data is not, so only the ones that draw a bar have one.
+BAR_BUILDERS = ("ds_blocks", "ds_breakdown", "host_blocks")
 
 
 def _no_bar(value) -> str:
@@ -479,13 +484,12 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
     session = DemoSession()
     checked = 0
 
-    for tag, (shared_name, owned) in SHARED_PAGES.items():
+    for tag, shared_name, owned in SHARED_PAGES:
         rows = rows_for(session, tag)
         if not rows:
             continue
         row = rows[0]
-        # `ds_blocks` needs to be told how wide its bar is; the others take the row.
-        extra = {"bar_cells": 12} if shared_name in ("ds_blocks", "host_blocks") else {}
+        extra = {"bar_cells": 12} if shared_name in BAR_BUILDERS else {}
         # `cluster_capacity` reads the row and nothing else — no session, no bar.
         build = getattr(pageview, shared_name)
         shared = dict(build(row) if shared_name == "cluster_capacity"
@@ -504,7 +508,7 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
             assert got == want, f"{tag}.{section} differs on the command line: {got} != {want}"
             checked += 1
 
-    assert checked >= 8, f"only {checked} shared sections were compared"
+    assert checked >= 9, f"only {checked} shared sections were compared"
 
 
 def _documented_commands() -> list[tuple[str, str]]:
