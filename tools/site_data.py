@@ -64,6 +64,105 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.0",
+        date="2026-08-23",
+        headline="Configure a machine that has no network path to it — and let it answer "
+                 "back. Plus a command tree swept for names that meant two things.",
+        highlights=(
+            Case(
+                slug="rel-030-datasets",
+                title="A firewall you cannot reach, configured anyway",
+                prose="""A data set is key/value data on the VM's <em>vCenter object</em>,
+                and VMware Tools inside the guest reads it over the hypervisor backdoor. No
+                route, no port, no address, no credential, nothing listening. The case it
+                answers has no other good answer: an appliance cloned from a template has no
+                address yet, and the thing that would give it one needs a network to arrive.
+                <code>vm guest set-all</code> puts the whole configuration on in one command
+                — from repeated <code>--set</code>, from a flat JSON object, or piped in on
+                stdin by whatever computed it. The example on the page delivers the packet
+                filter rule that <em>opens management ssh</em>, so there is no way in until
+                it lands and no way to land it but this.""",
+                tui="",
+                cli="guest-bundle",
+                command="zcli-vsphere vm guest get-all guestset02 -d com.zpod.fw",
+                note="""Driven hard against a lab rather than reasoned about. The three
+                ceilings were bisected and one of them was wrong here — a description is
+                4096 bytes, not the documented 1024, so this tool had been refusing
+                descriptions vCenter accepts. A 1 MB value reaches the guest byte-exact
+                (md5 checked <em>inside</em> the VM), and nothing caps the total: 40 MB went
+                into one data set without a complaint.""",
+            ),
+            Case(
+                slug="rel-030-guest-writes",
+                title="…and the guest can answer back",
+                prose="""The channel runs both ways, and nobody had tried it. A data set
+                created with <code>--guest-access READ_WRITE</code> accepts
+                <code>vmtoolsd --cmd &#x27;datasets-set-entry …&#x27;</code> from inside, so an
+                appliance can report the address it chose or a build can say it finished —
+                still with no route to anything. A loop in the guest rewriting a token every
+                ten seconds shows up on the command line <strong>within the poll
+                resolution</strong>, and nothing is cached. The guest cannot <em>create</em> a
+                data set, only write into one you made; <code>READ_ONLY</code> and
+                <code>NONE</code> both refuse it loudly.""",
+                tui="",
+                cli="guest-beacon",
+                command="zcli-vsphere vm guest get-all guestset01 -d com.zpod.beacon",
+                note="""Two things to design around, both measured: a guest-written value
+                carries <em>no provenance</em> — vCenter records nothing about who wrote it —
+                and reading several keys is several round trips, so a bundle read while the
+                guest is writing can be torn.""",
+            ),
+            Case(
+                slug="rel-030-sections",
+                title="Every section of every page is also a command",
+                prose="""<code>host info esxi11 -s vmkernel-ports</code> is the fourth thing
+                you type in a row and there was no shorter way to say it. Now
+                <code>host vmkernel-ports esxi11</code> <em>is</em> that call, with
+                <code>--section</code> bound by a factory built from <code>info</code>'s own
+                signature — so a flag added to <code>info</code> arrives on all sixty of them
+                the same day, and a test compares the two outputs byte for byte. Seven types,
+                every section each of them can draw.""",
+                tui="host_detail_update_block",
+                cli="host-network",
+                keys="Enter on a host",
+                command='zcli-vsphere host info esxi11 -s "network-topology, vmkernel-ports"',
+            ),
+            Case(
+                slug="rel-030-vmknics",
+                title="`host vmknics`, with the facts that tell adapters apart",
+                prose="""It printed <code>esxi11  vmk0 vmk1 vmk10 vmk50</code> — four names
+                and no facts, on a command whose whole purpose is picking the adapter on the
+                storage subnet. It now prints the address, netmask, gateway, VLAN and
+                services, measured across every host in the answer so an adapter on the wrong
+                subnet is visible without reading a row. Two of those were not being read at
+                all: a gateway belongs to the TCP/IP stack a port sits on, and a VLAN to the
+                portgroup behind it. It also moved out of <code>datastore</code>, where it
+                had been hidden from everybody asking the question for any other reason.""",
+                tui="",
+                cli="vmknics",
+                command="zcli-vsphere host vmknics",
+            ),
+            Case(
+                slug="rel-030-names",
+                title="Names that meant two things, swept",
+                prose="""<code>net</code> → <code>network</code>, <code>ds</code> →
+                <code>datastore</code>, <code>tasks</code>/<code>events</code> singular,
+                <code>updates</code> → <code>env version</code>, <code>tag create</code> →
+                <code>tag add</code>, <code>vapp add</code>/<code>remove</code> →
+                <code>vapp vm add</code>/<code>rm</code> — that last pair sat beside
+                <code>vapp create</code>/<code>rm</code> with the opposite blast radius. Four
+                TUI keys moved for the same reason, each having meant two things. Three
+                <code>--json</code> fields changed to agree with every other command. All of
+                it now, before the tool is on PyPI, rather than frozen by a version
+                number.""",
+                tui="help_overlay",
+                cli="find-sections",
+                keys="?",
+                command="zcli-vsphere host info esxi11 --section ?",
+            ),
+        ),
+    ),
+    Release(
         version="0.2.5",
         date="2026-08-21",
         headline="Storage vMotion, NFS datastores mounted where they are missing, and a "

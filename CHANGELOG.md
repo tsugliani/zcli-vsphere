@@ -19,6 +19,56 @@ cannot fall behind the file, and the file is still the only place the changelog 
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-08-23
+
+A minor bump rather than a patch, and deliberately: **this release renames commands, removes
+two, and changes three `--json` fields.** Anything scripted against 0.2.5 should be read
+against the table below before upgrading. Nothing is on PyPI yet, which is why these are
+being made now rather than frozen by a version number — and why no aliases were kept for the
+renames, except the two group spellings noted.
+
+### Breaking
+
+**Commands renamed.**
+
+| Was | Is | Why |
+|---|---|---|
+| `net …` | `network …` (`net` still works, hidden) | a group called `net` reads as an abbreviation of something, and which something is what `--help` is for |
+| `ds …` | `datastore …` (`ds` still works, hidden) | same |
+| `vm templates` | `vm template list` | the last plural in a tree that had been swept singular |
+| `tasks` / `events` | `task` / `event` | as above, including `vm task` and `vm event` |
+| `updates` | `env version` | a command called `update` that has never applied one; it belongs to the group whose subject it already was |
+| `tag create` | `tag add` | `add` everywhere else |
+| `template force-sync` | `template sync --force` | the only hyphenated verb, and the only place "the same thing, harder" was a separate command |
+| `vapp add` / `vapp remove` | `vapp vm add` / `vapp vm rm` | they sat beside `vapp create` / `vapp rm` with the opposite blast radius — one takes a VM *out* of the container, the other destroys the container |
+| `datastore vmknics` | `host vmknics` | a VMkernel port is a property of a host; it lived under `datastore` because the one thing consuming it was `datastore add --vmknic` |
+| `list --show` | `list --fields` | `find` already called it that |
+| `env test --all` | `env test --all-envs` | the spelling the other nine use |
+
+**Commands removed.** `vapp order`, `vapp order-set` and `vapp vm add --group`. The
+start-order table is gone from both surfaces, from `vapp info --json` and from `vapp list`'s
+`GROUPS` column. **vCenter still runs a vApp's members in the order the vApp declares** —
+that is `PowerOnVApp_Task`, delays and wait-for-Tools included, and `vapp on` still warns
+when a member waits for Tools. This tool no longer reads that table back, prints it, or sets
+it.
+
+**`--json` payloads.** Three fields changed, each because it disagreed with every other
+command:
+
+- `env version --json` emits `env`, not the internal `_env`.
+- `find`, `ls` and `related` emit `type`, not `tag`.
+- `template list --json` emits `null` for an environment that would not answer, where it
+  emitted `false` — the same word as "this vCenter does not have it", which leads to the
+  opposite action.
+- `vapp info --json` no longer carries `start-order`.
+
+**Four TUI keys moved**, each because it meant two things: vApp suspend `u` → `z`; host
+exit-maintenance `x` → `M` (`x` is the actions pane everywhere); host services `r`/`e`/`d` →
+`R`/`b`/`B`; mount select-all `a` → `^A`.
+
+**Errors now go to stderr.** `2>/dev/null` used to hide nothing, and a failure landed inside
+a payload being piped to `jq`.
+
 ### Added
 
 - **vSphere Data Sets — configuring a machine you cannot reach.** `vm guest set`, `get`,
@@ -77,6 +127,41 @@ cannot fall behind the file, and the file is still the only place the changelog 
   host made; `READ_ONLY` and `NONE` both refuse it loudly with `access-denied`, so this
   direction has none of the silence that makes `guest=NONE` a trap; and a guest-written
   value carries **no provenance** — vCenter records nothing about who wrote it.
+
+- **Every section of every detail page is also a command.** `host load esxi11` is
+  `host info esxi11 -s load` down to the byte — it *is* that call, with `--section` bound by
+  a factory built from `info`'s own signature, so a flag added to `info` arrives on all sixty
+  of them the same day. `pool cpu`, `cluster drs`, `vm storage`, `host vmkernel-ports`:
+  seven types, every section each of them can draw. Hidden from `--help`, because ten more
+  lines per group would bury `list` and `info`, and named in `info`'s own help instead.
+
+- **`ls --tree`, with `--depth N`.** Built on the same `inventory.ls` the flat listing uses,
+  so whatever one level shows, the tree shows for all of them.
+
+- **`ls` of a folder shows the vApps in it.** A vApp lives in two hierarchies and this tool
+  builds its path from the compute one, so no prefix walk down `/dc/vm/…` could ever reach
+  it: a folder holding six vApps listed the one sub-folder and stopped.
+
+- **`find` takes a moref**, matched exactly — `vm-10` deliberately does not match `vm-1040`.
+  A moref is the identifier most often *in hand*, since every task, alarm, log line and
+  `--json` payload carries one, and "which object is `vm-1040`, and where does it live" was
+  the question this search could not answer.
+
+- **`host vmknics` says what each adapter *is*.** The old listing printed
+  `esxi11  vmk0 vmk1 vmk10 vmk50` — four names and no facts, on a command whose whole
+  purpose is picking the adapter on the storage subnet. It now prints the address, netmask,
+  gateway, VLAN and services, with columns measured across every host in the answer so the
+  rows line up down the page. Two of those were not being read at all: a gateway belongs to
+  the TCP/IP stack a port sits on, and a VLAN to the portgroup behind it, so both read as
+  absent from the vnic itself.
+
+- **`-n/--limit` on every listing, and on `find`, which had none** — a broad search across
+  four vCenters printed everything. `0` means everything; `task` and `event` keep 20, because
+  a history has no end. On a grouped `find` the limit is *per group*, since a global cut
+  would drop whole types depending on the fixed group order.
+
+- **`list --sort` takes a `-` prefix to reverse**, and keeps empty rows last, through the
+  same code `find --sort` uses. It had its own two-line sort with neither.
 
 ### Changed
 
