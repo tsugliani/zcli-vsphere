@@ -368,6 +368,30 @@ zcli-vsphere vm keys --filter zbox "systemctl restart sshd" @enter -y
 `@wait:2s` pauses, `@0x52` sends a raw HID code, `@@` is a literal `@`. Reusable flows go in a `--script` file or a
 saved `--macro`. Since the keyboard API is send-only, `vm screenshot` closes the loop.
 
+**A shell on the object, from wherever you already are.** `host ssh` and `vm ssh` take the address off the object —
+the host's name, or what VMware Tools reports for a guest — and `exec` into `ssh`, replacing this process rather than
+wrapping it, so the session is exactly the one you would have typed: your keys, your agent, your escape sequences,
+your exit code.
+
+```sh
+# root@, because ESXi has no other interactive account worth guessing at
+zcli-vsphere host ssh esxi11.cloud.zpod.io
+
+# a guest is somebody else's machine, so nothing is assumed — this is ssh's own default user
+zcli-vsphere vm ssh zbox-01
+
+# unless you say
+zcli-vsphere vm ssh zbox-01 -u root
+
+# what it would run, without running it
+zcli-vsphere vm ssh zbox-01 -u root --print
+```
+
+`-u/--user` is the same choice the TUI's <kbd>h</kbd> puts in a box before it connects, and the default is the same
+value that box is prefilled with: `root` for a host, and for a VM nothing at all — an invented username in somebody
+else's guest is a failed login and, often enough, a locked account. A VM that is powered off, or whose Tools report no
+address, says which of those it is instead of running `ssh` against an empty string.
+
 **vApps as first-class citizens.** `vim.VirtualApp` containers — the thing that makes a nested lab boot in the right
 order:
 

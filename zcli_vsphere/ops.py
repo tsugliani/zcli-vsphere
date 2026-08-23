@@ -14,6 +14,7 @@ Two rules earn their keep in this module:
 
 from __future__ import annotations
 
+import shlex
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -1304,13 +1305,33 @@ def ssh_address(row: dict) -> tuple[str, str, str]:
     return "", "", "only hosts and VMs can be reached over ssh"
 
 
-def ssh_target(row: dict) -> tuple[str, str]:
-    """``(command, why not)`` for an SSH session to this object.
+def ssh_argv(row: dict, user: str | None = None) -> tuple[list[str], str]:
+    """``(argv, why not)`` for an SSH session to this object.
 
-    A thin wrapper over :func:`ssh_address` for callers — the CLI's ``ssh`` commands —
-    that run straight from a single resolved reference with no chance to ask first.
+    A list of arguments rather than a command line, because both surfaces used to build a
+    string and split it again — and `split()` is not the inverse of a shell. A username
+    with a space in it became two arguments, which to ssh is a host followed by a *remote
+    command*: a connection to a machine nobody named, running something nobody typed.
+
+    ``user`` is the override — the CLI's ``--user``, the TUI's prompt. ``None`` means take
+    the default from :func:`ssh_address`, which is the same value the TUI prefills its box
+    with, so the flag and the box cannot drift apart: root for a host, and for a VM
+    nothing, leaving ssh its own default rather than inventing an account in somebody
+    else's guest.
     """
-    address, user, why = ssh_address(row)
+    address, default_user, why = ssh_address(row)
     if not address:
-        return "", why
-    return (f"ssh {user}@{address}" if user else f"ssh {address}"), ""
+        return [], why
+    who = default_user if user is None else user
+    return ["ssh", f"{who}@{address}" if who else address], ""
+
+
+def ssh_target(row: dict, user: str | None = None) -> tuple[str, str]:
+    """``(command, why not)`` for an SSH session to this object, as a line to read.
+
+    What ``--print`` prints and what ``--json`` carries. Quoted with :func:`shlex.join`
+    off the same argv that is executed, so the line shown and the session opened cannot
+    describe two different things.
+    """
+    argv, why = ssh_argv(row, user)
+    return (shlex.join(argv) if argv else ""), why

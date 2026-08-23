@@ -223,6 +223,11 @@ vm_app.add_typer(_vm_template_app, name="template",
 def _ssh_cmd(tag: str):
     def command(ctx: typer.Context,
                 ref: str = typer.Argument(..., help="Name, path or moref."),
+                user: str = typer.Option(
+                    None, "-u", "--user",
+                    help="Connect as this account. Default: root for a host, and for a VM "
+                         "whatever ssh itself would use — the guest is somebody else's "
+                         "machine and an invented username is a failed login."),
                 print_only: bool = typer.Option(False, "--print",
                                                 help="Print the command instead of running it.")) -> None:
         """Open an SSH session to this object.
@@ -239,9 +244,10 @@ def _ssh_cmd(tag: str):
 
         state = state_of(ctx)
         row = inventory.resolve_one(state.session(), ref, tag)
-        line, why = ops.ssh_target(row)
-        if not line:
+        argv, why = ops.ssh_argv(row, user)
+        if not argv:
             raise UsageError(why or "nothing to connect to")
+        line, _ = ops.ssh_target(row, user)
         if print_only or state.as_json:
             if state.as_json:
                 render.print_json({"command": line})
@@ -255,8 +261,7 @@ def _ssh_cmd(tag: str):
         # tidiness: it drains the queued records of this run and releases the semaphores
         # that were otherwise reported as leaked over the top of the session starting.
         log.handoff()
-        parts = line.split()
-        os.execvp(parts[0], parts)
+        os.execvp(argv[0], argv)
 
     return command
 

@@ -5153,3 +5153,112 @@ def test_snapshot_json_is_values_and_the_listing_spans_environments(monkeypatch)
     parameters = typer.main.get_command(_snap_group()).commands["tree"].params
     ref = next(p for p in parameters if p.name == "ref")
     assert type(ref).__name__.endswith("Argument") and not ref.required, ref
+
+
+def _ssh_run(monkeypatch, argv, *, row):
+    """Run one `ssh` command against a stubbed object, capturing the exec instead of it.
+
+    `os.execvp` is captured rather than the command line printed: `--print` and the real
+    hand-off are two code paths, and the bug this guards was in the one that runs.
+    """
+    import typer
+    from typer.testing import CliRunner
+
+    from zcli_vsphere import inventory, log
+    from zcli_vsphere.cli import Ctx
+
+    monkeypatch.setattr(Ctx, "session", lambda self, name=None: object())
+    monkeypatch.setattr(inventory, "resolve_one", lambda s, ref, tag: dict(row))
+    monkeypatch.setattr("shutil.which", lambda name, *a, **kw: "/usr/bin/" + name)
+    monkeypatch.setattr(log, "handoff", lambda: None)
+
+    execed: list[list[str]] = []
+
+    def capture(file, args):
+        execed.append(list(args))
+        raise SystemExit(0)
+
+    monkeypatch.setattr("os.execvp", capture)
+    monkeypatch.setattr("sys.argv", ["zcli-vsphere", *argv])
+
+    wrapper = typer.Typer(add_completion=False)
+
+    @wrapper.command()
+    def _entry() -> None:
+        from zcli_vsphere.cli import main
+
+        main()
+
+    result = CliRunner().invoke(wrapper, [])
+    result.execed = execed
+    return result
+
+
+VM_ROW = {"tag": "vm", "name": "zbox-01", "moref": "vm-1",
+          "runtime.powerState": "poweredOn", "guest.ipAddress": "10.0.0.5"}
+HOST_ROW = {"tag": "h", "name": "esxi11.cloud.zpod.io", "moref": "host-1"}
+
+
+def test_ssh_takes_the_account_to_connect_as(monkeypatch):
+    """Reported: the TUI's `h` asks who to connect as and the command line had no way to
+    say, so `vm ssh` went out as whoever's local account ran it — which for a guest is
+    almost never right. `-u/--user` is that box, on the command line."""
+    done = _ssh_run(monkeypatch, ["vm", "ssh", "zbox-01", "-u", "root"], row=VM_ROW)
+    assert done.execed == [["ssh", "root@10.0.0.5"]], done.output
+
+    long = _ssh_run(monkeypatch, ["vm", "ssh", "zbox-01", "--user", "ubuntu"], row=VM_ROW)
+    assert long.execed == [["ssh", "ubuntu@10.0.0.5"]], long.output
+
+    # The same flag on the same builder, so `host ssh` cannot be the one that lacks it.
+    host = _ssh_run(monkeypatch, ["host", "ssh", "esxi11", "-u", "admin"], row=HOST_ROW)
+    assert host.execed == [["ssh", "admin@esxi11.cloud.zpod.io"]], host.output
+
+
+def test_ssh_without_a_user_defaults_the_way_the_tui_prefills_its_box(monkeypatch):
+    """One rule, not two. `ops.ssh_address` is where the TUI's prompt gets its prefill and
+    where the flag gets its default: `root` for a host, because ESXi has no other
+    interactive account worth guessing at, and nothing at all for a VM, because inventing
+    a username in somebody else's guest is a failed login and a locked account."""
+    from zcli_vsphere import ops
+
+    host = _ssh_run(monkeypatch, ["host", "ssh", "esxi11"], row=HOST_ROW)
+    assert host.execed == [["ssh", "root@esxi11.cloud.zpod.io"]], host.output
+
+    vm = _ssh_run(monkeypatch, ["vm", "ssh", "zbox-01"], row=VM_ROW)
+    assert vm.execed == [["ssh", "10.0.0.5"]], vm.output
+
+    assert ops.ssh_address(HOST_ROW)[1] == "root"
+    assert ops.ssh_address(VM_ROW)[1] == ""
+
+    # An explicit empty string is a choice too, and it means ssh's own default rather
+    # than the object's — otherwise `-u ""` on a host would silently connect as root.
+    bare = _ssh_run(monkeypatch, ["host", "ssh", "esxi11", "-u", ""], row=HOST_ROW)
+    assert bare.execed == [["ssh", "esxi11.cloud.zpod.io"]], bare.output
+
+
+def test_ssh_hands_over_an_argument_list_and_not_a_split_string(monkeypatch):
+    """Both surfaces built `f"ssh {user}@{address}"` and called `.split()` on it, which is
+    not the inverse of a shell. A username with a space became two arguments, and to ssh
+    that is a host followed by a *remote command*: a connection to a machine nobody named,
+    running something nobody typed."""
+    done = _ssh_run(monkeypatch, ["vm", "ssh", "zbox-01", "-u", "first last"], row=VM_ROW)
+    assert done.execed == [["ssh", "first last@10.0.0.5"]], (
+        "a username with a space must stay one argument")
+
+    # And what `--print` shows is the same argv, quoted so it can be pasted back.
+    shown = _ssh_run(monkeypatch, ["vm", "ssh", "zbox-01", "-u", "first last", "--print"],
+                     row=VM_ROW)
+    assert "'first last@10.0.0.5'" in shown.output, shown.output
+    assert shown.execed == [], "--print must not run anything"
+
+
+def test_ssh_says_why_when_there_is_nothing_to_connect_to(monkeypatch):
+    """A VM with no address must say so rather than run `ssh` against an empty string."""
+    silent = dict(VM_ROW, **{"guest.ipAddress": "", "guest.hostName": ""})
+    done = _ssh_run(monkeypatch, ["vm", "ssh", "zbox-01", "-u", "root"], row=silent)
+    assert done.execed == [], "nothing to connect to must not reach ssh"
+    assert "VMware Tools is not reporting one" in done.output, done.output
+
+    off = dict(VM_ROW, **{"runtime.powerState": "poweredOff"})
+    stopped = _ssh_run(monkeypatch, ["vm", "ssh", "zbox-01"], row=off)
+    assert stopped.execed == [] and "not running" in stopped.output, stopped.output
