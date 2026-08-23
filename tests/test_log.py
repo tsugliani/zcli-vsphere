@@ -39,6 +39,81 @@ def test_setup_returns_the_path_it_writes(tmp_path, monkeypatch):
     assert "hello" in written.read_text()
 
 
+HANDOFF = """
+import os, sys, tempfile
+os.environ["ZCLI_VSPHERE_STATE_DIR"] = tempfile.mkdtemp()
+sys.path.insert(0, {root!r})
+from zcli_vsphere import log
+target = log.setup(quiet=True)
+log.mod("test").info("the last thing that happened before the hand-off")
+{handoff}
+os.execvp(sys.executable, [sys.executable, "-c",
+                          "import sys; sys.stdout.write(open(sys.argv[1]).read())",
+                          str(target)])
+"""
+
+
+def _handoff_run(tmp_path, *, closing: bool):
+    """Run a process that logs, then replaces itself the way `vm ssh` does.
+
+    A subprocess because the fault only exists in a process that never shuts down: the
+    semaphores are released by finalizers and the queue is drained by an atexit hook, and
+    `os.execvp` runs neither. Nothing observable in-process distinguishes the two.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = tmp_path / "handoff.py"
+    script.write_text(HANDOFF.format(
+        root=str(Path(__file__).resolve().parent.parent),
+        handoff="log.handoff()" if closing else "",
+    ))
+    return subprocess.run([sys.executable, str(script)], capture_output=True, text=True)
+
+
+def test_the_hand_off_to_ssh_leaves_nothing_leaking(tmp_path):
+    """Reported as a Python warning printed over the top of an SSH session:
+
+        resource_tracker: There appear to be 8 leaked semaphore objects to clean up
+
+    The always-on file sink is enqueued, which on POSIX costs a `SimpleQueue`, an `Event`
+    and a `Lock` — eight named semaphores between them — plus a resource-tracker child
+    watching them. `vm ssh` ends in `os.execvp`, which replaces the process image without
+    running a single finalizer, so the tracker saw its pipe close with all eight still
+    registered and said so, on the terminal ssh was starting on.
+    """
+    done = _handoff_run(tmp_path, closing=True)
+    assert "leaked semaphore" not in done.stderr, (
+        "closing the sinks before exec must release the semaphores:\n" + done.stderr)
+    assert "resource_tracker" not in done.stderr
+
+
+def test_the_hand_off_keeps_the_records_of_the_run_that_led_to_it(tmp_path):
+    """The half of the same fault nobody saw. With `enqueue=True` a record is handed to a
+    writer thread, and `os.execvp` kills that thread wherever it had got to — so the log
+    of a run ending in `vm ssh` stopped several lines short of the hand-off, every time,
+    losing exactly the lines that say which object was resolved and where the session was
+    sent. Draining the queue is the same call that releases the semaphores."""
+    done = _handoff_run(tmp_path, closing=True)
+    assert "the last thing that happened before the hand-off" in done.stdout, (
+        "the last record before the hand-off never reached the file")
+
+
+def test_the_ssh_commands_close_the_log_before_replacing_themselves(tmp_path):
+    """The call belongs immediately before the exec, and there is exactly one exec in the
+    tree. Read as source rather than run, because running it means either replacing the
+    test process or stubbing out the very call being checked."""
+    import inspect
+
+    from zcli_vsphere.cli.inv_cmds import _ssh_cmd
+
+    source = inspect.getsource(_ssh_cmd)
+    assert "log.handoff()" in source, "nothing closes the sinks before the exec"
+    assert source.index("log.handoff()") < source.index("os.execvp"), (
+        "closing the sinks after the exec is closing them in a process that no longer runs")
+
+
 def test_the_file_sink_records_debug_however_quiet_the_console_is(tmp_path, monkeypatch):
     """`-q` silences the console, not the record. An operator who has already hit the
     problem should not have to reproduce it under `-v` to have anything to send."""

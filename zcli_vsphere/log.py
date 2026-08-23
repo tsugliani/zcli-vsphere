@@ -185,6 +185,39 @@ def mod(name: str):
     return logger.bind(mod=name)
 
 
+def handoff() -> None:
+    """Close the sinks now, because this process is about to stop being this process.
+
+    The always-on file sink is added with ``enqueue=True``: loguru hands each record to a
+    background writer thread through a `multiprocessing.SimpleQueue`, which on POSIX costs
+    eight named semaphores and a resource-tracker child process. Both are cleaned up by
+    the interpreter on the way out — an atexit hook drains the queue, and multiprocessing's
+    finalizers unlink the semaphores.
+
+    `vm ssh` and `host ssh` never reach the way out. They call `os.execvp`, which replaces
+    the process image outright: no atexit, no finalizers, no writer thread. Two things
+    followed from that, and only the first was reported. The resource tracker saw its pipe
+    close with eight names still registered and printed a `UserWarning` about leaked
+    semaphores over the top of the ssh session that was starting. And every record still in
+    the queue — including the one saying which object was resolved and where the session was
+    being sent — died with the thread, so the log of the run that led to the hand-off ended
+    several lines early, every time.
+
+    Removing the handlers fixes both: loguru joins the writer thread, which drains the
+    queue, then closes it; the queue, its event and its lock become unreachable and their
+    finalizers unlink the semaphores and unregister them from the tracker. Refcounting does
+    that the moment the handler goes, so the explicit collection is insurance against a
+    cycle rather than the mechanism — and it costs nothing on a process this close to being
+    replaced.
+
+    Call it immediately before the exec, not earlier: after this, nothing is logged.
+    """
+    import gc
+
+    logger.remove()
+    gc.collect()
+
+
 def absent(where: str, exc: BaseException) -> None:
     """A page section that could not be read, recorded where it can be found later.
 

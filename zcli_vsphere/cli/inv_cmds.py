@@ -233,7 +233,7 @@ def _ssh_cmd(tag: str):
         import os
         import shutil
 
-        from .. import ops
+        from .. import log, ops
         from ..errors import UsageError
         from . import state_of
 
@@ -250,6 +250,11 @@ def _ssh_cmd(tag: str):
             return
         if shutil.which("ssh") is None:
             raise UsageError("ssh is not on PATH")
+        # execvp does not run atexit or any finalizer, so whatever is still open here stays
+        # open in a process that no longer exists to close it. Closing the log sinks is not
+        # tidiness: it drains the queued records of this run and releases the semaphores
+        # that were otherwise reported as leaked over the top of the session starting.
+        log.handoff()
         parts = line.split()
         os.execvp(parts[0], parts)
 
