@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 
 from pyVmomi import vim
 
-from . import telemetry
+from . import telemetry, theme
 from .log import absent as log_absent
 from .log import mod
 
@@ -74,6 +74,12 @@ class Vmknic:
     portgroup: str = ""
     switch: str = ""
     services: list[str] = field(default_factory=list)
+    # The two an operator picking an adapter needs and neither surface carried. A gateway
+    # is a property of the TCP/IP stack the port sits on rather than of the port, and a
+    # VLAN is a property of the portgroup behind it — which is why they read as absent
+    # from the vnic itself and why both are filled in here from where vSphere keeps them.
+    gateway: str = ""
+    vlan: str = ""
 
 
 @dataclass
@@ -377,6 +383,24 @@ def gather(session, host) -> HostDetail:
         log_absent("gather", exc)
         pass
 
+    # A default route per TCP/IP stack, which is where ESXi actually keeps it. Reading the
+    # host's single `ipRouteConfig` for every port reports the *management* gateway
+    # against a storage or vMotion vmknic on its own stack, which is worse than saying
+    # nothing: it is the wrong answer to the one question this listing exists for.
+    gateways: dict[str, str] = {}
+    for stack in (getattr(network, "netStackInstance", None) or []):
+        route = getattr(stack, "ipRouteConfig", None)
+        if getattr(route, "defaultGateway", None):
+            gateways[getattr(stack, "key", "")] = route.defaultGateway
+    gateways.setdefault(
+        "defaultTcpipStack",
+        getattr(getattr(network, "ipRouteConfig", None), "defaultGateway", "") or "")
+
+    # A standard portgroup's VLAN is on the host; a distributed one's came with the rows
+    # above. A VMkernel port names one or the other, never both.
+    std_vlans = {portgroup.spec.name: _vlan_text(portgroup.spec)
+                 for portgroup in (network.portgroup or [])}
+
     for vnic in network.vnic or []:
         spec = vnic.spec
         ip = spec.ip
@@ -395,6 +419,10 @@ def gather(session, host) -> HostDetail:
                 portgroup=vnic.portgroup or dvpg_names.get(key or "", key or "—"),
                 switch=dvpg_switch.get(key or "", ""),
                 services=sorted(services.get(vnic.device, [])),
+                gateway=gateways.get(
+                    getattr(spec, "netStackInstanceKey", "") or "defaultTcpipStack", ""),
+                vlan=(dvpg_vlans.get(key, "") if key
+                      else std_vlans.get(vnic.portgroup or "", "")),
             )
         )
 
@@ -509,6 +537,39 @@ def gather(session, host) -> HostDetail:
     detail.luns.sort(key=lambda d: (adapter_key(d.adapter), d.name))
 
     return detail
+
+
+def vmknic_data(vmk: Vmknic) -> dict:
+    """One VMkernel port as values, for whichever `--json` is asking.
+
+    Here rather than in either caller because there are two of them — the host page's
+    payload and the estate-wide `host vmknics` listing — and a field added to the record
+    that reaches one of them and not the other is the drift this whole file is arranged to
+    prevent.
+
+    An absent value is `null`, never the dash the columns print: `"—"` is a drawing, and a
+    program filtering on `.gateway` has no way to know that this particular string means
+    nothing is there.
+    """
+    def value(text: str):
+        text = (text or "").strip()
+        return None if text in ("", theme.DASH) else text
+
+    def vlan(text: str):
+        # `vlan 0` is a column heading welded to its value. A program filtering on the tag
+        # wants the number, so the word comes off and a plain id arrives as one; `trunk`
+        # and `pvlan 5` are not numbers and stay as they are.
+        text = value(text) or ""
+        stripped = text.removeprefix("vlan ").strip()
+        return int(stripped) if stripped.isdigit() else (text or None)
+
+    return {
+        "device": vmk.device, "address": value(vmk.address), "prefix": value(vmk.prefix),
+        "gateway": value(vmk.gateway), "vlan": vlan(vmk.vlan),
+        "portgroup": value(vmk.portgroup), "switch": value(vmk.switch),
+        "mac": value(vmk.mac), "mtu": vmk.mtu, "dhcp": vmk.dhcp,
+        "services": list(vmk.services),
+    }
 
 
 def topology(switches: list[Switch]) -> list[tuple[str, str]]:

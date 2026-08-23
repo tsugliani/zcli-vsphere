@@ -93,10 +93,39 @@ def _pnic_line(nic, widths: list[int]) -> Text:
     return out
 
 
-def _vmk_line(vmk, widths: list[int]) -> Text:
-    address_w, portgroup_w, mtu_w = widths
+def vmknic_widths(vmknics, *, full: bool = False) -> list[int]:
+    """The columns `vmknic_line` writes into, measured across the ports given to it.
+
+    Across *all* of them, which is the point of taking a list: `host vmknics` draws three
+    hosts under one another, and columns measured per host would step in and out down the
+    page for no reason a reader could name.
+    """
+    getters = [lambda v: v.address]
+    if full:
+        getters += [lambda v: v.prefix or theme.DASH,
+                    lambda v: v.gateway or theme.DASH,
+                    lambda v: v.vlan or theme.DASH]
+    return _widths(*[vmknics, *getters, lambda v: v.portgroup, lambda v: v.mtu])
+
+
+def vmknic_line(vmk, widths: list[int], *, full: bool = False) -> Text:
+    """One VMkernel port. `full` adds the three columns that answer *which subnet is this*.
+
+    The host page shows the short form because a pane is narrow and the address is enough
+    to recognise a port you already know about. `host vmknics` shows the long one because
+    it is read by somebody who does *not* know yet — picking the adapter to bind an NFS
+    mount to — and an address with no mask, gateway or VLAN beside it cannot settle that.
+    """
+    if full:
+        address_w, prefix_w, gateway_w, vlan_w, portgroup_w, mtu_w = widths
+    else:
+        address_w, portgroup_w, mtu_w = widths
     out = Text()
     out.append(f"{vmk.address:<{address_w}}", style=theme.IP)
+    if full:
+        out.append(f"{vmk.prefix or theme.DASH:<{prefix_w}}", style=theme.MUTED)
+        out.append(f"{vmk.gateway or theme.DASH:<{gateway_w}}", style=theme.IP)
+        out.append(f"{vmk.vlan or theme.DASH:<{vlan_w}}", style=theme.MUTED)
     out.append(f"{vmk.portgroup:<{portgroup_w}}", style=theme.INK)
     out.append(f"mtu {vmk.mtu:<{mtu_w}}", style=theme.MUTED)
     for index, service in enumerate(vmk.services):
@@ -245,8 +274,7 @@ def config_blocks(detail, *, nics_expanded: bool = False
     """
     pnic_w = _widths(detail.pnics, lambda n: n.mac, lambda n: n.speed,
                      lambda n: n.driver, lambda n: n.driver_version or theme.DASH)
-    vmk_w = _widths(detail.vmknics, lambda v: v.address, lambda v: v.portgroup,
-                    lambda v: v.mtu)
+    vmk_w = vmknic_widths(detail.vmknics)
     hba_w = _widths(detail.hbas, lambda h: h.model, lambda h: h.driver or theme.DASH,
                     lambda h: h.protocol or theme.DASH)
     lun_w = lun_widths(detail.luns)
@@ -257,7 +285,7 @@ def config_blocks(detail, *, nics_expanded: bool = False
           for text, hint in hostinfo.topology(detail.switches)]),
         ("PHYSICAL NICS", _pnic_rows(detail, pnic_w, expanded=nics_expanded)),
         ("VMKERNEL PORTS",
-         [(vmk.device, _vmk_line(vmk, vmk_w), None) for vmk in detail.vmknics]),
+         [(vmk.device, vmknic_line(vmk, vmk_w), None) for vmk in detail.vmknics]),
         ("STORAGE ADAPTERS",
          [(hba.device, _hba_line(hba, hba_w), None) for hba in detail.hbas]),
         # No label on a device: the identifier is on the line itself, at the end. As a

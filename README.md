@@ -401,7 +401,7 @@ could untick, and unticking means unmount. Adding one is a five-step wizard (`x`
 each host mounts it through — one for all of them, or one each:
 
 ```sh
-zcli-vsphere datastore vmknics                       # which adapter is on which subnet, per host
+zcli-vsphere host vmknics                            # which adapter is on which subnet, per host
 zcli-vsphere datastore mount NFS-02 esxi12           # or no host: every one missing it
 zcli-vsphere --dry-run datastore add NFS-06 --server filer.lab \
     --folder /export/NFS-06 --vmknic vmk1     # the whole plan, nothing done
@@ -483,12 +483,12 @@ both spellings invites you to wonder how they differ.
 | `vm props` | `list` · `set` | vApp properties *on a VM* — vCenter's overloading, not ours |
 | `vm guest` | `info` | what VMware Tools reports from inside |
 | `vm tag` | `list` · `add` · `rm` | categories and tags, over the REST API |
-| `host` | `list` · `info` · `ssh` | ESXi hosts — nine sections of detail, and a shell on one |
+| `host` | `list` · `info` · `vmknics` · `ssh` | ESXi hosts — nine sections of detail, and a shell on one |
 | `host service` | `list` · `start` · `stop` · `restart` · `enable` · `disable` | SSH, NTP, the lot — start, stop and boot policy |
 | `host maintenance` | `enter` · `exit` | enter with an evacuation plan, exit when it is done |
 | `cluster` | `list` · `info` | DRS, HA and what the cluster is actually carrying |
 | `network` | `list` · `info` |  |
-| `datastore` | `list` · `info` · `mount` · `add` · `vmknics` |  |
+| `datastore` | `list` · `info` · `mount` · `add` |  |
 | `vapp` | `list` · `info` · `on` · `shutdown` · `suspend` · `restart` · `off` · `ip` · `create` · `clone` · `rm` · `export` | start order first, because that is what a vApp is for |
 | `vapp vm` | `add` · `rm` |  |
 | `vapp props` | `list` · `set` | the container's own inherited property set |

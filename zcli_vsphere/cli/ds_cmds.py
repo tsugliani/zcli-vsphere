@@ -124,7 +124,8 @@ def ds_mount(
     hosts: list[str] = typer.Argument(None, help="Hosts to mount it on. Every host that "
                                                  "does not have it if none are named."),
     vmknic: str = typer.Option(None, "--vmknic",
-                               help="Bind the mount to this VMkernel adapter."),
+                               help="Bind the mount to this VMkernel adapter. "
+                                    "`host vmknics` shows which is on which subnet."),
 ) -> None:
     """Mount an existing NFS datastore on hosts that do not have it.
 
@@ -203,7 +204,8 @@ def ds_add(
     read_only: bool = typer.Option(False, "--read-only", help="Mount read-only."),
     vmknic: str = typer.Option(None, "--vmknic",
                                help="Bind the mount to this VMkernel adapter. "
-                                    "`host=vmk1` repeated names one per host."),
+                                    "`host=vmk1` repeated names one per host. "
+                                    "`host vmknics` shows which is on which subnet."),
     connections: int = typer.Option(0, "--connections",
                                     help="nConnect: TCP connections per share."),
 ) -> None:
@@ -258,34 +260,5 @@ def ds_add(
 
     failed = _mount_report(out, share, targets, results)
     _mount_tail(out, results, failed)
-
-
-@ds_app.command("vmknics")
-def ds_vmknics(ctx: typer.Context,
-               hosts: list[str] = typer.Argument(None, help="Hosts. All of them if none "
-                                                            "are named.")) -> None:
-    """Which VMkernel adapters each host has, for binding a mount to one."""
-    from .. import mounts
-    from . import state_of
-
-    state = state_of(ctx)
-    session = state.session()
-    rows = _host_rows(session, hosts)
-    found = [{"host": row.get("name"), "moref": row.get("moref"),
-              "vmknics": mounts.vmknics(row["obj"])} for row in rows]
-
-    if state.as_json:
-        render.print_json(found)
-        return
-
-    out = render.console()
-    out.print()
-    width = max([len(item["host"] or "") for item in found] or [10])
-    for item in found:
-        line = Text("  ")
-        line.append(f"{item['host']:<{width + 2}}", style="ink")
-        line.append("  ".join(item["vmknics"]) or theme.DASH, style=theme.MAC)
-        out.print(line)
-    out.print(Padding(Text(f"  {len(found)} hosts", style="muted"), (1, 0, 1, 0)))
 
 

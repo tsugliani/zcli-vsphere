@@ -501,15 +501,10 @@ def _host_data(session, row: dict) -> dict:
         }
         for nic in detail.pnics
     ]
-    out["vmkernel-ports"] = [
-        {
-            "device": vmk.device, "address": vmk.address, "prefix": vmk.prefix,
-            "mac": vmk.mac, "mtu": vmk.mtu, "dhcp": vmk.dhcp,
-            "portgroup": vmk.portgroup or None, "switch": vmk.switch or None,
-            "services": list(vmk.services),
-        }
-        for vmk in detail.vmknics
-    ]
+    # Shared with `host vmknics`, which serves the same records estate-wide: a field added
+    # to the port that reached one payload and not the other is exactly the drift the two
+    # surfaces are arranged to prevent.
+    out["vmkernel-ports"] = [hostinfo.vmknic_data(vmk) for vmk in detail.vmknics]
     out["storage-adapters"] = [
         {
             "device": hba.device, "driver": hba.driver, "protocol": hba.protocol or None,

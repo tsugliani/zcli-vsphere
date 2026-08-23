@@ -504,7 +504,7 @@ def test_a_storage_tag_is_drawn_in_the_same_shape_as_the_vmkernel_tag():
 
     from zcli_vsphere import hostview
     from zcli_vsphere.hostinfo import Vmknic
-    from zcli_vsphere.hostview import _lun_line, _vmk_line, _widths, lun_widths
+    from zcli_vsphere.hostview import _lun_line, _widths, lun_widths, vmknic_line
 
     def style_of(drawn, needle):
         return next(str(span.style) for span in drawn.spans
@@ -512,7 +512,7 @@ def test_a_storage_tag_is_drawn_in_the_same_shape_as_the_vmkernel_tag():
 
     vmk = Vmknic(device="vmk1", address="10.0.0.2", prefix="24", mac="00:11:22:33:44:55",
                  mtu=9000, dhcp=False, portgroup="vsan-pg", services=["vsan"])
-    port = _vmk_line(vmk, _widths([vmk], lambda v: v.address, lambda v: v.portgroup,
+    port = vmknic_line(vmk, _widths([vmk], lambda v: v.address, lambda v: v.portgroup,
                                   lambda v: f"mtu {v.mtu}"))
 
     luns = [_lun(tags=("vsan",))]
@@ -527,7 +527,7 @@ def test_a_storage_tag_is_drawn_in_the_same_shape_as_the_vmkernel_tag():
 
     # One definition, called twice. Two renderers each writing their own f-string is how
     # they came to differ in the first place.
-    for fn in (hostview._vmk_line, hostview._lun_line):
+    for fn in (hostview.vmknic_line, hostview._lun_line):
         assert "solid_chip" in inspect.getsource(fn) or "solid=True" in inspect.getsource(fn)
         assert " on {" not in inspect.getsource(fn), "a chip drawn by hand will drift again"
 
@@ -839,7 +839,7 @@ def test_no_row_is_cut_or_run_together_by_the_data_it_is_given():
     the rows have to stay readable: nothing cut, and never two values touching.
     """
     from zcli_vsphere.hostinfo import Hba, Lun, Pnic, Vmknic
-    from zcli_vsphere.hostview import _hba_line, _lun_line, _pnic_line, _vmk_line, _widths
+    from zcli_vsphere.hostview import _hba_line, _lun_line, _pnic_line, _widths, vmknic_line
 
     long_id = "t10.NVMe____Micron_7450_MTFDKCC1T9TFR_______________6D66573A0275A000"
     # A provider's switch name, in the shape they really take — long enough to be the
@@ -904,9 +904,9 @@ def test_no_row_is_cut_or_run_together_by_the_data_it_is_given():
     check(_pnic_line(nics[1], pnic_w), "the sparse physical NIC row", ["i"])
 
     vmk_w = _widths(vmks, lambda v: v.address, lambda v: v.portgroup, lambda v: v.mtu)
-    check(_vmk_line(vmks[0], vmk_w), "the VMkernel row",
+    check(vmknic_line(vmks[0], vmk_w), "the VMkernel row",
           [vmks[0].address, vmks[0].portgroup, "9000", "management", "vsan"])
-    check(_vmk_line(vmks[1], vmk_w), "the sparse VMkernel row", ["169.254.1.1", "1500"])
+    check(vmknic_line(vmks[1], vmk_w), "the sparse VMkernel row", ["169.254.1.1", "1500"])
 
     hba_w = _widths(hbas, lambda h: h.model, lambda h: h.driver or "—",
                     lambda h: h.protocol or "—")

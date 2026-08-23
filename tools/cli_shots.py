@@ -99,7 +99,7 @@ SHOTS: list[tuple] = [
     ("no-icons", ["--no-icons", "ls", "/"], 110),
     # Mounting is additive and this one is the read that precedes it; the mount itself is
     # a state change and is never captured — see `REFUSED_VERBS`.
-    ("vmknics", ["datastore", "vmknics"], 100),
+    ("vmknics", ["host", "vmknics"], 118),
     # `--dry-run` is the only form of a mount a screenshot may be taken of: the verb
     # itself is refused below, and "this one would fail anyway" is exactly the reasoning
     # that shut a vCenter down once already.

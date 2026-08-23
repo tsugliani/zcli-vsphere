@@ -198,7 +198,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="add_datastore_wizard_reads_the_plan_back",
                 cli="vmknics",
                 keys="x, then +",
-                command="zcli-vsphere datastore vmknics",
+                command="zcli-vsphere host vmknics",
             ),
             Case(
                 slug="rel-024-faults",

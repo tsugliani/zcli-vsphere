@@ -1,4 +1,4 @@
-"""Host services and maintenance mode."""
+"""Host services, maintenance mode, and the VMkernel adapter listing."""
 
 from __future__ import annotations
 
@@ -12,6 +12,87 @@ from .apps import (
 )
 
 SECTION_HELP = "Only these sections, repeatable. `--section ?` lists them."
+
+
+# ── VMkernel adapters ────────────────────────────────────────────────────────
+#
+# This lived under `datastore` because the only thing that consumed it was `datastore add
+# --vmknic`. That was the wrong way round: a VMkernel port is a property of a host, and
+# putting the listing beside the one command that reads it hides it from everybody asking
+# the question for any other reason — which adapter carries vMotion, which one is on the
+# storage VLAN, which host is the odd one out.
+#
+# It also answered the question it existed for badly. `esxi11  vmk0 vmk1 vmk10 vmk50` is
+# four names and no facts: you cannot pick the adapter on the storage subnet from a list
+# of adapters, because the subnet is exactly what it does not say.
+
+
+@host_app.command("vmknics")
+def host_vmknics(ctx: typer.Context,
+                 hosts: list[str] = typer.Argument(None, help="Hosts. All of them if none "
+                                                              "are named.")) -> None:
+    """Every host's VMkernel adapters, with the addresses that tell them apart.
+
+    The same rows the host page's VMKERNEL PORTS section shows, across the estate rather
+    than one host at a time — which is the form the question takes, since picking an
+    adapter means comparing hosts:
+
+        zcli-vsphere host vmknics                     # every host
+        zcli-vsphere host vmknics esxi11              # one of them
+        zcli-vsphere host vmknics --json | jq '.[].vmknics[] | select(.vlan)'
+
+    Columns are measured across every host in the answer, so the addresses line up down
+    the page and an adapter on the wrong subnet is visible without reading a single row.
+    """
+    from .. import hostinfo, hostview
+    from ..errors import fault_text
+    from . import state_of
+    from .ds_cmds import _host_rows
+
+    state = state_of(ctx)
+    session = state.session()
+    found = []
+    for row in _host_rows(session, hosts):
+        try:
+            adapters = hostinfo.gather(session, row["obj"]).vmknics
+        except Exception as exc:  # noqa: BLE001 - one unreachable host is not the answer
+            found.append({"host": row.get("name"), "moref": row.get("moref"),
+                          "error": fault_text(exc), "vmknics": []})
+            continue
+        found.append({"host": row.get("name"), "moref": row.get("moref"),
+                      "vmknics": adapters})
+
+    if state.as_json:
+        render.print_json([
+            {**item, "vmknics": [hostinfo.vmknic_data(vmk) for vmk in item["vmknics"]]}
+            for item in found
+        ])
+        return
+
+    # Measured over the whole answer rather than per host: three hosts drawn one under
+    # another with their own column widths step in and out down the page, and the point of
+    # the listing is that the addresses can be compared at a glance.
+    every = [vmk for item in found for vmk in item["vmknics"]]
+    widths = hostview.vmknic_widths(every, full=True)
+    device_w = max((len(vmk.device) for vmk in every), default=4) + 2
+
+    out = render.console()
+    out.print()
+    for item in found:
+        out.print(Padding(Text(item["host"] or "?", style="ink"), (0, 0, 0, 2)))
+        if item.get("error"):
+            out.print(Padding(Text(item["error"], style="crit"), (0, 0, 0, 4)))
+        for vmk in item["vmknics"]:
+            line = Text(f"{vmk.device:<{device_w}}", style=theme.MAC)
+            line.append_text(hostview.vmknic_line(vmk, widths, full=True))
+            out.print(Padding(line, (0, 0, 0, 4)))
+        if not item["vmknics"] and not item.get("error"):
+            out.print(Padding(Text("no VMkernel adapters", style="muted"), (0, 0, 0, 4)))
+    from ..objects import plural
+
+    out.print(Padding(Text(f"{plural(len(found), 'host')} · "
+                           f"{plural(len(every), 'adapter')}", style="muted"),
+                      (1, 0, 1, 2)))
 
 
 # ── host services ────────────────────────────────────────────────────────────

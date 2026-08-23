@@ -30,6 +30,7 @@ week-old habit is a name kept forever.
 | `vapp add` / `vapp remove` | `vapp vm add` / `vapp vm rm` | they sat beside `vapp create`/`vapp rm` with the opposite blast radius — one took a VM *out* of the container, the other destroyed the container |
 | `list --show` | `list --fields` | `find` already called it that |
 | `env test --all` | `env test --all-envs` | the spelling the other nine use |
+| `datastore vmknics` | `host vmknics` | a VMkernel port is a property of a host, not of a datastore — it lived under `datastore` because the only thing that consumed it was `datastore add --vmknic`, which hid it from everybody asking the question for any other reason |
 
 ### Commands that were removed
 
@@ -59,7 +60,14 @@ members wait for Tools. This tool no longer reads that table back, prints it, or
 - **`ls` of a folder shows the vApps in it.** A vApp is in two hierarchies and this tool
   builds its path from the compute one, so no prefix walk down `/dc/vm/…` could reach it.
   `parentFolder` is the edge the path does not carry.
-
+- **`host vmknics` says what each adapter *is*.** The old listing printed
+  `esxi11  vmk0 vmk1 vmk10 vmk50` — four names and no facts, on a command whose whole
+  purpose is picking the adapter on the storage subnet. It now prints the rows the host
+  page's VMKERNEL PORTS section prints, plus the netmask, the gateway and the VLAN, with
+  the columns measured across every host in the answer so the addresses line up down the
+  page. Two of those three were not being read at all: a gateway is a property of the
+  TCP/IP stack a port sits on rather than of the port, and a VLAN is a property of the
+  portgroup behind it, so both read as absent from the vnic itself.
 ### Output that moved
 
 - **Every footer gained one space per gap.** `KeyHints` (full screens) put two spaces

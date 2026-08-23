@@ -6358,7 +6358,7 @@ def test_host_table_columns_keep_their_gap_whatever_the_names_are():
     """
     from types import SimpleNamespace as N
 
-    from zcli_vsphere.hostview import _pnic_line, _vmk_line, _widths
+    from zcli_vsphere.hostview import _pnic_line, _widths, vmknic_line
 
     pnics = [N(mac="00:50:56:91:af:a8", speed="10 Gb", speed_mb=10000,
                driver="nvmxnet3_ens", uplink_for="mgmt-domain-cl01-vds01",
@@ -6384,7 +6384,7 @@ def test_host_table_columns_keep_their_gap_whatever_the_names_are():
               mtu=1500, services=["management"], dhcp=False)]
     widths = _widths(vmks, lambda v: v.address, lambda v: v.portgroup, lambda v: v.mtu)
     for vmk in vmks:
-        line = _vmk_line(vmk, widths).plain
+        line = vmknic_line(vmk, widths).plain
         assert f"{vmk.portgroup}mtu" not in line, line
         assert f"{vmk.address}{vmk.portgroup[:4]}" not in line, line
         # And the gap is a gap, not a single cell that the next long name will eat.
