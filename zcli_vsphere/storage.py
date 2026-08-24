@@ -939,6 +939,16 @@ def datastore_breakdown(session, store: dict, vms: list[dict]) -> Breakdown:
     if not objs:
         return out
 
+    # Not on the first paint. This is one `collect_for` over every VM on the datastore, and
+    # the page that asks for it draws on the UI thread — the totals above are already worth
+    # showing, and the breakdown arrives with the second pass. It went to the wire here for
+    # two releases without the guard noticing: the demo fixture's VM rows carried no managed
+    # object, so `objs` was always empty and the line above returned first.
+    from . import inventory
+
+    if inventory.only_cached():
+        return out
+
     try:
         layouts = session.collect_for(objs, ("layoutEx",))
     except Exception as exc:  # noqa: BLE001 - the totals above are still worth showing

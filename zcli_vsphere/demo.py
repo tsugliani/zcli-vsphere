@@ -29,6 +29,56 @@ class _Ref:
         self._moId = moid
 
 
+class _ManagedVM:
+    """Stand-in for ``vim.VirtualMachine``, carrying the properties a page reads off one.
+
+    Ten sections of a VM's detail page are gated on ``row["obj"]`` — disks, NICs, the CD
+    drive, OVF properties, data sets, flags — and every demo row carried ``None`` there, so
+    the fixture drew a VM page with three sections on it and every guard over the other
+    seven was a unit test nobody could see the result of. `DATA SETS` and `OVF PROPERTIES`
+    shipped invisible to every screenshot the suite takes for exactly this reason.
+
+    A managed object cannot be constructed the way a data object can — it belongs to a
+    connection — but nothing here calls a method on it. The readers take attributes, and
+    the `isinstance` checks that matter are against the *devices*, which the fixture has
+    always built as real `vim` classes. So this is a duck with the right feathers, holding
+    real hardware.
+    """
+
+    def __init__(self, moid: str, devices: list, *, properties=None, guest=None,
+                 power: str = "poweredOn", memory_mb: int = 0,
+                 committed: int = 0, uncommitted: int = 0,
+                 cpu_mhz: int = 0, max_cpu_mhz: int = 0, active_mb: int = 0,
+                 consumed_mb: int = 0, uptime_s: int = 0):
+        self._moId = moid
+        self.config = vim.vm.ConfigInfo(
+            hardware=vim.vm.VirtualHardware(device=list(devices), memoryMB=memory_mb),
+            memoryAllocation=vim.ResourceAllocationInfo(reservation=0),
+            vAppConfig=(vim.vApp.VmConfigInfo(property=list(properties))
+                        if properties else None),
+        )
+        # `storage.vm_storage` and `metrics.vm_metrics` read these off the object, not off
+        # the row — so the guest's own mounted filesystems, the committed/uncommitted split
+        # and the whole UTILISATION section were unreachable while `obj` was None. The
+        # figures are the row's own, so the page and the list cannot disagree about a VM.
+        self.summary = vim.vm.Summary(
+            storage=vim.vm.Summary.StorageSummary(
+                committed=committed, uncommitted=uncommitted),
+            quickStats=vim.vm.Summary.QuickStats(
+                overallCpuUsage=cpu_mhz, guestMemoryUsage=active_mb,
+                hostMemoryUsage=consumed_mb, uptimeSeconds=uptime_s,
+                balloonedMemory=0, swappedMemory=0),
+            runtime=vim.vm.RuntimeInfo(powerState=power, maxCpuUsage=max_cpu_mhz),
+            config=vim.vm.Summary.ConfigSummary(memorySizeMB=memory_mb),
+        )
+        self.runtime = vim.vm.RuntimeInfo(powerState=power)
+        self.guest = guest
+        # No snapshot tree: the fixture has never carried one, and a page that says
+        # "no snapshots" is telling the truth about this fixture rather than hiding a
+        # section. Snapshots are read through `storage.py`, which wants a second stand-in.
+        self.snapshot = None
+
+
 class _Mount:
     """Stand-in for ``vim.Datastore.HostMount``.
 
@@ -480,6 +530,79 @@ ROWS: dict[str, list[dict]] = {
 DEVICES: dict[str, list] = {}
 
 
+def _guest_info(row: dict) -> vim.vm.GuestInfo:
+    """What VMware Tools reports, as the object a page reads rather than as row keys.
+
+    The rows have carried `guest.hostName` and the rest since the fixture was written, and
+    every page that wants them off the *object* — the guest's mounted filesystems, the
+    Tools version block — saw nothing, because `obj` was `None`. Built from the same row
+    keys so the two cannot disagree.
+    """
+    running = row.get("guest.toolsRunningStatus") == "guestToolsRunning"
+    address = row.get("guest.ipAddress")
+    mounts = []
+    if running:
+        # Two filesystems, one of them nearly full on a third of the estate: a usage bar
+        # that is always green is a bar nobody reads.
+        seed = sum(ord(c) for c in row.get("name", "")) % 3
+        for path, gb, used in (("/", 40, 0.55 + seed * 0.15), ("/var/log", 20, 0.31)):
+            mounts.append(vim.vm.GuestInfo.DiskInfo(
+                diskPath=path, capacity=int(gb * 1024**3),
+                freeSpace=int(gb * 1024**3 * (1 - min(used, 0.97)))))
+    return vim.vm.GuestInfo(
+        guestFamily=row.get("_guest_family") or "linuxGuest",
+        guestFullName=row.get("config.guestFullName") or "",
+        hostName=row.get("guest.hostName"),
+        ipAddress=address,
+        toolsRunningStatus=row.get("guest.toolsRunningStatus"),
+        toolsVersionStatus2=row.get("guest.toolsVersionStatus2"),
+        toolsVersion=row.get("guest.toolsVersion"),
+        disk=mounts,
+        net=([vim.vm.GuestInfo.NicInfo(ipAddress=[address], connected=True)]
+             if address else []),
+    )
+
+
+def _cdrom(iso_for: str | None) -> vim.vm.device.VirtualCdrom:
+    """A CD drive, attached to an ISO on one VM in four and empty on the rest.
+
+    Both states are worth a picture: an attached ISO pins a VM to its host, which is the
+    sentence the page prints beside it and the reason the section exists at all.
+    """
+    connected = iso_for is not None
+    backing = (vim.vm.device.VirtualCdrom.IsoBackingInfo(
+                   fileName="[NFS-01] iso/debian-12.11.0-amd64-netinst.iso")
+               if connected else
+               vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo(deviceName=""))
+    return vim.vm.device.VirtualCdrom(
+        key=3000,
+        deviceInfo=vim.Description(label="CD/DVD drive 1", summary=""),
+        backing=backing,
+        connectable=vim.vm.device.VirtualDevice.ConnectInfo(
+            connected=connected, startConnected=connected, allowGuestControl=True),
+    )
+
+
+def _ovf_properties(vm_name: str) -> list:
+    """The OVF properties an appliance was deployed with, as vCenter holds them.
+
+    A password is among them on purpose: the page withholds one, and a section that never
+    carries a secret cannot show that it does.
+    """
+    short = vm_name.split(".")[0]
+    values = (
+        ("guestinfo.hostname", short, "Hostname"),
+        ("guestinfo.ipaddress", "", "IP Address"),
+        ("guestinfo.gateway", "10.60.20.1", "Default Gateway"),
+        ("guestinfo.dns", "10.60.10.2", "DNS Servers"),
+        ("guestinfo.password", "hunter2", "Root Password"),
+    )
+    return [vim.vApp.PropertyInfo(key=index, id=key, value=value, label=label,
+                                  type="password" if "password" in key else "string",
+                                  userConfigurable=True)
+            for index, (key, value, label) in enumerate(values)]
+
+
 def _by_path(rows: dict[str, list[dict]], tags) -> dict[str, dict]:
     return {r["path"]: r for tag in tags for r in rows.get(tag, []) if r.get("path")}
 
@@ -563,9 +686,44 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
             disks.append(_disk(elsewhere["name"], guest["name"], 100, 1))
             elsewhere["vm"].append(_Ref(guest["moref"]))
             total += 100
-        DEVICES[guest["moref"]] = [*disks, _nic(index + 1, net["name"])]
+        cdrom = _cdrom(guest["name"]) if index % 4 == 0 else _cdrom(None)
+        DEVICES[guest["moref"]] = [*disks, _nic(index + 1, net["name"]), cdrom]
         guest["summary.storage.committed"] = int(total * 1024**3 * 0.62)
         guest["summary.storage.uncommitted"] = int(total * 1024**3 * 0.38)
+        # The managed object the detail page's device sections are gated on. Attached here
+        # rather than in `_vm` because the devices are built here, and a VM object holding
+        # somebody else's hardware is the one mistake this fixture must not make.
+        guest["obj"] = _ManagedVM(
+            guest["moref"], DEVICES[guest["moref"]],
+            properties=_ovf_properties(guest["name"]) if index % 3 == 0 else None,
+            guest=_guest_info(guest),
+            power=guest.get("runtime.powerState", "poweredOn"),
+            memory_mb=int(guest.get("config.hardware.memoryMB") or 0),
+            committed=guest["summary.storage.committed"],
+            uncommitted=guest["summary.storage.uncommitted"],
+            cpu_mhz=int(guest.get("summary.quickStats.overallCpuUsage") or 0),
+            max_cpu_mhz=int(guest.get("summary.runtime.maxCpuUsage") or 0),
+            active_mb=int(guest.get("summary.quickStats.guestMemoryUsage") or 0),
+            consumed_mb=int(guest.get("summary.quickStats.hostMemoryUsage") or 0),
+            # Deterministic, and different per VM: a column of identical uptimes reads as
+            # a fixture, and uptime is one of the two figures an operator checks first.
+            uptime_s=(sum(ord(c) for c in guest["name"]) % 900) * 3600,
+        )
+
+    # A template is what a deploy reads its OVF properties from, so it carries them and a
+    # workload does not: a VM deployed from an OVA keeps its answers, but the *questions*
+    # live on the template. Without this the deploy wizard read an object with an empty
+    # vApp config and drew no OVF section at all — which is what happened the moment these
+    # rows gained a managed object, because the code falls back to the catalog only when
+    # there is no object to ask.
+    for template in rows.get("tpl", []):
+        template["obj"] = _ManagedVM(
+            template["moref"], DEVICES.get(template["moref"], []),
+            properties=_ovf_properties(template["name"]),
+            guest=_guest_info(template),
+            power=template.get("runtime.powerState", "poweredOff"),
+            memory_mb=int(template.get("config.hardware.memoryMB") or 0),
+        )
 
     every_host = [_Ref(h["moref"]) for h in hosts]
     for store in rows["ds"]:
@@ -714,12 +872,28 @@ class _EventManager:
 
 
 @dataclass(frozen=True)
+class _PerfManager:
+    """``content.perfManager``, with no counters defined.
+
+    `metrics._counter_ids` walks `perfCounter` to resolve names to ids and gives up when it
+    resolves none, so an empty list means "this vCenter reports no throughput counters" —
+    which is the truth about a fixture with no performance history behind it. The section
+    still draws: CPU, memory and uptime come from `quickStats`, which the VM object here
+    does carry. Before this existed the whole UTILISATION block was one red line reading
+    `counters unavailable: 'NoneType' object has no attribute 'overallCpuUsage'`.
+    """
+
+    perfCounter: list = field(default_factory=list)  # noqa: N815 - pyVmomi's own spelling
+
+
+@dataclass(frozen=True)
 class _Content:
     """``session.content`` — what a fixture is actually asked for."""
 
     about: _About = field(default_factory=_About)
     rootFolder: _Ref = ROOT_FOLDER  # noqa: N815 - pyVmomi's own spelling
     eventManager: _EventManager = field(default_factory=_EventManager)  # noqa: N815
+    perfManager: _PerfManager = field(default_factory=_PerfManager)  # noqa: N815
 
 
 def _renumber(value, offset: int):
@@ -891,6 +1065,16 @@ class DemoSession:
         new way. So a caller with nothing to hand gets everything the fixture knows, and the
         page picks out the VMs it asked about by moref exactly as it does for real.
         """
+        # The fixture obeys the same rule the real session does, or it cannot be used to
+        # test that rule: a first paint inside `inventory.cache_only()` gets nothing here
+        # either. This is what `test_the_first_paint_of_a_detail_page_touches_no_wire`
+        # watches, and the demo answering when a vCenter would not is the fixture proving
+        # a property the app does not have.
+        from . import inventory
+
+        if inventory.only_cached():
+            return {}
+
         morefs = [obj._moId for obj in objs] or list(DEVICES)
         return {m: {"config.hardware.device": DEVICES.get(m, [])} for m in morefs}
 

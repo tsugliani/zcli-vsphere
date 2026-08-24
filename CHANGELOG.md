@@ -117,6 +117,36 @@ if it is stale.
 
 ### Added
 
+- **The demo fixture's VMs carry a managed object, so the pages gated on one are visible.**
+  Ten sections of a VM's detail page read `row["obj"]` — disks, NICs, the CD drive, OVF
+  properties, guest filesystems, utilisation — and every fixture row carried `None` there.
+  The demo VM page drew three sections; the guards over the other seven were unit tests
+  whose result nobody could see, and `OVF PROPERTIES` shipped invisible to every screenshot
+  the suite takes for exactly that reason. `_ManagedVM` holds a real `vim.vm.ConfigInfo`
+  with the hardware the fixture already built — the `isinstance` checks that matter are
+  against the devices, which have always been real `vim` classes — plus guest info,
+  `quickStats` and a storage summary taken from the row's own figures, so a page and a list
+  cannot disagree about a VM. Templates carry OVF properties because a template is what a
+  deploy reads its questions from.
+
+  Three real defects surfaced the moment the fixture stopped being shallow, and each had
+  been passing its guard by accident:
+
+  * **The datastore page's first paint went to the vCenter.** `datastore_breakdown` asks
+    every VM on the store for its `layoutEx` in one `collect_for`, and returned early only
+    when no VM had an object — which was never true against a real vCenter.
+    `inventory.cache_only()` now covers `collect_for` as well as `rows_for`, and the
+    breakdown waits for the second pass.
+  * **The VM page reflows on its second paint.** `UTILISATION` and `NETWORK` are inserted
+    *above* sections the fast pass already drew, so everything the reader started reading
+    moves down — the exact failure `_fast_sections` documents as "worse than the spinner it
+    replaced". Recorded rather than fixed: the fix is a design choice between a fast pass
+    that stops at the first section it cannot draw and one that reserves each slot with a
+    placeholder. The test asserts the reflow *still happens*, so the entry cannot outlive
+    the bug.
+  * **The object inspector rendered an `AttributeError` into its pane** when handed
+    anything that is not a pyVmomi type. It says what it cannot introspect now.
+
 - **Every capture is taken at one size, declared in one file.** `tools/capture_size.py`
   holds `TUI = (120, 36)` and a CLI width that is the same number, and both the snapshot
   suite and `tools/cli_shots.py` read it. It was nine sizes: a snapshot default plus eight

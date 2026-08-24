@@ -24,6 +24,7 @@ from typing import Any
 
 from pyVmomi import VmomiSupport, vmodl
 
+from .errors import UsageError
 from .log import mod
 
 log = mod("inspect")
@@ -118,6 +119,15 @@ def describe(kind) -> TypeInfo:
     has the object, and an inspector opened on a type name does not.
     """
     kind = kind if isinstance(kind, type) else type(kind)
+    if not hasattr(kind, "_GetPropertyList"):
+        # Not a pyVmomi type. The inspector is a window onto VMODL, and a class that is not
+        # part of VMODL has no property list to show — the demo fixture's stand-in VM is
+        # the case that reaches here. Saying so beats an `AttributeError` rendered into the
+        # pane, which is what it did.
+        raise UsageError(
+            f"{kind.__name__} is not a vSphere managed type",
+            detail="the inspector reads VMODL, and this object was not built from it",
+        )
 
     bases = []
     for base in kind.__mro__[1:]:

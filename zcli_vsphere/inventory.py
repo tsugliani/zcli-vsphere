@@ -100,6 +100,19 @@ def cache_only():
         _cache_only.on = False
 
 
+def only_cached() -> bool:
+    """Whether this thread is inside :func:`cache_only`.
+
+    Read by `Session.collect_for` as well as by `rows_for`. Guarding only `rows_for` left
+    the hole this was written to close: a page's first paint that reaches for a *property*
+    rather than for a listing — the datastore page asks every VM on the store for its
+    `layoutEx` — went straight to the wire on the UI thread, and the guard that says the
+    first paint touches nothing passed for two releases because the fixture's VM rows
+    carried no managed object for it to ask about.
+    """
+    return getattr(_cache_only, "on", False)
+
+
 def rows_for(session, tag: str) -> list[dict]:
     """Cached rows for one type, each carrying ``path`` and ``tag``.
 

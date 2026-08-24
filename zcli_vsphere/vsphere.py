@@ -204,6 +204,15 @@ class Session:
         if not objs:
             return {}
 
+        # The same rule `rows_for` follows, for the same thread and the same reason: a
+        # detail page's first paint runs on the UI thread and must not wait on a round
+        # trip. Guarding only the listings left this open — the datastore page asks every
+        # VM on the store for its `layoutEx` here, and did it on the first paint.
+        from . import inventory
+
+        if inventory.only_cached():
+            return {}
+
         # A caller holding a page's cached object must not have to know it is holding one.
         objs = [unwrap(obj) for obj in objs]
         prop_specs: dict[type, vmodl.query.PropertyCollector.PropertySpec] = {}
