@@ -420,3 +420,49 @@ def test_non_interactive_implies_yes():
 
     assert ctx.obj.non_interactive is True
     assert ctx.obj.yes is True, "--non-interactive has to imply --yes, or it still prompts"
+
+
+def test_the_second_v_reaches_trace():
+    """`-v` is debug and `-vv` is the protocol tier. There is no third level, and the
+    ladder is what says so: truncating it would leave `-vv` silently equal to `-v`, which
+    is what it *was* for as long as nothing was logged at TRACE."""
+    from zcli_vsphere import log as log_mod
+
+    assert log_mod.LEVELS[1] == "DEBUG"
+    assert log_mod.LEVELS[2] == "TRACE"
+    assert log_mod.LEVELS[min(9, len(log_mod.LEVELS) - 1)] == "TRACE", (
+        "-vvv and beyond must clamp to the top of the ladder, not fall off it")
+
+
+def test_a_property_read_the_prefetch_missed_says_so(tmp_path, monkeypatch):
+    """The round trip nobody asked for, named at TRACE.
+
+    `PREFETCH` seeds the properties a page is known to want, and anything else is fetched
+    one at a time on whatever thread the renderer is on — which is the shape of every
+    "why is this page slow" so far. Knowing *which* property turns that from a bisect into
+    a one-line change.
+    """
+    from loguru import logger
+
+    from zcli_vsphere.vsphere import Cached
+
+    class Fake:
+        config = "seeded"
+        annotation = "fetched lazily"
+
+    said = []
+    logger.remove()
+    logger.add(said.append, level="TRACE", format="{message}")
+    try:
+        wrapped = Cached(Fake(), {"config": "seeded"})
+        assert wrapped.config == "seeded"
+        assert wrapped.annotation == "fetched lazily"
+    finally:
+        logger.remove()
+
+    lines = [str(record) for record in said]
+    assert not any("config" in line for line in lines), (
+        "a property served from the prefetch is not a round trip and must not be logged "
+        "as one")
+    assert any("annotation" in line and "Fake" in line for line in lines), (
+        f"the lazy read was not named at TRACE: {lines}")

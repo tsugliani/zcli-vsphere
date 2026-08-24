@@ -154,7 +154,7 @@ app = typer.Typer(
     no_args_is_help=False,
     rich_markup_mode=None,
     context_settings={"help_option_names": ["-h", "--help"]},
-    help="A fast CLI and TUI for everyday vSphere operations.",
+    help="An opinionated CLI and TUI for everyday vSphere operations.",
 )
 
 
@@ -211,7 +211,7 @@ def main_callback(
              "set: -e cloud,timetest."),
     as_json: bool = typer.Option(False, "--json", "-j",
                                  help="Machine-readable output."),
-    verbose: int = typer.Option(0, "-v", "--verbose", count=True, help="-v debug, -vv protocol."),
+    verbose: int = typer.Option(0, "-v", "--verbose", count=True, help="Repeatable: once for debug, twice for every call and its arguments."),
     quiet: bool = typer.Option(False, "-q", "--quiet", help="Errors only."),
     yes: bool = typer.Option(False, "-y", "--yes", help="Skip confirmations."),
     non_interactive: bool = typer.Option(

@@ -221,6 +221,10 @@ class Session:
             propSet=list(prop_specs.values()),
         )
 
+        kinds = ", ".join(sorted(kind.__name__ for kind in prop_specs))
+        log.trace(f"scoped {kinds} objs={len(objs)}")
+        log.trace(f"props {kinds} ({len(props)}): {', '.join(props)}")
+
         out: dict[str, dict] = {}
         options = vmodl.query.PropertyCollector.RetrieveOptions()
         try:
@@ -257,6 +261,14 @@ class Session:
         Missing properties are simply absent — vSphere omits unset ones rather than
         returning null, and a powered-off VM legitimately has no ``guest.ipAddress``.
         """
+        # TRACE carries the *arguments*, not just the timing. `soap.RetrievePropertiesEx
+        # 26ms` says a call was slow and nothing about why; the property paths are what
+        # decides whether it was slow because it asked for something expensive, and they
+        # are the first thing anybody optimising a listing needs. Behind `-vv` because a
+        # thirty-one path list on every call is noise while you are reading anything else.
+        log.trace(f"view {vim_type.__name__} root={moid(root) if root else 'rootFolder'} "
+                  f"recursive={recursive}")
+        log.trace(f"props {vim_type.__name__} ({len(props)}): {', '.join(props)}")
         view = self.retrying(
             lambda: self.content.viewManager.CreateContainerView(
                 root or self.content.rootFolder, [vim_type], recursive
@@ -288,6 +300,7 @@ class Session:
                         rows.append(row)
                     if not result.token:
                         break
+                    log.trace(f"continue {vim_type.__name__} · {len(rows)} rows so far")
                     result = self.content.propertyCollector.ContinueRetrievePropertiesEx(
                         result.token
                     )
@@ -541,7 +554,14 @@ class Cached:
         seen = object.__getattribute__(self, "_seen")
         if name in seen:
             return seen[name]
-        value = getattr(object.__getattribute__(self, "_obj"), name)
+        # The round trip nobody asked for. `PREFETCH` seeds the properties a page is known
+        # to want; anything else is fetched here, one at a time, on whatever thread the
+        # renderer is on — which is the shape of every "why is this page slow" so far. At
+        # TRACE it says which property and on what, so the answer is "add it to PREFETCH"
+        # rather than a bisect.
+        obj = object.__getattribute__(self, "_obj")
+        log.trace(f"lazy {type(obj).__name__}.{name} — not in the prefetch")
+        value = getattr(obj, name)
         if not callable(value):
             seen[name] = value
         return value
