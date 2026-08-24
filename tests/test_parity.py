@@ -1004,6 +1004,108 @@ def test_a_use_case_that_names_a_command_names_one_that_exists():
 # Pages that legitimately show one surface. Each says why, because "this one is special"
 # is how a rule becomes a suggestion — and four of these are about what *cannot* be
 # captured rather than about what nobody got round to.
+# What kind of object each page's two captures must both be about. The command's verb and
+# its object type are read from the command string; the TUI capture has to be a page of the
+# same type, or a screen where that type is the subject.
+#
+# This exists because the website spent two releases pairing a `vm info` with a picture of a
+# *host* page, `datastore info` with a *datacenter*, and `related` with an explorer where
+# the key was never pressed. Every one of those passed every test: the snapshots were
+# stable, the pages built, and nothing anywhere asked whether the two halves of a page were
+# about the same thing — which is the only claim the pairing makes.
+PAGE_SUBJECT_EXCEPTIONS = {
+    # Pages whose two halves are deliberately different shapes: a listing beside the pane
+    # that lists, or a form beside the command that would do the same thing headless.
+    "connect-add", "connect-first", "connect-manage", "connect-probe", "connect-session",
+    "connect-sync", "deploy-add", "deploy-catalog", "deploy-sync", "deploy-wizard",
+    "deploy-placement", "deploy-properties", "deploy-deploy",
+    "auto-across", "auto-activity", "auto-envs", "auto-exit", "auto-fields", "auto-inspect",
+    "auto-json", "auto-logs", "auto-playbooks", "auto-shape",
+    "find-across", "find-address", "find-advanced", "find-cli", "find-explorer",
+    "find-index", "find-lenses", "find-lists", "find-nothing", "find-palette",
+    "look-bars", "look-help", "look-icons", "look-settings", "look-tree",
+    "lifecycle-arrow", "lifecycle-data", "lifecycle-none", "lifecycle-releases",
+    "lifecycle-rule", "lifecycle-updates",
+    "net-list", "net-standard", "net-vm", "op-actions", "op-alarms", "op-console",
+    "op-datasets", "op-datasets-bulk", "op-datasets-guest", "op-maint", "op-nics",
+    "op-power", "op-svmotion", "op-tasks", "op-xvmotion", "read-alarms", "read-copy",
+    "read-detail", "read-events", "read-live", "storage-mount", "storage-policy",
+    "storage-snapshots", "storage-vm", "read-vm",
+}
+
+# `command verb` -> the pane title this page's TUI capture must carry.
+SUBJECT_OF = {
+    "vm info": "Virtual machine",
+    "host info": "Host",
+    "cluster info": "Cluster",
+    "datastore info": "Datastore",
+    "network info": "Network",
+    "vapp info": "vApp",
+    "pool info": "Resource pool",
+    "template info": "Template",
+    "related": "related objects",
+}
+
+
+def test_a_page_shows_the_same_kind_of_thing_on_both_surfaces():
+    """A page's TUI picture and its CLI picture have to be about the same object.
+
+    That pairing is the argument this whole project makes — the pane on the left and the
+    command on the right are one codebase answering one question — so a page whose halves
+    disagree does not merely look untidy, it disproves the claim the page exists to make.
+
+    Read from the pictures, not from intent: the pane title in the SVG against the object
+    type the command names. Pages whose two halves are deliberately different shapes — a
+    form beside the headless command, a listing beside the pane that lists — are named in
+    `PAGE_SUBJECT_EXCEPTIONS`, and that set is a closed list rather than a licence.
+    """
+    import re
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    import svg_drift
+    from site_data import PAGE_SHOTS
+
+    snaps = root / "tests/__snapshots__/test_tui_snapshot"
+
+    def pane_titles(name: str) -> list[str]:
+        """Every `name · Type` title in the picture, outermost first.
+
+        All of them, not the first: a pane opened *over* a page — `related objects` over
+        the VM it was opened from — puts two titles on screen, and the one the page is
+        about is the inner one.
+        """
+        path = snaps / f"test_{name}.svg"
+        if not path.exists():
+            return []
+        found = []
+        for line in svg_drift.svg_to_lines(path.read_text()):
+            # Not anchored on the border: a pane opened over a page draws its own title
+            # inside the body of the one beneath it, so `related objects` never sits on a
+            # `─` run and a border-anchored match could not see it.
+            for match in re.finditer(
+                    r"([\w.\-]+)\s+·\s+([A-Za-z][A-Za-z ]*?)(?:\s{2,}|\s*[─│]|$)", line):
+                found.append(match.group(2).strip())
+        return found
+
+    wrong = []
+    for slug, (tui, _cli, command) in sorted(PAGE_SHOTS.items()):
+        if slug in PAGE_SUBJECT_EXCEPTIONS or not tui or not command:
+            continue
+        verb = next((v for v in SUBJECT_OF if f" {v} " in f" {command} "), None)
+        if verb is None:
+            continue
+        wanted, shown = SUBJECT_OF[verb], pane_titles(tui)
+        if not any(wanted.lower() in title.lower() for title in shown):
+            wrong.append(f"{slug}: `{verb}` beside "
+                         + (f"a {shown[0]} page" if shown else "a screen with no page"))
+
+    assert not wrong, (
+        "pages whose two captures are about different things:\n  " + "\n  ".join(wrong))
+
+
 ONE_SURFACE_ONLY = {
     "op-console": "a console URL carries a one-shot ticket and is never captured",
     "auto-json": "`--svg` is refused alongside `--json`: machine output never reaches the "

@@ -117,6 +117,29 @@ if it is stale.
 
 ### Added
 
+- **Seven object types gained a detail-page picture, and two pages stopped showing the
+  wrong object.** `test_detail_screen_vm` opened its page by pressing `down` four times
+  from the tree root and screenshotting whatever it landed on; the tree's contents changed
+  and it landed on a *host*, so the picture called `detail_screen_vm` showed `esxi12 ·
+  Host` and the six website pages reusing it illustrated `vm info` with a host page.
+  `detail_screen_datastore` had drifted the same way onto a *datacenter*, taking three more
+  pages with it. Both passed for two releases, because a snapshot test asserts that a
+  picture has not changed and never that it is the right picture.
+
+  Pages are opened by name now, through a helper that raises when the fixture stops
+  carrying the object rather than quietly photographing its neighbour. Templates, resource
+  pools, distributed switches, datastore clusters, folders and the vSAN datastore gained
+  their first pictures, and `related` gained one with the key actually pressed — the
+  website's *related* page had paired that command with an untouched explorer.
+
+- **A guard that a page's two captures are about the same thing.**
+  `test_a_page_shows_the_same_kind_of_thing_on_both_surfaces` reads the object type out of
+  the CLI command and the pane title out of the TUI picture, and fails when they disagree.
+  The pairing is the argument this project makes — one codebase answering one question on
+  two surfaces — so a page whose halves show different objects does not merely look untidy,
+  it disproves the claim the page exists to make. It caught two mistakes in the very change
+  that introduced it.
+
 - **The demo fixture's VMs carry a managed object, so the pages gated on one are visible.**
   Ten sections of a VM's detail page read `row["obj"]` — disks, NICs, the CD drive, OVF
   properties, guest filesystems, utilisation — and every fixture row carried `None` there.

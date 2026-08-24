@@ -44,6 +44,25 @@ def _app(*, icons: bool = True) -> ZcliApp:
     return app
 
 
+def _named(app, tag: str, name: str) -> dict:
+    """One object by name, so a page test cannot drift onto a different one.
+
+    Two snapshots opened their object by counting `down` presses from the tree root. The
+    tree's contents changed underneath them and both landed on a different *type* — a host
+    where a VM was meant, a datacenter where a datastore was — while still passing, because
+    a snapshot test asserts that a picture has not changed, never that it is the right
+    picture. Ten website pages illustrated the wrong thing for two releases.
+
+    Raises rather than falling back: a fixture that stops carrying the named object should
+    fail loudly here, not quietly screenshot its neighbour.
+    """
+    for row in app.session.cached(tag):
+        if row.get("name", "").split(".")[0] == name.split(".")[0]:
+            return row
+    have = [r.get("name") for r in app.session.cached(tag)]
+    raise AssertionError(f"no {tag} named {name} in the fixture — have {have}")
+
+
 def test_explorer_without_icons(snap_compare):
     """The fallback is the whole point of the setting, so it is snapshotted too."""
     assert snap_compare(_app(icons=False), terminal_size=SIZE)
@@ -575,9 +594,26 @@ def test_env_probe(snap_compare):
 
 
 def test_detail_screen_vm(snap_compare):
-    """Enter on a VM opens its full view with the actions available."""
-    assert snap_compare(_app(), terminal_size=SIZE,
-                        press=["down", "down", "down", "down", "enter"])
+    """A VM's page: every section it has, on the object the website's VM pages name.
+
+    This used to press `down` four times from the tree root and screenshot whatever it
+    landed on. The tree's contents changed and it landed on a *host* — so the picture
+    called `detail_screen_vm` showed `esxi12 · Host`, and the six website pages that reuse
+    it illustrated `vm info` with a host page. It passed the whole time, because a snapshot
+    test asserts that the picture has not changed and not that it is the right picture.
+
+    Opened by name now, like every other page test here. Navigation by keystroke count is
+    the thing that drifted.
+    """
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        vm = _named(pilot.app, "vm", "paris-prd-web-01")
+        pilot.app.push_screen(DetailScreen(vm))
+        for _ in range(10):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_related_picker(snap_compare):
@@ -601,8 +637,134 @@ def test_detail_screen_vapp(snap_compare):
 
 
 def test_detail_screen_datastore(snap_compare):
-    """A read-only type says so, rather than showing an empty actions pane."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=["S", "down", "enter"])
+    """A datastore's page: capacity, what is on it, and which hosts have it mounted.
+
+    Same drift as the VM page above, one view along: `S` then `down` then `enter` used to
+    land on a datastore and now lands on the *datacenter*, so the three website pages that
+    reuse this picture — including the one about `datastore info` — illustrated storage
+    with a datacenter page.
+    """
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        store = _named(pilot.app, "ds", "ssd-01")
+        pilot.app.push_screen(DetailScreen(store))
+        for _ in range(10):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_detail_screen_vsan_datastore(snap_compare):
+    """The vSAN datastore page, which is the only place disk balance is drawn.
+
+    The website's *disk balance* section was illustrated twice with the datastore *list* —
+    capacity bars, which is a different question with a similar shape. Balance is a
+    property of a vSAN datastore's disk groups and appears on no other page.
+    """
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        store = _named(pilot.app, "ds", "vsanDatastore")
+        pilot.app.push_screen(DetailScreen(store))
+        for _ in range(10):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_detail_screen_template(snap_compare):
+    """A template's page — the object every deploy starts from, and one no picture showed.
+
+    It carries the OVF properties a deploy will ask about, which is what makes it different
+    from the VM page it otherwise resembles.
+    """
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        template = _named(pilot.app, "tpl", "zbox-13.6")
+        pilot.app.push_screen(DetailScreen(template))
+        for _ in range(10):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_detail_screen_resource_pool(snap_compare):
+    """Shares, limits and reservations — the numbers most likely to render wrong and least
+    likely to be noticed, on a type that had no picture at all."""
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        pool = _named(pilot.app, "rp", "zpod-workloads")
+        pilot.app.push_screen(DetailScreen(pool))
+        for _ in range(10):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_detail_screen_distributed_switch(snap_compare):
+    """A distributed switch: its uplinks, its portgroups and the hosts that are members.
+
+    The only page whose content comes from `dvs` rows, and the only object type in the
+    palette that had never been drawn in a screenshot.
+    """
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        switch = _named(pilot.app, "dvs", "zpod-dvs")
+        pilot.app.push_screen(DetailScreen(switch))
+        for _ in range(10):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_detail_screen_datastore_cluster(snap_compare):
+    """A datastore cluster and its members, with SDRS as vCenter reports it."""
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        pod = _named(pilot.app, "pod", "DatastoreCluster-SSD")
+        pilot.app.push_screen(DetailScreen(pod))
+        for _ in range(10):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_detail_screen_folder(snap_compare):
+    """A folder page: what is inside it, which is the one question a folder answers."""
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        folder = _named(pilot.app, "f", "Workloads")
+        pilot.app.push_screen(DetailScreen(folder))
+        for _ in range(10):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_related_objects_for_a_vm(snap_compare):
+    """`g` on a VM — everything reachable from it, grouped by type.
+
+    The website's *related* page paired the `related` command with an untouched explorer:
+    the key was never pressed, so the picture showed nothing the page was about.
+    """
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        vm = _named(pilot.app, "vm", "paris-prd-web-01")
+        pilot.app.push_screen(DetailScreen(vm))
+        for _ in range(8):
+            await pilot.pause()
+        await pilot.press("g")
+        for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_alarm_pane(snap_compare):
