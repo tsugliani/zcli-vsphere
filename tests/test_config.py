@@ -98,3 +98,62 @@ def test_show_redacts_secrets():
 def test_short_key_helper():
     prop = config.OvfProperty(key="guestinfo.ipaddress")
     assert prop.short_key == "ipaddress"
+
+
+def test_a_test_cannot_write_the_operator_s_own_config(tmp_path, monkeypatch):
+    """This happened, and it cost six registered vCenters and their credentials.
+
+    A helper that seeds a template catalog — `config.save(Config(templates=…))`, a *whole*
+    new config — was imported out of the test suite and run as a plain script, outside the
+    fixture that points `ZCLI_VSPHERE_CONFIG_DIR` at a temporary directory. One call, and
+    the environments, the default and the real catalog were gone. `save` is atomic, so it
+    was atomically unrecoverable: no Time Machine destination, no snapshot, and passwords
+    are redacted at the log sink by design. What came back came back from log lines.
+
+    Under pytest a real config is never the target — the suite is hermetic and conftest
+    isolates every run — so pytest loaded plus the isolation variable unset is not a state
+    any correct run is in, and refusing is cheaper than being right about which helper was
+    careless.
+
+    `config_path` is redirected here as well as the variable unset: if the guard ever stops
+    working, this test writes to `tmp_path` rather than proving the point on the machine it
+    is running on.
+    """
+    target = tmp_path / "config.enc"
+    monkeypatch.setattr(config, "config_path", lambda: target)
+    monkeypatch.delenv("ZCLI_VSPHERE_CONFIG_DIR", raising=False)
+
+    with pytest.raises(UsageError) as refused:
+        config.save(_cfg_with_env())
+
+    said = f"{refused.value}{refused.value.detail or ''}{refused.value.hint or ''}"
+    assert "ZCLI_VSPHERE_CONFIG_DIR" in said, said
+    assert not target.exists(), "the guard let the write through"
+
+    # And the deliberate way out, for anybody who means it.
+    monkeypatch.setenv("ZCLI_VSPHERE_ALLOW_REAL_CONFIG", "1")
+    config.save(_cfg_with_env())
+    assert target.exists()
+
+
+def test_saving_keeps_the_generation_it_replaced(tmp_path, monkeypatch):
+    """`save` takes a whole `Config`, so every caller is one forgotten field away from
+    deleting everything it did not mention — and the write is atomic, which makes it
+    atomically unrecoverable. One kept copy is the difference between restoring a config
+    and reconstructing one out of a log file."""
+    target = tmp_path / "config.enc"
+    monkeypatch.setattr(config, "config_path", lambda: target)
+
+    first = _cfg_with_env()
+    config.save(first)
+    assert not target.with_suffix(".enc.prev").exists(), "nothing to keep on a first save"
+
+    # The accident, in one line: a whole new config that mentions no environments.
+    config.save(config.Config(templates={}))
+    kept = target.with_suffix(".enc.prev")
+
+    assert kept.exists(), "the replaced generation was not kept"
+    assert oct(kept.stat().st_mode)[-3:] == "600", "a config backup readable by anyone"
+    monkeypatch.setattr(config, "config_path", lambda: kept)
+    assert list(config.load().environments) == list(first.environments), (
+        "the kept copy is not the config that was replaced")

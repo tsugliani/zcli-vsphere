@@ -79,6 +79,27 @@ something that always runs, and a test fails if the wiring is removed. Follow it
 add a guarantee of your own. A rule that lives only in a document lasts until the next
 hurried afternoon.
 
+## 3b · Never write the operator's own config
+
+`config.save()` takes a **whole** `Config`. A caller that mentions only templates deletes
+every environment, and the write is atomic, so it is atomically unrecoverable — no backup
+existed the day this happened, and passwords are redacted at the log sink by design. Six
+registered vCenters were reconstructed out of log lines.
+
+Two things stop it now, and neither is yours to relax:
+
+- **`save()` refuses when pytest is loaded and `ZCLI_VSPHERE_CONFIG_DIR` is not set.** The
+  suite is hermetic and `tests/conftest.py` isolates every run, so that combination is not
+  a state any correct run is in. It is what a test helper imported into a standalone script
+  looks like, which is exactly how it happened.
+  `ZCLI_VSPHERE_ALLOW_REAL_CONFIG=1` is the deliberate way out.
+- **`save()` keeps the generation it replaced**, as `config.enc.prev`, printed by
+  `config path`. One copy is the difference between restoring a config and reconstructing
+  one.
+
+If you need a config to exist for something you are running by hand, point
+`ZCLI_VSPHERE_CONFIG_DIR` at a temporary directory. Never at the real one.
+
 ## 4 · The three release-time rules
 
 Each was added because the thing it checks had already gone wrong silently. Do not weaken

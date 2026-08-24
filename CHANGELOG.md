@@ -117,6 +117,25 @@ if it is stale.
 
 ### Fixed
 
+- **A test helper could replace the operator's own config, and did.** `config.save()` takes
+  a whole `Config`, so a caller that mentions only templates writes every environment, its
+  credentials and the default out of existence — and the save is atomic, which makes it
+  atomically unrecoverable. A helper that seeds a template catalog was imported out of the
+  test suite and run as a plain script, outside the fixture that points
+  `ZCLI_VSPHERE_CONFIG_DIR` at a temporary directory. Six registered vCenters had to be
+  reconstructed from log lines; the passwords could not be, because they are redacted at
+  the sink by design.
+
+  `save()` now refuses when pytest is loaded and `ZCLI_VSPHERE_CONFIG_DIR` is unset — the
+  suite is hermetic and conftest isolates every run, so that pair is not a state any
+  correct run is in, and refusing is cheaper than being right about which helper was
+  careless. `ZCLI_VSPHERE_ALLOW_REAL_CONFIG=1` is the deliberate way out.
+
+  And it keeps the generation it replaced, as `config.enc.prev`, which `config path` now
+  prints beside the config itself: a backup nobody can find is not a backup, and the day it
+  is wanted is not a day anybody is reading source. `cp` it over the line above and the
+  environments are back.
+
 - **`x` then `d` on a template asked which template.** Every other operation on the catalog
   screen applies to `_targets()` — the selection, or the row under the cursor — and
   `deploy a VM from it` alone ignored both and opened a picker over the whole catalog. A

@@ -7,7 +7,7 @@
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>v0.3.0</em></b>
-      <span>1022 unit tests · 35 live</span>
+      <span>1024 unit tests · 35 live</span>
       <button class="theme-toggle" type="button">◐ light</button></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
 <a class="topic" data-page="index" href="index.html"><span>Overview</span><em>What this is, and what it is for</em></a>
@@ -693,6 +693,24 @@ shipped beside the tests it describes.</p>
 </ul>
 <h3>Fixed</h3>
 <ul>
+<li>
+<p><strong>A test helper could replace the operator's own config, and did.</strong> <code>config.save()</code> takes
+a whole <code>Config</code>, so a caller that mentions only templates writes every environment, its
+credentials and the default out of existence — and the save is atomic, which makes it
+atomically unrecoverable. A helper that seeds a template catalog was imported out of the
+test suite and run as a plain script, outside the fixture that points
+<code>ZCLI_VSPHERE_CONFIG_DIR</code> at a temporary directory. Six registered vCenters had to be
+reconstructed from log lines; the passwords could not be, because they are redacted at
+the sink by design.</p>
+<p><code>save()</code> now refuses when pytest is loaded and <code>ZCLI_VSPHERE_CONFIG_DIR</code> is unset — the
+suite is hermetic and conftest isolates every run, so that pair is not a state any
+correct run is in, and refusing is cheaper than being right about which helper was
+careless. <code>ZCLI_VSPHERE_ALLOW_REAL_CONFIG=1</code> is the deliberate way out.</p>
+<p>And it keeps the generation it replaced, as <code>config.enc.prev</code>, which <code>config path</code> now
+prints beside the config itself: a backup nobody can find is not a backup, and the day it
+is wanted is not a day anybody is reading source. <code>cp</code> it over the line above and the
+environments are back.</p>
+</li>
 <li>
 <p><strong><code>x</code> then <code>d</code> on a template asked which template.</strong> Every other operation on the catalog
 screen applies to <code>_targets()</code> — the selection, or the row under the cursor — and

@@ -331,9 +331,61 @@ def load() -> Config:
     return cfg
 
 
+def previous_path() -> Path:
+    """Where `save` keeps the generation it replaced. `config path` prints it."""
+    path = config_path()
+    return path.with_suffix(path.suffix + ".prev")
+
+
+def _refuse_a_test_writing_the_real_config(path: Path) -> None:
+    """Stop a test helper from replacing somebody's actual environments.
+
+    This happened. A helper that seeds a template catalog — `config.save(Config(templates=
+    …))`, a *whole* new config — was imported from the test suite and run as a plain
+    script, outside the fixture that points `ZCLI_VSPHERE_CONFIG_DIR` at a temporary
+    directory. It wrote six registered vCenters, their credentials and the default
+    environment out of existence in one call, and nothing anywhere said so.
+
+    Under pytest a real config is never the intended target: the suite is hermetic by
+    design and `tests/conftest.py` isolates every run. So the presence of pytest plus the
+    absence of the isolation variable is not a state any correct run is in, and it is
+    cheaper to refuse than to be right about which helper was careless.
+
+    `ZCLI_VSPHERE_ALLOW_REAL_CONFIG=1` is the way out for the one case that wants it — a
+    test *of* this guard, and anybody deliberately driving the real config from a test.
+    """
+    import sys
+
+    if "pytest" not in sys.modules:
+        return
+    if os.environ.get("ZCLI_VSPHERE_CONFIG_DIR"):
+        return
+    if os.environ.get("ZCLI_VSPHERE_ALLOW_REAL_CONFIG"):
+        return
+    raise UsageError(
+        f"refusing to write the real config from a test: {path}",
+        detail="pytest is loaded and ZCLI_VSPHERE_CONFIG_DIR is not set, so this would "
+               "replace the operator's own environments and templates",
+        hint="run it under pytest (tests/conftest.py isolates the config), or set "
+             "ZCLI_VSPHERE_CONFIG_DIR to a temporary directory",
+    )
+
+
 def save(cfg: Config) -> None:
     path = config_path()
+    _refuse_a_test_writing_the_real_config(path)
     blob = _fernet().encrypt(cfg.model_dump_json(indent=None).encode())
+
+    # The previous generation, kept. `save` takes a whole `Config`, so every caller is one
+    # forgotten field away from deleting everything it did not mention — and the write
+    # below is atomic, which means it is also atomically unrecoverable. One copy is not a
+    # backup strategy; it is the difference between "restore it" and "reconstruct it from
+    # log lines", which is the position this was written in.
+    if path.exists():
+        previous = previous_path()
+        previous.write_bytes(path.read_bytes())
+        previous.chmod(0o600)
+
     # Write-then-rename so an interrupted save cannot leave an unreadable config.
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(blob)

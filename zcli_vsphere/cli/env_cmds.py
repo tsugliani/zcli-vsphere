@@ -341,6 +341,10 @@ def config_path_cmd() -> None:
     out.print()
     for label, path in (
         ("config", config.config_path()),
+        # The generation before the last save. A backup nobody can find is not a backup,
+        # and the day it is wanted is a day nobody is reading source: `cp` it over the
+        # line above and the environments are back.
+        ("previous", config.previous_path()),
         ("key", config.key_path()),
         ("cache", config.cache_dir()),
         ("index", index.directory()),
@@ -349,7 +353,8 @@ def config_path_cmd() -> None:
         # nobody can be expected to know it.
         ("log", log_mod.log_path()),
     ):
-        out.print(Padding(Text(f"{label:<8}", style="muted") + Text(str(path)), (0, 0, 0, 2)))
+        # Nine, not eight: `previous` is eight characters and ran into its own path.
+        out.print(Padding(Text(f"{label:<9}", style="muted") + Text(str(path)), (0, 0, 0, 2)))
     out.print()
 
 
