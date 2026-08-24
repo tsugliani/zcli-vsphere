@@ -117,6 +117,32 @@ if it is stale.
 
 ### Fixed
 
+- **Every icon in the screenshot drift report was a box.** `tools/svg_drift.py` inlines
+  each capture and strips its `@font-face` rules — they point at a CDN, and a report about
+  what changed locally should not reach the network to render. What it did not do was
+  replace them: the captures kept `font-family: Fira Code`, Fira Code has no icons, and so
+  every type marker in the report was drawn in whatever monospace the reader happened to
+  have. A report whose whole subject is how things look could not show how they look, on
+  both sides of every comparison. It now embeds the same subset Nerd Font the website and
+  the build book carry — 9 KB of base64 in the page, no network — and points the captures
+  at it, exactly as `tools/shots.py` does for the site. Colours are still left alone: the
+  website rewrites them to CSS variables so a capture can be drawn in either theme, and a
+  before/after report has to show what the file actually says.
+
+- **Four glyphs the app draws had never been in the embedded font.** `⏎` in every pane
+  footer, `▐` on the toggle, and `‹ ›` between wizard steps: the subset was derived from
+  the object registry and from `theme`, and all four are literals where they are drawn, so
+  no registry knew about them. They fell back to the reader's own monospace — a footer's
+  return symbol in a different face from the words beside it, which is the invisible cost
+  that tool exists to prevent. The glyph set is now also derived from the committed
+  captures, which is the one source that cannot be behind the app: a picture is what the
+  app drew. `test_every_glyph_the_app_draws_is_in_the_embedded_font` walks them.
+
+  Two of those — `⏎` and `◐` — are not in MapleMono NF, or in any Nerd Font tried here.
+  They are ordinary Unicode with a fallback everywhere, including the terminal this app
+  runs in, and they are named in `NOT_IN_ANY_NERD_FONT` with the reason rather than left
+  as a check nobody can make pass.
+
 - **A VM's data sets showed everything about themselves except what was in them.** The
   section drew a name, a key *count*, a size and the guest's access — `com.zpod.beacon
   2 keys · 0 MB · guest read write` — while the keys themselves were already in hand:

@@ -44,6 +44,15 @@ CANDIDATES = (
 )
 
 
+# Two glyphs the app draws that MapleMono NF — and every Nerd Font tried here — does not
+# actually have: `⏎` in every pane footer and `◐` on a host in maintenance. They are
+# ordinary Unicode, so every system monospace has them and the browser falls back per
+# glyph, which is also what happens in the terminal of whoever runs this app. Named rather
+# than silently dropped: "missing from the subset" and "missing from the font the subset is
+# cut from" are different problems, and only the first one is fixable here.
+NOT_IN_ANY_NERD_FONT = {0x23CE, 0x25D0}
+
+
 def wanted() -> set[int]:
     """Every codepoint the app can draw, read from the app rather than remembered."""
     sys.path.insert(0, str(ROOT))
@@ -68,6 +77,32 @@ def wanted() -> set[int]:
 
     # ASCII, which every screenshot is mostly made of.
     points.update(range(0x20, 0x7F))
+
+    # And every glyph in every committed capture, which is the only source that cannot
+    # be behind the app: a picture is what the app drew. The two above are registries, and
+    # a registry only knows the glyphs somebody put in a registry — `⏎` in every pane
+    # footer, `▐X▌` on the toggle, `‹ ›` between wizard steps and `◐` on a host in
+    # maintenance are all literals where they are drawn, so all four were absent for as
+    # long as this tool has existed and fell back to whatever monospace the reader had.
+    # A footer's return symbol in a different face from the words beside it is exactly the
+    # invisible cost this tool was written to stop.
+    points.update(_glyphs_in_captures())
+    return points
+
+
+def _glyphs_in_captures() -> set[int]:
+    """Every character drawn inside a `<text>` run of every committed SVG."""
+    import re
+
+    points: set[int] = set()
+    for directory in ("tests/__snapshots__/test_tui_snapshot",
+                      "docs/website/assets/cli"):
+        for path in sorted((ROOT / directory).glob("*.svg")):
+            for run in re.findall(r"<text[^>]*>(.*?)</text>", path.read_text(), re.S):
+                # Rich writes `&#160;` for the spaces it positions; the entities it emits
+                # are all ASCII once resolved, so the raw text is enough for this.
+                points.update(ord(ch) for ch in run
+                              if ord(ch) >= 0x20 and ch not in "<>&;#")
     return points
 
 
@@ -114,6 +149,8 @@ def main() -> None:
     have = existing()
     need = wanted()
     missing = sorted(need - have)
+
+    missing = [p for p in missing if p not in NOT_IN_ANY_NERD_FONT]
 
     if args.check:
         if missing:

@@ -31,6 +31,7 @@ stopped by it.
 from __future__ import annotations
 
 import argparse
+import base64
 import difflib
 import html as html_mod
 import json
@@ -43,6 +44,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORT = ROOT / "svg_drift_report.html"
+# The same subset Nerd Font the website and the build book embed, for the same reason:
+# Textual writes `font-family: Fira Code` into every export and Fira Code has no icons, so
+# a type marker renders as a box for anybody without a patched font — which is most people,
+# and was everybody reading this report. `tools/subset_font.py` builds it.
+FONT = ROOT / "tools" / "assets" / "mono-nf.woff2"
 
 
 @dataclass(frozen=True)
@@ -357,13 +363,25 @@ def _inline(svg: str, prefix: str) -> str:
 
     Rich's class names are global — two exports on one page fight over `terminal-r1` — so
     every one of them is namespaced. The `@font-face` rules go too: they point at a CDN,
-    and a report about what changed locally should not reach the network to render. Rich
-    positions every run explicitly, so the fallback monospace face lands in the same grid.
+    and a report about what changed locally should not reach the network to render.
+
+    What replaces them is the point. Dropping the rule and leaving `font-family: Fira Code`
+    behind left every capture drawn in whatever monospace the reader happens to have, and
+    Fira Code has no icons — so every type marker in this report was a box, in both the
+    before and the after, which is a report about how things look that could not show how
+    they look. The face is the one `tools/shots.py` gives the website: `zmono`, embedded in
+    the page below as base64. Colours are deliberately *not* touched here — the website
+    rewrites them to CSS variables so a capture can be drawn in either theme, and a report
+    whose whole subject is what changed has to show what the file actually says.
     """
     if "<svg" not in svg:
         return "<p class='broken'>not an SVG</p>"
     body = svg[svg.index("<svg"):svg.rindex("</svg>") + 6]
     body = re.sub(r"@font-face\s*\{[^}]*\}", "", body)
+    # Both spellings Textual and Rich emit, matching `shots.clean`.
+    body = body.replace('font-family: "Fira Code";', "font-family: 'zmono', monospace;")
+    body = body.replace("font-family: Fira Code, monospace;",
+                        "font-family: 'zmono', monospace;")
     body = re.sub(r"\bterminal-", f"{prefix}-terminal-", body)
     body = re.sub(r'<svg([^>]*?)\swidth="[\d.]+"', r"<svg\1", body, count=1)
     return re.sub(r'<svg([^>]*?)\sheight="[\d.]+"', r"<svg\1", body, count=1)
@@ -465,6 +483,24 @@ def _card_html(change: Change, index: int) -> str:
 </article>"""
 
 
+def font_face() -> str:
+    """The subset Nerd Font, base64 into the page.
+
+    Embedded rather than linked for the reason every other page here embeds it: this report
+    is written to a file and opened from disk, often on a machine that has no such font
+    installed, and a screenshot report that renders its icons only for the person who
+    already has the right font is a report that lies to everybody else.
+
+    Missing font: no rule, and the captures fall back exactly as they did before. A report
+    is worth writing without it.
+    """
+    if not FONT.exists():
+        return ""
+    encoded = base64.b64encode(FONT.read_bytes()).decode()
+    return ("@font-face{font-family:'zmono';"
+            f"src:url(data:font/woff2;base64,{encoded}) format('woff2');font-display:block;}}")
+
+
 def report_html(drift: Drift) -> str:
     counts = []
     for surface in SURFACES:
@@ -489,7 +525,7 @@ def report_html(drift: Drift) -> str:
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Screenshot drift since {html_mod.escape(drift.baseline or 'the last release')}</title>
-<style>{CSS}</style></head>
+<style>{font_face()}{CSS}</style></head>
 <body><main>
   <h1>What the screenshots look like now</h1>
   <p class="lede">Every committed capture at <code>{html_mod.escape(drift.head)}</code>,

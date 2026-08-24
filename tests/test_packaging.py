@@ -138,6 +138,29 @@ def test_every_glyph_the_app_draws_is_in_the_embedded_font():
         "run tools/subset_font.py, then rebuild the pages"
     )
 
+    # And every other glyph any committed capture draws. The registries above only know
+    # what somebody put in a registry: `⏎` in every pane footer, `▐X▌` on the toggle and
+    # `‹ ›` between wizard steps are literals where they are drawn, so all three were
+    # absent from the subset for as long as it has existed and fell back to whatever
+    # monospace the reader had — a footer's return symbol in a different face from the
+    # words beside it. A picture is what the app drew, so the pictures are the source.
+    import re
+
+    from tools.subset_font import NOT_IN_ANY_NERD_FONT
+
+    drawn: set[int] = set()
+    for directory in ("tests/__snapshots__/test_tui_snapshot", "docs/website/assets/cli"):
+        for path in sorted((root / directory).glob("*.svg")):
+            for run in re.findall(r"<text[^>]*>(.*?)</text>", path.read_text(), re.S):
+                drawn.update(ord(ch) for ch in run
+                             if ord(ch) >= 0x20 and ch not in "<>&;#")
+
+    absent = sorted(drawn - embedded - NOT_IN_ANY_NERD_FONT)
+    assert not absent, (
+        "glyphs the captures draw that the embedded font has no answer for: "
+        f"{[f'U+{point:04X} {chr(point)!r}' for point in absent]} — "
+        "run tools/subset_font.py, then rebuild the pages")
+
 
 def test_the_python_versions_are_claimed_in_one_voice():
     """Three places say which Pythons this runs on, and they were free to disagree.

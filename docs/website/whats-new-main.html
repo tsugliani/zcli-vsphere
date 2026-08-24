@@ -694,6 +694,33 @@ shipped beside the tests it describes.</p>
 <h3>Fixed</h3>
 <ul>
 <li>
+<p><strong>Every icon in the screenshot drift report was a box.</strong> <code>tools/svg_drift.py</code> inlines
+each capture and strips its <code>@font-face</code> rules — they point at a CDN, and a report about
+what changed locally should not reach the network to render. What it did not do was
+replace them: the captures kept <code>font-family: Fira Code</code>, Fira Code has no icons, and so
+every type marker in the report was drawn in whatever monospace the reader happened to
+have. A report whose whole subject is how things look could not show how they look, on
+both sides of every comparison. It now embeds the same subset Nerd Font the website and
+the build book carry — 9 KB of base64 in the page, no network — and points the captures
+at it, exactly as <code>tools/shots.py</code> does for the site. Colours are still left alone: the
+website rewrites them to CSS variables so a capture can be drawn in either theme, and a
+before/after report has to show what the file actually says.</p>
+</li>
+<li>
+<p><strong>Four glyphs the app draws had never been in the embedded font.</strong> <code>⏎</code> in every pane
+footer, <code>▐</code> on the toggle, and <code>‹ ›</code> between wizard steps: the subset was derived from
+the object registry and from <code>theme</code>, and all four are literals where they are drawn, so
+no registry knew about them. They fell back to the reader's own monospace — a footer's
+return symbol in a different face from the words beside it, which is the invisible cost
+that tool exists to prevent. The glyph set is now also derived from the committed
+captures, which is the one source that cannot be behind the app: a picture is what the
+app drew. <code>test_every_glyph_the_app_draws_is_in_the_embedded_font</code> walks them.</p>
+<p>Two of those — <code>⏎</code> and <code>◐</code> — are not in MapleMono NF, or in any Nerd Font tried here.
+They are ordinary Unicode with a fallback everywhere, including the terminal this app
+runs in, and they are named in <code>NOT_IN_ANY_NERD_FONT</code> with the reason rather than left
+as a check nobody can make pass.</p>
+</li>
+<li>
 <p><strong>A VM's data sets showed everything about themselves except what was in them.</strong> The
 section drew a name, a key <em>count</em>, a size and the guest's access — <code>com.zpod.beacon 2 keys · 0 MB · guest read write</code> — while the keys themselves were already in hand:
 <code>datasets.sets</code> asks for them, so the page had them and printed a number instead. Each
