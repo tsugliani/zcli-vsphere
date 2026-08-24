@@ -115,20 +115,24 @@ def _action_note(action, usable: bool, limit: int = 0) -> tuple[str, str]:
     and a note that wraps onto a second line there costs a row for every action below it.
     """
     if not usable:
-        # Say why rather than just greying it out: "needs off" is actionable, and
-        # "already in maintenance" answers the question before it is asked.
-        wanted = action.needs if isinstance(action.needs, str) else (action.needs or ("",))[0]
-        short = {"poweredOn": "needs on", "poweredOff": "needs off",
-                 "inMaintenance": "not in maintenance",
-                 "notInMaintenance": "already in maintenance"}.get(
-            wanted, f"needs {wanted}")
-        return short, theme.MUTED
-    if action.confirm:
+        # Nothing. Greyed out is the whole message, and it is the clearer one: `needs on`
+        # beside a greyed row restates what the grey already said, in a column that is
+        # otherwise carrying what an action *does*. This used to print it, on the argument
+        # that the reason is actionable — but the reason is visible on the page behind the
+        # pane, and a list where half the notes explain absence reads as a list of problems
+        # rather than a list of operations.
+        return "", theme.MUTED
+    # A note wins over a confirmation, where an action has both. The note is a
+    # *prerequisite* — `needs Tools` — which is what you need while choosing; the
+    # confirmation is shown in full on the next screen the moment you press Enter, so
+    # nothing is lost by not repeating it here. Adding a confirmation to `shutdown guest`
+    # hid its `needs Tools` behind a sentence that was about to be shown anyway.
+    if action.confirm and not action.note:
         # The confirmation itself where it is short enough to read here: "confirms" alone
         # says an operation is dangerous without saying how.
         room = limit or 46
         return (action.confirm if len(action.confirm) <= room else "confirms"), theme.ORANGE
-    if action.prompt:
+    if action.prompt and not action.note:
         return "asks first", theme.MUTED
     note = action.note
     if limit and len(note) > limit:
@@ -195,11 +199,18 @@ class ConfirmActionScreen(ModalScreen[bool]):
     ]
 
     def __init__(self, what: str, consequence: str,
-                 details: list[tuple[str, str]] | None = None):
+                 details: list[tuple[str, str]] | None = None,
+                 destructive: bool = False):
         super().__init__()
         self.what = what
         self.consequence = consequence
         self.details = details or []
+        # Whether this one does not come back. It changes what the screen looks like, not
+        # what it asks: the title takes the `⚠` and the consequence is in red, so the
+        # confirmation for `destroy` cannot be waved through with the same eye movement as
+        # the one for `restart guest`. Every confirmation looks the same otherwise, which
+        # is what makes this one different rather than merely loud.
+        self.destructive = destructive
 
     def compose(self) -> ComposeResult:
         # The same skeleton as every other popup. This one used to draw its own shape — a
@@ -207,7 +218,13 @@ class ConfirmActionScreen(ModalScreen[bool]):
         # operator sees most, so it was the most visible exception to the rule. The warning
         # now lives in the title bar's colour rather than in a different outline.
         with Vertical(id="confirm", classes="pane-modal"):
-            yield PaneBar(pane_title(self.what), id="confirm-title", classes="pane-title")
+            title = f"{theme.WARN}  {self.what}" if self.destructive else self.what
+            bar = PaneBar(pane_title(title), id="confirm-title", classes="pane-title")
+            if self.destructive:
+                # The class carries the colour, so the two look identical in every other
+                # respect and the palette stays in one file.
+                bar.add_class("destructive")
+            yield bar
             with VerticalScroll(id="confirm-body", classes="pane-body"):
                 yield Static(self._body())
             yield PaneBar(pane_hints(("y", "yes"), ("n / esc", "no")),
@@ -223,7 +240,11 @@ class ConfirmActionScreen(ModalScreen[bool]):
             body.append("\n")
 
         if self.consequence:
-            body.append(f" {self.consequence}\n", style=theme.ORANGE)
+            # Amber for a consequence you can undo, red for one you cannot. The two words
+            # `power off` and `destroy` are one row apart on the pane that got here, and
+            # this is the screen where the difference between them has to land.
+            body.append(f" {self.consequence}\n",
+                        style=theme.RED if self.destructive else theme.ORANGE)
 
         # No `y yes  n no` here. It was written before this pane had a footer, and once it
         # got one the same two keys were on screen twice, three lines apart — which reads
@@ -536,6 +557,10 @@ class ActionScreen(ModalScreen[object]):
         # "stays red, records who" lost its last three characters and a label that was
         # exactly twenty ran straight into the word beside it. The pane is auto-width, so
         # the only thing a fixed number bought was the truncation.
+        # One ink for every row. A destructive entry is *not* marked here — the warning
+        # belongs on `zcli_confirm`, which is the screen where the decision is actually
+        # made and where there is room to say what will be lost. A red row in a list you
+        # are arrowing through colours a choice nobody has made yet.
         label_width = max((len(a.label) for a in self.actions), default=0) + 2
         for index, action in enumerate(self.actions):
             usable = action_table.available(action, self.row)
@@ -1106,6 +1131,8 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
         self._fast = False
         self._width_for_build: int | None = None
         self._storage_cache = None
+        # One read of the host's deep configuration per page, not per keystroke.
+        self._host_cache = None
 
     def compose(self) -> ComposeResult:
         yield HeaderBar(self.app.session, id="header")
@@ -1286,11 +1313,15 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
 
     @work(thread=True, exclusive=True, group="detail")
     @guarded
-    def _build(self) -> None:
+    def _build(self, fresh: bool = True) -> None:
         telemetry.reset()  # this open, not the session's history
-        # A new cache per build, so `r` genuinely re-reads rather than redrawing what was
-        # already on screen.
-        self._live = None
+        if fresh:
+            # A new cache per build, so `r` genuinely re-reads rather than redrawing what
+            # was already on screen. An expander is the other case: it re-writes rows out
+            # of data the page has already read, and must not go back to the vCenter for
+            # it — see `_rerender`.
+            self._live = None
+            self._host_cache = None
         try:
             with telemetry.span(f"page.{self.row['tag']}"):
                 sections = self._sections()
@@ -1311,6 +1342,21 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
         log.info(f"page {self.row['tag']} · {telemetry.summary()}")
         log.debug(f"page {self.row['tag']} spans:\n{telemetry.report()}")
         self.app.call_from_thread(self._paint, sections)
+
+    def _rerender(self) -> None:
+        """Repaint from what the page already read, for a toggle that only changes wording.
+
+        `b` on a host shows each NIC's card name; `e` and `b` on a datastore open its disk
+        lists and its disk groups. Every one of those strings is already in the data the
+        page fetched when it opened — the expander decides whether the row *prints* it.
+
+        Going through `render_all` for that dropped the prefetch, read the host's whole
+        configuration back out of the vCenter, and put the loading spinner over a pane that
+        was already correct. It looked like a reload because it was one. This keeps the
+        caches, keeps the pane on screen, and swaps the text underneath it.
+        """
+        self.query_one("#actionlist", Static).update(self._actions())
+        self._build(fresh=False)
 
     def _paint(self, sections: Text) -> None:
         info = self.query_one("#info", Static)
@@ -1644,12 +1690,12 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
         if self.row["tag"] == "ds" and event.key == "space":
             event.stop()
             self._disks_expanded = not self._disks_expanded
-            self.render_all()
+            self._rerender()
             return
         if self.row["tag"] == "ds" and event.key == "b":
             event.stop()
             self._groups_expanded = not self._groups_expanded
-            self.render_all()
+            self._rerender()
             return
         # The same key, on the page where it has the same meaning: show me the rest of
         # this row. On a host that is each NIC's card — `Ethernet Controller X710 for
@@ -1657,7 +1703,7 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
         if self.row["tag"] == "h" and event.key == "b":
             event.stop()
             self._nics_expanded = not self._nics_expanded
-            self.render_all()
+            self._rerender()
             return
 
     def _begin(self, action) -> None:
@@ -1743,7 +1789,9 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
             return
         if action.confirm:
             self.app.push_screen(
-                ConfirmActionScreen(f"{action.label} · {self.row.get('name', '')}", action.confirm),
+                ConfirmActionScreen(
+                    f"{action.label} · {self.row.get('name', '')}", action.confirm,
+                    destructive=getattr(action, "destructive", False)),
                 lambda ok: self._run(action, value) if ok else None,
             )
             return

@@ -244,15 +244,18 @@ class SvMotionScreen(ModalScreen[None]):
 
         result = self.query_one("#svmotion-result", Static)
         if self._moving:
-            bar = Text("  ")
-            # The width of the pane, like the host vMotion beside it — this drew a fixed
-            # twelve cells, which is what a table cell gets, in a pane whose whole job at
-            # that moment is to say "still working".
-            room = max(12, self.query_one("#svmotion").size.width - 30)
+            # Said on its own line above the bar, with a blank one between — the shape the
+            # host vMotion pane beside this one already uses, and for the reason it found:
+            # sharing a line with the bar left neither enough room, so the sentence wrapped
+            # onto a line of its own anyway and took the balance of the pane with it.
+            bar = Text(f"  moving {self.plan.vm} to "
+                       f"{self._target.name if self._target else '?'} …\n\n  ",
+                       style=theme.MUTED)
+            # The bar then takes the width, which is what makes it readable at a glance
+            # from across the room — the one thing on screen saying "still working".
+            room = max(12, self.query_one("#svmotion").size.width - 12)
             bar.append_text(progress_bar(self._percent, room,
                                          settings=self.app.settings))
-            bar.append(f"  moving to {self._target.name if self._target else '?'} …",
-                       style=theme.MUTED)
             result.update(bar)
         elif self._done:
             done = Text(f"  {theme.OK} ", style=theme.GREEN)

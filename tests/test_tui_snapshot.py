@@ -61,6 +61,60 @@ def test_a_detail_page_in_the_light_theme(snap_compare, light_theme):
     assert snap_compare(_app(), terminal_size=SIZE, press=["enter"])
 
 
+def test_a_notification_in_the_light_theme(snap_compare, light_theme):
+    """The badge bottom right, in the palette the rest of the screen is drawn in.
+
+    Textual styles `Toast` from its own design tokens, and this app pins those to
+    `textual-dark` because its colours come from `$zc-*`. So the badge stayed dark
+    whatever `--theme` said: on a light terminal, dark-theme ink on a dark card, over a
+    light page. Reported after clearing an alarm. A picture is the only way to review a
+    palette, which is why the other two light-theme snapshots exist — this is the third.
+    """
+    async def run(pilot):
+        pilot.app.notify("alarm cleared")
+        pilot.app.notify("nothing to acknowledge", severity="warning")
+        for _ in range(6):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_network_page_lists_each_nic_in_full(snap_compare):
+    """A portgroup's VMs, and which NIC of each is on this segment.
+
+    The label column used to be cut to eight cells whatever the terminal was, so
+    `Network adapter 1` read as `Network…` with half the pane empty beside it. Both
+    variable columns are measured from the data now and only cut when they do not fit, and
+    this is the picture that says whether they do.
+    """
+    assert snap_compare(_app(), terminal_size=(120, 30), press=["2", "enter"])
+
+
+def test_the_confirmation_for_something_that_cannot_be_undone(snap_compare):
+    """`zcli_confirm`, in its destructive form.
+
+    Every confirmation in this app looks the same, deliberately — which is what makes this
+    one different rather than merely loud: the title bar goes red, the action's name takes
+    a `⚠`, and the consequence is in red instead of amber. `destroy` and `restart guest`
+    are one row apart on the pane that gets here, and this is the screen where the
+    difference between them has to land.
+
+    The ordinary form is snapshotted by `test_every_pane_has_a_picture`; the two pictures
+    side by side are the review.
+    """
+    from zcli_vsphere.tui.detail import ConfirmActionScreen
+
+    async def run(pilot):
+        pilot.app.push_screen(ConfirmActionScreen(
+            "destroy · zbox-01",
+            "destroys the VM, its disks and all its snapshots",
+            destructive=True))
+        for _ in range(6):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
 def test_settings_screen(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=["f10"])
 
@@ -855,6 +909,37 @@ def test_add_datastore_wizard_reads_the_plan_back(snap_compare, monkeypatch):
     assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
+def test_add_datastore_wizard_fields_are_in_this_app_s_theme(snap_compare, monkeypatch):
+    """The step with the text fields and the checkboxes on it — the one that had no picture.
+
+    Three snapshots covered this wizard and every one of them was of a step drawn by the
+    app itself, so the step holding the *framework's* widgets was the step nobody could
+    see. It came up in Textual's own theme: bordered, three lines tall, in a palette this
+    app does not use. Both widget types are dressed on the bare type now, and this is what
+    says they stay that way.
+    """
+    _row, _hosts = _nfs_fixture(monkeypatch)
+
+    async def run(pilot):
+        from zcli_vsphere.tui.mount import AddDatastoreWizard
+
+        wizard = AddDatastoreWizard(pilot.app.session)
+        pilot.app.push_screen(wizard)
+        for _ in range(6):
+            await pilot.pause()
+        await pilot.press("right")            # on to the fields
+        await pilot.pause()
+        wizard.query_one("#nfs-name").value = "NFS-03"
+        wizard.query_one("#nfs-server").value = "zcore.cloud.zpod.io"
+        wizard.query_one("#nfs-folder").value = "/FILER/STORAGE01/NFS-03"
+        await pilot.press("tab", "tab", "tab")
+        await pilot.press("space")            # bind to an adapter
+        for _ in range(4):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
 def test_add_datastore_wizard_picks_the_adapters(snap_compare, monkeypatch):
     """The step two tabs exist for: one adapter for every host, or one each — which is the
     ordinary case in a cluster whose hosts number their adapters differently."""
@@ -991,6 +1076,61 @@ def test_svmotion_pane_shows_what_the_move_would_cost(snap_compare, monkeypatch)
             pilot.app.session, {"name": "zbox-01", "moref": "vm-1", "tag": "vm",
                                 "path": "/dc/vm/zbox-01", "obj": vm}))
         for _ in range(8):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_svmotion_pane_while_the_move_is_running(snap_compare, monkeypatch):
+    """The same pane with its `zcli_result` filled — the state none of the four migration
+    snapshots was of.
+
+    Every picture of a migration pane was of the chooser, where the result line is empty,
+    so its styling was invisible to the suite: `#svmotion-result` had no rule at all and
+    its progress bar sat flush against `zcli_panel_hints` while the two panes beside it
+    had a blank line either side. Reported by eye, long after it shipped, because the
+    three panes open from three different keys and nobody sees two in one sitting.
+
+    Driven by setting the pane's own state rather than by running a migration: what is
+    being photographed is the layout of a pane mid-task, not the task.
+    """
+    from types import SimpleNamespace
+
+    from zcli_vsphere import inventory, svmotion
+
+    def store(moref, name, free_gb):
+        return SimpleNamespace(_moId=moref, name=name), {
+            "name": name, "moref": moref, "tag": "ds", "path": f"/dc/ds/{name}",
+            "summary.type": "NFS", "summary.capacity": 1000 * 1024**3,
+            "summary.freeSpace": free_gb * 1024**3}
+
+    here, here_row = store("ds-1", "NFS-01", 420)
+    roomy, roomy_row = store("ds-2", "NFS-02", 800)
+
+    host = SimpleNamespace(datastore=[here, roomy])
+    vm = SimpleNamespace(name="zbox-01", datastore=[here],
+                         runtime=SimpleNamespace(host=host),
+                         summary=SimpleNamespace(
+                             storage=SimpleNamespace(committed=48 * 1024**3)))
+
+    monkeypatch.setattr(inventory, "rows_for",
+                        lambda session, tag: [here_row, roomy_row])
+    monkeypatch.setattr(svmotion, "check", lambda session, vm, plan: plan)
+
+    async def run(pilot):
+        from zcli_vsphere.tui.svmotion import SvMotionScreen
+
+        screen = SvMotionScreen(
+            pilot.app.session, {"name": "zbox-01", "moref": "vm-1", "tag": "vm",
+                                "path": "/dc/vm/zbox-01", "obj": vm})
+        pilot.app.push_screen(screen)
+        for _ in range(8):
+            await pilot.pause()
+        screen._moving = True
+        screen._percent = 68.0
+        screen._target = screen.plan.targets[1]
+        screen._paint()
+        for _ in range(4):
             await pilot.pause()
 
     assert snap_compare(_app(), terminal_size=SIZE, run_before=run)

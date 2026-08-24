@@ -229,47 +229,47 @@ PaletteScreen {
     margin-top: 2;
 }
 
-#picker-input {
-    height: 1;
-    border: none;
-    background: $zc-panel;
-    color: $zc-ink;
-    padding: 0 1;
-}
-
-#picker-input:focus {
-    border: none;
-}
-
 /* The Search view's filter box: the same one-line field the pickers use, so a filter
    looks the same wherever the app offers one. */
-#searchbox {
+/* ── filter boxes ────────────────────────────────────────────────────────────────────
+   Every place you type to narrow a list: the command palette, the search view, the child
+   picker, the events pane and the NIC pane's portgroup list.
+
+   One rule rather than five. It was five — the same six declarations copied per id — and
+   the NIC pane's box was simply left out of the copying, so it came up in Textual's own
+   `Input` styling: a bordered, padded, three-line field in the middle of a pane where
+   every other filter is one line with no chrome at all. A style written once cannot be
+   forgotten the fifth time.
+
+   No border and no padding above or below, because these are not fields on a form. They
+   are the top line of a list you are already looking at, and a box drawn around one makes
+   the list below it look like something else. */
+#palette-input, #picker-input, #events-filter, #searchbox, #nics-filter {
     height: 1;
     border: none;
     background: $zc-panel;
     color: $zc-ink;
     padding: 0 1;
-    margin: 0 0 1 0;
 }
 
-#searchbox:focus {
+#palette-input:focus, #picker-input:focus, #searchbox:focus, #nics-filter:focus {
     border: none;
+}
+
+/* The events pane lifts its box on focus rather than only showing a cursor: it is the one
+   filter that sits inside a scrolling pane rather than above a list of its own. */
+#events-filter:focus {
+    border: none;
+    background: $zc-raised;
+}
+
+/* The search view's box is the only one with a list under it that does not touch it. */
+#searchbox {
+    margin: 0 0 1 0;
 }
 
 #optpick, #searchopts {
     width: 76;
-}
-
-#palette-input {
-    height: 1;
-    border: none;
-    background: $zc-panel;
-    color: $zc-ink;
-    padding: 0 1;
-}
-
-#palette-input:focus {
-    border: none;
 }
 
 #palette-results {
@@ -285,8 +285,79 @@ PaletteScreen {
 }
 
 /* Textual's Input shows a placeholder in a dimmer shade; keep it readable but quiet. */
+/* ── the framework's own widgets, dressed once ───────────────────────────────────────
+   Every Textual widget this app puts on screen gets its look here, on the bare type,
+   rather than in whichever pane happened to use it first.
+
+   This is the scrollbar lesson again — see the note below it. `Input` was styled per form
+   and per filter, five or six times, so the NFS wizard's fields and its checkboxes came up
+   in Textual's own theme: bordered, three lines tall, in colours from a palette this app
+   does not use. A pane written next week gets the app's look by default now, and a rule
+   below only has to say where it genuinely differs.
+
+   If you are adding a widget type this app has not used before, it belongs here first. */
+/* Most of this app is `Static` widgets holding Rich `Text` that carries its own colours,
+   so this rule almost never decides anything — but "almost never" is not "never", and the
+   text that arrives with no style of its own should be this app's ink rather than the
+   framework's. Transparent, so a Static takes the pane it sits in. */
+Static {
+    background: transparent;
+    color: $zc-ink;
+}
+
+Input {
+    height: 1;
+    border: none;
+    background: $zc-raised;
+    color: $zc-ink;
+    padding: 0 1;
+}
+
+Input:focus {
+    border: none;
+    background: $zc-selected;
+}
+
 Input > .input--placeholder {
     color: $zc-rule-strong;
+}
+
+Input > .input--cursor {
+    background: $zc-amber;
+    color: $zc-panel;
+}
+
+/* The framework's checkbox, matched to `Toggle` — this app's own — so a form holding both
+   does not read as two forms. The mark is amber because amber is "on" everywhere here. */
+Checkbox {
+    height: 1;
+    border: none;
+    background: $zc-panel;
+    color: $zc-ink;
+    padding: 0;
+}
+
+Checkbox:focus {
+    border: none;
+    background: $zc-active;
+}
+
+Checkbox > .toggle--button {
+    background: $zc-rule;
+    color: $zc-amber;
+}
+
+Checkbox.-on > .toggle--button {
+    background: $zc-rule;
+    color: $zc-amber;
+}
+
+Checkbox > .toggle--label {
+    color: $zc-ink;
+}
+
+Checkbox:focus > .toggle--label {
+    color: $zc-ink;
 }
 
 /* ── scrollbars: one cell, in the border colour, so they read as chrome ─────
@@ -376,6 +447,15 @@ Toggle:focus {
 #confirm-title {
     background: $zc-warm;
     color: $zc-orange;
+}
+
+/* The one that does not come back. `zcli_confirm` looks identical for every action but
+   this — the warning is in the title bar's colour and the `⚠` beside the action's name,
+   not in a different shape — so `destroy` cannot be waved through with the same eye
+   movement as `restart guest`. */
+#confirm-title.destructive {
+    background: $zc-deep-red;
+    color: $zc-red;
 }
 
 #envdetail {
@@ -485,8 +565,6 @@ ValueScreen {
     height: auto;
     max-height: 24;
 }
-
-
 
 
 
@@ -677,11 +755,21 @@ ValueScreen {
 
 /* The result line sits between the content and the footer, and was touching the footer —
    a sentence about what is still missing, run straight into the shortcut bar. */
-#xvm-result {
+/* ── zcli_result, inside a zcli_modal ────────────────────────────────────────────────
+   The line a pane grows while something is happening: the migration bar and the sentence
+   under it. Empty until then, so the pane is a list until it is a migration.
+
+   One rule for all three. It was written for vMotion, copied to cross-vCenter vMotion, and
+   not copied to storage vMotion — which came up with no margin at all, its progress bar
+   flush against `zcli_panel_hints`. That is the fourth time this shape of bug has shipped
+   (the scrollbar, `Input`, the filter boxes, this), and every time the same way: a rule per
+   id, and the next one written got nothing.
+
+   Margin on *both* edges. A margin above alone only moves the crowding down — the sentence
+   stops touching the content and starts touching the shortcut bar instead. */
+#vmotion-result, #svmotion-result, #xvm-result {
     height: auto;
     padding: 0 2;
-    /* Both edges. A margin above only moved the crowding down: the sentence stopped
-       touching the content and started touching the shortcut bar instead. */
     margin: 1 0;
 }
 
@@ -751,18 +839,7 @@ ValueScreen {
 }
 
 /* The same one-line box the search view uses. */
-#events-filter {
-    height: 1;
-    border: none;
-    background: $zc-panel;
-    color: $zc-ink;
-    padding: 0 1;
-}
 
-#events-filter:focus {
-    border: none;
-    background: $zc-raised;
-}
 
 /* The inspector lists a property name, its declared type and a value preview on one line,
    and a VMODL type name is long — `vim.CustomFieldsManager.FieldDef[]` on its own is 34
@@ -796,15 +873,6 @@ ValueScreen {
     height: 1fr;
 }
 
-/* The migration bar, which only has content while something is happening. Padded on both
-   edges for the same reason the wizard's is: a margin above alone stops the line touching
-   the list and starts it touching the shortcut bar. */
-#vmotion-result {
-    height: auto;
-    padding: 0 2;
-    margin: 1 0;
-}
-
 /* A release name, a build and a date, then every field the feed carried for the one under
    the cursor. Tall rather than wide: the list is the length of a product's patch history,
    and 393 ESXi releases is a lot of scrolling in a short pane. */
@@ -817,4 +885,55 @@ ValueScreen {
 
 #releases-body {
     height: 1fr;
+}
+
+/* ── notifications ───────────────────────────────────────────────────────────────────
+   The badge that appears bottom right when something is done — an alarm cleared, a URL
+   copied, a form refused.
+
+   Textual styles `Toast` from its own design tokens, and this app pins those to
+   `textual-dark` because its colours come from `$zc-*` instead. So the toast kept the
+   dark palette whatever `--theme` said: on a light terminal a dark badge appeared with
+   dark-theme ink on it, which is the one thing on screen a reader cannot read. Reported
+   after clearing an alarm in the light theme.
+
+   The fix is the rule the rest of the app already follows: one table, two palettes, and
+   every colour read from it. The severity colours are the same three the pages use for
+   the same three meanings, so a warning is the same amber wherever it appears. */
+Toast {
+    background: $zc-raised;
+    color: $zc-ink;
+    border-left: outer $zc-green;
+    link-color: $zc-ink;
+    link-color-hover: $zc-ink;
+    link-background-hover: $zc-selected;
+}
+
+.toast--title {
+    text-style: bold;
+    color: $zc-ink;
+}
+
+Toast.-information {
+    border-left: outer $zc-green;
+}
+
+Toast.-information .toast--title {
+    color: $zc-green;
+}
+
+Toast.-warning {
+    border-left: outer $zc-amber;
+}
+
+Toast.-warning .toast--title {
+    color: $zc-amber;
+}
+
+Toast.-error {
+    border-left: outer $zc-red;
+}
+
+Toast.-error .toast--title {
+    color: $zc-red;
 }

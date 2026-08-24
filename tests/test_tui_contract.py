@@ -395,9 +395,11 @@ def test_the_tui_offers_no_way_to_change_a_snapshot():
     """
     from zcli_vsphere.tui import actions
 
-    keys = {a.key for a in actions.VM_ACTIONS}
     labels = " ".join(a.label for a in actions.VM_ACTIONS).lower()
-    assert "n" not in keys, "no snapshot action on the VM page"
+    # By label, not by letter. This used to assert `"n" not in keys` — which was the key
+    # "new snapshot" had once had, so the test was guarding a keystroke rather than the
+    # decision, and it refused `n` for anything at all forever after. What must stay true
+    # is that no action on this page creates, reverts or deletes a snapshot.
     assert "snapshot" not in labels
     assert "suspend" not in labels, "suspend was removed as unused in practice"
 
@@ -4511,7 +4513,15 @@ def test_no_key_means_two_different_things():
     #   the pane has Tab for its sections and `esc` for leaving.
     # * `v` opens the events pane from a detail page and the VMRC link from the console
     #   pane, which has no events and says `vmrc url` on its own footer.
-    EXCEPTIONS = {("left", "settings"), ("right", "settings"), ("v", "detail")}
+    # * `c` connect and `d` disconnect in the NIC pane. These are *context* shortcuts:
+    #   the pane's whole subject is one VM's legs, and its footer names both. The rule
+    #   this guard holds is for the keys pressed without looking — the global and
+    #   navigation ones — and there are not enough letters to hold every pane to it as
+    #   well. `d` is the one worth noting, since it is `destroy` on the actions pane:
+    #   here it unplugs a virtual cable and leaves the portgroup recorded, so the worst
+    #   outcome of a misfire is pressing `c`.
+    EXCEPTIONS = {("left", "settings"), ("right", "settings"), ("v", "detail"),
+                  ("c", "nics"), ("d", "nics")}
 
     # Every module in the package, discovered rather than listed. The list this used to
     # hold named nine of the package's twenty-two, and the four conflicts it missed — `u`
@@ -4577,8 +4587,12 @@ def test_no_operation_can_be_run_by_a_single_letter():
     # svMotion choosers — which run nothing. Reaching one by reflex costs a pane you press
     # escape on. An entry that *acted* on a letter another screen already uses does not
     # belong in this list.
+    #
+    # `n` opens the NIC pane, and elsewhere is `no` on a confirmation — a decline, which
+    # is the harmless half of a dialog that is modal anyway, so the two can never be on
+    # screen together. Same grounds as `V` and `S`: it opens something and runs nothing.
     overlap = action_keys & bound - {"x", "g", "r", "d", "e", "s", "p", "c", "l", "k", "u",
-                                     "m", "o", "D", "V", "S"}
+                                     "m", "n", "o", "D", "V", "S"}
     assert not overlap, f"object actions still reachable by a bare key: {sorted(overlap)}"
 
     from zcli_vsphere.tui.detail import ActionScreen, DetailScreen
@@ -5635,9 +5649,18 @@ def test_an_action_note_is_cut_only_where_there_is_no_room():
     long = Action("g", "clear", lambda *_: "", confirm="x" * 80)
     assert _action_note(long, True)[0] == "confirms"
 
-    # An action that cannot run says why, whatever the room.
+    # An action that cannot run says *nothing*, whatever the room. It used to print
+    # `needs off`, which restates what greying the row already said, in the column that is
+    # otherwise carrying what an action does — and a list where half the notes explain
+    # absence reads as a list of problems rather than a list of operations.
     blocked = Action("p", "power on", lambda *_: "", needs="poweredOff")
-    assert _action_note(blocked, False)[0] == "needs off"
+    assert _action_note(blocked, False)[0] == ""
+
+    # And a note beats a confirmation where an action has both: `needs Tools` is what you
+    # need while choosing, and the confirmation is shown in full one keystroke later.
+    both = Action("s", "shutdown guest", lambda *_: "", note="needs Tools",
+                  confirm="asks the guest to shut down")
+    assert _action_note(both, True)[0] == "needs Tools"
 
 
 def test_connecting_an_environment_does_not_switch_to_it():
@@ -10258,3 +10281,87 @@ def test_the_first_load_still_shows_the_spinner():
     whole = inspect.getsource(ExplorerScreen)
     assert whole.count("self.build()") == 1, "a rebuild still clears the tree"
     assert whole.count("self.build(quiet=True)") >= 4, whole.count("self.build(quiet=True)")
+
+
+def test_no_framework_widget_is_left_in_the_framework_s_theme():
+    """Every Textual widget this app puts on screen has a rule on its bare type.
+
+    This is the scrollbar lesson and the filter-box lesson for a third time. `Input` was
+    styled per form and per filter — five copies — so the NFS wizard's fields and its two
+    checkboxes came up in Textual's own theme: bordered, three lines tall, in a palette
+    this app does not use. Nobody saw it because the three snapshots of that wizard were
+    all of steps the app draws itself.
+
+    A look somebody has to remember to apply is a look that is applied unevenly. The rule
+    is: a widget type this app uses is dressed on the bare type in `style.tcss`, and a
+    per-pane rule only says where it genuinely differs. See design/README.md.
+    """
+    import ast
+    import re
+    from pathlib import Path as _Path
+
+    root = _Path(__file__).resolve().parent.parent
+    css = (root / "zcli_vsphere/tui/style.tcss").read_text()
+
+    used: dict[str, str] = {}
+    for source in sorted((root / "zcli_vsphere/tui").glob("*.py")):
+        tree = ast.parse(source.read_text())
+        # Only the names this file imported *from textual.widgets* — the app's own widgets
+        # are its own business, and they are styled or drawn as Text.
+        framework = {alias.asname or alias.name
+                     for node in ast.walk(tree)
+                     if isinstance(node, ast.ImportFrom)
+                     and (node.module or "").startswith("textual.widgets")
+                     for alias in node.names}
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                    and node.func.id in framework):
+                used.setdefault(node.func.id, source.name)
+
+    assert used, "no framework widgets found at all — has the walk stopped working?"
+
+    naked = []
+    for widget, where in sorted(used.items()):
+        # A rule on the bare type: `Input {`, or `Input:focus {`, or as one of several
+        # selectors in a group. Not `#deploy-body Input {`, which dresses one pane.
+        if not re.search(rf"(?:^|,\s*){re.escape(widget)}\s*(?::[a-z-]+)?\s*(?:>[^{{,]*)?\{{",
+                         css, re.M):
+            naked.append(f"{widget} (used in {where})")
+
+    assert not naked, (
+        "these widgets wear Textual's theme rather than this app's — give each a rule on "
+        "its bare type in style.tcss: " + ", ".join(naked))
+
+
+def test_every_pane_s_result_line_is_styled_the_same():
+    """`zcli_result` is one element, so it gets one rule.
+
+    It was written for the vMotion pane, copied to the cross-vCenter one, and not copied to
+    storage vMotion — which came up with no margin at all, its progress bar touching
+    `zcli_panel_hints`. Reported by eye, months after it shipped, because the three panes
+    are opened from three different keys and nobody sees two of them in one sitting.
+
+    The check is by *discovery*: every `*-result` id the panes actually mount has to be
+    named by a rule, so a fourth pane cannot be written and silently left out. See
+    design/tui.md.
+    """
+    import re
+    from pathlib import Path as _Path
+
+    root = _Path(__file__).resolve().parent.parent
+    css = (root / "zcli_vsphere/tui/style.tcss").read_text()
+
+    mounted = set()
+    for source in sorted((root / "zcli_vsphere/tui").glob("*.py")):
+        mounted |= set(re.findall(r'id="([a-z]+-result)"', source.read_text()))
+
+    assert mounted, "no pane mounts a result line — has the walk stopped working?"
+
+    styled = set()
+    for selector in re.findall(r"^([^{/\n][^{]*)\{", css, re.M):
+        styled |= set(re.findall(r"#([a-z-]+)", selector))
+
+    naked = sorted(mounted - styled)
+    assert not naked, (
+        "these result lines have no rule and take Textual's defaults — add them to the "
+        f"shared `zcli_result` selector in style.tcss: {naked}")

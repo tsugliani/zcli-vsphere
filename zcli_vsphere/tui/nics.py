@@ -33,9 +33,14 @@ class NicScreen(ModalScreen[None]):
 
     BINDINGS = [
         # `escape` steps back one stage and closes from the first, rather than always
-        # closing: with the filter box focused there is no bare letter to spare for it,
-        # and stepping back is what the key means in every other two-stage thing.
-        Binding("escape", "back", "back", show=False),
+        # closing: stepping back is what the key means in every other two-stage thing.
+        #
+        # `q` alongside it, as every other pane has. It was left off because the portgroup
+        # stage focuses a filter box and a bare letter there is a letter being typed — but
+        # that is Textual's rule already: a focused `Input` consumes printable keys, so
+        # they never reach a screen binding. The events pane has bound `escape,q` beside
+        # its own filter the whole time.
+        Binding("escape,q", "back", "back", show=False),
         Binding("down", "next", "next", show=False),
         Binding("up", "prev", "previous", show=False),
         # Enter means "choose this" in both halves: on a NIC it opens the portgroups, on a
@@ -45,6 +50,21 @@ class NicScreen(ModalScreen[None]):
         # The same key the events pane and the list screens filter with.
         Binding("ctrl+f,slash", "focus_filter", "filter", show=False),
         Binding("ctrl+r", "reload", "refresh", show=False),
+        # `c` connect and `d` disconnect, as a *context* shortcut: inside a pane whose
+        # whole subject is one VM's legs, they are the two words for what you came here to
+        # do. The app-wide rule that a key means one thing is for the keys you press
+        # without looking — the global and navigation ones — and there are not enough
+        # letters to hold every pane to it as well.
+        #
+        # `d` is worth one sentence, since it is `destroy` on the actions pane: what it
+        # does here is unplug a virtual cable and leave the portgroup recorded, so the
+        # worst outcome of a misfire is pressing `c`.
+        #
+        # On the NIC list only — the portgroup stage has a filter box focused, where a bare
+        # letter is a letter being typed — and each action checks the stage itself rather
+        # than trusting the binding, because a key can also arrive from the body.
+        Binding("c", "nic_connect", "connect", show=False),
+        Binding("d", "nic_disconnect", "disconnect", show=False),
     ]
 
     def __init__(self, session, row: dict):
@@ -207,6 +227,56 @@ class NicScreen(ModalScreen[None]):
         self._paint()
         self._apply(self.picking, network)
 
+    def action_nic_connect(self) -> None:
+        self._set_link(True)
+
+    def action_nic_disconnect(self) -> None:
+        self._set_link(False)
+
+    def _set_link(self, connected: bool) -> None:
+        """Plug this leg in, or pull it out, without changing which network it is on.
+
+        The pane could already move a NIC between portgroups and could not do the simpler
+        thing next to it. Disconnecting a leg is how you take a VM off a segment without
+        editing anything you then have to remember to put back — the portgroup is still
+        recorded, so reconnecting is the same key again.
+        """
+        if self.busy or self.picking is not None or not self.nics:
+            return
+        nic = self.nics[self.cursor]
+        if nic.connected == connected:
+            self.app.notify(f"{nic.label} is already "
+                            f"{'connected' if connected else 'disconnected'}")
+            return
+        self.busy = True
+        self.done = None
+        self.error = None
+        self._paint()
+        self._link(nic, connected)
+
+    @work(thread=True, exclusive=True)
+    def _link(self, nic: pageview.Nic, connected: bool) -> None:
+        try:
+            vm = self.row.get("obj")
+            if vm is None:
+                raise RuntimeError("this VM is not connected to a live vCenter session")
+            ops.set_nic_connected(vm, nic.label, connected)
+        except Exception as exc:  # noqa: BLE001 - the fault belongs on screen
+            self.app.call_from_thread(self._linked, nic, connected,
+                                      resilient.remade(self, exc) or fault_text(exc))
+            return
+        self.app.call_from_thread(self._linked, nic, connected, None)
+
+    def _linked(self, nic, connected: bool, error) -> None:
+        self.busy = False
+        self.error = error
+        if error is None:
+            self.done = f"{nic.label} {'connected' if connected else 'disconnected'}"
+            self.app.notify(self.done)
+            self._read()
+            return
+        self._paint()
+
     def action_back(self) -> None:
         if self.picking is None:
             self.action_close()
@@ -240,8 +310,8 @@ class NicScreen(ModalScreen[None]):
         if self.picking is not None:
             return pane_hints(("type", "filter"), ("⏎", "connect here"), ("↑↓", "move"),
                               ("esc", "back"))
-        return pane_hints(("⏎", "change network"), ("↑↓", "move"), ("^R", "refresh"),
-                          ("esc", "close"))
+        return pane_hints(("⏎", "change network"), ("c", "connect"), ("d", "disconnect"),
+                          ("↑↓", "move"), ("^R", "refresh"), ("q/esc", "close"))
 
     def _paint(self) -> None:
         self.query_one("#nics-title", PaneBar).update(pane_title(self._title()))

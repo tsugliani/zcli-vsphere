@@ -51,6 +51,16 @@ from .widgets import (
 
 log = mod("blocks")
 
+# The fixed parts of a NIC row on the network page: its own indent under the VM's name,
+# the widest a MAC can be with a gap after it, and the longer of the two states. The two
+# variable columns are measured from the data and cut only against what is left.
+NIC_ROW_INDENT = 5
+MAC_CELL = 19
+STATE_CELL = len("disconnected")
+# Floors, for a terminal narrow enough that something has to give.
+LABEL_MIN = 9
+NET_MIN = 12
+
 
 
 class PageBlocks:
@@ -205,9 +215,15 @@ class PageBlocks:
         if host is None:
             return blocks
 
+        # Cached for the life of the page. `b` toggles whether each NIC prints the card
+        # name that is already in this structure, and re-reading a host's whole
+        # configuration to answer that is a round trip for a formatting decision.
         try:
-            with telemetry.span("block.host.configuration"):
-                detail = hostinfo.gather(self.app.session, host)
+            detail = getattr(self, "_host_cache", None)
+            if detail is None:
+                with telemetry.span("block.host.configuration"):
+                    detail = hostinfo.gather(self.app.session, host)
+                self._host_cache = detail
         except Exception as exc:  # noqa: BLE001 - a partial view beats an empty screen
             return [*blocks, ("CONFIGURATION", [("error", str(exc), theme.RED)])]
 
@@ -406,13 +422,32 @@ class PageBlocks:
         names = self._network_names()
 
         cards = {r["moref"]: self._nics_for(r) for r in rows}
-        # Every column is measured from the data. A single long portgroup name used to run
-        # straight into the connection state with no gap at all.
-        net_width = min(max(
+
+        # Every column is measured from the data, and the terminal decides what has to
+        # give. The label column used to be elided to eight cells unconditionally, so
+        # `Network adapter 1` read as `Network…` on a 200-column screen with half of it
+        # empty — a cut made to fit a width nobody had measured.
+        #
+        # So both variable columns ask for what their longest value needs, and they are
+        # only cut when the two together do not fit the pane. The portgroup name gives way
+        # first: it is repeated on every row of a VM and the page is titled with it, while
+        # the label is the only thing saying *which* NIC this is.
+        labels = [(device.deviceInfo.label if device.deviceInfo else "nic")
+                  for devices in cards.values() for device in devices]
+        label_want = max((len(label) for label in labels), default=8) + 1
+        net_want = min(max(
             (len(names.get(_backing_ref(d), "?"))
              for devices in cards.values() for d in devices),
             default=18,
         ) + 2, 34)
+
+        room = (self.content_width() - SECTION_INDENT - NIC_ROW_INDENT
+                - MAC_CELL - STATE_CELL)
+        label_width, net_width = label_want, net_want
+        if label_width + net_width > room:
+            net_width = max(NET_MIN, room - label_width)
+            if label_width + net_width > room:
+                label_width = max(LABEL_MIN, room - net_width)
 
         out = []
         for vm in rows:
@@ -423,12 +458,14 @@ class PageBlocks:
                 connected = bool(device.connectable and device.connectable.connected)
                 ink = theme.INK if here else theme.LINE
 
-                line = Text("     ")
+                line = Text(" " * NIC_ROW_INDENT)
                 label = (device.deviceInfo.label if device.deviceInfo else "nic")
-                line.append(f"{theme.elide(label, 8):<9}", style=ink)
-                line.append(f"{device.macAddress or theme.DASH:<19}",
+                line.append(f"{theme.elide(label, label_width - 1):<{label_width}}",
+                            style=ink)
+                line.append(f"{device.macAddress or theme.DASH:<{MAC_CELL}}",
                             style=theme.MAC if here else theme.LINE)
-                line.append(f"{network[:net_width - 2]:<{net_width}}", style=ink)
+                line.append(f"{theme.elide(network, net_width - 1):<{net_width}}",
+                            style=ink)
                 line.append(
                     "connected" if connected else "disconnected",
                     style=theme.state_colour("connected" if connected else "disconnected")

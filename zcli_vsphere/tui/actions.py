@@ -35,6 +35,13 @@ class Action:
     # What the key is *called* on screen, when Textual's name for it is not what is on the
     # keycap: `plus_sign` is a fine binding and a poor label.
     key_label: str = ""
+    # This one does not come back. Marked rather than inferred from the label, because
+    # "delete template" removes a catalog entry and "destroy" removes disks, and a list
+    # that greps for a word is a list that misses the next verb somebody uses. Drawn in
+    # red with a `⚠`, so the row that cannot be undone does not look like the four above
+    # it — the actions pane is a list you arrow through, and every row in one colour is a
+    # list where nothing stands out.
+    destructive: bool = False
 
 
 @dataclass
@@ -58,6 +65,7 @@ class ScreenAction:
     confirm: str | None = None
     prompt: str | None = None
     note: str = ""
+    destructive: bool = False
     opens: str | None = None
     key_label: str = ""
 
@@ -81,12 +89,20 @@ def _vm(fn):
 VM_ACTIONS = (
     # Suspended counts: resuming is `PowerOnVM_Task`, the same call, and it is exactly
     # what somebody opens this pane for on a suspended VM.
-    Action("p", "power on", _vm(ops.power_on), needs=("poweredOff", "suspended")),
+    # Every power action asks first, including the gentle ones. A guest shutdown is polite
+    # to the operating system and abrupt to whoever is using what it serves, and the pane
+    # is arrowed through — the row under the cursor is one Enter from running. The
+    # confirmations differ because the risks do: what each one says is what that particular
+    # call actually does to the guest.
+    Action("p", "power on", _vm(ops.power_on), needs=("poweredOff", "suspended"),
+           confirm="starts the guest, and anything it serves"),
     Action(
         "s", "shutdown guest", _vm(ops.shutdown), needs="poweredOn",
         note="needs Tools",
+        confirm="asks the guest to shut down — services stop",
     ),
-    Action("r", "restart guest", _vm(ops.restart), needs="poweredOn", note="needs Tools"),
+    Action("r", "restart guest", _vm(ops.restart), needs="poweredOn", note="needs Tools",
+           confirm="asks the guest to reboot — services restart"),
     Action(
         "o", "power off", _vm(ops.power_off), needs=("poweredOn", "suspended"),
         confirm="pulls the cord — the guest is not asked to shut down",
@@ -126,15 +142,18 @@ VM_ACTIONS = (
         "g", "grow disk", lambda session, row, value: _grow(row["obj"], value),
         prompt="disk1=80G",
     ),
-    # `w` for wiring, not `n` for network: `n` was "new snapshot" before snapshots were
-    # taken off this surface, and two tests exist to keep that association dead. Beside
-    # the other things you change about a VM rather than beside the power keys — moving a
-    # leg to another portgroup is a reconfigure, not an operation on the running guest.
-    Action("w", "modify NIC connection", lambda session, row, value=None: "",
+    # `n` for network. It was `w` for wiring, because `n` had been "new snapshot" before
+    # snapshots came off this surface — but that association is years dead, the guard that
+    # keeps snapshots read-only asserts it by *label* rather than by letter now, and `w`
+    # was a letter nobody guesses for a NIC. Beside the other things you change about a VM
+    # rather than beside the power keys: moving a leg to another portgroup is a
+    # reconfigure, not an operation on the running guest.
+    Action("n", "modify NIC connection", lambda session, row, value=None: "",
            note="portgroup per adapter", opens="nics"),
     Action(
         "d", "destroy", _vm(ops.destroy),
         confirm="destroys the VM, its disks and all its snapshots",
+        destructive=True,
     ),
 )
 
@@ -148,6 +167,7 @@ TEMPLATE_ACTIONS = (
     Action(
         "d", "delete template", lambda session, row, value=None: _destroy_template(row),
         confirm="removes the template from this vCenter",
+        destructive=True,
     ),
 )
 
@@ -177,9 +197,13 @@ HOST_ACTIONS = (
 )
 
 VAPP_ACTIONS = (
-    Action("p", "power on", lambda session, row, value=None: vapps.power_on(row["obj"])),
+    # The same rule as the VM pane, and more so: a vApp's power actions reach every member
+    # at once, in the order the vApp declares.
+    Action("p", "power on", lambda session, row, value=None: vapps.power_on(row["obj"]),
+           confirm="starts every member, in the vApp's own order"),
     Action("s", "shutdown", lambda session, row, value=None: vapps.shutdown(row["obj"]),
-           note="ordered, honours stop actions"),
+           note="ordered, honours stop actions",
+           confirm="shuts every member down, in the vApp order"),
     Action(
         "o", "power off", lambda session, row, value=None: vapps.power_off(row["obj"]),
         confirm="immediate — ignores stop order and stop actions",
@@ -188,7 +212,8 @@ VAPP_ACTIONS = (
     # that means "what updates are available" on two object types and "suspend this one"
     # on a third is the drift the keymap rules exist to stop. `z` is nobody's reflex and
     # reads as sleep, which is what a suspend is.
-    Action("z", "suspend", lambda session, row, value=None: vapps.suspend(row["obj"])),
+    Action("z", "suspend", lambda session, row, value=None: vapps.suspend(row["obj"]),
+           confirm="suspends every member — they stop serving"),
 )
 
 DATASTORE_ACTIONS = (
