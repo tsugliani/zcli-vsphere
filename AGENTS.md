@@ -42,6 +42,11 @@ All of them take `uv run python tools/<name>.py`. `readme_commands.py` and
 `docs/website/`, `docs/img/`, `docs/screens.html` and `.claude/skills/` are output, not
 source.
 
+One exception, named so it is not mistaken for one: **`docs/wip-*.md` are hand-written
+session notes**, kept so a piece of work can be picked up in another session. They are not
+generated, nothing reads them, and they are deleted once the work they describe has landed.
+Nothing else under `docs/` is written by hand.
+
 ## 2 · A failing test often means "regenerate", not "fix the code"
 
 Most of the suite is not testing behaviour. It is a set of guards asserting that the code,
