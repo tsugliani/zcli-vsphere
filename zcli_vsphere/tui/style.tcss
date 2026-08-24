@@ -426,7 +426,8 @@ EnvFormScreen, ConfirmScreen {
     background: $zc-active;
 }
 
-/* Our own Toggle draws [✓] / [ ] plus the word yes/no, so no state depends on colour. */
+/* Our own Toggle draws [✓] / [ ], so no state depends on colour: the two differ in
+   shape rather than in hue, which is why they need no word beside them. */
 Toggle {
     height: 1;
     background: $zc-panel;

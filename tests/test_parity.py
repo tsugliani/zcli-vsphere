@@ -1018,6 +1018,11 @@ ONE_SURFACE_ONLY = {
     "op-datasets": "a CLI-driven automation feature by decision — no pane is owed",
     "op-datasets-bulk": "a CLI-driven automation feature by decision — no pane is owed",
     "op-datasets-guest": "a CLI-driven automation feature by decision — no pane is owed",
+    # The sync method is a *field* on the form `connect-add` already pictures, and this
+    # page is about what its three values do to a transfer. No screenshot shows that: the
+    # difference between streaming and caching is where the bytes went, and both draw the
+    # same progress bar.
+    "connect-sync": "a field's behaviour, which no screenshot of the field can show",
 }
 
 

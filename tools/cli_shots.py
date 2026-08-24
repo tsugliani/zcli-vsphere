@@ -26,100 +26,106 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "website" / "assets" / "cli"
 
-# (name, [command], width, expected exit, environment) — the width is what the terminal
-# would have been, because the CLI draws to the space it is given and a 200-column capture
-# is unreadable on a phone.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from capture_size import CLI_WIDTH  # noqa: E402
+
+# (name, [command], expected exit, environment). The terminal width is not part of a shot:
+# it comes from `tools/capture_size.py`, which the TUI snapshots read too, because the two
+# surfaces sit side by side on every page of the website and two widths there is the
+# comparison arguing with itself. It was seven widths — 100, 104, 110, 118, 120, 124, 130 —
+# each chosen by whoever hit a truncation that day, and the website scales a capture to its
+# column, so they rendered at seven different zoom levels beside each other.
 #
 # The exit code is part of the shot. A `--section ?` listing and a refused value both exit
 # 2 *by design*, and they are two of the outputs most worth showing: what this tool does
 # when you ask it something it cannot answer is a feature, not a failure to screenshot.
 SHOTS: list[tuple] = [
-    ("vm-list", ["vm", "list", "--limit", "8"], 120),
-    ("vm-info", ["vm", "info", "vcsa", "-s", "identity, utilisation, vmware-tools"], 120),
+    ("vm-list", ["vm", "list", "--limit", "8"]),
+    ("vm-info", ["vm", "info", "vcsa", "-s", "identity, utilisation, vmware-tools"]),
     ("host-info", ["host", "info", "esxi11.cloud.zpod.io",
-                   "-s", "state, hardware, load"], 120),
-    ("host-storage", ["host", "info", "esxi11.cloud.zpod.io", "-s", "storage-devices"], 130),
+                   "-s", "state, hardware, load"]),
+    ("host-storage", ["host", "info", "esxi11.cloud.zpod.io", "-s", "storage-devices"]),
     ("host-network", ["host", "info", "esxi11.cloud.zpod.io",
-                      "-s", "network-topology, vmkernel-ports"], 120),
-    ("ds-info", ["datastore", "info", "NFS-01"], 120),
-    ("find", ["find", "vcsa"], 110),
-    ("updates", ["env", "version"], 120),
-    ("events", ["event", "esxi11.cloud.zpod.io", "-n", "8"], 120),
+                      "-s", "network-topology, vmkernel-ports"]),
+    ("ds-info", ["datastore", "info", "NFS-01"]),
+    ("find", ["find", "vcsa"]),
+    ("updates", ["env", "version"]),
+    ("events", ["event", "esxi11.cloud.zpod.io", "-n", "8"]),
     # The top-level twin of `events`, which is where this question now lives.
-    ("tasks", ["task", "-n", "8"], 120),
+    ("tasks", ["task", "-n", "8"]),
     # The filters, which are what turn a wall of history into an answer.
-    ("tasks-filtered", ["task", "-n", "60", "--name", "nas", "--since", "7d"], 130),
-    ("nic-targets", ["vm", "net", "targets", "vcsa"], 110),
-    ("inspect", ["inspect", "esxi11.cloud.zpod.io"], 120),
+    ("tasks-filtered", ["task", "-n", "60", "--name", "nas", "--since", "7d"]),
+    ("nic-targets", ["vm", "net", "targets", "vcsa"]),
+    ("inspect", ["inspect", "esxi11.cloud.zpod.io"]),
     # One per page that had no picture. Read-only every one of them: a screenshot is not
     # worth changing an estate for, and a console URL is never captured at all because it
     # carries a one-shot ticket.
-    ("find-all-envs", ["--all-envs", "find", "vcsa"], 120),
+    ("find-all-envs", ["--all-envs", "find", "vcsa"]),
     # Two named environments, which is the other half of the same idea and the one the
     # "two vCenters, one question" page is about.
-    ("updates-two", ["-e", "cloud, timetest", "env", "version"], 124),
+    ("updates-two", ["-e", "cloud, timetest", "env", "version"]),
     ("find-fields", ["find", "esxi", "--type", "h",
-                     "--fields", "name,ver,cpu,mem", "--sort", "-cpu"], 110),
-    ("find-sections", ["host", "info", "esxi11.cloud.zpod.io", "--section", "?"], 110, 2),
-    ("vm-utilisation", ["vm", "info", "vcsa", "-s", "utilisation, resources"], 110),
-    ("vm-storage", ["vm", "info", "vcsa", "-s", "storage, guest-filesystems"], 120),
-    ("vm-network", ["vm", "info", "vcsa", "-s", "network"], 110),
-    ("cluster-info", ["cluster", "info", "Cluster", "-s", "capacity, utilisation, per-host"], 120),
-    ("cluster-drs", ["cluster", "info", "Cluster", "-s", "drs, high-availability"], 110),
+                     "--fields", "name,ver,cpu,mem", "--sort", "-cpu"]),
+    ("find-sections", ["host", "info", "esxi11.cloud.zpod.io", "--section", "?"], 2),
+    ("vm-utilisation", ["vm", "info", "vcsa", "-s", "utilisation, resources"]),
+    ("vm-storage", ["vm", "info", "vcsa", "-s", "storage, guest-filesystems"]),
+    ("vm-network", ["vm", "info", "vcsa", "-s", "network"]),
+    ("cluster-info", ["cluster", "info", "Cluster", "-s", "capacity, utilisation, per-host"]),
+    ("cluster-drs", ["cluster", "info", "Cluster", "-s", "drs, high-availability"]),
     # The only lab with vSAN, so this one names its own environment.
-    ("ds-vsan", ["datastore", "info", "mgmt-domain-cl01-ds-vsan01", "-s", "vsan"], 110, 0,
+    ("ds-vsan", ["datastore", "info", "mgmt-domain-cl01-ds-vsan01", "-s", "vsan"], 0,
      "vcf910400"),
-    ("ds-list", ["datastore", "list"], 110),
-    ("net-list", ["network", "list"], 110),
-    ("host-list", ["host", "list"], 120),
-    ("host-evacuation", ["host", "info", "esxi11.cloud.zpod.io", "-s", "evacuation"], 110),
-    ("template-list", ["template", "list"], 120),
-    ("env-list", ["env", "list"], 100),
+    ("ds-list", ["datastore", "list"]),
+    ("net-list", ["network", "list"]),
+    ("host-list", ["host", "list"]),
+    ("host-evacuation", ["host", "info", "esxi11.cloud.zpod.io", "-s", "evacuation"]),
+    ("template-list", ["template", "list"]),
+    ("env-list", ["env", "list"]),
     # No `--json` shot: the tool refuses `--svg` alongside it, because machine output goes
     # straight to stdout and never reaches the recorder — the picture would be blank. The
     # website shows that payload as text, which is what it is.
-    ("refused", ["vm", "info", "vcsa", "--section", "nope"], 110, 2),
-    ("related", ["related", "esxi11.cloud.zpod.io"], 110),
-    ("ls", ["ls", "/"], 110),
-    ("index", ["index", "list"], 110),
-    ("alarms", ["alarm", "list"], 110),
-    ("vapp-info", ["vapp", "list"], 110),
-    ("net-info", ["network", "info", "VM Network"], 110),
-    ("pool-info", ["pool", "list"], 110),
+    ("refused", ["vm", "info", "vcsa", "--section", "nope"], 2),
+    ("related", ["related", "esxi11.cloud.zpod.io"]),
+    ("ls", ["ls", "/"]),
+    ("index", ["index", "list"]),
+    ("alarms", ["alarm", "list"]),
+    ("vapp-info", ["vapp", "list"]),
+    ("net-info", ["network", "info", "VM Network"]),
+    ("pool-info", ["pool", "list"]),
     # No `--help` shot: Click prints it straight to stdout without going through the
     # console this records, so the picture would be blank. The keymap page shows the TUI's
     # help overlay instead, which is the same question answered by the other surface.
-    ("doctor", ["doctor"], 110),
+    ("doctor", ["doctor"]),
     # `vm snapshot` reads and only reads — see the note on `REFUSED_VERBS`. The tree is
     # the one worth a picture: the shape is the information.
-    ("snapshot-list", ["-e", "cloud, timetest, vcf910400", "vm", "snapshot", "list"], 120),
-    ("snapshot-tree", ["-e", "vcf910400", "vm", "snapshot", "tree"], 110),
-    ("snapshot-info", ["-e", "vcf910400", "vm", "snapshot", "info", "vcflicense"], 110),
+    ("snapshot-list", ["-e", "cloud, timetest, vcf910400", "vm", "snapshot", "list"]),
+    ("snapshot-tree", ["-e", "vcf910400", "vm", "snapshot", "tree"]),
+    ("snapshot-info", ["-e", "vcf910400", "vm", "snapshot", "info", "vcflicense"]),
     # The type markers, and the same listing without them.
-    ("no-icons", ["--no-icons", "ls", "/"], 110),
+    ("no-icons", ["--no-icons", "ls", "/"]),
     # Mounting is additive and this one is the read that precedes it; the mount itself is
     # a state change and is never captured — see `REFUSED_VERBS`.
-    ("vmknics", ["host", "vmknics"], 118),
+    ("vmknics", ["host", "vmknics"]),
     # `--dry-run` is the only form of a mount a screenshot may be taken of: the verb
     # itself is refused below, and "this one would fail anyway" is exactly the reasoning
     # that shut a vCenter down once already.
     ("ds-mount-plan", ["--dry-run", "datastore", "add", "NFS-06",
                        "--server", "zcore.cloud.zpod.io",
-                       "--folder", "/FILER/STORAGE01/NFS-06", "--vmknic", "vmk0"], 104),
+                       "--folder", "/FILER/STORAGE01/NFS-06", "--vmknic", "vmk0"]),
     # Data sets, read rather than written. The access columns are the point of the picture:
     # `GUEST` is what decides whether the feature does anything at all, and the one set to
     # NONE is there so the warning is in the shot rather than described beside it.
-    ("guest-datasets", ["vm", "guest", "list", "guestset01"], 118),
+    ("guest-datasets", ["vm", "guest", "list", "guestset01"]),
     # The other half of the bulk write: one `vm guest set-all` put this whole firewall
     # configuration on the VM, and this is it read back — including the nft rule, which is
     # the multi-line value most likely to have arrived as one line, and which happens to be
     # the rule that opens management ssh on a box you cannot yet reach.
-    ("guest-bundle", ["vm", "guest", "get-all", "guestset02", "-d", "com.zpod.fw"], 118),
+    ("guest-bundle", ["vm", "guest", "get-all", "guestset02", "-d", "com.zpod.fw"]),
     # The other direction. Both keys here were written *by the guest* with
     # `vmtoolsd --cmd datasets-set-entry`, over no network, and read back from vCenter.
-    ("guest-beacon", ["vm", "guest", "get-all", "guestset01", "-d", "com.zpod.beacon"], 118),
+    ("guest-beacon", ["vm", "guest", "get-all", "guestset01", "-d", "com.zpod.beacon"]),
     # Every environment's index, in inventory order, with what the index is for above it.
-    ("index-refresh", ["index", "refresh", "--all-envs"], 110),
+    ("index-refresh", ["index", "refresh", "--all-envs"]),
     # There was a `vm shutdown vcsa -y` here, captured for the power section on the
     # grounds that it refuses. It does not: `vcsa` is the appliance the environment is
     # served by, Tools was running, and the exit 5 in its expectation was the session
@@ -257,10 +263,10 @@ def main() -> None:
     print(f"capturing {len(wanted)} CLI shots against {args.env}")
     failed = []
     for shot in wanted:
-        name, argv, width = shot[0], shot[1], shot[2]
-        expect = shot[3] if len(shot) > 3 else 0
-        env = shot[4] if len(shot) > 4 else args.env
-        if not capture(env, name, argv, width, expect):
+        name, argv = shot[0], shot[1]
+        expect = shot[2] if len(shot) > 2 else 0
+        env = shot[3] if len(shot) > 3 else args.env
+        if not capture(env, name, argv, CLI_WIDTH, expect):
             failed.append(name)
     if failed:
         sys.exit(f"{len(failed)} failed: {', '.join(failed)}")

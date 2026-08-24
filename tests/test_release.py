@@ -84,6 +84,42 @@ def test_every_surface_that_ships_a_picture_still_points_at_pictures():
         assert list(where.glob("*.svg")), f"no {surface.label} captures in {where}"
 
 
+def test_every_capture_is_taken_at_the_one_declared_size():
+    """The size of a screenshot is a decision, and it was nine of them.
+
+    The TUI snapshots carried a default plus eight per-test overrides; the CLI shots
+    carried seven widths — 100, 104, 110, 118, 120, 124, 130 — each chosen by whoever hit a
+    truncation that day. The cost is invisible where they are taken and plain where they
+    are read: the website scales a capture to its column, so a 150-wide shot renders in
+    smaller text than the 100-wide one beside it, and the two surfaces shown side by side
+    were being compared at two zoom levels.
+
+    So both read `tools/capture_size.py`, and this fails when either grows a second
+    opinion. It reads the source rather than the pictures on purpose: a literal here is the
+    thing that comes back, and it comes back one test at a time.
+    """
+    import re
+
+    capture_size = _tool("capture_size")
+
+    assert isinstance(capture_size.TUI, tuple) and len(capture_size.TUI) == 2
+    assert capture_size.TUI[0] == capture_size.CLI_WIDTH, (
+        "the two surfaces are drawn side by side on every page of the website — one width")
+
+    snapshots = (ROOT / "tests/test_tui_snapshot.py").read_text()
+    literals = re.findall(r"terminal_size=\((\d+)[^)]*\)", snapshots)
+    assert not literals, (
+        f"snapshots taken at a size of their own: {literals} — "
+        "the size comes from tools/capture_size.py")
+
+    shots = _tool("cli_shots")
+    widths = {shot[0]: shot[2] for shot in shots.SHOTS
+              if len(shot) > 2 and isinstance(shot[2], int) and shot[2] > 20}
+    assert not widths, (
+        f"CLI shots carrying their own terminal width: {widths} — "
+        "the width comes from tools/capture_size.py, and an exit code is what slot 2 is")
+
+
 def test_a_picture_identical_to_another_one_is_still_found():
     """Two captures with the same bytes are one git blob.
 

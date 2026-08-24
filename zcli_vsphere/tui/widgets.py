@@ -179,9 +179,12 @@ class Toggle(Static, can_focus=True):
                    style=theme.AMBER if self._value else theme.MUTED)
         out.append("] ", style=theme.MUTED)
         out.append(self.label, style=theme.INK if focused else theme.MUTED)
-        # Say the state in words too: a glyph plus a word is unmistakable.
-        out.append("   " + ("yes" if self._value else "no"),
-                   style=theme.GREEN if self._value else theme.MUTED)
+        # No trailing `yes` / `no`. It was here so the state did not depend on colour,
+        # which is a real rule and one the mark already satisfies: `[✓]` and `[ ]` differ
+        # in shape, not in hue. What the word added was a second answer to a question the
+        # box on the left had already answered, in a colour that made the redundant half
+        # the loudest thing on the row — and `zcli_toggle` is specified as a mark and a
+        # label, which is also what the framework's `Checkbox` beside it draws.
         return out
 
 

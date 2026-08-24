@@ -698,6 +698,9 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "connect-manage": ("env_manager", "env-list", "zcli-vsphere env list"),
     "connect-add": ("every_pane_has_a_picture[envs.EnvFormScreen]", "env-list",
                     "zcli-vsphere env list"),
+    # No TUI shot: the sync method is a field on the form `connect-add` already pictures,
+    # and this page is about what the three values *do*, which no screenshot shows.
+    "connect-sync": ("", "env-list", "zcli-vsphere env list"),
     "connect-probe": ("env_probe", "env-list", "zcli-vsphere env list"),
     "connect-first": ("env_manager_first_run", "env-list", "zcli-vsphere env list"),
     "connect-session": ("env_manager_shows_what_is_in_the_tree", "env-list",

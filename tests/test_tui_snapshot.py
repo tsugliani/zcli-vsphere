@@ -8,6 +8,9 @@ Update deliberately, never reflexively:  uv run pytest -m unit --snapshot-update
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import pytest
 
 from tests import panes
@@ -16,7 +19,11 @@ from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
 
 pytestmark = [pytest.mark.unit, pytest.mark.snapshot]
 
-SIZE = (100, 30)
+# One size for every picture, declared in `tools/capture_size.py` because the CLI captures
+# need the same number and two places holding one decision is how there came to be nine.
+# `ZCLI_CAPTURE_TUI=100x30` re-takes them all at another size.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+from capture_size import TUI as SIZE  # noqa: E402
 
 
 def _view_key(target: str) -> str:
@@ -87,7 +94,7 @@ def test_network_page_lists_each_nic_in_full(snap_compare):
     variable columns are measured from the data now and only cut when they do not fit, and
     this is the picture that says whether they do.
     """
-    assert snap_compare(_app(), terminal_size=(120, 30), press=["2", "enter"])
+    assert snap_compare(_app(), terminal_size=SIZE, press=["2", "enter"])
 
 
 def test_the_confirmation_for_something_that_cannot_be_undone(snap_compare):
@@ -191,7 +198,7 @@ def test_compute_picker(snap_compare):
         for _ in range(8):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(110, 30), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_sync_placement_question(snap_compare):
@@ -204,7 +211,7 @@ def test_sync_placement_question(snap_compare):
         for _ in range(8):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(110, 30), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_deploy_wizard(snap_compare):
@@ -223,7 +230,7 @@ def test_deploy_wizard(snap_compare):
         for _ in range(8):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(110, 40), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_palette_finds_a_mac_address(snap_compare):
@@ -346,7 +353,7 @@ def test_template_property_sheet(snap_compare):
         for _ in range(8):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(100, 34), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_sync_confirm(snap_compare):
@@ -471,7 +478,7 @@ def test_env_manager_shows_what_is_in_the_tree(snap_compare):
         for _ in range(6):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(120, 30), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_explorer_with_two_vcenters(snap_compare):
@@ -564,7 +571,7 @@ def test_env_probe(snap_compare):
 
     # Taller than the default: six steps and the result do not fit in thirty rows, and a
     # probe screenshot that stops at `scope` is missing the two lines worth showing.
-    assert snap_compare(_app(), terminal_size=(100, 36), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_detail_screen_vm(snap_compare):
@@ -590,7 +597,7 @@ def test_detail_screen_vapp(snap_compare):
         for _ in range(8):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(150, 34), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_detail_screen_datastore(snap_compare):
@@ -680,7 +687,7 @@ def test_vcenter_detail(snap_compare):
         for _ in range(8):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(110, 34), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_host_detail_update_block(snap_compare):
@@ -696,7 +703,7 @@ def test_host_detail_update_block(snap_compare):
         for _ in range(8):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(110, 34), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_detail_says_when_no_release_data_was_fetched(snap_compare):
@@ -712,7 +719,7 @@ def test_detail_says_when_no_release_data_was_fetched(snap_compare):
         for _ in range(8):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(110, 34), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 # A plausible minute of a real session, at every level the viewer colours. Written down
@@ -752,7 +759,7 @@ def test_log_viewer(snap_compare):
         for _ in range(6):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(110, 30), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_log_viewer_at_warning(snap_compare):
@@ -769,7 +776,7 @@ def test_log_viewer_at_warning(snap_compare):
         for _ in range(4):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(110, 30), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_help_overlay(snap_compare):
@@ -793,7 +800,7 @@ def test_events_pane_filtered(snap_compare):
         for _ in range(4):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(110, 30), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_release_pane(snap_compare):
@@ -1188,7 +1195,7 @@ def test_every_pane_has_a_picture(snap_compare, pane):
         for _ in range(12):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(120, 32), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_detail_screen_cluster(snap_compare):
@@ -1207,7 +1214,7 @@ def test_detail_screen_cluster(snap_compare):
         for _ in range(10):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(120, 36), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_detail_screen_host_maintenance(snap_compare):
@@ -1222,7 +1229,7 @@ def test_detail_screen_host_maintenance(snap_compare):
         for _ in range(10):
             await pilot.pause()
 
-    assert snap_compare(_app(), terminal_size=(120, 36), run_before=run)
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
 def test_a_view_is_on_screen_before_its_data(snap_compare, monkeypatch):

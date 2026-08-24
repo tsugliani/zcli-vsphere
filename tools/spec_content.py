@@ -90,6 +90,83 @@ SECTIONS: list[tuple] = [
              out: <code>zcli-vsphere env add cloud --host vcsa.cloud.zpod.io --user
              administrator@cloud.zpod.io</code>.</p>"""),
 
+            ("connect-sync", "Sync method: where the bytes are staged",
+             """The one field on the form whose answer is not obvious, and the help text
+             — <em>auto, stream or cache</em> — says what the values are and nothing about
+             what they do.<br><br>
+             Start from the constraint: <strong>there is no vCenter-side pull outside the
+             Content Library</strong>. Every sync is a client-side upload over an
+             <code>HttpNfcLease</code>, so this setting cannot make vCenter fetch the OVA
+             itself. It decides one thing only — whether the bytes pass <em>through</em>
+             this process on their way from the URL to vCenter, or land on your disk
+             first.""",
+             [],
+             """<div class="cmds"><table><tbody>
+             <tr><td>stream</td><td>URL → this process → vCenter, one pass. Nothing is
+             written locally, and the first byte reaches vCenter immediately. Requires the
+             OVA&#x27;s members to appear in the order the descriptor asks for them.</td></tr>
+             <tr><td>cache</td><td>Download the whole archive to
+             <code>~/Library/Caches/zcli-vsphere/ova</code> first, then upload from it.
+             Resumable, reusable, and indifferent to member order — at the cost of the
+             full size on disk and a complete download before vCenter sees anything.</td></tr>
+             <tr><td>auto</td><td>The default. Cached copy on disk → use it; otherwise
+             stream, and fall back to cache if the stream cannot finish.</td></tr>
+             </tbody></table></div>
+
+             <p class="aside"><strong>Why member order matters.</strong> Streaming reads
+             the tar forward only (<code>mode="r|"</code>), so a member vCenter asks for
+             that the reader has already gone past cannot be reached — the archive would
+             have to be fetched again from the start. Most OVAs are written descriptor-first
+             and stream fine; the ones that are not are usually repacked ones. <code>cache</code>
+             opens the staged file with random access, so the order stops mattering.</p>
+
+             <p class="aside"><strong>What <code>auto</code> does, in order.</strong> The
+             decision is made at upload time, not when the environment is added:</p>
+             <div class="cmds"><table><tbody>
+             <tr><td>1</td><td>Is there already a staged copy of this template? Then
+             <code>cache</code>, and the transfer is annotated <em>cached locally</em>. This
+             is why the second sync of a template is faster than the first even on
+             <code>auto</code>.</td></tr>
+             <tr><td>2</td><td>Otherwise <code>stream</code> — until the source produces no
+             bytes for <strong>30 seconds</strong>, or the archive turns out not to be in
+             descriptor order. Either one logs <em>stream failed … falling back to
+             cache</em>, downloads the whole OVA, and restarts that file&#x27;s upload from
+             zero. The progress note reads <em>auto fallback</em> and names which of the two
+             it was.</td></tr>
+             </tbody></table></div>
+             <p class="aside">The fallback belongs to <code>auto</code> alone. Pin
+             <code>--method stream</code> and a stalled source is an error, which is the
+             point of pinning it.</p>
+
+             <p class="aside"><strong>Choosing one.</strong></p>
+             <pre class="term"><span class="m"># One vCenter on a fast link — nothing to tune</span>
+$ zcli-vsphere env add cloud --host vcsa.cloud.zpod.io <span class="m">\\</span>
+      --user administrator@cloud.zpod.io --method auto
+
+<span class="m"># The same template onto three environments: download once, upload three times.</span>
+<span class="m"># A command that *acts* takes one -e — several would be the wrong vCenter changed</span>
+<span class="m"># quietly — so the fan-out is the shell&#x27;s job, and the cache is what makes it cheap.</span>
+$ zcli-vsphere template cache zbox-13.6
+$ for e in timetest vcf910400 zcli-qa; do
+      zcli-vsphere -e $e template sync zbox-13.6 -y
+  done
+
+<span class="m"># A vCenter across the internet on a link that drops — never restart from zero</span>
+$ zcli-vsphere env add lab-a --host vcsa.lab-a.example <span class="m">\\</span>
+      --user admin --method cache
+
+<span class="m"># A laptop with no room to stage a gigabyte</span>
+$ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\\</span>
+      --user administrator@zcli-qa.zpod.io --method stream</pre>
+
+             <p class="aside">The setting is the environment&#x27;s default and
+             <code>template sync --method</code> overrides it for one run, so pinning an
+             environment costs nothing in flexibility. Two details that are not in the help
+             text: a <code>file://</code> template is <strong>always</strong> treated as
+             cached — no copy is made and <code>template cache --purge</code> will not
+             delete your original — and purging frees both the staged <code>.ova</code> and
+             any half-finished <code>.part</code> beside it.</p>"""),
+
             ("connect-probe", "What the test actually tests",
              """<kbd>Enter</kbd> on the form — or <kbd>t</kbd> on a row you already have —
              runs the probe, and every stage reports as it completes rather than at the end.

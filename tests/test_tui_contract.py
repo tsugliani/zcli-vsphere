@@ -140,14 +140,23 @@ def test_help_lists_both_managers():
 
 def test_toggle_state_is_a_glyph_not_a_colour():
     """Textual's Checkbox draws the same glyph in both states and distinguishes them by
-    colour alone. That misled a real reader, so our Toggle must differ in text."""
+    colour alone. That misled a real reader, so our Toggle must differ in text.
+
+    The *mark* is what has to differ, and that is all this asks. It used to also require a
+    trailing `yes` / `no`, which was a second answer to a question the box had already
+    answered — in a colour that made the redundant half the loudest thing on the row. The
+    rule was never "say it twice"; it was "do not say it in hue alone", and `[✓]` against
+    `[ ]` is a difference in shape.
+    """
     from zcli_vsphere.tui.widgets import Toggle
 
     off = Toggle("x", value=False).render().plain
     on = Toggle("x", value=True).render().plain
     assert off != on, "the two states must be distinguishable without colour"
-    assert "[ ]" in off and "no" in off
-    assert "[" in on and "yes" in on
+    assert "[ ]" in off and "[✓]" in on, (off, on)
+
+    # And the label is the only other thing on the row.
+    assert off.strip() == "[ ] x" and on.strip() == "[✓] x", (off, on)
 
 
 def test_verify_toggle_maps_to_insecure_inverted():

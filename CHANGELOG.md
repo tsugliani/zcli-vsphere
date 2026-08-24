@@ -115,7 +115,35 @@ if it is stale.
 
   `ISSUES.MD` and `TODO.md` are gone from the repository.
 
+### Added
+
+- **Every capture is taken at one size, declared in one file.** `tools/capture_size.py`
+  holds `TUI = (120, 36)` and a CLI width that is the same number, and both the snapshot
+  suite and `tools/cli_shots.py` read it. It was nine sizes: a snapshot default plus eight
+  per-test overrides, and seven CLI widths — 100, 104, 110, 118, 120, 124, 130 — each
+  chosen by whoever hit a truncation that day. The cost is invisible where a capture is
+  taken and plain where it is read: the website scales each one to its column, so a
+  150-wide shot rendered in smaller text than the 100-wide one beside it, and the two
+  surfaces shown side by side were being compared at two zoom levels.
+
+  120x36 comes from what the captures say rather than from a guess about terminals.
+  `NARROW_TERMINAL` is 90, so anything from 100 up is drawn in the app's full layout; the
+  CLI captures' content has a median width of 95 columns and only four of forty-eight
+  exceed 120; and scaled into a page column of about 800px, 120 columns is 6.7px per
+  character against 5.7px at 140. `ZCLI_CAPTURE_TUI=100x30` re-takes the set at another
+  size — it does not keep two, and the file says so.
+  `test_every_capture_is_taken_at_the_one_declared_size` fails on a literal size in the
+  snapshot file or a width back in a shot tuple.
+
 ### Fixed
+
+- **The toggle said the state twice.** `[✓] use as default environment` carried a green
+  `yes` after it, and `[ ]` a grey `no` — a second answer to a question the box on the left
+  had already answered, in a colour that made the redundant half the loudest thing on the
+  row. The word was there so the state did not depend on colour, which is a real rule and
+  one the mark already satisfies: `[✓]` and `[ ]` differ in shape, not in hue. It is a mark
+  and a label now, which is what `zcli_toggle` is specified as and what the framework's
+  own `Checkbox` draws beside it.
 
 - **A test helper could replace the operator's own config, and did.** `config.save()` takes
   a whole `Config`, so a caller that mentions only templates writes every environment, its
