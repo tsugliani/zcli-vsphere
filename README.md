@@ -36,6 +36,19 @@ precise about what it reaches for. It talks to the vCenter you point it at, and 
 | Telemetry, analytics, crash reporting | None. There is no code that sends anything anywhere. |
 | The log | Local file. Passwords, session tokens and NFC tickets are redacted **at the sink**, so it is safe to paste. |
 
+**Read first, write deliberately.** This began as a read-only tool. The operations that change state arrived one at a
+time, each for a task somebody actually had, and there are now more of them than that original scope implied — enough
+that the line is worth stating rather than left to move quietly. It will not be extended towards completeness: a write
+path keeps its value while its edges are known, and snapshots staying read-only is the shape of that decision rather
+than an unfinished corner.
+
+A confirmation prevents a slip, not a misunderstanding. What this shortens is the distance to the API call, never its
+consequences on the other side — before running something destructive you should be able to say what it will do to the
+objects underneath. And the provenance is worth stating plainly: a large part of this codebase was written by an AI
+agent under human review, with tests, generated documentation and screenshot comparison standing where years of
+production wear would normally stand. Both are reasons to read what a mutating command is about to do, and to try it
+somewhere that does not matter first.
+
 ---
 
 ## The same question, either way
