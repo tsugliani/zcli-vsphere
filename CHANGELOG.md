@@ -17,7 +17,267 @@ new** page, above the full list read from this file. A test fails if a released 
 no section, and another if a highlight names a picture that does not exist — so the page
 cannot fall behind the file, and the file is still the only place the changelog is written.
 
+Two things then happen at the tag, and both are automatic rather than remembered.
+**Before tagging**, the screenshot drift report — written by every test run, or by
+`uv run python tools/svg_drift.py --open` — shows what the tool *looks* like next to the
+last release; anything in it is something a reader will notice, and the two or three worth
+showing are the highlights above. **At the tag**, pushing `vX.Y.Z` runs
+`.github/workflows/release.yml`, which publishes this file's section for that version as
+the body of the GitHub release. Nothing is written twice: the release note is this file,
+read. `tests/test_release.py` fails if a tag exists that has no section here.
+
+The version bump also invalidates two generated files, and both are regenerated before the
+tag: `uv run python tools/agent_skill.py` rewrites the agent skill from the command tree —
+it states the version it was read from, and an agent that reads a command this release
+renamed does not get an error, it gets something else that runs — and `tools/build_site.py`
+and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
+if it is stale.
+
 ## [Unreleased]
+
+### Added
+
+- **The screenshots are compared with the last release, on every test run.** The snapshot
+  suite guards each picture against the last *committed* one, which is the right question
+  while editing and the wrong one across a release: every accepted update makes it green
+  again, and the accumulated difference between what 0.2.5 showed a reader and what 0.3.0
+  shows them was 85 of 86 TUI pictures with nothing saying so. `tools/svg_drift.py` asks
+  the other question and answers it with the two pictures side by side —
+  `svg_drift_report.html`, CLI and TUI in their own sections, each capture's text diff
+  underneath, and *restyled* (same text, drawn differently) told apart from *changed* (the
+  screen now says something else). It runs from `tests/svg_drift_plugin.py` after every
+  session and never fails one: a changed picture is ordinary work, and a check that blocks
+  on one is a check everybody turns off. `ZCLI_NO_SVG_DRIFT=1` silences it.
+
+- **Every tag now carries its changelog section on GitHub.** The Releases tab listed six
+  versions with nothing under any of them, while the notes for all six sat in this file.
+  `tools/release_notes.py` reads the section and publishes it with `gh`; pushing a `v*` tag
+  runs it from `.github/workflows/release.yml`. The changelog is not written twice — a
+  second copy disagrees with the first by the next release — and publishing can never
+  create a tag it cannot find, because naming a commit is a deliberate act and a mistyped
+  version should fail rather than succeed at the wrong thing. The release is titled with the
+  version and nothing else — a headline was tried and dropped, because the page then said
+  the same thing twice in two voices, once as a heading written for a commit and once as the
+  changelog section directly below it, which is the copy that is actually maintained.
+
+- **An agent skill, generated from the command tree.** `.claude/skills/zcli-vsphere/` tells
+  a coding agent how to drive the CLI: use `--json` and `--non-interactive`, branch on the
+  exit code rather than the message, `3` is the family worth retrying, resolve a change with
+  `--dry-run` and show the plan before running it, and never start the TUI — it waits for a
+  person. Every command is listed as *reads* or *changes something*, with anything not
+  explicitly a read presented as a change, because being wrong in that direction costs a
+  dry run and being wrong the other way costs an estate. Generated rather than written for
+  the reason the README's command table is: by 0.2.5 sixteen commands in that hand-written
+  table did not exist, and a person who types a renamed command gets an error and moves on
+  while an agent picks something else that runs. `tools/agent_skill.py` rewrites it, a test
+  fails when it is stale, and it is regenerated as part of cutting a release.
+
+- **`AGENTS.md`, the working guide for anyone changing this repository.** Written for a
+  coding agent and useful to a person: what is generated and what to regenerate after what,
+  why a failing parity test usually means "run a generator" rather than "change the code",
+  the four testing tiers and the two opt-ins live tests need, the style — including the
+  point that the prose has a voice and it is load-bearing — and the decisions that are
+  deliberate rather than unfinished, so nobody spends an afternoon "fixing" the absence of
+  `snapshot create`. `CLAUDE.md` shrank to what is actually Claude-specific and points at
+  it, for the same reason the release notes are read from this file rather than written
+  twice.
+
+- **A page per release on the website, with a gallery of what it changed on screen.**
+  <b>What's new</b> was one scroll through every version — the shape the whole site was
+  rebuilt out of, arrived at again. Each version has its own page now, reached from a list
+  that starts with **Current main branch**: what has landed since the last tag, written the
+  same way as a release so that cutting one is a rename rather than a new page. Under each
+  version's highlights is the gallery, and it is not curated — it is the drift between that
+  tag and the one before it, read out of git, so it cannot show a picture that did not move
+  or miss one that did. Three captures per surface, newest first and then whatever moved
+  most, because a caption change and a redesigned pane are not equally worth a reader's
+  attention; the whole set is what `tools/svg_drift.py` writes. The first release has no
+  gallery rather than an empty one, there being nothing before it to compare against.
+
+- **The look and feel is written down.** `design/README.md` carries the two rules and the
+  palette; `design/tui.md` and `design/cli.md` name every part of both surfaces —
+  `zcli_app`, `zcli_header`, `zcli_content`, `zcli_panel` with its title, body and hints,
+  `zcli_list`, `zcli_page`, `zcli_actions`, `zcli_modal`, `zcli_field`, `zcli_filter`,
+  `zcli_env_head`, `zcli_table`, `zcli_count`, `zcli_plan`, `zcli_error`, `zcli_json` and
+  the rest — each with a wireframe it is drawn in and a section on what it is for, when it
+  is shown, what it must never do, and what breaks when it is built differently.
+
+  Four names are in both files on purpose: `zcli_section`, `zcli_row`, `zcli_bar` and
+  `zcli_chip` are one function in `pageview.py` drawing both surfaces, which is the
+  argument the whole project makes. Tests hold the files together — every name defined
+  once, every name drawn in a picture, every guide pointing at the spec — because a
+  vocabulary nobody can rely on is worse than none.
+
+  In `design/` rather than `docs/`, which in this repository means generated output — an
+  agent is told never to hand-edit anything under it, and the spec is the one file it most
+  needs to edit. `docs/` is also excluded from the sdist, so the guide would not have
+  shipped beside the tests it describes.
+
+  `ISSUES.MD` and `TODO.md` are gone from the repository.
+
+### Fixed
+
+- **A VM's data sets are on its page.** A `DATA SETS` section, read-only: one row per set
+  with its key count, its size and — on every row — what the *guest* is allowed to do with
+  it, plus a line naming any the guest cannot read at all. That last one is the trap the
+  feature has: a set written at `NONE` accepts the write, reads back correctly from
+  vCenter, prints a tick, and is refused every entry inside the machine it was written for.
+
+  Still no pane and no editing — `vm guest` is where they are written, and that decision
+  stands: the feature exists to be driven by something that is not a person, and a form to
+  fill in is the wrong shape for it. *Listing* them is the other question, and it is the one
+  a detail page is for. A VM carrying a data set is configured by something invisible from
+  anywhere else on that page.
+
+  In `pageview.py` like every other section, so `vm info -s data-sets` prints the same
+  thing. Absent rather than broken where there is nothing to say: no data sets, no session,
+  or a vCenter old enough never to have heard of them.
+
+- **The design files say whose opinions they are.** `design/README.md` opens by saying that
+  the density, the palette, the glyph set and what confirms are one person's taste applied
+  everywhere rather than settled per screen — that they are the design authority and not a
+  menu, and that "the framework's default" is not a neutral choice either but somebody
+  else's opinion arriving one widget at a time. The website, the README and `--help` now
+  say **opinionated** in the first sentence, because a reader deciding whether to use this
+  is better served by knowing that than by discovering it.
+
+- **`zcli_confirm` is a named element.** The yes/no dialog had no name in the design files,
+  which is exactly the gap the vocabulary exists to close. It has a section and a wireframe
+  now: what goes in the title, what goes in the body, the two keys, and the rule that it
+  states the consequence rather than just asking.
+
+- **Every power action asks first, and what cannot be undone is marked.** `power on`,
+  `shutdown guest` and `restart guest` ran on one Enter in a list you arrow through;
+  `power off` and `reset` already confirmed. All five do now, and so do the vApp's three,
+  which reach every member at once. Each confirmation says what *that* call does rather
+  than carrying a generic warning — a guest shutdown is polite to the operating system and
+  abrupt to whoever is using what it serves.
+
+  **What cannot be undone is marked on the confirmation, not in the list.** `destroy` and
+  `delete template` get a red title bar, a `⚠` beside the action's name and the consequence
+  in red instead of amber — on `zcli_confirm`, which is where the decision is actually made
+  and where there is room to say what will be lost. A red row in a list you are arrowing
+  through colours a choice nobody has made yet. Every other confirmation looks identical,
+  which is what makes this one different rather than merely loud. Destructive is a flag on
+  the action, never inferred from its label: "delete template" removes a catalog entry and
+  "destroy" removes disks, and a check that greps for a word misses the next verb somebody
+  uses.
+
+  **An action that cannot run is greyed out and says nothing.** It used to print `needs on`
+  beside the greyed row, which restates what the grey already said, in the column otherwise
+  carrying what an action *does* — and a list where half the notes explain absence reads as
+  a list of problems rather than a list of operations.
+
+  Adding the confirmations hid something on the way: the note beside `shutdown guest` said
+  `needs Tools`, and a confirmation took its place. A prerequisite is what you need while
+  *choosing*, and the confirmation is shown in full one keystroke later — so the note wins
+  where an action has both.
+
+- **The storage vMotion pane's progress no longer touches its own footer.** `zcli_result`
+  had a rule for the vMotion pane, a copy of it for cross-vCenter vMotion, and nothing at
+  all for storage vMotion — which came up with no margin, its progress bar flush against
+  `zcli_panel_hints` while the two panes beside it had a blank line either side. The bar
+  also shared a line with the sentence naming the target, so the sentence wrapped and took
+  the balance of the pane with it; it is on its own line above the bar now, which is what
+  the vMotion pane worked out and this one never got. One rule for all three result lines,
+  and a test that fails if a fourth pane is written without one.
+
+  It survived because all four migration snapshots were of the chooser, where the result
+  line is empty. There is a picture of a move in progress now.
+
+- **Expanding a row no longer reloads the page it is on.** `b` on a host shows each NIC's
+  card name, and `e` and `b` on a datastore open its disk lists and its disk groups. Every
+  one of those strings was already in the data the page read when it opened — the toggle
+  only decides whether the row prints it — but each keystroke went back through the full
+  build: the prefetch was dropped, the host's whole configuration was read out of the
+  vCenter again, and the loading spinner went up over a pane that was already correct. It
+  looked like a reload because it was one. The three toggles redraw from what the page
+  already has, and the host's configuration is read once per page rather than once per
+  keystroke.
+
+- **The network page stopped cutting a NIC's label to eight characters.** `Network adapter
+  1` read as `Network…` on a 200-column terminal with half the pane empty beside it — a cut
+  made to fit a width nobody had measured. Both variable columns ask for what their longest
+  value needs and are only cut when the two together do not fit the pane; the portgroup name
+  gives way first, since it is repeated on every row of a VM and the page is titled with it,
+  while the label is the only thing saying *which* NIC this is.
+
+- **The notification badge follows the theme.** Textual styles its own `Toast` from its own
+  design tokens, and this app pins those to the dark set because its colours come from a
+  table of its own — so the badge stayed dark whatever `--theme` said. On a light terminal
+  that is dark-theme ink on a dark card over a light page, which is the one thing on screen
+  a reader cannot read. Reported after clearing an alarm. It reads the same palette as
+  everything else now, severity colours included, so a warning is the same amber wherever it
+  appears.
+
+- **`-v`'s own help said something that does not run.** It read `-v debug, -vv protocol`,
+  which is a legend and looks exactly like a command line — so `-v debug` gets typed, and
+  `debug` is parsed as the command rather than as a value, because `-v` counts rather than
+  takes one. It says `Repeatable: once for debug, twice for protocol traffic` now. `-vv`
+  always worked; nothing about it was visible at the point where somebody was reading how
+  to use it.
+
+- **The NIC pane can connect and disconnect a leg, and it is `n` that opens it.** `c` and
+  `d` on the highlighted adapter. The pane could already move a NIC between portgroups and
+  could not do the simpler thing beside it — and pulling a leg out is how you take a VM off
+  a segment without editing anything you then have to remember to put back: the portgroup
+  is still recorded, so reconnecting is one key rather than finding the network again. Only
+  on the NIC list; the portgroup stage has a filter box focused, where a bare letter is a
+  letter being typed.
+
+  These are **context** shortcuts, and the app-wide rule that a key means one thing does
+  not reach inside a pane. That rule is for the keys pressed without looking — the global
+  and navigation ones — and there are not enough letters to hold every pane to it as well.
+  The guard now says so, naming the two exceptions and why: `d` is `destroy` on the actions
+  pane, and what it does here is unplug a virtual cable, so the worst outcome of a misfire
+  is pressing `c`.
+
+  The action that opens the pane moved from `w` to `n`, which is the letter anybody guesses
+  for a network. It had been `w` for wiring because `n` was once "new snapshot" — and the
+  guard keeping snapshots read-only was asserting that by *letter*, so it reserved `n`
+  against a feature that has not existed for years. It asserts it by label now, which is
+  what it always meant.
+
+- **`q` closes the NIC pane.** Every other pane takes `escape,q`; this one took `escape`
+  alone, on the reasoning that its filter box would swallow the letter. That is Textual's
+  rule already — a focused `Input` consumes printable keys before a screen binding sees
+  them — and the events pane has bound both beside its own filter the whole time.
+
+- **Every framework widget is dressed in this app's theme, on its bare type.** The NFS
+  wizard's step with the text fields on it came up in Textual's own theme — bordered, three
+  lines tall, in a palette this app does not use — and it had survived because all three
+  snapshots of that wizard were of steps the app draws itself. `Input`, `Checkbox` and
+  `Static` have base rules now, and the per-pane rules only say where they genuinely
+  differ. `Static` was the quiet one: unstyled text was painting Textual's `#121212` in
+  twenty places rather than this app's panel colour.
+
+  This is the third time the same shape of bug has shipped — the scrollbar was declared
+  nine times, `Input` five, and each time the thing written next got the default. A test
+  fails now if a widget type has no rule on its bare type, and the wizard's field step has
+  the picture it never had.
+
+- **Every filter box looks like every other one.** The six declarations that make a filter
+  a single line with no chrome were copied per id — palette, picker, events, search — and
+  the NIC pane's box was left out of the copying, so it came up in Textual's own `Input`
+  styling: bordered, padded and three lines tall, in a pane where every other filter is one
+  line. It is one rule now, naming all five. A style written once cannot be forgotten the
+  fifth time.
+
+- **`-vv` says what was asked for, not just how long it took.** The second `v` was already
+  the TRACE tier and nothing was logged at it, so it behaved exactly like `-v`. Now every
+  batched read names its arguments before it makes the call — the type, the root, whether
+  it recurses, and the property paths in full — so `soap.PropertyCollector
+  .RetrievePropertiesEx 34ms` comes with the thirty-one paths that made it 34 ms. Paged
+  answers say how far they had got when they asked for more.
+
+  The one worth having is the third: **a property read the prefetch missed is logged where
+  it happens**, with the type and the name. `PREFETCH` seeds what a page is known to want
+  and everything else is fetched one at a time on whatever thread the renderer is on, which
+  is the shape of every "why is this page slow" so far — and finding which property caused
+  it used to be a bisect. It is a line now, and the fix is one entry in a tuple.
+
+  No `-vvv`: the ladder is two rungs and the top one now carries something. A third would
+  be a level nobody could describe.
 
 ## [0.3.0] — 2026-08-23
 

@@ -2,8 +2,10 @@
 
 <p align="center">
   <b>vSphere from the terminal, without the client.</b><br>
-  A CLI <i>and</i> a TUI over one codebase, for people who already know vSphere
-  and would rather it took two keystrokes.
+  An opinionated CLI <i>and</i> TUI over one codebase, for people who already know
+  vSphere and would rather it took two keystrokes.<br>
+  <sub>Opinionated on purpose — the whole design is <a href="design/README.md">written
+  down</a>, so you can disagree with it precisely.</sub>
 </p>
 
 <p align="center">
@@ -11,7 +13,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-978%20unit%20%C2%B7%2086%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1012%20unit%20%C2%B7%2091%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -706,6 +708,20 @@ uv run pytest -m live --live-mutating          # + create / change / delete
 For the simulator: `docker run -d -p 8989:8989 vmware/vcsim`, or
 `go run github.com/vmware/govmomi/vcsim`.
 
+### Every run also says what the screenshots look like now
+
+The suite guards each of the 135 committed captures against the last *committed* one, which
+goes green again the moment an update is accepted. So every run also compares them with the
+ones the last release shipped, and writes `svg_drift_report.html` when anything moved —
+before and after side by side, CLI and TUI in their own sections, with each capture's text
+diff underneath. It reports and never fails: a changed picture is ordinary work.
+
+```sh
+uv run python tools/svg_drift.py --open          # the report, in a browser
+uv run python tools/svg_drift.py --since v0.2.4  # against an older release
+ZCLI_NO_SVG_DRIFT=1 uv run pytest                # for the run that wants quiet
+```
+
 ### Live tests are opt-in twice and cannot touch anything they did not create
 
 1. **Double opt-in.** `ZCLI_VSPHERE_TEST_ENV` must name a registered environment, *and* that name must also appear
@@ -745,6 +761,19 @@ uv run ruff check .
 uv run zcli-vsphere --help
 ```
 
+The look and feel is written down: [`design/`](design/README.md) — the rules and the
+palette, then [`tui.md`](design/tui.md) and [`cli.md`](design/cli.md) naming every part of
+both surfaces, with wireframes and the constraints each one carries. Read them
+before drawing anything — a consistent surface is what makes two programs feel like one
+tool.
+
+Most of this repository is generated — the website, the build book, the command table
+below, the test-count badge and the agent skill all come out of the code, and each has a
+test that fails when it falls behind. [`AGENTS.md`](AGENTS.md) is the working guide: what to
+regenerate after what, why a failing parity test usually means "run a generator", and which
+decisions here are deliberate rather than unfinished. It is written for coding agents and is
+the fastest way in for a person too.
+
 ### Layout
 
 ```
@@ -770,12 +799,31 @@ necessity, and `tests/test_packaging.py` fails if the two ever diverge.
 
 ### Releasing
 
+The changelog is cut first — `[Unreleased]` becomes the version, `zcli_vsphere/__init__.py`
+moves with it, and the entries worth a picture become a `Release` in `tools/site_data.py`.
+The full procedure is at the top of [`CHANGELOG.md`](CHANGELOG.md).
+
 ```sh
+uv run python tools/svg_drift.py --open      # what changed on screen since the last release
+uv run python tools/agent_skill.py           # the agent skill, from the command tree
+uv run python tools/build_site.py && uv run python tools/gallery.py
+uv run pytest && uv run ruff check .
+git tag -a v0.3.0 -m "0.3.0 — …" && git push --tags   # publishes the release note
 uv build
 uv publish
 ```
 
-No `setup.py`, no twine.
+Pushing the tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which
+publishes that version's `CHANGELOG.md` section as the body of the GitHub release — the
+Releases tab used to list tags with nothing under them. To do it by hand, or to fix a note
+after the fact:
+
+```sh
+uv run python tools/release_notes.py 0.3.0            # print what would be published
+uv run python tools/release_notes.py 0.3.0 --publish  # create it, or update it in place
+```
+
+It can never create a tag it cannot find. No `setup.py`, no twine.
 
 ### Code style
 
