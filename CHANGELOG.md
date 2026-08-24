@@ -137,6 +137,20 @@ if it is stale.
 
 ### Fixed
 
+- **The website's *wider view* button broke the page on the second click.** It cycled three
+  widths — comfortable, wide, and a third that hid the navigation rail — and the third one
+  was broken: the rail is the first column of a grid that declares its width in the grid,
+  so hiding the rail left the content beside a 280px hole. Nobody reported a missing third
+  state; it was reported as a second click that breaks the layout, which is the same thing
+  said from outside. It is a two-state toggle now, and it says which state it is in —
+  `aria-pressed` and a title that changes, because a toggle that looks identical in both
+  states is a button people press twice to find out where they are.
+
+  `tools/webcheck.py` drives it twice at every width it checks and fails on a page that
+  scrolls sideways after either click, or on a second click that does not come back to
+  where it started. It was already clicking the theme toggle and the picture swap; nothing
+  was clicking this one at all.
+
 - **The toggle said the state twice.** `[✓] use as default environment` carried a green
   `yes` after it, and `[ ]` a grey `no` — a second answer to a question the box on the left
   had already answered, in a colour that made the redundant half the loudest thing on the

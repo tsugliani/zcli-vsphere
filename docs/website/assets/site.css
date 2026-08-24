@@ -45,7 +45,6 @@ kbd{background:var(--kbd-bg);border:1px solid var(--line);border-bottom-width:2p
 main{padding:34px 40px 90px;min-width:0;}
 .wrap{max-width:var(--width);margin:0 auto;}
 body.wide{--width:100%;}
-body.full .rail{display:none;}
 .eyebrow{color:var(--muted);text-transform:uppercase;letter-spacing:.09em;font-size:.72rem;margin:0;}
 h1{font-size:1.9rem;margin:.2em 0 .4em;}
 h3{font-size:1.15rem;margin:0 0 .3em;}
@@ -68,6 +67,9 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .wide{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);
   cursor:pointer;padding:5px 10px;font-size:.9rem;}
 .wide:hover{color:var(--accent);border-color:var(--accent);}
+/* Pressed, like `.asimg` beside it: a toggle that looks identical in both states is a
+   button people press twice to find out which one they are in. */
+.wide[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);}
 .shots{border:1px solid var(--line);border-radius:0 10px 10px 10px;background:var(--term-bg);
   padding:14px;overflow-x:auto;}
 .shot{display:none;} .shot.on{display:block;}

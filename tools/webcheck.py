@@ -138,8 +138,26 @@ setTimeout(function () {
     theme.after = paintedNow();
     toggle.click();   // and back, so nothing else this probe measures is affected
   }
+  // The wider-view button, driven twice. It used to cycle three widths and the third one
+  // hid the navigation rail — which is the first column of a grid whose width the grid
+  // declares, so the page kept a 280px hole where the rail had been. It was reported as
+  // "clicking twice breaks the layout", and nothing here was clicking twice.
+  var widen = document.querySelector('.case .wide');
+  var wider = { button: !!widen, sidewaysAfterOne: null, sidewaysAfterTwo: null,
+                backToStart: null };
+  if (widen) {
+    var startedWide = document.body.classList.contains('wide');
+    var page = document.scrollingElement || document.documentElement;
+    widen.click();
+    wider.sidewaysAfterOne = page.scrollWidth > page.clientWidth + 2;
+    widen.click();
+    wider.sidewaysAfterTwo = page.scrollWidth > page.clientWidth + 2;
+    wider.backToStart = document.body.classList.contains('wide') === startedWide;
+  }
+
   var root = document.scrollingElement || document.documentElement;
   var out = {
+    wider: wider,
     theme: theme,
     nav: nav,
     swap: swap,
@@ -268,6 +286,17 @@ def check() -> list[str]:
                 if swap.get("afterClick") != "pic":
                     problems.append(
                         f"{where}: clicking `picture` showed {swap.get('afterClick')!r}")
+            wider = state.get("wider") or {}
+            if wider.get("button"):
+                if wider.get("sidewaysAfterOne"):
+                    problems.append(f"{where}: one click on `wider view` pushed the "
+                                    "page sideways")
+                if wider.get("sidewaysAfterTwo"):
+                    problems.append(f"{where}: two clicks on `wider view` pushed the "
+                                    "page sideways")
+                if not wider.get("backToStart"):
+                    problems.append(f"{where}: `wider view` is not a toggle — two clicks "
+                                    "did not come back to where they started")
             paint = state.get("theme") or {}
             if not paint.get("button"):
                 problems.append(f"{where}: there is no theme switch")

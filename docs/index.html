@@ -49,7 +49,6 @@ kbd{background:var(--kbd-bg);border:1px solid var(--line);border-bottom-width:2p
 main{padding:34px 40px 90px;min-width:0;}
 .wrap{max-width:var(--width);margin:0 auto;}
 body.wide{--width:100%;}
-body.full .rail{display:none;}
 .eyebrow{color:var(--muted);text-transform:uppercase;letter-spacing:.09em;font-size:.72rem;margin:0;}
 h1{font-size:1.9rem;margin:.2em 0 .4em;}
 h3{font-size:1.15rem;margin:0 0 .3em;}
@@ -72,6 +71,9 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .wide{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);
   cursor:pointer;padding:5px 10px;font-size:.9rem;}
 .wide:hover{color:var(--accent);border-color:var(--accent);}
+/* Pressed, like `.asimg` beside it: a toggle that looks identical in both states is a
+   button people press twice to find out which one they are in. */
+.wide[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);}
 .shots{border:1px solid var(--line);border-radius:0 10px 10px 10px;background:var(--term-bg);
   padding:14px;overflow-x:auto;}
 .shot{display:none;} .shot.on{display:block;}
@@ -278,7 +280,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
                 learned. The list views are the same objects with the columns an operator
                 sorts by.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>1</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>1</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -644,7 +646,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
                 filter rule that <em>opens management ssh</em>, so there is no way in until
                 it lands and no way to land it but this.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud vm guest get-all guestset02 -d com.zpod.fw</span>
 
   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">KEY                 VALUE                                                                  </span>
@@ -811,7 +813,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
                 data set, only write into one you made; <code>READ_ONLY</code> and
                 <code>NONE</code> both refuse it loudly.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud vm guest get-all guestset01 -d com.zpod.beacon</span>
 
   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">KEY                 VALUE     </span>                                      
@@ -924,7 +926,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
                 the same day, and a test compares the two outputs byte for byte. Seven types,
                 every section each of them can draw.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a host</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a host</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -1312,7 +1314,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
                 portgroup behind it. It also moved out of <code>datastore</code>, where it
                 had been hidden from everybody asking the question for any other reason.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud host vmknics</span>
 
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">esxi11.cloud.zpod.io</span>                                                                                           
@@ -1487,7 +1489,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
                 it now, before the tool is on PyPI, rather than frozen by a version
                 number.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>?</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>?</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -2556,6 +2558,20 @@ snapshot file or a width back in a shot tuple.</p>
 <h3>Fixed</h3>
 <ul>
 <li>
+<p><strong>The website's <em>wider view</em> button broke the page on the second click.</strong> It cycled three
+widths — comfortable, wide, and a third that hid the navigation rail — and the third one
+was broken: the rail is the first column of a grid that declares its width in the grid,
+so hiding the rail left the content beside a 280px hole. Nobody reported a missing third
+state; it was reported as a second click that breaks the layout, which is the same thing
+said from outside. It is a two-state toggle now, and it says which state it is in —
+<code>aria-pressed</code> and a title that changes, because a toggle that looks identical in both
+states is a button people press twice to find out where they are.</p>
+<p><code>tools/webcheck.py</code> drives it twice at every width it checks and fails on a page that
+scrolls sideways after either click, or on a second click that does not come back to
+where it started. It was already clicking the theme toggle and the picture swap; nothing
+was clicking this one at all.</p>
+</li>
+<li>
 <p><strong>The toggle said the state twice.</strong> <code>[✓] use as default environment</code> carried a green
 <code>yes</code> after it, and <code>[ ]</code> a grey <code>no</code> — a second answer to a question the box on the left
 had already answered, in a colour that made the redundant half the loudest thing on the
@@ -2911,7 +2927,7 @@ be a level nobody could describe.</p>
                 filter rule that <em>opens management ssh</em>, so there is no way in until
                 it lands and no way to land it but this.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud vm guest get-all guestset02 -d com.zpod.fw</span>
 
   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">KEY                 VALUE                                                                  </span>
@@ -3078,7 +3094,7 @@ be a level nobody could describe.</p>
                 data set, only write into one you made; <code>READ_ONLY</code> and
                 <code>NONE</code> both refuse it loudly.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud vm guest get-all guestset01 -d com.zpod.beacon</span>
 
   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">KEY                 VALUE     </span>                                      
@@ -3191,7 +3207,7 @@ be a level nobody could describe.</p>
                 the same day, and a test compares the two outputs byte for byte. Seven types,
                 every section each of them can draw.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a host</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a host</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -3579,7 +3595,7 @@ be a level nobody could describe.</p>
                 portgroup behind it. It also moved out of <code>datastore</code>, where it
                 had been hidden from everybody asking the question for any other reason.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud host vmknics</span>
 
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">esxi11.cloud.zpod.io</span>                                                                                           
@@ -3754,7 +3770,7 @@ be a level nobody could describe.</p>
                 it now, before the tool is on PyPI, rather than frozen by a version
                 number.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>?</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>?</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -5246,7 +5262,7 @@ the payload now, with the environment named on stderr.</p>
                 asked about every candidate before the list settles, and the relocate is
                 followed with a real progress bar.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x, then S</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x, then S</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -6074,7 +6090,7 @@ the payload now, with the environment named on stderr.</p>
                 share in five steps, including which VMkernel adapter each host mounts it
                 through. There is no unmount, and a test enforces it.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x, then m</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x, then m</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -6435,7 +6451,7 @@ the payload now, with the environment named on stderr.</p>
                 one cluster is <em>one</em> problem, and a flat listing left that to the
                 reader.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>u on a host or the vCenter</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>u on a host or the vCenter</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -6798,7 +6814,7 @@ the payload now, with the environment named on stderr.</p>
                 anywhere because it is not on the NIC, it is on the host's PCI device
                 list.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -9082,7 +9098,7 @@ the rest of the tool now reads.</p>
                 terminal what colour it is painted, which is the one method that survives
                 ssh.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>F10, appearance</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>F10, appearance</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal theme-shot" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -9430,7 +9446,7 @@ the rest of the tool now reads.</p>
                 in parallel, because one host with a firewall in the way should not hold up
                 the other three.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x, then m</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x, then m</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -9789,7 +9805,7 @@ the rest of the tool now reads.</p>
                 adapter on the storage subnet mounts, and bound to one on the wrong subnet
                 answers <em>unable to connect to NFS server</em>.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x, then +</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x, then +</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -10175,7 +10191,7 @@ the rest of the tool now reads.</p>
                 between the two, so a denied export, a wrong path and an adapter on the
                 wrong subnet are three different problems instead of one shrug.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -11628,7 +11644,7 @@ draw; a test walks every module in the package and fails on the next one.</p>
                 revert, no delete, and a test walks the command tree and fails the build if
                 one appears.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter, then the STORAGE section</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter, then the STORAGE section</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -11987,7 +12003,7 @@ draw; a test walks every module in the package and fails on the next one.</p>
                 number in quotes. `-j` is `--json`, because the flag typed most often was
                 the longest one on the line.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Ctrl+Y, then J</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Ctrl+Y, then J</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -12340,7 +12356,7 @@ draw; a test walks every module in the package and fails on the next one.</p>
                 remembers. `updates` was rewritten while it was there: each end of the
                 comparison is one value, and how far behind is coloured by how far.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>a, to open a second vCenter in the tree</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>a, to open a second vCenter in the tree</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -12698,7 +12714,7 @@ draw; a test walks every module in the package and fails on the next one.</p>
                 font draws boxes where the glyphs should be. Both forms are four cells wide,
                 so nothing reflows when you change your mind.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>F10, appearance</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>F10, appearance</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -13004,7 +13020,7 @@ draw; a test walks every module in the package and fails on the next one.</p>
                 see was skipped. Above it, three lines saying what the index is, what reads
                 it and what it costs.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Ctrl+K, then @</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Ctrl+K, then @</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -15004,7 +15020,7 @@ exactly the value most likely to be longer than that. The padding is a minimum n
                 carry the date, and the command prints oldest first so the newest row is the
                 one beside your prompt.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Tab to Tasks</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Tab to Tasks</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -15378,7 +15394,7 @@ exactly the value most likely to be longer than that. The padding is a minimum n
                 Worth stating plainly: this was found while fixing tasks, not by anyone
                 noticing the events were short.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>v</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>v</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -15742,7 +15758,7 @@ exactly the value most likely to be longer than that. The padding is a minimum n
                 tabs shows the drawing. Select it, copy it, search it with the browser's own
                 find — none of which a screenshot does.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>i</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>i</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -17127,7 +17143,7 @@ per-object listing is exactly where the count is one.</p>
                 and paint when the worker lands — and a keystroke that arrives first waits
                 rather than starting the same fetch a moment early.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>1 … 5</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>1 … 5</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -17451,7 +17467,7 @@ per-object listing is exactly where the count is one.</p>
                 included — with <em>picture</em> beside the tabs for when exact layout is
                 the point.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Tab to Tasks</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Tab to Tasks</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -17824,7 +17840,7 @@ per-object listing is exactly where the count is one.</p>
                 the guest belongs to somebody else. It prompts first, prefilled with
                 <code>root</code> for a host and left blank for a VM.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>h</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>h</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -19264,7 +19280,7 @@ bytes. Refused alongside <code>--json</code>, for the same reason <code>--svg</c
                 The selection and the decoding are shared code, so the two surfaces cannot
                 drift.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -19570,7 +19586,7 @@ bytes. Refused alongside <code>--json</code>, for the same reason <code>--svg</c
                 VMFS used to read as unclaimed; the partition table is consulted now, and an
                 ESA host keeps its vSAN tags.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>4</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>4</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -19925,7 +19941,7 @@ bytes. Refused alongside <code>--json</code>, for the same reason <code>--svg</c
                 the last row for scale. A 7.0 host is offered 7.0 U3w and never 8.0.
                 Information only — there is no <code>--apply</code>.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x u</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x u</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -20263,7 +20279,7 @@ bytes. Refused alongside <code>--json</code>, for the same reason <code>--svg</c
                 and memory bars, because choosing a destination is choosing where the load
                 goes.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>V</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>V</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -20601,7 +20617,7 @@ bytes. Refused alongside <code>--json</code>, for the same reason <code>--svg</c
                 happened first. Both now rewind to the newest and read backwards, page by
                 page, and a test that would have caught it on the day sits behind them.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>v</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>v</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -21667,7 +21683,7 @@ rebuilt as part of the same commit as the code they describe.</li>
                 type; <code>find</code> does the same and takes <code>--type</code> to
                 narrow it. Both match on name, address, MAC and guest hostname.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Ctrl+K</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Ctrl+K</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -21984,7 +22000,7 @@ rebuilt as part of the same commit as the code they describe.</li>
       <div class="prose">A partial MAC works — the last three octets are what a switch port
                 shows you — and so does a partial address.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Ctrl+K</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Ctrl+K</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -22333,7 +22349,7 @@ rebuilt as part of the same commit as the code they describe.</li>
       <h3>The explorer&#x27;s four lenses</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -22850,7 +22866,7 @@ rebuilt as part of the same commit as the code they describe.</li>
       <h3>Storage and networks</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -23388,7 +23404,7 @@ rebuilt as part of the same commit as the code they describe.</li>
       <h3>The two flat lists</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -23720,7 +23736,7 @@ rebuilt as part of the same commit as the code they describe.</li>
       <h3>Ctrl+K</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -24258,7 +24274,7 @@ rebuilt as part of the same commit as the code they describe.</li>
       <h3>By address, MAC or guest hostname</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -25004,7 +25020,7 @@ rebuilt as part of the same commit as the code they describe.</li>
       <h3>When nothing matches</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -25322,7 +25338,7 @@ rebuilt as part of the same commit as the code they describe.</li>
       <h3>Advanced search</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -25870,7 +25886,7 @@ rebuilt as part of the same commit as the code they describe.</li>
       <h3>Across every vCenter</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -26218,7 +26234,7 @@ rebuilt as part of the same commit as the code they describe.</li>
       <h3>The local index, and what it costs</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -26793,7 +26809,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <h3>From the CLI</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -27105,7 +27121,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
                 guest admits to, resources, network cards, storage, guest filesystems and
                 OVF properties.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a VM</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a VM</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -27533,7 +27549,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
                 configuration: switch topology, physical NICs, VMkernel ports, storage
                 adapters and storage devices.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a host</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a host</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -27948,7 +27964,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
                 accounts for is checked against the partition table, so a detached
                 datastore reads <em>vmfs unmounted</em> rather than <em>none</em>.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud host info esxi11.cloud.zpod.io -s storage-devices</span>
 
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> esxi11.cloud.zpod.io </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">───────────────────────────────────────────────────────────────────────────────────────────────────────╮</span>
@@ -28096,7 +28112,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <div class="prose">The switch topology with the uplinks joined to their portgroups,
                 then every VMkernel port with the services it carries.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud host info esxi11.cloud.zpod.io -s &#x27;network-topology, vmkernel-ports&#x27;</span>
 
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> esxi11.cloud.zpod.io </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">─────────────────────────────────────────────────────────────────╮</span>
@@ -28272,7 +28288,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
                 on vSAN — the health, the partition state and whether anything is
                 resyncing.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a datastore</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a datastore</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -28809,7 +28825,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
                 the signatures and the privilege each needs, <code>--path</code> to
                 descend.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud inspect esxi11.cloud.zpod.io</span>
 
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> esxi11.cloud.zpod.io </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">──────────────────────────────────────────────────────────────────────────╮</span>
@@ -29118,7 +29134,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <h3>A virtual machine</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -29559,7 +29575,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <h3>Live counters, per VM</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -29947,7 +29963,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <h3>A host</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -30372,7 +30388,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <h3>A cluster</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -30799,7 +30815,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <h3>A datastore</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -31342,7 +31358,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <h3>A vApp</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -31652,7 +31668,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <h3>Going to what a page mentions</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -32081,7 +32097,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <h3>What happened to it</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -32464,7 +32480,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <h3>What a VM occupies</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -33008,7 +33024,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <h3>Storage policies, as facts rather than a sentence</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -33572,7 +33588,7 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
       <h3>Snapshots, read-only</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -33971,7 +33987,7 @@ $ zcli-vsphere -e cloud datastore add NFS-05 --server zcore.cloud.zpod.io --fold
       <h3>Mounting an NFS datastore on more hosts</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -35191,7 +35207,7 @@ $ zcli-vsphere -e cloud datastore add NFS-05 --server zcore.cloud.zpod.io --fold
       <h3>Where a datastore&#x27;s space went</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -35746,7 +35762,7 @@ $ zcli-vsphere -e cloud datastore add NFS-05 --server zcore.cloud.zpod.io --fold
       <h3>vSAN health, membership and resync</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -36163,7 +36179,7 @@ $ zcli-vsphere -e cloud datastore add NFS-05 --server zcore.cloud.zpod.io --fold
       <h3>Disk balance</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -36497,7 +36513,7 @@ $ zcli-vsphere -e cloud datastore add NFS-05 --server zcore.cloud.zpod.io --fold
       <h3>The networks view</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -36824,7 +36840,7 @@ $ zcli-vsphere -e cloud datastore add NFS-05 --server zcore.cloud.zpod.io --fold
       <h3>Standard portgroups</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -37332,7 +37348,7 @@ $ zcli-vsphere -e cloud host info esxi11 -s physical-nics <span class="y">--long
       <h3>Host network topology</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -37724,7 +37740,7 @@ $ zcli-vsphere -e cloud host info esxi11 -s physical-nics <span class="y">--long
                 <code>-n</code>, which pages past the thousand vCenter allows in one
                 read.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>v</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>v</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -38088,7 +38104,7 @@ $ zcli-vsphere -e cloud host info esxi11 -s physical-nics <span class="y">--long
                 failed task's fault message wraps rather than being cut at forty
                 characters.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Tab to Tasks</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Tab to Tasks</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -38470,7 +38486,7 @@ $ zcli-vsphere -e cloud host info esxi11 -s physical-nics <span class="y">--long
                 hidden — an action that needs the VM off says so instead of quietly doing
                 nothing — and the destructive ones state the consequence.</div>
       <div class="cmdline standalone">$ zcli-vsphere vm on · off · shutdown · restart · reset</div>
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x</kbd></button><span class="grow"></span><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x</kbd></button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -38686,7 +38702,7 @@ $ zcli-vsphere -e cloud host info esxi11 -s physical-nics <span class="y">--long
                 type at, with a green dot on the one it is on now. The command prints the
                 same list.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud vm net targets vcsa</span>
 
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">VM Network  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">dvpg  vlan 0 DSwitch  </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">a NIC is on this one</span>
@@ -38786,7 +38802,7 @@ $ zcli-vsphere -e cloud host info esxi11 -s physical-nics <span class="y">--long
                 <code>--apply</code>, because this tool does not upgrade a vCenter and a
                 screen that offered to would be lying.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x  u</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x  u</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -39156,7 +39172,7 @@ $ zcli-vsphere -e cloud host info esxi11 -s physical-nics <span class="y">--long
       <h3>The actions pane</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -39610,7 +39626,7 @@ $ zcli-vsphere -e timetest vm net set vcsa --nic nic0 --network VM Network</pre>
       <h3>Which network each leg is on</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -39929,7 +39945,7 @@ $ zcli-vsphere -e timetest vm net set vcsa --nic nic0 --network VM Network</pre>
       <h3>Power and guest operations</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -40372,7 +40388,7 @@ $ zcli-vsphere -e timetest vm net set vcsa --nic nic0 --network VM Network</pre>
       <h3>Maintenance mode</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -40717,7 +40733,7 @@ $ zcli-vsphere -e timetest vm net set vcsa --nic nic0 --network VM Network</pre>
       <h3>Alarms</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -41243,7 +41259,7 @@ $ zcli-vsphere -e timetest vm net set vcsa --nic nic0 --network VM Network</pre>
       <h3>Tasks, pushed</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -41646,7 +41662,7 @@ $ zcli-vsphere -e cloud task --name relocate
       <h3>Moving a VM&#x27;s disks</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -42499,7 +42515,7 @@ $ zcli-vsphere host ssh esxi11.cloud.zpod.io      <span class="m"># execs ssh; y
       <h3>Reaching the guest</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><span class="grow"></span><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -42785,7 +42801,7 @@ root@edge01:~# vmtoolsd --cmd &#x27;datasets-get-entry {"dataset":"com.example.e
       <h3>Configuring a machine you cannot reach</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud vm guest list guestset01</span>
 
   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">NAME                      HOST         GUEST         KEYS      USED  DESCRIPTION             </span>
@@ -43050,7 +43066,7 @@ $ zcli-vsphere --json vm guest set-all edge07 --from-json base.json
       <h3>A firewall you cannot reach</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud vm guest get-all guestset02 -d com.zpod.fw</span>
 
   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">KEY                 VALUE                                                                  </span>
@@ -43307,7 +43323,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
       <h3>The guest writing back</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud vm guest get-all guestset01 -d com.zpod.beacon</span>
 
   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">KEY                 VALUE     </span>                                      
@@ -43420,7 +43436,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
       <div class="prose">What is catalogued, what is synced into this vCenter, and what is
                 stale — in one table rather than two screens.</div>
       <div class="cmdline standalone">$ zcli-vsphere template list</div>
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Ctrl+T</kbd></button><span class="grow"></span><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Ctrl+T</kbd></button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -43634,7 +43650,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
                 says what each choice costs; the command takes the same answers as
                 flags.</div>
       <div class="cmdline standalone">$ zcli-vsphere vm deploy zbox --name lab-01 --wait-for-ip</div>
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x  D</kbd></button><span class="grow"></span><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x  D</kbd></button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -43874,7 +43890,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
       <h3>The catalogue</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -44415,7 +44431,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
       <h3>Cataloguing an OVA, start to finish</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -44972,7 +44988,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
       <h3>Pushing it to a vCenter</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -45509,7 +45525,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
       <h3>Placement, as a question rather than a refusal</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -46060,7 +46076,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
       <h3>Deploying</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -46403,7 +46419,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
       <h3>What it refuses to say</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -46952,7 +46968,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
       <h3>The arrow, where you already look</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -47309,7 +47325,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
       <h3>Where the numbers come from</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -47648,7 +47664,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
                 <code>--json</code> on everything, carrying both identifiers because a
                 name is not unique in vSphere.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>/</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>/</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -47998,7 +48014,7 @@ root@zbox:~# ( while true; do B; sleep 10; done ) &amp;
                 dropped: a table that succeeded with a column missing is read as an
                 answer. Exit 2 is usage, and a script can branch on it.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -48332,7 +48348,7 @@ $ zcli-vsphere -e cloud vm list --fields ?
       <h3>Shaping what comes back</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -48703,7 +48719,7 @@ $ zcli-vsphere -e cloud find vcsa --type vm --fields name,nope
       <h3>A table you shape, from the search</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -49055,7 +49071,7 @@ $ zcli-vsphere --all-envs find vcsa
       <h3>Several vCenters in one answer</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -49431,7 +49447,7 @@ $ zcli-vsphere -e cloud vm info aaaa -s "identity, vmware-tools"</pre>
       <h3>Two vCenters, one question</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -49816,7 +49832,7 @@ $ zcli-vsphere -e timetest task -n 4
       <h3>What happened to this object</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -50647,7 +50663,7 @@ $ zcli-vsphere -e cloud inspect esxi11.cloud.zpod.io --path config.storageDevice
       <h3>The raw object, when the shaped views are not enough</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -51169,7 +51185,7 @@ $ zcli-vsphere -e cloud find --type ds --fields name,capacity,free -j | jq .
       <h3>--json, everywhere</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><span class="grow"></span><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -51414,7 +51430,7 @@ $ zcli-vsphere -e cloud find --type ds --fields name,capacity,free -j | jq .
       <h3>The log, for when it went wrong on somebody else&#x27;s machine</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -51926,7 +51942,7 @@ $ zcli-vsphere -e cloud find --type ds --fields name,capacity,free -j | jq .
       <h3>Exit codes that mean something</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -52246,7 +52262,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
       <h3>Two things worth stealing</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere --all-envs find vcsa</span>
 
   <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">cloud      </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">   </span>vcsa                        <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">● </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">/Datacenter/vm/Discovered virtual machine/vcsa</span>
@@ -52377,7 +52393,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
                 from the application's own bindings. The command line answers
                 <code>doctor</code> with everything a bug report needs.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>?</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>?</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -53046,7 +53062,7 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s s
       <h3>The connection manager</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -53593,7 +53609,7 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s s
       <h3>Adding one, start to finish</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -54204,7 +54220,7 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\</sp
       <h3>Sync method: where the bytes are staged</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e cloud env list</span>
 
   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">NAME         HOST                    USER                             TLS      VERSION   LAST OK  </span>
@@ -54345,7 +54361,7 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\</sp
       <h3>What the test actually tests</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -54679,7 +54695,7 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\</sp
       <h3>First run</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -55023,7 +55039,7 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\</sp
       <h3>Staying connected</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -55361,7 +55377,7 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\</sp
       <h3>Icons, or three letters and a colour</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -55890,7 +55906,7 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\</sp
       <h3>What the explorer opens by default</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -56202,7 +56218,7 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\</sp
       <h3>Bars, and how wide they should be</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -56536,7 +56552,7 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\</sp
       <h3>The keys, from inside</h3>
       <div class="prose"></div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI</button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -56852,7 +56868,7 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\</sp
                 answered in a pane you can walk and in a line you can pipe — across every
                 registered vCenter in one command.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Ctrl+K</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Ctrl+K</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -57232,7 +57248,7 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\</sp
                 of every registered environment, so a report starts with the facts. The log
                 viewer is the same information as it happened.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>F12</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>F12</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -57865,12 +57881,16 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\</sp
       }
       var wide = event.target.closest('.wide');
       if (wide) {
-        // Three widths rather than two: comfortable for reading, wide for a 200-column
-        // capture, and full for when the picture is the whole point.
-        var body = document.body;
-        if (!body.classList.contains('wide')) body.classList.add('wide');
-        else if (!body.classList.contains('full')) body.classList.add('full');
-        else body.classList.remove('wide', 'full');
+        // A toggle, because that is what a button that looks like this is read as. It
+        // used to cycle three widths — comfortable, wide, and a third that hid the
+        // navigation rail — and the third one broke the page: the rail is the first
+        // column of a grid whose width is declared in the grid, so hiding it left the
+        // content beside a 280px hole. Nobody reported the third state as missing; it was
+        // reported as a second click that breaks the layout, which is the same thing said
+        // from the outside.
+        var on = document.body.classList.toggle('wide');
+        wide.setAttribute('aria-pressed', on ? 'true' : 'false');
+        wide.title = on ? 'Normal width' : 'Wider view';
       }
     });
   }

@@ -129,12 +129,16 @@
       }
       var wide = event.target.closest('.wide');
       if (wide) {
-        // Three widths rather than two: comfortable for reading, wide for a 200-column
-        // capture, and full for when the picture is the whole point.
-        var body = document.body;
-        if (!body.classList.contains('wide')) body.classList.add('wide');
-        else if (!body.classList.contains('full')) body.classList.add('full');
-        else body.classList.remove('wide', 'full');
+        // A toggle, because that is what a button that looks like this is read as. It
+        // used to cycle three widths — comfortable, wide, and a third that hid the
+        // navigation rail — and the third one broke the page: the rail is the first
+        // column of a grid whose width is declared in the grid, so hiding it left the
+        // content beside a 280px hole. Nobody reported the third state as missing; it was
+        // reported as a second click that breaks the layout, which is the same thing said
+        // from the outside.
+        var on = document.body.classList.toggle('wide');
+        wide.setAttribute('aria-pressed', on ? 'true' : 'false');
+        wide.title = on ? 'Normal width' : 'Wider view';
       }
     });
   }
