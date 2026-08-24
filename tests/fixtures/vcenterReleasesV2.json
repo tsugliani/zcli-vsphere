@@ -1,0 +1,1432 @@
+{
+ "timestamp": 1785759661,
+ "jsonUpdatedTime": "Mon, 03 Aug 26 12:21:01 +0000",
+ "data": {
+  "vcenterReleases": {
+   "linux": {
+    "25413364": {
+     "build": 25413364,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U3j",
+     "releaseDate": "2026-05-27",
+     "installerBuild": 25413364,
+     "version": "8.0.3.00900",
+     "osType": "linux",
+     "releaseNotes": "https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/release-notes/vcenter-server-update-and-patch-release-notes/vsphere-vcenter-server-80u3j-release-notes.html"
+    },
+    "25197330": {
+     "build": 25197330,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U3i",
+     "releaseDate": "2026-02-24",
+     "installerBuild": 25197330,
+     "version": "8.0.3.00800",
+     "osType": "linux",
+     "releaseNotes": "https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/release-notes/vcenter-server-update-and-patch-release-notes/vsphere-vcenter-server-80u3i-release-notes.html"
+    },
+    "25148086": {
+     "build": 25148086,
+     "minorRelease": "9.0",
+     "fullName": "vCenter Server 9.0.2",
+     "releaseDate": "2026-01-20",
+     "installerBuild": 25148086,
+     "version": "9.0.2.0.25148086",
+     "osType": "linux",
+     "releaseNotes": "https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/release-notes/vmware-cloud-foundation-9-0-2-release-notes/vcenter-9-0-2-0000.html"
+    },
+    "25092719": {
+     "build": 25092719,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U3h",
+     "releaseDate": "2025-12-15",
+     "installerBuild": 25092719,
+     "version": "8.0.3.00700",
+     "osType": "linux",
+     "releaseNotes": "https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/release-notes/vcenter-server-update-and-patch-release-notes/vsphere-vcenter-server-80u3h-release-notes.html"
+    },
+    "24957454": {
+     "build": 24957454,
+     "minorRelease": "9.0",
+     "fullName": "vCenter Server 9.0.1",
+     "releaseDate": "2025-09-29",
+     "installerBuild": 24957454,
+     "version": "9.0.1.0.24957454",
+     "osType": "linux",
+     "releaseNotes": "https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/release-notes/vmware-cloud-foundation-9-0-1-release-notes/vcenter-9-0-1-0000.html"
+    },
+    "24927011": {
+     "build": 24927011,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3w",
+     "releaseDate": "2025-09-29",
+     "installerBuild": 24927011,
+     "version": "7.0.3.02500",
+     "osType": "linux",
+     "releaseNotes": "https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/7-0/release-notes/vcenter-server-update-and-patch-releases/vsphere-vcenter-server-70u3w-release-notes.html"
+    },
+    "24853646": {
+     "build": 24853646,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U3g",
+     "releaseDate": "2025-07-29",
+     "installerBuild": 24853646,
+     "version": "8.0.3.00600",
+     "osType": "linux",
+     "releaseNotes": "https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/release-notes/vcenter-server-update-and-patch-release-notes/vsphere-vcenter-server-80u3g-release-notes.html"
+    },
+    "24755230": {
+     "build": 24755230,
+     "minorRelease": "9.0",
+     "fullName": "vCenter Server 9.0",
+     "releaseDate": "2025-06-17",
+     "installerBuild": 24755230,
+     "version": "9.0.0.10000",
+     "osType": "linux",
+     "releaseNotes": "https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/release-notes/vmware-cloud-foundation-90-release-notes/overview.html"
+    },
+    "24730281": {
+     "build": 24730281,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3v",
+     "releaseDate": "2025-05-20",
+     "installerBuild": 24730281,
+     "version": "7.0.3.02400",
+     "osType": "linux",
+     "releaseNotes": "https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/7-0/release-notes/vcenter-server-update-and-patch-release-notes/vsphere-vcenter-server-70u3v-release-notes.html"
+    },
+    "24674346": {
+     "build": 24674346,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U3e",
+     "releaseDate": "2025-04-10",
+     "installerBuild": 24674346,
+     "version": "8.0.3.00500",
+     "osType": "linux",
+     "releaseNotes": "https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/release-notes/vcenter-server-update-and-patch-release-notes/vsphere-vcenter-server-80u3e-release-notes.html"
+    },
+    "24614210": {
+     "build": 24614210,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3u",
+     "releaseDate": "2025-03-31",
+     "installerBuild": 24614210,
+     "version": "7.0.3.02300",
+     "osType": "linux",
+     "releaseNotes": "https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/7-0/release-notes/vcenter-server-update-and-patch-release-notes/vsphere-vcenter-server-70u3u-release-notes.html"
+    },
+    "24322831": {
+     "build": 24322831,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U3d",
+     "releaseDate": "2024-10-21",
+     "installerBuild": 24322831,
+     "version": "8.0.3.00400",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u3d-release-notes/index.html"
+    },
+    "24322018": {
+     "build": 24322018,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3t",
+     "releaseDate": "2024-10-21",
+     "installerBuild": 24322018,
+     "version": "7.0.3.02200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3t-release-notes/index.html"
+    },
+    "24321653": {
+     "build": 24321653,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U2e",
+     "releaseDate": "2024-10-21",
+     "installerBuild": 24321653,
+     "version": "8.0.2.00500",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u2e-release-notes/index.html"
+    },
+    "24305161": {
+     "build": 24305161,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U3c",
+     "releaseDate": "2024-10-10",
+     "installerBuild": 24305161,
+     "version": "8.0.3.00300",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u3c-release-notes/index.html"
+    },
+    "24262322": {
+     "build": 24262322,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U3b",
+     "releaseDate": "2024-09-17",
+     "installerBuild": 24262322,
+     "version": "8.0.3.00200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u3b-release-notes/index.html"
+    },
+    "24201990": {
+     "build": 24201990,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3s",
+     "releaseDate": "2024-09-17",
+     "installerBuild": 24201990,
+     "version": "7.0.3.02100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3s-release-notes/index.html"
+    },
+    "24091160": {
+     "build": 24091160,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U3a",
+     "releaseDate": "2024-07-18",
+     "installerBuild": 24091160,
+     "version": "8.0.3.00100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u3a-release-notes/index.html"
+    },
+    "24026615": {
+     "build": 24026615,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3r",
+     "releaseDate": "2024-06-17",
+     "installerBuild": 24026615,
+     "version": "7.0.3.02000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3r-release-notes/index.html"
+    },
+    "24022515": {
+     "build": 24022515,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U3",
+     "releaseDate": "2024-06-25",
+     "installerBuild": 24022515,
+     "version": "8.0.3.00000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-803-release-notes/index.html"
+    },
+    "24005165": {
+     "build": 24005165,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U1e",
+     "releaseDate": "2024-06-17",
+     "installerBuild": 24005165,
+     "version": "8.0.1.00500",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u1e-release-notes/index.html"
+    },
+    "23929136": {
+     "build": 23929136,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U2d",
+     "releaseDate": "2024-06-17",
+     "installerBuild": 23929136,
+     "version": "8.0.2.00400",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u2d-release-notes/index.html"
+    },
+    "23788036": {
+     "build": 23788036,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3q",
+     "releaseDate": "2024-05-21",
+     "installerBuild": 23788036,
+     "version": "7.0.3.01900",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3q-release-notes/index.html"
+    },
+    "23504390": {
+     "build": 23504390,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U2c",
+     "releaseDate": "2024-03-26",
+     "installerBuild": 23504390,
+     "version": "8.0.2.00300",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u2c-release-notes/index.html"
+    },
+    "23319993": {
+     "build": 23319993,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U2b",
+     "releaseDate": "2024-02-29",
+     "installerBuild": 23319993,
+     "version": "8.0.2.00200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u2b-release-notes/index.html"
+    },
+    "22837322": {
+     "build": 22837322,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3p",
+     "releaseDate": "2023-12-07",
+     "installerBuild": 22837322,
+     "version": "7.0.3.01800",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3p-release-notes/index.html"
+    },
+    "22617221": {
+     "build": 22617221,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U2a",
+     "releaseDate": "2023-10-26",
+     "installerBuild": 22617221,
+     "version": "8.0.2.00100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u2a-release-notes/index.html"
+    },
+    "22499743": {
+     "build": 22499743,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3v",
+     "releaseDate": "2023-10-24",
+     "installerBuild": 22499743,
+     "version": "6.5.0.42000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3v-release-notes.html"
+    },
+    "22385739": {
+     "build": 22385739,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U2",
+     "releaseDate": "2023-09-21",
+     "installerBuild": 22385739,
+     "version": "8.0.2.00000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-802-release-notes/index.html"
+    },
+    "22368047": {
+     "build": 22368047,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U1d",
+     "releaseDate": "2023-10-24",
+     "installerBuild": 22368047,
+     "version": "8.0.1.00400",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u1d-release-notes/index.html"
+    },
+    "22357613": {
+     "build": 22357613,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3o",
+     "releaseDate": "2023-09-28",
+     "installerBuild": 22357613,
+     "version": "7.0.3.01700",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3o-release-notes/index.html"
+    },
+    "22088981": {
+     "build": 22088981,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U1c",
+     "releaseDate": "2023-07-27",
+     "installerBuild": 22088981,
+     "version": "8.0.1.00300",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u1c-release-notes/index.html"
+    },
+    "21958406": {
+     "build": 21958406,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3n",
+     "releaseDate": "2023-07-06",
+     "installerBuild": 21958406,
+     "version": "7.0.3.01600",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3n-release-notes/index.html"
+    },
+    "21860503": {
+     "build": 21860503,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U1b",
+     "releaseDate": "2023-06-22",
+     "installerBuild": 21860503,
+     "version": "8.0.1.00200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u1b-release-notes/index.html"
+    },
+    "21815093": {
+     "build": 21815093,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U1a",
+     "releaseDate": "2023-06-01",
+     "installerBuild": 21815093,
+     "version": "8.0.1.00100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80u1a-release-notes/index.html"
+    },
+    "21784236": {
+     "build": 21784236,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3m",
+     "releaseDate": "2023-06-22",
+     "installerBuild": 21784236,
+     "version": "7.0.3.01500",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3m-release-notes/index.html"
+    },
+    "21560480": {
+     "build": 21560480,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0 U1",
+     "releaseDate": "2023-04-18",
+     "installerBuild": 21560480,
+     "version": "8.0.1.00000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-801-release-notes/index.html"
+    },
+    "21477706": {
+     "build": 21477706,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3l",
+     "releaseDate": "2023-03-30",
+     "installerBuild": 21477706,
+     "version": "7.0.3.01400",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3l-release-notes.html"
+    },
+    "21457384": {
+     "build": 21457384,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0c",
+     "releaseDate": "2023-03-30",
+     "installerBuild": 21457384,
+     "version": "8.0.0.10300",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80c-release-notes/index.html"
+    },
+    "21290409": {
+     "build": 21290409,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3k",
+     "releaseDate": "2023-02-23",
+     "installerBuild": 21290409,
+     "version": "7.0.3.01300",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3k-release-notes.html"
+    },
+    "21216066": {
+     "build": 21216066,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0b",
+     "releaseDate": "2023-02-14",
+     "installerBuild": 21216066,
+     "version": "8.0.0.10200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80b-release-notes/index.html"
+    },
+    "20990077": {
+     "build": 20990077,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3j",
+     "releaseDate": "2022-12-22",
+     "installerBuild": 20990077,
+     "version": "7.0.3.01200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3j-release-notes.html"
+    },
+    "20920323": {
+     "build": 20920323,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0a",
+     "releaseDate": "2022-12-15",
+     "installerBuild": 20920323,
+     "version": "8.0.0.10100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vsphere-vcenter-server-80a-release-notes.html"
+    },
+    "20845200": {
+     "build": 20845200,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3i",
+     "releaseDate": "2022-12-08",
+     "installerBuild": 20845200,
+     "version": "7.0.3.01100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3i-release-notes.html"
+    },
+    "20519528": {
+     "build": 20519528,
+     "minorRelease": "8.0",
+     "fullName": "vCenter Server 8.0",
+     "releaseDate": "2022-10-11",
+     "installerBuild": 20519528,
+     "version": "8.0.0.10000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/8.0/rn/vmware-vsphere-80-release-notes/index.html"
+    },
+    "20510539": {
+     "build": 20510539,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3u",
+     "releaseDate": "2022-10-06",
+     "installerBuild": 20510539,
+     "version": "6.5.0.41000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3u-release-notes.html"
+    },
+    "20395099": {
+     "build": 20395099,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3h",
+     "releaseDate": "2022-09-13",
+     "installerBuild": 20395099,
+     "version": "7.0.3.01000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3h-release-notes.html"
+    },
+    "20150588": {
+     "build": 20150588,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3g",
+     "releaseDate": "2022-07-23",
+     "installerBuild": 20150588,
+     "version": "7.0.3.00800",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3g-release-notes.html"
+    },
+    "20051473": {
+     "build": 20051473,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3f",
+     "releaseDate": "2022-07-12",
+     "installerBuild": 20051473,
+     "version": "7.0.3.00700",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3f-release-notes.html"
+    },
+    "19757181": {
+     "build": 19757181,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3t",
+     "releaseDate": "2022-05-12",
+     "installerBuild": 19757181,
+     "version": "6.5.0.40000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3t-release-notes.html"
+    },
+    "19717403": {
+     "build": 19717403,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3e",
+     "releaseDate": "2022-05-12",
+     "installerBuild": 19717403,
+     "version": "7.0.3.00600",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3e-release-notes.html"
+    },
+    "19480866": {
+     "build": 19480866,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3d",
+     "releaseDate": "2022-03-29",
+     "installerBuild": 19480866,
+     "version": "7.0.3.00500",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3d-release-notes.html"
+    },
+    "19261680": {
+     "build": 19261680,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3s",
+     "releaseDate": "2022-02-08",
+     "installerBuild": 19261680,
+     "version": "6.5.0.39000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3s-release-notes.html"
+    },
+    "19234570": {
+     "build": 19234570,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3c",
+     "releaseDate": "2022-01-27",
+     "installerBuild": 19234570,
+     "version": "7.0.3.00300",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3c-release-notes.html"
+    },
+    "18901211": {
+     "build": 18901211,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3b",
+     "releaseDate": "2021-11-12",
+     "installerBuild": 18901211,
+     "version": "7.0.3.00200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3b-release-notes.html"
+    },
+    "18778458": {
+     "build": 18778458,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3a",
+     "releaseDate": "2021-10-21",
+     "installerBuild": 18778458,
+     "version": "7.0.3.00100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u3a-release-notes.html"
+    },
+    "18711281": {
+     "build": 18711281,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3r",
+     "releaseDate": "2021-10-12",
+     "installerBuild": 18711281,
+     "version": "6.5.0.38000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3r-release-notes.html"
+    },
+    "18700403": {
+     "build": 18700403,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U3",
+     "releaseDate": "2021-10-05",
+     "installerBuild": 18700403,
+     "version": "7.0.3.00000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-703-release-notes.html"
+    },
+    "18499837": {
+     "build": 18499837,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3q",
+     "releaseDate": "2021-09-21",
+     "installerBuild": 18499837,
+     "version": "6.5.0.37000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3q-release-notes.html"
+    },
+    "18455184": {
+     "build": 18455184,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U2d",
+     "releaseDate": "2021-09-21",
+     "installerBuild": 18455184,
+     "version": "7.0.2.00500",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u2d-release-notes.html"
+    },
+    "18356314": {
+     "build": 18356314,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U2c",
+     "releaseDate": "2021-08-24",
+     "installerBuild": 18356314,
+     "version": "7.0.2.00400",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u2c-release-notes.html"
+    },
+    "17994927": {
+     "build": 17994927,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3p",
+     "releaseDate": "2021-05-25",
+     "installerBuild": 17994927,
+     "version": "6.5.0.35000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3p-release-notes.html"
+    },
+    "17958471": {
+     "build": 17958471,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U2b",
+     "releaseDate": "2021-05-25",
+     "installerBuild": 17958471,
+     "version": "7.0.2.00200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u2b-release-notes.html"
+    },
+    "17920168": {
+     "build": 17920168,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U2a",
+     "releaseDate": "2021-04-27",
+     "installerBuild": 17920168,
+     "version": "7.0.2.00100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u2a-release-notes.html"
+    },
+    "17694817": {
+     "build": 17694817,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U2",
+     "releaseDate": "2021-03-09",
+     "installerBuild": 17694817,
+     "version": "7.0.2.00000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-702-release-notes.html"
+    },
+    "17590285": {
+     "build": 17590285,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3n",
+     "releaseDate": "2021-02-23",
+     "installerBuild": 17590285,
+     "version": "6.5.0.34000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3n-release-notes.html"
+    },
+    "17491160": {
+     "build": 17491160,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U1d",
+     "releaseDate": "2021-02-02",
+     "installerBuild": 17491101,
+     "version": "7.0.1.00300",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u1d-release-notes.html"
+    },
+    "17327586": {
+     "build": 17327586,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U1c",
+     "releaseDate": "2020-12-17",
+     "installerBuild": 17327517,
+     "version": "7.0.1.00200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u1c-release-notes.html"
+    },
+    "17027909": {
+     "build": 17027909,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3m",
+     "releaseDate": "2020-10-22",
+     "installerBuild": 17027909,
+     "version": "6.5.0.33200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "17005016": {
+     "build": 17005016,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U1a",
+     "releaseDate": "2020-10-22",
+     "installerBuild": 17004997,
+     "version": "7.0.1.00100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-70u1a-release-notes.html"
+    },
+    "16858589": {
+     "build": 16858589,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0 U1",
+     "releaseDate": "2020-10-06",
+     "installerBuild": 16860138,
+     "version": "7.0.1.00000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-701-release-notes.html"
+    },
+    "16764584": {
+     "build": 16764584,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3l",
+     "releaseDate": "2020-08-25",
+     "installerBuild": 16764584,
+     "version": "6.5.0.33100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "16749670": {
+     "build": 16749670,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0d",
+     "releaseDate": "2020-08-25",
+     "installerBuild": 16749653,
+     "version": "7.0.0.10700",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-700d-release-notes.html"
+    },
+    "16620013": {
+     "build": 16620013,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0c",
+     "releaseDate": "2020-07-30",
+     "installerBuild": 16620007,
+     "version": "7.0.0.10600",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-700c-release-notes.html"
+    },
+    "16613358": {
+     "build": 16613358,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3k",
+     "releaseDate": "2020-07-30",
+     "installerBuild": 16613358,
+     "version": "6.5.0.33000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3k-release-notes.html"
+    },
+    "16386335": {
+     "build": 16386335,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0b",
+     "releaseDate": "2020-06-23",
+     "installerBuild": 16386292,
+     "version": "7.0.0.10400",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-700b-release-notes.html"
+    },
+    "16275158": {
+     "build": 16275158,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3j",
+     "releaseDate": "2020-05-28",
+     "installerBuild": 16275158,
+     "version": "6.5.0.32400",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "16189207": {
+     "build": 16189207,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0a",
+     "releaseDate": "2020-05-19",
+     "installerBuild": 16189094,
+     "version": "7.0.0.10300",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-vcenter-server-700a-release-notes.html"
+    },
+    "15952599": {
+     "build": 15952599,
+     "minorRelease": "7.0",
+     "fullName": "vCenter Server 7.0",
+     "releaseDate": "2020-04-02",
+     "installerBuild": 15952498,
+     "version": "7.0.0.10100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/7.0/rn/vsphere-esxi-vcenter-server-70-release-notes.html"
+    },
+    "15808842": {
+     "build": 15808842,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3i",
+     "releaseDate": "2020-03-26",
+     "installerBuild": 15808842,
+     "version": "6.5.0.32300",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "15679215": {
+     "build": 15679215,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3h",
+     "releaseDate": "2020-02-27",
+     "installerBuild": 15679215,
+     "version": "6.5.0.32200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "15505374": {
+     "build": 15505374,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3g",
+     "releaseDate": "2020-01-30",
+     "installerBuild": 15505374,
+     "version": "6.5.0.32100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "15259038": {
+     "build": 15259038,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3f",
+     "releaseDate": "2019-12-19",
+     "installerBuild": 15259038,
+     "version": "6.5.0.32000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3f-release-notes.html"
+    },
+    "15127636": {
+     "build": 15127636,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3e",
+     "releaseDate": "2019-11-26",
+     "installerBuild": 15127636,
+     "version": "6.5.0.31100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "14836121": {
+     "build": 14836121,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3d",
+     "releaseDate": "2019-10-24",
+     "installerBuild": 14836121,
+     "version": "6.5.0.31000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3d-release-notes.html"
+    },
+    "14690228": {
+     "build": 14690228,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3c",
+     "releaseDate": "2019-09-24",
+     "installerBuild": 14690228,
+     "version": "6.5.0.30300",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "14389939": {
+     "build": 14389939,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3b",
+     "releaseDate": "2019-08-27",
+     "installerBuild": 14389939,
+     "version": "6.5.0.30200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "14156547": {
+     "build": 14156547,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3a",
+     "releaseDate": "2019-07-25",
+     "installerBuild": 14156547,
+     "version": "6.5.0.30100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "14020092": {
+     "build": 14020092,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U3",
+     "releaseDate": "2019-07-02",
+     "installerBuild": 14020092,
+     "version": "6.5.0.30000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3-release-notes.html"
+    },
+    "13834586": {
+     "build": 13834586,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U2h",
+     "releaseDate": "2019-05-30",
+     "installerBuild": 13834586,
+     "version": "6.5.0.24100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "13638625": {
+     "build": 13638625,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U2g",
+     "releaseDate": "2019-05-14",
+     "installerBuild": 13638625,
+     "version": "6.5.0.24000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u2g-release-notes.html"
+    },
+    "12863991": {
+     "build": 12863991,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U2f",
+     "releaseDate": "2019-03-21",
+     "installerBuild": 12863991,
+     "version": "6.5.0.23200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "11347054": {
+     "build": 11347054,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U2e",
+     "releaseDate": "2018-12-20",
+     "installerBuild": 11347054,
+     "version": "6.5.0.23100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "10964411": {
+     "build": 10964411,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U2d",
+     "releaseDate": "2018-11-29",
+     "installerBuild": 10964411,
+     "version": "6.5.0.23000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u2d-release-notes.html"
+    },
+    "9451637": {
+     "build": 9451637,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U2c",
+     "releaseDate": "2018-08-14",
+     "installerBuild": 9451637,
+     "version": "6.5.0.22000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u2c-release-notes.html"
+    },
+    "8815520": {
+     "build": 8815520,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U2b",
+     "releaseDate": "2018-06-28",
+     "installerBuild": 8815520,
+     "version": "6.5.0.21000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u2b-release-notes.html"
+    },
+    "8667236": {
+     "build": 8667236,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U2a",
+     "releaseDate": "2018-05-31",
+     "installerBuild": 8667236,
+     "version": "6.5.0.20100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "8307201": {
+     "build": 8307201,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U2",
+     "releaseDate": "2018-05-03",
+     "installerBuild": 8307201,
+     "version": "6.5.0.20000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u2-release-notes.html"
+    },
+    "8024368": {
+     "build": 8024368,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U1g",
+     "releaseDate": "2018-03-20",
+     "installerBuild": 8024368,
+     "version": "6.5.0.15000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u1g-release-notes.html"
+    },
+    "7801515": {
+     "build": 7801515,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U1f",
+     "releaseDate": "2018-02-15",
+     "installerBuild": 7801515,
+     "version": "6.5.0.14100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "7515524": {
+     "build": 7515524,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U1e",
+     "releaseDate": "2018-01-09",
+     "installerBuild": 7515524,
+     "version": "6.5.0.14000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u1e-release-notes.html"
+    },
+    "7312210": {
+     "build": 7312210,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U1d",
+     "releaseDate": "2017-12-19",
+     "installerBuild": 7312210,
+     "version": "6.5.0.13000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u1d-release-notes.html"
+    },
+    "7119157": {
+     "build": 7119157,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U1c",
+     "releaseDate": "2017-11-14",
+     "installerBuild": 7119157,
+     "version": "6.5.0.12000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u1c-release-notes.html"
+    },
+    "7119070": {
+     "build": 7119070,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5f",
+     "releaseDate": "2017-11-14",
+     "installerBuild": 7119070,
+     "version": "6.5.0.5700",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-650f-release-notes.html"
+    },
+    "7092136": {
+     "build": 7092136,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5a (Reissue)",
+     "releaseDate": "2017-11-14",
+     "installerBuild": 7092136,
+     "version": "6.5.0.5200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-650a-release-notes.html"
+    },
+    "7070488": {
+     "build": 7070488,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 (Reissue)",
+     "releaseDate": "2017-11-14",
+     "installerBuild": 7070488,
+     "version": "6.5.0.5100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-esxi-vcenter-server-65-release-notes.html"
+    },
+    "6816762": {
+     "build": 6816762,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U1b",
+     "releaseDate": "2017-10-26",
+     "installerBuild": 6816762,
+     "version": "6.5.0.11000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u1b-release-notes.html"
+    },
+    "6671409": {
+     "build": 6671409,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U1a",
+     "releaseDate": "2017-09-21",
+     "installerBuild": 6671409,
+     "version": "6.5.0.10100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vcenter-server-appliance-photonos-security-patches.html"
+    },
+    "5973321": {
+     "build": 5973321,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5 U1",
+     "releaseDate": "2017-07-27",
+     "installerBuild": 5973321,
+     "version": "6.5.0.10000",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-651-release-notes.html"
+    },
+    "5705665": {
+     "build": 5705665,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5e",
+     "releaseDate": "2017-06-15",
+     "installerBuild": 5705665,
+     "version": "6.5.0.5600",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-650e-release-notes.html"
+    },
+    "5318154": {
+     "build": 5318154,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5d",
+     "releaseDate": "2017-04-18",
+     "installerBuild": 5318154,
+     "version": "6.5.0.5500",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-650d-release-notes.html"
+    },
+    "5318112": {
+     "build": 5318112,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5c",
+     "releaseDate": "2017-04-13",
+     "installerBuild": 5318112,
+     "version": "6.5.0.5400",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-650c-release-notes.html"
+    },
+    "5178943": {
+     "build": 5178943,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5b",
+     "releaseDate": "2017-03-14",
+     "installerBuild": 5178943,
+     "version": "6.5.0.5300",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-650b-release-notes.html"
+    },
+    "4944578": {
+     "build": 4944578,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5a",
+     "releaseDate": "2017-02-02",
+     "installerBuild": 4944578,
+     "version": "6.5.0.5200",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-650a-release-notes.html"
+    },
+    "4602587": {
+     "build": 4602587,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server Appliance 6.5",
+     "releaseDate": "2016-11-15",
+     "installerBuild": 4602587,
+     "version": "6.5.0.5100",
+     "osType": "linux",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-esxi-vcenter-server-65-release-notes.html"
+    }
+   },
+   "windows": {
+    "22499743": {
+     "build": 22499743,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U3v",
+     "releaseDate": "2023-10-24",
+     "installerBuild": 22499743,
+     "version": "",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3v-release-notes.html"
+    },
+    "20510539": {
+     "build": 20510539,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U3u",
+     "releaseDate": "2022-10-06",
+     "installerBuild": 20510539,
+     "version": "",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3u-release-notes.html"
+    },
+    "19757181": {
+     "build": 19757181,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U3t",
+     "releaseDate": "2022-05-12",
+     "installerBuild": 19757181,
+     "version": "",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3t-release-notes.html"
+    },
+    "19261680": {
+     "build": 19261680,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U3s",
+     "releaseDate": "2022-02-08",
+     "installerBuild": 19261680,
+     "version": "",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3s-release-notes.html"
+    },
+    "18711281": {
+     "build": 18711281,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U3r",
+     "releaseDate": "2021-10-12",
+     "installerBuild": 18711281,
+     "version": "",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3r-release-notes.html"
+    },
+    "18499837": {
+     "build": 18499837,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U3q",
+     "releaseDate": "2021-09-21",
+     "installerBuild": 18499837,
+     "version": "",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3q-release-notes.html"
+    },
+    "17994927": {
+     "build": 17994927,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U3p",
+     "releaseDate": "2021-05-25",
+     "installerBuild": 17994927,
+     "version": "",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3p-release-notes.html"
+    },
+    "17590285": {
+     "build": 17590285,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U3n",
+     "releaseDate": "2021-02-23",
+     "installerBuild": 17590285,
+     "version": "6.5.0.34000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3n-release-notes.html"
+    },
+    "16613358": {
+     "build": 16613358,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U3k",
+     "releaseDate": "2020-07-30",
+     "installerBuild": 16613358,
+     "version": "6.5.0.33000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3k-release-notes.html"
+    },
+    "15259038": {
+     "build": 15259038,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U3f",
+     "releaseDate": "2019-12-19",
+     "installerBuild": 15259038,
+     "version": "6.5.0.32000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3f-release-notes.html"
+    },
+    "14836121": {
+     "build": 14836121,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U3d",
+     "releaseDate": "2019-10-24",
+     "installerBuild": 14836121,
+     "version": "6.5.0.31000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3d-release-notes.html"
+    },
+    "14020092": {
+     "build": 14020092,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U3",
+     "releaseDate": "2019-07-02",
+     "installerBuild": 14020092,
+     "version": "6.5.0.30000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u3-release-notes.html"
+    },
+    "13638625": {
+     "build": 13638625,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U2g",
+     "releaseDate": "2019-05-14",
+     "installerBuild": 13638625,
+     "version": "6.5.0.24000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u2g-release-notes.html"
+    },
+    "10964411": {
+     "build": 10964411,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U2d",
+     "releaseDate": "2018-11-29",
+     "installerBuild": 10964411,
+     "version": "6.5.0.23000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u2d-release-notes.html"
+    },
+    "9451637": {
+     "build": 9451637,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U2c",
+     "releaseDate": "2018-08-14",
+     "installerBuild": 9451637,
+     "version": "6.5.0.22000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u2c-release-notes.html"
+    },
+    "8815520": {
+     "build": 8815520,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U2b",
+     "releaseDate": "2018-06-28",
+     "installerBuild": 8815520,
+     "version": "6.5.0.21000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u2b-release-notes.html"
+    },
+    "8307201": {
+     "build": 8307201,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U2",
+     "releaseDate": "2018-05-03",
+     "installerBuild": 8307201,
+     "version": "6.5.0.20000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u2-release-notes.html"
+    },
+    "8024368": {
+     "build": 8024368,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U1g",
+     "releaseDate": "2018-03-20",
+     "installerBuild": 8024368,
+     "version": "6.5.0.15000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u1g-release-notes.html"
+    },
+    "7515524": {
+     "build": 7515524,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U1e",
+     "releaseDate": "2018-01-09",
+     "installerBuild": 7515524,
+     "version": "6.5.0.14000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u1e-release-notes.html"
+    },
+    "7312210": {
+     "build": 7312210,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U1d",
+     "releaseDate": "2017-12-19",
+     "installerBuild": 7312210,
+     "version": "6.5.0.13000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u1d-release-notes.html"
+    },
+    "6816762": {
+     "build": 6816762,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U1b",
+     "releaseDate": "2017-10-26",
+     "installerBuild": 6816762,
+     "version": "6.5.0.11000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-65u1b-release-notes.html"
+    },
+    "5973321": {
+     "build": 5973321,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5 U1",
+     "releaseDate": "2017-07-27",
+     "installerBuild": 5973321,
+     "version": "6.5.0.10000",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-651-release-notes.html"
+    },
+    "5705665": {
+     "build": 5705665,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5e",
+     "releaseDate": "2017-06-15",
+     "installerBuild": 5705665,
+     "version": "6.5.0.5600",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-650e-release-notes.html"
+    },
+    "5318154": {
+     "build": 5318154,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5d",
+     "releaseDate": "2017-04-18",
+     "installerBuild": 5318154,
+     "version": "6.5.0.5500",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-650d-release-notes.html"
+    },
+    "5178943": {
+     "build": 5178943,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5b",
+     "releaseDate": "2017-03-14",
+     "installerBuild": 5178943,
+     "version": "6.5.0.5300",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-650b-release-notes.html"
+    },
+    "4944578": {
+     "build": 4944578,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5a",
+     "releaseDate": "2017-02-02",
+     "installerBuild": 4944578,
+     "version": "6.5.0.5200",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-vcenter-server-650a-release-notes.html"
+    },
+    "4602587": {
+     "build": 4602587,
+     "minorRelease": "6.5",
+     "fullName": "vCenter Server 6.5",
+     "releaseDate": "2016-11-15",
+     "installerBuild": 4602587,
+     "version": "6.5.0.5100",
+     "osType": "windows",
+     "releaseNotes": "https://docs.vmware.com/en/VMware-vSphere/6.5/rn/vsphere-esxi-vcenter-server-65-release-notes.html"
+    }
+   }
+  }
+ }
+}

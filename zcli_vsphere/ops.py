@@ -1,0 +1,1385 @@
+"""Mutating operations on VMs: power, devices, hardware.
+
+Everything here funnels through :func:`task` so progress, failure and the fault message
+are reported the same way regardless of which operation ran.
+
+Two rules earn their keep in this module:
+
+* **Guest operations refuse rather than degrade.** If Tools is not running,
+  ``vm shutdown`` fails and says to use ``vm off`` — it never quietly pulls the cord.
+* **Portgroup switching branches on the target's type**, never its name. A standard
+  portgroup and a distributed portgroup need entirely different backing objects, and
+  getting it wrong is a silent no-op.
+"""
+
+from __future__ import annotations
+
+import re
+import shlex
+import time
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from pyVmomi import vim, vmodl
+
+from .errors import Aborted, TaskFailed, UsageError, fault_text
+from .log import mod
+
+log = mod("ops")
+
+GB = 1024**3
+
+
+def _task_subject(handle) -> str:
+    """``PowerOnVM_Task on zbox-01``, best effort.
+
+    Best effort on purpose: this runs on the failure path as well as the happy one, and a
+    log line that raises while describing a task is worse than a vague log line.
+    """
+    try:
+        info = handle.info
+        what = info.descriptionId or type(handle).__name__
+        who = getattr(info.entityName, "strip", lambda: None)() or info.entityName or "?"
+        return f"{what} on {who}"
+    except Exception:  # noqa: BLE001 - see above
+        return "task"
+
+
+def task(handle, *, timeout: int = 1800, poll: float = 0.4) -> object:
+    """Wait for a vSphere task, translating the outcome into our error family.
+
+    Every mutation in this module funnels through here, which is why the logging lives
+    here and not at forty call sites: one line before and one after covers powering on a
+    VM, growing a disk, moving a NIC and entering maintenance mode alike, and cannot fall
+    out of step with an operation somebody adds later.
+    """
+    subject = _task_subject(handle)
+    started = time.monotonic()
+    # DEBUG, not INFO. The completion line below says the same thing plus the outcome and
+    # the duration, so at INFO this was one task per two identical-looking lines. Nothing
+    # is lost by demoting it: the file sink always records DEBUG, so the "what was it
+    # doing when it hung" case — the only case the opening line answers on its own — is
+    # still in the file, and is still the first thing you drop the level to find.
+    log.debug(f"task {subject} started")
+    deadline = started + timeout
+    while True:
+        state = handle.info.state
+        if state == vim.TaskInfo.State.success:
+            log.info(f"task {subject} ok in {time.monotonic() - started:.1f}s")
+            return handle.info.result
+        if state == vim.TaskInfo.State.error:
+            fault = handle.info.error
+            detail = fault_text(fault)
+            log.error(f"task {subject} failed after {time.monotonic() - started:.1f}s: {detail}")
+            raise TaskFailed(
+                handle.info.descriptionId or "task failed",
+                detail=detail,
+            )
+        if time.monotonic() > deadline:
+            log.error(f"task {subject} timed out after {timeout}s in state {state}")
+            raise TaskFailed(f"timed out after {timeout}s", detail=handle.info.descriptionId)
+        time.sleep(poll)
+
+
+def progress(handle, *, timeout: int = 1800, session=None) -> Iterator[int]:
+    """Yield task progress as a percentage, for a live progress bar.
+
+    Pass `session` and a dropped connection is survived rather than reported. A migration
+    is minutes of holding one socket open while reading `handle.info` every 0.4s, which is
+    exactly the window a load balancer recycles an idle connection in — and the operator
+    was told `RemoteDisconnected` about a migration that was running perfectly well on the
+    other side.
+
+    Re-attaching, not restarting: `relogin()` logs back in on the *same* stub, so the task
+    handle already in hand stays valid and the next `handle.info` reads the same task. That
+    distinction is the whole reason this is safe to do here and not by re-running the
+    worker — running a relocate again would start a second relocate.
+    """
+    deadline = time.monotonic() + timeout
+    last = -1
+    while True:
+        try:
+            info = handle.info
+        except Exception as exc:  # noqa: BLE001 - deciding what it was is the point
+            if session is None or not session.recover(exc):
+                raise
+            log.info("connection was remade; still watching the same task")
+            continue
+        if info.state == vim.TaskInfo.State.success:
+            yield 100
+            return
+        if info.state == vim.TaskInfo.State.error:
+            fault = info.error
+            raise TaskFailed(
+                info.descriptionId or "task failed",
+                detail=fault_text(fault),
+            )
+        if time.monotonic() > deadline:
+            raise TaskFailed(f"timed out after {timeout}s")
+        current = info.progress or 0
+        if current != last:
+            last = current
+            yield current
+        time.sleep(0.4)
+
+
+# ── power ────────────────────────────────────────────────────────────────────
+
+POWER_ON = "poweredOn"
+POWER_OFF = "poweredOff"
+
+
+def _tools_running(vm) -> bool:
+    guest = vm.guest
+    return bool(guest) and guest.toolsRunningStatus == "guestToolsRunning"
+
+
+def _endpoint(obj) -> str:
+    """The host this object's own API calls go to, as pyVmomi's stub records it.
+
+    Read from the object rather than passed in: every power function here takes a managed
+    object and nothing else, and threading a session through all of them to answer one
+    question would be the sort of change that gets reverted for being noisy.
+    """
+    host = getattr(getattr(obj, "_stub", None), "host", "") or ""
+    return host.rsplit(":", 1)[0].strip().lower() if host else ""
+
+
+def serves_this_session(vm) -> bool:
+    """True when this VM *is* the appliance answering the calls being made about it.
+
+    A vCenter appliance is a VM in its own inventory, so `vm shutdown vcsa` is a perfectly
+    well-formed request to end the session making it. It went through: Tools was running,
+    so the guest-shutdown refusal did not apply, `ShutdownGuest()` was dispatched, and the
+    reply never came because the thing that would have sent it was shutting down. What the
+    operator saw was `unhandled RemoteDisconnected`, and what they had was a vCenter that
+    stayed off for three days while its hosts kept answering — which reads as an outage,
+    not as something a command did.
+
+    Matched on evidence rather than on the name: the endpoint the stub is talking to,
+    against the guest hostname and every address Tools reports. A VM merely *called* vcsa
+    is somebody else's vCenter and none of this tool's business.
+    """
+    endpoint = _endpoint(vm)
+    if not endpoint:
+        return False
+
+    known = {endpoint}
+    try:
+        import socket
+
+        known.update(info[4][0] for info in socket.getaddrinfo(endpoint, None))
+    except Exception:  # noqa: BLE001 - no DNS is not evidence either way
+        pass
+
+    guest = getattr(vm, "guest", None)
+    mine = {(getattr(guest, "hostName", "") or "").strip().lower()}
+    mine.add((getattr(guest, "ipAddress", "") or "").strip())
+    for nic in getattr(guest, "net", None) or []:
+        mine.update(address.strip() for address in (nic.ipAddress or []))
+    mine.discard("")
+
+    return bool(known & mine)
+
+
+def _refuse_if_it_is_this_vcenter(vm, what: str) -> None:
+    """The one refusal `-y` cannot skip, because consent is not the problem here.
+
+    There is no safe way to do this *through this session*: the request and the thing that
+    would carry it out are the same appliance. Connecting to the ESXi host underneath is,
+    which is what the hint says.
+    """
+    if not serves_this_session(vm):
+        return
+    endpoint = _endpoint(vm)
+    raise UsageError(
+        f"{vm.name} is the vCenter this session is connected through ({endpoint})",
+        detail=f"a {what} here ends the session carrying it out, and vCenter cannot "
+               "power itself back on afterwards",
+        hint="do it from the ESXi host that runs it — connect to the host with "
+             "`zcli-vsphere env add` and repeat the command there",
+    )
+
+
+def power_on(vm) -> str:
+    if vm.runtime.powerState == POWER_ON:
+        return "already on"
+    task(vm.PowerOnVM_Task())
+    return "poweredOn"
+
+
+def power_off(vm) -> str:
+    """Hard power off — the equivalent of pulling the cord."""
+    _refuse_if_it_is_this_vcenter(vm, "hard power off")
+    if vm.runtime.powerState == POWER_OFF:
+        return "already off"
+    task(vm.PowerOffVM_Task())
+    return "poweredOff"
+
+
+def shutdown(vm, *, wait: int = 300) -> str:
+    """Graceful guest shutdown. Refuses without Tools rather than falling back to hard."""
+    _refuse_if_it_is_this_vcenter(vm, "guest shutdown")
+    if vm.runtime.powerState == POWER_OFF:
+        return "already off"
+    if not _tools_running(vm):
+        raise UsageError(
+            f"{vm.name} has no running VMware Tools",
+            detail="a guest shutdown needs Tools to receive the request",
+            hint=f"zcli-vsphere vm off {vm.name}  (hard power off)",
+        )
+    vm.ShutdownGuest()
+    deadline = time.monotonic() + wait
+    while vm.runtime.powerState != POWER_OFF:
+        if time.monotonic() > deadline:
+            raise TaskFailed(
+                f"{vm.name} did not shut down within {wait}s",
+                hint=f"zcli-vsphere vm off {vm.name}",
+            )
+        time.sleep(1)
+    return "poweredOff"
+
+
+def restart(vm) -> str:
+    """Graceful guest reboot. Same refusal as shutdown."""
+    _refuse_if_it_is_this_vcenter(vm, "guest reboot")
+    if vm.runtime.powerState != POWER_ON:
+        raise UsageError(f"{vm.name} is not powered on")
+    if not _tools_running(vm):
+        raise UsageError(
+            f"{vm.name} has no running VMware Tools",
+            hint=f"zcli-vsphere vm reset {vm.name}  (hard reset)",
+        )
+    vm.RebootGuest()
+    return "reboot requested"
+
+
+def reset(vm) -> str:
+    _refuse_if_it_is_this_vcenter(vm, "reset")
+    if vm.runtime.powerState != POWER_ON:
+        raise UsageError(f"{vm.name} is not powered on")
+    task(vm.ResetVM_Task())
+    return "reset"
+
+def wait_for_ip(vm, *, timeout: int = 300) -> str | None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        address = vm.guest.ipAddress if vm.guest else None
+        if address:
+            return address
+        time.sleep(2)
+    return None
+
+
+# ── snapshots ───────────────────────────────────────────────────────────────
+#
+# Read-only, deliberately. Creating, reverting and deleting snapshots were removed from
+# both surfaces: a revert or a delete destroys state nothing else recovers, and neither a
+# keystroke in a list nor a one-line command is a big enough gesture for that. What remains
+# is the count, which `vm rm` uses to say what a destroy is about to take with it.
+# ── snapshots ────────────────────────────────────────────────────────────────
+
+
+
+def snapshot_tree(vm) -> list[tuple[int, object, bool]]:
+    """Flatten the snapshot tree to (depth, node, is_current) in display order."""
+    info = vm.snapshot
+    if info is None:
+        return []
+    current = info.currentSnapshot
+    out: list[tuple[int, object, bool]] = []
+
+    def walk(nodes, depth: int) -> None:
+        for node in nodes:
+            out.append((depth, node, current is not None and node.snapshot == current))
+            walk(node.childSnapshotList or [], depth + 1)
+
+    walk(info.rootSnapshotList or [], 0)
+    return out
+
+
+
+
+
+def snapshot_count(vm) -> tuple[int, int]:
+    """(count, total bytes). Size is per-snapshot ``dataSize`` summed over the tree."""
+    nodes = snapshot_tree(vm)
+    total = 0
+    for _, node, _ in nodes:
+        # Not every vSphere version populates dataSize; absent is 0 rather than a crash.
+        total += getattr(node, "dataSize", 0) or 0
+    return len(nodes), total
+
+
+# ── devices ──────────────────────────────────────────────────────────────────
+
+
+def devices(vm, kind: type) -> list:
+    return [d for d in vm.config.hardware.device if isinstance(d, kind)]
+
+
+def cdroms(vm) -> list:
+    return devices(vm, vim.vm.device.VirtualCdrom)
+
+
+def cdrom_attachment(device) -> tuple[str, bool]:
+    """``(what it is attached to, whether that pins the VM to its host)``.
+
+    A mounted ISO and a passed-through client device both stop a VM migrating, and
+    neither is visible anywhere until the migration fails. The client-device case is
+    worse: the drive belongs to whichever workstation had the console open.
+    """
+    backing = getattr(device, "backing", None)
+    connected = bool(device.connectable and device.connectable.connected)
+    if isinstance(backing, vim.vm.device.VirtualCdrom.IsoBackingInfo):
+        return (backing.fileName or "iso"), connected
+    if isinstance(backing, vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo):
+        return ("client device" if connected else ""), connected
+    if isinstance(backing, vim.vm.device.VirtualCdrom.AtapiBackingInfo):
+        return (getattr(backing, "deviceName", "") or "host device"), connected
+    if isinstance(backing, vim.vm.device.VirtualCdrom.PassthroughBackingInfo):
+        return (getattr(backing, "deviceName", "") or "host passthrough"), connected
+    return "", connected
+
+
+def nics(vm) -> list:
+    return devices(vm, vim.vm.device.VirtualEthernetCard)
+
+
+def disks(vm) -> list:
+    return devices(vm, vim.vm.device.VirtualDisk)
+
+
+def nic_label(device) -> str:
+    """``Network adapter 1`` -> ``nic0``, so the label matches what the docs show."""
+    label = device.deviceInfo.label
+    digits = "".join(ch for ch in label if ch.isdigit())
+    return f"nic{int(digits) - 1}" if digits else label
+
+
+def disk_label(device) -> str:
+    label = device.deviceInfo.label
+    digits = "".join(ch for ch in label if ch.isdigit())
+    return f"disk{digits}" if digits else label
+
+
+def find_nic(vm, name: str):
+    for device in nics(vm):
+        if name in (nic_label(device), device.deviceInfo.label):
+            return device
+    raise UsageError(
+        f"{vm.name} has no NIC {name}",
+        detail="present: " + ", ".join(nic_label(d) for d in nics(vm)),
+    )
+
+
+def find_disk(vm, name: str):
+    for device in disks(vm):
+        if name in (disk_label(device), device.deviceInfo.label):
+            return device
+    raise UsageError(
+        f"{vm.name} has no disk {name}",
+        detail="present: " + ", ".join(disk_label(d) for d in disks(vm)),
+    )
+
+
+def network_name(session, device) -> str:
+    """Resolve a NIC's current network, whichever backing type it uses."""
+    backing = device.backing
+    if isinstance(backing, vim.vm.device.VirtualEthernetCard.NetworkBackingInfo):
+        return backing.deviceName or (
+            session.path(backing.network._moId).rsplit("/", 1)[-1] if backing.network else "?"
+        )
+    if isinstance(
+        backing, vim.vm.device.VirtualEthernetCard.DistributedVirtualPortBackingInfo
+    ):
+        key = backing.port.portgroupKey
+        for row in session.collect(vim.dvs.DistributedVirtualPortgroup, ("name", "key")):
+            if row.get("key") == key:
+                return row.get("name", key)
+        return key
+    return type(backing).__name__
+
+
+def backing_kind(device) -> str:
+    backing = device.backing
+    if isinstance(
+        backing, vim.vm.device.VirtualEthernetCard.DistributedVirtualPortBackingInfo
+    ):
+        return "dvpg"
+    if isinstance(backing, vim.vm.device.VirtualEthernetCard.NetworkBackingInfo):
+        return "std"
+    return "other"
+
+
+def _reconfigure(vm, spec: vim.vm.ConfigSpec) -> None:
+    try:
+        task(vm.ReconfigVM_Task(spec))
+    except vmodl.MethodFault as exc:
+        raise TaskFailed("ReconfigVM_Task failed", detail=getattr(exc, "msg", str(exc))) from exc
+
+
+def set_network(session, vm, nic: str, network_obj, *, connect: bool | None = None) -> dict:
+    """Move a NIC to another network.
+
+    The backing object is chosen from the **target network's type**. A DVPG needs a
+    ``DistributedVirtualPortBackingInfo`` carrying the switch UUID and portgroup key; a
+    standard portgroup needs a ``NetworkBackingInfo`` with a device name. Building the
+    wrong one is accepted by vCenter and then does nothing, which is the classic silent
+    failure this function exists to prevent.
+    """
+    device = find_nic(vm, nic)
+    was = backing_kind(device)
+
+    if isinstance(network_obj, vim.dvs.DistributedVirtualPortgroup):
+        switch_uuid = network_obj.config.distributedVirtualSwitch.uuid
+        backing = vim.vm.device.VirtualEthernetCard.DistributedVirtualPortBackingInfo(
+            port=vim.dvs.PortConnection(
+                switchUuid=switch_uuid, portgroupKey=network_obj.key
+            )
+        )
+        now, detail = "dvpg", f"switch {switch_uuid[:11]}… · portgroupKey {network_obj.key}"
+    else:
+        backing = vim.vm.device.VirtualEthernetCard.NetworkBackingInfo(
+            deviceName=network_obj.name, network=network_obj
+        )
+        now, detail = "std", f"deviceName {network_obj.name}"
+
+    device.backing = backing
+    if connect is not None:
+        device.connectable = vim.vm.device.VirtualDevice.ConnectInfo(
+            connected=connect, startConnected=connect, allowGuestControl=True
+        )
+
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.edit, device=device
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    log.info(f"{vm.name} {nic} {was} → {now} {network_obj.name}")
+    return {"nic": nic, "was": was, "now": now, "detail": detail, "network": network_obj.name}
+
+
+def set_nic_connected(vm, nic: str, connected: bool) -> str:
+    device = find_nic(vm, nic)
+    device.connectable = vim.vm.device.VirtualDevice.ConnectInfo(
+        connected=connected, startConnected=connected, allowGuestControl=True
+    )
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.edit, device=device
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    return "connected" if connected else "disconnected"
+
+
+def grow_disk(vm, name: str, new_gb: float) -> dict:
+    """Grow a disk. Shrinking is refused: vSphere has no safe shrink, and attempting it
+    corrupts the guest filesystem."""
+    device = find_disk(vm, name)
+    current_kb = device.capacityInKB
+    new_kb = int(new_gb * GB / 1024)
+
+    if new_kb < current_kb:
+        raise UsageError(
+            f"cannot shrink {name}: {current_kb / (1024 * 1024):.0f} GB → {new_gb:g} GB",
+            detail="vSphere has no safe shrink operation",
+        )
+    if new_kb == current_kb:
+        return {"disk": name, "from_gb": current_kb / (1024 * 1024), "to_gb": new_gb,
+                "changed": False}
+
+    device.capacityInKB = new_kb
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.edit, device=device
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    return {
+        "disk": name,
+        "from_gb": current_kb / (1024 * 1024),
+        "to_gb": new_gb,
+        "changed": True,
+    }
+
+
+def add_disk(vm, size_gb: float, *, thin: bool = True, datastore=None) -> str:
+    """Add a disk, creating a SCSI controller first if the VM has none.
+
+    A freshly-created VM legitimately has no controller. Refusing would be technically
+    correct and useless, so one is added in the same reconfigure.
+    """
+    changes = []
+    controllers = devices(vm, vim.vm.device.VirtualSCSIController)
+
+    if controllers:
+        controller_key = controllers[0].key
+        used = {d.unitNumber for d in disks(vm) if d.controllerKey == controller_key}
+        added_controller = False
+    else:
+        # A negative key is the pyvmomi convention for "new device in this same spec",
+        # which is what lets the disk reference a controller that does not exist yet.
+        controller_key = -100
+        controller = vim.vm.device.ParaVirtualSCSIController(
+            key=controller_key, busNumber=0, sharedBus="noSharing"
+        )
+        changes.append(
+            vim.vm.device.VirtualDeviceSpec(
+                operation=vim.vm.device.VirtualDeviceSpec.Operation.add, device=controller
+            )
+        )
+        used, added_controller = set(), True
+
+    unit = next(n for n in range(16) if n != 7 and n not in used)  # unit 7 is reserved
+
+    backing = vim.vm.device.VirtualDisk.FlatVer2BackingInfo(
+        diskMode="persistent", thinProvisioned=thin
+    )
+    if datastore is not None:
+        backing.datastore = datastore
+
+    disk = vim.vm.device.VirtualDisk(
+        backing=backing,
+        capacityInKB=int(size_gb * GB / 1024),
+        controllerKey=controller_key,
+        unitNumber=unit,
+    )
+    changes.append(
+        vim.vm.device.VirtualDeviceSpec(
+            operation=vim.vm.device.VirtualDeviceSpec.Operation.add,
+            fileOperation=vim.vm.device.VirtualDeviceSpec.FileOperation.create,
+            device=disk,
+        )
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=changes))
+    note = f"added {size_gb:g} GB {'thin' if thin else 'thick'} on unit {unit}"
+    return note + " (with a new SCSI controller)" if added_controller else note
+
+
+def add_nic(vm, network_obj, *, kind: str = "vmxnet3") -> str:
+    card_types = {
+        "vmxnet3": vim.vm.device.VirtualVmxnet3,
+        "e1000e": vim.vm.device.VirtualE1000e,
+        "e1000": vim.vm.device.VirtualE1000,
+    }
+    if kind not in card_types:
+        raise UsageError(f"unknown NIC type: {kind}", hint="one of: " + ", ".join(card_types))
+
+    card = card_types[kind]()
+    if isinstance(network_obj, vim.dvs.DistributedVirtualPortgroup):
+        card.backing = vim.vm.device.VirtualEthernetCard.DistributedVirtualPortBackingInfo(
+            port=vim.dvs.PortConnection(
+                switchUuid=network_obj.config.distributedVirtualSwitch.uuid,
+                portgroupKey=network_obj.key,
+            )
+        )
+    else:
+        card.backing = vim.vm.device.VirtualEthernetCard.NetworkBackingInfo(
+            deviceName=network_obj.name, network=network_obj
+        )
+    card.connectable = vim.vm.device.VirtualDevice.ConnectInfo(
+        connected=True, startConnected=True, allowGuestControl=True
+    )
+
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.add, device=card
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    return f"added {kind} on {network_obj.name}"
+
+
+# ── hardware ─────────────────────────────────────────────────────────────────
+
+
+def set_hardware(vm, *, cpu: int | None = None, memory_mb: int | None = None) -> list[dict]:
+    """Change CPU and memory, one at a time so a hot-add limitation on one does not block
+    the other. Returns what happened per field, including what was deferred and why."""
+    results: list[dict] = []
+    powered_on = vm.runtime.powerState == POWER_ON
+    config = vm.config
+
+    for field, value, hot_add, current in (
+        ("cpu", cpu, config.cpuHotAddEnabled, config.hardware.numCPU),
+        ("memory", memory_mb, config.memoryHotAddEnabled, config.hardware.memoryMB),
+    ):
+        if value is None or value == current:
+            continue
+        # Reducing CPU or memory always needs a power cycle, regardless of hot-add.
+        needs_off = powered_on and (not hot_add or value < current)
+        if needs_off:
+            results.append(
+                {"field": field, "applied": False, "from": current, "to": value,
+                 "reason": "hot-add disabled" if not hot_add else "cannot reduce while on"}
+            )
+            continue
+        spec = vim.vm.ConfigSpec()
+        if field == "cpu":
+            spec.numCPUs = value
+        else:
+            spec.memoryMB = value
+        _reconfigure(vm, spec)
+        results.append({"field": field, "applied": True, "from": current, "to": value})
+    return results
+
+
+def hardware_version(vm) -> int:
+    """`vmx-21` as 21. `0` when the VM cannot say, which is not a number to compare."""
+    raw = getattr(vm.config, "version", "") or ""
+    digits = raw.rsplit("-", 1)[-1]
+    return int(digits) if digits.isdigit() else 0
+
+
+def upgrade_hardware(vm, *, version: str | None = None) -> str:
+    """Raise a VM's virtual hardware version. Refuses while it is powered on.
+
+    The version an operator actually wants is almost always "the newest this host can
+    run", which is what vCenter does when asked for none — so `version` is the exception
+    rather than the argument.
+
+    This exists because it was missing, and the gap had teeth: vSphere Data Sets need
+    hardware 20 or newer, and a VM cloned from a template built in 2019 arrives at 14. The
+    feature is present on the vCenter, present on the host, and refused on the VM, and the
+    tool that reported the refusal could not fix it.
+
+    Refuses on a running VM rather than scheduling the upgrade for the next power cycle.
+    `ScheduledHardwareUpgradeInfo` would make this succeed now and change the machine
+    later, which is a thing to have asked for explicitly and never a thing to do because a
+    command was typed at the wrong time.
+    """
+    _refuse_if_it_is_this_vcenter(vm, "hardware upgrade")
+    was = getattr(vm.config, "version", "") or "unknown"
+    if vm.runtime.powerState != POWER_OFF:
+        raise UsageError(
+            f"{vm.name} is powered on",
+            detail="virtual hardware is upgraded while the machine is off",
+            hint=f"zcli-vsphere vm off {vm.name}  (or shutdown, with Tools)",
+        )
+    if version and not re.fullmatch(r"vmx-\d+", version):
+        raise UsageError(f"not a hardware version: {version}",
+                         hint="vmx-21, or omit it for the newest the host supports")
+    if version and hardware_version(vm) >= int(version.rsplit("-", 1)[-1]):
+        return f"already {was}"
+
+    task(vm.UpgradeVM_Task(version=version) if version else vm.UpgradeVM_Task())
+    now = getattr(vm.config, "version", "") or "unknown"
+    return f"{was} → {now}"
+
+
+def mount_iso(vm, path: str) -> str:
+    """Mount a datastore ISO on the first CD device, adding one if absent."""
+    cdroms = devices(vm, vim.vm.device.VirtualCdrom)
+    if not cdroms:
+        raise UsageError(
+            f"{vm.name} has no CD/DVD device",
+            hint="add one in the vSphere client first",
+        )
+    cdrom = cdroms[0]
+    cdrom.backing = vim.vm.device.VirtualCdrom.IsoBackingInfo(fileName=path)
+    cdrom.connectable = vim.vm.device.VirtualDevice.ConnectInfo(
+        connected=True, startConnected=True, allowGuestControl=True
+    )
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.edit, device=cdrom
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    return f"mounted {path}"
+
+
+def eject_iso(vm) -> str:
+    cdroms = devices(vm, vim.vm.device.VirtualCdrom)
+    if not cdroms:
+        raise UsageError(f"{vm.name} has no CD/DVD device")
+    cdrom = cdroms[0]
+    cdrom.backing = vim.vm.device.VirtualCdrom.RemotePassthroughBackingInfo(
+        deviceName="", exclusive=False
+    )
+    cdrom.connectable = vim.vm.device.VirtualDevice.ConnectInfo(
+        connected=False, startConnected=False, allowGuestControl=True
+    )
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.edit, device=cdrom
+    )
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    return "ejected"
+
+
+# ── vApp / OVF properties on a live VM ───────────────────────────────────────
+
+
+def vapp_properties(vm) -> list[tuple[str, str | None, str | None]]:
+    """(key, value, label) for each vApp property on a VM."""
+    config = vm.config.vAppConfig
+    if config is None:
+        return []
+    return [(p.id, p.value, p.label) for p in (config.property or [])]
+
+
+def vapp_property_types(vm) -> dict[str, str]:
+    """id -> declared type.
+
+    Worth having separately because vCenter may *promote* a type on import: a descriptor
+    declaring ``type="string"`` for a key containing "password" comes back as
+    ``type="password"``, and vSphere then withholds that value on every read.
+    """
+    config = vm.config.vAppConfig
+    if config is None:
+        return {}
+    return {p.id: (p.type or "string") for p in (config.property or [])}
+
+
+def set_vapp_properties(vm, values: dict[str, str]) -> list[str]:
+    """Edit vApp property values in one reconfigure.
+
+    Each property is addressed by its numeric ``key``, not its id — pyvmomi requires the
+    key, and getting this wrong silently edits nothing.
+    """
+    config = vm.config.vAppConfig
+    if config is None:
+        raise UsageError(f"{vm.name} has no vApp configuration")
+
+    by_id = {p.id: p for p in (config.property or [])}
+    specs = []
+    changed = []
+    for key, value in values.items():
+        prop = by_id.get(key)
+        if prop is None:
+            raise UsageError(
+                f"{vm.name} has no vApp property {key}",
+                detail="present: " + ", ".join(sorted(by_id)),
+            )
+        specs.append(
+            vim.vApp.PropertySpec(
+                operation=vim.option.ArrayUpdateSpec.Operation.edit,
+                info=vim.vApp.PropertyInfo(key=prop.key, id=prop.id, value=value),
+            )
+        )
+        changed.append(key)
+
+    spec = vim.vm.ConfigSpec(vAppConfig=vim.vApp.VmConfigSpec(property=specs))
+    _reconfigure(vm, spec)
+    return changed
+
+
+# ── placement and lifecycle ──────────────────────────────────────────────────
+
+
+def relocate(vm, *, host=None, datastore=None, pool=None) -> str:
+    spec = vim.vm.RelocateSpec()
+    what = []
+    if host is not None:
+        spec.host = host
+        what.append(f"host {host.name}")
+    if datastore is not None:
+        spec.datastore = datastore
+        what.append(f"datastore {datastore.name}")
+    if pool is not None:
+        spec.pool = pool
+        what.append("pool")
+    if not what:
+        raise UsageError("nothing to relocate", hint="give --host, --datastore or --pool")
+    task(vm.RelocateVM_Task(spec))
+    return "moved to " + " · ".join(what)
+
+
+def move_to_folder(vm, folder) -> str:
+    task(folder.MoveIntoFolder_Task([vm]))
+    return f"moved to {folder.name}"
+
+
+def clone(vm, name: str, folder, *, pool=None, datastore=None, host=None,
+          power_on: bool = False, linked: bool = False) -> object:
+    location = vim.vm.RelocateSpec()
+    if pool is not None:
+        location.pool = pool
+    if datastore is not None:
+        location.datastore = datastore
+    if host is not None:
+        location.host = host
+    if linked:
+        # A linked clone keeps its base disks in the source, which is why deleting the
+        # source afterwards is refused elsewhere.
+        location.diskMoveType = "createNewChildDiskBacking"
+
+    spec = vim.vm.CloneSpec(location=location, powerOn=power_on, template=False)
+    return task(vm.CloneVM_Task(folder=folder, name=name, spec=spec))
+
+
+def destroy(vm) -> str:
+    _refuse_if_it_is_this_vcenter(vm, "destroy")
+    if vm.runtime.powerState == POWER_ON:
+        task(vm.PowerOffVM_Task())
+    task(vm.Destroy_Task())
+    return "destroyed"
+
+# ── tasks and events ─────────────────────────────────────────────────────────
+
+# vCenter's ceiling for one ReadNextEvents call. Asking for more is not clamped by the
+# server — it is refused outright, with `InvalidArgument: maxCount`, which is how
+# `events -n 4000` died. The collector keeps its position between reads, so more than a
+# thousand is a paged read rather than an unsupported one.
+EVENT_PAGE = 1000
+
+# The same ceiling applies to `ReadPreviousTasks`.
+TASK_PAGE = EVENT_PAGE
+
+
+def _history(collector, read_previous, limit: int, page_size: int,
+             what: str) -> tuple[list, bool]:
+    """The newest `limit` items a history collector holds, newest first.
+
+    Two sources, and using only the second is the bug this exists to prevent. A collector
+    keeps its most recent items in `latestPage` — newest first, ten of them by default —
+    and the scroll position `ResetCollector` sets is *below* that page, so
+    `ReadPrevious…` returns what came before it and never the page itself.
+
+    For events that gap is a few seconds and nobody noticed for months. For tasks it is
+    however long ten tasks take, which on a vCenter that mostly runs its own scheduled
+    jobs is the better part of a week: `tasks -n 8` answered with four days of nightly
+    HCL validations and signature updates, and the power-ons somebody had just done were
+    not in it. A per-object listing was worse — every task a VM had was inside the page
+    that was being skipped, so `vm tasks <ref>` said "no recent tasks" about a VM that had
+    been vMotioned the day before.
+
+    Both reads are guarded, and not out of superstition. pyVmomi deserialises a page
+    whole, and vCenter puts types in it that pyVmomi has no class for: a vMotion writes
+    `HostVMotionManagerVMotionResult` into the task result, a Content Library sync writes
+    a `ContentLibrary` reference, and either raises `KeyError` from inside the SOAP parser
+    — on the newest pyVmomi there is, so this is not a version to upgrade past. One such
+    item must cost the items around it, not the whole answer.
+    """
+    items: list = []
+    seen: set = set()
+    degraded = False
+
+    def take(candidates) -> None:
+        for item in candidates:
+            if len(items) >= limit:
+                return
+            key = getattr(item, "key", None)
+            if key is not None and key in seen:
+                continue          # the boundary can shift between two calls
+            if key is not None:
+                seen.add(key)
+            items.append(item)
+
+    try:
+        take(list(collector.latestPage or []))
+    except Exception as exc:  # noqa: BLE001 - a page this cannot read must not cost the rest
+        degraded = True
+        log.warning(f"could not read the newest {what}: {exc!r}")
+
+    if len(items) >= limit:
+        return items, degraded
+
+    try:
+        collector.ResetCollector()
+        while len(items) < limit:
+            page = read_previous(min(page_size, limit - len(items))) or []
+            if not page:
+                # No more history. Asking again returns the same empty answer forever, so
+                # this ends the loop rather than retrying it.
+                break
+            take(page)
+    except Exception as exc:  # noqa: BLE001 - same reason, one page down
+        degraded = True
+        log.warning(f"stopped reading {what} after {len(items)}: {exc!r}")
+
+    return items, degraded
+
+
+def recent_tasks(session, entity=None, limit: int = 20) -> list[dict]:
+    manager = session.content.taskManager
+    spec = vim.TaskFilterSpec()
+    if entity is not None:
+        spec.entity = vim.TaskFilterSpec.ByEntity(
+            # `self`, not `self_` — the same enum spelling that broke every per-object
+            # event query broke every per-object task query beside it.
+            entity=entity, recursion=vim.TaskFilterSpec.RecursionOption.self
+        )
+    collector = manager.CreateCollectorForTasks(spec)
+    try:
+        infos, degraded = _history(collector, collector.ReadPreviousTasks, limit,
+                                   TASK_PAGE, "tasks")
+        out = []
+        for info in infos:
+            out.append(
+                {
+                    "name": (info.descriptionId or "").split(".")[-1],
+                    "target": (info.entityName or "").strip(),
+                    "state": str(info.state),
+                    "user": info.reason.userName
+                    if isinstance(info.reason, vim.TaskReasonUser)
+                    else "system",
+                    "queued": info.queueTime,
+                    "start": info.startTime,
+                    "end": info.completeTime,
+                    # Through `fault_text`, not `msg`: a failed mount's `msg` is "An
+                    # error occurred during host configuration: ." with the reason in a
+                    # field beside it, and a task listing that shows the template is a
+                    # listing that says a task failed and not why.
+                    "error": fault_text(info.error) if info.error else None,
+                }
+            )
+        if degraded:
+            # A page pyVmomi could not read cost whatever was in it, and on a per-object
+            # listing that is often the whole answer: every task `xvtest-02` had sat in
+            # the one page that carried its vMotion result. So the same question is asked
+            # of `taskManager.recentTask` instead, through the property collector with the
+            # fields a row needs named — which is how the TUI's pane has always read tasks
+            # and why it never hit this. Older history stays lost; the warning above says
+            # so, and what is recent comes back.
+            out.extend(_recent_task_rows(session, entity, limit))
+        seen: set = set()
+        unique = []
+        for item in out:
+            key = (item["name"], item["target"], _task_when(item))
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(item)
+        # Newest first, sorted rather than assumed: the latest page and the pages behind
+        # it each carry their own order, and a paged read of either is not promised to
+        # arrive in one.
+        unique.sort(key=lambda item: _task_when(item) or _EPOCH, reverse=True)
+        return unique[:limit]
+    finally:
+        collector.DestroyCollector()
+
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def _recent_task_rows(session, entity, limit: int) -> list[dict]:
+    """`taskManager.recentTask`, as `recent_tasks` shapes its rows.
+
+    The fallback for a history page that cannot be deserialised. Scoped to the object when
+    one was named — by moref, and by name only for a task that could not report one, since
+    two VMs in two folders are allowed to share a name and asking about one of them should
+    not answer with both. `metrics.entity_refs` is what makes the moref available without
+    putting `info.entity` back beside the fields a row renders.
+    """
+    from . import metrics
+
+    try:
+        rows = metrics.recent_tasks(session, limit=limit)
+    except Exception as exc:  # noqa: BLE001 - the fallback must not raise either
+        log.warning(f"could not read the recent tasks: {exc!r}")
+        return []
+
+    wanted = getattr(entity, "_moId", None) if entity is not None else None
+    named = getattr(entity, "name", None) if entity is not None else None
+    return [
+        {
+            "name": row.name,
+            "target": row.target,
+            "state": row.state,
+            "user": row.user,
+            "queued": row.queued,
+            "start": row.started,
+            "end": row.completed,
+            "error": row.error or None,
+        }
+        for row in rows
+        if wanted is None
+        or (row.entity == wanted if row.entity else row.target == named)
+    ]
+
+
+def _task_when(item: dict):
+    """When a task happened: it started, or failing that it was queued.
+
+    A task that never started still has a queue time, and dropping it to the bottom of the
+    list would hide exactly the ones worth looking at.
+    """
+    when = item.get("start") or item.get("queued")
+    if when is not None and when.tzinfo is None:
+        return when.replace(tzinfo=UTC)
+    return when
+
+
+def recent_events(session, entity=None, limit: int = 20) -> list[dict]:
+    manager = session.content.eventManager
+    spec = vim.event.EventFilterSpec()
+    if entity is not None:
+        # `self`, not `self_`: pyVmomi keeps vSphere's own spelling for this enum even
+        # though it shadows the keyword, and the trailing underscore raised an
+        # AttributeError for every per-object query — which is every one the TUI makes.
+        spec.entity = vim.event.EventFilterSpec.ByEntity(
+            entity=entity, recursion=vim.event.EventFilterSpec.RecursionOption.self
+        )
+    collector = manager.CreateCollectorForEvents(spec)
+    try:
+        # The newest page first and then backwards — see `_history`. This used to be
+        # `ResetCollector` + `ReadPreviousEvents` alone, which silently dropped the ten
+        # most recent events of every answer; before that it was `RewindCollector` +
+        # `ReadNextEvents`, which read from the oldest end and answered about last July.
+        raw, _degraded = _history(collector, collector.ReadPreviousEvents, limit,
+                                  EVENT_PAGE, "events")
+        out = [
+            {
+                "type": type(event).__name__,
+                "time": event.createdTime,
+                "user": event.userName or "system",
+                "message": (event.fullFormattedMessage or "").strip(),
+            }
+            for event in raw
+        ]
+        # Newest first, sorted rather than assumed. A page arrives in its own order and
+        # the pages themselves walk backwards, so no single reverse orders the whole set.
+        out.sort(key=lambda item: (item["time"] is not None, item["time"]), reverse=True)
+        return out
+    finally:
+        collector.DestroyCollector()
+
+
+# ── console ──────────────────────────────────────────────────────────────────
+
+
+def console_url(session, vm) -> dict:
+    """The console link, and the VM's own page in the vSphere Client.
+
+    There used to be a third: `webconsole.html`, the HTML5 console. It never opened. The
+    client answers *Input is required* to it — with every parameter present and the
+    thumbprint right, and from a browser already holding a vSphere session — because that
+    page expects state a link cannot carry. A link that does not work is worse than a
+    missing one: it looks like the feature.
+
+    What replaces it is the page you would have navigated to by hand: `/ui/app/vm;nav=h/…`
+    with the VM's moref and the vCenter's instance UUID. It is a plain deep link, it works
+    from any browser that can log in, and the console is one click away once you are there.
+    """
+    ticket = session.content.sessionManager.AcquireCloneTicket()
+    host = session.env.host
+    moref = vm._moId
+    guid = session.content.about.instanceUuid
+    return {
+        "vmrc": f"vmrc://clone:{ticket}@{host}/?moid={moref}",
+        "ui": (f"https://{host}/ui/app/vm;nav=h/"
+               f"urn:vmomi:VirtualMachine:{moref}:{guid}/summary"),
+    }
+
+
+def screenshot(session, vm) -> tuple[str, bytes]:
+    """Capture the console. Returns (datastore path, PNG bytes).
+
+    The datastore copy is always removed, including when the download fails — a debug
+    aid should not leave litter behind.
+    """
+    if vm.runtime.powerState != POWER_ON:
+        raise UsageError(f"{vm.name} is powered off — there is nothing to capture")
+
+    ds_path = task(vm.CreateScreenshot_Task())
+    try:
+        return ds_path, _download_datastore_file(session, vm, str(ds_path))
+    finally:
+        try:
+            manager = session.content.fileManager
+            datacenter = _datacenter_of(session, vm)
+            task(manager.DeleteDatastoreFile_Task(str(ds_path), datacenter))
+        except Exception as exc:  # noqa: BLE001 - cleanup must not mask the real result
+            log.warning(f"could not remove {ds_path}: {exc}")
+
+
+def _datacenter_of(session, entity):
+    cursor = entity
+    while cursor is not None and not isinstance(cursor, vim.Datacenter):
+        cursor = getattr(cursor, "parent", None)
+    if cursor is None:
+        raise TaskFailed("could not find the datacenter for this object")
+    return cursor
+
+
+def _download_datastore_file(session, vm, ds_path: str) -> bytes:
+    """Fetch a file over the datastore HTTP endpoint, authenticated by the session cookie."""
+    import httpx
+
+    # "[datastore] folder/file.png" -> ("datastore", "folder/file.png")
+    if not ds_path.startswith("["):
+        raise TaskFailed(f"unexpected datastore path: {ds_path}")
+    store, _, relative = ds_path[1:].partition("] ")
+    datacenter = _datacenter_of(session, vm)
+
+    cookie = session.si._stub.cookie
+    url = f"https://{session.env.host}/folder/{relative}"
+    params = {"dcPath": datacenter.name, "dsName": store}
+    headers = {"Cookie": cookie}
+
+    with httpx.Client(verify=not session.env.insecure, timeout=60.0) as client:
+        response = client.get(url, params=params, headers=headers)
+        if response.status_code != 200:
+            raise TaskFailed(
+                f"could not download {ds_path}",
+                detail=f"HTTP {response.status_code} from the datastore endpoint",
+            )
+        return response.content
+
+
+# ── bulk helper ──────────────────────────────────────────────────────────────
+
+
+def apply_to_many(rows: list[dict], action: Callable[[dict], str]) -> tuple[list, list]:
+    """Run an action over several objects, never stopping at the first failure.
+
+    Returns (successes, failures) so the caller can report a tally and choose exit 7 for
+    a partial result — a script has to be able to tell all-good from some-failed.
+    """
+    good: list[tuple[dict, str]] = []
+    bad: list[tuple[dict, Exception]] = []
+    for row in rows:
+        try:
+            good.append((row, action(row)))
+        except Aborted:
+            raise
+        except Exception as exc:  # noqa: BLE001 - collected and reported per item
+            bad.append((row, exc))
+    return good, bad
+
+
+# ── host services ────────────────────────────────────────────────────────────
+#
+# ESXi service keys are not their labels: SSH is `TSM-SSH`, the shell is `TSM`. govc takes
+# the key, so this does too, with `ssh` accepted as the obvious alias.
+
+SSH_SERVICE = "TSM-SSH"
+
+# Policy is what "enabled" actually means on a host: whether the service comes back after a
+# reboot. Starting a service without setting it leaves SSH off again after maintenance.
+POLICIES = {
+    "on": "start and stop with host",
+    "off": "start and stop manually",
+    "automatic": "start and stop with port usage",
+}
+
+ALIASES = {"ssh": SSH_SERVICE, "shell": "TSM", "ntp": "ntpd", "sshd": SSH_SERVICE}
+
+
+@dataclass
+class Service:
+    key: str
+    label: str
+    running: bool
+    policy: str
+    required: bool = False
+
+    @property
+    def enabled(self) -> bool:
+        """Enabled means "comes back by itself", which is the policy, not the state."""
+        return self.policy in ("on", "automatic")
+
+
+def _service_system(host):
+    system = getattr(host.configManager, "serviceSystem", None)
+    if system is None:
+        raise UsageError(f"{host.name} exposes no service manager")
+    return system
+
+
+def maintenance(host, enter: bool) -> str:
+    """Put a host into maintenance mode, or take it out.
+
+    ``timeout=0`` waits as long as it takes. Entering is not instant and not always
+    possible: vCenter evacuates the running VMs first, which DRS does automatically on a
+    cluster with it enabled and nobody does on one without — there the task simply waits
+    until the host is empty. That is the server's decision to make, and reporting a timeout
+    as a failure would be wrong.
+    """
+    if enter:
+        task(host.EnterMaintenanceMode_Task(timeout=0))
+        return "in maintenance mode"
+    task(host.ExitMaintenanceMode_Task(timeout=0))
+    return "left maintenance mode"
+
+
+def services(host) -> list[Service]:
+    """Every service the host knows about, running or not."""
+    info = _service_system(host).serviceInfo
+    return [
+        Service(
+            key=svc.key,
+            label=(svc.label or svc.key).strip(),
+            running=bool(svc.running),
+            policy=str(svc.policy or "off"),
+            required=bool(svc.required),
+        )
+        for svc in (info.service or [])
+    ]
+
+
+def service_key(name: str | None) -> str:
+    """Accept a govc-style key or a friendly alias; default to SSH."""
+    if not name:
+        return SSH_SERVICE
+    return ALIASES.get(name.lower(), name)
+
+
+def find_service(host, name: str | None = None) -> Service:
+    key = service_key(name)
+    for svc in services(host):
+        if svc.key == key:
+            return svc
+    raise UsageError(
+        f"{host.name} has no service {key}",
+        hint="zcli-vsphere host service list " + host.name,
+    )
+
+
+def service_start(host, name: str | None = None) -> str:
+    svc = find_service(host, name)
+    if svc.running:
+        return f"{svc.key} is already running"
+    _service_system(host).StartService(id=svc.key)
+    return f"{svc.key} started"
+
+
+def service_stop(host, name: str | None = None) -> str:
+    svc = find_service(host, name)
+    if not svc.running:
+        return f"{svc.key} is already stopped"
+    _service_system(host).StopService(id=svc.key)
+    return f"{svc.key} stopped"
+
+
+def service_restart(host, name: str | None = None) -> str:
+    svc = find_service(host, name)
+    # Restarting a stopped service is a start, and ESXi reports a confusing fault for it.
+    if not svc.running:
+        _service_system(host).StartService(id=svc.key)
+        return f"{svc.key} was stopped — started it"
+    _service_system(host).RestartService(id=svc.key)
+    return f"{svc.key} restarted"
+
+
+def service_set_policy(host, policy: str, name: str | None = None) -> str:
+    if policy not in POLICIES:
+        raise UsageError(
+            f"unknown policy {policy}", hint="one of: " + ", ".join(POLICIES)
+        )
+    svc = find_service(host, name)
+    _service_system(host).UpdateServicePolicy(id=svc.key, policy=policy)
+    return f"{svc.key} policy is now {policy} ({POLICIES[policy]})"
+
+
+# ── alarms ───────────────────────────────────────────────────────────────────
+
+
+def acknowledge_alarm(session, alarm) -> str:
+    """Stop an alarm nagging without pretending it is fixed.
+
+    Acknowledging leaves the alarm red and records who accepted it, which is the honest
+    thing to do while you work on the cause: the alarm pane dims it rather than hiding it.
+    """
+    if alarm.alarm_ref is None or alarm.entity_ref is None:
+        raise UsageError("this alarm carries no reference to act on")
+    session.si.content.alarmManager.AcknowledgeAlarm(alarm=alarm.alarm_ref, entity=alarm.entity_ref)
+    return f"acknowledged {alarm.name} on {alarm.entity}"
+
+
+def clear_filter(alarm) -> object:
+    """The narrowest ``ClearTriggeredAlarms`` filter that would include this alarm.
+
+    vSphere has no per-alarm reset. ``AlarmManager`` offers ``AcknowledgeAlarm``, which
+    takes one alarm, and ``ClearTriggeredAlarms``, which takes a filter of status, entity
+    type and trigger type and clears everything matching it across the whole vCenter.
+    There is no entity field: "reset this one" is not a thing the API can be asked for.
+
+    So the narrowest filter that still contains the selected alarm is what a caller gets,
+    and it is the caller's job to say out loud how much it will clear.
+    """
+    status = {"critical": "red", "warning": "yellow"}.get(alarm.severity, "yellow")
+    entity = {"HostSystem": "entityTypeHost",
+              "VirtualMachine": "entityTypeVm"}.get(alarm.entity_type, "entityTypeAll")
+    return vim.alarm.AlarmFilterSpec(
+        status=[status],
+        typeEntity=entity,
+        # Only the event-triggered ones. A metric alarm is re-evaluated by vCenter within
+        # seconds and comes straight back, so clearing it achieves nothing but a flicker —
+        # and sweeping it up with the rest hides that the condition is still true.
+        typeTrigger="triggerTypeEvent",
+    )
+
+
+def clears_with(alarm, alarms: list) -> list:
+    """Every alarm the filter for this one would also clear.
+
+    Shown before the operation runs, because the operation is not the one the button
+    appears to offer: it clears by kind, not by row.
+    """
+    status = {"critical": "red", "warning": "yellow"}.get(alarm.severity, "yellow")
+    entity_type = alarm.entity_type
+    return [
+        other for other in alarms
+        if {"critical": "red", "warning": "yellow"}.get(other.severity, "yellow") == status
+        and (entity_type not in ("HostSystem", "VirtualMachine")
+             or other.entity_type == entity_type)
+    ]
+
+
+def clear_alarms(session, alarm) -> str:
+    """Clear the event-triggered alarms of this alarm's kind.
+
+    Not a reset of one alarm — vSphere cannot do that. See :func:`clear_filter`.
+    """
+    if alarm.alarm_ref is None or alarm.entity_ref is None:
+        raise UsageError("this alarm carries no reference to act on")
+    session.si.content.alarmManager.ClearTriggeredAlarms(clear_filter(alarm))
+    return f"cleared event-triggered {alarm.severity} alarms of this kind"
+
+
+# ── shell hand-off ───────────────────────────────────────────────────────────
+
+
+def ssh_address(row: dict) -> tuple[str, str, str]:
+    """``(address, default user, why not)`` for an SSH session to this object.
+
+    The default user is a suggestion, not an assumption: root for a host, because ESXi has
+    no other interactive account worth guessing at, and blank for a VM, because the guest
+    is somebody else's machine and inventing a username there is how you get a failed
+    login and a locked account. Either way, the caller is expected to let the operator see
+    and confirm it rather than sending it straight to ssh.
+
+    The address comes from the guest tools where they are running and from the object's
+    name otherwise — a name that resolves is the common case, and one that does not is a
+    DNS problem the operator would rather see than have papered over.
+    """
+    tag = row.get("tag")
+    if tag == "h":
+        name = row.get("name") or ""
+        return name, "root", "" if name else "this host has no name"
+    if tag in ("vm", "tpl"):
+        if row.get("runtime.powerState") != "poweredOn":
+            return "", "", "the VM is not running"
+        target = row.get("guest.ipAddress") or row.get("guest.hostName") or ""
+        if not target:
+            return "", "", "no address — VMware Tools is not reporting one"
+        return target, "", ""
+    return "", "", "only hosts and VMs can be reached over ssh"
+
+
+def ssh_argv(row: dict, user: str | None = None) -> tuple[list[str], str]:
+    """``(argv, why not)`` for an SSH session to this object.
+
+    A list of arguments rather than a command line, because both surfaces used to build a
+    string and split it again — and `split()` is not the inverse of a shell. A username
+    with a space in it became two arguments, which to ssh is a host followed by a *remote
+    command*: a connection to a machine nobody named, running something nobody typed.
+
+    ``user`` is the override — the CLI's ``--user``, the TUI's prompt. ``None`` means take
+    the default from :func:`ssh_address`, which is the same value the TUI prefills its box
+    with, so the flag and the box cannot drift apart: root for a host, and for a VM
+    nothing, leaving ssh its own default rather than inventing an account in somebody
+    else's guest.
+    """
+    address, default_user, why = ssh_address(row)
+    if not address:
+        return [], why
+    who = default_user if user is None else user
+    return ["ssh", f"{who}@{address}" if who else address], ""
+
+
+def ssh_target(row: dict, user: str | None = None) -> tuple[str, str]:
+    """``(command, why not)`` for an SSH session to this object, as a line to read.
+
+    What ``--print`` prints and what ``--json`` carries. Quoted with :func:`shlex.join`
+    off the same argv that is executed, so the line shown and the session opened cannot
+    describe two different things.
+    """
+    argv, why = ssh_argv(row, user)
+    return (shlex.join(argv) if argv else ""), why

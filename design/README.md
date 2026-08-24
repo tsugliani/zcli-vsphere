@@ -1,0 +1,122 @@
+# The look and feel
+
+**These are opinions, and that is the point.** zcli-vsphere is an opinionated tool: the
+density, the palette, the glyph set, what confirms and what does not, how a pane is built
+and what a table may never do are one person's taste, deliberately applied everywhere
+rather than settled per screen. A consistent opinion beats a committee of defaults, and
+"the framework's default" is not a neutral choice — it is somebody else's opinion,
+arriving one widget at a time.
+
+So these files are the design authority for this project. **They are not a menu.** If
+something here reads as arbitrary, it probably is — it was chosen, it is applied
+everywhere, and applying it everywhere is what makes the tool feel like one thing. Do not
+adjust it to your own preference, do not split the difference, and do not introduce a shape
+these files do not describe. Where you genuinely think a rule is wrong, say so and let it
+be decided; a rule changed here changes everywhere, in one commit, which is exactly how it
+should happen.
+
+**This is the one document to read before drawing anything.** A CLI and a TUI over one
+inventory only feel like one tool if every pane, every table and every footer is built from
+the same parts. When they are not, the app does not read as "mostly consistent" — it reads
+as unfinished, and the one pane in the framework's default theme is the one a user
+remembers.
+
+Two rules carry most of it:
+
+1. **No framework widget wears the framework's theme.** Textual's defaults are a different
+   palette, a different density and a different idea of chrome. A widget type this app uses
+   is dressed on its *bare type* in `zcli_vsphere/tui/style.tcss`, once, and a per-pane rule
+   only says where it genuinely differs.
+2. **No colour is written down twice.** Every colour comes from `zcli_vsphere/theme.py`,
+   reaches the stylesheet as `$zc-*`, and reaches Rich as `theme.INK` and friends. Two
+   palettes, one table, and a literal hex anywhere is a bug.
+
+Both have been broken already, three times each, and each time the same way: something was
+styled per-pane, and the fourth pane written afterwards got the default. `Input` was
+declared five times, so the NFS wizard's fields came up bordered and three lines tall. The
+scrollbar was declared nine times, so the app had two kinds of scrollbar in it. Tests hold
+both rules now (see the bottom of this file) — but a test says *that* something is wrong,
+and this file says what right looks like.
+
+---
+
+## The two catalogues
+
+Every part of the UI has a name, a wireframe, and a section saying what it is for, when it
+is shown, what it must never do, and what breaks when it is built differently. **Use these
+names** — "the box at the top" and "the right-hand thing" cost a round trip every time.
+
+- **[`design/tui.md`](tui.md)** — `zcli_app`, `zcli_header`, `zcli_viewbar`,
+  `zcli_content`, `zcli_idline`, `zcli_footer`, `zcli_toast`; `zcli_panel` and its
+  `_title` / `_body` / `_hints`; `zcli_list`, `zcli_summary`, `zcli_page`, `zcli_actions`,
+  `zcli_result`; `zcli_modal`, `zcli_wizard`, `zcli_field`, `zcli_filter`, `zcli_toggle`.
+- **[`design/cli.md`](cli.md)** — `zcli_env_head`, `zcli_table`, `zcli_columns`,
+  `zcli_count`, `zcli_progress`, `zcli_plan`, `zcli_error`, `zcli_json`.
+
+Four names appear in both, and they are one thing rather than two: `zcli_section`,
+`zcli_row`, `zcli_bar` and `zcli_chip` are drawn from `pageview.py` for both surfaces. That
+is the project's whole argument — the same question, either way — and a test compares them.
+
+## The palette
+
+`zcli_vsphere/theme.py` is the source. Twenty-four roles, two palettes, and everything reads
+from them:
+
+- **Structure** — `PANEL`, `RAISED`, `LINE`, `RULE`, `RULE_STRONG`, `SELECTED`, `ACTIVE`, `WARM`
+- **Text** — `INK`, `MUTED`
+- **State** — `GREEN` ok · `AMBER` attention · `ORANGE` warning · `RED` bad · `DEEP_RED` worse
+- **Types** — `CYAN`, `BLUE`, `TEAL`, `VIOLET`, `ROSE`, `PEACH`, `MAC`, `IP`, `BAR`
+
+Reach them as `theme.INK` in Rich, `$zc-ink` in the stylesheet. `App.get_css_variables`
+turns one into the other. **A literal hex in a `.py` or a `.tcss` file is a bug** — a test
+fails the website for the same reason.
+
+Colour is never the only carrier of meaning. Power state is a glyph *and* a colour; an
+available update is `↑`, not a coloured dot.
+
+## Glyphs
+
+Restricted, deliberately, to what renders at exactly one cell in a terminal monospace font:
+`● ○ ◐ ✓ ✗ ⚠ ▸ ▾ — ↑ ▶ █ ░`. Anything wider breaks every box in the app. `--no-icons`
+replaces the Nerd Font type markers with three coloured letters; colour is untouched.
+
+## Keys
+
+- **Global and navigation keys mean one thing everywhere.** `x` actions, `g` related, `r`
+  refresh, `q`/`esc` back, `⏎`/`→` forward, `^K` search, `^F` filter, `?` help. A guard
+  fails the build if one of them picks up a second meaning.
+- **Context keys inside a pane may reuse a letter.** There are not enough letters otherwise,
+  and a pane whose subject is one VM's NICs can spend `c` and `d` on connect and disconnect.
+  Add the pair to that guard's exception list with the reason.
+- **Nothing irreversible is on a bare letter** outside the actions pane.
+- **The footer says what the key will do now** — `c disconnect` over a connected NIC, not
+  `c toggle`.
+
+## Adding something
+
+**A new widget type.** Style it on the bare type in `style.tcss` first, in the "framework's
+own widgets" block. Then use it.
+
+**A new pane.** Copy the modal pane's three parts: `PaneBar.pane-title`,
+`VerticalScroll.pane-body` with `can_focus=False`, `PaneBar.pane-hints`. Bind `escape,q`.
+Every pane needs a snapshot — `tests/panes.py` discovers them, and a pane with no picture
+fails the build.
+
+**A new page section.** Write it in `pageview.py` so both surfaces draw it. The CLI printing
+the same section is not a nice-to-have here; a test compares them.
+
+**A new colour.** There isn't one. Use a role. If no role fits, the palette gains a role —
+in both palettes, in one commit.
+
+## What holds this up
+
+| Guard | Fails when |
+| --- | --- |
+| `test_no_framework_widget_is_left_in_the_framework_s_theme` | a widget type has no bare-type rule |
+| `test_the_website_carries_no_colour_of_its_own` | a page carries a literal colour |
+| `test_no_key_means_two_different_things` | a global key picks up a second meaning |
+| `test_no_operation_can_be_run_by_a_single_letter` | an operation is reachable by a bare key |
+| `test_every_pane_has_a_picture` | a pane has no snapshot |
+| `test_every_page_of_the_website_shows_both_surfaces` | a page shows one surface |
+| `test_every_readme_picture_is_the_picture_its_source_shows_today` | the README shows a picture the app no longer draws |
+| the snapshot suite · `tools/svg_drift.py` | any of it changes without somebody looking |

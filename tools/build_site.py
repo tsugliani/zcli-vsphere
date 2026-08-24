@@ -1,0 +1,1039 @@
+#!/usr/bin/env python
+"""Build the website: one page per section, plus a single-file bundle for publishing.
+
+The old site was one `index.html` that scrolled through every feature. That was right at
+four features and wrong at forty: a reader looking for "how do I find a VM by MAC" had to
+know it was two thirds of the way down, and every screenshot on the page loaded whether it
+was wanted or not.
+
+So it is a set of pages now, written into `docs/website/`, each with its own nav entry —
+and every use case carries *both* surfaces as two tabs over the same question. Pictures
+come from where they always did: the TUI's from the snapshot suite, so a screen cannot
+appear unless a test renders it, and the CLI's from `tools/cli_shots.py`.
+
+Two builds from the same content:
+
+* `docs/website/` — real files, one per section, for reading in a repository or serving.
+* `docs/index.html` — the same thing in one file with hash routing, because a published
+  artifact is a single document and relative links to sibling pages would not resolve.
+
+Named `build_site` rather than `site` because `site` is a standard-library module, and
+importing the wrong one gives an ImportError with nothing in it to explain itself.
+
+    uv run python tools/build_site.py
+"""
+
+from __future__ import annotations
+
+import base64
+import html as html_mod
+import re
+import shutil
+import sys
+from functools import cache
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from shots import CLI_SHOTS, SNAPS, cli_text  # noqa: E402
+from shots import cli as cli_shot  # noqa: E402
+from shots import tui as tui_shot  # noqa: E402
+from site_data import (  # noqa: E402
+    MAIN_SLUG,
+    PAGES,
+    RELEASES,
+    Case,
+    Page,
+    release_slug,
+)
+from testcount import counts  # noqa: E402
+
+FONT = ROOT / "tools" / "assets" / "mono-nf.woff2"
+OUT = ROOT / "docs" / "website"
+BUNDLE = ROOT / "docs" / "index.html"
+
+
+def _version() -> str:
+    """The version this site describes, from the package rather than from a template.
+
+    One source: `zcli_vsphere.__init__`. A number typed into a page is a number that is
+    right until the next release and wrong afterwards.
+    """
+    import sys as _sys
+
+    _sys.path.insert(0, str(ROOT))
+    from zcli_vsphere import __version__
+
+    return f"v{__version__}"
+
+
+def missing() -> list[str]:
+    """Every shot a use case names and the build cannot find."""
+    gaps = []
+    for page in PAGES:
+        for case in page.cases:
+            if case.tui and not (SNAPS / f"test_{case.tui}.svg").exists():
+                gaps.append(f"{page.slug}/{case.slug}: no TUI snapshot {case.tui!r}")
+            if case.cli and not (CLI_SHOTS / f"{case.cli}.svg").exists():
+                gaps.append(f"{page.slug}/{case.slug}: no CLI capture {case.cli!r}")
+    return gaps
+
+
+# ── markup ───────────────────────────────────────────────────────────────────
+
+def case_html(page: Page, case: Case) -> str:
+    """One use case: the question, and both answers behind two tabs."""
+    prefix = f"{page.slug}-{case.slug}"
+    tui, cli = tui_shot(case.tui, f"{prefix}-t"), cli_shot(case.cli, f"{prefix}-c")
+    # The CLI answer twice over, from one capture: as text and as the picture of it. The
+    # text leads — it can be selected, copied, searched with the browser's own find and
+    # re-wrapped on a phone, none of which a picture does — and the picture is a click
+    # away for when exact layout is the point.
+    text = cli_text(case.cli) if case.cli else ""
+    tabs, panels = [], []
+
+    if tui:
+        tabs.append(
+            '<button class="tab" data-surface="tui" aria-selected="true">TUI'
+            + (f'<kbd>{html_mod.escape(case.keys)}</kbd>' if case.keys else "")
+            + "</button>")
+        panels.append(f'<div class="shot" data-surface="tui">{tui}</div>')
+    if cli:
+        selected = "false" if tui else "true"
+        tabs.append(
+            f'<button class="tab" data-surface="cli" aria-selected="{selected}">CLI</button>')
+        # No command line above the picture: the capture carries `$ …` on its first line
+        # now, and printing it twice reads as two different things.
+        views = (f'<div class="cliview text on">{text}</div>'
+                 f'<div class="cliview pic">{cli}</div>') if text else cli
+        panels.append(f'<div class="shot" data-surface="cli">{views}</div>')
+
+    controls = ""
+    if tabs:
+        swap = ('<button class="asimg" data-view="pic" aria-pressed="false" '
+                'title="The same capture as a picture">picture</button>') if text else ""
+        controls = (
+            '<div class="surfaces" role="tablist">' + "".join(tabs)
+            + '<span class="grow"></span>' + swap
+            + '<button class="wide" aria-pressed="false" title="Wider view">⤢</button>'
+            + "</div>")
+
+    command = ""
+    if case.command and not cli:
+        command = f'<div class="cmdline standalone">$ {html_mod.escape(case.command)}</div>'
+
+    # The surface is on the article so the stylesheet can hide the text/picture swap while
+    # the TUI tab is showing, where it would mean nothing.
+    return f"""<article class="case" id="{case.slug}" data-surface="{'tui' if tui else 'cli'}">
+      <h3>{html_mod.escape(case.title)}</h3>
+      <div class="prose">{case.prose}</div>
+      {command}
+      {controls}
+      <div class="shots">{''.join(panels)}</div>
+      {f'<p class="note">{case.note}</p>' if case.note else ''}
+    </article>"""
+
+
+@cache
+def _changelog_file() -> list[tuple[str, str, str]]:
+    """(version, date, body html) for every section of CHANGELOG.md, newest first.
+
+    Cached: it markdown-renders the whole changelog, and every release page asked for the
+    lot to pick one section out of it.
+
+    Read rather than restated. A changelog that exists twice is one that disagrees with
+    itself by the second release, and the copy people actually edit is the file.
+    """
+    from markdown_it import MarkdownIt
+
+    text = (ROOT / "CHANGELOG.md").read_text()
+    md = MarkdownIt()
+    out = []
+    for block in re.split(r"^## ", text, flags=re.M)[1:]:
+        head, _, body = block.partition("\n")
+        version = re.sub(r"[\[\]]", "", head.split("—")[0]).strip()
+        date = head.split("—", 1)[1].strip() if "—" in head else ""
+        if not body.strip():
+            continue          # an empty [Unreleased] is not news
+        out.append((version, date, md.render(body)))
+    return out
+
+
+# ── what's new: an index, and a page per release ─────────────────────────────────────
+#
+# One long scroll of every version was the shape the whole site was rebuilt out of. A
+# reader who has just upgraded wants the version they upgraded *to*, and a version's
+# pictures are its own — so each gets a page, and the parent is the way in.
+
+
+@cache
+def _drift_for(version: str) -> object | None:
+    """What moved on screen in one release: the captures at its tag against the one before.
+
+    `main` is the same question asked of the working tree, which is what makes cutting a
+    release a rename rather than a new page. None when there is nothing to compare against
+    — the first release, or a clone with no tags — and the page then says so rather than
+    showing an empty gallery.
+    """
+    import svg_drift
+
+    if version == "main":
+        base = svg_drift.baseline_ref(None)
+        return svg_drift.compare(base) if base else None
+
+    tag = f"v{version}"
+    if tag not in svg_drift.release_tags():
+        return None
+    previous = svg_drift.previous_tag(tag)
+    return svg_drift.compare(previous, tag) if previous else None
+
+
+# Three per surface. The whole set is the drift report's job — 99 pictures moved between
+# 0.2.5 and 0.3.0, and a page carrying all of them is a page nobody scrolls to the end of.
+# What is *new* comes first, then whatever moved most, because a caption change and a
+# redesigned pane are not equally worth a reader's attention.
+GALLERY_PER_SURFACE = 3
+
+
+def _gallery_picks(drift) -> list[tuple[object, list]]:
+    if drift is None:
+        return []
+    import svg_drift
+
+    out = []
+    for surface in svg_drift.SURFACES:
+        if surface.derived:
+            # A copy of a picture this gallery already shows. The drift report compares it
+            # — a stale copy is a real defect — but a reader given the same screen twice,
+            # once as itself and once as the README's copy of itself, learns to scroll past
+            # the row rather than to read it.
+            continue
+        changes = [change for change in drift.by_surface(surface)
+                   if change.after and change.status in ("added", "changed")]
+        added = [change for change in changes if change.status == "added"]
+        moved = sorted((change for change in changes if change.status == "changed"),
+                       key=lambda change: -change.lines_changed)
+        picks = (added + moved)[:GALLERY_PER_SURFACE]
+        if picks:
+            out.append((surface, picks))
+    return out
+
+
+def gallery_captures(version: str) -> list[str]:
+    """Every capture this version's gallery will inline, as raw SVG.
+
+    Wanted before any page is written: the stylesheet carries a variable per colour, it is
+    written first, and a picture from three releases ago can hold a colour no current
+    capture does.
+    """
+    return [change.after for _surface, picks in _gallery_picks(_drift_for(version))
+            for change in picks]
+
+
+def _capture_name(surface_key: str, filename: str) -> str:
+    stem = filename.removesuffix(".svg")
+    return stem.removeprefix("test_").replace("_", " ") if surface_key == "tui" else stem
+
+
+def gallery_html(version: str, prefix: str) -> str:
+    """The captures this release added or changed, as pictures rather than as a diff.
+
+    The *after* only. This is a what's-new page, not the drift report: what a reader wants
+    is the screen as it is now, with a word saying whether it is new or moved.
+    """
+    from shots import clean, is_a_theme_picture
+
+    drift = _drift_for(version)
+    picks = _gallery_picks(drift)
+    if not picks:
+        if drift is None:
+            return ""
+        return ('<p class="prose">Nothing this release changed shows up in a capture — '
+                "the pictures are the same as the release before it.</p>")
+
+    blocks = []
+    for surface, changes in picks:
+        cards = []
+        for at, change in enumerate(changes):
+            name = _capture_name(surface.key, change.name)
+            body = clean(change.after, f"{prefix}-{surface.key}{at}",
+                         themable=not is_a_theme_picture(change.name))
+            label = "new" if change.status == "added" else "changed"
+            cards.append(f"""<figure class="galshot">
+        <figcaption><span class="galtag {label}">{label}</span>
+          <code>{html_mod.escape(name)}</code></figcaption>
+        {body}
+      </figure>""")
+        totals = drift.totals[surface.key]
+        moved = totals["changed"] + totals["added"]
+        more = (f" — {moved - len(changes)} more moved" if moved > len(changes) else "")
+        plural = "s" if moved != 1 else ""
+        blocks.append(f"""<section class="gallery">
+      <h3>{html_mod.escape(surface.label)}
+        <span class="galcount">{moved} capture{plural}{more}</span></h3>
+      <div class="galgrid">{''.join(cards)}</div>
+    </section>""")
+    return "\n".join(blocks)
+
+
+def whats_new_index(page: Page) -> str:
+    """The way in: the newest release in full, then a card per version.
+
+    `[Unreleased]` is skipped here rather than filtered at the source: it is a real section
+    of the file and the *main* page is what shows it. Treating it as the newest release put
+    a version called "Unreleased" in the list and left the page with no pictures, because no
+    `Release` carries highlights under that name.
+    """
+    entries = [entry for entry in _changelog_file() if entry[0][:1].isdigit()]
+    highlights = {release.version: release for release in RELEASES}
+    newest = entries[0] if entries else None
+
+    cards = [f'<a class="relcard" href="{_href(MAIN_SLUG, bundle=False)}" '
+             f'data-page="{MAIN_SLUG}">'
+             f'<span class="relver">Current main branch</span>'
+             f'<span class="reldate">not released yet</span>'
+             f'<em>{html_mod.escape(_summary_line("main"))}</em></a>']
+    for version, date, _body in entries:
+        release = highlights.get(version)
+        cards.append(
+            f'<a class="relcard" href="{_href(release_slug(version), bundle=False)}" '
+            f'data-page="{release_slug(version)}">'
+            f'<span class="relver">v{html_mod.escape(version)}</span>'
+            f'<span class="reldate">{html_mod.escape(date)}</span>'
+            f'<em>{html_mod.escape(release.headline if release else "")}</em></a>')
+
+    latest = ""
+    if newest:
+        version, date, _body = newest
+        release = highlights.get(version)
+        shown = "".join(case_html(Page(slug="changelog", title=version), case)
+                        for case in (release.highlights if release else ()))
+        latest = f"""<section class="release">
+      <div class="relhead">
+        <h2>The latest release — v{html_mod.escape(version)}</h2>
+        <span class="reldate">{html_mod.escape(date)}</span>
+      </div>
+      {f'<p class="relhead-line">{html_mod.escape(release.headline)}</p>' if release else ''}
+      {shown}
+      <p class="prose"><a class="relmore" href="{_href(release_slug(version), bundle=False)}"
+         data-page="{release_slug(version)}">Everything in v{html_mod.escape(version)} →</a></p>
+    </section>"""
+
+    return f"""{latest}
+    <section class="release">
+      <h2>Every release</h2>
+      <div class="relcards">{''.join(cards)}</div>
+    </section>"""
+
+
+def _summary_line(version: str) -> str:
+    """One line saying what moved on screen, for a card that has no headline of its own."""
+    drift = _drift_for(version)
+    if drift is None:
+        return "nothing to compare against"
+    moved = sum(totals["changed"] + totals["added"] + totals["removed"]
+                for totals in drift.totals.values())
+    if not moved:
+        return "no captures have changed since the last release"
+    return f"{moved} capture{'s' if moved != 1 else ''} new or changed"
+
+
+def release_page_html(page: Page) -> str:
+    """One version: what it is, the changes worth looking at, the gallery, then the file."""
+    from site_data import MAIN_SLUG as _main
+
+    is_main = page.slug == _main
+    version = "main" if is_main else next(
+        (release.version for release in RELEASES
+         if release_slug(release.version) == page.slug), "")
+
+    entries = {found: (date, body) for found, date, body in _changelog_file()}
+    release = next((found for found in RELEASES if found.version == version), None)
+
+    if is_main:
+        date, body = entries.get("Unreleased", ("", ""))
+        headline = ("What has landed on <code>main</code> since the last release. When one "
+                    "is cut this becomes that version's page, unchanged.")
+        title, label = "Current main branch", "Unreleased"
+    else:
+        date, body = entries.get(version, ("", ""))
+        headline = html_mod.escape(release.headline) if release else ""
+        title, label = f"v{version}", f"Released {date}" if date else ""
+
+    shown = "".join(case_html(Page(slug=page.slug, title=title), case)
+                    for case in (release.highlights if release else ()))
+
+    return f"""<header class="page-head">
+      <p class="eyebrow">{html_mod.escape(label)}</p>
+      <h1>{html_mod.escape(title)}</h1>
+      <div class="prose wide-prose">{headline}</div>
+    </header>
+    {shown}
+    {gallery_html(version, page.slug)}
+    <details class="relrest"{' open' if not shown else ''}>
+      <summary>Everything in {html_mod.escape(title)}</summary>
+      <div class="relbody">{body or '<p>Nothing yet.</p>'}</div>
+    </details>"""
+
+
+def page_html(page: Page) -> str:
+    """One page's body. Memoised by slug: the search index renders every page to get its
+    text, the bundle renders every page again for its section, and the per-page files
+    render them a third time — the same HTML, built 352 times for 88 pages."""
+    cached = _PAGE_HTML.get(page.slug)
+    if cached is not None:
+        return cached
+    _PAGE_HTML[page.slug] = built = _page_html(page)
+    return built
+
+
+# Keyed by slug rather than by the `Page` itself: a frozen dataclass holding lists is not
+# hashable, and the slug is what identifies a page everywhere else in this file.
+_PAGE_HTML: dict[str, str] = {}
+
+
+def _page_html(page: Page) -> str:
+    if page.slug == "changelog":
+        return f"""<header class="page-head">
+      <p class="eyebrow">{html_mod.escape(page.blurb)}</p>
+      <h1>{html_mod.escape(page.title)}</h1>
+      {page.intro}
+    </header>
+    {whats_new_index(page)}"""
+    if page.parent == "changelog":
+        return release_page_html(page)
+
+    cases = "\n".join(case_html(page, case) for case in page.cases)
+    return f"""<header class="page-head">
+      <p class="eyebrow">{html_mod.escape(page.blurb)}</p>
+      <h1>{html_mod.escape(page.title)}</h1>
+      {page.intro}
+    </header>
+    {cases}
+    {page.extra}"""
+
+
+def _href(slug: str, *, bundle: bool) -> str:
+    if bundle:
+        return f"#{slug}"
+    return "index.html" if slug == "index" else f"{slug}.html"
+
+
+def nav_html(current: str, *, bundle: bool) -> str:
+    """Two levels: the topic, and the pages under it.
+
+    A flat list of seventy entries is the same problem as one page of seventy sections.
+    The children of the topic being read are shown; the rest stay folded, so the rail is
+    a map rather than a wall.
+    """
+    here = next((page for page in PAGES if page.slug == current), None)
+    open_topic = (here.parent or here.slug) if here else "index"
+
+    out = ['<div class="search"><input id="q" type="search" placeholder="Search  /"'
+           ' autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>']
+    for page in PAGES:
+        if page.parent:
+            continue
+        active = " active" if page.slug == current else ""
+        out.append(
+            f'<a class="topic{active}" data-page="{page.slug}" '
+            f'href="{_href(page.slug, bundle=bundle)}">'
+            f'<span>{html_mod.escape(page.title)}</span>'
+            + (f'<em>{html_mod.escape(page.blurb)}</em>' if page.blurb else "")
+            + "</a>")
+        children = [child for child in PAGES if child.parent == page.slug]
+        if not children:
+            continue
+        shown = "" if page.slug == open_topic else " hidden"
+        kids = "".join(
+            f'<a class="child{" active" if child.slug == current else ""}" '
+            f'data-page="{child.slug}" href="{_href(child.slug, bundle=bundle)}">'
+            f"{html_mod.escape(child.title)}</a>"
+            for child in children)
+        out.append(f'<div class="kids" data-of="{page.slug}"{shown}>{kids}</div>')
+    return "\n".join(out)
+
+
+def search_index() -> str:
+    """Every page's title, topic and text, as one array the page can search.
+
+    Built here rather than fetched, because the published artifact is one file and cannot
+    ask for anything. Tags and entities are stripped: what a reader types is words.
+    """
+    import json
+
+    entries = []
+    for page in PAGES:
+        body = page_html(page)
+        # A capture comes out first, whole. Stripping tags alone leaves the *contents* of
+        # its `<style>` block behind — a screenful of `.terminal-r4 { fill: #333b45 }` —
+        # which is not a word anybody types, crowds the 1400 characters that are, and put
+        # a light-theme picture's raw colours into every page of the site through the
+        # index rather than through the page that draws it.
+        text = re.sub(r"<svg\b.*?</svg>", " ", body, flags=re.S)
+        text = re.sub(r"<style\b.*?</style>", " ", text, flags=re.S)
+        text = re.sub(r"<[^>]+>", " ", text)
+        text = html_mod.unescape(text)
+        text = re.sub(r"\s+", " ", text).strip()
+        topic = next((p.title for p in PAGES if p.slug == page.parent), "")
+        entries.append({
+            "slug": page.slug,
+            "title": page.title,
+            "topic": topic,
+            "blurb": page.blurb,
+            # Enough to match on and to show a line of context, not the whole page: the
+            # index is inlined and a megabyte of prose in a script tag helps nobody.
+            "text": text[:1400],
+        })
+    return json.dumps(entries, separators=(",", ":"))
+
+
+CSS = """
+:root {
+  --bg:#0e1218; --panel:#141a22; --line:#232c38; --ink:#d7dee8; --muted:#8794a5;
+  --accent:#f0c24b; --cyan:#5fb6b6; --green:#61bc8d; --red:#e4695e; --blue:#6ea9dc;
+  --violet:#a98cd8; --term-bg:#0f141b; --code-bg:#1a212b; --code-ink:#cbd5e1;
+  --kbd-bg:#222c3a; --rail-bg:#10151c; --rail-hover:#161d26; --rail-active:#171f29;
+  --width:1180px;
+}
+/* The light theme: one table. Every colour on this page reads a variable — including the
+   ones inside the captures, which are rewritten to do so at build time by
+   tools/theme_map.py — so a light site is this block and nothing else. No stylesheet
+   twice, and no capture taken twice.
+
+   The grounds are Catppuccin Latte's own, the same ones the app's light palette uses, so
+   a picture of the tool sits on the page it is published on rather than on a page that
+   merely also happens to be light. */
+:root[data-theme='light'] {
+  --bg:#e3e6ec; --panel:#ebf1fa; --line:#c3ccda; --ink:#333b45; --muted:#606c7c;
+  --accent:#7d6000; --cyan:#006c6c; --green:#006e46; --red:#b72926; --blue:#176298; --violet:#6f4d9f;
+  --term-bg:#e3e6ec; --code-bg:#d5dde9; --code-ink:#333b45; --kbd-bg:#ccd5e2;
+  --rail-bg:#ebf1fa; --rail-hover:#d5dde9; --rail-active:#ccd5e2;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+  font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;}
+a{color:var(--cyan);text-decoration:none;} a:hover{text-decoration:underline;}
+code,kbd{font-family:'zmono',ui-monospace,monospace;font-size:.9em;}
+code{background:var(--code-bg);padding:.1em .35em;border-radius:4px;color:var(--code-ink);}
+kbd{background:var(--kbd-bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
+  padding:.05em .4em;margin-left:.4em;color:var(--accent);font-size:.8em;}
+
+/* The frame: a fixed rail, and a column that can be widened for the pictures. */
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh;}
+.rail{border-right:1px solid var(--line);background:var(--rail-bg);padding:22px 0 40px;
+  position:sticky;top:0;height:100vh;overflow-y:auto;}
+.brand{padding:0 22px 18px;border-bottom:1px solid var(--line);margin-bottom:14px;}
+.brand b{display:block;font-size:1.05rem;letter-spacing:.02em;}
+.brand span{color:var(--muted);font-size:.82rem;}
+.rail a{display:block;padding:9px 22px;color:var(--ink);border-left:2px solid transparent;}
+.rail a em{display:block;color:var(--muted);font-style:normal;font-size:.78rem;line-height:1.35;}
+.rail a:hover{background:var(--rail-hover);text-decoration:none;}
+.rail a.active{border-left-color:var(--accent);background:var(--rail-active);}
+.rail a.active span{color:var(--accent);}
+
+main{padding:34px 40px 90px;min-width:0;}
+.wrap{max-width:var(--width);margin:0 auto;}
+body.wide{--width:100%;}
+.eyebrow{color:var(--muted);text-transform:uppercase;letter-spacing:.09em;font-size:.72rem;margin:0;}
+h1{font-size:1.9rem;margin:.2em 0 .4em;}
+h3{font-size:1.15rem;margin:0 0 .3em;}
+.page-head{margin-bottom:34px;padding-bottom:22px;border-bottom:1px solid var(--line);}
+.page-head p{color:var(--muted);max-width:70ch;}
+.prose{color:var(--muted);max-width:80ch;margin-bottom:14px;}
+.prose em{color:var(--ink);font-style:normal;}
+.note{color:var(--muted);font-size:.9rem;border-left:2px solid var(--line);
+  padding-left:12px;margin-top:14px;max-width:80ch;}
+
+.case{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:22px 24px 24px;margin:0 0 28px;}
+.surfaces{display:flex;align-items:center;gap:8px;margin:16px 0 0;}
+.grow{flex:1;}
+.tab{background:var(--code-bg);color:var(--muted);border:1px solid var(--line);
+  border-bottom:none;border-radius:8px 8px 0 0;padding:7px 14px;cursor:pointer;
+  font:inherit;font-size:.86rem;}
+.tab[aria-selected="true"]{background:var(--term-bg);color:var(--accent);border-color:var(--accent);}
+.tab:hover{color:var(--ink);}
+.wide{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);
+  cursor:pointer;padding:5px 10px;font-size:.9rem;}
+.wide:hover{color:var(--accent);border-color:var(--accent);}
+/* Pressed, like `.asimg` beside it: a toggle that looks identical in both states is a
+   button people press twice to find out which one they are in. */
+.wide[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);}
+.shots{border:1px solid var(--line);border-radius:0 10px 10px 10px;background:var(--term-bg);
+  padding:14px;overflow-x:auto;}
+.shot{display:none;} .shot.on{display:block;}
+.cliview{display:none;} .cliview.on{display:block;}
+/* Inside the shot box the text needs no frame of its own: the box already is one. */
+.shot pre.term{border:none;background:none;border-radius:0;padding:0;margin:0;}
+.asimg{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);
+  cursor:pointer;padding:5px 10px;font:inherit;font-size:.8rem;}
+.asimg:hover{color:var(--accent);border-color:var(--accent);}
+.asimg[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);}
+.case:not([data-surface="cli"]) .asimg{display:none;}
+.shot svg{width:100%;height:auto;display:block;}
+.cmdline{font-family:'zmono',monospace;font-size:.86rem;color:var(--green);
+  padding:0 0 10px;white-space:pre-wrap;word-break:break-word;}
+.cmdline.standalone{padding:10px 14px;background:var(--term-bg);border:1px solid var(--line);
+  border-radius:10px;}
+
+/* The releases page. A release is a heading, the few things worth a picture, and then the
+   whole entry from CHANGELOG.md folded away — the pictures are the news, the list is the
+   record. */
+.release{margin:0 0 46px;}
+.relhead{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);
+  padding-bottom:8px;margin-bottom:6px;}
+.relhead h2{margin:0;font-size:1.5rem;color:var(--accent);}
+.reldate{color:var(--muted);font-size:.84rem;}
+.relhead-line{color:var(--ink);font-size:1.02rem;margin:0 0 22px;max-width:80ch;}
+.relrest{border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  padding:0 22px;margin:8px 0 0;}
+.relrest summary{cursor:pointer;padding:14px 0;color:var(--muted);font-size:.9rem;}
+.relrest summary:hover{color:var(--accent);}
+.relrest[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px;}
+.relbody{padding:0 0 18px;max-width:88ch;}
+.relbody h3{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--accent);margin:20px 0 6px;}
+.relbody ul{margin:0;padding-left:20px;}
+
+/* The index is a list of versions, and each release has its own page. One long scroll of
+   every version was the shape this whole site was rebuilt out of. */
+.relcards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));}
+.relcard{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;text-decoration:none;
+  border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px 16px;}
+.relcard:hover{border-color:var(--accent);}
+.relver{font-weight:600;color:var(--accent);font-size:1.02rem;}
+.relcard .reldate{justify-self:end;align-self:center;}
+.relcard em{grid-column:1/-1;font-style:normal;color:var(--muted);font-size:.86rem;
+  line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  overflow:hidden;}
+.relmore{color:var(--accent);text-decoration:none;font-size:.94rem;}
+.relmore:hover{text-decoration:underline;}
+
+/* The gallery: what a release changed on screen, as the pictures rather than as a diff.
+   Three per surface — the whole set is what `tools/svg_drift.py` writes, and 99 pictures
+   moved between 0.2.5 and 0.3.0. */
+.gallery{margin:0 0 34px;}
+.gallery h3{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:1.05rem;
+  margin:0 0 12px;color:var(--ink);}
+.galcount{color:var(--muted);font-size:.82rem;font-weight:400;}
+.galgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));}
+.galshot{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  padding:12px;min-width:0;
+  /* A release page can carry six captures and the reader sees two. */
+  content-visibility:auto;contain-intrinsic-size:auto 320px;}
+.galshot figcaption{display:flex;align-items:center;gap:8px;margin:0 0 10px;
+  font-size:.8rem;color:var(--muted);}
+.galshot figcaption code{font-size:.8rem;}
+.galshot svg{width:100%;height:auto;display:block;border-radius:8px;}
+.galtag{font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;border-radius:99px;
+  padding:2px 8px;border:1px solid currentColor;}
+.galtag.new{color:var(--accent);}
+.galtag.changed{color:var(--muted);}
+.relbody li{margin:0 0 12px;line-height:1.62;}
+.relbody code{font-family:'zmono',monospace;font-size:.86em;color:var(--accent);}
+.brand em{font-style:normal;color:var(--muted);font-weight:400;font-size:.86rem;}
+
+/* The reference cards come from the old page, where the tables were laid out for one
+   fixed column. Here they have to survive a phone: the wrapper scrolls, the table does
+   not force the page to. */
+.ref{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:20px 24px;margin:0 0 24px;}
+.ref h3{margin-bottom:.1em;}
+.cmds,.keys,pre.term{overflow-x:auto;max-width:100%;}
+pre.term{background:var(--term-bg);border:1px solid var(--line);border-radius:10px;
+  padding:14px 16px;font-family:'zmono',monospace;font-size:.84rem;line-height:1.5;}
+pre.term .g{color:var(--green);} pre.term .r{color:var(--red);}
+pre.term .m{color:var(--muted);} pre.term .y{color:var(--accent);}
+/* Build numbers, in the blue the tool writes every build number in. */
+pre.term .b{color:var(--blue);} pre.term .v{color:var(--violet);}
+.theme-toggle{margin-top:10px;background:var(--rail-hover);color:var(--muted);
+  border:1px solid var(--line);border-radius:6px;padding:.25em .6em;font:inherit;
+  font-size:.78rem;cursor:pointer;}
+.theme-toggle:hover{color:var(--ink);border-color:var(--muted);}
+.aside{color:var(--muted);border-left:2px solid var(--line);padding-left:14px;max-width:80ch;}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.9rem;}
+td,th{border-top:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;}
+td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85rem;}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2px 24px;}
+.keys div{display:flex;gap:10px;padding:4px 0;border-top:1px solid var(--line);}
+.keys span{color:var(--muted);}
+.keys-head{grid-column:1/-1;color:var(--accent);font-size:.78rem;text-transform:uppercase;
+  letter-spacing:.08em;margin-top:14px;}
+.keys-note{color:var(--muted);font-size:.86rem;}
+.df{color:var(--muted);}
+
+/* Two-level rail. The children of the topic being read are shown and the rest folded —
+   seventy entries at once is the wall this rebuild exists to knock down. */
+.rail a.topic{padding:9px 22px;}
+.rail a.child{display:block;padding:5px 22px 5px 36px;color:var(--muted);
+  font-size:.86rem;border-left:2px solid transparent;}
+.rail a.child:hover{background:var(--rail-hover);color:var(--ink);text-decoration:none;}
+.rail a.child.active{color:var(--accent);border-left-color:var(--accent);background:var(--rail-active);}
+.kids{padding-bottom:6px;}
+
+/* Search. `/` focuses it, the arrows walk the results, Enter opens one. */
+.search{padding:0 16px 14px;position:relative;}
+.search input{width:100%;background:var(--term-bg);border:1px solid var(--line);border-radius:8px;
+  color:var(--ink);padding:7px 10px;font:inherit;font-size:.86rem;}
+.search input:focus{outline:none;border-color:var(--accent);}
+#results{position:absolute;left:16px;right:16px;top:40px;z-index:20;background:var(--term-bg);
+  border:1px solid var(--accent);border-radius:8px;max-height:60vh;overflow-y:auto;
+  box-shadow:0 12px 30px rgba(0,0,0,.5);}
+#results a{display:block;padding:7px 12px;border-bottom:1px solid var(--line);}
+#results a:last-child{border-bottom:none;}
+#results a b{display:block;color:var(--ink);font-weight:600;font-size:.88rem;}
+#results a em{display:block;color:var(--muted);font-style:normal;font-size:.78rem;}
+#results a.on{background:var(--code-bg);}
+#results a.on b{color:var(--accent);}
+.hit{color:var(--accent);}
+.empty{padding:10px 12px;color:var(--muted);font-size:.85rem;}
+
+.topbar{display:none;}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr;}
+  .rail{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line);}
+  main{padding:22px 16px 60px;}
+}
+"""
+
+JS = """
+(function () {
+  // ── search ────────────────────────────────────────────────────────────────
+  // Over titles first and text second, because somebody typing "mac" wants the page
+  // about finding by MAC before every page that mentions one.
+  var INDEX = window.__zcliIndex || [];
+  var box = document.getElementById('q');
+  var results = document.getElementById('results');
+  var cursor = 0, shown = [];
+
+  function score(entry, needle) {
+    var title = entry.title.toLowerCase(), text = entry.text.toLowerCase();
+    if (title === needle) return 100;
+    if (title.indexOf(needle) === 0) return 80;
+    if (title.indexOf(needle) !== -1) return 60;
+    if ((entry.blurb || '').toLowerCase().indexOf(needle) !== -1) return 40;
+    if (text.indexOf(needle) !== -1) return 20;
+    return 0;
+  }
+  function context(entry, needle) {
+    var at = entry.text.toLowerCase().indexOf(needle);
+    if (at === -1) return entry.topic || entry.blurb || '';
+    var from = Math.max(0, at - 40);
+    return (from ? '…' : '') + entry.text.slice(from, at + needle.length + 60) + '…';
+  }
+  function draw() {
+    if (!shown.length) {
+      results.innerHTML = '<div class="empty">nothing matches</div>';
+      results.hidden = false;
+      return;
+    }
+    results.innerHTML = shown.map(function (item, index) {
+      return '<a href="' + item.href + '" data-page="' + item.slug + '"' +
+        (index === cursor ? ' class="on"' : '') + '><b>' + item.title + '</b>' +
+        '<em>' + (item.topic ? item.topic + ' · ' : '') + item.context + '</em></a>';
+    }).join('');
+    results.hidden = false;
+  }
+  function search(text) {
+    var needle = text.trim().toLowerCase();
+    if (needle.length < 2) { results.hidden = true; shown = []; return; }
+    shown = INDEX.map(function (entry) {
+      return {
+        slug: entry.slug, title: entry.title, topic: entry.topic,
+        href: window.__zcliBundle ? '#' + entry.slug :
+          (entry.slug === 'index' ? 'index.html' : entry.slug + '.html'),
+        rank: score(entry, needle), context: context(entry, needle)
+      };
+    }).filter(function (item) { return item.rank > 0; })
+      .sort(function (a, b) { return b.rank - a.rank; }).slice(0, 12);
+    cursor = 0;
+    draw();
+  }
+  if (box) {
+    box.addEventListener('input', function () { search(box.value); });
+    box.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') { results.hidden = true; box.blur(); }
+      if (!shown.length) return;
+      if (event.key === 'ArrowDown') { cursor = (cursor + 1) % shown.length; draw(); event.preventDefault(); }
+      if (event.key === 'ArrowUp') { cursor = (cursor - 1 + shown.length) % shown.length; draw(); event.preventDefault(); }
+      if (event.key === 'Enter') {
+        var pick = results.querySelectorAll('a')[cursor];
+        if (pick) pick.click();
+        event.preventDefault();
+      }
+    });
+    document.addEventListener('keydown', function (event) {
+      var typing = /^(INPUT|TEXTAREA)$/.test((event.target.tagName || ''));
+      if (!typing && (event.key === '/' || (event.key === 'k' && (event.metaKey || event.ctrlKey)))) {
+        box.focus(); box.select(); event.preventDefault();
+      }
+    });
+    document.addEventListener('click', function (event) {
+      if (!event.target.closest('.search')) results.hidden = true;
+    });
+  }
+})();
+
+(function () {
+  // Two tabs over one question. The TUI is selected first because it is what somebody
+  // opens; the choice is remembered, because a reader comparing four use cases wants the
+  // same surface on each rather than clicking twice per case.
+  var KEY = 'zcli-surface';
+  var VIEW = 'zcli-cliview';
+  function views(root, pic) {
+    root.querySelectorAll('.case').forEach(function (item) {
+      var button = item.querySelector('.asimg');
+      if (!button) return;
+      button.setAttribute('aria-pressed', String(pic));
+      button.textContent = pic ? 'text' : 'picture';
+      item.querySelectorAll('.cliview').forEach(function (view) {
+        view.classList.toggle('on', view.classList.contains(pic ? 'pic' : 'text'));
+      });
+    });
+  }
+  function apply(root, surface) {
+    root.querySelectorAll('.case').forEach(function (item) {
+      var tabs = item.querySelectorAll('.tab');
+      if (!tabs.length) return;
+      var have = Array.prototype.map.call(tabs, function (t) { return t.dataset.surface; });
+      var want = have.indexOf(surface) === -1 ? have[0] : surface;
+      tabs.forEach(function (tab) {
+        tab.setAttribute('aria-selected', String(tab.dataset.surface === want));
+      });
+      item.querySelectorAll('.shot').forEach(function (shot) {
+        shot.classList.toggle('on', shot.dataset.surface === want);
+      });
+      item.dataset.surface = want;
+    });
+  }
+  function wire(root) {
+    root.addEventListener('click', function (event) {
+      var tab = event.target.closest('.tab');
+      if (tab) {
+        var surface = tab.dataset.surface;
+        try { localStorage.setItem(KEY, surface); } catch (e) {}
+        apply(document, surface);
+        return;
+      }
+      // The CLI answer as text or as a picture of the same capture. Remembered like the
+      // surface, and applied to every case at once: a reader who wants selectable text
+      // wants it on the next use case too.
+      var swap = event.target.closest('.asimg');
+      if (swap) {
+        var pic = swap.getAttribute('aria-pressed') !== 'true';
+        try { localStorage.setItem(VIEW, pic ? 'pic' : 'text'); } catch (e) {}
+        views(document, pic);
+        return;
+      }
+      var wide = event.target.closest('.wide');
+      if (wide) {
+        // A toggle, because that is what a button that looks like this is read as. It
+        // used to cycle three widths — comfortable, wide, and a third that hid the
+        // navigation rail — and the third one broke the page: the rail is the first
+        // column of a grid whose width is declared in the grid, so hiding it left the
+        // content beside a 280px hole. Nobody reported the third state as missing; it was
+        // reported as a second click that breaks the layout, which is the same thing said
+        // from the outside.
+        var on = document.body.classList.toggle('wide');
+        wide.setAttribute('aria-pressed', on ? 'true' : 'false');
+        wide.title = on ? 'Normal width' : 'Wider view';
+      }
+    });
+  }
+  // `?surface=cli` picks the tab from the URL — which makes a link to "the CLI answer to
+  // this question" possible, and gives the browser check something to drive without a
+  // synthetic click.
+  var asked = new URLSearchParams(location.search).get('surface');
+  var saved = asked || 'tui';
+  if (!asked) { try { saved = localStorage.getItem(KEY) || 'tui'; } catch (e) {} }
+  apply(document, saved);
+  // `?view=pic` for the same reason: a link that says "show me the picture" is a link
+  // somebody will want to send.
+  var view = new URLSearchParams(location.search).get('view');
+  if (!view) { try { view = localStorage.getItem(VIEW) || 'text'; } catch (e) {} }
+  views(document, view === 'pic');
+  wire(document);
+  window.__zcliApply = apply;
+  window.__zcliSurface = saved;
+
+  // ── light and dark ────────────────────────────────────────────────────────
+  // One attribute on <html>; every colour on the page is a variable keyed off it,
+  // including the ones inside the captures. Nothing is fetched and nothing is redrawn.
+  var THEME = 'zcli-theme';
+  function paint(name) {
+    document.documentElement.dataset.theme = name;
+    document.querySelectorAll('.theme-toggle').forEach(function (button) {
+      button.textContent = name === 'light' ? '\u25D1 dark' : '\u25D0 light';
+      button.setAttribute('aria-label', 'switch to the ' +
+        (name === 'light' ? 'dark' : 'light') + ' theme');
+    });
+    try { localStorage.setItem(THEME, name); } catch (e) {}
+  }
+  // What the reader asked for, then what they chose last time, then what their system
+  // says — the same order the tool itself resolves `--theme` in.
+  var wanted = new URLSearchParams(location.search).get('theme');
+  if (!wanted) { try { wanted = localStorage.getItem(THEME); } catch (e) {} }
+  if (!wanted) {
+    wanted = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+      ? 'light' : 'dark';
+  }
+  paint(wanted === 'light' ? 'light' : 'dark');
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('.theme-toggle');
+    if (!button) return;
+    paint(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  });
+})();
+"""
+
+ROUTER = """
+(function () {
+  // The bundle is one file pretending to be several pages, because a published artifact
+  // is a single document and a link to `find.html` beside it would not resolve.
+  function show(slug) {
+    var found = false;
+    document.querySelectorAll('section[data-page]').forEach(function (page) {
+      var on = page.dataset.page === slug;
+      page.hidden = !on;
+      found = found || on;
+    });
+    if (!found) { show('index'); return; }
+    document.querySelectorAll('.rail a').forEach(function (link) {
+      link.classList.toggle('active', link.dataset.page === slug);
+    });
+    window.scrollTo(0, 0);
+    // The surface the page already settled on — which respects `?surface=` — rather than
+    // re-reading the stored one, which overrode the URL and made a link to the CLI answer
+    // land on the TUI tab.
+    if (window.__zcliApply) window.__zcliApply(document, window.__zcliSurface || 'tui');
+  }
+  // Clicks are handled directly rather than through the hash. In the artifact viewer the
+  // page runs inside a sandboxed frame where a `hashchange` may never arrive, and the
+  // whole rail then looks dead — which is exactly how this was reported. The hash is
+  // still updated, best effort, so a link to a page keeps working.
+  document.addEventListener('click', function (event) {
+    // Any link that names a page, not only the rail's: the release cards on the
+    // what's-new index are page links sitting in the content.
+    var link = event.target.closest('a[data-page]');
+    if (!link) return;
+    event.preventDefault();
+    show(link.dataset.page);
+    try { history.replaceState(null, '', '#' + link.dataset.page); } catch (e) {}
+  });
+  window.addEventListener('hashchange', function () {
+    show((location.hash || '#index').slice(1));
+  });
+  show((location.hash || '#index').slice(1));
+})();
+"""
+
+
+def capture_colours() -> str:
+    """The colour table the captures read, for the single-file bundle."""
+    from shots import CLI_SHOTS, SNAPS, is_a_theme_picture
+    from theme_map import variables_css
+
+    return variables_css([path for path in [*sorted(CLI_SHOTS.glob("*.svg")),
+                                            *sorted(CLI_SHOTS.glob("*.html")),
+                                            *sorted(SNAPS.glob("*.svg"))]
+                          if not is_a_theme_picture(path.stem)])
+
+
+def font_face() -> str:
+    encoded = base64.b64encode(FONT.read_bytes()).decode()
+    return ("@font-face{font-family:'zmono';"
+            f"src:url(data:font/woff2;base64,{encoded}) format('woff2');font-display:block;}}")
+
+
+def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = "") -> str:
+    """One page. `standalone` writes the CSS and JS inline, for the bundle."""
+    head = (f"<style>{font_face()}{CSS}{capture_colours()}</style>" if standalone else
+            '<link rel="stylesheet" href="assets/site.css">')
+    # The bundle carries the search index inline, because a published artifact is one
+    # file and cannot ask for a second. The multi-file site links it instead. It is by far
+    # the largest thing on a page and byte-for-byte identical on all of them, so inlining
+    # it meant every page held a copy of every other page's text: editing one sentence
+    # rewrote all 88 files, and a diff that touches everything hides the change that was
+    # actually made. It loads before `site.js`, which reads it as that file runs.
+    boot = f"<script>window.__zcliBundle={'true' if standalone else 'false'};</script>"
+    if standalone:
+        boot = f"<script>window.__zcliIndex={search_index()};</script>" + boot
+    tail = boot + (f"<script>{JS}{extra_js}</script>" if standalone else
+                   '<script src="assets/search-index.js"></script>'
+                   '<script src="assets/site.js"></script>')
+    tests = counts()
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{html_mod.escape(title)} · zcli-vsphere</title>
+{head}
+</head><body>
+<div class="layout">
+  <nav class="rail">
+    <div class="brand"><b>zcli-vsphere <em>{_version()}</em></b>
+      <span>{tests['unit']} unit tests · {tests['live read-only'] + tests['live mutating']} live</span>
+      <button class="theme-toggle" type="button">◐ light</button></div>
+    {nav}
+  </nav>
+  <main><div class="wrap">{body}</div></main>
+</div>
+{tail}
+</body></html>"""
+
+
+def build() -> None:
+    gaps = missing()
+    if gaps:
+        sys.exit("the site names shots that do not exist:\n  " + "\n  ".join(gaps))
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    assets = OUT / "assets"
+    assets.mkdir(exist_ok=True)
+    # The captures' own colours, dark and light, scanned from the assets rather than
+    # collected as pages render — so the table does not depend on the order the pages
+    # happen to be built in, and the stylesheet can still be written first.
+    from shots import CLI_SHOTS, SNAPS, is_a_theme_picture
+    from theme_map import variables_css
+
+    captured = [path for path in [*sorted(CLI_SHOTS.glob("*.svg")),
+                                  *sorted(CLI_SHOTS.glob("*.html")),
+                                  *sorted(SNAPS.glob("*.svg"))]
+                if not is_a_theme_picture(path.stem)]
+    # A gallery inlines a capture *as that release shipped it*, read out of git — and a
+    # colour that no current capture uses would otherwise have no variable declared for it,
+    # which renders as nothing at all rather than as the wrong colour.
+    from site_data import RELEASES as _releases
+
+    historical = tuple(text for version in ("main", *(r.version for r in _releases))
+                       for text in gallery_captures(version))
+    colours = variables_css(captured, historical)
+    (assets / "site.css").write_text(font_face() + CSS + colours)
+    (assets / "site.js").write_text(JS)
+    # One copy for the whole site, rather than one per page. See `shell`.
+    (assets / "search-index.js").write_text(f"window.__zcliIndex={search_index()};")
+
+    # One file per page, for reading in the repository or serving as a static site.
+    for page in PAGES:
+        name = "index.html" if page.slug == "index" else f"{page.slug}.html"
+        (OUT / name).write_text(
+            shell(page.title, nav_html(page.slug, bundle=False), page_html(page),
+                  standalone=False))
+        print(f"wrote {OUT / name}")
+
+    # And the same content in one file, for publishing.
+    sections = "\n".join(
+        f'<section data-page="{page.slug}"{"" if page.slug == "index" else " hidden"}>'
+        f"{page_html(page)}</section>"
+        for page in PAGES)
+    BUNDLE.write_text(
+        shell("zcli-vsphere", nav_html("index", bundle=True), sections,
+              standalone=True, extra_js=ROUTER))
+    print(f"wrote {BUNDLE} ({BUNDLE.stat().st_size // 1024} KB)")
+
+
+if __name__ == "__main__":
+    if shutil.which("uv") is None:
+        pass
+    build()

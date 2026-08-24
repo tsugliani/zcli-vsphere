@@ -1,0 +1,1376 @@
+"""One descriptor per object type; every surface reads it.
+
+Ten types times six surfaces would be sixty places to forget something. So each type is
+described once, as data, and the CLI tables, TUI lists, explorer tree, Ctrl+K palette,
+``find --type`` and ``--json`` are all plain functions over these records.
+
+Deliberately no inheritance tree: a type is a record of facts about itself.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from pyVmomi import vim
+
+from . import theme
+
+GB = 1024**3
+MB = 1024**2
+
+
+def tint(role: str | None) -> str:
+    """A descriptor's colour role as a hex, in the palette in force.
+
+    Resolved at draw time rather than at import: a descriptor is built once, when the
+    module loads, and the palette can be switched afterwards — by `--theme light`, or by
+    somebody choosing it in F10 while the app is running.
+    """
+    if role and role.startswith("#"):
+        return role
+    return getattr(theme, role or "", "") or theme.CYAN
+
+
+@dataclass(frozen=True)
+class Column:
+    header: str
+    width: int
+    get: Callable[[dict], str]
+    align: str = "left"  # "right" for numerics — the rule lives here, once
+    grow: bool = False  # a bar column: takes whatever the fixed columns leave over
+    # Size to the longest value instead of the declared width. Names are the column an
+    # operator reads, and a datastore called `storageLocal_10.0.0.51` truncated to twenty
+    # cells on a 200-column terminal is the table lying about how much room it has.
+    fit: bool = False
+    style: Callable[[dict], str] | None = None
+    raw: Callable[[dict], Any] | None = None  # machine value for --json
+    # What to call this column, and what to put in it, where it is shown one per line
+    # rather than under a table header. `ST` reads fine above a four-cell column and as
+    # `st  mnt` on a detail panel it reads as neither a word nor a value. Both fall back
+    # to the table forms, so a column only declares them where the short form hurts.
+    label: str = ""
+    long: Callable[[dict], str] | None = None
+
+    def title(self) -> str:
+        """The name to show beside a value, on its own line."""
+        return self.label or self.header.lower()
+
+    def full(self, row: dict) -> str:
+        """The value to show there — in full, where there is room for it."""
+        return self.long(row) if self.long else self.get(row)
+
+
+@dataclass(frozen=True)
+class ObjectType:
+    tag: str  # "vm" — tree glyph, --type value, palette prefix
+    label: str  # "Virtual machine"
+    plural: str  # "VIRTUAL MACHINES" — palette group header
+    vim_type: type
+    props: tuple[str, ...]  # exactly what the collector fetches
+    columns: tuple[Column, ...]
+    search_fields: tuple[str, ...] = ("name",)
+    detail: Callable[[dict, Any], list[tuple[str, list[tuple[str, str]]]]] | None = None
+    container: bool = False  # can hold children in the explorer
+    # Title-case of the plural is right for every type but the intercapped ones:
+    # "VAPPS".title() is "Vapps", and vApp is a product name, not a word.
+    heading: str = ""
+    # Nerd Font glyph, from the Font Awesome range (U+F000–U+F2FF). That range has been in
+    # every Nerd Font release since v1 and survives the v2→v3 renumbering that moved most
+    # Material Design icons, so it is the safest bet for "whatever font they patched".
+    icon: str = ""  # circle
+    # The *name* of a palette role — "CYAN", "MAC" — rather than a hex, because a hex
+    # written here is read at import and the palette can change after that. `tint` below
+    # resolves it against whichever palette is in force. This was `theme.CYAN` until the
+    # light theme arrived and every type marker in it came out in the dark theme's colours.
+    colour: str = ""      # a role name; falls back to CYAN
+    extra: dict = field(default_factory=dict)
+
+    @property
+    def title(self) -> str:
+        """Heading for a pane showing many of these."""
+        return self.heading or self.plural.title()
+
+
+# vSphere's four inventory root folders. vCenter does not show them and neither do we —
+# they are plumbing, one per lens, and each lens is already named after its own.
+ROOT_FOLDERS = ("vm", "host", "network", "datastore")
+
+# Which root each lens lives under, so a folder from another subtree cannot leak in.
+LENS_ROOT = {"vms": "vm", "hosts": "host", "storage": "datastore", "networks": "network"}
+
+
+def folder_root(path: str) -> str:
+    """The inventory root a path sits under: ``/dc/datastore/…`` -> ``datastore``."""
+    parts = [p for p in path.split("/") if p]
+    return parts[1] if len(parts) > 1 else ""
+
+
+def is_root_folder(row: dict) -> bool:
+    path = row.get("path", "")
+    parts = [p for p in path.split("/") if p]
+    return row.get("tag") == "f" and len(parts) == 2 and parts[1] in ROOT_FOLDERS
+
+
+def is_root_pool(row: dict) -> bool:
+    """The invisible "Resources" pool every cluster and standalone host carries.
+
+    Its parent is the compute resource itself rather than another pool, which is what
+    distinguishes it from a pool somebody created. vCenter's own inventory does not show
+    it either — the cluster *is* that pool.
+
+    Presentation only: it must stay in the inventory rows, because it is a perfectly valid
+    placement target and is the pool ``sync`` and ``deploy`` auto-select when a cluster has
+    no others.
+    """
+    if row.get("tag") != "rp":
+        return False
+    parent = row.get("parent")
+    return parent is not None and isinstance(parent, vim.ComputeResource)
+
+
+# Set by `--no-icons` for the length of one run. `None` means "ask the saved setting",
+# which is what the TUI does through F10 — a flag is for the terminal you happen to be on
+# right now (an ssh session into a box with no Nerd Font, a CI log), not a preference worth
+# saving.
+_ICONS: bool | None = None
+
+
+def set_icons(on: bool | None) -> None:
+    """Force icons on or off for this run, or hand the answer back to the config."""
+    global _ICONS
+    _ICONS = on
+
+
+def icons_on() -> bool:
+    """Whether to draw type icons, flag first and the saved setting second."""
+    if _ICONS is not None:
+        return _ICONS
+    from . import config
+
+    return config.settings().icons
+
+
+def marker(tag: str) -> Any:
+    """`type_marker` for whatever this run decided about icons."""
+    return type_marker(tag, icons_on())
+
+
+def type_marker(tag: str, icons: bool) -> Any:
+    """The "what kind of thing is this" cell, as an icon or as coloured text.
+
+    Both forms are exactly four cells wide, so a list does not reflow when the setting
+    changes. Without a Nerd Font the icons render as boxes, which is why the text form
+    exists and why it is coloured rather than plain: the type is still conveyed, by hue and
+    three letters instead of a glyph.
+
+    Lives here rather than in the TUI's widgets because the command line wants the same
+    marker and cannot import Textual to get it — and two implementations of "what colour
+    is a datastore" is exactly the drift the descriptors exist to prevent.
+    """
+    from rich.text import Text
+
+    spec = TYPES.get(tag)
+    colour = tint(spec.colour if spec else "")
+    if icons and spec and spec.icon:
+        return Text(f"{spec.icon}   ", style=colour)
+    return Text(f"{tag:<4}", style=colour)
+
+
+def is_agent(row: dict) -> bool:
+    """A VM whose lifecycle something else owns: vCLS, EAM appliances and the like.
+
+    These are infrastructure, not workload. They belong in the VMs & Folders view, where
+    you go to see everything, and not in Hosts & Clusters, where they are noise between
+    the machines someone actually deployed.
+    """
+    return row.get("tag") == "vm" and row.get("config.managedBy") is not None
+
+
+# ── formatting helpers ───────────────────────────────────────────────────────
+
+
+def _g(row: dict, key: str, default: Any = None) -> Any:
+    value = row.get(key, default)
+    return default if value is None else value
+
+
+def mhz_limit(allocation) -> str:
+    """A CPU limit in the unit an operator reads. ``-1`` means unlimited, not minus one."""
+    if allocation is None:
+        return theme.DASH
+    limit = getattr(allocation, "limit", None)
+    if limit is None or limit < 0:
+        return "unlimited"
+    return f"{limit / 1000:.1f} GHz" if limit >= 1000 else f"{limit} MHz"
+
+
+def mb_limit(allocation) -> str:
+    if allocation is None:
+        return theme.DASH
+    limit = getattr(allocation, "limit", None)
+    if limit is None or limit < 0:
+        return "unlimited"
+    return f"{limit / 1024:.0f} GB" if limit >= 1024 else f"{limit} MB"
+
+
+def _limit_of(allocation) -> int | None:
+    """A resource limit as a number, or `null` for unlimited — never the word."""
+    limit = getattr(allocation, "limit", None) if allocation is not None else None
+    return None if limit is None or limit < 0 else int(limit)
+
+
+def _shares_of(allocation):
+    """`{"level": "normal"}`, or the number when somebody set one themselves."""
+    shares = getattr(allocation, "shares", None) if allocation is not None else None
+    if shares is None:
+        return None
+    level = getattr(shares, "level", "") or ""
+    out = {"level": str(level)}
+    if str(level) == "custom":
+        out["shares"] = getattr(shares, "shares", None)
+    return out
+
+
+def shares_text(allocation) -> str:
+    """``normal`` or ``custom 8000`` — the level unless somebody set a number themselves."""
+    if allocation is None:
+        return theme.DASH
+    shares = getattr(allocation, "shares", None)
+    if shares is None:
+        return theme.DASH
+    level = getattr(shares, "level", "")
+    return f"custom {shares.shares}" if level == "custom" else str(level)
+
+
+def size_gb(value: int | None) -> str:
+    if not value:
+        return theme.DASH
+    gb = value / GB
+    return f"{gb:.1f} TB".replace(f"{gb:.1f}", f"{gb / 1024:.1f}") if gb >= 1024 else f"{gb:.0f} GB"
+
+
+def human_bytes(value: int | float | None) -> str:
+    if not value:
+        return theme.DASH
+    gb = float(value) / GB
+    if gb >= 1024:
+        return f"{gb / 1024:.1f} TB"
+    if gb >= 1:
+        return f"{gb:.1f} GB"
+    return f"{float(value) / MB:.0f} MB"
+
+
+def plural(count: int, noun: str, many: str = "") -> str:
+    """`1 host`, `3 hosts`. Defined twice byte-for-byte — in `storage` and in the detail
+    screen — while its siblings above it lived here, and written inline eighteen more
+    times, one of which printed `1 tasks` beside a comment complaining about it.
+
+    `many` for the nouns English does not pluralise with an `s`: `plural(6, "child",
+    "children")`. Passing the whole word rather than a suffix, because the ones that need
+    this are the ones that change more than their ending.
+    """
+    if count == 1:
+        return f"{count} {noun}"
+    return f"{count} {many or noun + 's'}"
+
+
+def ago(seconds: float | None, *, never: str = "never") -> str:
+    """How long ago, in one unit, for something whose age is worth a glance.
+
+    Four copies of this existed — the environment manager's, the CLI's, the search
+    index's and the release feed's — with three different sets of thresholds. These are
+    the sticky ones the two cache displays used: a unit holds until half again past its
+    ceiling, so a value does not flip to `1m ago` at sixty-one seconds and back on the
+    next redraw. A minute is the floor, because `0m ago` reads as broken.
+    """
+    if not seconds and seconds != 0:
+        return never
+    seconds = int(max(0.0, seconds))
+    if seconds < 90:
+        return f"{seconds}s ago"
+    if seconds < 5400:
+        return f"{max(seconds // 60, 1)}m ago"
+    if seconds < 172800:
+        return f"{seconds // 3600}h ago"
+    return f"{seconds // 86400}d ago"
+
+
+def short_host(name: str) -> str:
+    """Drop the domain from a hostname — but never from an address.
+
+    Every host in a cluster shares a domain, so it is noise. Splitting on the first dot
+    turns 10.0.0.50 into "172", which is how a perfectly good table starts lying.
+    """
+    first = name.split(".")[0]
+    return name if first.isdigit() else first
+
+
+def short_guest(row: dict) -> str:
+    """Guest OS names are written for a form field, not a column: "Other 3.x or later
+    Linux (64-bit)" is 33 characters of which four matter."""
+    name = _g(row, "config.guestFullName", theme.DASH)
+    return (
+        name.replace(" or later", "")
+        .replace("(64-bit)", "(64)")
+        .replace("(32-bit)", "(32)")
+        .replace("Microsoft Windows", "Windows")
+    )
+
+
+def mem_cell(row: dict) -> str:
+    """A 128 MB appliance must not render as "0 GB"."""
+    mb = _g(row, "config.hardware.memoryMB", 0)
+    return f"{mb / 1024:.0f} GB" if mb >= 1024 else f"{mb:.0f} MB"
+
+
+def power_cell(row: dict) -> str:
+    glyph, _ = theme.power_glyph(_g(row, "runtime.powerState", ""))
+    state = _g(row, "runtime.powerState", "")
+    return f"{glyph} {'on' if state == 'poweredOn' else 'off' if state == 'poweredOff' else 'susp'}"
+
+
+def power_style(row: dict) -> str:
+    return theme.power_glyph(_g(row, "runtime.powerState", ""))[1]
+
+
+def vm_cpu_pct(row: dict) -> float:
+    """Usage against what this VM could use: its vCPUs times the host's clock, which
+    vCenter totals into `summary.runtime.maxCpuUsage` so nothing has to ask the host."""
+    used = _g(row, "summary.quickStats.overallCpuUsage", 0)
+    ceiling = _g(row, "summary.runtime.maxCpuUsage", 0)
+    return (used / ceiling * 100) if ceiling else 0.0
+
+
+def vm_mem_pct(row: dict) -> float:
+    """Active memory against configured.
+
+    Active rather than consumed: the question a group of VMs is read for is which one is
+    working, and consumed answers what the host handed over — which stays high long after
+    the guest went quiet.
+    """
+    used = _g(row, "summary.quickStats.guestMemoryUsage", 0)
+    total = _g(row, "config.hardware.memoryMB", 0)
+    return (used / total * 100) if total else 0.0
+
+
+def vm_consumed_pct(row: dict) -> float:
+    """Consumed memory against configured — what the host handed over.
+
+    Routinely sits near 100% and stays there, which is the normal steady state rather than
+    a problem, so surfaces draw it in a flat colour instead of the usage gradient.
+    """
+    used = _g(row, "summary.quickStats.hostMemoryUsage", 0)
+    total = _g(row, "config.hardware.memoryMB", 0)
+    return (used / total * 100) if total else 0.0
+
+
+def tools_cell(row: dict) -> str:
+    running = _g(row, "guest.toolsRunningStatus", "")
+    if running == "guestToolsRunning":
+        return "running"
+    if running == "guestToolsNotRunning":
+        return "stopped"
+    return theme.DASH
+
+
+def tools_style(row: dict) -> str:
+    status = _g(row, "guest.toolsVersionStatus2", "")
+    if _g(row, "guest.toolsRunningStatus") != "guestToolsRunning":
+        return "muted"
+    return "warn" if status in ("guestToolsNeedUpgrade", "guestToolsSupportedOld") else "ok"
+
+
+# Cells for the bar inside a usage cell. Module-level because a Column.get takes only the
+# row: how wide the output may be is a property of the terminal, not of the object being
+# rendered. render.table sets it once per table from the space the fixed columns leave.
+_bar_cells = 10
+
+# The " 100%" that follows every bar, so a column width and a bar width convert cleanly.
+USAGE_SUFFIX = 5
+
+
+def set_bar_cells(cells: int) -> None:
+    global _bar_cells
+    _bar_cells = cells
+
+
+def bar_cells() -> int:
+    return _bar_cells
+
+
+# A fitted column is the first one in every table, so a single pathological name pushes
+# every other column right and off a narrow terminal. Forty cells is past the longest name
+# in any environment measured so far and still leaves room for the rest.
+FIT_MAX = 40
+
+
+def column_width(column: Column, rows: list[dict]) -> int:
+    """What a column needs for the rows it is about to show, bounded by what it may take.
+
+    Textual measures a column itself given `width=None`, but it measures without a bound,
+    and every column here is followed by another one. So:
+
+    * a bar is not measured at all — its cell count is what the cell rendering was computed
+      from, so it has to be decided before the row exists;
+    * a name may pass its declared width, up to `FIT_MAX`, because that number was chosen
+      against one environment and every environment since has been asked to fit it;
+    * everything else may shrink below its declared width but never exceed it. `TYPE` took
+      seven cells to say `dvpg`; a VLAN trunk list is `100,1636,2636,3336,674` and would
+      take twenty-two, pushing the switch name off the row.
+    """
+    if column.grow:
+        return column.width
+    cap = FIT_MAX if column.fit else column.width
+    widest = max((len(str(column.get(row))) for row in rows), default=0)
+    return min(cap, max(len(column.header), widest))
+
+
+def usage_cell(used: float, total: float) -> str:
+    if not total:
+        return theme.DASH
+    pct = used / total * 100
+    return theme.bar_pct(pct, _bar_cells)
+
+
+# ── Virtual machine ──────────────────────────────────────────────────────────
+
+VM_PROPS = (
+    "name",
+    # Set by whatever owns the VM's lifecycle. vCLS agents report
+    # ("VirtualCenter", "vcls-entity"); EAM agents report their own extension. It is the
+    # supported way to recognise a system VM — far better than matching on a name prefix.
+    "config.managedBy",
+    "runtime.powerState",
+    # A VM waiting on an answer is powered on, frozen, and looks perfectly healthy in
+    # every list. One scalar to make it visible.
+    "runtime.question",
+    "runtime.host",
+    # Where it belongs when it is not yet running anywhere. A VM being cloned has no host
+    # for the length of the copy but knows its pool from the start, and the pool knows its
+    # cluster — which is the place the tree should draw it, rather than beside its
+    # datacenter for a minute and then jumping.
+    "resourcePool",
+    "runtime.bootTime",
+    "config.template",
+    "config.uuid",
+    "config.instanceUuid",
+    "config.version",
+    "config.firmware",
+    "config.guestFullName",
+    "config.annotation",
+    "config.hardware.numCPU",
+    "config.hardware.numCoresPerSocket",
+    "config.hardware.memoryMB",
+    "config.cpuHotAddEnabled",
+    "config.memoryHotAddEnabled",
+    "guest.hostName",
+    "guest.ipAddress",
+    "guest.toolsRunningStatus",
+    "guest.toolsVersionStatus2",
+    "guest.toolsVersion",
+    "summary.quickStats.overallCpuUsage",
+    "summary.quickStats.guestMemoryUsage",
+    # What the host has actually handed over, as against what the guest is touching. The
+    # pair is the point: a wide gap is memory that could be reclaimed.
+    "summary.quickStats.hostMemoryUsage",
+    # The denominator for that usage, which vCenter has already worked out: vCPUs times
+    # the host's clock. One more scalar on a list collect, and it is what lets a vApp draw
+    # a CPU bar per member without asking the host anything.
+    "summary.runtime.maxCpuUsage",
+    "summary.storage.committed",
+    "summary.storage.uncommitted",
+    "parent",
+)
+
+VM = ObjectType(
+    tag="vm",
+    colour="INK",
+    icon="\uf108",  # desktop
+    label="Virtual machine",
+    plural="VIRTUAL MACHINES",
+    vim_type=vim.VirtualMachine,
+    props=VM_PROPS,
+    search_fields=("name", "guest.ipAddress", "guest.hostName"),
+    columns=(
+        Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
+        Column("PWR", 5, power_cell, style=power_style,
+               raw=lambda r: _g(r, "runtime.powerState")),
+        Column("GUEST", 20, short_guest, raw=lambda r: _g(r, "config.guestFullName")),
+        Column("CPU", 4, lambda r: str(_g(r, "config.hardware.numCPU", 0)), align="right",
+               raw=lambda r: _g(r, "config.hardware.numCPU", 0)),
+        Column("MEM", 7, mem_cell, align="right",
+               raw=lambda r: _g(r, "config.hardware.memoryMB", 0)),
+        Column("IP ADDRESS", 15, lambda r: _g(r, "guest.ipAddress", theme.DASH),
+               raw=lambda r: _g(r, "guest.ipAddress")),
+        Column("TOOLS", 8, tools_cell, style=tools_style,
+               raw=lambda r: _g(r, "guest.toolsRunningStatus")),
+    ),
+)
+
+TEMPLATE = ObjectType(
+    tag="tpl",
+    colour="AMBER",
+    icon="\uf24d",  # clone
+    label="Template",
+    plural="TEMPLATES",
+    vim_type=vim.VirtualMachine,
+    props=VM_PROPS,
+    columns=(
+        Column("NAME", 26, lambda r: _g(r, "name", "?"), fit=True),
+        Column("GUEST", 24, short_guest, raw=lambda r: _g(r, "config.guestFullName")),
+        Column("CPU", 4, lambda r: str(_g(r, "config.hardware.numCPU", 0)), align="right",
+               raw=lambda r: _g(r, "config.hardware.numCPU", 0)),
+        Column("MEM", 7, mem_cell, align="right",
+               raw=lambda r: _g(r, "config.hardware.memoryMB", 0)),
+        Column("SIZE", 9, lambda r: human_bytes(_g(r, "summary.storage.committed")),
+               align="right", raw=lambda r: _g(r, "summary.storage.committed")),
+    ),
+)
+
+# ── Host ─────────────────────────────────────────────────────────────────────
+
+HOST_PROPS = (
+    "name",
+    "runtime.connectionState",
+    "runtime.powerState",
+    "runtime.inMaintenanceMode",
+    "runtime.bootTime",
+    "summary.hardware.model",
+    "summary.hardware.vendor",
+    "summary.hardware.cpuModel",
+    "summary.hardware.cpuMhz",
+    "summary.hardware.numCpuCores",
+    "summary.hardware.numCpuPkgs",
+    "summary.hardware.memorySize",
+    "summary.quickStats.overallCpuUsage",
+    "summary.quickStats.overallMemoryUsage",
+    "config.product.version",
+    "config.product.build",
+    "vm",
+    "datastore",
+    "network",
+    "parent",
+)
+
+
+def being_created(row: dict) -> bool:
+    """Whether this VM is registered but not finished being built.
+
+    A clone appears in the inventory seconds after it starts — measured at 2.4s, with the
+    task at 40% — and vCenter gives a client no way to tie it to the task that is making
+    it: the task belongs to the source, and the destination carries none. What the
+    destination does lack is its instance uuid, which is assigned when the copy completes.
+    Every finished VM has one.
+    """
+    if row.get("tag") not in ("vm", "tpl"):
+        return False
+    # Two signals, because either alone is ambiguous. An unset property is *absent* from a
+    # collected row rather than None, so "no uuid" cannot be told from "never asked for
+    # it" — and a VM can briefly have no host for other reasons. Together they are only
+    # true of something vCenter is still building: every registered VM has both.
+    return not row.get("config.instanceUuid") and not row.get("runtime.host")
+
+
+def host_state(row: dict) -> str:
+    if _g(row, "runtime.inMaintenanceMode"):
+        return "mnt"
+    state = _g(row, "runtime.connectionState", "")
+    # `ok` and `mnt` are abbreviations — words chosen to be short. `state[:9]` was not:
+    # it printed `disconnec` and `notRespon`, which are the two states a host listing is
+    # read to find. The column's declared four cells are a floor, so `ST` grows to hold
+    # the whole word on the rare row that has one and stays four wide otherwise.
+    return "ok" if state == "connected" else state
+
+
+def host_state_long(row: dict) -> str:
+    """The same answer with room to say it. `mnt` is a column heading's worth of state."""
+    if _g(row, "runtime.inMaintenanceMode"):
+        return "Maintenance Mode"
+    return _g(row, "runtime.connectionState", "") or "unknown"
+
+
+def host_version_long(row: dict) -> str:
+    """`ESXi 8.0 Update 3c` — the name everybody actually says.
+
+    Not `8.0.3 build 24414501 (ESXi 8.0 Update 3c)`: the version and the build are the
+    same fact said twice more, and nobody discusses a host by its build number. Where the
+    feed cannot name the build — never fetched, or an OEM image it does not carry — the
+    version and build are all there is, and they are better than an empty field.
+    """
+    from . import lifecycle
+
+    version = _g(row, "config.product.version", "")
+    build = _g(row, "config.product.build", "")
+    named = lifecycle.running(lifecycle.cached("esxi"), build)
+    return named.name if named else lifecycle.version_text(version, build,
+                                                           lifecycle.cached("esxi"))
+
+
+def host_state_style(row: dict) -> str:
+    if _g(row, "runtime.inMaintenanceMode"):
+        return theme.WARN_C
+    return theme.state_colour(_g(row, "runtime.connectionState"))
+
+
+def _host_cpu_pct(row: dict) -> float:
+    total = _g(row, "summary.hardware.cpuMhz", 0) * _g(row, "summary.hardware.numCpuCores", 0)
+    return (_g(row, "summary.quickStats.overallCpuUsage", 0) / total * 100) if total else 0.0
+
+
+def _host_mem_pct(row: dict) -> float:
+    total = _g(row, "summary.hardware.memorySize", 0) / MB
+    return (_g(row, "summary.quickStats.overallMemoryUsage", 0) / total * 100) if total else 0.0
+
+
+def host_version(row: dict) -> str:
+    """The running version, marked when a newer build exists on its own release line.
+
+    Display only — the machine value stays the bare version, because a script branching on
+    an ESXi version must not have to know what an arrow means.
+    """
+    from . import lifecycle
+
+    version = _g(row, "config.product.version", theme.DASH)
+    if lifecycle.for_host(lifecycle.cached("esxi"), row) is not None:
+        return f"{version} {theme.UP}"
+    return version
+
+
+def host_version_style(row: dict) -> str:
+    from . import lifecycle
+
+    if lifecycle.for_host(lifecycle.cached("esxi"), row) is not None:
+        return theme.GREEN
+    return theme.INK
+
+
+def host_cpu(row: dict) -> str:
+    total = _g(row, "summary.hardware.cpuMhz", 0) * _g(row, "summary.hardware.numCpuCores", 0)
+    return usage_cell(_g(row, "summary.quickStats.overallCpuUsage", 0), total)
+
+
+def host_mem(row: dict) -> str:
+    total = _g(row, "summary.hardware.memorySize", 0) / MB
+    return usage_cell(_g(row, "summary.quickStats.overallMemoryUsage", 0), total)
+
+
+HOST = ObjectType(
+    tag="h",
+    colour="CYAN",
+    icon="\uf233",  # server
+    label="Host",
+    plural="HOSTS",
+    vim_type=vim.HostSystem,
+    props=HOST_PROPS,
+    container=True,
+    columns=(
+        Column("NAME", 21, lambda r: _g(r, "name", "?"), fit=True),
+        Column("ST", 4, host_state, style=host_state_style,
+               label="state", long=host_state_long,
+               raw=lambda r: _g(r, "runtime.connectionState")),
+        Column("CPU", 15, host_cpu, grow=True, style=lambda r: theme.gradient(_host_cpu_pct(r)),
+               raw=lambda r: round(_host_cpu_pct(r), 1)),
+        Column("MEM", 15, host_mem, grow=True, style=lambda r: theme.gradient(_host_mem_pct(r)),
+               raw=lambda r: round(_host_mem_pct(r), 1)),
+        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "vm", []) or [])),
+        Column("VER", 8, host_version, style=host_version_style,
+               label="version", long=host_version_long,
+               raw=lambda r: _g(r, "config.product.version")),
+    ),
+)
+
+# ── Cluster ──────────────────────────────────────────────────────────────────
+
+CLUSTER_PROPS = (
+    "name",
+    "summary",
+    "configuration.drsConfig.enabled",
+    "configuration.drsConfig.defaultVmBehavior",
+    "configuration.dasConfig.enabled",
+    "host",
+    # A cluster's shared storage and networks. Collected because `related` reads reference
+    # properties off the row it was given, and without these a cluster page could reach
+    # its hosts and its VMs but not the datastores or the portgroups they all depend on —
+    # which are the two questions a cluster is usually opened to answer.
+    "datastore",
+    "network",
+    "resourcePool",
+    "parent",
+)
+
+
+def _sum(row: dict, attr: str, default: Any = None) -> Any:
+    """Read an attribute off an already-fetched summary object.
+
+    Some summary fields are not addressable as property paths (currentEVCModeKey is
+    rejected on 8.0.3), so the whole summary is collected and read locally. Still one
+    round trip, and immune to per-version path differences.
+    """
+    value = getattr(row.get("summary"), attr, None)
+    return default if value is None else value
+
+
+def drs_cell(row: dict) -> str:
+    if not _g(row, "configuration.drsConfig.enabled"):
+        return "off"
+    behaviour = str(_g(row, "configuration.drsConfig.defaultVmBehavior", ""))
+    # The three vSphere knows are abbreviated by name. Anything else is a value this tool
+    # has not met, and `behaviour[:4]` turned it into four characters of nonsense rather
+    # than admitting so — the column's five cells are a floor and can hold the whole word.
+    return {"fullyAutomated": "full", "partiallyAutomated": "part", "manual": "man"}.get(
+        behaviour, behaviour
+    )
+
+
+CLUSTER = ObjectType(
+    tag="cl",
+    colour="CYAN",
+    icon="\uf0e8",  # sitemap
+    label="Cluster",
+    plural="CLUSTERS",
+    vim_type=vim.ClusterComputeResource,
+    props=CLUSTER_PROPS,
+    container=True,
+    columns=(
+        Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
+        Column("HOSTS", 6, lambda r: str(_sum(r, "numHosts", 0)), align="right",
+               raw=lambda r: _sum(r, "numHosts", 0)),
+        Column("CPU", 11, lambda r: f"{_sum(r, 'totalCpu', 0) / 1000:.0f} GHz", align="right",
+               raw=lambda r: _sum(r, "totalCpu", 0)),   # MHz, as vCenter reports it
+        Column("MEM", 9, lambda r: human_bytes(_sum(r, "totalMemory")), align="right",
+               raw=lambda r: _sum(r, "totalMemory", 0)),
+        Column("DRS", 5, drs_cell,
+               style=lambda r: "ok" if _g(r, "configuration.drsConfig.enabled") else "muted",
+               raw=lambda r: _g(r, "configuration.drsConfig.defaultVmBehavior")
+               if _g(r, "configuration.drsConfig.enabled") else None),
+        Column("HA", 4, lambda r: "on" if _g(r, "configuration.dasConfig.enabled") else "off",
+               style=lambda r: "ok" if _g(r, "configuration.dasConfig.enabled") else "muted",
+               raw=lambda r: bool(_g(r, "configuration.dasConfig.enabled"))),
+        # `null` rather than the em dash the table draws: a mode that is not set is
+        # absent, and a script testing for it should test for absence.
+        Column("EVC", 10, lambda r: _sum(r, "currentEVCModeKey", theme.DASH),
+               raw=lambda r: _sum(r, "currentEVCModeKey", None)),
+    ),
+)
+
+# ── Datastore ────────────────────────────────────────────────────────────────
+
+DS_PROPS = (
+    # vSphere's own answer to "is this shared storage": false for a local disk, which is
+    # what tells a partial mount apart from a datastore that is meant to be on one host.
+    "summary.multipleHostAccess",
+    "name",
+    "summary.type",
+    "summary.capacity",
+    "summary.freeSpace",
+    "summary.uncommitted",
+    "summary.accessible",
+    "summary.maintenanceMode",
+    "vm",
+    "host",
+    "parent",
+)
+
+
+def _ds_pct(row: dict) -> float:
+    cap = _g(row, "summary.capacity", 0)
+    return ((cap - _g(row, "summary.freeSpace", 0)) / cap * 100) if cap else 0.0
+
+
+def ds_used(row: dict) -> str:
+    cap = _g(row, "summary.capacity", 0)
+    free = _g(row, "summary.freeSpace", 0)
+    return usage_cell(cap - free, cap)
+
+
+def ds_used_style(row: dict) -> str:
+    cap = _g(row, "summary.capacity", 0)
+    if not cap:
+        return "muted"
+    return theme.gradient(_ds_pct(row))
+
+
+DATASTORE = ObjectType(
+    tag="ds",
+    colour="BLUE",
+    icon="\uf1c0",  # database
+    label="Datastore",
+    plural="DATASTORES",
+    vim_type=vim.Datastore,
+    props=DS_PROPS,
+    columns=(
+        Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
+        Column("TYPE", 7, lambda r: _g(r, "summary.type", theme.DASH),
+               raw=lambda r: _g(r, "summary.type")),
+        Column("CAPACITY", 10, lambda r: human_bytes(_g(r, "summary.capacity")), align="right",
+               raw=lambda r: _g(r, "summary.capacity", 0)),
+        Column("FREE", 10, lambda r: human_bytes(_g(r, "summary.freeSpace")), align="right",
+               raw=lambda r: _g(r, "summary.freeSpace", 0)),
+        Column("USED", 16, ds_used, grow=True, style=ds_used_style, raw=lambda r: round(_ds_pct(r), 1)),
+        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "vm", []) or [])),
+    ),
+)
+
+# ── Network ──────────────────────────────────────────────────────────────────
+
+NET_PROPS = ("name", "summary.accessible", "host", "vm", "parent")
+DVPG_PROPS = (
+    "name",
+    # The portgroup key, as the host's own network config refers to its ports. Collected
+    # here rather than read off the managed object where it is needed: this batch already
+    # crosses the wire for every portgroup, and reading `.key` per object afterwards cost
+    # one round trip each — 33 of them, 1.1s, on every host page.
+    "key",
+    "config.defaultPortConfig",
+    "config.distributedVirtualSwitch",
+    "config.numPorts",
+    "config.type",
+    # True for the switch's uplink portgroup, which carries the physical NICs and can never
+    # hold a VM. vCenter lists it beside the real ones, so anything offering a network to
+    # place something on has to know the difference — the name is not reliable, since an
+    # operator can rename it to anything.
+    "config.uplink",
+    "host",
+    "vm",
+    "parent",
+)
+
+def pg_kind(row: dict) -> str:
+    """What the portgroup is, including the one kind you must not place a VM on.
+
+    An uplink is a distributed portgroup as far as vCenter is concerned, and listing it as
+    one hides the only fact about it that changes what you can do with it.
+    """
+    if row.get("_uplink"):
+        return "uplink"
+    return _g(row, "_kind", "std")
+
+
+def pg_kind_style(row: dict) -> str:
+    if row.get("_uplink"):
+        return theme.ORANGE
+    if row.get("summary.accessible") is False:
+        return theme.RED
+    return theme.CYAN if row.get("_kind") == "dvpg" else theme.MUTED
+
+
+def pg_vlan(row: dict) -> str:
+    """VLAN 0 is not a VLAN. vSphere stores "no tagging" as zero, and a column of zeroes
+    reads as an id somebody configured rather than as the absence of one.
+
+    "untagged" rather than "none", because one of the provider's networks is itself called
+    `none` and a column that can say the same word about two different things is worse
+    than the zero it replaced.
+    """
+    text = str(_g(row, "_vlan", theme.DASH))
+    return "untagged" if text in ("0", "0-0") else text
+
+
+def pg_vlan_raw(row: dict):
+    """A VLAN id as a number, a trunk as the range vCenter gave, absence as `null`.
+
+    Three answers because vSphere has three: a plain id, a trunk carrying a list or a
+    range, and zero — which is not VLAN zero but "no tagging at all", and a script reading
+    `0` as an id would be reading a value nobody configured.
+    """
+    text = str(_g(row, "_vlan", "") or "").strip()
+    if text in ("", "0", "0-0", theme.DASH):
+        return None
+    return int(text) if text.isdigit() else text
+
+
+def pg_vlan_style(row: dict) -> str:
+    text = str(_g(row, "_vlan", ""))
+    if text in ("0", "0-0", "", theme.DASH):
+        return theme.MUTED
+    if text == "mixed":
+        # The same portgroup name on different VLANs across hosts: a misconfiguration you
+        # would otherwise only find when a VM lands on the wrong host.
+        return theme.ORANGE
+    if text.startswith("pvlan"):
+        return theme.VIOLET
+    return theme.BLUE if ("-" in text or "," in text) else theme.INK
+
+
+def pg_name_style(row: dict) -> str:
+    return theme.RED if row.get("summary.accessible") is False else theme.INK
+
+
+NETWORK = ObjectType(
+    tag="pg",
+    colour="MAC",
+    icon="\uf1e0",  # share-alt
+    label="Network",
+    plural="NETWORKS",
+    vim_type=vim.Network,
+    props=NET_PROPS,
+    columns=(
+        Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True, style=pg_name_style),
+        Column("TYPE", 6, pg_kind, style=pg_kind_style, raw=pg_kind),
+        Column("VLAN", 10, pg_vlan, style=pg_vlan_style, raw=pg_vlan_raw),
+        Column("SWITCH", 18, lambda r: _g(r, "_switch", theme.DASH),
+               raw=lambda r: _g(r, "_switch")),
+        Column("PORTS", 8, lambda r: _g(r, "_ports", theme.DASH), align="right",
+               # A number where vCenter gave one: an uplink group reports its port count
+               # as a string and a dash where it has none.
+               raw=lambda r: int(_g(r, "_ports")) if str(_g(r, "_ports", "")).isdigit()
+               else None),
+        # How many hosts can see it. A portgroup present on three hosts of five is a
+        # placement trap, and nothing else in the list would tell you.
+        Column("HOSTS", 5, lambda r: str(len(_g(r, "host", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "host", []) or [])),
+        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "vm", []) or [])),
+    ),
+)
+
+DVSWITCH = ObjectType(
+    tag="dvs",
+    colour="MAC",
+    icon="\uf0ec",  # exchange
+    label="Distributed switch",
+    plural="SWITCHES",
+    vim_type=vim.DistributedVirtualSwitch,
+    props=("name", "summary.numPorts", "summary.hostMember", "config.uuid", "parent"),
+    container=True,
+    columns=(
+        Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True),
+        Column("PORTS", 8, lambda r: str(_g(r, "summary.numPorts", 0)), align="right",
+               raw=lambda r: _g(r, "summary.numPorts", 0)),
+        Column(
+            "HOSTS", 6, lambda r: str(len(_g(r, "summary.hostMember", []) or [])),
+            align="right", raw=lambda r: len(_g(r, "summary.hostMember", []) or []),
+        ),
+    ),
+)
+
+# ── vApp / resource pool / folder / datacenter ────────────────────────────────
+
+VAPP_PROPS = (
+    "name",
+    "vAppConfig.product",
+    "vAppConfig.property",
+    "vAppConfig.entityConfig",
+    "vAppConfig.ipAssignment",
+    "summary.config.cpuAllocation",
+    "summary.config.memoryAllocation",
+    "runtime.cpu",
+    "runtime.memory",
+    "vm",
+    "resourcePool",
+    "parent",
+    # A vApp lives in two hierarchies at once: `parent` is the resource pool it draws
+    # against, which is the path this tool builds for it, and `parentFolder` is where it
+    # appears in VMs & Folders. Without the second one, `ls` of a VM folder holding four
+    # vApps listed nothing — the vApps' paths all start `/dc/host/…`, so no prefix walk
+    # down `/dc/vm/…` could ever reach them.
+    "parentFolder",
+)
+
+
+def vapp_state(row: dict) -> str:
+    """A vApp has no power state of its own; ``_state`` is joined in by enrich_vapps."""
+    state = _g(row, "_state", "")
+    glyph = {"poweredOn": theme.ON, "poweredOff": theme.OFF, "partial": theme.PARTIAL}.get(
+        state, theme.DASH
+    )
+    label = {"poweredOn": "on", "poweredOff": "off", "partial": "partial",
+             "empty": "empty"}.get(state, "?")
+    return f"{glyph} {label}"
+
+
+def vapp_state_style(row: dict) -> str:
+    return {"poweredOn": "ok", "partial": "warn", "poweredOff": "muted"}.get(
+        _g(row, "_state", ""), "muted"
+    )
+
+
+VAPP = ObjectType(
+    tag="va",
+    colour="GREEN",
+    icon="\uf1b3",  # cubes
+    label="vApp",
+    plural="VAPPS",
+    heading="vApps",
+    vim_type=vim.VirtualApp,
+    props=VAPP_PROPS,
+    container=True,
+    columns=(
+        Column("NAME", 22, lambda r: _g(r, "name", "?"), fit=True),
+        Column("STATE", 10, vapp_state, style=vapp_state_style,
+               raw=lambda r: _g(r, "_state")),
+        Column("VMS", 5, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "vm", []) or [])),
+        Column("PROPS", 6, lambda r: str(len(_g(r, "vAppConfig.property", []) or [])),
+               align="right", raw=lambda r: len(_g(r, "vAppConfig.property", []) or [])),
+    ),
+)
+
+RESPOOL = ObjectType(
+    tag="rp",
+    colour="GREEN",
+    icon="\uf1b2",  # cube
+    label="Resource pool",
+    plural="RESOURCE POOLS",
+    vim_type=vim.ResourcePool,
+    props=(
+        "name", "vm", "resourcePool", "parent", "owner",
+        # What a resource pool *is*: two allocations and what is drawn against them. A
+        # pool page that shows only its name says nothing about the one thing it does.
+        "config.cpuAllocation",
+        "config.memoryAllocation",
+        "runtime.cpu",
+        "runtime.memory",
+        # What the H5 client's Resource Settings panel reads: how much of the reservation
+        # is spoken for, what is left, and what the guests are actually doing.
+        "summary.quickStats",
+        "summary.configuredMemoryMB",
+        "runtime.overallStatus",
+    ),
+    container=True,
+    columns=(
+        Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True),
+        Column("VMS", 5, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "vm", []) or [])),
+        # `-1` is vSphere's own word for unlimited and `null` is this format's. Neither is
+        # the string "unlimited", which is what the table prints and a script would have
+        # had to match on.
+        Column("CPU LIMIT", 11, lambda r: mhz_limit(_g(r, "config.cpuAllocation")),
+               align="right", raw=lambda r: _limit_of(_g(r, "config.cpuAllocation"))),
+        Column("MEM LIMIT", 11, lambda r: mb_limit(_g(r, "config.memoryAllocation")),
+               align="right", raw=lambda r: _limit_of(_g(r, "config.memoryAllocation"))),
+        Column("SHARES", 8, lambda r: shares_text(_g(r, "config.cpuAllocation")),
+               raw=lambda r: _shares_of(_g(r, "config.cpuAllocation"))),
+    ),
+)
+
+FOLDER = ObjectType(
+    tag="f",
+    colour="MUTED",
+    icon="\uf07b",  # folder
+    label="Folder",
+    plural="FOLDERS",
+    vim_type=vim.Folder,
+    props=("name", "childEntity", "parent"),
+    container=True,
+    columns=(
+        Column("NAME", 28, lambda r: _g(r, "name", "?"), fit=True),
+        Column("CHILDREN", 9, lambda r: str(len(_g(r, "childEntity", []) or [])),
+               align="right", raw=lambda r: len(_g(r, "childEntity", []) or [])),
+    ),
+)
+
+# The vCenter itself. Synthetic: there is no managed object for "the vCenter" to collect,
+# so its row is built from the session's `about` and the environment it connected with.
+# It exists to be the root of the explorer tree — a datacenter is not the top of anything,
+# it is a thing *inside* a vCenter, and the tree said otherwise — and to give the vCenter
+# somewhere to have a detail page, which is where its version and its available updates
+# belong. It also leaves room for the obvious next step: several registered environments
+# as several roots of one tree is an extra row here, not a redesign.
+VCENTER = ObjectType(
+    tag="vc",
+    colour="AMBER",
+    # A globe: the one thing that contains all the others. The three it must not be
+    # confused with are taken — server is a host, building is a datacenter, sitemap is a
+    # cluster — and this reads as "the whole estate" at one cell against all three.
+    icon="\uf0ac",
+    label="vCenter",
+    plural="VCENTERS",
+    vim_type=vim.Folder,  # never collected; the row is built, see `inventory.vcenter_row`
+    props=("name",),
+    container=True,
+    columns=(Column("NAME", 28, lambda r: _g(r, "name", "?"), fit=True),),
+)
+
+DATACENTER = ObjectType(
+    tag="dc",
+    colour="ORANGE",
+    icon="\uf1ad",  # building
+    label="Datacenter",
+    plural="DATACENTERS",
+    vim_type=vim.Datacenter,
+    props=("name", "parent"),
+    container=True,
+    columns=(Column("NAME", 28, lambda r: _g(r, "name", "?"), fit=True),),
+)
+
+
+
+POD_PROPS = (
+    "name",
+    "summary.capacity",
+    "summary.freeSpace",
+    "childEntity",
+    "parent",
+    # Storage DRS: the whole reason a datastore cluster exists rather than a folder.
+    "podStorageDrsEntry.storageDrsConfig.podConfig",
+)
+
+
+def _pod_pct(row) -> float:
+    capacity = _g(row, "summary.capacity", 0) or 0
+    free = _g(row, "summary.freeSpace", 0) or 0
+    return (capacity - free) / capacity * 100 if capacity else 0.0
+
+
+def _pod_used(row) -> str:
+    capacity = _g(row, "summary.capacity", 0) or 0
+    return f"{_pod_pct(row):.0f}%" if capacity else theme.DASH
+
+
+POD = ObjectType(
+    tag="pod",
+    label="Datastore cluster",
+    plural="DATASTORE CLUSTERS",
+    colour="BLUE",
+    icon="\uf247",  # object-group: a set of datastores, not another datastore
+    heading="Datastore Clusters",
+    vim_type=vim.StoragePod,
+    props=POD_PROPS,
+    container=True,
+    columns=(
+        Column("NAME", 26, lambda r: _g(r, "name", "?"), fit=True),
+        Column("DATASTORES", 11, lambda r: str(len(_g(r, "childEntity", []) or [])),
+               align="right", raw=lambda r: len(_g(r, "childEntity", []) or [])),
+        Column("CAPACITY", 11, lambda r: human_bytes(_g(r, "summary.capacity")),
+               align="right", raw=lambda r: _g(r, "summary.capacity")),
+        Column("FREE", 11, lambda r: human_bytes(_g(r, "summary.freeSpace")),
+               align="right", raw=lambda r: _g(r, "summary.freeSpace")),
+        Column("USED", 6, _pod_used, align="right",
+               raw=lambda r: round(_pod_pct(r), 1) if _g(r, "summary.capacity") else None),
+    ),
+)
+
+
+TYPES: dict[str, ObjectType] = {
+    t.tag: t
+    for t in (
+        VM, TEMPLATE, HOST, CLUSTER, VAPP, RESPOOL, FOLDER, DATASTORE, POD, NETWORK,
+        DVSWITCH, DATACENTER, VCENTER,
+    )
+}
+
+# vSphere's class name for a type back to our tag, for the surfaces that are handed a
+# managed object rather than a row — an alarm says its entity is a `VirtualMachine`, and
+# the reader should see the same marker the explorer uses. First tag wins, so a template
+# resolves to `vm`, which is the class it actually is.
+# pyVmomi names its classes `vim.VirtualMachine`, so the prefix comes off both sides.
+TAG_FOR_VIM: dict[str, str] = {}
+for _tag, _spec in TYPES.items():
+    TAG_FOR_VIM.setdefault(_spec.vim_type.__name__.replace("vim.", ""), _tag)
+
+
+def tag_for_vim(name: str) -> str:
+    """``"VirtualMachine"`` -> ``"vm"``. Empty when it is a type this tool does not model."""
+    return TAG_FOR_VIM.get((name or "").replace("vim.", ""), "")
+
+
+# Fixed group order for the Ctrl+K palette. Relevance-ordered groups would move under
+# the operator's fingers between keystrokes; a stable order preserves muscle memory.
+PALETTE_ORDER = ("vm", "h", "cl", "va", "pg", "ds", "tpl")
+
+HIERARCHIES: dict[str, dict[str, tuple[str, ...]]] = {
+    # `vc` is the root of every lens: a datacenter is not the top of anything, it is a
+    # thing inside a vCenter, and a tree that started at the datacenter said otherwise —
+    # which left the vCenter itself with nowhere to be selected and nowhere to have a page.
+    # `vm` under `dc` is not where a running VM goes — it belongs to its cluster — but a
+    # VM with no host yet has nowhere else to be, and the alternative is not drawing it.
+    # A clone is exactly that for the length of the copy: registered, visible in the
+    # inventory, and not yet placed on a host.
+    "hosts": {"vc": ("dc",), "dc": ("cl", "h", "vm"), "cl": ("h", "rp", "va", "vm"),
+              "h": (), "rp": ("rp", "va", "vm"), "va": ("vm",)},
+    "vms": {"vc": ("dc",), "dc": ("f", "vm", "tpl", "va"),
+            "f": ("f", "vm", "tpl", "va"), "va": ("vm",)},
+    # Folders nest inside folders, in every lens. Leaving that edge out is why a vCenter
+    # that organises its storage or networks into folders showed almost nothing.
+    "storage": {"vc": ("dc",), "dc": ("f", "pod", "ds"),
+                "f": ("f", "pod", "ds"), "pod": ("ds",)},
+    "networks": {"vc": ("dc",), "dc": ("f", "dvs", "pg"),
+                 "f": ("f", "dvs", "pg"), "dvs": ("pg",)},
+}
+
+# The types from the top of the inventory down, for a listing that has one of each rather
+# than a tree of them: the vCenter, its datacenters, then compute, then the resources a
+# workload sits on, then the workload itself.
+#
+# Derived from the hierarchy table rather than written beside it — a topological pass over
+# the four lenses, breaking ties by how deep a type sits — so an edge added there cannot
+# leave this behind. Sorting by count instead put a datacenter under a folder because there
+# happened to be more folders, which reads as an ordering that means something and does
+# not.
+def _depths() -> dict[str, int]:
+    """How far each type sits from the root, taking the deepest path that reaches it."""
+    depth = {"vc": 0}
+    for _ in range(8):  # more than the deepest chain; a fixed point is reached long before
+        for lens in HIERARCHIES.values():
+            for parent, children in lens.items():
+                if parent not in depth:
+                    continue
+                for child in children:
+                    if child == parent:
+                        continue  # a folder inside a folder is the same rung
+                    depth[child] = max(depth.get(child, 0), depth[parent] + 1)
+    return depth
+
+
+def _first_lens() -> dict[str, int]:
+    """Which lens a type belongs to first: compute, then networks, then storage, then VMs.
+
+    The tie-break inside a rung. Without it a template sorts between a cluster and a host
+    because both happen to hang off a datacenter, which reads as a statement about the
+    inventory rather than as the coin-flip it is.
+    """
+    order = ("hosts", "networks", "storage", "vms")
+    out: dict[str, int] = {}
+    for rank, lens in enumerate(order):
+        for parent, children in HIERARCHIES[lens].items():
+            for tag in (parent, *children):
+                out.setdefault(tag, rank)
+    return out
+
+
+def hierarchy_order() -> tuple[str, ...]:
+    """Every type, root first and workload last."""
+    depth, lens = _depths(), _first_lens()
+    known = list(TYPES)
+    return tuple(sorted(
+        known,
+        key=lambda tag: (depth.get(tag, 99), lens.get(tag, 9), known.index(tag))))
+
+
+# Every type that can hold children in at least one lens, and therefore every type whose
+# default expansion is a choice worth offering. Derived from the hierarchy table rather
+# than written beside it, so adding an edge there cannot leave this behind. The vCenter is
+# excluded: it is the root, and a root that starts closed is a tree that starts empty.
+EXPANDABLE: tuple[str, ...] = tuple(sorted({
+    parent
+    for lens in HIERARCHIES.values()
+    for parent, children in lens.items()
+    if children and parent != "vc"
+}))
+
+HIERARCHY_LABELS = {
+    "hosts": "Hosts & Clusters",
+    "vms": "VMs & Folders",
+    "storage": "Storage",
+    "networks": "Networks",
+}
+
+
+def enrich_vapps(session, rows: list[dict]) -> list[dict]:
+    """Join each vApp's derived power state in with **one** batched call.
+
+    A vApp's state is its members' states, and asking each member individually would be N
+    round trips — exactly what the collector rule exists to prevent.
+    """
+    states = {
+        r["moref"]: r.get("runtime.powerState")
+        for r in session.collect(vim.VirtualMachine, ("runtime.powerState",))
+    }
+    for row in rows:
+        member_states = [
+            states.get(ref._moId) for ref in (row.get("vm") or []) if states.get(ref._moId)
+        ]
+        if not member_states:
+            row["_state"] = "empty"
+        elif all(s == "poweredOn" for s in member_states):
+            row["_state"] = "poweredOn"
+        elif all(s == "poweredOff" for s in member_states):
+            row["_state"] = "poweredOff"
+        else:
+            row["_state"] = "partial"
+    return rows
+
+
+def enrich_networks(session, rows: list[dict]) -> list[dict]:
+    """Merge distributed-portgroup detail into the generic network rows.
+
+    A view on ``vim.Network`` returns standard portgroups *and* DVPGs, but DVPG-only
+    property paths are invalid against the base type, so the extras need a second call.
+    Type is decided by the object's class, never its name — this environment has a DVPG
+    literally called "VM Network", which is exactly how name-based guessing fails.
+    """
+    dvpg = {
+        r["moref"]: r
+        for r in session.collect(vim.dvs.DistributedVirtualPortgroup, DVPG_PROPS)
+    }
+    switch_names = {r["moref"]: r.get("name", "?") for r in session.collect(
+        vim.DistributedVirtualSwitch, ("name",)
+    )}
+
+    standard = _standard_portgroups(session)
+
+    for row in rows:
+        extra = dvpg.get(row["moref"])
+        if extra is None:
+            row["_kind"] = "std"
+            # A standard portgroup is defined on each host separately, so its VLAN and
+            # switch live in the host's network config rather than on the network object.
+            # Without this the column simply read "—" for every one of them.
+            spec = standard.get(row.get("name", ""))
+            if spec:
+                row["_vlan"], row["_switch"] = spec
+            continue
+        row["_kind"] = "dvpg"
+        row["_key"] = extra.get("key", "")
+        row["_uplink"] = bool(extra.get("config.uplink"))
+        row["_ports"] = str(extra.get("config.numPorts", "") or theme.DASH)
+        switch = extra.get("config.distributedVirtualSwitch")
+        row["_switch"] = switch_names.get(switch._moId, theme.DASH) if switch else theme.DASH
+        row["_switch_ref"] = switch._moId if switch else ""
+        row["_vlan"] = _vlan_text(extra.get("config.defaultPortConfig"))
+    return rows
+
+
+def _standard_portgroups(session) -> dict[str, tuple[str, str]]:
+    """``name -> (vlan, vswitch)`` for every standard portgroup, across all hosts.
+
+    One batched call for the hosts, not one per portgroup: 0.13s for four hosts on a
+    provider vCenter, and the answer is cached with the rest of the network rows.
+
+    Hosts can disagree — the same portgroup name on a different VLAN or a different
+    vSwitch is a real and hard-to-spot misconfiguration — so a disagreement is reported as
+    ``mixed`` rather than resolved by taking whichever host answered first.
+    """
+    seen: dict[str, tuple[set, set]] = {}
+    try:
+        hosts = session.collect(vim.HostSystem, ("config.network.portgroup",))
+    except Exception:  # noqa: BLE001 - an account without host config still gets the list
+        return {}
+
+    for host in hosts:
+        for portgroup in host.get("config.network.portgroup") or []:
+            spec = getattr(portgroup, "spec", None)
+            if spec is None:
+                continue
+            vlans, switches = seen.setdefault(spec.name, (set(), set()))
+            vlans.add(spec.vlanId)
+            switches.add(spec.vswitchName)
+
+    def one(values: set, mixed: str) -> str:
+        if len(values) > 1:
+            return mixed
+        return str(next(iter(values))) if values else theme.DASH
+
+    return {name: (one(vlans, "mixed"), one(switches, "mixed"))
+            for name, (vlans, switches) in seen.items()}
+
+
+def _vlan_text(port_config) -> str:
+    """VLAN can be a single id, a trunk range list, or PVLAN — flatten for a column."""
+    spec = getattr(port_config, "vlan", None)
+    if spec is None:
+        return theme.DASH
+    if isinstance(spec, vim.dvs.VmwareDistributedVirtualSwitch.TrunkVlanSpec):
+        ranges = ",".join(
+            f"{r.start}-{r.end}" if r.start != r.end else str(r.start) for r in spec.vlanId
+        )
+        return ranges or theme.DASH
+    if isinstance(spec, vim.dvs.VmwareDistributedVirtualSwitch.PvlanSpec):
+        return f"pvlan {spec.pvlanId}"
+    vlan_id = getattr(spec, "vlanId", None)
+    return str(vlan_id) if vlan_id is not None else theme.DASH

@@ -1,0 +1,951 @@
+/* ── One skeleton for every popup ─────────────────────────────────────────────
+   Header with the title, padding, content, padding, footer of shortcuts — in that
+   order, with the same border, background, spacing and width rules in every pane. A
+   reader should never have to wonder whether a slightly different-looking pane is a
+   different kind of thing.
+
+   Everything here is a default a pane may override, and almost none of them should. The
+   panes used to each carry their own padding — several set `padding: 0` and fought this
+   file for it — and the differences were visible from across the room: one pane's text
+   against its border, the next one's with a margin, a third full width on a 200-column
+   terminal while its neighbour sat at 76.
+
+   Width in particular is *not* per-pane any more. `auto` between a floor and a ceiling
+   means a confirm stays narrow and a property sheet grows, without either one deciding
+   for itself that it deserves the whole screen. A pane that genuinely needs a different
+   ceiling says so and says why. */
+
+.pane-modal {
+    width: auto;
+    min-width: 52;
+    /* Not a percentage: a popup on an ultrawide terminal should not be an ultrawide
+       popup. Long lines are harder to read, not easier, and the pane behind it is
+       context worth leaving visible. */
+    max-width: 96;
+    height: auto;
+    max-height: 85%;
+    border: solid $zc-line;
+    background: $zc-panel;
+    padding: 0;
+}
+
+.pane-title {
+    width: 100%;
+    height: 1;
+    background: $zc-raised;
+    color: $zc-ink;
+    text-style: bold;
+    /* Two cells, matching the body. A title flush against the border reads as a
+       fragment of the border rather than as a heading. */
+    padding: 0 2;
+}
+
+.pane-body {
+    /* `auto`, so a pane that has no fixed height shrinks to its content — a confirmation
+       should be four lines, not a third of the screen.
+
+       A pane that *does* fix its height must give its body `height: 1fr` instead, or the
+       footer floats under the last line of content with dead space beneath it. That
+       cannot live here: `1fr` in this rule made every auto pane fill the screen. Every
+       fixed-height pane below does it, and the test walks them all. */
+    height: auto;
+    max-height: 100%;
+    /* A line of air above and below the content, two cells either side. This is the
+       single most visible difference between a pane that looks finished and one that
+       does not. */
+    padding: 1 2;
+    background: $zc-panel;
+}
+
+.pane-hints {
+    height: 1;
+    background: $zc-raised;
+    color: $zc-muted;
+    padding: 0 2;
+}
+
+/* Textual styling for zcli-vsphere.
+ *
+ * The target is docs/index.html, which is dense: one-cell borders, no widget padding,
+ * a single header line and a single footer line. Textual's defaults are roomier than
+ * that on purpose, so almost every rule here is switching padding off rather than on.
+ *
+ * Colours are literal hex rather than theme variables so the app renders identically
+ * regardless of the active Textual theme. They mirror zcli_vsphere/theme.py.
+ */
+
+Screen {
+    background: $zc-panel;
+    color: $zc-ink;
+    padding: 0;
+    layers: base overlay;
+}
+
+/* ── chrome ───────────────────────────────────────────────────────────────── */
+
+HeaderBar {
+    height: 1;
+    background: $zc-panel;
+    color: $zc-muted;
+    padding: 0;
+}
+
+KeyHints {
+    height: 1;
+    background: $zc-panel;
+    color: $zc-muted;
+    padding: 0;
+}
+
+IdLine {
+    height: 1;
+    background: $zc-panel;
+    color: $zc-muted;
+    padding: 0;
+}
+
+/* ── boxed panes ──────────────────────────────────────────────────────────── */
+
+.pane {
+    border: solid $zc-line;
+    border-title-align: left;
+    border-title-color: $zc-muted;
+    background: $zc-panel;
+    padding: 0;
+    margin: 0;
+}
+
+.pane:focus-within {
+    border: solid $zc-rule;
+}
+
+#viewbar {
+    height: 1;
+    background: $zc-raised;
+    padding: 0;
+}
+
+#body {
+    padding: 0;
+    margin: 0;
+}
+
+/* ── tables ───────────────────────────────────────────────────────────────── */
+
+DataTable {
+    background: $zc-panel;
+    color: $zc-ink;
+    padding: 0;
+}
+
+DataTable > .datatable--header {
+    background: $zc-panel;
+    color: $zc-muted;
+    text-style: none;
+}
+
+DataTable > .datatable--cursor {
+    background: $zc-active;
+    color: $zc-ink;
+    text-style: none;
+}
+
+DataTable > .datatable--hover {
+    background: $zc-raised;
+}
+
+DataTable > .datatable--even-row {
+    background: $zc-panel;
+}
+
+/* ── tree ─────────────────────────────────────────────────────────────────── */
+
+Tree {
+    background: $zc-panel;
+    color: $zc-ink;
+    padding: 0;
+}
+
+Tree > .tree--cursor {
+    background: $zc-active;
+    color: $zc-ink;
+    text-style: none;
+}
+
+Tree > .tree--highlight {
+    background: $zc-raised;
+    text-style: none;
+}
+
+Tree > .tree--guides,
+Tree > .tree--guides-hover,
+Tree > .tree--guides-selected {
+    color: $zc-line;
+    text-style: none;
+}
+
+#detail {
+    /* Fits the label/value pairs it is actually showing rather than claiming the same
+       54 cells for a two-line vCenter row and a ten-field VM — the tree next to it is
+       1fr and takes back whatever this does not need. Capped, like every auto pane
+       here, so one long path does not push the tree off a narrow terminal. */
+    width: auto;
+    min-width: 30;
+    max-width: 54;
+    padding: 0 1;
+    background: $zc-panel;
+}
+
+/* Every modal centres, including ones not written yet. Repeating this per class is
+   exactly how the copy chooser, the prompt and the template form ended up top-left. */
+ModalScreen {
+    align: center middle;
+    background: $zc-panel 70%;
+}
+
+/* ── command palette (Ctrl+K) ─────────────────────────────────────────────── */
+
+PaletteScreen {
+    align: center top;
+    background: $zc-panel 60%;
+}
+
+/* Width and where it sits. The border and background come from `.pane-modal`, which this
+   pane declared its own copy of.
+
+   A share of the terminal rather than 86 fixed columns: what this pane shows is paths,
+   and a path is as long as somebody's folder structure. On a wide terminal the fixed
+   width left two thirds of the screen empty while truncating the one column worth
+   reading. */
+#palette {
+    width: 85%;
+    /* The one modal that overrides `.pane-modal`'s 96-column ceiling, and the reason that
+       rule asks a pane to say why: this one is not a popup over something you are reading,
+       it is the thing you are reading. It lists inventory *paths* — as long as somebody's
+       folder structure — grouped by type, and at 96 columns on a wide terminal it
+       truncated the only column worth looking at while leaving half the screen empty. */
+    max-width: 85%;
+    max-height: 80%;
+    margin-top: 2;
+}
+
+/* The Search view's filter box: the same one-line field the pickers use, so a filter
+   looks the same wherever the app offers one. */
+/* ── filter boxes ────────────────────────────────────────────────────────────────────
+   Every place you type to narrow a list: the command palette, the search view, the child
+   picker, the events pane and the NIC pane's portgroup list.
+
+   One rule rather than five. It was five — the same six declarations copied per id — and
+   the NIC pane's box was simply left out of the copying, so it came up in Textual's own
+   `Input` styling: a bordered, padded, three-line field in the middle of a pane where
+   every other filter is one line with no chrome at all. A style written once cannot be
+   forgotten the fifth time.
+
+   No border and no padding above or below, because these are not fields on a form. They
+   are the top line of a list you are already looking at, and a box drawn around one makes
+   the list below it look like something else. */
+#palette-input, #picker-input, #events-filter, #searchbox, #nics-filter {
+    height: 1;
+    border: none;
+    background: $zc-panel;
+    color: $zc-ink;
+    padding: 0 1;
+}
+
+#palette-input:focus, #picker-input:focus, #searchbox:focus, #nics-filter:focus {
+    border: none;
+}
+
+/* The events pane lifts its box on focus rather than only showing a cursor: it is the one
+   filter that sits inside a scrolling pane rather than above a list of its own. */
+#events-filter:focus {
+    border: none;
+    background: $zc-raised;
+}
+
+/* The search view's box is the only one with a list under it that does not touch it. */
+#searchbox {
+    margin: 0 0 1 0;
+}
+
+#optpick, #searchopts {
+    width: 76;
+}
+
+#palette-results {
+    height: auto;
+    max-height: 100%;
+}
+
+/* Two lines rather than one — it previews the highlighted result — but spaced like every
+   other footer. It used to set its own padding, background and colour, which is three
+   copies of what `.pane-hints` already says. */
+#palette-preview {
+    height: 2;
+}
+
+/* Textual's Input shows a placeholder in a dimmer shade; keep it readable but quiet. */
+/* ── the framework's own widgets, dressed once ───────────────────────────────────────
+   Every Textual widget this app puts on screen gets its look here, on the bare type,
+   rather than in whichever pane happened to use it first.
+
+   This is the scrollbar lesson again — see the note below it. `Input` was styled per form
+   and per filter, five or six times, so the NFS wizard's fields and its checkboxes came up
+   in Textual's own theme: bordered, three lines tall, in colours from a palette this app
+   does not use. A pane written next week gets the app's look by default now, and a rule
+   below only has to say where it genuinely differs.
+
+   If you are adding a widget type this app has not used before, it belongs here first. */
+/* Most of this app is `Static` widgets holding Rich `Text` that carries its own colours,
+   so this rule almost never decides anything — but "almost never" is not "never", and the
+   text that arrives with no style of its own should be this app's ink rather than the
+   framework's. Transparent, so a Static takes the pane it sits in. */
+Static {
+    background: transparent;
+    color: $zc-ink;
+}
+
+Input {
+    height: 1;
+    border: none;
+    background: $zc-raised;
+    color: $zc-ink;
+    padding: 0 1;
+}
+
+Input:focus {
+    border: none;
+    background: $zc-selected;
+}
+
+Input > .input--placeholder {
+    color: $zc-rule-strong;
+}
+
+Input > .input--cursor {
+    background: $zc-amber;
+    color: $zc-panel;
+}
+
+/* The framework's checkbox, matched to `Toggle` — this app's own — so a form holding both
+   does not read as two forms. The mark is amber because amber is "on" everywhere here. */
+Checkbox {
+    height: 1;
+    border: none;
+    background: $zc-panel;
+    color: $zc-ink;
+    padding: 0;
+}
+
+Checkbox:focus {
+    border: none;
+    background: $zc-active;
+}
+
+Checkbox > .toggle--button {
+    background: $zc-rule;
+    color: $zc-amber;
+}
+
+Checkbox.-on > .toggle--button {
+    background: $zc-rule;
+    color: $zc-amber;
+}
+
+Checkbox > .toggle--label {
+    color: $zc-ink;
+}
+
+Checkbox:focus > .toggle--label {
+    color: $zc-ink;
+}
+
+/* ── scrollbars: one cell, in the border colour, so they read as chrome ─────
+   The size lives here rather than on each pane. It was declared nine times, once per
+   widget that happened to scroll, so every pane written afterwards got Textual's
+   two-cell default and the app had two kinds of scrollbar in it. */
+
+* {
+    scrollbar-size: 1 1;
+    scrollbar-background: $zc-panel;
+    scrollbar-background-hover: $zc-panel;
+    scrollbar-background-active: $zc-panel;
+    scrollbar-color: $zc-line;
+    scrollbar-color-hover: $zc-rule;
+    scrollbar-color-active: $zc-rule;
+    scrollbar-corner-color: $zc-panel;
+}
+
+Tooltip {
+    background: $zc-raised;
+    color: $zc-ink;
+    border: solid $zc-line;
+    padding: 0 1;
+}
+
+/* ── forms and modals ─────────────────────────────────────────────────────── */
+
+EnvFormScreen, ConfirmScreen {
+    align: center middle;
+    background: $zc-panel 70%;
+}
+
+/* A one-line question. Narrower than the ceiling on purpose, and everything else — the
+   border, the title bar, the padding, the footer — comes from the skeleton. It used to
+   re-declare all of them, with a darker title than every other pane and a `border-top` on
+   the footer that no other pane has. */
+#form {
+    max-width: 64;
+}
+
+/* Rows are one cell tall: Textual's default Input is 3 (border top/middle/bottom), which
+   would make an eight-field form 24 lines of mostly border. */
+.field {
+    height: 1;
+    padding: 0;
+    margin: 0;
+}
+
+.flabel {
+    width: 22;
+    height: 1;
+    color: $zc-muted;
+    padding: 0;
+}
+
+.finput {
+    height: 1;
+    border: none;
+    background: $zc-raised;
+    color: $zc-ink;
+    padding: 0 1;
+}
+
+.finput:focus {
+    border: none;
+    background: $zc-active;
+}
+
+/* Our own Toggle draws [✓] / [ ], so no state depends on colour: the two differ in
+   shape rather than in hue, which is why they need no word beside them. */
+Toggle {
+    height: 1;
+    background: $zc-panel;
+    padding: 0;
+}
+
+Toggle:focus {
+    background: $zc-active;
+}
+
+/* Narrower than the ceiling: a confirmation is a sentence and a list of consequences,
+   and a wide one makes both harder to read. The amber is on the title bar rather than on
+   the border — the warning is in the colour, the shape is everybody's. */
+#confirm, #filter {
+    max-width: 76;
+}
+
+#confirm-title {
+    background: $zc-warm;
+    color: $zc-orange;
+}
+
+/* The one that does not come back. `zcli_confirm` looks identical for every action but
+   this — the warning is in the title bar's colour and the `⚠` beside the action's name,
+   not in a different shape — so `destroy` cannot be waved through with the same eye
+   movement as `restart guest`. */
+#confirm-title.destructive {
+    background: $zc-deep-red;
+    color: $zc-red;
+}
+
+#envdetail {
+    height: 12;
+    width: 100%;
+    padding: 0;
+}
+
+/* ── detail screen ────────────────────────────────────────────────────────── */
+
+#infopane {
+    width: 1fr;
+    padding: 0;
+}
+
+#actionpane {
+    width: 40;
+    padding: 0;
+}
+
+/* On a narrow terminal the action pane was taking 40 of 80 columns and the information
+   pane — the reason the page exists — was left with 38. Below the threshold it keeps only
+   what a keyed list needs. DetailScreen.on_resize applies this. */
+#actionpane.compact {
+    width: 24;
+}
+
+#result {
+    height: 1;
+    background: $zc-panel;
+    color: $zc-green;
+    padding: 0;
+}
+
+/* ── help overlay ─────────────────────────────────────────────────────────── */
+
+HelpScreen {
+    align: center middle;
+    background: $zc-panel 75%;
+}
+
+/* Height only. Border, background, the title bar and the footer come from
+   `.pane-modal`, `.pane-title` and `.pane-hints` — this pane used to re-declare all four,
+   including a title bar in `$zc-bar` where every other pane gets `$zc-raised` and a
+   `border-top` on the footer that no other pane has. The keys overlay looked like a
+   different application's dialog, which for the pane that documents the keymap is the
+   worst one to have looking different. */
+#help {
+    height: 80%;
+}
+
+/* Fixed height, so the body takes the slack — see `.pane-body`. */
+#help-body {
+    height: 1fr;
+}
+
+#prompt-input {
+    height: 1;
+    border: none;
+    background: $zc-raised;
+    color: $zc-ink;
+    padding: 0 1;
+}
+
+#prompt-input:focus {
+    border: none;
+    background: $zc-active;
+}
+
+/* ── console links ────────────────────────────────────────────────────────── */
+
+ConsoleScreen {
+    align: center middle;
+    background: $zc-panel 75%;
+}
+
+/* The value list Enter opens on a setting. Alignment is what makes a modal a modal here:
+   without it the pane has nowhere to sit and renders as nothing over the page behind. */
+ValueScreen {
+    align: center middle;
+    background: $zc-panel 75%;
+}
+
+#values {
+    width: 56;
+}
+
+/* Width only. The border, the background, the title bar and the footer all come from
+   `.pane-modal` now — this pane used to declare its own copy of every one of them. */
+#console {
+    width: 92;
+}
+
+#console-body {
+    max-height: 20;
+}
+
+/* Width and the two heights. Everything else — border, background, the title bar, the
+   footer — comes from the shared classes, which this pane used to restate. */
+#copy {
+    width: 76;
+    height: auto;
+    max-height: 80%;
+}
+
+#copy-body {
+    height: auto;
+    max-height: 24;
+}
+
+
+
+
+/* Width only; everything else comes from the shared modal skeleton. Rows are
+   label-left / field-right, as in the environment form and the property sheet. */
+#tplform {
+    width: 84;
+    height: auto;
+}
+
+#tplform .flabel {
+    width: 16;
+}
+
+#tplform-note {
+    color: $zc-muted;
+    padding: 0 1;
+}
+
+#tplform-note {
+    height: auto;
+    margin: 1 0 0 0;
+}
+
+/* The actions pane is as wide as the actions in it: a list of ten short labels stretched
+   across a 200-column terminal reads as a screen, not as a menu.
+
+   Only the *list* is auto. The rule used to give the title bar and the hints bar `width:
+   auto` as well, on the theory that a child claiming 100% of an auto parent has nothing to
+   resolve against — it has: the parent resolves its width from the children that are not
+   percentages, and the percentages resolve against that. What auto bought instead was a
+   title bar sized to the title and a footer sized to the footer, painting 34 and 32 cells
+   of a 60-cell pane and stopping at two different columns. Spanning the pane is the whole
+   job of those two, so they take it from `.pane-title` and `.pane-hints` like every other
+   pane's do. */
+#actions {
+    width: auto;
+    min-width: 44;
+    max-width: 70%;
+}
+
+#actions-list {
+    width: auto;
+}
+
+#actions-body {
+    width: auto;
+}
+
+/* Width and height only: the border, background and padding come from `.pane-modal`.
+   This pane inset itself by a cell, which stopped its title bar and footer reaching the
+   border — the two pieces of the skeleton whose whole job is to span the pane. */
+#computepick {
+    width: 66;
+    height: auto;
+    max-height: 70%;
+}
+
+#computepick-title, #computepick-hint {
+    height: 1;
+    background: $zc-raised;
+    margin: 0 -1;
+}
+
+/* `padding: 0` here removed the line of air `.pane-body` gives every other pane's
+   content, so the tree started against the title bar. */
+#computetree {
+    height: auto;
+    max-height: 100%;
+}
+
+/* Border, background and padding come from `.pane-modal`; this sets the two things that
+   are its own. A *fixed* height with `1fr` on the body, not `auto`: the form is a name, a
+   placement block, a NIC map and however many OVF properties the template declares, and
+   an auto-height pane let the body grow until the footer was pushed off the bottom — the
+   shortcut bar simply was not there, on the one pane where `^S` is the only way to
+   submit. */
+#deploy {
+    width: 86;
+    height: 34;
+    max-height: 90%;
+}
+
+#deploy-body {
+    height: 1fr;
+}
+
+#deploy-body Input {
+    height: 1;
+    border: none;
+    background: $zc-raised;
+    color: $zc-ink;
+    padding: 0 1;
+    margin: 0 0 0 1;
+}
+
+#deploy-body Input:focus {
+    border: none;
+    background: $zc-selected;
+}
+
+/* Same: width and height, and the skeleton for the rest. */
+#picker {
+    width: 76;
+    height: auto;
+    max-height: 80%;
+}
+
+#picker-body {
+    height: auto;
+    /* Relative, so the list gives way on a short terminal instead of pushing the hint line
+       off the bottom of the screen — the same bug the palette had at 24 rows. */
+    max-height: 100%;
+}
+
+#svcpane {
+    height: 1fr;
+}
+
+/* Width and height only; the header, padding and footer come from the shared modal
+   skeleton, as they do for every other pane. Rows are label-left / field-right, which is
+   the `.field` shape the environment form already uses — so a property sheet and a
+   connection form read as the same kind of thing. */
+#propform {
+    width: 92;
+    height: 80%;
+}
+
+#propform-body {
+    height: 1fr;
+    max-height: 100%;
+}
+
+/* The key column. Wider than the environment form's because an OVF key is a sentence
+   pretending to be an identifier — `guestinfo.netprefix`, not `port`. */
+#propform .flabel {
+    width: 26;
+}
+
+/* No left padding, unlike `.finput` beside them, and the difference is the point: both
+   `Toggle` and `Choice` render a leading space of their own, so an equal padding put their
+   first visible cell one to the right of every text field's — a column of answers that did
+   not start in a column. */
+#propform Toggle, #propform Choice {
+    height: 1;
+    background: $zc-raised;
+    padding: 0 1 0 0;
+}
+
+#propform Toggle:focus, #propform Choice:focus {
+    background: $zc-active;
+}
+
+/* Height only. The border, background, padding and width come from `.pane-modal` — this
+   pane used to re-declare all four, and its `border: round` was the one popup in the app
+   with a different outline, visible at a glance beside any other. */
+#settings {
+    height: 80%;
+}
+
+/* The tab bar sits under the title and is part of the header, so it lines up with it. */
+#settings-tabs {
+    height: 1;
+    background: $zc-raised;
+    padding: 0 2;
+}
+
+/* ── cross-vCenter vMotion wizard ─────────────────────────────────────────── */
+/* The phase bar is part of the header, so it gets the header's background and lines up
+   with the title — and a blank line under it, because a title stacked straight onto a row
+   of phase names reads as one crowded block rather than as two things. */
+/* A wizard keeps the size it opened at. Sizing to each phase's content made the pane grow
+   and shrink under the reader as they stepped — phase 1 is a full description, phase 2 is
+   four lines — and a box that changes shape between steps makes the whole content jump
+   even where it did not change. `max-*` so a small terminal still gets a pane that fits. */
+#xvm {
+    width: 96;
+    max-width: 100%;
+    height: 30;
+    max-height: 85%;
+}
+
+/* Fixed height, so the body takes the slack and the shortcut bar stays on the border. */
+#xvm-body {
+    height: 1fr;
+}
+
+#xvm-phases {
+    width: 100%;
+    height: 1;
+    background: $zc-raised;
+    padding: 0 2;
+    /* A line above, separating it from the title. Stacked straight onto it, a title and a
+       row of phase names read as one crowded block rather than as two things. Below it the
+       body's own padding does the job. */
+    margin-top: 1;
+}
+
+/* The result line sits between the content and the footer, and was touching the footer —
+   a sentence about what is still missing, run straight into the shortcut bar. */
+/* ── zcli_result, inside a zcli_modal ────────────────────────────────────────────────
+   The line a pane grows while something is happening: the migration bar and the sentence
+   under it. Empty until then, so the pane is a list until it is a migration.
+
+   One rule for all three. It was written for vMotion, copied to cross-vCenter vMotion, and
+   not copied to storage vMotion — which came up with no margin at all, its progress bar
+   flush against `zcli_panel_hints`. That is the fourth time this shape of bug has shipped
+   (the scrollbar, `Input`, the filter boxes, this), and every time the same way: a rule per
+   id, and the next one written got nothing.
+
+   Margin on *both* edges. A margin above alone only moves the crowding down — the sentence
+   stops touching the content and starts touching the shortcut bar instead. */
+#vmotion-result, #svmotion-result, #xvm-result {
+    height: auto;
+    padding: 0 2;
+    margin: 1 0;
+}
+
+/* ── log viewer (F12) ─────────────────────────────────────────────────────── */
+/* Width and height only. Everything else — the header bar, the padding, the footer —
+   comes from `.pane-modal`, `.pane-title`, `.pane-body` and `.pane-hints`, which is the
+   whole point of having a skeleton. Hand-writing them here got a `border-top` onto a
+   one-cell footer and squeezed its text out of existence.
+   Wider and taller than the help overlay because a log line carries a time, a level, a
+   module and a message, and wrapping any of those costs more than the space does. */
+#logs {
+    /* The one pane that earns extra width: a log line carries a time, a level, a module
+       and a message, and wrapping any of those costs more than the space does. Still
+       bounded — an ultrawide terminal should not produce an ultrawide log. */
+    max-width: 120;
+    height: 85%;
+}
+
+/* The one thing the skeleton cannot know: this body takes the slack, so the footer sits
+   at the bottom of the pane rather than floating up under the last line. */
+#logs-body {
+    height: 1fr;
+    max-height: 100%;
+}
+
+/* The settings body takes the slack so the footer stays at the bottom, exactly as the
+   log viewer's does. */
+#settings-body {
+    height: 1fr;
+    max-height: 100%;
+}
+
+/* ── events (v) ───────────────────────────────────────────────────────────── */
+/* An event message is a sentence, not a cell: this pane is for reading, so it takes the
+   width it can get and wraps rather than cutting. Without a width of its own it sized
+   itself to whatever its longest line happened to be. */
+/* Two columns of names and a MAC each, so it is wider than a chooser and shorter than a
+   list: the number of NICs a VM has is small, and the portgroups a host sees rarely fill
+   a screen. */
+#nics {
+    width: 96;
+    max-height: 80%;
+}
+
+#nics-body {
+    height: 1fr;
+}
+
+/* The one pane whose content is prose: forty wrapped messages, and the reason to open it
+   is usually the long one. It takes the screen — nothing behind it is being read — and it
+   is the pane that says why it needs a different ceiling than `.pane-modal` sets. The 96
+   there keeps popups from becoming ultrawide, which is right for a form or a chooser and
+   wrong for the one pane whose value is how much of a sentence fits on a line. */
+#events {
+    width: 95%;
+    max-width: 95%;
+    height: 90%;
+    max-height: 90%;
+}
+
+#events-list {
+    width: 100%;
+}
+
+#events-body {
+    height: 1fr;
+}
+
+/* The same one-line box the search view uses. */
+
+
+/* The inspector lists a property name, its declared type and a value preview on one line,
+   and a VMODL type name is long — `vim.CustomFieldsManager.FieldDef[]` on its own is 34
+   characters. Wider and taller than a chooser for that reason; the border, background and
+   padding still come from `.pane-modal`. */
+#inspect {
+    width: 108;
+    max-width: 100%;
+    height: 32;
+    max-height: 85%;
+}
+
+#inspect-body {
+    height: 1fr;
+}
+
+/* Hosts grouped by cluster, each line a name, a VM count and vCenter's verdict. Narrower
+   than the inspector — there is one decision here — and tall enough for a few clusters
+   before it scrolls. Border, background and padding come from `.pane-modal`. */
+#vmotion {
+    /* A hostname, a VM count, three load bars and a verdict. Wider than any other chooser
+       because that row is the decision, and wrapping the percentages — which is what a
+       narrower pane did — makes the one thing being compared the hardest thing to read. */
+    width: 116;
+    max-width: 100%;
+    height: 24;
+    max-height: 80%;
+}
+
+#vmotion-body {
+    height: 1fr;
+}
+
+/* A release name, a build and a date, then every field the feed carried for the one under
+   the cursor. Tall rather than wide: the list is the length of a product's patch history,
+   and 393 ESXi releases is a lot of scrolling in a short pane. */
+#releases {
+    width: 92;
+    max-width: 100%;
+    height: 30;
+    max-height: 85%;
+}
+
+#releases-body {
+    height: 1fr;
+}
+
+/* ── notifications ───────────────────────────────────────────────────────────────────
+   The badge that appears bottom right when something is done — an alarm cleared, a URL
+   copied, a form refused.
+
+   Textual styles `Toast` from its own design tokens, and this app pins those to
+   `textual-dark` because its colours come from `$zc-*` instead. So the toast kept the
+   dark palette whatever `--theme` said: on a light terminal a dark badge appeared with
+   dark-theme ink on it, which is the one thing on screen a reader cannot read. Reported
+   after clearing an alarm in the light theme.
+
+   The fix is the rule the rest of the app already follows: one table, two palettes, and
+   every colour read from it. The severity colours are the same three the pages use for
+   the same three meanings, so a warning is the same amber wherever it appears. */
+Toast {
+    background: $zc-raised;
+    color: $zc-ink;
+    border-left: outer $zc-green;
+    link-color: $zc-ink;
+    link-color-hover: $zc-ink;
+    link-background-hover: $zc-selected;
+}
+
+.toast--title {
+    text-style: bold;
+    color: $zc-ink;
+}
+
+Toast.-information {
+    border-left: outer $zc-green;
+}
+
+Toast.-information .toast--title {
+    color: $zc-green;
+}
+
+Toast.-warning {
+    border-left: outer $zc-amber;
+}
+
+Toast.-warning .toast--title {
+    color: $zc-amber;
+}
+
+Toast.-error {
+    border-left: outer $zc-red;
+}
+
+Toast.-error .toast--title {
+    color: $zc-red;
+}

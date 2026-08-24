@@ -1,0 +1,17 @@
+# Live-test allow-list — the second half of the double opt-in.
+#
+# A live test runs only when BOTH are true:
+#   1. ZCLI_VSPHERE_TEST_ENV names a registered environment
+#   2. that same name appears below
+#
+# Being registered is never sufficient. There is no flag that bypasses this file,
+# so a stray `pytest -m live` against a production vCenter cannot happen by accident.
+
+allowed = ["cloud"]
+
+# Every object the suite creates is named zcli-vsphere-test-<runid>-*, and
+# assert_ours() checks that prefix immediately before any destroy, delete or
+# power-off, so a test reaching for something it did not create fails instead of
+# proceeding. The prefix is defined in tests/conftest_live.py — deliberately in
+# code rather than here, because a guard whose value can be edited from a config
+# file is not a guard.

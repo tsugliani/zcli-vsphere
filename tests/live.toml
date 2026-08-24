@@ -1,0 +1,90 @@
+# Live-test target description — NO CREDENTIALS IN THIS FILE.
+#
+# Credentials live in tests/live.local.toml (gitignored), or in the encrypted
+# config once `zcli-vsphere env add` exists. This file only names what the live
+# suite is allowed to touch, so nothing is auto-discovered and tests never wander.
+#
+# Verified against the real environment on 2026-07-28.
+
+[env]
+# Name of the registered environment. Must ALSO appear in live-allow.toml —
+# double opt-in, see tests/live-allow.toml.
+# Host, user and TLS mode come from the registered environment itself, not from
+# here: vcsa.cloud.zpod.io as administrator@cloud.zpod.io, TLS unverified because
+# the lab is nested and self-signed. Repeating them as keys nothing reads would be
+# a second copy free to drift from the one that is actually used.
+name = "cloud"
+
+# Observed 2026-07-28: VMware vCenter Server 8.0.3 build-25413364, API 8.0.3.0
+expect_api_version = "8.0.3.0"
+
+[target]
+datacenter = "Datacenter"            # yes, literally named that
+cluster    = "Cluster"               # 3 hosts, DRS on, HA on
+hosts      = ["esxi11.cloud.zpod.io", "esxi12.cloud.zpod.io", "esxi13.cloud.zpod.io"]
+
+# Only one datastore exists: NFS, 1006.9 GB total / 852.8 GB free.
+# zbox-13.6 is 0.94 GB compressed, 50 GB thin-provisioned — plenty of room.
+datastore  = "NFS-01"
+
+# Folders are not named here: every object the suite creates, folders included, is
+# named `zcli-vsphere-test-<runid>-*` by tests/conftest_live.py, which is what the
+# destroy guard matches on. A fixed name here could not be guarded.
+
+[network]
+# The distributed portgroup. Note it is named "VM Network" here even though it is
+# a DVPG, which is exactly the sort of thing that breaks naive backing detection.
+dvportgroup = "VM Network"
+
+# There is NO standard portgroup in this environment, so the std <-> dvpg backing
+# branch cannot be tested against an existing one. The mutating suite creates its
+# own via HostNetworkSystem.AddPortGroup on the switch below, using the first host
+# in `target.hosts`, and removes it at teardown.
+std_portgroup_switch = "vSwitch0"
+
+[template]
+# Primary test template. Descriptor verified reachable and parseable:
+#   HEAD 200, content-length 1006775808, accept-ranges: bytes
+#   first tar member is zbox-13.6.ovf (12608 bytes) — the ranged-read fast path works
+name = "zbox-13.6"
+url  = "https://cloud.tsugliani.fr/ova/zbox-13.6.ova"
+
+# Asserted against the fetched descriptor by tests/test_ovf.py.
+product = "zBox Appliance"
+disk_gb = 50
+
+# All 8 properties are userConfigurable with EMPTY defaults, so the catalog
+# supplies every value. Asserted verbatim by tests/test_ovf.py.
+properties = [
+  "guestinfo.hostname",
+  "guestinfo.ipaddress",
+  "guestinfo.netprefix",   # CIDR prefix, not a netmask
+  "guestinfo.gateway",
+  "guestinfo.dns",
+  "guestinfo.domain",
+  "guestinfo.password",
+  "guestinfo.sshkey",
+]
+
+# Values the deploy tests use — confirmed by the user 2026-07-28.
+# The lab is 10.60.60.0/26 (usable .1–.62), so .60 is near the top of the range
+# and clear of the existing appliances at .10 (vcsa) .20 (nsx) .40 (vcd).
+[template.props]
+"guestinfo.hostname"  = "zcli-vsphere-test"
+"guestinfo.ipaddress" = "10.60.60.60"
+"guestinfo.netprefix" = "26"
+"guestinfo.gateway"   = "10.60.60.1"
+"guestinfo.dns"       = "10.60.60.2"
+"guestinfo.domain"    = "cloud.zpod.io"
+
+# Only one address is free-form here, so a multi-VM deploy test (--count) must
+# vary it: zbox-{n} → 10.60.60.{58+n} keeps every address inside the /26.
+
+# Tag categories and tags are not named here either — the tag test creates them
+# under the run prefix, for the same reason as the folders above.
+
+[limits]
+# Checked before the transfer tests run, so the suite skips rather than fill the
+# datastore. Teardown needs no flag: it runs from a session finalizer and from
+# atexit, so Ctrl+C still cleans up.
+max_transfer_gb   = 4

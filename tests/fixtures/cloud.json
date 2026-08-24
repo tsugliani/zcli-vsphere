@@ -1,0 +1,507 @@
+{
+ "env": {
+  "anonymised": false,
+  "api_version": "8.0.3.0",
+  "name": "cloud"
+ },
+ "rows": {
+  "cl": [
+   {
+    "host": [
+     "host-12",
+     "host-15",
+     "host-18"
+    ],
+    "moref": "domain-c9",
+    "name": "ClusterComputeResource01",
+    "parent": [
+     "group-h5"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01",
+    "resourcePool": [
+     "resgroup-10"
+    ],
+    "tag": "cl"
+   }
+  ],
+  "dc": [
+   {
+    "moref": "datacenter-3",
+    "name": "Datacenter01",
+    "parent": [
+     "group-d1"
+    ],
+    "path": "/Datacenter01",
+    "tag": "dc"
+   }
+  ],
+  "ds": [
+   {
+    "host": [
+     "host-18",
+     "host-15",
+     "host-12"
+    ],
+    "moref": "datastore-13",
+    "name": "Datastore01",
+    "parent": [
+     "group-s6"
+    ],
+    "path": "/Datacenter01/datastore/Datastore01",
+    "summary.accessible": true,
+    "summary.capacity": 1081099079680,
+    "summary.freeSpace": 886228647936,
+    "summary.type": "NFS",
+    "tag": "ds",
+    "vm": [
+     "vm-112",
+     "vm-97",
+     "vm-98",
+     "vm-25",
+     "vm-111",
+     "vm-24",
+     "vm-17"
+    ]
+   }
+  ],
+  "dvs": [
+   {
+    "moref": "dvs-20",
+    "name": "DistributedVirtualSwitch01",
+    "parent": [
+     "group-n7"
+    ],
+    "path": "/Datacenter01/network/DistributedVirtualSwitch01",
+    "summary.hostMember": [
+     "host-12",
+     "host-15",
+     "host-18"
+    ],
+    "summary.numPorts": 140,
+    "tag": "dvs"
+   }
+  ],
+  "f": [
+   {
+    "childEntity": [
+     "datastore-13"
+    ],
+    "moref": "group-s6",
+    "name": "datastore",
+    "parent": [
+     "datacenter-3"
+    ],
+    "path": "/Datacenter01/datastore",
+    "tag": "f"
+   },
+   {
+    "moref": "group-v33",
+    "name": "Folder01",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/Folder01",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-17"
+    ],
+    "moref": "group-v11",
+    "name": "Folder02",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/Folder02",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "domain-c9"
+    ],
+    "moref": "group-h5",
+    "name": "host",
+    "parent": [
+     "datacenter-3"
+    ],
+    "path": "/Datacenter01/host",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "dvportgroup-22",
+     "dvportgroup-21",
+     "dvs-20"
+    ],
+    "moref": "group-n7",
+    "name": "network",
+    "parent": [
+     "datacenter-3"
+    ],
+    "path": "/Datacenter01/network",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-19",
+     "vm-16"
+    ],
+    "moref": "group-v8",
+    "name": "Folder03",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/Folder03",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-98",
+     "vm-97",
+     "vm-25",
+     "vm-24",
+     "group-v33",
+     "group-v11",
+     "group-v99",
+     "group-v8"
+    ],
+    "moref": "group-v4",
+    "name": "vm",
+    "parent": [
+     "datacenter-3"
+    ],
+    "path": "/Datacenter01/vm",
+    "tag": "f"
+   },
+   {
+    "childEntity": [
+     "vm-112",
+     "vm-111"
+    ],
+    "moref": "group-v99",
+    "name": "Folder04",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/Folder04",
+    "tag": "f"
+   }
+  ],
+  "h": [
+   {
+    "datastore": [
+     "datastore-13"
+    ],
+    "moref": "host-15",
+    "name": "esxi11.cloud.zpod.io",
+    "network": [
+     "dvportgroup-21",
+     "dvportgroup-22"
+    ],
+    "parent": [
+     "domain-c9"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/esxi11.cloud.zpod.io",
+    "runtime.connectionState": "connected",
+    "runtime.inMaintenanceMode": false,
+    "runtime.powerState": "poweredOn",
+    "tag": "h",
+    "vm": [
+     "vm-98",
+     "vm-19",
+     "vm-17"
+    ]
+   },
+   {
+    "datastore": [
+     "datastore-13"
+    ],
+    "moref": "host-18",
+    "name": "esxi12.cloud.zpod.io",
+    "network": [
+     "dvportgroup-21",
+     "dvportgroup-22"
+    ],
+    "parent": [
+     "domain-c9"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/esxi12.cloud.zpod.io",
+    "runtime.connectionState": "connected",
+    "runtime.inMaintenanceMode": false,
+    "runtime.powerState": "poweredOn",
+    "tag": "h",
+    "vm": [
+     "vm-112",
+     "vm-111",
+     "vm-24"
+    ]
+   },
+   {
+    "datastore": [
+     "datastore-13"
+    ],
+    "moref": "host-12",
+    "name": "esxi13.cloud.zpod.io",
+    "network": [
+     "dvportgroup-21",
+     "dvportgroup-22"
+    ],
+    "parent": [
+     "domain-c9"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/esxi13.cloud.zpod.io",
+    "runtime.connectionState": "connected",
+    "runtime.inMaintenanceMode": false,
+    "runtime.powerState": "poweredOn",
+    "tag": "h",
+    "vm": [
+     "vm-25",
+     "vm-97",
+     "vm-16"
+    ]
+   }
+  ],
+  "pg": [
+   {
+    "_switch_ref": [
+     "dvs-20"
+    ],
+    "_uplink": true,
+    "_vlan": "0-4094",
+    "host": [
+     "host-18",
+     "host-15",
+     "host-12"
+    ],
+    "moref": "dvportgroup-21",
+    "name": "Network01",
+    "parent": [
+     "group-n7"
+    ],
+    "path": "/Datacenter01/network/Network01",
+    "summary.accessible": true,
+    "tag": "pg"
+   },
+   {
+    "_switch_ref": [
+     "dvs-20"
+    ],
+    "_uplink": false,
+    "_vlan": "0",
+    "host": [
+     "host-18",
+     "host-15",
+     "host-12"
+    ],
+    "moref": "dvportgroup-22",
+    "name": "Network02",
+    "parent": [
+     "group-n7"
+    ],
+    "path": "/Datacenter01/network/Network02",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": [
+     "vm-112",
+     "vm-97",
+     "vm-111",
+     "vm-98",
+     "vm-25",
+     "vm-24",
+     "vm-17"
+    ]
+   }
+  ],
+  "pod": [],
+  "rp": [
+   {
+    "moref": "resgroup-10",
+    "name": "ResourcePool01",
+    "parent": [
+     "domain-c9"
+    ],
+    "path": "/Datacenter01/host/ClusterComputeResource01/ResourcePool01",
+    "tag": "rp",
+    "vm": [
+     "vm-98",
+     "vm-25",
+     "vm-19",
+     "vm-17",
+     "vm-97",
+     "vm-24",
+     "vm-16"
+    ]
+   }
+  ],
+  "tpl": [
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-112",
+    "name": "london-Template01",
+    "parent": [
+     "group-v99"
+    ],
+    "path": "/Datacenter01/vm/Folder04/london-Template01",
+    "runtime.host": [
+     "host-18"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   },
+   {
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.template": true,
+    "moref": "vm-111",
+    "name": "paris-Template02",
+    "parent": [
+     "group-v99"
+    ],
+    "path": "/Datacenter01/vm/Folder04/paris-Template02",
+    "runtime.host": [
+     "host-18"
+    ],
+    "runtime.powerState": "poweredOff",
+    "tag": "tpl"
+   }
+  ],
+  "va": [],
+  "vm": [
+   {
+    "config.guestFullName": "Ubuntu Linux (64-bit)",
+    "config.hardware.memoryMB": 24576,
+    "config.hardware.numCPU": 6,
+    "config.template": false,
+    "guest.hostName": "london-VirtualMachine01",
+    "guest.ipAddress": "10.20.1.11",
+    "moref": "vm-24",
+    "name": "london-VirtualMachine01",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/london-VirtualMachine01",
+    "runtime.host": [
+     "host-18"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other 3.x or later Linux (64-bit)",
+    "config.hardware.memoryMB": 12288,
+    "config.hardware.numCPU": 2,
+    "config.template": false,
+    "guest.hostName": "vcd.cloud.zpod.io",
+    "guest.ipAddress": "10.20.2.12",
+    "moref": "vm-25",
+    "name": "paris-VirtualMachine02",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/paris-VirtualMachine02",
+    "runtime.host": [
+     "host-12"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware Photon CRX (64-bit)",
+    "config.hardware.memoryMB": 160,
+    "config.hardware.numCPU": 1,
+    "config.template": false,
+    "guest.hostName": "tokyo-VirtualMachine03",
+    "moref": "vm-19",
+    "name": "tokyo-VirtualMachine03",
+    "parent": [
+     "group-v8"
+    ],
+    "path": "/Datacenter01/vm/Folder03/tokyo-VirtualMachine03",
+    "runtime.host": [
+     "host-15"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "VMware Photon CRX (64-bit)",
+    "config.hardware.memoryMB": 160,
+    "config.hardware.numCPU": 1,
+    "config.template": false,
+    "guest.hostName": "madrid-VirtualMachine04",
+    "moref": "vm-16",
+    "name": "madrid-VirtualMachine04",
+    "parent": [
+     "group-v8"
+    ],
+    "path": "/Datacenter01/vm/Folder03/madrid-VirtualMachine04",
+    "runtime.host": [
+     "host-12"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other 3.x or later Linux (64-bit)",
+    "config.hardware.memoryMB": 21504,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "vcsa.cloud.zpod.io",
+    "guest.ipAddress": "10.20.3.13",
+    "moref": "vm-17",
+    "name": "oslo-VirtualMachine05",
+    "parent": [
+     "group-v11"
+    ],
+    "path": "/Datacenter01/vm/Folder02/oslo-VirtualMachine05",
+    "runtime.host": [
+     "host-15"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other 3.x or later Linux (64-bit)",
+    "config.hardware.memoryMB": 8192,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "lisbon-VirtualMachine06",
+    "guest.ipAddress": "10.20.4.14",
+    "moref": "vm-98",
+    "name": "lisbon-VirtualMachine06",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/lisbon-VirtualMachine06",
+    "runtime.host": [
+     "host-15"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   },
+   {
+    "config.guestFullName": "Other 3.x or later Linux (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.template": false,
+    "guest.hostName": "vrops.cloud.zpod.io",
+    "guest.ipAddress": "10.20.5.15",
+    "moref": "vm-97",
+    "name": "vienna-VirtualMachine07",
+    "parent": [
+     "group-v4"
+    ],
+    "path": "/Datacenter01/vm/vienna-VirtualMachine07",
+    "runtime.host": [
+     "host-12"
+    ],
+    "runtime.powerState": "poweredOn",
+    "tag": "vm"
+   }
+  ]
+ }
+}

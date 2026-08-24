@@ -1,0 +1,2150 @@
+# Changelog
+
+Notable changes, newest first. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Entries say what changed for the person using the tool. The *reasoning* behind each — the
+symptom, the wrong diagnosis, the fix that was rejected — lives in the build book, which is
+generated from the same repository: [docs/screens.html](docs/screens.html).
+
+**Cutting a release.** Every change lands under `[Unreleased]` as it is made. When enough
+has accumulated to be worth a version, that heading becomes the new one — bump the patch
+digit unless something changed for a person who has scripts (`0.2.1` → `0.2.2`) — and
+`zcli_vsphere/__init__.py` moves with it. Then pick the two to five entries a reader would
+want to *see* and add them as a `Release` in `tools/site_data.py`, each naming a TUI
+snapshot and a CLI capture; they become the release's section on the website's **What's
+new** page, above the full list read from this file. A test fails if a released version has
+no section, and another if a highlight names a picture that does not exist — so the page
+cannot fall behind the file, and the file is still the only place the changelog is written.
+
+Two things then happen at the tag, and both are automatic rather than remembered.
+**Before tagging**, the screenshot drift report — written by every test run, or by
+`uv run python tools/svg_drift.py --open` — shows what the tool *looks* like next to the
+last release; anything in it is something a reader will notice, and the two or three worth
+showing are the highlights above. **At the tag**, pushing `vX.Y.Z` runs
+`.github/workflows/release.yml`, which publishes this file's section for that version as
+the body of the GitHub release. Nothing is written twice: the release note is this file,
+read. `tests/test_release.py` fails if a tag exists that has no section here.
+
+The version bump also invalidates two generated files, and both are regenerated before the
+tag: `uv run python tools/agent_skill.py` rewrites the agent skill from the command tree —
+it states the version it was read from, and an agent that reads a command this release
+renamed does not get an error, it gets something else that runs — and `tools/build_site.py`
+and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
+if it is stale.
+
+## [Unreleased]
+
+### Security
+
+- **Two vCenters that are not labs are no longer named anywhere in this repository.** They
+  were in 42 files, and they did not arrive by anybody typing them: `env list`, `doctor`
+  and `--all-envs find` print every environment the operator has registered, three of the
+  CLI captures run exactly those commands, and the website, the build book and the search
+  index copy the captured text. Nobody wrote a hostname down — a picture did.
+
+  `tools/cli_shots.py` now captures against a configuration of its own — set with
+  `ZCLI_VSPHERE_CAPTURE_CONFIG`, `~/.config/zcli-vsphere-captures` by default — and
+  refuses to start if anything in it sits outside `*.zpod.io`, `*.zpod.lab` or
+  `*.cloud.lab`. An estate that is not in that config cannot appear in a picture, whatever
+  command a future shot runs. `tests/test_estates.py` is the backstop over everything
+  else: every hostname in every tracked file must be a lab, a documentation placeholder or
+  one of a short reviewed list of reference links; every routable IPv4 is refused; and the
+  names that leaked are denied by exact string, because a portgroup or a folder named
+  after an estate is not a hostname and the sweep cannot see it.
+
+  Nothing credential-shaped was involved — no keys, no tokens, and every `password=`
+  literal in the tree is a redaction-test fixture. This was disclosure of infrastructure
+  names, and the captures that carried them have been retaken.
+
+### Fixed
+
+- **Two VMs with the same name no longer share one spinner in the explorer.** Reported from
+  zcli-qa: two VMs deployed from `zbox-13.6` into different folders, both called
+  `zbox-duplicate` — which vSphere allows, because a VM's name is unique within its folder
+  and nowhere else — and storage vMotioning one of them drew `⠙ relocate 42%` on both rows
+  for the whole migration. The tree matched a task to a row on the name vCenter reports in
+  `info.entityName`, which was the only identifier a task row carried: `info.entity` had
+  been kept out of the task read on purpose, because a Content Library sync puts a
+  `ContentLibrary` reference there, pyVmomi's vim25 map has no class for that type, and the
+  failure happens while *deserialising the reply* — so asking for it beside the rendered
+  fields loses every task in the same response. It is now asked for on its own, once per
+  task and cached, and a batch that comes back poisoned is retried one task at a time: the
+  task nobody can name answers nothing and costs the others no row. A task that does name
+  its object marks that object and no other; one that cannot still marks by name, since a
+  marker in two places is wrong and no marker at all is worse.
+
+- **A task on one vCenter no longer marks — or erases — objects on another.** The same map
+  held every environment's running tasks, and each watcher replaced it wholesale, so the
+  last vCenter to report anything cleared every other one's markers. Two estates also
+  number their objects identically, so one vCenter's `vm-51` would have marked the other's.
+  The markers are kept per environment, and the drawn nodes are keyed by environment and
+  moref rather than by moref alone — keyed on the moref alone the second vCenter's node
+  replaced the first's, so one of the two was never repainted and its spinner never turned.
+
+- **`vm task` on one of two same-named VMs answers for that one.** The same identity fault
+  on the CLI: the history fallback — the path taken when vCenter hands back a page pyVmomi
+  cannot deserialise — scoped itself on the entity name, so asking one VM for its tasks
+  listed its twin's beside them. The main path was never affected; it scopes with
+  `TaskFilterSpec.ByEntity` and a real managed object.
+
+- **One template syncing to two vCenters is two transfers.** The job registry was keyed by
+  template name, so starting the second replaced the first: its worker went on copying
+  into a job the Template Manager could no longer find, the bar vanished from the row
+  while a gigabyte was still moving, and the "a job just finished" reload fired early. It
+  also drew one environment's progress on another's column, and refused a sync to a second
+  vCenter with "one of those is already syncing".
+
+- **Closing a branch on one vCenter no longer closes it on another.** What the operator has
+  opened and closed by hand was remembered by moref alone, and two estates number their
+  folders alike; the cursor, restored the same way, could land in the other estate after a
+  rebuild.
+
+### Changed
+
+- **The test suite runs in seventy seconds instead of six minutes.** Almost none of that
+  time was work. `pilot.pause()` sleeps for however finely Textual samples wall clock
+  against process time to decide an app has gone idle — 20 ms by default, whether the app
+  is busy or has been finished for a while — and the suite makes about three thousand of
+  those, 107 of the 247 seconds the three TUI files took. `settle()` now pays that toll
+  only while a worker is actually on a thread; the sampler is set to 5 ms for the suite,
+  with `@pytest.mark.idle_granularity()` to restore the coarse one for any test that
+  genuinely needs it; and the 49 surviving `for _ in range(N): await pilot.pause()` loops
+  in the snapshot file became `settle(pilot)`, which is what `tests/pilot.py` was written
+  for. That is four minutes. `pytest-xdist` is now a dev dependency and CI passes
+  `-n auto`, which is the other three — deliberately *not* in `addopts`, because a
+  one-file run pays 1.4 s of worker startup and wants none of it.
+
+- **Three tests stopped depending on what ran before them.** The log viewer draws
+  `log.TAIL`, a process-global buffer that `log.setup()` fills at DEBUG for the life of
+  the process — so the picture depended on whether anything had configured logging yet.
+  They passed alone, passed in a serial run, and failed the moment the suite was split
+  across workers. `_seed_log()` removes the sinks before seeding, so nothing can reach the
+  buffer while the picture is taken. Two more were waiting in the wrong unit: a count of
+  pauses standing in for a wall-clock budget, which quietly shrank by four when the sampler
+  did. Both wait on a deadline now.
+
+- **The website is built with one copy of its search index instead of eighty-eight.** Every
+  page carried the full text of every other page so that search worked without a second
+  request — which meant editing one sentence rewrote all 88 files, and the change actually
+  made was invisible in the diff. The multi-page site links `assets/search-index.js`; a
+  one-sentence edit now touches that file and the page it was made on. The single-file
+  bundle still inlines it, because a published artifact is one file and cannot ask for a
+  second.
+
+- **Refreshing the CLI captures takes 16 seconds instead of 69.** Each of the 52 shots is
+  its own `uv run zcli-vsphere … --svg`, which is the point — they are captured the way an
+  operator would run them — but most of what that costs is starting Python: one invocation
+  measures 1.0 s against zcli-qa, of which 0.8 s is uv, the interpreter and the imports.
+  They are all reads, and none of them touches another's files, so six now run at once.
+  `--jobs` lowers that for an estate that would rather not answer six at a time, and the
+  report still prints in the order the shots are declared rather than the order they
+  finish.
+
+- **A site build takes 3.4 seconds instead of 27.4.** Twenty of those seconds were
+  `testcount.counts()`, which parses every test file to count what is marked what, called
+  once per page — 89 times, for an answer that cannot change inside one process. It is
+  cached now, as are the changelog's markdown render and each page's body, which the search
+  index, the bundle and the standalone files were each building separately. `svg_drift`'s
+  own read of a release's pictures is cached too: the release galleries ask for nine
+  releases in one process and consecutive ones share a ref. Every one of the 89 output
+  files is byte-identical to what the uncached build produced — checked with `diff -rq`,
+  because a cache that changes the output is not a cache.
+
+## [0.3.1] — 2026-08-24
+
+### Added
+
+- **The screenshots are compared with the last release, on every test run.** The snapshot
+  suite guards each picture against the last *committed* one, which is the right question
+  while editing and the wrong one across a release: every accepted update makes it green
+  again, and the accumulated difference between what 0.2.5 showed a reader and what 0.3.0
+  shows them was 85 of 86 TUI pictures with nothing saying so. `tools/svg_drift.py` asks
+  the other question and answers it with the two pictures side by side —
+  `svg_drift_report.html`, CLI and TUI in their own sections, each capture's text diff
+  underneath, and *restyled* (same text, drawn differently) told apart from *changed* (the
+  screen now says something else). It runs from `tests/svg_drift_plugin.py` after every
+  session and never fails one: a changed picture is ordinary work, and a check that blocks
+  on one is a check everybody turns off. `ZCLI_NO_SVG_DRIFT=1` silences it.
+
+- **Every tag now carries its changelog section on GitHub.** The Releases tab listed six
+  versions with nothing under any of them, while the notes for all six sat in this file.
+  `tools/release_notes.py` reads the section and publishes it with `gh`; pushing a `v*` tag
+  runs it from `.github/workflows/release.yml`. The changelog is not written twice — a
+  second copy disagrees with the first by the next release — and publishing can never
+  create a tag it cannot find, because naming a commit is a deliberate act and a mistyped
+  version should fail rather than succeed at the wrong thing. The release is titled with the
+  version and nothing else — a headline was tried and dropped, because the page then said
+  the same thing twice in two voices, once as a heading written for a commit and once as the
+  changelog section directly below it, which is the copy that is actually maintained.
+
+- **An agent skill, generated from the command tree.** `.claude/skills/zcli-vsphere/` tells
+  a coding agent how to drive the CLI: use `--json` and `--non-interactive`, branch on the
+  exit code rather than the message, `3` is the family worth retrying, resolve a change with
+  `--dry-run` and show the plan before running it, and never start the TUI — it waits for a
+  person. Every command is listed as *reads* or *changes something*, with anything not
+  explicitly a read presented as a change, because being wrong in that direction costs a
+  dry run and being wrong the other way costs an estate. Generated rather than written for
+  the reason the README's command table is: by 0.2.5 sixteen commands in that hand-written
+  table did not exist, and a person who types a renamed command gets an error and moves on
+  while an agent picks something else that runs. `tools/agent_skill.py` rewrites it, a test
+  fails when it is stale, and it is regenerated as part of cutting a release.
+
+- **`AGENTS.md`, the working guide for anyone changing this repository.** Written for a
+  coding agent and useful to a person: what is generated and what to regenerate after what,
+  why a failing parity test usually means "run a generator" rather than "change the code",
+  the four testing tiers and the two opt-ins live tests need, the style — including the
+  point that the prose has a voice and it is load-bearing — and the decisions that are
+  deliberate rather than unfinished, so nobody spends an afternoon "fixing" the absence of
+  `snapshot create`. `CLAUDE.md` shrank to what is actually Claude-specific and points at
+  it, for the same reason the release notes are read from this file rather than written
+  twice.
+
+- **A page per release on the website, with a gallery of what it changed on screen.**
+  <b>What's new</b> was one scroll through every version — the shape the whole site was
+  rebuilt out of, arrived at again. Each version has its own page now, reached from a list
+  that starts with **Current main branch**: what has landed since the last tag, written the
+  same way as a release so that cutting one is a rename rather than a new page. Under each
+  version's highlights is the gallery, and it is not curated — it is the drift between that
+  tag and the one before it, read out of git, so it cannot show a picture that did not move
+  or miss one that did. Three captures per surface, newest first and then whatever moved
+  most, because a caption change and a redesigned pane are not equally worth a reader's
+  attention; the whole set is what `tools/svg_drift.py` writes. The first release has no
+  gallery rather than an empty one, there being nothing before it to compare against.
+
+- **The look and feel is written down.** `design/README.md` carries the two rules and the
+  palette; `design/tui.md` and `design/cli.md` name every part of both surfaces —
+  `zcli_app`, `zcli_header`, `zcli_content`, `zcli_panel` with its title, body and hints,
+  `zcli_list`, `zcli_page`, `zcli_actions`, `zcli_modal`, `zcli_field`, `zcli_filter`,
+  `zcli_env_head`, `zcli_table`, `zcli_count`, `zcli_plan`, `zcli_error`, `zcli_json` and
+  the rest — each with a wireframe it is drawn in and a section on what it is for, when it
+  is shown, what it must never do, and what breaks when it is built differently.
+
+  Four names are in both files on purpose: `zcli_section`, `zcli_row`, `zcli_bar` and
+  `zcli_chip` are one function in `pageview.py` drawing both surfaces, which is the
+  argument the whole project makes. Tests hold the files together — every name defined
+  once, every name drawn in a picture, every guide pointing at the spec — because a
+  vocabulary nobody can rely on is worse than none.
+
+  In `design/` rather than `docs/`, which in this repository means generated output — an
+  agent is told never to hand-edit anything under it, and the spec is the one file it most
+  needs to edit. `docs/` is also excluded from the sdist, so the guide would not have
+  shipped beside the tests it describes.
+
+  `ISSUES.MD` and `TODO.md` are gone from the repository.
+
+### Added
+
+- **The demo fixture mirrors the environment the captures are taken in.** The TUI pictures
+  came from an invented estate — `zpod-dc01`, `zpod-cl01`, `esxi11.cloud.zpod.io`,
+  `vsanDatastore` — and the CLI pictures beside them from a real one. Same *kind* of object
+  after the last release, never the same object, and a reader invited to compare two
+  vCenters. The fixture now carries zcli-qa's datacenter, cluster, three hosts, the two
+  datastores under their real names, the five portgroups on `mgmt-domain-cl01-vds01`, and
+  the four boxes the captures are about: `zbox-35` and `zbox-36` on their static addresses,
+  `zbox-03` and `zbox-04` on the ones DHCP gave them. `vm info zbox-35` on a page now sits
+  beside a picture of `zbox-35`.
+
+  What the lab cannot illustrate stays: a datastore cluster, local datastores, standard
+  portgroups, a second switch, a host mid-evacuation. Those are the subjects of pages the
+  lab has nothing to show for, and a *state* like maintenance mode has to be reproducible
+  rather than borrowed from whatever the estate was doing that afternoon.
+
+  Three fixture bugs came out of it, all mine and all found by guards: VMs were spread over
+  four hosts when three remained, so a VM whose host had gone lost its cluster with it; two
+  new morefs collided with existing ones; and the host rows hard-coded the cluster name
+  instead of reading the constant, which broke every VM's path to its cluster.
+
+- **The demo fixture never reaches the network.** `rest.client_for` builds a client from
+  `session.env`, and this fixture carries a real `Environment` — so the moment its VMs
+  gained a managed object, the data-set section stopped being skipped and started calling a
+  live vCenter from inside the test suite. The answer varied with the network, which made
+  two screenshots flaky: a picture that sometimes had a section in it and sometimes did
+  not. The fixture refuses instantly now, the way a vCenter too old for data sets does.
+
+- **`vm hw upgrade` — raising a VM's virtual hardware version, on both surfaces.** The gap
+  had teeth: vSphere Data Sets need hardware 20 or newer, a VM cloned from a template built
+  before that arrives at 14, and the feature is present on the vCenter, present on the
+  host, and refused on the VM. The tool reported that refusal and could not fix it — the
+  four boxes the website's captures are taken on had to be upgraded through raw pyVmomi
+  before the data-set pages could exist at all.
+
+  It takes the newest version the host supports unless `--version` names one, and it
+  refuses a running VM with the command that stops it. Deliberately *not* scheduled:
+  vCenter accepts `ScheduledHardwareUpgradeInfo` and changes the machine at some later
+  reboot, which is a thing to ask for on purpose and never a thing to receive because a
+  command was typed at the wrong moment. `U` in the actions pane is the same operation,
+  uppercase with the others that move or rebuild a machine — not `u`, which is *Available
+  Updates* on a host and opens a pane that runs nothing.
+
+  Both surfaces confirm, because an upgraded VM will not run on an older host and this tool
+  cannot put the version back. The website gains *Raising a VM's hardware version* under
+  Operating, with the upgrade and its refusal both captured live: `vmx-14 → vmx-22`.
+
+- **Every CLI capture is taken against one named environment, on objects that exist for
+  the purpose.** They were taken against whatever was connected: a `vm info` of `vcsa` —
+  the appliance *serving* the environment, which every power command refuses and which is a
+  poor subject for a page about reading a VM — a cluster called `Cluster`, a `find vcsa`,
+  data sets on a VM called `guestset01`, and three shots naming a different lab. `zcli-qa`
+  is the environment now, and `cloud` appears only where a command is showing off working
+  across two vCenters at once: `-e "zcli-qa, cloud"`.
+
+  Four VMs were built for it from the `zbox-13.6` template — `zbox-35` and `zbox-36` on
+  static addresses, `zbox-03` and `zbox-04` on DHCP — and the two static ones carry the
+  data sets the guest pages read, including one at `guest-access NONE` so the warning about
+  a set the guest cannot see is *in* the picture rather than described beside it. A `vApp`
+  had to be created for `vapp info` to be a picture of anything: no lab had one, which is
+  why the capture named `vapp-info` had contained `vapp list` for releases — a listing
+  under a name the website used on a page about reading one.
+
+  Two things surfaced while doing it, both worth knowing: data sets need virtual hardware
+  20 or newer and the template deploys at `vmx-14`, so the two static VMs had to be
+  upgraded — and `zcli-vsphere` has no command for that. And the OVA on the target carries
+  a property the catalog's cached descriptor does not (`guestinfo.zboxtui`, and no
+  `ssh_enabled`), so `--props` refused a key the catalog had shown as valid.
+
+- **Seven object types gained a detail-page picture, and two pages stopped showing the
+  wrong object.** `test_detail_screen_vm` opened its page by pressing `down` four times
+  from the tree root and screenshotting whatever it landed on; the tree's contents changed
+  and it landed on a *host*, so the picture called `detail_screen_vm` showed `esxi12 ·
+  Host` and the six website pages reusing it illustrated `vm info` with a host page.
+  `detail_screen_datastore` had drifted the same way onto a *datacenter*, taking three more
+  pages with it. Both passed for two releases, because a snapshot test asserts that a
+  picture has not changed and never that it is the right picture.
+
+  Pages are opened by name now, through a helper that raises when the fixture stops
+  carrying the object rather than quietly photographing its neighbour. Templates, resource
+  pools, distributed switches, datastore clusters, folders and the vSAN datastore gained
+  their first pictures, and `related` gained one with the key actually pressed — the
+  website's *related* page had paired that command with an untouched explorer.
+
+- **A guard that a page's two captures are about the same thing.**
+  `test_a_page_shows_the_same_kind_of_thing_on_both_surfaces` reads the object type out of
+  the CLI command and the pane title out of the TUI picture, and fails when they disagree.
+  The pairing is the argument this project makes — one codebase answering one question on
+  two surfaces — so a page whose halves show different objects does not merely look untidy,
+  it disproves the claim the page exists to make. It caught two mistakes in the very change
+  that introduced it.
+
+- **The demo fixture's VMs carry a managed object, so the pages gated on one are visible.**
+  Ten sections of a VM's detail page read `row["obj"]` — disks, NICs, the CD drive, OVF
+  properties, guest filesystems, utilisation — and every fixture row carried `None` there.
+  The demo VM page drew three sections; the guards over the other seven were unit tests
+  whose result nobody could see, and `OVF PROPERTIES` shipped invisible to every screenshot
+  the suite takes for exactly that reason. `_ManagedVM` holds a real `vim.vm.ConfigInfo`
+  with the hardware the fixture already built — the `isinstance` checks that matter are
+  against the devices, which have always been real `vim` classes — plus guest info,
+  `quickStats` and a storage summary taken from the row's own figures, so a page and a list
+  cannot disagree about a VM. Templates carry OVF properties because a template is what a
+  deploy reads its questions from.
+
+  Three real defects surfaced the moment the fixture stopped being shallow, and each had
+  been passing its guard by accident:
+
+  * **The datastore page's first paint went to the vCenter.** `datastore_breakdown` asks
+    every VM on the store for its `layoutEx` in one `collect_for`, and returned early only
+    when no VM had an object — which was never true against a real vCenter.
+    `inventory.cache_only()` now covers `collect_for` as well as `rows_for`, and the
+    breakdown waits for the second pass.
+  * **The VM page reflows on its second paint.** `UTILISATION` and `NETWORK` are inserted
+    *above* sections the fast pass already drew, so everything the reader started reading
+    moves down — the exact failure `_fast_sections` documents as "worse than the spinner it
+    replaced". Recorded rather than fixed: the fix is a design choice between a fast pass
+    that stops at the first section it cannot draw and one that reserves each slot with a
+    placeholder. The test asserts the reflow *still happens*, so the entry cannot outlive
+    the bug.
+  * **The object inspector rendered an `AttributeError` into its pane** when handed
+    anything that is not a pyVmomi type. It says what it cannot introspect now.
+
+- **Every capture is taken at one size, declared in one file.** `tools/capture_size.py`
+  holds `TUI = (120, 36)` and a CLI width that is the same number, and both the snapshot
+  suite and `tools/cli_shots.py` read it. It was nine sizes: a snapshot default plus eight
+  per-test overrides, and seven CLI widths — 100, 104, 110, 118, 120, 124, 130 — each
+  chosen by whoever hit a truncation that day. The cost is invisible where a capture is
+  taken and plain where it is read: the website scales each one to its column, so a
+  150-wide shot rendered in smaller text than the 100-wide one beside it, and the two
+  surfaces shown side by side were being compared at two zoom levels.
+
+  120x36 comes from what the captures say rather than from a guess about terminals.
+  `NARROW_TERMINAL` is 90, so anything from 100 up is drawn in the app's full layout; the
+  CLI captures' content has a median width of 95 columns and only four of forty-eight
+  exceed 120; and scaled into a page column of about 800px, 120 columns is 6.7px per
+  character against 5.7px at 140. `ZCLI_CAPTURE_TUI=100x30` re-takes the set at another
+  size — it does not keep two, and the file says so.
+  `test_every_capture_is_taken_at_the_one_declared_size` fails on a literal size in the
+  snapshot file or a width back in a shot tuple.
+
+### Fixed
+
+- **The website's *wider view* button broke the page on the second click.** It cycled three
+  widths — comfortable, wide, and a third that hid the navigation rail — and the third one
+  was broken: the rail is the first column of a grid that declares its width in the grid,
+  so hiding the rail left the content beside a 280px hole. Nobody reported a missing third
+  state; it was reported as a second click that breaks the layout, which is the same thing
+  said from outside. It is a two-state toggle now, and it says which state it is in —
+  `aria-pressed` and a title that changes, because a toggle that looks identical in both
+  states is a button people press twice to find out where they are.
+
+  `tools/webcheck.py` drives it twice at every width it checks and fails on a page that
+  scrolls sideways after either click, or on a second click that does not come back to
+  where it started. It was already clicking the theme toggle and the picture swap; nothing
+  was clicking this one at all.
+
+- **The toggle said the state twice.** `[✓] use as default environment` carried a green
+  `yes` after it, and `[ ]` a grey `no` — a second answer to a question the box on the left
+  had already answered, in a colour that made the redundant half the loudest thing on the
+  row. The word was there so the state did not depend on colour, which is a real rule and
+  one the mark already satisfies: `[✓]` and `[ ]` differ in shape, not in hue. It is a mark
+  and a label now, which is what `zcli_toggle` is specified as and what the framework's
+  own `Checkbox` draws beside it.
+
+- **A test helper could replace the operator's own config, and did.** `config.save()` takes
+  a whole `Config`, so a caller that mentions only templates writes every environment, its
+  credentials and the default out of existence — and the save is atomic, which makes it
+  atomically unrecoverable. A helper that seeds a template catalog was imported out of the
+  test suite and run as a plain script, outside the fixture that points
+  `ZCLI_VSPHERE_CONFIG_DIR` at a temporary directory. Six registered vCenters had to be
+  reconstructed from log lines; the passwords could not be, because they are redacted at
+  the sink by design.
+
+  `save()` now refuses when pytest is loaded and `ZCLI_VSPHERE_CONFIG_DIR` is unset — the
+  suite is hermetic and conftest isolates every run, so that pair is not a state any
+  correct run is in, and refusing is cheaper than being right about which helper was
+  careless. `ZCLI_VSPHERE_ALLOW_REAL_CONFIG=1` is the deliberate way out.
+
+  And it keeps the generation it replaced, as `config.enc.prev`, which `config path` now
+  prints beside the config itself: a backup nobody can find is not a backup, and the day it
+  is wanted is not a day anybody is reading source. `cp` it over the line above and the
+  environments are back.
+
+- **`x` then `d` on a template asked which template.** Every other operation on the catalog
+  screen applies to `_targets()` — the selection, or the row under the cursor — and
+  `deploy a VM from it` alone ignored both and opened a picker over the whole catalog. A
+  pane opened on a row and then asking which row reads as a pane that lost the row, and the
+  answer was on screen behind it. It deploys from the template in hand now. The picker is
+  kept for the case where the question is real — several templates selected — and it then
+  offers the selection rather than the catalog. A template that is catalogued but not
+  synced to this environment is named, with the key that syncs it, rather than quietly
+  replaced by a different one.
+
+  The actions pane's title said `templates` too, which is the screen's name and reads as
+  *all of them*. It now names what the operations will apply to: the template under the
+  cursor, or `3 templates` where a selection is what they will run on.
+
+- **The deploy form put each OVF property's key on one line and its box on the next.**
+  Eight properties filled sixteen lines, and a form that is one decision — hostname,
+  address, gateway, DNS — read as a list of unrelated boxes. They share a line now, in the
+  `.field` row every other form in this app uses:
+
+      guestinfo.hostname   :  zcli-vsphere-test
+      guestinfo.ipaddress  :  10.60.60.21
+
+  The key column is measured from the keys and capped, so a long
+  `guestinfo.network.interface.0.address` cannot leave a field two cells wide to type an
+  address into. The colon is what makes a column of keys read as a column of *questions*
+  rather than two lists side by side, and the catalog's own property sheet takes the same
+  shape, because it is the same content one screen earlier. `Toggle` and `Choice` there
+  carry no left padding where a text field does: both render a leading space of their own,
+  so equal padding put their first visible cell one column right of every input's — a
+  column of answers that did not start in a column.
+
+- **Every icon in the screenshot drift report was a box.** `tools/svg_drift.py` inlines
+  each capture and strips its `@font-face` rules — they point at a CDN, and a report about
+  what changed locally should not reach the network to render. What it did not do was
+  replace them: the captures kept `font-family: Fira Code`, Fira Code has no icons, and so
+  every type marker in the report was drawn in whatever monospace the reader happened to
+  have. A report whose whole subject is how things look could not show how they look, on
+  both sides of every comparison. It now embeds the same subset Nerd Font the website and
+  the build book carry — 9 KB of base64 in the page, no network — and points the captures
+  at it, exactly as `tools/shots.py` does for the site. Colours are still left alone: the
+  website rewrites them to CSS variables so a capture can be drawn in either theme, and a
+  before/after report has to show what the file actually says.
+
+- **Four glyphs the app draws had never been in the embedded font.** `⏎` in every pane
+  footer, `▐` on the toggle, and `‹ ›` between wizard steps: the subset was derived from
+  the object registry and from `theme`, and all four are literals where they are drawn, so
+  no registry knew about them. They fell back to the reader's own monospace — a footer's
+  return symbol in a different face from the words beside it, which is the invisible cost
+  that tool exists to prevent. The glyph set is now also derived from the committed
+  captures, which is the one source that cannot be behind the app: a picture is what the
+  app drew. `test_every_glyph_the_app_draws_is_in_the_embedded_font` walks them.
+
+  Two of those — `⏎` and `◐` — are not in MapleMono NF, or in any Nerd Font tried here.
+  They are ordinary Unicode with a fallback everywhere, including the terminal this app
+  runs in, and they are named in `NOT_IN_ANY_NERD_FONT` with the reason rather than left
+  as a check nobody can make pass.
+
+- **A VM's data sets showed everything about themselves except what was in them.** The
+  section drew a name, a key *count*, a size and the guest's access — `com.zpod.beacon
+  2 keys · 0 MB · guest read write` — while the keys themselves were already in hand:
+  `datasets.sets` asks for them, so the page had them and printed a number instead. Each
+  key now gets a row with its value beside it. Values are the part that costs — the API has
+  no batch read, so one GET per key — so the page spends a fixed number of them and says
+  where it stopped: keys past the eighth in a set become `N more` with the
+  `vm guest get-all` that prints them, and a key whose value was not read still draws,
+  because knowing `magic_token` is set is most of what the section is for. A value is
+  flattened to one line and cut with a marker, which is what stops a PEM block from
+  becoming a certificate down the middle of a detail page. Both surfaces, from the one
+  function: the section and `vm info -s "data sets"` cannot disagree.
+
+- **The storage vMotion pane listed datastores the VM's host has not mounted.** They were
+  greyed, with `not mounted on this host` beside them, on the argument that "why is NFS-09
+  not in this list" is a question worth answering on screen. It is a question somebody asks
+  once. The cost was a chooser where the rows that could not be chosen outnumbered the ones
+  that could on any estate with more than one cluster, and a chooser is read by looking for
+  something to pick — every unpickable row in it is read first and discarded. They are not
+  candidates, so they are no longer in the list of candidates. A host that reports no
+  datastores at all still shows everything: that is *nothing known*, not *nothing mounted*.
+
+- **`shutdown guest` and `restart guest` no longer explain themselves twice.** Their
+  confirmations read `asks the guest to shut down — services stop` and `asks the guest to
+  reboot — services restart`. The clause after the dash is what any guest shutdown means,
+  said at somebody who reached this screen by choosing to shut down a guest.
+
+- **`needs Tools` was printed at people whose Tools was running, and not enforced where it
+  was not.** It was a standing note on `shutdown guest` and `restart guest` — on every VM,
+  met or not, in the column that otherwise says what an action *does* — and it was only a
+  note: both rows were offered as runnable, so Enter reached `ops.shutdown`, which refuses
+  without Tools and always did. A prerequisite stated where it does not apply, and not
+  enforced where it does.
+
+  It is a precondition now, on the same footing as power state. With Tools answering the
+  rows carry no note at all and run. Without it they are greyed, say `requires VMware
+  Tools` in the greyed ink, and do nothing on Enter, the accelerator or a double click —
+  the same silence `power on` gives on a VM that is already on.
+
+  The rule the design files carried was *a greyed row says nothing*, and it stays that way
+  for every reason the page already shows: a VM's power state is in the header, the
+  identity section and the tree, so a third copy beside the row is noise. Tools is not
+  anywhere on the page, and a greyed row with no reason reads as a bug. So a reason is
+  named when the page cannot show it, and only while it is the one blocking — a VM that is
+  *off* greys `shutdown guest` for its state and says nothing, rather than volunteering a
+  second reason. `zcli-vsphere vm shutdown` has refused without Tools since it was written,
+  and names the hard power off in the hint; the pane now agrees with it before the
+  keystroke instead of after.
+
+- **The actions pane's title bar and footer stopped mid-pane.** `zcli_actions_modal` — the
+  pane `x` opens — is as wide as the actions in it, and its two bars had been given
+  `width: auto` to match, on the theory that a child claiming 100% of an auto-width parent
+  has nothing to resolve against. It has: the parent takes its width from the children that
+  are not percentages, and the percentages resolve against that. What auto bought instead
+  was a title bar sized to the title and a footer sized to the footer — 34 cells and 32
+  cells inside a pane 60 wide, two coloured strips ending at different columns, which is
+  the single most visible way to make a pane look unfinished. They span the pane now, from
+  `.pane-title` and `.pane-hints` like every other pane's.
+
+  This was reported three times, and the third one got past the test written for the first
+  two. `test_every_skeleton_bar_fills_the_width_of_its_pane` checked that a bar's text
+  reaches the bar's own edge — which it did, because `PaneBar` pads to its own width. A bar
+  narrower than its pane fills itself and passes. It measures the bar against the pane as
+  well now.
+
+  The pane also had no name. `zcli_actions` is the *list* of `key label note` lines, and it
+  has two placements: the column beside `zcli_page` on a detail screen, which lists, and
+  this modal, which is where a row is chosen and run. [`design/tui.md`](design/tui.md)
+  names the modal `zcli_actions_modal` and says what it is — a `zcli_modal` with no shape
+  of its own, which is why it is named: so it stays that way.
+
+- **The README was showing three screenshots the app no longer draws, and the drift report
+  was built not to notice.** `docs/img/` holds fifteen copies — eight snapshots, seven CLI
+  captures — because GitHub renders markdown and a screenshot there has to be a file an
+  `<img>` can point at. `tools/svg_drift.py` left that directory out on the argument that a
+  copy only ever echoes its source, so listing it twice would teach a reader to skim; and
+  the one test on those files asked whether they *existed*, which they do, permanently,
+  from the moment they are first written. Neither half asked whether a copy still matched
+  what the tests render, and `palette`, `mount` and `logs` had missed a regeneration:
+  three pictures of this app on the page most people read first, still in Textual's old
+  panel colour while every other picture had moved to this one's. The echo argument is
+  sound only while somebody recopies, and nothing was checking that somebody had. So
+  `docs/img/` is a third surface of the drift report, with its own section and its own
+  line in the summary — the copies are compared with the last release exactly like their
+  sources — and `test_every_readme_picture_is_the_picture_its_source_shows_today` fails
+  when a copy and its source disagree, naming each one and the command that fixes it. A
+  picture that ships is a picture the tool reads.
+
+- **A VM's data sets are on its page.** A `DATA SETS` section, read-only: one row per set
+  with its key count, its size and — on every row — what the *guest* is allowed to do with
+  it, plus a line naming any the guest cannot read at all. That last one is the trap the
+  feature has: a set written at `NONE` accepts the write, reads back correctly from
+  vCenter, prints a tick, and is refused every entry inside the machine it was written for.
+
+  Still no pane and no editing — `vm guest` is where they are written, and that decision
+  stands: the feature exists to be driven by something that is not a person, and a form to
+  fill in is the wrong shape for it. *Listing* them is the other question, and it is the one
+  a detail page is for. A VM carrying a data set is configured by something invisible from
+  anywhere else on that page.
+
+  In `pageview.py` like every other section, so `vm info -s data-sets` prints the same
+  thing. Absent rather than broken where there is nothing to say: no data sets, no session,
+  or a vCenter old enough never to have heard of them.
+
+- **The design files say whose opinions they are.** `design/README.md` opens by saying that
+  the density, the palette, the glyph set and what confirms are one person's taste applied
+  everywhere rather than settled per screen — that they are the design authority and not a
+  menu, and that "the framework's default" is not a neutral choice either but somebody
+  else's opinion arriving one widget at a time. The website, the README and `--help` now
+  say **opinionated** in the first sentence, because a reader deciding whether to use this
+  is better served by knowing that than by discovering it.
+
+- **`zcli_confirm` is a named element.** The yes/no dialog had no name in the design files,
+  which is exactly the gap the vocabulary exists to close. It has a section and a wireframe
+  now: what goes in the title, what goes in the body, the two keys, and the rule that it
+  states the consequence rather than just asking.
+
+- **Every power action asks first, and what cannot be undone is marked.** `power on`,
+  `shutdown guest` and `restart guest` ran on one Enter in a list you arrow through;
+  `power off` and `reset` already confirmed. All five do now, and so do the vApp's three,
+  which reach every member at once. Each confirmation says what *that* call does rather
+  than carrying a generic warning — a guest shutdown is polite to the operating system and
+  abrupt to whoever is using what it serves.
+
+  **What cannot be undone is marked on the confirmation, not in the list.** `destroy` and
+  `delete template` get a red title bar, a `⚠` beside the action's name and the consequence
+  in red instead of amber — on `zcli_confirm`, which is where the decision is actually made
+  and where there is room to say what will be lost. A red row in a list you are arrowing
+  through colours a choice nobody has made yet. Every other confirmation looks identical,
+  which is what makes this one different rather than merely loud. Destructive is a flag on
+  the action, never inferred from its label: "delete template" removes a catalog entry and
+  "destroy" removes disks, and a check that greps for a word misses the next verb somebody
+  uses.
+
+  **An action that cannot run is greyed out and says nothing.** It used to print `needs on`
+  beside the greyed row, which restates what the grey already said, in the column otherwise
+  carrying what an action *does* — and a list where half the notes explain absence reads as
+  a list of problems rather than a list of operations.
+
+  Adding the confirmations hid something on the way: the note beside `shutdown guest` said
+  `needs Tools`, and a confirmation took its place. A prerequisite is what you need while
+  *choosing*, and the confirmation is shown in full one keystroke later — so the note wins
+  where an action has both.
+
+- **The storage vMotion pane's progress no longer touches its own footer.** `zcli_result`
+  had a rule for the vMotion pane, a copy of it for cross-vCenter vMotion, and nothing at
+  all for storage vMotion — which came up with no margin, its progress bar flush against
+  `zcli_panel_hints` while the two panes beside it had a blank line either side. The bar
+  also shared a line with the sentence naming the target, so the sentence wrapped and took
+  the balance of the pane with it; it is on its own line above the bar now, which is what
+  the vMotion pane worked out and this one never got. One rule for all three result lines,
+  and a test that fails if a fourth pane is written without one.
+
+  It survived because all four migration snapshots were of the chooser, where the result
+  line is empty. There is a picture of a move in progress now.
+
+- **Expanding a row no longer reloads the page it is on.** `b` on a host shows each NIC's
+  card name, and `e` and `b` on a datastore open its disk lists and its disk groups. Every
+  one of those strings was already in the data the page read when it opened — the toggle
+  only decides whether the row prints it — but each keystroke went back through the full
+  build: the prefetch was dropped, the host's whole configuration was read out of the
+  vCenter again, and the loading spinner went up over a pane that was already correct. It
+  looked like a reload because it was one. The three toggles redraw from what the page
+  already has, and the host's configuration is read once per page rather than once per
+  keystroke.
+
+- **The network page stopped cutting a NIC's label to eight characters.** `Network adapter
+  1` read as `Network…` on a 200-column terminal with half the pane empty beside it — a cut
+  made to fit a width nobody had measured. Both variable columns ask for what their longest
+  value needs and are only cut when the two together do not fit the pane; the portgroup name
+  gives way first, since it is repeated on every row of a VM and the page is titled with it,
+  while the label is the only thing saying *which* NIC this is.
+
+- **The notification badge follows the theme.** Textual styles its own `Toast` from its own
+  design tokens, and this app pins those to the dark set because its colours come from a
+  table of its own — so the badge stayed dark whatever `--theme` said. On a light terminal
+  that is dark-theme ink on a dark card over a light page, which is the one thing on screen
+  a reader cannot read. Reported after clearing an alarm. It reads the same palette as
+  everything else now, severity colours included, so a warning is the same amber wherever it
+  appears.
+
+- **`-v`'s own help said something that does not run.** It read `-v debug, -vv protocol`,
+  which is a legend and looks exactly like a command line — so `-v debug` gets typed, and
+  `debug` is parsed as the command rather than as a value, because `-v` counts rather than
+  takes one. It says `Repeatable: once for debug, twice for protocol traffic` now. `-vv`
+  always worked; nothing about it was visible at the point where somebody was reading how
+  to use it.
+
+- **The NIC pane can connect and disconnect a leg, and it is `n` that opens it.** `c` and
+  `d` on the highlighted adapter. The pane could already move a NIC between portgroups and
+  could not do the simpler thing beside it — and pulling a leg out is how you take a VM off
+  a segment without editing anything you then have to remember to put back: the portgroup
+  is still recorded, so reconnecting is one key rather than finding the network again. Only
+  on the NIC list; the portgroup stage has a filter box focused, where a bare letter is a
+  letter being typed.
+
+  These are **context** shortcuts, and the app-wide rule that a key means one thing does
+  not reach inside a pane. That rule is for the keys pressed without looking — the global
+  and navigation ones — and there are not enough letters to hold every pane to it as well.
+  The guard now says so, naming the two exceptions and why: `d` is `destroy` on the actions
+  pane, and what it does here is unplug a virtual cable, so the worst outcome of a misfire
+  is pressing `c`.
+
+  The action that opens the pane moved from `w` to `n`, which is the letter anybody guesses
+  for a network. It had been `w` for wiring because `n` was once "new snapshot" — and the
+  guard keeping snapshots read-only was asserting that by *letter*, so it reserved `n`
+  against a feature that has not existed for years. It asserts it by label now, which is
+  what it always meant.
+
+- **`q` closes the NIC pane.** Every other pane takes `escape,q`; this one took `escape`
+  alone, on the reasoning that its filter box would swallow the letter. That is Textual's
+  rule already — a focused `Input` consumes printable keys before a screen binding sees
+  them — and the events pane has bound both beside its own filter the whole time.
+
+- **Every framework widget is dressed in this app's theme, on its bare type.** The NFS
+  wizard's step with the text fields on it came up in Textual's own theme — bordered, three
+  lines tall, in a palette this app does not use — and it had survived because all three
+  snapshots of that wizard were of steps the app draws itself. `Input`, `Checkbox` and
+  `Static` have base rules now, and the per-pane rules only say where they genuinely
+  differ. `Static` was the quiet one: unstyled text was painting Textual's `#121212` in
+  twenty places rather than this app's panel colour.
+
+  This is the third time the same shape of bug has shipped — the scrollbar was declared
+  nine times, `Input` five, and each time the thing written next got the default. A test
+  fails now if a widget type has no rule on its bare type, and the wizard's field step has
+  the picture it never had.
+
+- **Every filter box looks like every other one.** The six declarations that make a filter
+  a single line with no chrome were copied per id — palette, picker, events, search — and
+  the NIC pane's box was left out of the copying, so it came up in Textual's own `Input`
+  styling: bordered, padded and three lines tall, in a pane where every other filter is one
+  line. It is one rule now, naming all five. A style written once cannot be forgotten the
+  fifth time.
+
+- **`-vv` says what was asked for, not just how long it took.** The second `v` was already
+  the TRACE tier and nothing was logged at it, so it behaved exactly like `-v`. Now every
+  batched read names its arguments before it makes the call — the type, the root, whether
+  it recurses, and the property paths in full — so `soap.PropertyCollector
+  .RetrievePropertiesEx 34ms` comes with the thirty-one paths that made it 34 ms. Paged
+  answers say how far they had got when they asked for more.
+
+  The one worth having is the third: **a property read the prefetch missed is logged where
+  it happens**, with the type and the name. `PREFETCH` seeds what a page is known to want
+  and everything else is fetched one at a time on whatever thread the renderer is on, which
+  is the shape of every "why is this page slow" so far — and finding which property caused
+  it used to be a bisect. It is a line now, and the fix is one entry in a tuple.
+
+  No `-vvv`: the ladder is two rungs and the top one now carries something. A third would
+  be a level nobody could describe.
+
+## [0.3.0] — 2026-08-23
+
+A minor bump rather than a patch, and deliberately: **this release renames commands, removes
+two, and changes three `--json` fields.** Anything scripted against 0.2.5 should be read
+against the table below before upgrading. Nothing is on PyPI yet, which is why these are
+being made now rather than frozen by a version number — and why no aliases were kept for the
+renames, except the two group spellings noted.
+
+### Breaking
+
+**Commands renamed.**
+
+| Was | Is | Why |
+|---|---|---|
+| `net …` | `network …` (`net` still works, hidden) | a group called `net` reads as an abbreviation of something, and which something is what `--help` is for |
+| `ds …` | `datastore …` (`ds` still works, hidden) | same |
+| `vm templates` | `vm template list` | the last plural in a tree that had been swept singular |
+| `tasks` / `events` | `task` / `event` | as above, including `vm task` and `vm event` |
+| `updates` | `env version` | a command called `update` that has never applied one; it belongs to the group whose subject it already was |
+| `tag create` | `tag add` | `add` everywhere else |
+| `template force-sync` | `template sync --force` | the only hyphenated verb, and the only place "the same thing, harder" was a separate command |
+| `vapp add` / `vapp remove` | `vapp vm add` / `vapp vm rm` | they sat beside `vapp create` / `vapp rm` with the opposite blast radius — one takes a VM *out* of the container, the other destroys the container |
+| `datastore vmknics` | `host vmknics` | a VMkernel port is a property of a host; it lived under `datastore` because the one thing consuming it was `datastore add --vmknic` |
+| `list --show` | `list --fields` | `find` already called it that |
+| `env test --all` | `env test --all-envs` | the spelling the other nine use |
+
+**Commands removed.** `vapp order`, `vapp order-set` and `vapp vm add --group`. The
+start-order table is gone from both surfaces, from `vapp info --json` and from `vapp list`'s
+`GROUPS` column. **vCenter still runs a vApp's members in the order the vApp declares** —
+that is `PowerOnVApp_Task`, delays and wait-for-Tools included, and `vapp on` still warns
+when a member waits for Tools. This tool no longer reads that table back, prints it, or sets
+it.
+
+**`--json` payloads.** Three fields changed, each because it disagreed with every other
+command:
+
+- `env version --json` emits `env`, not the internal `_env`.
+- `find`, `ls` and `related` emit `type`, not `tag`.
+- `template list --json` emits `null` for an environment that would not answer, where it
+  emitted `false` — the same word as "this vCenter does not have it", which leads to the
+  opposite action.
+- `vapp info --json` no longer carries `start-order`.
+
+**Four TUI keys moved**, each because it meant two things: vApp suspend `u` → `z`; host
+exit-maintenance `x` → `M` (`x` is the actions pane everywhere); host services `r`/`e`/`d` →
+`R`/`b`/`B`; mount select-all `a` → `^A`.
+
+**Errors now go to stderr.** `2>/dev/null` used to hide nothing, and a failure landed inside
+a payload being piped to `jq`.
+
+### Added
+
+- **vSphere Data Sets — configuring a machine you cannot reach.** `vm guest set`, `get`,
+  `list`, `delete` and `get-all` write key/value data onto a VM's vCenter object, and
+  VMware Tools inside the guest reads it over the hypervisor backdoor with
+  `vmtoolsd --cmd 'datasets-get-entry …'`. No route, no port, no address, no credential.
+  The case it answers is the one with no other good answer: an appliance cloned from a
+  template has no address yet, and the thing that would give it one is the thing that needs
+  a network to arrive.
+
+  Two details are worth knowing before the first use, because both fail in the direction
+  that looks like success:
+
+  * **Every data set declares who may read it, from the host side and from the guest side**,
+    each `NONE` / `READ_ONLY` / `READ_WRITE`. A data set created with `guest=NONE` accepts
+    the write, reads back correctly from vCenter and prints a green tick, and the guest is
+    refused every entry in it. `vm guest set` defaults it to `READ_ONLY` and every reading
+    command says so out loud when it is not. Measured, not assumed: at `NONE` the guest can
+    still *list* the data set's name and description — `NONE` protects the contents, not the
+    existence, so a description is not a place for a secret.
+  * **The VM needs virtual hardware version 20 or newer**, on top of vCenter and ESXi 8.0
+    U2. A VM cloned from an older template answers `The operation is not supported.` and
+    names neither cause; this says which, and that a vCenter without the feature is a
+    different error again.
+
+  `--json` on every reading command, `--from-file` (and `-` for stdin) for values with
+  newlines in them, `--dry-run` and a confirmation on `delete`, and `get` writes the value
+  byte-exact with nothing added so `ADDR=$(zcli-vsphere vm guest get edge01 address)` works.
+
+  This is a **REST-only** API — there is no `DataSetsManager` anywhere in pyVmomi, in any
+  build — so it goes over the vSphere Automation API through the client that already exists
+  for tags.
+
+- **`vm guest set-all` — a whole configuration in one command.** Configuring a machine you
+  cannot reach is never one key: it is a VLAN id, two interface names, a management subnet
+  and the packet filter, and an appliance holding an address with no gateway is worse off
+  than one holding nothing, because the first looks configured. Three sources, applied in
+  that order so the last wins: repeated `--set key=value`, `--from-json` (a flat
+  `{"key": "value"}` object, `-` for stdin — the shape a CI job already emits), and
+  `--from-env-file`. `--dry-run` prints the plan with each value's size and line count;
+  `--json` reports per key.
+
+  Values are strings and are never coerced — a JSON number or a nested object is refused by
+  name, because writing `"4093"` on somebody's behalf makes the guest's comparison a
+  coincidence rather than a contract. There is no batch call in the API, so this is one
+  round trip per key: everything checkable is checked before the first one goes out, the run
+  stops at the first refusal, every key after it is reported *not attempted* by name, and a
+  partial write exits non-zero so a pipeline does not go on to boot the appliance.
+
+- **The guest can write back, and now it is documented.** A data set created with
+  `--guest-access READ_WRITE` accepts writes from inside the VM with
+  `vmtoolsd --cmd 'datasets-set-entry …'`, so an appliance can report the address it chose
+  or a build can say it finished — with no route to anything. Measured rather than assumed:
+  a guest write is visible to the command line **within the poll resolution** (~250 ms) and
+  **nothing is cached**; the guest **cannot create** a data set, only write into one the
+  host made; `READ_ONLY` and `NONE` both refuse it loudly with `access-denied`, so this
+  direction has none of the silence that makes `guest=NONE` a trap; and a guest-written
+  value carries **no provenance** — vCenter records nothing about who wrote it.
+
+- **Every section of every detail page is also a command.** `host load esxi11` is
+  `host info esxi11 -s load` down to the byte — it *is* that call, with `--section` bound by
+  a factory built from `info`'s own signature, so a flag added to `info` arrives on all sixty
+  of them the same day. `pool cpu`, `cluster drs`, `vm storage`, `host vmkernel-ports`:
+  seven types, every section each of them can draw. Hidden from `--help`, because ten more
+  lines per group would bury `list` and `info`, and named in `info`'s own help instead.
+
+- **`ls --tree`, with `--depth N`.** Built on the same `inventory.ls` the flat listing uses,
+  so whatever one level shows, the tree shows for all of them.
+
+- **`ls` of a folder shows the vApps in it.** A vApp lives in two hierarchies and this tool
+  builds its path from the compute one, so no prefix walk down `/dc/vm/…` could ever reach
+  it: a folder holding six vApps listed the one sub-folder and stopped.
+
+- **`find` takes a moref**, matched exactly — `vm-10` deliberately does not match `vm-1040`.
+  A moref is the identifier most often *in hand*, since every task, alarm, log line and
+  `--json` payload carries one, and "which object is `vm-1040`, and where does it live" was
+  the question this search could not answer.
+
+- **`host vmknics` says what each adapter *is*.** The old listing printed
+  `esxi11  vmk0 vmk1 vmk10 vmk50` — four names and no facts, on a command whose whole
+  purpose is picking the adapter on the storage subnet. It now prints the address, netmask,
+  gateway, VLAN and services, with columns measured across every host in the answer so the
+  rows line up down the page. Two of those were not being read at all: a gateway belongs to
+  the TCP/IP stack a port sits on, and a VLAN to the portgroup behind it, so both read as
+  absent from the vnic itself.
+
+- **`-n/--limit` on every listing, and on `find`, which had none** — a broad search across
+  four vCenters printed everything. `0` means everything; `task` and `event` keep 20, because
+  a history has no end. On a grouped `find` the limit is *per group*, since a global cut
+  would drop whole types depending on the fixed group order.
+
+- **`list --sort` takes a `-` prefix to reverse**, and keeps empty rows last, through the
+  same code `find --sort` uses. It had its own two-line sort with neither.
+
+### Changed
+
+- **The spinner counts.** `render.working` now yields a callable that rewrites its line, and
+  `vm guest set-all` uses it. At about 13 keys a second a two-hundred-key bundle is sixteen
+  seconds, and a status line that never changes cannot be told from a hung command.
+
+- **The README's command table is generated from the command tree.** It had been typed by
+  hand and sixteen of its commands did not exist — `snap create`, `snap revert`,
+  `snap rm-all` (snapshot *mutations*, in a tool whose tests forbid them), `vm suspend`,
+  `host vms`, `ds ls`, `cluster pools`, `env edit`, and an `updates` that had become
+  `env version`. Nothing caught it: the existing guard reads `zcli-vsphere …` lines, and a
+  table cell holding `` `add` · `list` `` is not one. `tools/readme_commands.py` writes the
+  table now and a test fails when the file disagrees with the CLI.
+
+- **Four keys that meant two things each.** `u` was both *available updates* and *suspend a
+  vApp* — suspend is `z` now. `x` opened the actions pane everywhere and *exited maintenance
+  mode* on a host — that is `M`. On the host services screen `r` was both *refresh* and
+  *restart the service*, and `e`/`d` were the boot policy where they are edit and delete two
+  screens away — those are `R`, `b` and `B`. In the mount pane `a` selected every host where
+  `a` *adds* on two other screens — select-all is `^A`, the spelling the template manager
+  already used. The guard that should have caught all four walked nine of the twenty-two TUI
+  modules, named in a hand-written list; it discovers them now, and covers 39 screens instead
+  of 20.
+
+- **Errors go to stderr.** `print_error` wrote to stdout, so `2>/dev/null` hid nothing and a
+  failure landed in the middle of a payload someone was piping into jq. They are recorded
+  into `--svg` and `--html` exports either way — a picture of a failing run without the
+  reason it failed is a picture of nothing.
+
+- **`env version --json` says `env`, like every other command.** It emitted the internal
+  `_env` marker, so a script reading `.env` across two commands got a field from one and
+  nothing from the other.
+
+- **`find`, `ls` and `related` say `type` in `--json`, like every other command.** They
+  built their payloads by hand and used `tag`, this codebase's internal name for the same
+  thing — so the first command a script reaches for disagreed with every listing about what
+  the type of an object is called. Both of these are breaking changes for anything already
+  parsing that output; they are made now, before the tool is on PyPI, rather than being
+  frozen by a version number.
+
+- **`--long` says what it does.** Its help described only the inventory-path column; it has
+  also expanded the fields a detail page keeps behind a `▸` — a NIC's model name, the usual
+  reason to reach for it — since 0.2.5.
+
+### Fixed
+
+- **A data set description may be 4096 bytes, not 1024.** The limit was taken from the
+  metamodel's own field documentation and it is wrong: bisected against a live vCenter,
+  4096 is accepted and 4097 refused. This tool had been refusing descriptions vCenter would
+  have written — a limit invented on the operator's behalf, which is the same class of fault
+  as one silently exceeded. The other two were right and are now pinned by a guard that
+  asserts each is *inclusive*: a key is 4096 bytes and a value is 1 MB exactly.
+
+  Measured at the same time, and worth knowing before you automate against it: **nothing
+  caps the total** — forty 1 MB entries went into one data set without a refusal — and the
+  **guest's** ceiling is far lower and is not a value limit at all. 65 404 bytes is accepted
+  and one more is refused, which is 64 KiB minus the JSON envelope, so it moves with the
+  length of your data set name and key. Over it, Tools fails on the channel rather than the
+  data and writes nothing at all.
+
+- **One rule for naming an object, wherever you type it.** `host vmknics esxi11` resolved
+  and `host info esxi11` answered `no object named "esxi11"` — on the same vCenter, for the
+  same host, in the same session. `host vmknics` carried a short-name fallback of its own
+  and the shared resolver did not, so which spellings a host answered to depended on which
+  subcommand you reached for.
+
+  The frame that fixes it is that a name in vCenter is whatever the host was *registered*
+  as, and that is a property of whoever added it rather than of the host: one lab holds
+  `esxi11.cloud.zpod.io` and another holds `172.20.244.50`. So the rule is now
+  `inventory.names_the_same`, it is the only one in the tool, and it accepts the registered
+  name exactly or — when that name is a dotted hostname — the part before the first dot.
+  An address is never shortened, so an IP-registered host answers to `172.20.244.50` and
+  `172` is still not found; two hosts registered `esxi11.a.io` and `esxi11.b.io` both answer
+  to `esxi11` and stay an error naming both, which is the resolver's existing refusal to
+  guess. Exact beats short: a host really registered as `esxi11` is that host.
+
+  It is on the resolver rather than on hosts, so `vm`, `datastore`, `network`, `cluster`,
+  `pool` and the rest get it too — all 77 call sites — and an appliance registered as
+  `appliance.corp.example` answers to `appliance` for the same reason a host does.
+
+- **A template on an unreachable vCenter is unknown, not *not synced*.** `template list`
+  turned an environment that would not answer into an empty set, so its column showed the
+  same `-` as a vCenter that genuinely does not have the template, and `--json` reported
+  `false`. The two facts lead to opposite next actions. It is `?` in the table and `null` in
+  the payload now, with the environment named on stderr.
+
+## [0.2.5] — 2026-08-21
+
+### Added
+
+- **Storage vMotion, on both surfaces.** `x` then `S` on a VM: the datastores its host can
+  see, each with the one number that decides a storage move — what the target would be at
+  *once this VM lands on it*. `20% → 25%` and `94% → 99%` are different decisions and
+  neither is visible from the two numbers it is computed from. The candidates are what the
+  VM's **host** can see, since a datastore mounted on three hosts of a four-host cluster is
+  not a candidate for a VM on the fourth; one that is not mounted is listed and greyed
+  rather than hidden, because *why is NFS-09 not in this list* is a question and the answer
+  belongs on screen. What has to fit is what the disks **occupy** rather than what they
+  were provisioned as — a thin 200 GB disk with 8 GB written moves 8 GB. vCenter is asked
+  about every candidate before the list settles, and the relocate is followed with a real
+  progress bar: it is minutes, and vCenter reports genuine progress for it. On the command
+  line it is `vm move --datastore`, which already existed and is the same relocate.
+
+- **A setting for console links in full.** F10, beside the other two settings that are
+  about what your terminal can cope with. Off — the default — shortens the middle of a
+  ~250-character URL, which is an opaque one-shot ticket; on shows the whole thing for a
+  terminal whose selection copes with a wrapped line, or for reading the ticket itself.
+  `^Y` copies the whole link either way.
+
+### Changed
+
+- **The command names are singular.** `tasks` and `events` were plurals in a tree of a
+  hundred and twenty singular names — `vm`, `host`, `alarm`, `snapshot` — so they are
+  `task` and `event` now, along with `vm task` and `vm event`. The plurals were kept as
+  hidden aliases for a day and then removed: nothing outside this repository had run one,
+  and a name that works and is not documented is a name somebody finds and depends on.
+
+- **`updates` is `env version`, and it draws a tree.** Renaming it singular made it worse:
+  a command called `update` that has never applied an update and never will. It moved
+  instead, to the group whose subject it already was — `env list`, `env info`, `env test`,
+  `env version` — and stopped being a flat table. The environment is the root, its vCenter
+  hangs off that, and its hosts hang off the vCenter, because three hosts thirteen releases
+  behind in one cluster is *one* problem and a flat listing left the reader to work that
+  out. Each environment says how far behind it is, coloured by its worst member; one that
+  is current says nothing rather than `0 behind`. The same shape whether you name one
+  environment or ask for all of them, and the run-wide "which vCenter am I on" line stays
+  quiet here, because the tree's own root already says it.
+
+- **`ls` works wherever `list` does.** Sixteen listings, and `ls` is muscle memory from
+  every shell anybody has used. Registered by walking the command tree rather than typed
+  out sixteen times, so a listing added tomorrow answers to both. Hidden from the help,
+  because a help page that shows every command twice is a worse help page.
+
+- **A running task is a play mark, in blue.** It was the same grey dot as *queued* and
+  *unknown*, which reads as nothing to report on the one row whose answer has not arrived
+  yet.
+
+- **Shift+Q quits from anywhere.** `q` goes back one screen, which is right until you are
+  four panes deep and want out. Not on the footer or in the help: it is a convention, like
+  Ctrl+C, and a keymap that advertises two ways to quit spends a line saying so.
+
+### Added
+
+- **`task` filters: `--user`, `--name`, `--message`, `--since`, `--until`.** A hundred rows
+  of the same six verbs is not an answer. Each filter is a case-insensitive substring — or
+  a regular expression wrapped in slashes — and the timeframe takes `30m`, `2h`, `7d`, `1w`
+  or a date. `zcli-vsphere task --user root --since 2h`, `task --name snapshot --all-envs`,
+  `task --message NFS-05`. They are applied after the history is read, so `-n` is how many
+  tasks are read and the filters decide how many you see.
+
+- **Each physical NIC's card name, behind an expand.** `Ethernet Controller X710 for 10GbE
+  SFP+` is the first thing a vendor asks for and it is longer than the address, the link,
+  the driver and both firmware versions together — so the row carries a triangle and `b`
+  shows them, the same key and the same gesture the datastore page uses for its disk
+  groups. `--long` is the command line's spelling of the same thing, and `--json` carries
+  `model` and `vendor` on every NIC whether anybody asked or not. The name was never shown
+  anywhere: it lives on the host's PCI device list rather than on the NIC, which is why.
+
+- **A failed task says why in the listing.** The error on a task in `task`'s own output was
+  vCenter's `msg`, which for a failed mount is the empty template; it reads the same field
+  the rest of the tool now reads.
+
+## [0.2.4] — 2026-08-21
+
+### Added
+
+- **Mount an NFS datastore on more hosts, and add new ones.** Asked for: pick a datastore
+  in the Storage lens and put it on the hosts that are missing it. `m` in its actions pane
+  lists exactly those hosts — never every host with the mounted ones ticked, because a
+  ticked box reads as something you could untick — and Enter mounts on the ones you pick,
+  one line each: a spinner while it tries, then a tick, or the host's own words. They run
+  in parallel, because one host with a firewall in the way should not hold up the other
+  three.
+
+  `+` adds a new share, in five steps: NFS 3 or 4.1 (4.1 says *not implemented* rather
+  than pretending), the name, server and folder with read-only and adapter-binding flags,
+  the hosts, the VMkernel adapter — one for all of them, or one per host on the second tab
+  — and a recap, because the last moment a typo is cheap is before four hosts report the
+  same refusal. `ds mount`, `ds add` and `ds vmknics` are the same operations on the
+  command line, with `--json` carrying a result per host and exit 7 when some of them
+  failed.
+
+  The adapter binding is real and was checked against a live host: bound to an adapter on
+  the wrong subnet the mount answers *unable to connect to NFS server*, and bound to the
+  right one it mounts. ESXi does not report the binding back afterwards on NFS 3, so
+  nothing here claims it does.
+
+  `--dry-run` reads a mount back before it runs — the share, the hosts and the adapter each
+  one would use — which is worth having on exactly these two commands, since a folder with
+  a typo and an adapter on the wrong subnet look identical until every host has answered.
+  It is also the only form of them the website may photograph: the capture tool refuses
+  both verbs outright and lets a dry run through only when the flag is present *and* the
+  verb is on a checked list, because "it would not have changed anything" on its own is the
+  reasoning that shut a vCenter down once already.
+
+  **There is no unmount**, and a test enforces it — the same rule the snapshot commands
+  follow. A datastore with a running VM on it is not recoverable from this side of the
+  API, the consequences land on machines nobody was looking at, and the operation reads
+  identically to the safe one right up until it does not.
+
+### Fixed
+
+- **The source distribution stopped shipping the website.** `docs/` is a generated site and
+  a generated build book — ten megabytes of inlined SVG that nobody installing this needs
+  and that is one click away on GitHub. The sdist is 1.4 MB rather than 5.7 MB; the wheel
+  was always source-only. Both pass `twine check`, and nothing here depends on `uv`: the
+  project is plain hatchling, `pip install` into a venv works and is tested.
+
+- **`--dry-run` works after the command, not only before it.** It has been a global option
+  since the first destructive command and was never in the table that hoists global flags
+  past a subcommand, so `vm rm zbox-01 --dry-run` — the way anybody would actually type it
+  — answered *no such option*.
+
+- **A failed operation says what the host actually said.** vCenter reports a failed NFS
+  mount as `An error occurred during host configuration: .` — a template with an empty
+  slot where the reason should be — and puts the reason in a `faultMessage` beside it,
+  wrapped in "Operation failed, diagnostics report:" and finished with a VSI node
+  reference that means something to VMware support and nothing to anybody else. Every
+  fault in this tool now reads that field and prints the sentence between the two: *the
+  NFS server denied the mount request*, *cannot open volume*, *unable to connect to NFS
+  server* — three different problems that were one shrug.
+
+- **Ctrl+C quits.** Textual 8 took the key for copy-selection and left a notification in
+  its place — *press Ctrl+Q to quit* — which is an answer to a question nobody asked: the
+  muscle memory for "get me out of this" predates both this app and the framework. It
+  quits, unless there is text selected, in which case it copies that: the one case where
+  the other meaning is the one that was wanted, and quitting on a keystroke somebody
+  pressed to copy is the more expensive of the two mistakes.
+
+- **The clipboard reaches the machine you are sitting at, over ssh.** `pbcopy` and
+  `xclip` write to the clipboard of the machine the *process* is on, and the failure that
+  matters is not the remote box with no helper — it is the remote box that has `xclip` and
+  an X display, copies the path successfully, and leaves you pasting whatever was on your
+  own clipboard before. Over ssh the terminal is now asked first, with OSC 52, which the
+  terminal emulator turns into a clipboard write on its own machine; locally the helpers
+  are still preferred and OSC 52 is the fallback for a machine that has none. Wrapped for
+  tmux and screen, which swallow escape sequences they are not asked to pass through, and
+  refused rather than truncated past what a terminal will take — pasting something that
+  looks complete is the worse outcome. Both surfaces share one definition of "over ssh".
+
+### Added
+
+- **The mouse can be handed back to the terminal.** A new **INPUT** section in F10 with one
+  switch. Off does not mean the app ignores mouse events — it means the app never asks for
+  them: Textual's driver is started with mouse support off and the tracking sequences are
+  never written, so the terminal keeps its own selection, its own scrollback and its own
+  middle-click paste. An app that captured the mouse and then dropped the events would have
+  taken all three away first, which is the state anybody turning this off is trying to
+  escape. Every key still works; nothing else changes. Toggling it reaches the running
+  driver rather than waiting for a restart, and where it cannot — a driver with no such
+  thing — the pane says the setting takes effect next launch instead of pretending.
+  `zcli-vsphere tui --no-mouse` does the same for one run without saving it: the flag
+  decides when it is given and the setting decides when it is not, which is the precedence
+  every other flag here follows.
+
+- **The website has both themes too, from one set of captures.** A light site could have
+  meant capturing all 162 screenshots a second time, against a lab, forever after. It does
+  not: every capture is inlined into the page rather than loaded as an image, so a `fill:`
+  inside one can read a CSS variable from the document. Each is rewritten at build time —
+  `#61bc8d` becomes `var(--c-61bc8d)` — and the variable is defined twice. One capture, one
+  switch, and the pictures follow the page.
+
+  The 21 palette roles map exactly; the hundred-odd composites a terminal paints when a
+  translucent overlay lands on a background are converted by *where they sit* between the
+  ground and the text, in OKLab, keeping hue and chroma — so a hovered row stays a hovered
+  row rather than becoming a dark stripe on a white page. The toggle is in the rail, it
+  remembers what you chose, and it follows `prefers-color-scheme` until you do.
+
+  One trap worth writing down: `fill="#171c24"` on an element is a presentation attribute,
+  and those cannot read a variable — `fill="var(--x)"` is not ignored, it is invalid, and
+  the element renders **black**. Those keep their hex and gain a `style` attribute beside
+  it, which is a declaration, can read the variable, and wins. The browser check drives the
+  switch on every page at three widths and fails on a black one; a test fails on a page
+  that paints with a colour of its own.
+
+- **A light theme, and a switch for it.** Asked for: the palette was built for a dark
+  terminal and there was nothing else. There are two now, on both surfaces, because a
+  light-terminal user reading `vm list` has the same problem as one reading the TUI.
+  `--theme dark|light|auto` on the command line, the same three in **F10**, and `auto` is
+  the default: it asks the terminal what colour it is painted with an OSC 11 query, which
+  is the one method that works over ssh, since the reply comes from the terminal you are
+  sitting at rather than the host the tool is running on. A terminal that will not answer,
+  no tty at all, a platform without termios — every path ends in dark rather than in a
+  delay or a traceback.
+
+  The light palette is *this* theme for a light terminal rather than somebody else's
+  borrowed for the occasion. Catppuccin Latte was tried first and dropped: it is a fine
+  palette, it is not this one, and a light theme that disagrees with the dark theme about
+  what green means is two themes. Every role keeps its dark counterpart's exact hue and as
+  much of its chroma as sRGB will hold — a test measures the drift and fails past 12° — so
+  amber is the same amber and the categorical hues stay as far apart as they were.
+
+  Two things could not be mirrored literally. The ground is the dark ground's own hue at a
+  lightness a page can be looked at all day: cool blue-grey, off-white rather than white,
+  because white is a lamp. And the spread is compressed — the dark theme runs from 4.1:1 to
+  11.7:1 against its ground, which on a light background is the difference between reading
+  and being shouted at. Every signal colour lands in one band near 5:1, and the text at
+  9:1 rather than 11.7, since black on near-white is the pairing that actually hurts. A
+  ground keeps its *distance from the text* whichever side of it the text is on, so the
+  status bar is darker than the body in one theme and lighter than it in the other.
+
+  Two structural changes came with it. The TUI's stylesheet held 179 colours, thirty-four
+  of them the same background and two of them `#1E242E` and `#1E242D`; it reads `$zc-`
+  variables now, fed from the palette in force, so both themes are one file. And nineteen
+  tables around the app had frozen a colour at import — the log viewer's levels, an alarm's
+  severities, a task's states, every type descriptor — which under two palettes means the
+  light theme drawn in the dark one's colours. They name a role and resolve it where they
+  draw; a test walks every module in the package and fails on the next one.
+
+## [0.2.3] — 2026-08-20
+
+### Fixed
+
+- **`find --fields … --json` returns values.** `"capacity": "1006.9 GB"` — the last path
+  still building its payload out of the printed text, on the one command whose whole point
+  is choosing what a script gets. It reads each column's declared machine value now, the
+  same one `vm list --json` reads; a raw vSphere property comes back as vCenter reports it,
+  and one the object does not have is `null` rather than an em dash.
+
+- **The console pane offers the two links that work.** The HTML5 console link never opened
+  one: the vSphere Client answered *Input is required* to it, and went on answering that
+  with every parameter present, with the certificate thumbprint filled in correctly, and
+  from a browser already holding a vSphere session. `webconsole.html` expects state a link
+  cannot carry, so building the URL more carefully was never going to be the fix, and a
+  link that does not work is worse than one that is not offered — it looks like the
+  feature. In its place: the VM's own page in the vSphere Client,
+  `/ui/app/vm;nav=h/urn:vmomi:VirtualMachine:…/summary`, which is what an operator would
+  have navigated to by hand, works from any browser that can log in, and has the console
+  one click away. `b` copies it, `o` opens it, `v` is still VMRC.
+
+- **`env list` and the other hand-built listings use the terminal they have.** Reported:
+  `administrator@timetest.zpod…` and a hostname cut mid-domain, on a wide terminal with
+  sixty cells of empty space to the right of them. The object listings were fixed for this
+  once; the eleven tables written by hand — environments, tags, templates, macros, key
+  sequences, sync, services — were not, and each carried column widths chosen against a
+  100-column terminal, which Rich treats as a ceiling as well as a floor. They are built
+  through one helper now, where a declared width is a floor: the layout it was designed
+  with, and more when the terminal has it. Below that width the floors are released widest
+  first, since taking two cells from `verify` to buy two of a hostname helps nobody, and if
+  the row still cannot fit, every column is squeezed rather than the last two being cut off
+  the edge. A test fails on the next table built by hand.
+
+- **The guest filesystem bars are the size of every other bar, and coloured.** Reported: a
+  bar much smaller than the rest of the page and in no colour at all — on GUEST
+  FILESYSTEMS, which carries the one storage percentage on a VM's page that is a real
+  measurement rather than an allocation. It was drawn at ten hard-coded cells and answered
+  to nothing, least of all the width set on F10. The root of the colour half was one line
+  in the row helper every detail page shares: it stringified its value, so a `Text` built
+  with the usage gradient arrived as its characters and nothing else. A `Text` now passes
+  through intact. The datastore page's *used* bar had both faults plus a third — three
+  buckets instead of the gradient, so 79% and 81% were different colours and 81% and 89%
+  were not — while its TUI twin had been drawing it correctly all along.
+
+- **`vm info -s resources` stopped drawing the utilisation bars a second time.** The same
+  reading appeared in UTILISATION from live counters and again in RESOURCES two sections
+  below — and the second telling was the rougher one, measuring CPU against a nominal 2 GHz
+  per vCPU rather than the host's real clock, so one VM was 5% in one section and 7% in the
+  other. RESOURCES is the shape of the machine: vCPU, cores per socket, memory, hot-add. The
+  page gained the cores and the hot-add flags, which the command line had and it did not.
+
+- **The explorer stops taking itself off the screen to refresh.** A clone finishing or a
+  vMotion landing dropped the whole pane into the spinner and brought it back, which reads
+  as the app losing its place — on an operation whose point was to watch it happen. The
+  spinner is for having nothing to show: the first load, before any branch exists. Every
+  rebuild after that keeps the tree on screen and swaps the new one in when the rows
+  arrive, cursor and expansion included.
+
+- **A path that is not on this vCenter says so, and says which one it is on.** Reported: a
+  path copied out of one environment, run against the default, answered `no object at
+  /provider-dc/vm/Discovered virtual machine/duplicate-name` — without ever saying where it
+  had looked. It reads as "your path is wrong" when the path is right and the vCenter is
+  not; the name-based error beside it has always said `on <env>`. The message now names the
+  environment, and when the local index holds that path under another one it says which:
+  *that path is on `provider` — add -e provider*. No connection is made to work it out.
+
+- **A VM inside a vApp has its whole inventory path again.** Every one of them came out as
+  `/its-own-name` — in `ls`, in `find -l` and in `--json`. vCenter reports **no** `parent`
+  at all for a vApp member and puts the vApp in `parentVApp` instead, so the path walk
+  stopped at the first step. A path that is not a path is worse than none: it looks usable
+  and resolves to nothing. One extra batched read, over virtual machines, and only when
+  something parentless exists — which outside a vApp is nothing.
+
+- **`info --json` returns values on every type.** VM, host, cluster, network, resource pool,
+  vApp and datastore sections are built from the sources the printed rows read — the
+  collected properties, the batched reads, the shared helpers — instead of being the printed
+  rows. Bars, box-drawing topology diagrams and joined strings are gone: bytes are bytes,
+  percentages are numbers, `guestToolsNeedUpgrade` is vCenter's own enum rather than the
+  English the page decodes it into, a switch carries its uplinks and portgroups as lists,
+  and the VMs attached to something are records with name, moref, path, power, address,
+  vCPU and memory. `--section` still selects, on both forms.
+
+- **A wide terminal no longer truncates a listing.** `Debian GNU/Linux 10…` on a 200-column
+  terminal with half the row empty: a column declared a width chosen for a narrow terminal
+  and everything longer was cut — on a listing, where the cut falls on exactly the values
+  that tell one row from another. A column that needs more than it declared now takes it
+  from whatever the terminal has spare, and gives it back when the terminal is small.
+
+- **`events` and `tasks` answer for every environment named.** They refused `-e "cloud,
+  timetest"` outright and ignored `--all-envs` — on the two commands whose whole subject is
+  what has been happening, which is a question about an estate. Rows from several vCenters
+  are merged newest-first with the environment in its own column, a named object is resolved
+  per environment, and one that does not have it is skipped rather than ending the run.
+
+- **`alarm list`, `tag list` and `template list` honour `--all-envs` and `-e "a, b"`.** All
+  three accepted the flags and ignored them. Alarms and tags belong to a vCenter, so each
+  environment's own are listed with the environment named; the template catalog is local, so
+  what changes there is a synced column per environment — the answer to "where is this
+  template" that the flag was being asked for.
+
+- **`cluster info` reported a cluster with no hosts and no CPU.** The capacity block read
+  dotted property paths that vCenter will not serve for a cluster summary; it reads the
+  summary object the rest of the code already collects.
+
+- **`--json` list output carries values, not drawings.** `"evc": "—"`, `"hosts": "3"`,
+  `"cpu": "56 GHz"`, `"vlan": "10"`: a program cannot use any of those. Every column on
+  every type now declares a machine value beside its display one — counts as numbers,
+  quantities in the unit vCenter reports (MHz, bytes), an unset EVC mode or resource limit
+  as `null` rather than an em dash or the word "unlimited", a pool's shares as
+  `{"level": "normal"}`, and a VLAN as a number where it is one and the trunk range where
+  it is not. A test walks the descriptors, so a column added without a machine value is
+  caught here rather than in somebody's pipeline.
+
+- **`host maint` is `host maintenance`.** The abbreviation saved five characters in the one
+  place where what you are about to do is worth spelling out.
+
+- **The console pane's link keys do what the footer says.** Two keys were advertised and
+  bound to nothing. `b` copies the browser link; `v` hands `vmrc://` to the platform opener,
+  which is what holds the handler registration — `webbrowser` knows http and nothing else.
+  Not `y`, which is *yes* on every confirmation in this app and cannot also mean "copy a
+  URL". Over ssh there is no local browser and no local VMRC, so both copy instead, through
+  Textual's clipboard: OSC 52 reaches the machine the terminal is on, which is the one that
+  can open the link.
+
+- **`ls` of a resource pool shows the VMs it holds.** A VM has one inventory path and it is
+  the folder's, so a walk down the compute side reached the child pools and vApps and
+  stopped — on a pool holding seventy VMs, ten entries and no machines. The pool row already
+  carried the list; the VMs keep their real paths, because that is where they live.
+
+- **`env test` and `doctor --connect` probe every environment named.** Both accepted
+  `--all-envs` and `-e "cloud, timetest"` and probed one anyway — whichever was the default,
+  which is rarely the one being asked about. A flag accepted and ignored is worse than one
+  refused. `doctor --json` now carries a probe per environment, keyed by name.
+
+- **`updates` names the build you are on.** It named the release it was *offering* and left
+  the one you have as a bare number, so the two ends of the comparison were written in
+  different languages. Both carry the name now, both drop the product word the row's own
+  column already gives, and `--json` keeps the feed's full names. A hostname of exactly the
+  column width no longer collides with the column beside it — a provider's vCenter, named
+  after the host it runs on, printed with the next column welded to it on a real row.
+
+### Added
+
+- **`vm snapshot list`, `tree` and `info` — reading, and only reading.** Snapshots were
+  implemented once and taken out with the operations they came with; what was missed was the
+  reading. It is the question asked most often and answered least well by the client: which
+  machines are carrying snapshots, how old, and how much disk. `list` sweeps an environment
+  in one batched read and sorts by what they cost; `tree` draws the chain, because on a
+  branched tree the *shape* is the information and a list sorted by date hides it; `info`
+  is one snapshot in full. Any of them takes a VM, a path, or nothing at all — and
+  `--all-envs`, or `-e "cloud, vcf910400"`, because "where are my snapshots" is a question
+  about an estate rather than about one vCenter. Sizes on a branched tree are left blank
+  rather than attributed to a branch they may not belong to. There is no create, no revert,
+  no delete, and a test walks the command tree and fails if one appears.
+
+- **Ctrl+K searches every vCenter open in the tree.** Open two and only one answered. The
+  sessions are already connected and their inventories already cached — the tree drew them
+  — so searching all of them is local filtering rather than a handshake per keystroke. Each
+  row says which environment it came from, and carries the session that found it, so
+  opening one makes that vCenter active exactly as opening from the tree does. `@` still
+  reaches the vCenters you are *not* connected to, from their indexes on disk.
+
+- **A run that picks its own vCenter says which one.** With no `-e` and no `--all-envs` a
+  command uses the default, and the default is invisible — which is how a path from one
+  environment comes to be run against another with nothing on screen to say so. One muted
+  line before the first answer: the environment and its host, and nothing else. Silent
+  whenever the caller named an environment — which is the test rather than the global
+  `--all-envs` flag, because a command that declares its own keeps it, and
+  `vm snapshot list --all-envs` announced one vCenter above a listing of four. Silent too
+  where it would be noise: when you named an environment yourself, under
+  `--all-envs` where every row says it already, under `-q`, and under `--json`.
+
+- **`--no-icons`.** Three coloured letters instead of Nerd Font glyphs, for a terminal
+  whose font has none — an ssh session onto a stock box, a CI log, a terminal that draws
+  boxes where the icons should be. A flag rather than a setting, because it is about the
+  terminal you are on rather than a preference worth saving, and separate from `--no-color`,
+  which is a different question. Type icons now appear wherever the command line names a
+  type — `ls`, `find`, `related`, `template list`, the index tree, and every `… list` — in
+  the same colours the explorer uses, and in none of them under `--json`. A mixed listing
+  marks each row, because each row is a different thing; a single-type listing marks the
+  line that says what they are, because a column of fifteen identical glyphs is not
+  information.
+
+- **`index list` and `index refresh`, and the index says what it holds.** Each environment
+  is a heading — objects and age — with a tree of what is in it underneath, one line per
+  type, biggest first, each in the colour that type wears everywhere else, and the counts
+  in a column of their own. A run of eleven counts separated by dots was a paragraph you
+  had to read; this is a shape you can look at. Above it, three lines saying what the index
+  is, what reads it and what it costs — the F10 setting explains the staleness and `--help`
+  explains the flags, and neither is on screen at the moment you run the command. Each row
+  carries the same type marker the explorer draws, icon or three coloured letters depending
+  on what you set; the marker moved to the shared descriptors so both surfaces read one
+  implementation of "what colour is a datastore". A length of trunk sits between an
+  environment and its types, so the tree has room to breathe without being cut adrift from
+  the name above it. The types run in the inventory's own order — vCenter at the top,
+  virtual machines at the bottom — derived from the hierarchy table rather than written
+  beside it, so an edge added there cannot leave the order behind. Sorting by count put a
+  datacenter under a folder because a vCenter happened to have more folders, which reads as
+  an ordering that means something and does not. `index --show` was
+  a flag on a command whose job was writing. `index list` gives each environment's object
+  count, its age and a breakdown by type; `index refresh --all-envs` writes them all in one
+  run and prints what went in — `37 objects · 15 virtual machines · 8 folders · 3 hosts …`,
+  which is also how you find out that a type the account cannot see was skipped.
+
+- **`-j` is `--json`.** The flag typed most often was the longest one on the line.
+
+### Changed
+
+- **`updates` reads as one comparison per row.** It was five columns — a version, a build
+  number, a codename, then the same three again for what is on offer — all written in the
+  same grey, and answering "what am I on, what could I be on" meant reading across all of
+  them. Each end is now one value, `8.0 Update 3c(24414501)`: the name you say out loud and
+  the number you match against what vCenter reports, together. The bare `8.0.3` column
+  between them is gone, since the name carries the line, and the two feeds' spellings are
+  reconciled — `8.0 U3j` and `8.0 Update 3j` in one column read as two different kinds of
+  release. Build numbers are blue on both ends, and in the TUI's release pane, because one
+  kind of value should look the same everywhere. *How far behind* is coloured by how far:
+  amber at one or two, orange in the middle, a red darker than "failed" for a host thirteen
+  releases back — a gradient, because five and six are not different things — and
+  right-aligned, so a column of them can be compared without reading each one. One behind
+  is now said out loud instead of being the one count left blank. An up-to-date row says
+  `✓ Up to date` in the column where the others carry the arrow, rather than "newest on its
+  line" beside every single one. A build no feed knows keeps the version vCenter reports.
+
+- **`config macro` explains itself.** It said "Saved key sequences" and left you to work out
+  why the tool has them: console work with no API behind it — a nested ESXi with no network
+  yet, an appliance whose first boot asks for a password before ssh exists, a guest with no
+  VMware Tools — and the same twelve keystrokes across twenty machines. The help now says
+  that, with the commands to do it.
+
+- **A bare `zcli-vsphere` prints the help.** It launched the TUI, from when that was the
+  only way in. `zcli-vsphere tui` opens it now, and a bare name typed by somebody meeting
+  the tool answers "here is what I can do" rather than taking over the terminal with a
+  full-screen application they then have to work out how to leave.
+
+### Added
+
+- **`vm screenshot` puts the path on the clipboard.** What you do with a console capture is
+  put it somewhere else — a ticket, a chat, an image viewer — and that needs the path, which
+  meant selecting it out of a terminal by hand. It is copied on both surfaces now, absolute
+  rather than `vcsa.png`, and the line saying so appears only when a clipboard was actually
+  reached: a headless jump host with no `pbcopy` and no X11 still takes the screenshot and
+  simply does not claim a copy. `--json` never touches it — that output is read by a
+  program, and a program does not paste. In the TUI it goes through Textual's own clipboard,
+  which writes OSC 52 and so reaches the machine the *terminal* is on rather than the one
+  the app is running on.
+
+### Fixed
+
+- **Usage bars in the list views use the terminal, and obey F10.** Storage, Networks, Hosts
+  and VMs sized their bars from the column's declared width and nothing else — fifteen or
+  sixteen cells, chosen against an 80-column terminal — so a 230-column window drew the same
+  eleven-cell bar as a laptop with the rest of the row empty beside it, and the bar-width
+  setting did nothing in the four views where a usage bar *is* the column. Auto now means
+  what it already meant on the command line: as much of the terminal as there is to spend,
+  capped at forty cells, past which a bar is a ruler and the figure beside it was the answer
+  anyway. A width you set is honoured exactly, and stays put as the terminal grows. Advanced
+  Search follows the setting too, within the column it has.
+
+### Changed
+
+- **The settings pane (F10) got its keys straightened out.** Tab walks the sections, as it
+  walks the views on the bar behind it — the arrows used to, which cost the pane the one
+  gesture a control drawn `‹ 200 ›` is asking for. The arrows now adjust the value under the
+  cursor, `+`/`-` still do the same, and Enter offers the values worth having as a list:
+  stepping a page size of 100 two events at a time is arithmetic, not a control. It walks
+  those values too, so the events pane goes 100 → 200 → 500 → 1000 rather than 102. Enter no
+  longer means "apply and close", which was only ever a second name for `esc` — everything
+  in here is saved the moment it changes.
+
+- **The appearance preview only appears under the appearance settings.** A row of type icons
+  and a usage bar were drawn under every tab, including the Tasks column list, where they
+  illustrate nothing on screen.
+
+- **The cross-environment index setting says what the index is.** It said when an answer
+  goes stale without ever saying where the answer comes from: Ctrl+K searching the vCenters
+  you are not connected to, from a file on disk written by `zcli-vsphere index`, never
+  fetched behind your back. Long descriptions wrap to the pane now instead of running off
+  the side of it.
+
+- **The events-pane setting no longer advertises `[v]`.** That key opens the events pane
+  from a detail page and does nothing in the settings pane, so it read as a broken shortcut
+  rather than as one belonging somewhere else.
+
+### Added
+
+- **The view bar switches on a click.** Explorer, Networks, Storage, Alarms, Tasks and
+  Advanced Search respond to the mouse now. Rows are clickable everywhere in this app, so a
+  bar of names that was not made a row of things that look like buttons and are not — which
+  teaches an operator that the mouse does nothing here. The keys are unchanged.
+
+### Changed
+
+- **Ctrl+K takes 85% of the terminal.** It was 86 fixed columns, under the 96-column
+  ceiling every popup shares — a rule that is right for a form over a page you are still
+  reading, and wrong for the one pane that *is* the page. It lists inventory paths, as long
+  as somebody's folder structure, so on a wide terminal it truncated the one column worth
+  looking at while leaving half the screen empty. It grows with the terminal now; the
+  ceiling still holds for every other popup, and the exception is named in the test that
+  enforces it.
+
+- **A page still waiting on the vCenter spins, instead of saying so in prose.** A host page
+  paints what it knows without a round trip and fills the rest from a worker; the gap was
+  announced with `reading the rest from the vCenter…` in grey — a sentence, in the one place
+  where every other pane in the app shows the same spinner. It is that spinner now, inline,
+  where the next block will appear, and it goes when the answer lands.
+
+### Fixed
+
+- **A long path no longer collides with the column beside it.** `vm screenshot`'s download
+  line printed `…/vcsa.png7 KB`: the middle column was padded to 44 characters and a path is
+  exactly the value most likely to be longer than that. The padding is a minimum now.
+
+## [0.2.2] — 2026-08-19
+
+### Fixed
+
+- **Powering off the vCenter you are connected through is refused.** `vm shutdown vcsa`
+  against the environment `vcsa` serves is a well-formed request to end the session
+  carrying it out: Tools is running on an appliance, so the guest-shutdown refusal does not
+  apply, `ShutdownGuest()` goes out, and the reply never comes because the thing that would
+  have sent it is shutting down. What you see is `unhandled RemoteDisconnected` and a
+  vCenter that is off — with no way to start it from the tool that stopped it. `shutdown`,
+  `off`, `restart`, `reset` and `destroy` now refuse when the target is the appliance
+  answering the calls, matched on the endpoint the session is talking to against the guest
+  hostname and every address Tools reports — never on the name, so another vCenter is still
+  somebody else's business. `-y` does not skip it: consent was never the missing part. The
+  refusal names the ESXi host as the place to do it from.
+
+- **No website capture can change an estate.** The picture for the power section was a real
+  `vm shutdown vcsa -y` run against a live vCenter, in the list because its expected exit
+  code was read as proof that it refuses. It was proof of a disconnect. The capture tool
+  refuses mutating verbs outright now, a test in the suite holds the shot list to it, and
+  that page shows the VMware Tools block instead — which is the read that actually answers
+  whether a guest operation can reach a VM.
+
+- **`tasks` was answering with the oldest tasks vCenter still remembers, not the newest.**
+  It called `RewindCollector` and read *forward* — the same defect the events reader was
+  fixed for months earlier, sitting beside it and untested because the TUI's pane reads
+  `recentTask` instead and had always been right. On a vCenter whose history is mostly its
+  own scheduled work, `tasks -n 8` answered with four days of nightly HCL validations and
+  signature updates.
+
+- **The ten newest tasks — and the ten newest events — were skipped entirely.** A history
+  collector holds its most recent items in `latestPage`, and the scroll position
+  `ResetCollector` sets is *below* that page, so `ReadPrevious…` returns what came before
+  it and never the page itself. For events that gap is a few seconds and went unnoticed;
+  for tasks it is however long ten tasks take, which is why a VM powered on minutes ago was
+  not in the list. Both readers take the latest page first now, then walk backwards.
+
+- **`vm tasks <ref>` said "no recent tasks" about objects that had them.** Every task the VM
+  had was inside the page being skipped. Worse on a VM that had been vMotioned: pyVmomi
+  deserialises a page whole and has no class for `HostVMotionManagerVMotionResult`, which
+  vCenter writes into a vMotion's task result, so the page raised `KeyError` — on the newest
+  pyVmomi there is. A page that cannot be read now costs only that page, and the listing
+  falls back to `taskManager.recentTask` read field by field, which is how the TUI's pane
+  has always avoided this.
+
+- **A task row says which day it happened.** It printed `19:56` and nothing else, so four
+  days of the same nightly job read as one job printed four times. Both surfaces use one
+  format now — `08-19 04:30:01`, the same the events pane has always used. In the TUI the
+  ENDED column stays time-only beside a dated STARTED, because repeating the date there
+  pushed the column off a hundred-column terminal.
+
+- **`tasks` and `events` print oldest first, so the newest is beside the prompt.** They
+  came out newest-first, which meant `tasks -n 20` scrolled the twenty most recent *off*
+  the top of the terminal and left last week where you were looking. `-n` still means the
+  N most recent; this is which end of them you are left with, and it is where `tail`,
+  `journalctl` and `git log --reverse` put it. `--json` keeps the reader's order, newest
+  first, so a script reading the first element still gets the latest.
+
+- **`1 tasks`.** Every other summary in the tool pluralises; this one did not, and a
+  per-object listing is exactly where the count is one.
+
+## [0.2.1] — 2026-08-19
+
+### Changed
+
+- **Switching panels is instant now; the data behind it loads under a spinner.** Explorer,
+  network, storage, alarms, tasks, advanced search, and Ctrl+K's palette all fetched from
+  vCenter before showing anything, so every switch paused on a round trip the explorer view
+  had already stopped needing. Each now mounts empty, shows the loading state, and paints
+  once its worker lands — typing or moving the cursor before that just waits, rather than
+  triggering the same blocking fetch a keystroke early.
+
+- **VM and host actions drop their description until the `x` pane opens.** The one-line
+  list beside the tree named the shortcut and the action; a darker-grey note sat under each
+  one whether or not the pane was open, and some ran long enough to wrap or crowd the
+  column. The note still shows in full once `x` opens it.
+
+- **The Detail pane sizes to what it's actually showing.** A two-line vCenter row and a
+  ten-field VM both claimed the same fixed 54 cells, most of it empty next to a tree that
+  could have used it. It now fits its longest label/value pair, capped at the original 54
+  so one long path can't push the tree off a narrow terminal.
+
+### Fixed
+
+- **Ctrl+K no longer crashes on a bare first run.** With nothing configured yet,
+  `session` is legitimately still empty, and the palette opened anyway — its first
+  search then had no session to hand `inventory.search` and crashed. It now refuses to
+  open until something is connected, the same rule the view bar's number keys already
+  follow.
+
+- **`h` (ssh) asks who to connect as, instead of assuming.** It sent the command straight
+  to `ssh` as whoever launched this app — never who the operator actually meant, since the
+  guest or the host is somebody else's machine. It now prompts first, prefilled with `root`
+  for a host and left blank for a VM, and only runs once that's confirmed.
+
+- **`--svg` draws in this tool's own colours.** An export came out on Rich's grey with
+  Rich's reds and greens, so a picture of a command beside a picture of the TUI read as two
+  different programs. The window carries no title now either — the command is inside the
+  terminal, and a title repeating it is the same line twice in one picture.
+
+- **`--svg` puts the command in the picture, and keeps its own flag out of it.** The title
+  bar carried `--svg /Users/somebody/…/out.svg` — the one part of the line that is about
+  taking the screenshot rather than about the command — and the command itself was nowhere
+  in the image. It now reads `$ zcli-vsphere -e cloud find vcsa` on the line above its own
+  output, as a terminal does.
+
+### Added
+
+- **`--html PATH`: the same capture as text.** `--svg` draws the run; `--html` writes it as
+  one `<pre>` block with the colours inline, ready to drop into a page that has a
+  stylesheet. Give both and the picture and the text come from a single invocation, which
+  is what lets a page show them over one tab without the two disagreeing about a percentage
+  or an age. A picture is exact at any zoom; text can be selected, copied, found with the
+  browser's own search, read aloud, and re-wrapped on a phone — and is a quarter of the
+  bytes. Refused alongside `--json`, for the same reason `--svg` is.
+
+## [0.2.0] — 2026-08-15
+
+The release where the two surfaces became one tool. `info` now carries every section its
+detail page draws, on every type, and `--section` picks from them; every reading command
+answers for several vCenters at once; and the parity is held by tests that compare the two
+rather than by anybody remembering.
+
+It closes with a quality pass whose findings are the best argument for it: the events
+feature had been reading from the *wrong end* of vCenter's history on both surfaces, and
+87 of 113 commands reported the wrong exception when a vCenter failed. Both are fixed, and
+both now have a test that would have caught them on the day.
+
+### Added
+
+- **`info` carries everything the detail page shows, on every type** — a host's network
+  topology, physical NICs, VMkernel ports, storage adapters and storage devices; a
+  cluster's utilisation, per-host table, VMs, DRS and HA; a VM's utilisation, VMware Tools
+  block, network cards and OVF properties; the VMs on a datastore, a network and a pool.
+  The selection and the decoding are shared with the TUI now, so the two cannot drift.
+
+- **`--section` on every `info` command** — repeatable, comma- or space-separated inside one
+  flag, with `--section ?` listing what an object has and an ambiguous prefix refused rather
+  than guessed. `--json` carries the same sections as data.
+
+
+- **A host's storage devices say what has claimed them** — `vsan`, `vsan cache`, `vmfs6`,
+  or `none` — as chips, in the column before the device identifier. Both answers
+  come from the host config the page already fetches, and the colours sit in one table
+  beside the VMkernel service colours: vSAN wears the same amber in both.
+
+- **Available updates, on `x` then `u`.** For a vCenter or a host: every release newer
+  than the one it runs, newest first, with the running build as the last row for scale —
+  and every field the feed carried for the one under the cursor — so a field virten adds shows up without a release of this tool. `Enter`
+  opens the release notes, `Ctrl+Y` copies them, `r` refetches. It replaces the `space`
+  toggle and the `U` key on the detail page, which keeps its one-line answer.
+  `updates --notes` prints the same links, and `updates --json` always carries them.
+
+  vCenter's feed publishes a per-release notes URL. ESXi's publishes none, so the address
+  is worked out from Broadcom's own structure — the same shape the vCenter links use — and
+  what that does not cover falls back to virten's build-number history rather than
+  inventing an address. The pane says which of the three a link is. ESXi also offers what
+  it does carry: the image profile, the patch identifier, and the full
+  `esxcli software profile update` command.
+
+- **vMotion, from the actions pane.** `V` on a VM lists every host in the vCenter with the
+  VM's own cluster first — the move that shares its storage and networks — and everything
+  else underneath. vCenter is asked about each candidate with `CheckMigrate_Task` before
+  the list settles, so a host that cannot take the VM says so in vCenter's own words
+  rather than by failing four minutes into the task, and Enter on it is refused. The move
+  itself runs behind a progress bar driven by vCenter's own task progress, naming both
+  ends of the move. Every candidate carries a CPU and a memory bar, because choosing a
+  destination is choosing where the load goes — CPU, memory consumed, and memory *active*,
+  which is the pair that says whether the host has room. A host that cannot take the VM
+  reads `✗ rejected` with vCenter's sentence under the list. The pane stays usable after a
+  move: it re-checks against the VM's new placement so it can be migrated again. The CLI
+  has had the move as `vm move --host` all along; `vm move --check` now prints the same
+  pre-flight.
+
+- **An object inspector, on both surfaces.** `zcli-vsphere inspect REF` shows a managed
+  object's VMODL type, every property with its declared type and current value, and
+  `--methods` gives the signatures with the privilege each needs; `--path config.hardware`
+  descends, `--schema` asks the vCenter for nothing. In the TUI, `i` in the actions pane
+  opens the same thing on any object, as a tree: `→` expands a row in place, `Enter`
+  re-roots the tree on it so a deep branch starts at the left margin instead of indenting
+  off the screen, `←` collapses, steps out, and then walks back up the roots you came
+  through. The view follows the cursor, `M` shows the
+  methods of whatever is under it and `Ctrl+Y` copies the property path. Opening a
+  `parent`, a `host` or a `datastore` reads that object and grafts it in, so the graph is
+  walkable without leaving the pane. Everything already in memory opens for nothing — the
+  object arrives in one batched read — and a property vCenter refuses is shown as refused
+  rather than blank. The vCenter itself opens too — it has no managed object of its own,
+  so it resolves to the `ServiceInstance` and its `content`, the entry point to every
+  manager in the system. Each row reads `rootFolder(Folder)` — the declared type beside the
+  name rather than in a column of its own, so the values get the width.
+
+
+- **List views run across several environments.** `-e cloud,timetest vm list` names a
+  subset, `--all-envs` takes every registered one, both live. `--all-envs` is accepted on either
+  side of the command, since `-e` is global. An `ENV` column comes first
+  and `--json` payloads carry `env`, because a moref is unique within one vCenter and not
+  across four. An environment that will not answer is a warning beside the table (on
+  stderr, so it cannot corrupt a payload); all of them failing is an error rather than an
+  empty table. Commands that *act* refuse a comma list outright.
+
+- **`--show ?` lists the extra columns a list view offers**, and an unknown value is now
+  a usage error naming the alternatives rather than a column that silently never appears.
+
+- **`J` in the Ctrl+Y pane copies the whole object as JSON.** The same shape
+  `zcli-vsphere --json` prints — both identifiers, one field per column, raw machine
+  values — so what you paste is what a script already expects. Uppercase because
+  lowercase `j` means *down* in every list in the app.
+
+- **`--svg PATH` exports a run as a picture.** What the terminal showed — colour, tables,
+  bars — written on every exit path, including the failures, which are the runs most worth
+  attaching to a ticket. The picture is as wide as the *output*, not as wide as the
+  terminal: the same command exports the same image from any window. Refused together with
+  `--json`, which bypasses the renderer and would produce a blank one.
+
+- **Cross-vCenter vMotion.** Move a running VM to another vCenter — `X` in a VM's actions
+  pane opens a five-phase wizard (source · destination · placement · networks · pre-flight),
+  and `vm xvmotion REF --to ENV` is the scriptable form with `--check` to stop after the
+  pre-flight. Everything is resolved on the destination, `CheckRelocate` is asked before a
+  byte moves, and its answer carries vCenter's own specific sentence rather than the generic
+  summary: *the destination virtual switch version (VDS 9.1.0) is different than the minimum
+  required (VDS 8.0.3)* instead of *the target host does not support the VM's hardware
+  requirements*.
+- **A matching network name is called out as a coincidence.** Two estates routinely both
+  have a `VM Network` on a `DSwitch` on VLAN 0 carrying entirely different subnets — the
+  migration succeeds and the guest arrives unreachable. The wizard says so, and compares the
+  guest's address against what the destination network's residents answer on: *the guest
+  holds 10.60.60.52; 4 of 5 VMs on VM Network are on 10.60.208.x*.
+- **The explorer tree updates itself.** Inventory changes arrive by `WaitForUpdatesEx`, not
+  a timer — migrate a VM between two connected vCenters and it leaves one root and appears
+  under the other without a refresh. One watcher per environment, watching only the
+  properties the tree draws, with rebuilds coalesced so a burst costs one redraw.
+- **`ENDED` and `TOOK` in the Tasks view.** vCenter reports two timestamps and no duration;
+  a task still running counts up. The CLI's `vm tasks` shows the same.
+- **The Tasks view's columns are yours to choose**, remembered in settings.
+- **Settings has a section per view**, walked with `→` `←`.
+
+- **The version row names the release that is running** — `8.0.3   build 24674346
+  (vCenter Server 8.0 U3e)` — on the vCenter's page and every host's. Nobody says "build 24674346"; they
+  say U3e. Shown whenever the release feed names that build, including on a fully patched
+  machine that has no update to report.
+- **`space` expands the release history** on the vCenter's page and a host's: every release
+  published on that line since the one running, newest first, with its date. "Four behind"
+  says how many and not how long.
+- **`Ctrl+Y` copies what the release feed publishes** — the build and release name for both
+  products, the release-notes URL for vCenter, and the image profile and patch identifier for
+  ESXi, which is what its feed carries instead of a notes link and what you actually type.
+- **Update check.** Newer builds for the vCenter and every ESXi host, matched to the release
+  line each is already on — a 7.0 host is offered 7.0 U3w and never 8.0, and a 9.0 vCenter is
+  never offered 9.1. On the vCenter's page, on each host's page, and in the `VER` column of
+  the host list. `U` fetches the data; `zcli-vsphere updates` is the scriptable form. Purely
+  informational: there is no `--apply` and there will not be one.
+- **The vCenter is an object.** The explorer tree roots on it rather than on the datacenters,
+  and it has a detail page: product, version and build, available updates, the connection, and
+  inventory counts.
+- **Several vCenters in one tree.** `c` in the environment manager connects a vCenter without
+  switching to it, an `IN TREE` column shows which are connected, and the explorer draws one
+  root per connected environment.
+- **Log viewer on `F12`**, with the level coloured as loguru colours it. `+`/`-` move the
+  display threshold, `y` copies the log's path. The threshold is display only — the file
+  always records `DEBUG`.
+- **`zcli-vsphere doctor`** — one paste-able block for a bug report: versions, dependency
+  versions, every path, and what is configured. Never prints a credential, and needs no
+  network unless given `--connect`.
+- **`--non-interactive`** — never prompt, fail instead. Implies `--yes`.
+- **The vCenter has an icon** — a globe, the one thing that contains all the others. The
+  font the published pages embed is rebuilt by `tools/subset_font.py`, which derives its
+  glyph list from the object registry rather than from memory; a test fails the build if a
+  type's icon is missing from it.
+- **The events pane filters.** `Ctrl+F` opens a box that matches the message, the account and the
+  event type, with `n of m` in the title so a filtered pane is never mistaken for an object
+  with very little history. What matched is marked, wherever it lands — reversed onto the
+  accent rather than recoloured, so an error event that matched is still visibly red.
+- **Settings sections on `F10`**, and a new setting: which container types the explorer
+  expands by default. Changes apply to the view behind the pane as you make them.
+
+### Changed
+
+- **The events pane takes the screen and gives the width to the messages.** 95% wide, 90%
+  tall, and no account column: a service account named `vpxd-extension-3f2b1c9a-…` was
+  taking a third of the pane from every message in the set, to repeat what vCenter already
+  writes into the message. The filter still matches on the account.
+
+- **vSAN ESA hosts tag their disks `vsan`.** The tag came from the disk-group config, and
+  ESA has no disk groups — the field is empty on every ESA host — so those disks showed no
+  vSAN tag at all. vSAN's partition types are recognised now. The `partitioned` tag, which
+  had been standing in for the missing answer, is gone: it named nothing, since every disk
+  in the section has partitions.
+
+- **Each storage device says how many partitions it carries** — `(5 partitions)`, after
+  the tags. A disk with none says nothing, since the `none` tag is already that answer.
+  The count comes from the host's partition table, which is now read for every device
+  rather than only the unexplained ones: one call, in the page's slow pass, about 0.8 s
+  more on a 26-drive host.
+
+- **ESXi's own system partition is tagged `esx-osdata`**, not `vmfs-l`, and wears a light
+  orange — a shade from the dark orange `unmounted`, since both are facts about a partition
+  you did not put there, one harmless and one a warning.
+
+- **A storage device with an unmounted VMFS partition no longer reads as free.** It said
+  `none`, which is what somebody reads before reformatting a disk; a detached datastore is
+  invisible to the mounted-volume list and to vCenter alike, so the host's partition table
+  is consulted — only for devices nothing else accounted for — and the device is tagged
+  `vmfs` `unmounted` in orange.
+
+- **A host's storage devices are listed in adapter order**, like the adapters above them —
+  `vmhba2` before `vmhba11`, ties broken by the device identifier. vCenter returns them in
+  the order the LUN list came back in, which on a 26-drive host is no order at all.
+
+- **Firmware and driver versions are lit rather than muted.** A NIC's driver version and
+  firmware, and a storage device's firmware, were printed in the same grey as the word
+  `fw` beside them; the label stays quiet and the value now carries its own colour, named
+  once in the theme.
+
+- **The storage claim chips are drawn in the shape the VMkernel tags use** — the colour as
+  the background, the label knocked out of it — rather than in the quieter chip, which
+  read as grey whatever hue it was given. One definition, called by both.
+
+
+- **Every popup is built from one skeleton.** Title, body and footer share the same padding
+  and the same border; a pane sizes itself between a floor and a ceiling rather than filling
+  the terminal; the header and footer bars span the pane rather than stopping where their
+  text does; a pane that fixes its height keeps its shortcut bar on the bottom border. The
+  confirmation, the prompt and the settings pane each drew their own shape before this and
+  the differences were visible side by side.
+- **`→` `←` step through the parts of a pane**, wherever a pane has parts — the wizard's
+  phases and the settings sections. `>` `<` do the same, for a terminal that claims the
+  arrows.
+- **The migration wizard keeps the size it opened at**, so stepping between phases does not
+  move the content that did not change.
+
+- **`Ctrl+Y` is the only way to copy anything.** The identifier line advertised `y` and `Y`
+  on every screen and nothing had bound them since the copy pane replaced them — on Advanced
+  Search, whose filter is always focused, pressing either simply typed a letter. The line
+  shows the moref and path now; the footer already named `^Y identifiers`. The log viewer's
+  `y` moved to `Ctrl+Y` too, so no bare letter copies anything anywhere.
+- **`g` works on the explorer**, which had advertised it since it had a footer — through the
+  same related-objects rule the detail page uses.
+- **A refused operation reads as a sentence.** vSphere faults were printed with `str()`,
+  which dumps the wire structure — `stop TSM-SSH failed: (vim.fault.NoPermission) {` and ten
+  more lines in a one-line bar. They now use the message vCenter wrote, and a permission
+  refusal names the privilege the account is missing: *permission denied — this account is
+  missing Host.Config.Settings*. Anything that is not a vSphere fault is left exactly as it
+  was.
+- **The host's storage sections say something.** Each device now leads with size, media,
+  vendor and model, its firmware, the adapter it hangs off and whether it is local — with the
+  identifier last and in full, since that is the part you paste. Each adapter carries its
+  driver, protocol and how many devices are behind it, which is the join between the two
+  sections. The display name is gone: it repeated the row's own identifier in brackets.
+- **Adapter status is shown only when the adapter has one.** Every adapter on every host of
+  two production estates reports `unknown`, because vSphere fills that field in for Fibre
+  Channel and iSCSI and nothing else.
+- **Physical NICs report their driver and firmware versions**, which is what a firmware
+  advisory is written against and otherwise needs an ssh session to read.
+- **`Ctrl+F` is the filter key**, on the list views and in the events pane. `/` was neither —
+  on layouts where it needs a modifier the terminal reports the physical key, so the binding
+  never matched and the filter was quietly unavailable. `/` still works where it arrives.
+  Advanced Search's *type · fields · sort* pane moves to `F9`, alongside `F10` settings and
+  `F12` logs.
+- **Every page logs what it cost** — round trips and wire time at `INFO`, a per-span table at
+  `DEBUG` — so "this screen is slow" arrives with the evidence attached. Timing is taken at
+  the SOAP stub, which is the only place that sees pyVmomi's lazy property fetches.
+- **A key that reaches the app unbound is recorded at `DEBUG`**, with the name the app
+  actually received — so a keyboard-layout mismatch is answerable from an `F12` paste instead
+  of being silence. Single-character keys are never logged, because that is what a password
+  being typed looks like.
+- **OVF properties are drawn as what they are.** A boolean is a toggle, an enumerated
+  property is a picker, everything else is a text field — and the `type` column is gone,
+  because the widget now says what it was saying. Label beside field rather than above it,
+  in the property sheet and in *Add a template*, which doubles how many rows fit in a pane.
+  Enumerations are read from the descriptor's `ValueMap` qualifier, which was previously
+  parsed and discarded.
+- **Nothing is truncated that does not have to be.** Error messages, exception text and table
+  cells are no longer cut — a `DataTable` clips to its own column width, and every hand-written
+  cut was tighter than the column. Event messages wrap to the pane instead of being cut at
+  ninety characters. What remains goes through one helper that marks the cut with an ellipsis.
+- **`--log-file` adds a sink rather than moving the one that is always on.** Its help text said
+  "extra" while the code made it "only", so anyone told to re-run with it silently stopped
+  writing to the place they had just been told to look.
+- **`config path` prints the log and index directories**, which a bug report actually needs.
+- The explorer expands everything except resource pools and vApps, in every lens and however
+  many vCenters are connected.
+- Logging where a report needs it: the collector records type, count and elapsed;
+  `resolve_env` names which of `--env`, the environment variable and the saved default won;
+  the CLI records its invocation and its exit code; every vSphere task logs through the one
+  function they all wait in.
+
+- **The app appears at once instead of after the inventory.** The explorer read every type
+  in its mount handler, so the header, view bar, key hints and pane borders — none of which
+  need the vCenter — waited on nine serial queries. The frame paints immediately, the tree
+  pane shows it is loading, and the inventory arrives behind it: 1173 ms to first layout
+  became about 40.
+- **The explorer's queries overlap.** Nine independent collections were made one after
+  another; they now go through a pool of five, with the per-type finishing still serial
+  because it writes the shared path index.
+- **Detail pages paint before they ask the vCenter anything.** State, hardware, capacity and
+  utilisation come from properties the list query already collected, so they appear at once
+  and the rest of the page fills in behind them. The first paint touches nothing — no round
+  trip, and no cold cache built on the interface thread.
+- **Every detail page reads each property once.** pyVmomi has none of its own cache, so a page
+  whose blocks each reached for `config` paid for each one: a VM page fetched
+  `VirtualMachine.config` eight separate times for a single render. VM 24 round trips to 10,
+  template 27 to 15, vApp 17 to 3, cluster 10 to 6, datacenter 5 to 2.
+- **Fixed-width columns on the host page are measured.** A driver named `nvmxnet3_ens` and a
+  portgroup named `mgmt-domain-cl01-vds01-pg-vsan` both overran their guessed widths and ran
+  into the next column with no space at all.
+
+### Fixed
+
+- **`events -n 4000` no longer fails.** vCenter refuses a `ReadNextEvents` larger than a
+  thousand rather than clamping it, so more than that is a paged read. A pyVmomi fault that
+  Typer cannot annotate is reported as itself now, instead of as
+  `unhandled AttributeError: __typer_developer_exception__`.
+
+- **Global options work on either side of the command** — `vm list --json` as well as
+  `--json vm list`. A flag the command declares itself stays where it was typed:
+  `env add --insecure` is a property of the environment being saved, not a request to skip
+  verification once.
+
+- **Modify a VM's NIC connections, on `x` then `w`.** Every adapter with its MAC, current
+  portgroup, backing kind and connected state; then the portgroups that VM's *host* can
+  see — typed at rather than arrowed through, with a green dot on the one it is on now.
+  `vm net targets` prints the same list on the command line. Uplink portgroups and
+  portgroups the host cannot reach are left out of both: vCenter accepts them and the
+  guest ends up on a network with no uplink.
+
+- **The events pane pages.** It read a fixed forty and said nothing about it. It reads 100
+  now — the default and the floor, with a saved 40 raised on load — scrolling to the bottom
+  loads the next page, `+` and `-` step a ladder of round numbers, and the starting size is
+  a setting on `F10`. The title says `100 read · + for more`, or `all 20` when that is the
+  whole history.
+
+- **A search summary counts in English** — `1 match in 1 group`, not `1 matches in 1
+  groups`.
+
+- **`--show` takes a list like its neighbours** — `--show a,b`, `--show "a b"` and
+  `--show a --show b` are one request, the same as `--fields` and `--section`.
+
+- **`updates` answers for several environments.** It took `--all-envs`, ignored it and
+  printed a confident table for one vCenter; `-e a,b` was refused outright. Both work, with
+  the environment column the other multi-environment listings have.
+
+- **Events and task errors wrap instead of being cut.** The events listing cut each message
+  at 88 characters — a number with no relation to the terminal — and a failed task's fault
+  message at 40. Both surfaces share the pane's renderer now.
+
+- **`find` searches several environments.** `-e a,b,c find vcsa` was refused outright and
+  `--all-envs find vcsa` searched one; both work, results carry an environment column, and
+  an environment that will not answer falls back to its cached index with the age shown.
+
+- **Documented commands are tested.** Every `zcli-vsphere …` line in the README and both
+  generated pages is checked against the real command tree, and every documented `jq`
+  filter against the real payload — which found `.power` (the field is `pwr`) and two vApp
+  commands that had been renamed.
+
+
+- **`Ctrl+E`, `Ctrl+T` and `Ctrl+K` work from every screen.** They were bound on the app,
+  which is only reached when nothing above wants the key — so every modal swallowed them,
+  and the Search view's filter box took `Ctrl+E` for itself.
+
+- **A VM being cloned appears in the explorer, marked.** It was in the inventory within
+  seconds but had no host yet, and the Hosts lens drops a VM it cannot place — so it only
+  turned up when the clone finished. Unplaceable rows are carried up to the datacenter,
+  the tree re-reads while any task is running, and a VM vCenter has registered but not
+  finished shows a turning spinner and *creating*, drawn in the cluster it is being made
+  in rather than beside the datacenter. Anything with a task running on it is marked
+  too, with the operation and its progress.
+
+- **The deploy form opens on the template's own placement** — its host, its datastore, its
+  folder and its networks — rather than a dash in every field. And "N to choose from" no
+  longer counts the blank *leave it alone* entry, which made a vCenter with one datastore
+  claim two.
+
+- **The explorer no longer collapses itself when the inventory changes.** The push-based
+  refresh was working — a new VM did arrive within a second — but every rebuild reset the
+  branches to their defaults and the cursor to the first row, so the object that caused
+  the rebuild was hidden inside a branch that had just closed. What you opened and closed
+  is kept, and the cursor stays on the object it was on.
+
+- **Every address VMware Tools reports is shown**, each with the interface it is on. Only
+  `ipConfig` was read, so a guest reporting the flat `ipAddress` list showed nothing — and
+  where there are genuinely none, the page says which of the reasons applies rather than
+  leaving a blank that reads as a fault.
+
+- **`D` on a template opens the deploy wizard.** It asked for a VM name and nothing else,
+  then failed with `VirtualMachine.clone parameter invalid` — a clone needs a folder, a
+  pool, a datastore, its NIC map and its OVF answers. It is the same form the Template
+  Manager uses — and that form keeps its footer, which is where `Ctrl+S` lives: it was an
+  auto-height pane whose body grew until the shortcut bar was pushed off the bottom.
+
+- **One scrollbar width everywhere.** The thin scrollbar was declared per widget, so every
+  pane added since got Textual's two-cell default. It is one rule now.
+
+- **A cluster's related view reaches its datastores and its portgroups.** They were never
+  collected on the cluster row, so `g` on a cluster listed hosts and VMs and no storage —
+  on the production cluster, 12 datastores and 39 networks that were reachable from every
+  host in it and from the cluster itself not at all.
+
+- **Actions the current state forbids are greyed out *and* inert.** Enter, the accelerator
+  letter and a double click all refuse them; the key is still swallowed so it does not
+  fall through. A host already in maintenance is
+  not offered maintenance mode again, and one that is not in it is not offered the exit;
+  each says which. The same widening fixed the reverse case on VMs — a *suspended* VM can
+  now be resumed and powered off from the pane, which `needs: poweredOn` had refused.
+
+- **A host in maintenance carries one mark, not two.** It was drawing the green power
+  circle *and* the orange half circle; it now shows the half circle and the words
+  `(Maintenance Mode)`.
+
+- **`st mnt` and `ver 8.0.3` in the explorer's preview** read as `state · Maintenance Mode`
+  and `version · ESXi 8.0 Update 3c` — the name people actually use, not the version and
+  the build and the name. A four-cell heading belongs above a four-cell column, not beside
+  a value.
+
+- **A patch to an older update train is no longer offered as an upgrade.** Build numbers
+  rise with time, not with version: ESXi 8.0 U2e carries a higher build than 8.0 U3c and
+  shipped months later, and going from U3c to U2e is a downgrade. Releases are ordered by
+  update train first and build second — which also corrects the *behind* count on the host
+  and vCenter pages.
+
+- **The Tasks view's `TOOK` column is now `DURATION`** — it holds running time on a task
+  still going and total time on one that has finished, and the past tense described only
+  half of that. A saved column choice is carried across the rename.
+
+- **The spinner beside a running task turns.** It was a fixed braille glyph; it is now
+  Rich's `Spinner`, shared across the app, and the template catalogue uses it for
+  *planning* — the transfer state with nothing to measure.
+
+- **Every popup title and footer now fills the width of its pane.** Twenty-two of the
+  thirty-five bars in the app were still plain `Static`s whose background stopped where
+  the text did — the actions pane among them.
+
+
+- **`Ctrl+E`, `Ctrl+T` and `Ctrl+K` work from every screen.** They were bound on the app,
+  which is only reached when nothing above wants the key — so every modal swallowed them,
+  and the Search view's filter box took `Ctrl+E` for itself.
+
+- **A VM being cloned appears in the explorer, marked.** It was in the inventory within
+  seconds but had no host yet, and the Hosts lens drops a VM it cannot place — so it only
+  turned up when the clone finished. Unplaceable rows are carried up to the datacenter,
+  the tree re-reads while any task is running, and a VM vCenter has registered but not
+  finished shows a turning spinner and *creating*, drawn in the cluster it is being made
+  in rather than beside the datacenter. Anything with a task running on it is marked
+  too, with the operation and its progress.
+
+- **The deploy form opens on the template's own placement** — its host, its datastore, its
+  folder and its networks — rather than a dash in every field. And "N to choose from" no
+  longer counts the blank *leave it alone* entry, which made a vCenter with one datastore
+  claim two.
+
+- **The explorer no longer collapses itself when the inventory changes.** The push-based
+  refresh was working — a new VM did arrive within a second — but every rebuild reset the
+  branches to their defaults and the cursor to the first row, so the object that caused
+  the rebuild was hidden inside a branch that had just closed. What you opened and closed
+  is kept, and the cursor stays on the object it was on.
+
+- **Every address VMware Tools reports is shown**, each with the interface it is on. Only
+  `ipConfig` was read, so a guest reporting the flat `ipAddress` list showed nothing — and
+  where there are genuinely none, the page says which of the reasons applies rather than
+  leaving a blank that reads as a fault.
+
+- **`D` on a template opens the deploy wizard.** It asked for a VM name and nothing else,
+  then failed with `VirtualMachine.clone parameter invalid` — a clone needs a folder, a
+  pool, a datastore, its NIC map and its OVF answers. It is the same form the Template
+  Manager uses — and that form keeps its footer, which is where `Ctrl+S` lives: it was an
+  auto-height pane whose body grew until the shortcut bar was pushed off the bottom.
+
+- **One scrollbar width everywhere.** The thin scrollbar was declared per widget, so every
+  pane added since got Textual's two-cell default. It is one rule now.
+
+- **A cluster's related view reaches its datastores and its portgroups.** They were never
+  collected on the cluster row, so `g` on a cluster listed hosts and VMs and no storage —
+  on the production cluster, 12 datastores and 39 networks that were reachable from every
+  host in it and from the cluster itself not at all.
+
+- **Actions the current state forbids are greyed out *and* inert.** Enter, the accelerator
+  letter and a double click all refuse them; the key is still swallowed so it does not
+  fall through. A host already in maintenance is
+  not offered maintenance mode again, and one that is not in it is not offered the exit;
+  each says which. The same widening fixed the reverse case on VMs — a *suspended* VM can
+  now be resumed and powered off from the pane, which `needs: poweredOn` had refused.
+
+- **A host in maintenance carries one mark, not two.** It was drawing the green power
+  circle *and* the orange half circle; it now shows the half circle and the words
+  `(Maintenance Mode)`.
+
+- **`st mnt` and `ver 8.0.3` in the explorer's preview** read as `state · Maintenance Mode`
+  and `version · ESXi 8.0 Update 3c` — the name people actually use, not the version and
+  the build and the name. A four-cell heading belongs above a four-cell column, not beside
+  a value.
+
+- **A patch to an older update train is no longer offered as an upgrade.** Build numbers
+  rise with time, not with version: ESXi 8.0 U2e carries a higher build than 8.0 U3c and
+  shipped months later, and going from U3c to U2e is a downgrade. Releases are ordered by
+  update train first and build second — which also corrects the *behind* count on the host
+  and vCenter pages.
+
+- **The Tasks view's `TOOK` column is now `DURATION`** — it holds running time on a task
+  still going and total time on one that has finished, and the past tense described only
+  half of that. A saved column choice is carried across the rename.
+
+- **The spinner beside a running task turns.** It was a fixed braille glyph; it is now
+  Rich's `Spinner`, shared across the app, and the template catalogue uses it for
+  *planning* — the transfer state with nothing to measure.
+
+- **`vm rm --filter` works.** The argument was required, so the option was advertised on the
+  one destructive command where matching a pattern matters most and could not be used on its
+  own. Every other command taking `--filter` already allowed it.
+
+- **Tasks whose entity is a Content Library are listed.** Reading one raised
+  `KeyError: 'ContentLibrary'` — a vAPI type pyVmomi cannot map — while deserialising a field
+  this app never reads, and the task was dropped whole and silently. The first read now asks
+  the property collector for the same fields the live watcher asks for, from one shared list,
+  in one round trip for all of them rather than one each.
+- **A template is only "synced" if it is in this environment's template folder.** The check
+  compared names across the whole inventory, so an unrelated template built by something else
+  was reported as the catalog's own — and `d` in the manager would have deleted it. The
+  manager now says *elsewhere*, with the path, when a same-named template exists outside the
+  folder. The deploy picker had the same fault and would have deployed it, and sync itself
+  refused as "already on this environment" over a folder that was empty — accepting that
+  offer would have force-synced onto the other team's copy. A same-named template elsewhere
+  is a note on the sync confirmation now, not a refusal.
+- **Counters read through the property cache again.** The read-once wrapper was being sent as
+  the entity to query, which pyVmomi rejects — so a VM's utilisation block said
+  `counters unavailable` instead of drawing bars.
+- **A host page opens in a third of a second rather than five and a half.** Its network
+  section asked the vCenter about each portgroup one at a time — three round trips each,
+  serial — and the maintenance pre-flight asked about each running VM the same way. Both now
+  read the batch that was already being fetched: 116 round trips became 3 on a warm cache.
+- **PageUp and PageDown work in the events pane.** Its scroll container could not take focus,
+  so the pane most likely to run past a screenful was the one pane that scrolled only by
+  mouse. Home and End work there too, and the account column is sized to the accounts present
+  rather than cut at eighteen characters.
+- **A bar no longer touches its figure at 100%.** Three cells fit the digits and nothing else,
+  so the gap disappeared at exactly the reading someone is most likely to be looking at.
+  Percentages over 100 are kept as they are: consumed memory includes virtualisation overhead
+  and genuinely exceeds the configured size.
+- **The vCenter's own alarms were never collected.** Certificate expiry, database health
+  and the like hang off the root of the inventory, and a container view does not contain
+  its own container — so they appeared in this tool nowhere at all while sitting in red in
+  the vSphere client. Now read explicitly, shown on the vCenter's page, and labelled with
+  the vCenter's hostname rather than the `Datacenters` the API answers.
+- The second vCenter's tree was empty below the cluster level: parenthood was looked up in the
+  first environment's index, and morefs are unique within a vCenter and not across several.
+- `v` on the vCenter refused to show events. An unscoped event filter is every event on the
+  vCenter, which is exactly what the root should show.
+- Applying a setting changed nothing on screen until the view was rebuilt by something else.
+- Warnings and errors were recorded twice in the log viewer's buffer and `DEBUG` lines once.
+
+### Documentation
+
+- **[virten.net](https://www.virten.net) is credited.** The update check reads two release
+  feeds maintained there as a community effort — the only machine-readable index of VMware
+  build numbers there is, and the reason the feature can exist at all.
+- **Windows is untested.** Development and testing are on Linux and macOS. Nothing is known to
+  be broken on Windows and nothing has been run there — the ssh hand-off and the console flows
+  are the parts most likely to differ.
+- The website and the build book are regenerated from the repository on every change; both are
+  rebuilt as part of the same commit as the code they describe.

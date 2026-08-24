@@ -1,0 +1,144 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "zcli-vsphere"
+dynamic = ["version"]
+description = "An opinionated CLI and TUI for everyday vSphere operations"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+authors = [{ name = "Timo Sugliani" }]
+keywords = ["vsphere", "vmware", "vcenter", "esxi", "cli", "tui", "pyvmomi", "ova", "ovf"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: System Administrators",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: System :: Systems Administration",
+]
+
+# Kept in lockstep with the PEP 723 block in zcli-vsphere.py — tests/test_packaging.py
+# fails the build if the two ever diverge.
+dependencies = [
+  "typer>=0.15",
+  "rich>=13.9",
+  "textual>=1.0",
+  "pyvmomi>=8.0.3",
+  "pydantic>=2.9",
+  "loguru>=0.7",
+  "cryptography>=50.0.0",
+  "httpx>=0.27",
+  "platformdirs>=4.3",
+  "pyyaml>=6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/tsugliani/zcli-vsphere"
+Documentation = "https://github.com/tsugliani/zcli-vsphere/tree/main/docs"
+Issues = "https://github.com/tsugliani/zcli-vsphere/issues"
+
+[project.scripts]
+zcli-vsphere = "zcli_vsphere.cli:main"
+
+[dependency-groups]
+dev = [
+  # 9.0.3 is the fix for GHSA-6w46-j5rx-g56g: pytest ≤ 9.0.2 puts its temporary
+  # directories at the predictable `/tmp/pytest-of-$USER`, which another local user on
+  # the same machine can get in front of. Development-only, and this suite barely uses
+  # tmpdir — but a shared build host is exactly where it would matter.
+  "pytest>=9.0.3",
+  # Only for tools/subset_font.py and the test that checks its output.
+  "fonttools>=4.55",
+  "brotli>=1.1",
+  "pytest-cov>=6.0",
+  # Not in `addopts`, deliberately. `-n auto` takes the full run from four minutes to
+  # seventy seconds on a six-core machine, and it costs about 1.4 s of worker startup on
+  # every invocation — which the one-file run made forty times an hour does not want.
+  # AGENTS.md names the flag; CI passes it.
+  "pytest-xdist>=3.6",
+  "pytest-textual-snapshot>=1.1",
+  "respx>=0.21",
+  "ruff>=0.8",
+]
+
+[tool.uv]
+# Closing GHSA-6w46-j5rx-g56g needs pytest ≥ 9.0.3, and nothing here objects to it — but
+# `syrupy` 4.8.0 declares `pytest<9.0.0`, and `pytest-textual-snapshot` 1.1.0 (its latest
+# release, January 2025) pins `syrupy==4.8.0` exactly. Two pins, and only one of them is
+# real: the whole suite including all 73 screen snapshots passes on pytest 9.1 with syrupy
+# 4.8, so syrupy's *cap* is overridden here.
+#
+# Not the other direction. Taking syrupy 5 instead was tried first and is what actually
+# breaks: its snapshot machinery stops recognising the plugin's `.svg` files, deletes them
+# as an unknown collection and writes `.raw` in their place — which would take the
+# screenshots the website and the build book are made of with it.
+#
+# Revisit when pytest-textual-snapshot releases again.
+override-dependencies = ["pytest>=9.0.3"]
+
+[tool.hatch.version]
+path = "zcli_vsphere/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["zcli_vsphere"]
+
+# The source distribution carries the source, not the published artifacts. `docs/` is a
+# generated website and a generated build book — ten megabytes of inlined SVG that nobody
+# installing this needs and that is a click away on GitHub. Tests and tools stay: an sdist
+# somebody can run the suite from is worth its size.
+[tool.hatch.build.targets.sdist]
+exclude = [
+  "docs",
+  "uv.lock",
+  ".github",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Default run is unit only: fast, hermetic, no network. CI adds vcsim.
+addopts = "-m unit --strict-markers"
+markers = [
+  "unit: no network, pure functions",
+  "vcsim: needs the govmomi simulator on localhost:8989",
+  "live: needs a real vCenter, double opt-in via ZCLI_VSPHERE_TEST_ENV + live-allow.toml",
+  "mutating: creates, changes or deletes objects (also needs --live-mutating)",
+  "snapshot: Textual SVG snapshot comparison",
+  "slow: builds or installs something — run in CI, not in the edit loop",
+  "idle_granularity: seconds Textual samples at to call an app idle — see tests/conftest.py",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RET", "C901", "PLR0915"]
+ignore = [
+  "E501",   # long lines are checked by line-length, not the linter
+  "B008",   # Typer declares options as call-valued defaults; that is its API
+]
+
+# A ceiling, not a target. Set just above today's worst ordinary function so nothing has
+# to be rewritten to turn it on, and the *next* two-hundred-line function is caught at
+# review rather than at the next audit — which is how the five below got this big.
+#
+# The exempt files are the `register()` closures: a single function holding twenty nested
+# command definitions, whose complexity is the sum of all of them. That is a property of
+# the pattern rather than of any code inside it, and splitting them is a separate change
+# with a separate argument (§6.3 of docs/opus-xhigh-report.md).
+[tool.ruff.lint.mccabe]
+max-complexity = 40
+
+[tool.ruff.lint.pylint]
+max-statements = 120
+
+[tool.ruff.lint.per-file-ignores]
+"zcli_vsphere/cli/ops_cmds.py" = ["C901", "PLR0915"]
+"zcli_vsphere/cli/vapp_cmds.py" = ["C901", "PLR0915"]
+"zcli_vsphere/cli/sync_cmds.py" = ["C901", "PLR0915"]
+"zcli_vsphere/cli/tag_cmds.py" = ["C901", "PLR0915"]
+"zcli_vsphere/cli/keys_cmds.py" = ["C901", "PLR0915"]

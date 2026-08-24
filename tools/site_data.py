@@ -1,0 +1,1330 @@
+"""What the website is: pages, and the use cases on them.
+
+Structured rather than sequential. The old page was one scroll with every screenshot on
+it, which was fine at four features and unreadable at forty — a reader looking for "how do
+I find a VM by MAC" had to know it was two thirds of the way down.
+
+A *use case* is one question and both answers: the pane the TUI opens and the command the
+CLI runs, as two tabs over the same thing. That pairing is the point of the rebuild. The
+TUI is the default tab because it is what somebody opens first; the CLI tab is the same
+question asked in a way you can put in a script.
+
+Shots: `tui=` names a snapshot from `tests/__snapshots__/test_tui_snapshot`, so a screen
+cannot appear here unless a test renders it. `cli=` names a capture from
+`docs/website/assets/cli`, written by `tools/cli_shots.py` against a real vCenter.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class Case:
+    """One question, answered on both surfaces."""
+
+    slug: str
+    title: str
+    prose: str
+    tui: str = ""          # snapshot name
+    cli: str = ""          # capture name
+    keys: str = ""         # the keystrokes, when the TUI answer is a sequence
+    command: str = ""      # the command line, when the CLI answer is one
+    note: str = ""         # what to notice in the pictures
+
+
+@dataclass(frozen=True)
+class Page:
+    slug: str
+    title: str
+    blurb: str = ""
+    intro: str = ""
+    cases: tuple[Case, ...] = field(default_factory=tuple)
+    extra: str = ""        # raw HTML appended after the cases
+    # The topic this page sits under in the rail. Empty for a topic page itself.
+    parent: str = ""
+
+
+@dataclass(frozen=True)
+class Release:
+    """One version, and the handful of things in it worth looking at.
+
+    The changelog itself stays in `CHANGELOG.md` and is read from there — a second copy
+    would be a second thing to keep true. What lives here is the part a file of prose
+    cannot carry: which entries are worth a picture, and which picture.
+    """
+
+    version: str
+    date: str
+    headline: str
+    highlights: tuple[Case, ...] = field(default_factory=tuple)
+
+
+# Newest first, as the changelog is. A release with no highlights still gets its section —
+# the entries from CHANGELOG.md are the floor, and the pictures are what is added.
+RELEASES: tuple[Release, ...] = (
+    Release(
+        version="0.3.1",
+        date="2026-08-24",
+        headline="Every picture on this site is now one estate: the pane and the command "
+                 "beside it are the same object, in the same vCenter. Plus the hardware "
+                 "upgrade the tool could report and not perform.",
+        highlights=(
+            Case(
+                slug="rel-031-parity",
+                title="The same object on both sides of the page",
+                prose="""The pairing is the argument this project makes — the pane on the
+                left and the command on the right are one codebase answering one question —
+                and the pictures had quietly stopped making it. The TUI half came from an
+                invented estate and the CLI half from a real one, so a page about reading a
+                VM showed a <em>host</em> page beside <code>vm info</code>, a datastore page
+                showed a datacenter, and the page about <code>related</code> showed an
+                explorer where the key had never been pressed. Every one of those passed
+                every test: a snapshot test asserts that a picture has not changed, never
+                that it is the right picture. The fixture mirrors the environment the
+                captures are taken in now, and a guard reads the object type out of each
+                page's command and the pane title out of its picture and fails when they
+                disagree.""",
+                tui="detail_screen_vm",
+                cli="vm-info",
+                command="zcli-vsphere vm info zbox-35",
+                note="""It caught two mistakes in the change that introduced it, and an
+                older guard caught a third: the capture named `vapp-info` had contained
+                `vapp list` for releases, on a page about reading a single vApp.""",
+            ),
+            Case(
+                slug="rel-031-hardware",
+                title="Raising a VM's hardware version",
+                prose="""Data sets need virtual hardware 20 or newer, and a VM cloned from a
+                template built before that arrives at 14. The feature is on the vCenter, on
+                the host, and refused on the VM — and this tool said so and could do nothing
+                about it. The four boxes these captures come from had to be upgraded through
+                raw pyVmomi first, which is the clearest statement of the gap there is.
+                <code>vm hw upgrade</code> takes the newest version the host supports, and
+                refuses a running VM rather than scheduling the change for some later
+                reboot.""",
+                tui="the_hardware_upgrade_is_offered_on_a_powered_off_vm",
+                cli="vm-hw-upgrade",
+                command="zcli-vsphere vm hw upgrade zbox-03 -y",
+                note="""`U` in the actions pane is the same operation. Not `u`: that is
+                *Available Updates* on a host, which opens a pane and runs nothing.""",
+            ),
+            Case(
+                slug="rel-031-datasets",
+                title="A VM's data sets, with what is in them",
+                prose="""The section drew a name, a key count, a size and an access word —
+                everything about a data set except its contents, while the keys were already
+                in hand. Each key gets a row with its value now. Values are the part that
+                costs, one GET each with no batch read in the API, so the page spends a fixed
+                number and says where it stopped.""",
+                tui="",
+                cli="guest-datasets",
+                command="zcli-vsphere vm guest list zbox-35",
+                note="""The set at `guest-access NONE` is in the picture on purpose: it is
+                the failure that looks like success, and the warning belongs where it can be
+                seen rather than described beside it.""",
+            ),
+        ),
+    ),
+    Release(
+        version="0.3.0",
+        date="2026-08-23",
+        headline="Configure a machine that has no network path to it — and let it answer "
+                 "back. Plus a command tree swept for names that meant two things.",
+        highlights=(
+            Case(
+                slug="rel-030-datasets",
+                title="A firewall you cannot reach, configured anyway",
+                prose="""A data set is key/value data on the VM's <em>vCenter object</em>,
+                and VMware Tools inside the guest reads it over the hypervisor backdoor. No
+                route, no port, no address, no credential, nothing listening. The case it
+                answers has no other good answer: an appliance cloned from a template has no
+                address yet, and the thing that would give it one needs a network to arrive.
+                <code>vm guest set-all</code> puts the whole configuration on in one command
+                — from repeated <code>--set</code>, from a flat JSON object, or piped in on
+                stdin by whatever computed it. The example on the page delivers the packet
+                filter rule that <em>opens management ssh</em>, so there is no way in until
+                it lands and no way to land it but this.""",
+                tui="",
+                cli="guest-bundle",
+                command="zcli-vsphere vm guest get-all zbox-36 -d com.zpod.fw",
+                note="""Driven hard against a lab rather than reasoned about. The three
+                ceilings were bisected and one of them was wrong here — a description is
+                4096 bytes, not the documented 1024, so this tool had been refusing
+                descriptions vCenter accepts. A 1 MB value reaches the guest byte-exact
+                (md5 checked <em>inside</em> the VM), and nothing caps the total: 40 MB went
+                into one data set without a complaint.""",
+            ),
+            Case(
+                slug="rel-030-guest-writes",
+                title="…and the guest can answer back",
+                prose="""The channel runs both ways, and nobody had tried it. A data set
+                created with <code>--guest-access READ_WRITE</code> accepts
+                <code>vmtoolsd --cmd &#x27;datasets-set-entry …&#x27;</code> from inside, so an
+                appliance can report the address it chose or a build can say it finished —
+                still with no route to anything. A loop in the guest rewriting a token every
+                ten seconds shows up on the command line <strong>within the poll
+                resolution</strong>, and nothing is cached. The guest cannot <em>create</em> a
+                data set, only write into one you made; <code>READ_ONLY</code> and
+                <code>NONE</code> both refuse it loudly.""",
+                tui="",
+                cli="guest-beacon",
+                command="zcli-vsphere vm guest get-all zbox-35 -d com.zpod.beacon",
+                note="""Two things to design around, both measured: a guest-written value
+                carries <em>no provenance</em> — vCenter records nothing about who wrote it —
+                and reading several keys is several round trips, so a bundle read while the
+                guest is writing can be torn.""",
+            ),
+            Case(
+                slug="rel-030-sections",
+                title="Every section of every page is also a command",
+                prose="""<code>host info esxi11 -s vmkernel-ports</code> is the fourth thing
+                you type in a row and there was no shorter way to say it. Now
+                <code>host vmkernel-ports esxi11</code> <em>is</em> that call, with
+                <code>--section</code> bound by a factory built from <code>info</code>'s own
+                signature — so a flag added to <code>info</code> arrives on all sixty of them
+                the same day, and a test compares the two outputs byte for byte. Seven types,
+                every section each of them can draw.""",
+                tui="host_detail_update_block",
+                cli="host-network",
+                keys="Enter on a host",
+                command='zcli-vsphere host info esxi11.zcli-qa.zpod.io -s "network-topology, vmkernel-ports"',
+            ),
+            Case(
+                slug="rel-030-vmknics",
+                title="`host vmknics`, with the facts that tell adapters apart",
+                prose="""It printed <code>esxi11  vmk0 vmk1 vmk10 vmk50</code> — four names
+                and no facts, on a command whose whole purpose is picking the adapter on the
+                storage subnet. It now prints the address, netmask, gateway, VLAN and
+                services, measured across every host in the answer so an adapter on the wrong
+                subnet is visible without reading a row. Two of those were not being read at
+                all: a gateway belongs to the TCP/IP stack a port sits on, and a VLAN to the
+                portgroup behind it. It also moved out of <code>datastore</code>, where it
+                had been hidden from everybody asking the question for any other reason.""",
+                tui="",
+                cli="vmknics",
+                command="zcli-vsphere host vmknics",
+            ),
+            Case(
+                slug="rel-030-names",
+                title="Names that meant two things, swept",
+                prose="""<code>net</code> → <code>network</code>, <code>ds</code> →
+                <code>datastore</code>, <code>tasks</code>/<code>events</code> singular,
+                <code>updates</code> → <code>env version</code>, <code>tag create</code> →
+                <code>tag add</code>, <code>vapp add</code>/<code>remove</code> →
+                <code>vapp vm add</code>/<code>rm</code> — that last pair sat beside
+                <code>vapp create</code>/<code>rm</code> with the opposite blast radius. Four
+                TUI keys moved for the same reason, each having meant two things. Three
+                <code>--json</code> fields changed to agree with every other command. All of
+                it now, before the tool is on PyPI, rather than frozen by a version
+                number.""",
+                tui="help_overlay",
+                cli="find-sections",
+                keys="?",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io --section ?",
+            ),
+        ),
+    ),
+    Release(
+        version="0.2.5",
+        date="2026-08-21",
+        headline="Storage vMotion, NFS datastores mounted where they are missing, and a "
+                 "command tree that reads the same way everywhere.",
+        highlights=(
+            Case(
+                slug="rel-025-svmotion",
+                title="Storage vMotion, with the number that decides it",
+                prose="""`x` then `S` on a VM: the datastores its host can see, each
+                carrying what the target would be at <em>once this VM lands on it</em>.
+                `20% → 25%` and `94% → 99%` are different decisions and neither is visible
+                from the two numbers it is computed from. What has to fit is what the disks
+                <em>occupy</em>, not what they were provisioned as — a thin 200 GB disk with
+                8 GB written moves 8 GB. A datastore the host cannot see is greyed rather
+                than hidden, because "why is that one missing" is a question. vCenter is
+                asked about every candidate before the list settles, and the relocate is
+                followed with a real progress bar.""",
+                tui="svmotion_pane_shows_what_the_move_would_cost",
+                cli="tasks-filtered",
+                keys="x, then S",
+                command="zcli-vsphere task --name relocate",
+                note="""Driven against a lab until it was true: 3.2 GB moved between two
+                NFS datastores in 2m 12s, with the bar tracking it.""",
+            ),
+            Case(
+                slug="rel-025-mount",
+                title="Mount an NFS datastore on the hosts that are missing it",
+                prose="""`m` on a datastore lists the hosts that do <em>not</em> have it —
+                never every host with the mounted ones ticked, because a ticked box reads as
+                something you could untick, and unticking would mean unmount. Each host gets
+                a line: a spinner, then a tick, or the host's own words. `+` adds a new
+                share in five steps, including which VMkernel adapter each host mounts it
+                through. There is no unmount, and a test enforces it.""",
+                tui="mount_pane_shows_what_each_host_said",
+                cli="ds-mount-plan",
+                keys="x, then m",
+                command="zcli-vsphere --dry-run datastore add NFS-06 --server nfs.zcli-qa.zpod.io --folder /NFS-06",
+                note="""The reason a failure is readable at all: vCenter reports one as
+                <em>an error occurred during host configuration: .</em> and hides what the
+                host said in a field beside it. Every fault in this tool reads that field
+                now.""",
+            ),
+            Case(
+                slug="rel-025-env-version",
+                title="`env version`: the estate's builds, as a tree",
+                prose="""It was `updates`, at the top level, in a tree of a hundred and
+                twenty singular names — and renaming it singular made it worse: a command
+                called `update` that has never applied an update and never will. It moved to
+                the group whose subject it already was, and became a tree: the environment,
+                its vCenter, its hosts underneath. Three hosts thirteen releases behind in
+                one cluster is <em>one</em> problem, and a flat listing left that to the
+                reader.""",
+                tui="host_list_marks_what_is_behind",
+                cli="updates-two",
+                keys="u on a host or the vCenter",
+                command='zcli-vsphere -e "zcli-qa, cloud" env version',
+            ),
+            Case(
+                slug="rel-025-names",
+                title="`ls` everywhere, filters on `task`, and each NIC's card",
+                prose="""`ls` answers wherever `list` does, registered by walking the
+                command tree rather than typed out sixteen times. `task` grew the filters
+                that turn a wall of history into an answer — `--user`, `--name`,
+                `--message`, `--since`, `--until`, each a substring or a regular expression
+                in slashes. A running task is a play mark in blue rather than the same grey
+                dot as queued. And every physical NIC will now tell you what card it is,
+                behind `b` in the TUI and `--long` on the command line: it was never shown
+                anywhere because it is not on the NIC, it is on the host's PCI device
+                list.""",
+                tui="host_detail_update_block",
+                cli="tasks-filtered",
+                command="zcli-vsphere task -n 60 --name nas --since 7d",
+            ),
+        ),
+    ),
+    Release(
+        version="0.2.4",
+        date="2026-08-21",
+        headline="A light theme on both surfaces and on this site, NFS datastores mounted "
+                 "on the hosts that are missing them, and faults that say what the host "
+                 "actually said.",
+        highlights=(
+            Case(
+                slug="rel-024-light",
+                title="A light theme — this tool's own, not somebody else's",
+                prose="""The palette was built for a dark terminal and there was nothing
+                else. There are two now, on both surfaces, and the light one is the dark
+                one mirrored rather than a palette borrowed for the occasion: every role
+                keeps its counterpart's exact hue, so amber is the same amber and green
+                means the same thing in both. What could not be mirrored is the spread —
+                the dark theme runs from 4:1 to 12:1 against its ground, which on a light
+                background is the difference between reading and being shouted at, so the
+                signals sit in one band near 5:1 and the text at 9:1 rather than black on
+                white. `--theme dark|light|auto` and the same three in F10; `auto` asks the
+                terminal what colour it is painted, which is the one method that survives
+                ssh.""",
+                tui="explorer_in_the_light_theme",
+                cli="vm-list",
+                keys="F10, appearance",
+                command="zcli-vsphere --theme light vm list --limit 8",
+                note="""This site switches too, from the same captures — every colour in
+                them is a variable now, so one screenshot is drawn in whichever theme you
+                are reading in. The button is at the top of the rail.""",
+            ),
+            Case(
+                slug="rel-024-mount",
+                title="Mount an NFS datastore on the hosts that are missing it",
+                prose="""A share exists and some of the hosts in the cluster can see it.
+                `m` on a datastore lists the ones that <em>cannot</em> — never every host
+                with the mounted ones ticked, because a ticked box reads as something you
+                could untick, and unticking would mean unmount. Pick, press Enter, and each
+                host gets a line: a spinner, then a tick, or the host's own words. They run
+                in parallel, because one host with a firewall in the way should not hold up
+                the other three.""",
+                tui="mount_pane_shows_what_each_host_said",
+                cli="ds-mount-plan",
+                keys="x, then m",
+                command="zcli-vsphere --dry-run datastore add NFS-06 --server nfs.zcli-qa.zpod.io --folder /NFS-06",
+                note="""There is no unmount, and a test enforces it: a datastore with a
+                running VM on it is not recoverable from this side of the API.""",
+            ),
+            Case(
+                slug="rel-024-wizard",
+                title="Adding one, including which adapter each host mounts it through",
+                prose="""Five steps: NFS 3 or 4.1 (4.1 says <em>not implemented</em> rather
+                than pretending), the share, the hosts, the VMkernel adapter — one for all
+                of them, or one each on the second tab — and a recap, because the last
+                moment a typo is cheap is before four hosts report the same refusal. The
+                binding is real and was checked on a live host: the same share bound to an
+                adapter on the storage subnet mounts, and bound to one on the wrong subnet
+                answers <em>unable to connect to NFS server</em>.""",
+                tui="add_datastore_wizard_reads_the_plan_back",
+                cli="vmknics",
+                keys="x, then +",
+                command="zcli-vsphere host vmknics",
+            ),
+            Case(
+                slug="rel-024-faults",
+                title="A failure says what the host said",
+                prose="""vCenter reports a failed mount as <code>An error occurred during
+                host configuration: .</code> — a template with an empty slot where the
+                reason should be — and puts the reason in a field beside it, wrapped in
+                "Operation failed, diagnostics report:" and finished with a VSI node
+                reference that means something to VMware support and nothing to anybody
+                else. Every fault in this tool now reads that field and prints the sentence
+                between the two, so a denied export, a wrong path and an adapter on the
+                wrong subnet are three different problems instead of one shrug.""",
+                tui="mount_pane_shows_what_each_host_said",
+                cli="doctor",
+                command="zcli-vsphere doctor",
+            ),
+        ),
+    ),
+    Release(
+        version="0.2.3",
+        date="2026-08-20",
+        headline="Two days of using the tool in anger, and the list of everything it got "
+                 "wrong: snapshots came back read-only, --json returns data rather than "
+                 "pictures of it, and every reading command answers for every vCenter you "
+                 "name.",
+        highlights=(
+            Case(
+                slug="rel-023-snapshots",
+                title="Snapshots, reading and only reading",
+                prose="""Implemented once, removed with the operations it came with, and
+                what went with it was the part asked for most: which machines are carrying
+                snapshots, how old, and what they are costing. `list` sweeps an environment
+                in one batched call and sorts by size; `tree` draws the chain, because on a
+                branched tree the <em>shape</em> is the information and a date-sorted list
+                hides it; `info` is one snapshot in full. All three take a VM, a path or
+                nothing at all, and all three take `--all-envs`. There is no create, no
+                revert, no delete, and a test walks the command tree and fails the build if
+                one appears.""",
+                tui="detail_screen_vm",
+                cli="snapshot-tree",
+                keys="Enter, then the STORAGE section",
+                command="zcli-vsphere -e vcf910400 vm snapshot tree",
+                note="""Sizes are the redo logs the snapshots are pinning. On a branched
+                tree they are left blank rather than guessed — the nth redo log belongs to
+                the nth snapshot only on a straight chain.""",
+            ),
+            Case(
+                slug="rel-023-json",
+                title="--json returns data, not pictures of it",
+                prose="""Seven reports in a row: <code>"evc": "—"</code>,
+                <code>"hosts": "3"</code>, <code>"cpu": "56 GHz"</code>, sections carrying
+                bar glyphs and box-drawing topology diagrams. Every column on every type now
+                declares a machine value beside the one it prints; every `info` section is
+                built from the sources its rows read rather than from the rows; and a set of
+                fields you chose yourself goes through the same door. Two tests walk the
+                descriptors and every payload and fail on a string carrying a drawing or a
+                number in quotes. `-j` is `--json`, because the flag typed most often was
+                the longest one on the line.""",
+                tui="every_pane_has_a_picture[detail.CopyScreen]",
+                cli="vm-list",
+                keys="Ctrl+Y, then J",
+                command="zcli-vsphere vm list --limit 8",
+                note="""The TUI emits the same shape rather than one that resembles it:
+                the same test reads both.""",
+            ),
+            Case(
+                slug="rel-023-across",
+                title="Everything that should span vCenters, does",
+                prose="""`alarm list`, `tag list`, `template list`, `events`, `tasks`,
+                `updates`, `env test` and `doctor --connect` all accepted `--all-envs` and
+                `-e "cloud, timetest"` and answered about one vCenter — which is worse than
+                refusing the flag, because it looks like an answer. A test now enumerates
+                the command tree and runs every command that offers the flag against two
+                stub vCenters, so the next one added is covered whether or not anybody
+                remembers. `updates` was rewritten while it was there: each end of the
+                comparison is one value, and how far behind is coloured by how far.""",
+                tui="explorer_with_two_vcenters",
+                cli="updates-two",
+                keys="a, to open a second vCenter in the tree",
+                command='zcli-vsphere -e "zcli-qa, cloud" env version',
+                note="""Ctrl+K searches every vCenter open in the tree, and `@` still
+                reaches the ones you are not connected to.""",
+            ),
+            Case(
+                slug="rel-023-icons",
+                title="Type markers everywhere, and a flag for terminals without them",
+                prose="""The explorer's icons now appear wherever the command line names a
+                type — `ls`, `find`, `related`, the index tree and every listing — in the
+                same colours, and never in `--json`. `--no-icons` swaps them for three
+                coloured letters, for an ssh session onto a stock box or a terminal whose
+                font draws boxes where the glyphs should be. Both forms are four cells wide,
+                so nothing reflows when you change your mind.""",
+                tui="explorer_without_icons",
+                cli="no-icons",
+                keys="F10, appearance",
+                command="zcli-vsphere --no-icons ls /",
+            ),
+            Case(
+                slug="rel-023-index",
+                title="The local index says what it holds",
+                prose="""`index list` gives each environment a heading — objects and age —
+                with a tree of what is in it underneath, one line per type in the
+                inventory's own order, vCenter at the top and virtual machines at the
+                bottom. `index refresh --all-envs` writes them all in one run and prints
+                what went in, which is also how you find out that a type the account cannot
+                see was skipped. Above it, three lines saying what the index is, what reads
+                it and what it costs.""",
+                tui="palette_groups_every_type",
+                cli="index",
+                keys="Ctrl+K, then @",
+                command="zcli-vsphere index list",
+                note="""Names, paths, morefs and the addresses a search matches — nothing
+                that is not already on your screen, and nothing fetched behind your back.""",
+            ),
+        ),
+    ),
+    Release(
+        version="0.2.2",
+        date="2026-08-19",
+        headline="Activity reads like a log — the newest at the bottom, with the day it "
+                 "happened — and every command on this site comes with its output as text.",
+        highlights=(
+            Case(
+                slug="rel-022-tasks",
+                title="Tasks: the recent ones, and which day they happened",
+                prose="""`tasks` answered with the <em>oldest</em> tasks vCenter still
+                remembers — it rewound the history collector and read forward — and printed
+                `19:56` with no date, so four nightly jobs from four different days read as
+                one job printed four times. It also skipped the ten newest of everything:
+                a history collector keeps those in its own `latestPage`, and the scroll
+                position sits below it. Both readers take that page first now, both surfaces
+                carry the date, and the command prints oldest first so the newest row is the
+                one beside your prompt.""",
+                tui="task_pane",
+                cli="tasks",
+                keys="Tab to Tasks",
+                command="zcli-vsphere task -n 8",
+                note="""`-n` still means the N most recent, and `--json` still answers
+                newest-first — a pipe has no bottom of the screen.""",
+            ),
+            Case(
+                slug="rel-022-events",
+                title="Events had the same ten-item hole",
+                prose="""The same collector, the same skipped page — a few seconds' worth
+                for events rather than a week's, which is why it went unnoticed for months.
+                Worth stating plainly: this was found while fixing tasks, not by anyone
+                noticing the events were short.""",
+                tui="events_pane_filtered",
+                cli="events",
+                keys="v",
+                command="zcli-vsphere event esxi11.zcli-qa.zpod.io -n 8",
+            ),
+            Case(
+                slug="rel-022-text",
+                title="Every capture on this site is text as well as a picture",
+                prose="""`--html` writes what a run printed as a `&lt;pre&gt;` block from
+                the same replay `--svg` draws, so the two cannot disagree. All thirty-seven
+                CLI captures now carry both: the text leads, and <em>picture</em> beside the
+                tabs shows the drawing. Select it, copy it, search it with the browser's own
+                find — none of which a screenshot does.""",
+                tui="every_pane_has_a_picture[inspector.InspectorScreen]",
+                cli="inspect",
+                keys="i",
+                command="zcli-vsphere inspect esxi11.zcli-qa.zpod.io",
+            ),
+        ),
+    ),
+    Release(
+        version="0.2.1",
+        date="2026-08-19",
+        headline="Panels open before their data does, and a captured command is text you "
+                 "can select.",
+        highlights=(
+            Case(
+                slug="rel-021-instant",
+                title="Every panel switch is instant",
+                prose="""Explorer, network, storage, alarms, tasks, advanced search and
+                Ctrl+K each fetched from vCenter <em>before</em> drawing anything, so every
+                switch paused on a round trip. They mount empty now, show the loading state,
+                and paint when the worker lands — and a keystroke that arrives first waits
+                rather than starting the same fetch a moment early.""",
+                tui="a_view_is_on_screen_before_its_data",
+                cli="host-list",
+                keys="1 … 5",
+                command="zcli-vsphere host list",
+                note="""The pane is on screen with its frame, its title and its footer
+                before the answer exists; only the middle is still filling in.""",
+            ),
+            Case(
+                slug="rel-021-html",
+                title="A capture you can select, copy and search",
+                prose="""<code>--html</code> writes what a run printed as one
+                <code>&lt;pre&gt;</code> block with the colours inline, from the same replay
+                <code>--svg</code> draws. Give both and the picture and the text are one run
+                seen twice. Every CLI tab on this site leads with the text now — this page
+                included — with <em>picture</em> beside the tabs for when exact layout is
+                the point.""",
+                tui="task_pane",
+                cli="tasks",
+                keys="Tab to Tasks",
+                command="zcli-vsphere task -n 8",
+            ),
+            Case(
+                slug="rel-021-ssh",
+                title="ssh asks who you mean to be",
+                prose="""<kbd>h</kbd> handed the command to <code>ssh</code> as whoever
+                launched the app — which is almost never who was meant, since the host or
+                the guest belongs to somebody else. It prompts first, prefilled with
+                <code>root</code> for a host and left blank for a VM.""",
+                tui="every_pane_has_a_picture[detail.PromptScreen]",
+                cli="host-info",
+                keys="h",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io -s state, hardware, load",
+            ),
+        ),
+    ),
+    Release(
+        version="0.2.0",
+        date="2026-08-15",
+        headline="The release where the two surfaces became one tool.",
+        highlights=(
+            Case(
+                slug="rel-020-sections",
+                title="The CLI shows everything the detail page does",
+                prose="""<code>info</code> carries every section its TUI page draws, on
+                every type, and <code>--section</code> picks from them — repeatable,
+                comma-separated, with <code>--section ?</code> listing what an object has.
+                The selection and the decoding are shared code, so the two surfaces cannot
+                drift.""",
+                tui="detail_screen_vm",
+                cli="find-sections",
+                keys="Enter",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io --section ?",
+            ),
+            Case(
+                slug="rel-020-storage",
+                title="A host's devices say what has claimed them",
+                prose="""<code>vsan</code>, <code>vsan cache</code>, <code>vmfs6</code>,
+                <code>esx-osdata</code> or <code>none</code>, as chips before the device
+                identifier, with the partition count beside it. A disk holding an unmounted
+                VMFS used to read as unclaimed; the partition table is consulted now, and an
+                ESA host keeps its vSAN tags.""",
+                tui="explorer_storage",
+                cli="host-storage",
+                keys="4",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io -s storage-devices",
+            ),
+            Case(
+                slug="rel-020-updates",
+                title="Newer builds, on each thing's own release line",
+                prose="""<kbd>x</kbd> then <kbd>u</kbd> on a vCenter or a host: every
+                release newer than the one it runs, newest first, with the running build as
+                the last row for scale. A 7.0 host is offered 7.0 U3w and never 8.0.
+                Information only — there is no <code>--apply</code>.""",
+                tui="release_pane",
+                cli="updates",
+                keys="x u",
+                command="zcli-vsphere env version",
+            ),
+            Case(
+                slug="rel-020-vmotion",
+                title="vMotion, with vCenter's verdict before you choose",
+                prose="""<kbd>V</kbd> lists every host, the VM's own cluster first, and asks
+                vCenter about each with <code>CheckMigrate_Task</code> before the list
+                settles — so a host that cannot take the VM says so in vCenter's own words
+                rather than by failing four minutes into the task. Each candidate carries CPU
+                and memory bars, because choosing a destination is choosing where the load
+                goes.""",
+                tui="every_pane_has_a_picture[vmotion.VMotionScreen]",
+                cli="host-evacuation",
+                keys="V",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io -s evacuation",
+            ),
+            Case(
+                slug="rel-020-events",
+                title="Events, from the right end of history",
+                prose="""The events pane and <code>events</code> had been reading vCenter's
+                history from the <em>oldest</em> end for months, so "recent" meant whatever
+                happened first. Both now rewind to the newest and read backwards, page by
+                page, and a test that would have caught it on the day sits behind them.""",
+                tui="events_pane_filtered",
+                cli="events",
+                keys="v",
+                command="zcli-vsphere event esxi11.zcli-qa.zpod.io -n 8",
+            ),
+        ),
+    ),
+)
+
+# What each guide page shows on each surface: `(tui snapshot, cli capture, the command)`.
+# The subsections carried over from the old page already name a TUI screenshot where one
+# existed; this fills the gaps on both sides. Where a page genuinely has no counterpart —
+# the settings pane is not a command — the entry says so with an empty string rather than
+# being left out, so the guard can tell "nothing to show" from "nobody looked".
+PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
+    "find-explorer": ("explorer_hosts_and_clusters", "ls", "zcli-vsphere ls /"),
+    "find-lenses": ("explorer_storage", "ds-list", "zcli-vsphere datastore list"),
+    "find-lists": ("network_list", "net-list", "zcli-vsphere network list"),
+    "find-palette": ("palette_groups_every_type", "find", "zcli-vsphere find zbox"),
+    # The capture is a name search; the page is about addresses. Retaking it needs the
+    # lab, which was unreachable when this was written — so the page states what the
+    # picture actually shows, and the prose above it carries the address example.
+    "find-address": ("palette_finds_an_ip_address", "find", "zcli-vsphere find zbox"),
+    "find-nothing": ("palette_no_matches", "refused",
+                     "zcli-vsphere vm info zbox-35 --section nope"),
+    "find-advanced": ("search_view_options", "find-fields",
+                      'zcli-vsphere find esxi --type h --fields "name,ver,cpu,mem"'),
+    "find-across": ("explorer_with_two_vcenters", "find-all-envs",
+                    "zcli-vsphere --all-envs find zbox"),
+    # The index the page above reads from, and what refreshing every one of them prints.
+    "find-index": ("palette_groups_every_type", "index", "zcli-vsphere index list"),
+    "find-cli": ("search_pane", "find-sections",
+                 "zcli-vsphere host info esxi11.zcli-qa.zpod.io --section ?"),
+    "read-detail": ("detail_screen_vm", "vm-info", "zcli-vsphere vm info zbox-35"),
+    "read-live": ("detail_screen_vm", "vm-utilisation",
+                  'zcli-vsphere vm info zbox-35 -s "utilisation, resources"'),
+    "read-host": ("detail_screen_host_maintenance", "host-info", "zcli-vsphere host info esxi11.zcli-qa.zpod.io"),
+    "read-cluster": ("detail_screen_cluster", "cluster-info",
+                     'zcli-vsphere cluster info mgmt-domain-cl01 -s "capacity, utilisation"'),
+    "read-related": ("related_objects_for_a_vm", "related", "zcli-vsphere related zbox-35"),
+    "read-copy": ("every_pane_has_a_picture[detail.CopyScreen]", "vm-info",
+                  "zcli-vsphere vm info zbox-35"),
+    "read-events": ("events_pane_filtered", "events", "zcli-vsphere event esxi11.zcli-qa.zpod.io -n 8"),
+    "read-alarms": ("alarm_pane", "alarms", "zcli-vsphere alarm list"),
+    "storage-vm": ("detail_screen_vm", "vm-storage",
+                   'zcli-vsphere vm info zbox-35 -s "storage, guest-filesystems"'),
+    "storage-mount": ("mount_pane_shows_what_each_host_said", "ds-mount-plan",
+                      'zcli-vsphere --dry-run datastore add NFS-06 --server nfs.zcli-qa.zpod.io --folder /NFS-06'),
+    "storage-datastore": ("detail_screen_datastore", "ds-info",
+                          "zcli-vsphere datastore info NFS-01"),
+    "storage-vsan": ("detail_screen_vsan_datastore", "ds-vsan",
+                     "zcli-vsphere datastore info mgmt-domain-cl01-ds-vsan01 -s vsan"),
+    "storage-policy": ("detail_screen_vm", "vm-storage",
+                       "zcli-vsphere vm info zbox-35 -s storage"),
+    "storage-snapshots": ("detail_screen_vm", "snapshot-tree",
+                          "zcli-vsphere -e vcf910400 vm snapshot tree"),
+    "storage-balance": ("detail_screen_vsan_datastore", "ds-list", "zcli-vsphere datastore list"),
+    "storage-host": ("detail_screen_host_maintenance", "host-storage",
+                     "zcli-vsphere host info esxi11.zcli-qa.zpod.io -s storage-devices"),
+    "net-standard": ("network_list", "net-info", "zcli-vsphere network info mgmt-domain-cl01-vds01-pg-vm-mgmt"),
+    "net-topology": ("detail_screen_host_maintenance", "host-network",
+                     'zcli-vsphere host info esxi11.zcli-qa.zpod.io -s "network-topology, vmkernel-ports"'),
+    "net-vm": ("every_pane_has_a_picture[nics.NicScreen]", "vm-network",
+               "zcli-vsphere vm info zbox-35 -s network"),
+    "op-actions": ("every_pane_has_a_picture[detail.ActionScreen]", "vm-info",
+                   "zcli-vsphere vm info zbox-35"),
+    "op-nics": ("every_pane_has_a_picture[nics.NicScreen]", "nic-targets",
+                "zcli-vsphere vm net targets zbox-35"),
+    # The CLI half is the Tools block, not a power command: whether a guest operation can
+    # reach this VM at all is what the section is about, and it is the read that answers
+    # it. There was a captured `vm shutdown` here — see the note in tools/cli_shots.py.
+    "op-hardware": ("the_hardware_upgrade_is_offered_on_a_powered_off_vm", "vm-hw-upgrade",
+                    "zcli-vsphere vm hw upgrade zbox-03 -y"),
+    "op-power": ("every_pane_has_a_picture[detail.ConfirmActionScreen]",
+                 "vm-info", "zcli-vsphere vm info zbox-35 -s identity, utilisation, vmware-tools"),
+    "op-maint": ("detail_screen_host_maintenance", "host-evacuation",
+                 "zcli-vsphere host info esxi11.zcli-qa.zpod.io -s evacuation"),
+    "op-svmotion": ("svmotion_pane_shows_what_the_move_would_cost", "tasks-filtered",
+                    "zcli-vsphere task --name relocate"),
+    "op-console": ("every_pane_has_a_picture[detail.ConsoleScreen]", "", ""),
+    # No TUI half: data sets are a CLI feature so far, and an empty string is how this
+    # table says "nothing to show" rather than "nobody looked".
+    "op-datasets": ("", "guest-datasets", "zcli-vsphere vm guest list zbox-35"),
+    # The bundle read back, and the beacon the *guest* wrote. Both are readings: the shot
+    # list refuses a mutating verb, and `set-all` is one however it is spelled.
+    "op-datasets-bulk": ("", "guest-bundle",
+                         "zcli-vsphere vm guest get-all zbox-36 -d com.zpod.fw"),
+    "op-datasets-guest": ("", "guest-beacon",
+                          "zcli-vsphere vm guest get-all zbox-35 -d com.zpod.beacon"),
+    "op-tasks": ("task_pane", "tasks", "zcli-vsphere task -n 8"),
+    "op-xvmotion": ("every_pane_has_a_picture[xvmotion.XvMotionWizard]", "host-list",
+                    "zcli-vsphere host list"),
+    "deploy-catalog": ("template_manager", "template-list", "zcli-vsphere template list"),
+    "deploy-sync": ("sync_in_progress", "template-list", "zcli-vsphere template list"),
+    "deploy-deploy": ("deploy_wizard", "vm-list", "zcli-vsphere vm list --limit 8"),
+    "deploy-placement": ("compute_picker", "ds-list", "zcli-vsphere datastore list"),
+    "deploy-properties": ("template_property_sheet", "vm-info",
+                          "zcli-vsphere vm info zbox-35"),
+    "lifecycle-updates": ("host_detail_update_block", "updates", "zcli-vsphere env version"),
+    "lifecycle-releases": ("release_pane", "updates", "zcli-vsphere env version"),
+    "lifecycle-none": ("detail_says_when_no_release_data_was_fetched", "updates",
+                       "zcli-vsphere env version"),
+    "auto-shape": ("every_pane_has_a_picture[app.FilterScreen]", "vm-list",
+                   "zcli-vsphere vm list --limit 8"),
+    "auto-fields": ("search_view_options", "find-fields",
+                    'zcli-vsphere find esxi --type h --fields "name,ver,cpu,mem" --sort -cpu'),
+    "auto-envs": ("explorer_with_two_vcenters", "find-all-envs",
+                  "zcli-vsphere --all-envs find zbox"),
+    "auto-across": ("explorer_with_two_vcenters", "updates-two",
+                    'zcli-vsphere -e "zcli-qa, cloud" env version'),
+    "auto-activity": ("task_pane", "tasks-filtered",
+                      'zcli-vsphere task -n 60 --name nas --since 7d'),
+    "auto-inspect": ("every_pane_has_a_picture[inspector.InspectorScreen]", "inspect",
+                     "zcli-vsphere inspect esxi11.zcli-qa.zpod.io"),
+    "auto-json": ("every_pane_has_a_picture[detail.CopyScreen]", "", ""),
+    "auto-logs": ("log_viewer", "doctor", "zcli-vsphere doctor"),
+    "auto-exit": ("every_pane_has_a_picture[detail.ConfirmActionScreen]", "refused",
+                  "zcli-vsphere vm info zbox-35 --section nope"),
+    "auto-playbooks": ("", "find-all-envs", "zcli-vsphere --all-envs find zbox"),
+    "connect-manage": ("env_manager", "env-list", "zcli-vsphere env list"),
+    "connect-add": ("every_pane_has_a_picture[envs.EnvFormScreen]", "env-list",
+                    "zcli-vsphere env list"),
+    # No TUI shot: the sync method is a field on the form `connect-add` already pictures,
+    # and this page is about what the three values *do*, which no screenshot shows.
+    "connect-sync": ("", "env-list", "zcli-vsphere env list"),
+    "connect-probe": ("env_probe", "env-list", "zcli-vsphere env list"),
+    "connect-first": ("env_manager_first_run", "env-list", "zcli-vsphere env list"),
+    "connect-session": ("env_manager_shows_what_is_in_the_tree", "env-list",
+                        "zcli-vsphere env list"),
+    "look-icons": ("explorer_without_icons", "no-icons",
+                   "zcli-vsphere --no-icons ls /"),
+    "look-settings": ("settings_screen", "", ""),
+    "look-tree": ("explorer_vms_and_folders", "ls", "zcli-vsphere ls /"),
+    "look-bars": ("host_list_marks_what_is_behind", "host-list", "zcli-vsphere host list"),
+    # The rest of the pages that had a screen and no command.
+    "read-vm": ("detail_screen_vm", "vm-info", "zcli-vsphere vm info zbox-35"),
+    "read-datastore": ("detail_screen_datastore", "ds-info", "zcli-vsphere datastore info NFS-01"),
+    # The capture named `vapp-info` contains `vapp list` — one of two captures named
+    # for a command they do not show (`pool-info` is the other). Stating the truth
+    # here rather than the intent: the page is honest and wrong-shaped until the
+    # capture is re-taken as a real `vapp info`, which needs a live vCenter.
+    "read-vapp": ("detail_screen_vapp", "vapp-info", "zcli-vsphere vapp info zbox-lab"),
+    "net-list": ("network_list", "net-list", "zcli-vsphere network list"),
+    "op-alarms": ("alarm_pane", "alarms", "zcli-vsphere alarm list"),
+    "deploy-add": ("template_add_form", "template-list", "zcli-vsphere template list"),
+    "deploy-wizard": ("deploy_wizard", "template-list", "zcli-vsphere template list"),
+    "lifecycle-rule": ("host_detail_update_block", "updates", "zcli-vsphere env version"),
+    "lifecycle-arrow": ("host_list_marks_what_is_behind", "host-list",
+                        "zcli-vsphere host list"),
+    "lifecycle-data": ("release_pane", "updates", "zcli-vsphere env version"),
+    # The CLI's own "what can I ask for": `--help` cannot be captured, so this is the
+    # same idea one level down.
+    "look-help": ("help_overlay", "find-sections",
+                  "zcli-vsphere host info esxi11.zcli-qa.zpod.io --section ?"),
+}
+
+
+def guide_pages(anchor: str) -> list[Page]:
+    """One page per subsection of a topic, instead of one long page for the topic.
+
+    Reported on the first rebuild: the pages were still long. They were — a topic page
+    carried its use cases *and* the whole of the old page's writing about that topic, which
+    is four screens of scrolling in a site whose point was to stop scrolling. Each
+    subsection is a page now, and the rail nests them under their topic.
+    """
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from shots import tui as tui_shot
+    from spec_content import SECTIONS
+
+    for slug, _title, _blurb, _prose, subsections in SECTIONS:
+        if slug != anchor:
+            continue
+        pages = []
+        for sub_id, sub_title, sub_prose, shots, extra in subsections:
+            tui, cli, command = PAGE_SHOTS.get(sub_id, ("", "", ""))
+            # The subsection's own screenshots come first — they were chosen for the words
+            # around them — and the mapping above fills in whichever surface is missing.
+            tui = shots[0] if shots else tui
+            pages.append(Page(
+                slug=sub_id, title=sub_title, blurb="", parent=anchor,
+                intro=f'<div class="prose wide-prose">{sub_prose}</div>{extra}',
+                cases=(Case(slug=f"{sub_id}-shot", title=sub_title, prose="",
+                            tui=tui, cli=cli, command=command),) if (tui or cli) else (),
+                extra="".join(
+                    f'<div class="shots one">{tui_shot(name, f"g-{sub_id}-{index}")}</div>'
+                    for index, name in enumerate(shots[1:], start=1)),
+            ))
+        return pages
+    raise KeyError(f"no section named {anchor!r}")
+
+
+def _guide(anchor: str) -> str:
+    """The long-form part of the old page for one topic, with its screenshots.
+
+    The rebuild is about *structure*, not about throwing the writing away: every one of
+    these was written against a real screen and most carry the reasoning for a decision
+    somebody will otherwise ask about. They move under the topic they belong to, below the
+    use cases, where a reader who wants the detail can find it and a reader who wants the
+    picture is not scrolling past it.
+    """
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from shots import tui as tui_shot
+    from spec_content import SECTIONS
+
+    for slug, title, _blurb, prose, subsections in SECTIONS:
+        if slug != anchor:
+            continue
+        parts = [f'<section class="guide" id="guide-{slug}"><h2>{title}</h2>{prose}']
+        for sub_id, sub_title, sub_prose, shots, extra in subsections:
+            pictures = "".join(
+                f'<div class="shots one">{tui_shot(name, f"g-{sub_id}-{index}")}</div>'
+                for index, name in enumerate(shots))
+            parts.append(
+                f'<article class="case" id="{sub_id}"><h3>{sub_title}</h3>'
+                f'<div class="prose">{sub_prose}</div>{extra}{pictures}</article>')
+        parts.append("</section>")
+        return "".join(parts)
+    raise KeyError(f"no section named {anchor!r}")
+
+
+def _reference(anchor: str) -> str:
+    """A card from the old single page, reused rather than rewritten.
+
+    The reference material — how to run it, the conventions, the keymap, the exit codes,
+    the object model, the verification tiers, the honest comparison — was already written
+    and already correct; what was wrong was that it sat at the bottom of a scroll behind
+    every screenshot. It moves here whole.
+    """
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from spec import REFERENCE
+
+    for slug, title, blurb, prose, extra in REFERENCE:
+        if slug == anchor:
+            return (f'<section class="ref" id="{slug}"><h3>{title}</h3>'
+                    f'<p class="eyebrow">{blurb}</p><div class="prose">{prose}</div>'
+                    f"{extra}</section>")
+    raise KeyError(f"no reference card named {anchor!r}")
+
+
+TOPICS: tuple[Page, ...] = (
+    Page(
+        slug="index",
+        title="Overview",
+        blurb="What this is, and what it is for",
+        intro="""<p><strong>An opinionated CLI and TUI over the vSphere API</strong>, built
+        around the first ten minutes of a problem: <em>find it, see everything about it, see
+        what happened to it, change one thing safely</em> — across several vCenters at
+        once.</p>
+        <p>Opinionated on purpose. The density, the palette, what confirms and what does
+        not, which commands exist and which deliberately do not — snapshots are read-only
+        here, and that is a decision rather than a gap — are one person&#x27;s taste applied
+        everywhere rather than settled per screen. A consistent opinion beats a committee of
+        defaults, and it is what makes two programs feel like one tool. The whole of it is
+        written down, so you can disagree with it precisely.</p>
+        <p>Both surfaces know the same things. Every section a detail page draws,
+        <code>info</code> prints; every list the pane offers, a command prints. That is
+        held by tests that compare the two rather than by anybody remembering, and the
+        pages here show them side by side so you can check.</p>
+        <p><strong>Read first; write deliberately.</strong> This began as a read-only
+        tool. The operations that change state arrived one at a time, each for a task
+        somebody actually had, and there are now more of them than that original scope
+        implied — enough that the line is worth stating rather than left to move quietly.
+        It will not be extended towards completeness: a write path keeps its value while
+        its edges are known, and snapshots staying read-only is the shape of that decision
+        rather than an unfinished corner.</p>
+        <p>Two things follow from that, and neither is a disclaimer. A confirmation
+        prevents a slip, not a misunderstanding: what this tool shortens is the distance to
+        the API call, never its consequences on the other side, and an operator running a
+        destructive command should be able to say what it will do to the objects underneath
+        before it runs. And the provenance is worth stating plainly — a large part of this
+        codebase was written by an AI agent under human review, with tests, generated
+        documentation and screenshot comparison standing where years of production wear
+        would normally stand. Both are reasons to read what a mutating command is about to
+        do, and to run it somewhere that does not matter first.</p>""",
+        cases=(
+            Case(
+                slug="explorer",
+                title="The explorer, and the same inventory as a list",
+                prose="""Four hierarchies — hosts and clusters, VMs and folders, storage,
+                networks — the same four the vSphere client has, so nothing has to be
+                learned. The list views are the same objects with the columns an operator
+                sorts by.""",
+                tui="explorer_hosts_and_clusters",
+                cli="vm-list",
+                keys="1",
+                command="zcli-vsphere vm list --limit 8",
+            ),
+        ),
+    ),
+    Page(
+        slug="changelog",
+        title="What's new",
+        blurb="Every release, and what it looks like",
+        intro="""<div class="prose wide-prose">Each release, newest first: the handful of
+        changes worth looking at, shown on both surfaces, followed by everything else that
+        went into it. The list is read from <code>CHANGELOG.md</code> — the file in the
+        repository is the changelog, and this page is that file with the pictures
+        attached.</div>""",
+    ),
+    Page(
+        slug="find",
+        title="Finding",
+        blurb="By name, address, MAC or guest hostname — across every vCenter",
+        intro="""<p>The lookup an incident starts with. What you have in your hand is an
+        address off a firewall log or a MAC off a switch port, and neither is the name of
+        anything — so both are searched, along with the name and the guest hostname. The
+        inventory path never is: a folder name is not the object you are looking for.</p>""",
+        cases=(
+            Case(
+                slug="search",
+                title="One search over every object type",
+                prose="""<kbd>Ctrl+K</kbd> searches everything and groups the answer by
+                type; <code>find</code> does the same and takes <code>--type</code> to
+                narrow it. Both match on name, address, MAC and guest hostname.""",
+                tui="palette_groups_every_type",
+                cli="find",
+                keys="Ctrl+K",
+                command="zcli-vsphere -e zcli-qa find zbox",
+            ),
+            Case(
+                slug="by-address",
+                title="By address or MAC",
+                prose="""A partial MAC works — the last three octets are what a switch port
+                shows you — and so does a partial address.""",
+                tui="palette_finds_a_mac_address",
+                cli="find-all-envs",
+                keys="Ctrl+K",
+                command="zcli-vsphere --all-envs find zbox",
+                note="""The command takes a list of environments, and every row says which
+                vCenter it came from. One that will not answer falls back to its cached
+                index, with the age on the row.""",
+            ),
+        ),
+    ),
+    Page(
+        slug="objects",
+        title="Reading an object",
+        blurb="Everything the page shows, one section at a time",
+        intro="""<p>A detail page and <code>info</code> carry the same sections. On the
+        command line they are filterable — <code>--section ?</code> lists what an object
+        has, <code>-s "a, b"</code> picks — and <code>--json</code> carries the same
+        sections as data.</p>""",
+        cases=(
+            Case(
+                slug="vm",
+                title="A virtual machine",
+                prose="""Identity, live utilisation, VMware Tools with every address the
+                guest admits to, resources, network cards, storage, guest filesystems and
+                OVF properties.""",
+                tui="detail_screen_vm",
+                cli="vm-info",
+                keys="Enter on a VM",
+                command='zcli-vsphere vm info zbox-35 -s "identity, utilisation, vmware-tools"',
+            ),
+            Case(
+                slug="host",
+                title="A host",
+                prose="""State, hardware, load and a maintenance-mode pre-flight, then the
+                configuration: switch topology, physical NICs, VMkernel ports, storage
+                adapters and storage devices.""",
+                tui="vcenter_detail",
+                cli="host-info",
+                keys="Enter on a host",
+                command='zcli-vsphere host info esxi11.zcli-qa.zpod.io -s "state, hardware, load"',
+            ),
+            Case(
+                slug="host-storage",
+                title="A host's storage devices",
+                prose="""Which of twenty-six identical drives are in use, and by what. The
+                claims come from the host's own configuration; a device nothing mounted
+                accounts for is checked against the partition table, so a detached
+                datastore reads <em>vmfs unmounted</em> rather than <em>none</em>.""",
+                cli="host-storage",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io -s storage-devices",
+                note="""<em>none</em> is what somebody reads immediately before
+                reformatting a disk, which is why the unmounted case is orange.""",
+            ),
+            Case(
+                slug="host-network",
+                title="A host's network",
+                prose="""The switch topology with the uplinks joined to their portgroups,
+                then every VMkernel port with the services it carries.""",
+                cli="host-network",
+                command='zcli-vsphere host info esxi11.zcli-qa.zpod.io -s "network-topology, vmkernel-ports"',
+            ),
+            Case(
+                slug="datastore",
+                title="A datastore",
+                prose="""Capacity, what is attached, where the space actually went, and —
+                on vSAN — the health, the partition state and whether anything is
+                resyncing.""",
+                tui="detail_screen_datastore",
+                cli="ds-info",
+                keys="Enter on a datastore",
+                command="zcli-vsphere datastore info NFS-01",
+            ),
+            Case(
+                slug="inspect",
+                title="The raw object",
+                prose="""When the shaped views have not answered it: the VMODL type, every
+                property with its declared type and live value, <code>--methods</code> for
+                the signatures and the privilege each needs, <code>--path</code> to
+                descend.""",
+                cli="inspect",
+                keys="x  i",
+                command="zcli-vsphere inspect esxi11.zcli-qa.zpod.io",
+            ),
+        ),
+    ),
+    Page(
+        slug="history",
+        title="What happened",
+        blurb="Events and tasks, on the object or on the whole vCenter",
+        intro="""<p>The question after <em>why is it like that</em>. Both surfaces read the
+        newest end of vCenter's history — which sounds obvious and was wrong for months,
+        until a live test read the dates.</p>""",
+        cases=(
+            Case(
+                slug="events",
+                title="Events",
+                prose="""Newest first, wrapped rather than cut, and filterable. The pane
+                reads a hundred to begin with and pages as you scroll; the command takes
+                <code>-n</code>, which pages past the thousand vCenter allows in one
+                read.""",
+                tui="events_pane_filtered",
+                cli="events",
+                keys="v",
+                command="zcli-vsphere event esxi11.zcli-qa.zpod.io -n 8",
+            ),
+            Case(
+                slug="tasks",
+                title="Tasks",
+                prose="""What the vCenter is doing, pushed as it happens in the TUI and
+                printed for one object or the whole environment on the command line. A
+                failed task's fault message wraps rather than being cut at forty
+                characters.""",
+                tui="task_pane",
+                cli="tasks",
+                keys="Tab to Tasks",
+                command="zcli-vsphere task -n 8",
+            ),
+        ),
+    ),
+    Page(
+        slug="operate",
+        title="Operating",
+        blurb="Power, maintenance, migration and network changes",
+        intro="""<p>Every action in the TUI has a command behind it, and a test fails the
+        build if one appears without. The reverse is not a rule: the CLI goes deeper in
+        places, because an operation that wants a form and a confirmation is a different
+        thing from a flag on a command you already run in a loop.</p>""",
+        cases=(
+            Case(
+                slug="actions",
+                title="The actions pane",
+                prose="""<kbd>x</kbd> on any object. Availability is shown rather than
+                hidden — an action that needs the VM off says so instead of quietly doing
+                nothing — and the destructive ones state the consequence.""",
+                tui="detail_screen_vapp",
+                keys="x",
+                command="zcli-vsphere vm on · off · shutdown · restart · reset",
+            ),
+            Case(
+                slug="nics",
+                title="Which network each leg is on",
+                prose="""<kbd>x</kbd> <kbd>w</kbd> lists every adapter with its MAC and
+                portgroup, then the portgroups that VM's <em>host</em> can see — a list you
+                type at, with a green dot on the one it is on now. The command prints the
+                same list.""",
+                cli="nic-targets",
+                keys="x  w",
+                command="zcli-vsphere vm net targets zbox-35",
+                note="""Not every network in the vCenter: a portgroup on a switch this host
+                is not attached to is accepted by <code>ReconfigVM_Task</code> and then
+                leaves the guest on a network with no uplink.""",
+            ),
+            Case(
+                slug="updates",
+                title="What is behind",
+                prose="""Every host and vCenter against <em>its own</em> release line —
+                7.0 U3w for a 7.0 host, never 8.0. Information only: there is no
+                <code>--apply</code>, because this tool does not upgrade a vCenter and a
+                screen that offered to would be lying.""",
+                tui="host_detail_update_block",
+                cli="updates-two",
+                keys="x  u",
+                command='zcli-vsphere -e "zcli-qa, cloud" env version',
+            ),
+        ),
+    ),
+    Page(
+        slug="lifecycle",
+        title="Templates and deployment",
+        blurb="A catalogue of OVAs, synced and deployed with the answers filled in",
+        intro="""<p>Your own list of OVA URLs with the property values you always use, so a
+        deployment is a name and a placement rather than a form.</p>""",
+        cases=(
+            Case(
+                slug="catalog",
+                title="The catalogue",
+                prose="""What is catalogued, what is synced into this vCenter, and what is
+                stale — in one table rather than two screens.""",
+                tui="template_catalog_pair",
+                keys="Ctrl+T",
+                command="zcli-vsphere template list",
+            ),
+            Case(
+                slug="deploy",
+                title="Deploying",
+                prose="""The wizard fills its defaults from the template's own settings and
+                says what each choice costs; the command takes the same answers as
+                flags.""",
+                tui="deploy_wizard",
+                keys="x  D",
+                command="zcli-vsphere vm deploy zbox --name lab-01 --wait-for-ip",
+            ),
+        ),
+    ),
+    Page(
+        slug="automate",
+        title="Automating",
+        blurb="--json everywhere, exit codes that mean something, and the log",
+        intro="""<p>Everything the TUI does has a command behind it, and everything a
+        command prints has a machine-readable form. What follows is how to shape it, how
+        to branch on it, and what to send when it went wrong on somebody else's
+        machine.</p>""",
+        cases=(
+            Case(
+                slug="shape",
+                title="Shape it, then pipe it",
+                prose="""The same three controls wherever they appear —
+                <code>--filter</code>, <code>--sort</code>, <code>--limit</code> — and
+                <code>--json</code> on everything, carrying both identifiers because a
+                name is not unique in vSphere.""",
+                tui="every_pane_has_a_picture[app.FilterScreen]",
+                cli="vm-list",
+                keys="/",
+                command="zcli-vsphere vm list --limit 8",
+            ),
+            Case(
+                slug="refuse",
+                title="And when it cannot answer",
+                prose="""An unknown value is refused with what was on offer rather than
+                dropped: a table that succeeded with a column missing is read as an
+                answer. Exit 2 is usage, and a script can branch on it.""",
+                tui="every_pane_has_a_picture[detail.ConfirmActionScreen]",
+                cli="refused",
+                command="zcli-vsphere vm info zbox-35 --section nope",
+            ),
+        ),
+    ),
+    Page(
+        slug="reference",
+        title="Reference",
+        blurb="Conventions, the keymap, exit codes and the object model",
+        cases=(
+            Case(
+                slug="keys",
+                title="What each surface answers to",
+                prose="""<kbd>?</kbd> opens the help overlay, grouped by task and generated
+                from the application's own bindings. The command line answers
+                <code>doctor</code> with everything a bug report needs.""",
+                tui="help_overlay",
+                cli="doctor",
+                keys="?",
+                command="zcli-vsphere doctor",
+            ),
+        ),
+        intro="""<p>The parts that are the same everywhere: the global options and how a
+        value resolves, how an ambiguous name is refused, what the TUI answers to, what a
+        script can branch on, and how the whole thing is put together.</p>""",
+        extra=("".join(_reference(name) for name in
+                       ("install", "conventions", "identity", "sections", "keymap",
+                        "errors", "objects", "colours"))),
+    ),
+    Page(
+        slug="compare",
+        title="How it compares",
+        blurb="Honestly: what it is faster at, and what it is not",
+        cases=(
+            Case(
+                slug="one-question",
+                title="The same question, both ways",
+                prose="""What the comparison below is about: an address off a firewall log,
+                answered in a pane you can walk and in a line you can pipe — across every
+                registered vCenter in one command.""",
+                tui="palette_finds_an_ip_address",
+                cli="find-all-envs",
+                keys="Ctrl+K",
+                command="zcli-vsphere --all-envs find zbox",
+            ),
+        ),
+        extra=_reference("compare"),
+    ),
+    Page(
+        slug="verification",
+        title="Verification",
+        blurb="Three tiers, and four guards on the live one",
+        cases=(
+            Case(
+                slug="what-a-report-needs",
+                title="What a bug report needs",
+                prose="""<code>doctor</code> prints the versions, the paths and the state
+                of every registered environment, so a report starts with the facts. The log
+                viewer is the same information as it happened.""",
+                tui="log_viewer",
+                cli="doctor",
+                keys="F12",
+                command="zcli-vsphere doctor",
+            ),
+        ),
+        extra=_reference("testing"),
+    ),
+)
+
+
+# The topic pages carry the use cases; the writing that used to sit under them is now one
+# page per subsection, nested in the rail. Long pages were the thing being fixed.
+CHILDREN: dict[str, tuple[str, ...]] = {
+    "find": ("find",),
+    "objects": ("read", "storage", "network"),
+    "operate": ("operate",),
+    "lifecycle": ("deploy", "lifecycle"),
+    "reference": ("connect", "appearance"),
+    "history": (),
+    "automate": ("automate",),
+    "index": (),
+    "changelog": (),
+}
+
+
+MAIN_SLUG = "whats-new-main"
+
+
+def release_slug(version: str) -> str:
+    return "whats-new-" + version.replace(".", "-")
+
+
+def release_pages() -> tuple[Page, ...]:
+    """One page per release, newest first, and the working tree's own page above them.
+
+    The releases page was one long scroll of every version — the same shape the whole site
+    was rebuilt out of. A reader who upgraded from 0.2.5 wants 0.3.0 and nothing else, and
+    a version's pictures are its own.
+
+    The page at the top is `main`: what has landed since the last tag, written the same way
+    as a release so that cutting one is a rename rather than a new page. It is the only one
+    that can legitimately have no pictures at all — right after a release, nothing has
+    changed yet.
+    """
+    pages = [Page(slug=MAIN_SLUG, title="Current main branch",
+                  blurb="Landed since the last release, not shipped yet",
+                  parent="changelog")]
+    pages += [Page(slug=release_slug(release.version), title=f"v{release.version}",
+                   blurb=f"Released {release.date}", parent="changelog")
+              for release in RELEASES]
+    return tuple(pages)
+
+
+def _all_pages() -> tuple[Page, ...]:
+    """Topics, each followed by its children — and a child's `parent` is the *topic*.
+
+    `guide_pages` sets it to the section it came from, which is a detail of where the
+    writing lives rather than of where the reader finds it.
+    """
+    from dataclasses import replace
+
+    out: list[Page] = []
+    for page in TOPICS:
+        out.append(page)
+        if page.slug == "changelog":
+            out.extend(release_pages())
+        for anchor in CHILDREN.get(page.slug, ()):
+            out.extend(replace(child, parent=page.slug) for child in guide_pages(anchor))
+    return tuple(out)
+
+
+PAGES: tuple[Page, ...] = _all_pages()

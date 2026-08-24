@@ -1,0 +1,91 @@
+name: ci
+
+# Every push and every pull request. The suite needs no vCenter and no network — the
+# fixture session is the whole point — so there is nothing to gate it behind.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # The macOS half of the matrix runs here rather than on every push — see below.
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} · python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The two the tool is developed and used on. Windows is deliberately absent —
+        # see the note in the README: it is untested, not unsupported-by-design, and
+        # claiming it here without running it would be the same kind of lie the
+        # classifiers used to tell.
+        #
+        # macOS is billed at ten times the minutes of Linux on a private repository, and
+        # this suite takes five minutes: the full six-way matrix costs around two hundred
+        # billed minutes *per push* — a month of the free quota in ten commits, and this
+        # repository gets a commit per task. The platform difference worth catching — path
+        # handling, terminal width, the snapshot renderer — does not change between one
+        # push and the next, so macOS runs weekly and on demand instead of on every push.
+        os: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+                && fromJSON('["ubuntu-latest", "macos-latest"]')
+                || fromJSON('["ubuntu-latest"]') }}
+        python: ["3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The tags, not the history. `tools/release_notes.py` builds each release note's
+          # "full changelog" link from the tag before it, and a test checks every released
+          # version has one — so without them the suite fails here and passes everywhere
+          # else. It went red on the first push after v0.3.0 and stayed red, because the
+          # run that had tags was the one triggered by pushing the tag itself.
+          fetch-tags: true
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: lint
+        run: uv run --python ${{ matrix.python }} --group dev ruff check zcli_vsphere tests tools
+      # `-n auto`: one worker per core on the runner. The suite is mostly waiting rather
+      # than computing — a `pilot.pause()` sleeps whatever Textual's idle sampler is set
+      # to, and there are thousands of them — so splitting it is close to free, and the
+      # billed minutes above are the reason to care.
+      - name: test
+        run: uv run --python ${{ matrix.python }} --group dev pytest -q -n auto
+      # The snapshots are SVG exports of real screens; a diff is a layout regression and
+      # the report is how you see what moved.
+      - name: upload snapshot report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshots-${{ matrix.os }}-${{ matrix.python }}
+          path: snapshot_report.html
+          if-no-files-found: ignore
+
+  wheel:
+    name: the wheel actually runs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      # Building and importing are not the same as installing and running. This is the
+      # one check that exercises what a user actually gets from PyPI: a wheel, into a
+      # clean environment, with nothing from this checkout on the path.
+      - name: build
+        run: uv build
+      # The same check as a test, so it can be run locally too: pytest -m slow
+      - name: install the wheel into a clean environment and run it
+        run: |
+          uv venv /tmp/fresh
+          VIRTUAL_ENV=/tmp/fresh uv pip install dist/*.whl
+          cd /tmp                       # nothing from the checkout on sys.path
+          /tmp/fresh/bin/zcli-vsphere --version
+          /tmp/fresh/bin/zcli-vsphere --help > /dev/null
+          /tmp/fresh/bin/zcli-vsphere config path
+          /tmp/fresh/bin/zcli-vsphere doctor
+      # The PEP 723 shim is a second entry point with its own dependency list, and a test
+      # already fails the build if the two lists drift. This proves the shim runs.
+      - name: the single-file shim runs too
+        run: uv run ./zcli-vsphere.py --version

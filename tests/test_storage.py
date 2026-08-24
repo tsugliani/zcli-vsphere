@@ -1,0 +1,391 @@
+"""Storage policies, read the way an operator reads them.
+
+The rule dictionaries below are verbatim from a service-provider vCenter's SPBM — the
+policies vSphere ships with plus the ones a Kubernetes install adds. A policy is the
+answer to "why does a 50 GB VM occupy 100 GB", so getting the arithmetic wrong is not a
+cosmetic bug: quoting "2 copies" for an erasure-coded policy overstates its cost by half.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from zcli_vsphere.storage import GB, Policy
+
+pytestmark = pytest.mark.unit
+
+VSAN_DEFAULT = {
+    "hostFailuresToTolerate": "1", "stripeWidth": "1", "forceProvisioning": "False",
+    "proportionalCapacity": "0", "cacheReservation": "0",
+}
+KUBERNETES = {
+    "cacheReservation": "0", "checksumDisabled": "False", "forceProvisioning": "False",
+    "hostFailuresToTolerate": "1", "iopsLimit": "0", "proportionalCapacity": "0",
+    "replicaPreference": "RAID-1 (Mirroring) - Performance", "stripeWidth": "2",
+}
+STRETCHED_RAID5 = {
+    "cacheReservation": "0", "forceProvisioning": "False", "hostFailuresToTolerate": "1",
+    "proportionalCapacity": "0",
+    "replicaPreference": "RAID-5/6 (Erasure Coding) - Capacity",
+    "storageType": "Allflash", "stripeWidth": "1", "subFailuresToTolerate": "1",
+}
+MANAGEMENT_LARGE = {
+    "hostFailuresToTolerate": "2", "proportionalCapacity": "100",
+    "replicaPreference": "RAID-1 (Mirroring) - Performance",
+}
+
+
+def labels(policy: Policy) -> list[str]:
+    return [text for text, _kind in policy.tags()]
+
+
+def test_the_default_policy_reads_as_three_facts():
+    policy = Policy("vSAN Default Storage Policy", VSAN_DEFAULT)
+
+    assert labels(policy) == ["FTT=1", "RAID-1 · 2 copies", "thin"]
+    assert policy.factor == 2.0
+    # Rules sitting at their default are left out: a page read to answer "why is this
+    # taking so much space" should not have to be scanned past.
+    assert "stripe 1" not in labels(policy)
+    assert "cache 0%" not in labels(policy)
+
+
+def test_a_rule_above_its_default_appears():
+    assert "stripe 2" in labels(Policy("kubernetes-sp-FTT1", KUBERNETES))
+
+
+def test_erasure_coding_is_not_quoted_as_copies():
+    """FTT=1 under RAID-5 is 3+1 parity, not two whole replicas. Calling it "2 copies"
+    would overstate what the VM costs the datastore by half."""
+    policy = Policy("vSAN Stretched ESA Default Policy - RAID5", STRETCHED_RAID5)
+
+    assert policy.raid == "RAID-5"
+    assert not policy.mirrored
+    assert round(policy.factor, 2) == 1.33
+    assert labels(policy) == ["FTT=1", "RAID-5 · 1.33× capacity", "site FTT=1", "thin",
+                              "all-flash"]
+
+    # The same preference at FTT=2 is RAID-6, which is 4+2.
+    raid6 = Policy("x", {**STRETCHED_RAID5, "hostFailuresToTolerate": "2"})
+    assert raid6.raid == "RAID-6"
+    assert raid6.factor == 1.5
+
+
+def test_mirroring_is_assumed_when_the_policy_does_not_say():
+    """vSAN's own default is mirroring, and the default policy states no preference."""
+    policy = Policy("vSAN Default Storage Policy", VSAN_DEFAULT)
+
+    assert policy.raid is None and policy.mirrored
+    assert policy.protection() == "RAID-1 · 2 copies"
+
+
+def test_reservation_is_named_rather_than_shown_as_a_percentage():
+    assert "thick" in labels(Policy("Management Storage Policy - Large", MANAGEMENT_LARGE))
+    assert "thin" in labels(Policy("x", {**MANAGEMENT_LARGE, "proportionalCapacity": "0"}))
+    assert "25% reserved" in labels(
+        Policy("x", {**MANAGEMENT_LARGE, "proportionalCapacity": "25"}))
+
+
+def test_what_trades_away_a_guarantee_is_flagged_as_such():
+    """Force provisioning and disabled checksums both buy something at a cost, and the
+    cost only shows up later — as a non-compliant object, or as corruption nobody caught.
+    """
+    policy = Policy("x", {**VSAN_DEFAULT, "forceProvisioning": "True",
+                          "checksumDisabled": "True"})
+
+    warned = {text for text, kind in policy.tags() if kind == "warn"}
+    assert warned == {"force-provisioned", "checksum off"}
+
+
+def test_an_empty_policy_says_nothing_rather_than_guessing():
+    policy = Policy("VVol No Requirements Policy", {})
+
+    assert labels(policy) == []
+    assert policy.factor == 1.0
+    assert policy.summary() == "VVol No Requirements Policy"
+
+
+def storage_for(**kw):
+    from zcli_vsphere.storage import VmStorage
+
+    return VmStorage(**kw)
+
+
+def test_the_maximum_is_explained_rather_than_asserted():
+    """The real case that prompted this: three thin disks totalling 28 GB on a VM with
+    48 GB of memory, reporting a 104.4 GB maximum. Two thirds of that figure is not disk
+    growth at all — 56 GB is the disks mirrored, 48 GB is the swap object — and the label
+    said "if the thin disks fill", which was wrong by half.
+    """
+    info = storage_for(
+        configured=28 * GB, committed=int(5.15 * GB), uncommitted=int(99.27 * GB),
+        memory=48 * GB, powered_on=True,
+        policy=Policy("vSAN Default Storage Policy", VSAN_DEFAULT),
+    )
+
+    assert round(info.ceiling / GB, 1) == 104.4
+    labels = [what for what, _amount, _part in info.ceiling_terms()]
+    amounts = {what: amount for what, amount, _part in info.ceiling_terms()}
+
+    assert labels[0] == "disks (28.0 GB × 2 copies)"
+    assert amounts["disks (28.0 GB × 2 copies)"] == 56 * GB
+    assert amounts["swap"] == 48 * GB
+    # Whatever vCenter counts that this cannot attribute is named, not dropped: the terms
+    # have to add up to the total or the line is just a different lie.
+    assert sum(amounts.values()) == info.ceiling
+
+
+def test_swap_is_only_there_while_the_vm_is_running():
+    """vSphere creates the swap object at power-on and removes it at power-off, which is
+    why the same VM's maximum drops when you stop it."""
+    running = storage_for(configured=10 * GB, committed=10 * GB, memory=8 * GB,
+                          powered_on=True)
+    stopped = storage_for(configured=10 * GB, committed=10 * GB, memory=8 * GB)
+
+    assert running.swap == 8 * GB
+    assert stopped.swap == 0
+    assert "swap" not in [what for what, _a, _p in stopped.ceiling_terms()]
+
+
+def test_reserved_memory_does_not_swap():
+    """A fully reserved VM has no swap object at all — which is exactly what the provider's
+    edge appliances show, and why their maximum equals their disks."""
+    info = storage_for(configured=196 * GB, committed=196 * GB,
+                       memory=8 * GB, reservation=8 * GB, powered_on=True)
+
+    assert info.swap == 0
+    assert info.ceiling_terms() == [("disks", 196 * GB, "disks")]
+
+
+def test_a_policy_that_keeps_one_copy_multiplies_by_nothing():
+    info = storage_for(configured=100 * GB, committed=100 * GB, powered_on=False)
+
+    assert info.ceiling_terms() == [("disks", 100 * GB, "disks")]
+
+
+def test_swap_is_not_claimed_where_the_arithmetic_does_not_support_it():
+    """On vSAN vCenter counts the swap object in `uncommitted`; on NFS and VMFS it does
+    not. Asserting it either way produced a term of minus twenty-one gigabytes on the lab
+    — a sum that does not add up is a different lie from the one it replaced.
+    """
+    nfs = storage_for(configured=741 * GB, committed=62 * GB,
+                      uncommitted=(741 - 62) * GB, memory=21 * GB, powered_on=True)
+
+    assert nfs.swap == 21 * GB, "the VM does have a swap file"
+    assert nfs.ceiling_terms() == [("disks", 741 * GB, "disks")], "but it is not in the total"
+    assert sum(amount for _what, amount, _part in nfs.ceiling_terms()) <= nfs.ceiling
+
+
+def test_the_bar_shows_the_disks_and_not_the_swap_file():
+    """"How full are the disks" is a question about disks. On a VM with more memory than
+    disk — every nested ESXi host, for one — the swap object is the majority of every
+    other figure vSphere reports, and it has no business in that bar.
+
+    Measured from the file layout rather than modelled: vSphere reports a vSAN disk under
+    `diskDescriptor` and a VMFS or NFS one under `diskExtent`.
+    """
+    info = storage_for(configured=28 * GB, committed=int(5.15 * GB),
+                       disk_bytes=int(4.69 * GB), swap_bytes=48 * GB,
+                       other_bytes=int(0.3 * GB), layout_read=True,
+                       memory=48 * GB, powered_on=True)
+
+    assert info.on_datastore == int(4.69 * GB), "the disk files alone"
+    assert info.swap == 48 * GB, "which is not part of that figure"
+
+
+def test_a_measured_zero_is_not_a_missing_measurement():
+    """On NFS the swap file is sparse and vSphere reports it as nothing — which is also
+    how it counts it in the ceiling. Falling back to the model there invented 21 GB."""
+    measured = storage_for(memory=21 * GB, powered_on=True, layout_read=True,
+                           disk_bytes=62 * GB)
+    unreadable = storage_for(memory=21 * GB, powered_on=True, disk_bytes=0)
+
+    assert measured.swap == 0
+    assert unreadable.swap == 21 * GB, "modelled only where nothing could be measured"
+    # And with no layout at all the written figure falls back to what vCenter totals.
+    assert storage_for(committed=9 * GB).written == 9 * GB
+
+
+def test_usage_is_the_guest_view_and_never_passes_a_hundred_per_cent():
+    """vSphere reports disk usage as datastore space, so under FTT=1 a VM whose thin disks
+    are full reports twice its allocation: 872 GB of disks reading 1.7 TB, which as a
+    percentage is 194% and as a sentence is nonsense.
+
+    The real VM this came from reads 97% once the replication is divided back out, which
+    is what a nearly-full set of thin disks should read.
+    """
+    full = storage_for(
+        configured=872 * GB, disk_bytes=1691 * GB, layout_read=True,
+        policy=Policy("vSAN Default Storage Policy", VSAN_DEFAULT),
+    )
+
+    assert full.on_datastore == 1691 * GB, "what the datastore holds, replicas included"
+    assert round(full.written / GB) == 846, "what the guest wrote"
+    assert 96 <= full.written_pct <= 98
+
+    # And a figure that would still exceed the allocation is clamped rather than shown:
+    # a thin disk cannot hold more than it was given, so anything above is another object.
+    with_snapshots = storage_for(
+        configured=100 * GB, disk_bytes=260 * GB, layout_read=True,
+        policy=Policy("x", VSAN_DEFAULT),
+    )
+    assert with_snapshots.written_pct == 100.0
+
+    # On a datastore that keeps one copy the two figures are the same number.
+    nfs = storage_for(configured=300 * GB, disk_bytes=46 * GB, layout_read=True)
+    assert nfs.written == nfs.on_datastore
+
+
+def test_every_part_says_which_part_it_is():
+    """The surfaces colour by part, so the part has to come from here — otherwise the CLI
+    and the TUI each decide what a swap term looks like and they drift."""
+    info = storage_for(configured=28 * GB, committed=int(5.15 * GB),
+                       uncommitted=int(99.27 * GB), memory=48 * GB, powered_on=True,
+                       policy=Policy("vSAN Default Storage Policy", VSAN_DEFAULT))
+
+    assert [part for _what, _amount, part in info.ceiling_terms()] == [
+        "disks", "swap", "other",
+    ]
+
+
+class Unit:
+    def __init__(self, *keys):
+        self.fileKey = list(keys)
+
+
+class Chain:
+    def __init__(self, key, *units):
+        self.key, self.chain = key, list(units)
+
+
+class File:
+    def __init__(self, key, size, kind="diskDescriptor"):
+        self.key, self.size, self.type = key, size, kind
+        self.name = f"[ds] vm/file{key}.vmdk"
+
+
+class Layout:
+    def __init__(self, files, disks, snapshots=()):
+        self.file, self.disk, self.snapshot = files, disks, list(snapshots)
+
+
+def test_a_redo_log_is_not_disk_growth():
+    """A real VM here has a 52 GB base disk under a 131 GB redo log. Counted as disk usage
+    it reads as a VM that has written two and a half times its own allocation; counted as
+    what it is, it reads as a snapshot nobody has deleted since last August.
+    """
+    from zcli_vsphere.storage import _disk_chains
+
+    layout = Layout(
+        files=[File(1, 52 * GB), File(2, 131 * GB), File(3, 2 * GB)],
+        disks=[Chain(2000, Unit(1), Unit(2)), Chain(2001, Unit(3))],
+    )
+    base, delta = _disk_chains(layout)
+
+    assert base == {1, 3}, "the flat files the VM was created with"
+    assert delta == {2}, "and the log stacked on top by a snapshot"
+
+
+def test_a_snapshot_is_a_part_of_the_maximum_like_swap_is():
+    """Figures from the VM that prompted this: 580 GB of thin disks under a 131 GB redo
+    log, on vSAN at FTT=1, with 44 GB of swap."""
+    info = storage_for(configured=580 * GB, committed=230 * GB, uncommitted=1134 * GB,
+                       disk_bytes=55 * GB, snapshot_bytes=131 * GB, swap_bytes=44 * GB,
+                       layout_read=True, snapshots=[object()],
+                       policy=Policy("vSAN Default Storage Policy", VSAN_DEFAULT))
+
+    parts = {part: amount for _what, amount, part in info.ceiling_terms()}
+    assert parts["disks"] == 1160 * GB, "the allocation, mirrored"
+    assert parts["snapshots"] == 131 * GB
+    assert parts["swap"] == 44 * GB
+    assert sum(parts.values()) == info.ceiling, "and the terms add up"
+
+    # The bar is the disks alone: without the split it would read 55 + 131 GB of writes
+    # against a 580 GB allocation, which is a snapshot being reported as disk growth.
+    assert round(info.written / GB) == 28, "55 GB of base disk, halved by the mirror"
+
+
+def test_a_partition_is_hosts_disagreeing_about_who_is_in_the_cluster():
+    """The condition that halves your availability while every VM keeps running. Every
+    node should see every other; one that sees fewer is on the wrong side of it."""
+    from zcli_vsphere.storage import VsanNode, VsanStatus
+
+    whole = VsanStatus(nodes=[VsanNode(host=f"esxi1{n}", health="healthy", members=3)
+                              for n in range(3)])
+    assert whole.healthy and not whole.partitioned
+
+    split = VsanStatus(nodes=[
+        VsanNode(host="esxi11", health="healthy", members=2),
+        VsanNode(host="esxi12", health="healthy", members=2),
+        VsanNode(host="esxi13", health="healthy", members=1),
+    ])
+    assert split.partitioned, "two nodes see each other, the third sees only itself"
+
+    # And the subtler one: every node agrees, and agrees on the wrong number.
+    short = VsanStatus(nodes=[VsanNode(host=f"esxi1{n}", health="healthy", members=2)
+                              for n in range(3)])
+    assert short.partitioned
+
+    assert not VsanStatus(nodes=[VsanNode(host="a", health="unreachable")]).healthy
+
+
+def test_resync_bytes_are_read_from_whichever_field_this_release_uses():
+    """The shape of a syncing object has changed across vSAN releases. Recognising none of
+    them and reporting nothing is honest; guessing at a total is not."""
+    from zcli_vsphere.storage import _resync_bytes
+
+    assert _resync_bytes({"a": {"bytesToSync": 100}, "b": {"bytesToSyncTotal": 50}}) == 150
+    assert _resync_bytes({"a": {"components": {"c1": {"bytesToSync": 7}}}}) == 7
+    assert _resync_bytes({"a": {"somethingElse": 1}}) == 0
+    assert _resync_bytes({}) == 0
+
+
+def test_cache_devices_are_not_counted_as_capacity():
+    """In OSA the cache tier holds no data, so counting it would inflate the cluster's
+    capacity by the size of every SSD in it. ESA has no cache tier and every device
+    counts, which is why the architecture has to be passed in."""
+    import inspect
+
+    from zcli_vsphere import storage
+
+    source = inspect.getsource(storage.vsan_status)
+    assert "esa or not d.get(\"isSsd\")" in source
+
+
+def test_a_datastore_is_broken_down_by_what_the_space_is():
+    """vSphere reports usage as one number and the vSAN SDK breaks it down by vSAN's own
+    object types. This does it from the VMs instead, in categories an operator can act on:
+    a snapshot can be deleted, a swap file cannot.
+    """
+    from zcli_vsphere.storage import Breakdown
+
+    breakdown = Breakdown(disks=400 * GB, snapshots=50 * GB, swap=150 * GB,
+                          other=1 * GB, used=735 * GB, vms=10)
+
+    assert breakdown.attributed == 601 * GB
+    assert breakdown.unattributed == 134 * GB, "vSAN's own objects, templates, overhead"
+
+    labels = [label for label, _size, _part in breakdown.parts()]
+    assert labels == ["virtual disks", "snapshots", "swap", "logs, config", "unattributed"]
+    # A category with nothing in it is a row nobody needs.
+    assert [label for label, _s, _p in Breakdown(disks=10, used=10).parts()] == ["virtual disks"]
+    # And the parts name the same four the VM page colours, so one palette serves both.
+    from zcli_vsphere import theme
+
+    assert all(part in theme.STORAGE_PART for _l, _s, part in breakdown.parts())
+
+
+def test_a_vm_on_two_datastores_is_not_counted_twice():
+    """`layoutEx` names files as `[datastore] folder/file`, which is the only link back to
+    where they live — and the only thing stopping a straddling VM's whole footprint being
+    charged to both."""
+    from zcli_vsphere.storage import _on_datastore
+
+    class File:
+        def __init__(self, name):
+            self.name = name
+
+    here = {"name": "mgmt-domain-cl01-ds-vsan01"}
+    assert _on_datastore(File("[mgmt-domain-cl01-ds-vsan01] vm/vm.vmdk"), here)
+    assert not _on_datastore(File("[NFS-01] vm/vm_1.vmdk"), here)
+    assert not _on_datastore(File(""), here)
