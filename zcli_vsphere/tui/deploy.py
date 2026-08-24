@@ -19,7 +19,7 @@ from rich.text import Text
 from textual import work
 from textual.app import ComposeResult
 from textual.binding import Binding
-from textual.containers import Vertical, VerticalScroll
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Input, Static
 
@@ -28,6 +28,11 @@ from ..objects import TYPES, folder_root
 from .app import ObjectTree
 from .resilient import guarded, remade
 from .widgets import Choice, PaneBar, Toggle, pane_hints, pane_title, type_marker
+
+# How wide the key column in the property rows may grow. The keys are measured from the
+# OVA rather than fixed, but an appliance with a `guestinfo.network.interface.0.address`
+# would otherwise leave a field two cells wide to type an address into.
+PROPERTY_KEY_COLUMN = 34
 
 # What a property whose value is empty looks like on the review line. OVF has no "required"
 # marker — only userConfigurable — so an empty value cannot be called fatal from the
@@ -475,6 +480,13 @@ class DeployForm(ModalScreen[dict | None]):
                 properties = self._property_defaults()
                 if properties:
                     yield Static(Text("\n OVF PROPERTIES", style=theme.CYAN))
+                # Measured, not declared, and capped so one `guestinfo.something.long` key
+                # cannot push every field off the pane. The keys here are the full ones —
+                # `guestinfo.hostname`, not `hostname` — because this form answers them for
+                # a specific deploy and the prefix is what tells two appliances' properties
+                # apart.
+                width = min(max((len(key) for key, _v, _l in properties), default=0),
+                            PROPERTY_KEY_COLUMN)
                 for key, value, label in properties:
                     # A property whose name says password is shown as dots. vCenter
                     # promotes such a key to a password type on import for the same reason,
@@ -482,10 +494,19 @@ class DeployForm(ModalScreen[dict | None]):
                     # CLI's dry run already masks them, so the TUI must not be the surface
                     # that prints one.
                     secret = "password" in key.lower()
-                    field = Input(value=value, placeholder=label or key, password=secret)
+                    field = Input(value=value, placeholder=label or key, password=secret,
+                                  classes="finput")
                     self.props[key] = field
-                    yield Static(Text(f" {key:<26}", style=theme.MUTED))
-                    yield field
+                    # Label left, field right, on one line — the `.field` row every other
+                    # form in this app uses. These two were stacked, so each property spent
+                    # two lines: a key on one, its box on the next, and a form of eight
+                    # properties that could not be read as a set of answers.
+                    with Horizontal(classes="field"):
+                        name = Static(Text(f" {key:<{width}} :", style=theme.MUTED),
+                                      classes="flabel")
+                        name.styles.width = width + 4
+                        yield name
+                        yield field
 
                 yield Static(Text("", style=theme.MUTED))
                 yield Toggle("power on when it is created", id="deploy-power")

@@ -19,7 +19,7 @@ from textual.widgets import DataTable, Input, Static
 
 from .. import config, importer, inventory, ovf, theme
 from ..errors import fault_text
-from ..objects import human_bytes
+from ..objects import human_bytes, plural
 from . import actions as action_table
 from .deploy import DeployRunner
 from .panes import progress_bar
@@ -137,6 +137,11 @@ def confirm_spec(plans, env: str, *, force: bool, problems: list[str]) -> tuple:
     return title, consequence, details
 
 
+# The property key column's ceiling, shared with the deploy form so the catalog sheet and
+# the form that fills it in cannot drift into two different shapes.
+PROPERTY_KEY_COLUMN = 34
+
+
 class TemplateForm(ModalScreen[dict | None]):
     """Add or edit a catalog entry.
 
@@ -247,13 +252,20 @@ class PropertyForm(ModalScreen[dict | None]):
                 if not self.editable:
                     yield Static(Text("\n  this OVA has no configurable properties\n",
                                       style=theme.MUTED))
+                # Measured from the keys, capped so one long key cannot leave a field two
+                # cells wide. The deploy form does the same with the full keys; this one
+                # shows `short_key`, so the two columns differ in width and agree in shape.
+                width = min(max((len(p.short_key) for p in self.editable), default=0) + 2,
+                            PROPERTY_KEY_COLUMN)
                 for index, prop in enumerate(self.editable):
                     # Label left, field right, on one line — the shape every other form in
                     # this app uses, and the reason it can show twice as many properties
                     # in the same pane. Stacking the label above the field spent a line on
                     # something eight characters wide.
                     with Horizontal(classes="field"):
-                        yield Static(self._label(prop), classes="flabel")
+                        label = Static(self._label(prop, width), classes="flabel")
+                        label.styles.width = width + 4
+                        yield label
                         yield self._field(prop, index)
             yield PaneBar(
                 pane_hints(("tab", "next field"), ("enter", "save"), ("esc", "cancel"),
@@ -293,11 +305,16 @@ class PropertyForm(ModalScreen[dict | None]):
             classes="finput",
         )
 
-    def _label(self, prop) -> Text:
-        """The key, and the description under it only when there is one worth the room."""
-        out = Text(f" {prop.short_key}", style=theme.INK)
-        if _is_secret(prop.key):
-            out.append("  ●", style=theme.MUTED)
+    def _label(self, prop, width: int) -> Text:
+        """The key, padded to the column, then the colon that pairs it with its field.
+
+        The colon is what makes a column of keys read as a column of *questions*: without
+        it the two columns are two lists that happen to be side by side, which is exactly
+        how the deploy form's stacked version read before it was put on one line.
+        """
+        marked = f"{prop.short_key} ●" if _is_secret(prop.key) else prop.short_key
+        out = Text(f" {marked:<{width}}", style=theme.INK)
+        out.append(" :", style=theme.MUTED)
         return out
 
     def on_mount(self) -> None:
@@ -770,11 +787,20 @@ class TemplateScreen(DeployRunner, Screen):
     # ── sync ─────────────────────────────────────────────────────────────────
     # ── deploy ───────────────────────────────────────────────────────────────
     def action_deploy(self) -> None:
-        """Pick one of the templates that is on this vCenter, then answer for the clone.
+        """Deploy from the template in hand, and only ask which one when it is ambiguous.
 
         Offered from the catalog screen because that is where an operator already is after
         syncing — the alternative was finding the template in the explorer, which is a
         different screen for the same thought.
+
+        Reported: with a template under the cursor, `x` then `d` asked *which template*.
+        Every other operation on this screen applies to `_targets()` — the selection, or
+        the row under the cursor — and this one alone ignored both and opened a picker over
+        the whole catalog. A pane opened on a row and then asking which row reads as a pane
+        that lost the row, and the answer to "which one" was on screen behind it.
+
+        The picker is still right when the question is real: several templates selected, or
+        no row to be on.
         """
         from .deploy import DeployForm, synced_rows
         from .detail import ChildPicker
@@ -785,7 +811,7 @@ class TemplateScreen(DeployRunner, Screen):
             return
         rows = synced_rows(session, config.load().templates)
         if not rows:
-            self._say(f"nothing synced to {session.env.name} yet   [S to sync]", True)
+            self._say(f"nothing synced to {session.env.name} yet   [s to sync]", True)
             return
 
         def chosen(row: dict | None) -> None:
@@ -795,6 +821,26 @@ class TemplateScreen(DeployRunner, Screen):
                 DeployForm(session, row),
                 lambda answers: self._start_deploy(row, answers) if answers else None,
             )
+
+        targets = self._targets()
+        wanted = {name.lower() for name in targets}
+        if targets:
+            here = [row for row in rows if row.get("name", "").lower() in wanted]
+            if not here:
+                # Named rather than quietly offering a different template: the operator
+                # asked to deploy *this* one, and the reason it cannot is the sync.
+                self._say(f"{', '.join(sorted(targets))} is not synced to "
+                          f"{session.env.name} yet   [s to sync]", True)
+                return
+            if len(targets) == 1:
+                # One template in hand and it is here: nothing to ask.
+                chosen(here[0])
+                return
+            # Several selected. Ask, and ask over the selection rather than over the
+            # catalog — and ask even where only one of them turns out to be synced, since
+            # deploying from that one silently would be answering a question the operator
+            # did not know had been narrowed.
+            rows = here
 
         self.app.push_screen(
             ChildPicker(session.env.name, [("tpl", rows)], subtitle="deploy which template?"),
@@ -815,12 +861,21 @@ class TemplateScreen(DeployRunner, Screen):
         self.app.session.invalidate("vm")
 
     def action_operations(self) -> None:
-        """The catalog's own operations, in the same pane every object type uses."""
+        """The catalog's own operations, in the same pane every object type uses.
+
+        Titled with what the operations will actually apply to, which is `_targets()`: the
+        selection where there is one, the row under the cursor otherwise. It used to say
+        `templates`, which is the screen's name and reads as *all of them* — the same
+        reading that made `d` asking which template look like the pane had lost its row.
+        """
         from .detail import ActionScreen
 
         entries = [action_table.ScreenAction(*op) for op in self.OPERATIONS]
+        targets = self._targets()
+        subject = (targets[0] if len(targets) == 1 else
+                   plural(len(targets), "template") if targets else "templates")
         self.app.push_screen(
-            ActionScreen({"name": "templates", "tag": "tpl"}, entries),
+            ActionScreen({"name": subject, "tag": "tpl"}, entries),
             lambda op: getattr(self, op.method)() if op else None,
         )
 

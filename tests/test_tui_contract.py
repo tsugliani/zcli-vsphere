@@ -1684,6 +1684,132 @@ def _template_screen(names):
     return screen
 
 
+def test_an_ovf_property_and_its_field_share_a_line_and_a_column():
+    """Reported: the deploy form put the key on one line and its box on the next.
+
+    Eight properties then filled sixteen lines, and a form that is one decision — hostname,
+    address, gateway, DNS — read as a list of unrelated boxes. Every other form in this app
+    puts the label left and the field right in a `.field` row; this one had never been
+    converted, and the catalog's own property sheet had been.
+
+    The column is measured from the keys and capped, and the colon is what makes a column
+    of keys read as a column of questions rather than two lists side by side. `Toggle` and
+    `Choice` render a leading space of their own, so they carry no left padding where a
+    text field does — equal padding put their first cell one to the right of every input's.
+    """
+    import asyncio
+
+    from textual.widgets import Input
+
+    from tests.pilot import settle
+    from zcli_vsphere import config
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.templates import PropertyForm
+
+    def _prop(key, **kw):
+        return config.OvfProperty(key=key, type="string", user_configurable=True, **kw)
+
+    template = config.Template(
+        name="zbox-13.6", url="https://x/y.ova",
+        properties=[_prop("guestinfo.hostname"), _prop("guestinfo.ipaddress"),
+                    config.OvfProperty(key="guestinfo.ssh_enabled", type="boolean",
+                                       user_configurable=True),
+                    config.OvfProperty(key="guestinfo.disk_mode", type="string",
+                                       user_configurable=True,
+                                       choices=["thin", "thick"])])
+
+    async def measure():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(100, 34)) as pilot:
+            await settle(pilot)
+            app.push_screen(PropertyForm(template))
+            await settle(pilot)
+            rows = []
+            for holder in app.screen.query(".field"):
+                label = next(iter(holder.query(".flabel")))
+                field = next(w for w in holder.children if w is not label)
+                # Where the *eye* sees the field start, which is not the content box:
+                # `Toggle` and `Choice` render a leading space inside theirs, so the two
+                # kinds line up on screen at different content offsets.
+                drawn = "" if isinstance(field, Input) else str(field.render())
+                inset = len(drawn) - len(drawn.lstrip())
+                rows.append((str(label.render()), label.region,
+                             field.content_region.x + inset, isinstance(field, Input)))
+            return rows
+
+    rows = asyncio.run(measure())
+    assert len(rows) == 4, rows
+
+    # One line each: the label and its field share a row, so four properties are four rows.
+    for text, label_region, _field, _is_input in rows:
+        assert label_region.height == 1, text
+        assert text.rstrip().endswith(":"), f"no colon pairing the key with its field: {text!r}"
+
+    # And every field starts in the same column, whatever kind of widget it is.
+    starts = {start for _t, _l, start, _i in rows}
+    assert len(starts) == 1, f"fields start in {len(starts)} different columns: {starts}"
+
+    # The keys are padded to one width, so the colons line up too.
+    colons = {text.index(":") for text, _l, _f, _i in rows}
+    assert len(colons) == 1, f"colons in {len(colons)} different columns: {colons}"
+
+
+def test_deploy_from_the_catalog_uses_the_template_in_hand():
+    """Reported: `x` then `d` on a template asked *which template*.
+
+    Every other operation on that screen applies to `_targets()` — the selection, or the
+    row under the cursor — and this one alone ignored both and opened a picker over the
+    whole catalog. A pane opened on a row and then asking which row reads as a pane that
+    lost the row, and the answer was on screen behind it.
+
+    The picker is still right when the question is real: several templates selected, or a
+    template that is not on this vCenter to deploy from.
+    """
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere import config
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.deploy import DeployForm
+    from zcli_vsphere.tui.detail import ChildPicker
+    from zcli_vsphere.tui.templates import TemplateScreen
+
+    # `zbox-13.6` is in the demo's synced folder; `zbox-99.9` is catalogued and not synced.
+    config.save(config.Config(templates={
+        name: config.Template(name=name, url=f"https://x/{name}.ova")
+        for name in ("zbox-13.6", "zbox-99.9")}))
+
+    async def deploy(cursor: str, selected: set[str] | None = None):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 36)) as pilot:
+            await settle(pilot)
+            app.push_screen(TemplateScreen())
+            await settle(pilot)
+            screen = app.screen
+            screen._current = lambda: next(
+                t for t in screen._templates if t.name == cursor)
+            screen.selected = set(selected or ())
+            screen.action_deploy()
+            await settle(pilot)
+            return type(app.screen).__name__, getattr(app.screen, "row", {}).get("name")
+
+    # The row under the cursor, straight to the form. No question asked.
+    pane, name = asyncio.run(deploy("zbox-13.6"))
+    assert pane == DeployForm.__name__, f"asked which template with one in hand: {pane}"
+    assert name == "zbox-13.6", name
+
+    # Catalogued but not on this vCenter: named, rather than a picker quietly offering a
+    # different template than the one the operator was standing on.
+    pane, _name = asyncio.run(deploy("zbox-99.9"))
+    assert pane not in (DeployForm.__name__, ChildPicker.__name__), pane
+
+    # Several selected and the question is genuine, so it is asked.
+    pane, _name = asyncio.run(deploy("zbox-13.6", {"zbox-13.6", "zbox-99.9"}))
+    assert pane == ChildPicker.__name__, pane
+
+
 def test_template_selection_drives_sync_targets():
     """The catalog drew a checkbox gutter that nothing ever ticked.
 

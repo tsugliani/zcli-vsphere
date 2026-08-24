@@ -705,10 +705,14 @@ ValueScreen {
     width: 26;
 }
 
+/* No left padding, unlike `.finput` beside them, and the difference is the point: both
+   `Toggle` and `Choice` render a leading space of their own, so an equal padding put their
+   first visible cell one to the right of every text field's — a column of answers that did
+   not start in a column. */
 #propform Toggle, #propform Choice {
     height: 1;
     background: $zc-raised;
-    padding: 0 1;
+    padding: 0 1 0 0;
 }
 
 #propform Toggle:focus, #propform Choice:focus {

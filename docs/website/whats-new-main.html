@@ -7,7 +7,7 @@
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>v0.3.0</em></b>
-      <span>1020 unit tests · 35 live</span>
+      <span>1022 unit tests · 35 live</span>
       <button class="theme-toggle" type="button">◐ light</button></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
 <a class="topic" data-page="index" href="index.html"><span>Overview</span><em>What this is, and what it is for</em></a>
@@ -693,6 +693,37 @@ shipped beside the tests it describes.</p>
 </ul>
 <h3>Fixed</h3>
 <ul>
+<li>
+<p><strong><code>x</code> then <code>d</code> on a template asked which template.</strong> Every other operation on the catalog
+screen applies to <code>_targets()</code> — the selection, or the row under the cursor — and
+<code>deploy a VM from it</code> alone ignored both and opened a picker over the whole catalog. A
+pane opened on a row and then asking which row reads as a pane that lost the row, and the
+answer was on screen behind it. It deploys from the template in hand now. The picker is
+kept for the case where the question is real — several templates selected — and it then
+offers the selection rather than the catalog. A template that is catalogued but not
+synced to this environment is named, with the key that syncs it, rather than quietly
+replaced by a different one.</p>
+<p>The actions pane's title said <code>templates</code> too, which is the screen's name and reads as
+<em>all of them</em>. It now names what the operations will apply to: the template under the
+cursor, or <code>3 templates</code> where a selection is what they will run on.</p>
+</li>
+<li>
+<p><strong>The deploy form put each OVF property's key on one line and its box on the next.</strong>
+Eight properties filled sixteen lines, and a form that is one decision — hostname,
+address, gateway, DNS — read as a list of unrelated boxes. They share a line now, in the
+<code>.field</code> row every other form in this app uses:</p>
+<pre><code>guestinfo.hostname   :  zcli-vsphere-test
+guestinfo.ipaddress  :  10.60.60.21
+</code></pre>
+<p>The key column is measured from the keys and capped, so a long
+<code>guestinfo.network.interface.0.address</code> cannot leave a field two cells wide to type an
+address into. The colon is what makes a column of keys read as a column of <em>questions</em>
+rather than two lists side by side, and the catalog's own property sheet takes the same
+shape, because it is the same content one screen earlier. <code>Toggle</code> and <code>Choice</code> there
+carry no left padding where a text field does: both render a leading space of their own,
+so equal padding put their first visible cell one column right of every input's — a
+column of answers that did not start in a column.</p>
+</li>
 <li>
 <p><strong>Every icon in the screenshot drift report was a box.</strong> <code>tools/svg_drift.py</code> inlines
 each capture and strips its <code>@font-face</code> rules — they point at a CDN, and a report about

@@ -117,6 +117,37 @@ if it is stale.
 
 ### Fixed
 
+- **`x` then `d` on a template asked which template.** Every other operation on the catalog
+  screen applies to `_targets()` — the selection, or the row under the cursor — and
+  `deploy a VM from it` alone ignored both and opened a picker over the whole catalog. A
+  pane opened on a row and then asking which row reads as a pane that lost the row, and the
+  answer was on screen behind it. It deploys from the template in hand now. The picker is
+  kept for the case where the question is real — several templates selected — and it then
+  offers the selection rather than the catalog. A template that is catalogued but not
+  synced to this environment is named, with the key that syncs it, rather than quietly
+  replaced by a different one.
+
+  The actions pane's title said `templates` too, which is the screen's name and reads as
+  *all of them*. It now names what the operations will apply to: the template under the
+  cursor, or `3 templates` where a selection is what they will run on.
+
+- **The deploy form put each OVF property's key on one line and its box on the next.**
+  Eight properties filled sixteen lines, and a form that is one decision — hostname,
+  address, gateway, DNS — read as a list of unrelated boxes. They share a line now, in the
+  `.field` row every other form in this app uses:
+
+      guestinfo.hostname   :  zcli-vsphere-test
+      guestinfo.ipaddress  :  10.60.60.21
+
+  The key column is measured from the keys and capped, so a long
+  `guestinfo.network.interface.0.address` cannot leave a field two cells wide to type an
+  address into. The colon is what makes a column of keys read as a column of *questions*
+  rather than two lists side by side, and the catalog's own property sheet takes the same
+  shape, because it is the same content one screen earlier. `Toggle` and `Choice` there
+  carry no left padding where a text field does: both render a leading space of their own,
+  so equal padding put their first visible cell one column right of every input's — a
+  column of answers that did not start in a column.
+
 - **Every icon in the screenshot drift report was a box.** `tools/svg_drift.py` inlines
   each capture and strips its `@font-face` rules — they point at a CDN, and a report about
   what changed locally should not reach the network to render. What it did not do was
