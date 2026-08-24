@@ -829,6 +829,41 @@ def test_every_picture_the_readme_points_at_exists():
                          "run: uv run python tools/readme_shots.py")
 
 
+def test_every_readme_picture_is_the_picture_its_source_shows_today():
+    """The README's copies are only as true as their last regeneration.
+
+    `tools/readme_shots.py` copies eight snapshots and seven CLI captures into `docs/img/`,
+    and the check above asks whether the files are *there* — which they are, forever, once
+    written. Nothing asked whether they still match what the tests render. Three of the
+    fifteen did not: `palette`, `mount` and `logs` had missed a regeneration and were
+    showing GitHub the old panel colour while every other picture of the same app had
+    moved on. The drift report could not say so either, because `docs/img/` was excluded
+    from it as a mere copy of the rest.
+
+    Existing is the weaker half of the question. This asks the other half.
+    """
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    import readme_shots
+
+    stale = []
+    for source_dir, pairs in ((readme_shots.SNAPS, readme_shots.SHOTS),
+                              (readme_shots.CLI_SHOTS, readme_shots.CLI)):
+        for name, filename in pairs:
+            source = source_dir / f"{name}.svg"
+            copy = readme_shots.OUT / filename
+            if not source.exists() or not copy.exists():
+                stale.append(f"{filename} (no {'source' if not source.exists() else 'copy'})")
+            elif copy.read_text() != readme_shots._readable(source.read_text()):
+                stale.append(f"{filename} ← {name}")
+
+    assert not stale, ("the README shows pictures its sources no longer render: "
+                       f"{stale} — run: uv run python tools/readme_shots.py")
+
+
 def test_the_documented_exit_codes_are_the_ones_the_code_uses():
     """The README, the website and `errors.py` each had a table, and they disagreed.
 

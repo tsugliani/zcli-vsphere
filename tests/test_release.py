@@ -65,13 +65,19 @@ def test_the_drift_check_runs_after_every_session():
         "the plugin no longer implements the hook that makes it run")
 
 
-def test_both_surfaces_still_point_at_pictures():
+def test_every_surface_that_ships_a_picture_still_points_at_pictures():
     """The way this check dies is silently: a directory is renamed, nothing is found, and
-    it reports "unchanged" forever after. So the directories are asserted to hold SVGs."""
+    it reports "unchanged" forever after. So the directories are asserted to hold SVGs.
+
+    The set is named rather than counted because dropping one is the failure that hides:
+    `docs/img/` sat outside this tool for two releases on the argument that it only copies
+    the other two, and three of its copies went stale unnoticed.
+    """
     svg_drift = _tool("svg_drift")
 
-    assert {surface.key for surface in svg_drift.SURFACES} == {"tui", "cli"}, (
-        "the report has two halves because the tool has two surfaces")
+    assert {surface.key for surface in svg_drift.SURFACES} == {"tui", "cli", "readme"}, (
+        "every set of committed pictures gets a section of the report — a surface that "
+        "leaves this tuple stops being compared with the last release")
     for surface in svg_drift.SURFACES:
         where = ROOT / surface.directory
         assert where.is_dir(), f"{surface.label} captures are no longer at {where}"
@@ -354,6 +360,35 @@ def test_the_release_gallery_shows_what_that_release_changed():
         for change in changes:
             assert change.after, "a gallery card with no picture in it"
             assert change.status in ("added", "changed")
+
+
+def test_a_release_gallery_never_shows_the_same_picture_twice():
+    """`docs/img/` holds copies of pictures the gallery already shows.
+
+    It joined the drift report so that a copy left behind by a regeneration is caught —
+    three had been. The gallery is the other kind of page: a reader looking at what a
+    release changed on screen, given `mount` and then the README's copy of `mount`, learns
+    that the row is skippable. So a derived surface is compared and not re-shown, and this
+    is the test that keeps the two questions apart when a fourth surface arrives.
+    """
+    import sys
+
+    if not _in_a_git_checkout():
+        pytest.skip("not a git checkout")
+    sys.path.insert(0, str(ROOT / "tools"))
+    import build_site
+
+    svg_drift = _tool("svg_drift")
+    derived = [surface for surface in svg_drift.SURFACES if surface.derived]
+    assert derived, ("no surface is marked derived — `docs/img/` is a copy of the other "
+                     "two and the gallery would show every one of its pictures twice")
+
+    for tag in svg_drift.release_tags():
+        picks = build_site._gallery_picks(build_site._drift_for(tag))
+        shown = [surface for surface, _changes in picks]
+        assert not [surface for surface in shown if surface.derived], (
+            f"{tag}'s gallery shows a derived surface — the same screens the rows above "
+            "it already show")
 
 
 def test_the_first_release_has_no_gallery_rather_than_an_empty_one():

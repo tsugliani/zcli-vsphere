@@ -117,6 +117,23 @@ if it is stale.
 
 ### Fixed
 
+- **The README was showing three screenshots the app no longer draws, and the drift report
+  was built not to notice.** `docs/img/` holds fifteen copies — eight snapshots, seven CLI
+  captures — because GitHub renders markdown and a screenshot there has to be a file an
+  `<img>` can point at. `tools/svg_drift.py` left that directory out on the argument that a
+  copy only ever echoes its source, so listing it twice would teach a reader to skim; and
+  the one test on those files asked whether they *existed*, which they do, permanently,
+  from the moment they are first written. Neither half asked whether a copy still matched
+  what the tests render, and `palette`, `mount` and `logs` had missed a regeneration:
+  three pictures of this app on the page most people read first, still in Textual's old
+  panel colour while every other picture had moved to this one's. The echo argument is
+  sound only while somebody recopies, and nothing was checking that somebody had. So
+  `docs/img/` is a third surface of the drift report, with its own section and its own
+  line in the summary — the copies are compared with the last release exactly like their
+  sources — and `test_every_readme_picture_is_the_picture_its_source_shows_today` fails
+  when a copy and its source disagree, naming each one and the command that fixes it. A
+  picture that ships is a picture the tool reads.
+
 - **A VM's data sets are on its page.** A `DATA SETS` section, read-only: one row per set
   with its key count, its size and — on every row — what the *guest* is allowed to do with
   it, plus a line naming any the guest cannot read at all. That last one is the trap the

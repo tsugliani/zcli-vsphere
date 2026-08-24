@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 """Every screenshot this repository ships, against the ones the last release shipped.
 
-The pictures are generated and committed — 86 TUI snapshots from the snapshot suite, 49
-CLI captures from `tools/cli_shots.py` — and three surfaces read them: the website, the
-README and the build book. That makes them easy to change by accident. A column widens, a
-label moves, a table gains a row, and the run that regenerates them rewrites forty files
-nobody looked at.
+The pictures are generated and committed — the TUI snapshots the snapshot suite exports,
+the CLI captures `tools/cli_shots.py` takes against a real vCenter, and the copies of both
+that `tools/readme_shots.py` writes into `docs/img/` for the README — and the website, the
+README and the build book read them. That makes them easy to change by accident. A column
+widens, a label moves, a table gains a row, and the run that regenerates them rewrites
+forty files nobody looked at.
 
 The snapshot suite already catches a change against the *last committed* picture, which is
 the right question while editing and the wrong one across a release. By the time a release
@@ -46,18 +47,27 @@ REPORT = ROOT / "svg_drift_report.html"
 
 @dataclass(frozen=True)
 class Surface:
-    """One set of committed pictures, and the command that regenerates it."""
+    """One set of committed pictures, and the command that regenerates it.
+
+    `derived` marks a surface that is a copy of another one. It is compared like any
+    other — a copy left behind by a regeneration is the drift nobody sees — but it is not
+    shown to a reader a second time, so the website's release galleries skip it.
+    """
 
     key: str
     label: str
     directory: str
     refresh: str
     note: str
+    derived: bool = False
 
 
-# The two surfaces the tool has, which is why the report has two halves. `docs/img/` is
-# deliberately absent: it is a copy of a subset of both, made by `tools/readme_shots.py`,
-# so it drifts only as an echo of something already listed here.
+# One per set of committed pictures, and one section of the report each. `docs/img/` was
+# left out of the first version of this, on the argument that it only echoes the other two:
+# it is a copy of a subset of both, made by `tools/readme_shots.py`. The argument holds only
+# while the copy is recopied. Three of the fifteen had missed a regeneration and were
+# showing a reader last month's colours, and nothing said so — because the echo was the one
+# thing nobody was listening to. A picture that ships is a picture this tool reads.
 SURFACES = (
     Surface(
         key="tui",
@@ -73,6 +83,16 @@ SURFACES = (
         directory="docs/website/assets/cli",
         refresh="uv run python tools/cli_shots.py <env>",
         note="captured by running the real command with --svg against a real vCenter",
+    ),
+    Surface(
+        key="readme",
+        label="README",
+        directory="docs/img",
+        refresh="uv run python tools/readme_shots.py",
+        note="copies of the two above, for the README — GitHub renders markdown, so a "
+             "screenshot has to be a file an <img> can point at, and a copy can be left "
+             "behind by the regeneration that moved its source",
+        derived=True,
     ),
 )
 
@@ -496,6 +516,7 @@ def summary_lines(drift: Drift) -> list[str]:
         return [f"screenshots: unchanged since {drift.baseline}"]
 
     lines = [f"screenshots: changed since {drift.baseline}"]
+    width = max(len(surface.label) for surface in SURFACES)
     for surface in SURFACES:
         totals = drift.totals[surface.key]
         parts = [f"{totals[kind]} {kind}" for kind in ("changed", "added", "removed")
@@ -503,7 +524,7 @@ def summary_lines(drift: Drift) -> list[str]:
         if parts:
             restyled = sum(1 for change in drift.by_surface(surface) if change.restyled)
             tail = f" ({restyled} restyled only)" if restyled else ""
-            lines.append(f"  {surface.label:<4} {totals['pictures']} pictures · "
+            lines.append(f"  {surface.label:<{width}} {totals['pictures']:>3} pictures · "
                          + " · ".join(parts) + tail)
     return lines
 

@@ -835,7 +835,23 @@ TOPICS: tuple[Page, ...] = (
         <p>Both surfaces know the same things. Every section a detail page draws,
         <code>info</code> prints; every list the pane offers, a command prints. That is
         held by tests that compare the two rather than by anybody remembering, and the
-        pages here show them side by side so you can check.</p>""",
+        pages here show them side by side so you can check.</p>
+        <p><strong>Read first; write deliberately.</strong> This began as a read-only
+        tool. The operations that change state arrived one at a time, each for a task
+        somebody actually had, and there are now more of them than that original scope
+        implied — enough that the line is worth stating rather than left to move quietly.
+        It will not be extended towards completeness: a write path keeps its value while
+        its edges are known, and snapshots staying read-only is the shape of that decision
+        rather than an unfinished corner.</p>
+        <p>Two things follow from that, and neither is a disclaimer. A confirmation
+        prevents a slip, not a misunderstanding: what this tool shortens is the distance to
+        the API call, never its consequences on the other side, and an operator running a
+        destructive command should be able to say what it will do to the objects underneath
+        before it runs. And the provenance is worth stating plainly — a large part of this
+        codebase was written by an AI agent under human review, with tests, generated
+        documentation and screenshot comparison standing where years of production wear
+        would normally stand. Both are reasons to read what a mutating command is about to
+        do, and to run it somewhere that does not matter first.</p>""",
         cases=(
             Case(
                 slug="explorer",

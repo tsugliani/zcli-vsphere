@@ -118,4 +118,5 @@ in both palettes, in one commit.
 | `test_no_operation_can_be_run_by_a_single_letter` | an operation is reachable by a bare key |
 | `test_every_pane_has_a_picture` | a pane has no snapshot |
 | `test_every_page_of_the_website_shows_both_surfaces` | a page shows one surface |
+| `test_every_readme_picture_is_the_picture_its_source_shows_today` | the README shows a picture the app no longer draws |
 | the snapshot suite · `tools/svg_drift.py` | any of it changes without somebody looking |

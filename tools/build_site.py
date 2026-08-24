@@ -199,6 +199,12 @@ def _gallery_picks(drift) -> list[tuple[object, list]]:
 
     out = []
     for surface in svg_drift.SURFACES:
+        if surface.derived:
+            # A copy of a picture this gallery already shows. The drift report compares it
+            # — a stale copy is a real defect — but a reader given the same screen twice,
+            # once as itself and once as the README's copy of itself, learns to scroll past
+            # the row rather than to read it.
+            continue
         changes = [change for change in drift.by_surface(surface)
                    if change.after and change.status in ("added", "changed")]
         added = [change for change in changes if change.status == "added"]
