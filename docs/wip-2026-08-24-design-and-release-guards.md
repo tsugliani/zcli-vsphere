@@ -9,8 +9,9 @@ Hand-written, unlike everything else under `docs/` — see the note in `AGENTS.m
 
 ## Where things stand
 
-Branch `design-and-release-guards`, 7 commits, merged to `main`. At HEAD: **1037 unit
-tests pass**, `ruff` clean, every generated artifact rebuilt.
+Branch `design-and-release-guards`, 7 commits, merged to `main`; this note is the 8th, so
+`git describe` reads `v0.3.0-8-g…`. At HEAD: **1037 unit tests pass**, `ruff` clean, every
+generated artifact rebuilt.
 
 `v0.3.0` is tagged and pushed, and all seven GitHub releases (v0.2.0 → v0.3.0) now carry
 their `CHANGELOG.md` section as the release body, titled with the bare version.
@@ -64,8 +65,9 @@ read the prefetch missed. VM pages gained a read-only `DATA SETS` section.
   colours a choice nobody has made yet.
 - **Data sets get no pane.** Listing them on the page is a different question from driving
   them, which stays a CLI job.
-- **Six of the seven commits are not green alone** — generated artifacts are rebuilt in the
-  last one, which is this repo's existing pattern.
+- **Six of the eight commits are not green alone** — generated artifacts are rebuilt in the
+  seventh, which is this repo's existing pattern. The eighth is this note, and touches no
+  code.
 
 ## Known gaps
 
