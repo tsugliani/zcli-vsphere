@@ -2910,7 +2910,7 @@ def test_activity_prints_oldest_first_so_the_newest_is_by_the_prompt(monkeypatch
         ["powerOff", "SigUpdateTask"], "the machine order changed under scripts"
 
 
-def _appliance(name="vcsa", endpoint="vcsa.cloud.zpod.io", hostname="vcsa.cloud.zpod.io",
+def _appliance(name="vcsa", endpoint="vcsa.zcli-qa.zpod.io", hostname="vcsa.zcli-qa.zpod.io",
                address="10.60.60.10"):
     """A VM that is the vCenter answering the calls made about it."""
     from types import SimpleNamespace as N
@@ -2945,7 +2945,7 @@ def test_the_vcenter_you_are_connected_through_cannot_be_powered_off():
             operation(_appliance())
         message = f"{raised.value}"
         assert "connected through" in message, (operation.__name__, message)
-        assert "vcsa.cloud.zpod.io" in message, (operation.__name__, message)
+        assert "vcsa.zcli-qa.zpod.io" in message, (operation.__name__, message)
 
 
 def test_a_hardware_upgrade_refuses_a_running_vm_and_never_schedules_one():
@@ -3017,7 +3017,7 @@ def test_a_guest_shutdown_without_tools_is_refused_with_the_hard_way_out():
     def _vm(tools: str, state: str = "poweredOn"):
         return N(
             name="paris-prd-web-01",
-            _stub=N(host="esxi11.cloud.zpod.io:443"),
+            _stub=N(host="esxi11.zcli-qa.zpod.io:443"),
             guest=N(hostName="paris-prd-web-01", ipAddress="10.60.20.21",
                     toolsRunningStatus=tools, net=[]),
             runtime=N(powerState=state),
@@ -3051,11 +3051,11 @@ def test_another_vcenter_is_somebody_elses_business():
     from zcli_vsphere import ops
 
     other = _appliance(name="vcsa", endpoint="vcsa.timetest.zpod.io",
-                       hostname="vcsa.cloud.zpod.io", address="10.60.60.10")
+                       hostname="vcsa.zcli-qa.zpod.io", address="10.60.60.10")
     assert not ops.serves_this_session(other)
 
-    ordinary = _appliance(name="zbox-01", endpoint="vcsa.cloud.zpod.io",
-                          hostname="zbox-01.cloud.zpod.io", address="10.60.60.31")
+    ordinary = _appliance(name="zbox-01", endpoint="vcsa.zcli-qa.zpod.io",
+                          hostname="zbox-01.zcli-qa.zpod.io", address="10.60.60.31")
     assert not ops.serves_this_session(ordinary)
     # And it gets past the guard: what stops it now is the fake having no API to call,
     # which is one line further in than the refusal.
@@ -4289,7 +4289,7 @@ def test_ls_shows_the_vapps_a_folder_holds(monkeypatch):
 
     folder = {"tag": "f", "moref": "group-v1", "name": "zPods", "path": "/dc/vm/zPods",
               "childEntity": []}
-    vapp = {"tag": "va", "moref": "resgroup-9", "name": "zpod-cloud",
+    vapp = {"tag": "va", "moref": "resgroup-9", "name": "zbox-lab",
             "path": "/dc/host/cl/Resources/zpod-cloud",
             "parentFolder": N(_moId="group-v1")}
 
@@ -4300,7 +4300,7 @@ def test_ls_shows_the_vapps_a_folder_holds(monkeypatch):
     monkeypatch.setattr(inventory, "all_rows", lambda session, tags=None: [folder, vapp])
 
     listed = inventory.ls(N(), "/dc/vm/zPods")
-    assert [r["name"] for r in listed] == ["zpod-cloud"], listed
+    assert [r["name"] for r in listed] == ["zbox-lab"], listed
     # And it is reached through `parentFolder`, so a vApp in another folder stays there.
     vapp["parentFolder"] = N(_moId="group-v2")
     assert inventory.ls(N(), "/dc/vm/zPods") == []
@@ -4323,7 +4323,7 @@ def test_ls_tree_walks_every_container_type(monkeypatch):
     tree = {
         "/dc/vm": [{"tag": "f", "moref": "group-v1", "name": "zPods", "path": "/dc/vm/zPods"}],
         "/dc/vm/zPods": [
-            {"tag": "va", "moref": "resgroup-9", "name": "zpod-cloud",
+            {"tag": "va", "moref": "resgroup-9", "name": "zbox-lab",
              "path": "/dc/host/cl/Resources/zpod-cloud"},
         ],
         "/dc/host/cl/Resources/zpod-cloud": [
@@ -4342,7 +4342,7 @@ def test_ls_tree_walks_every_container_type(monkeypatch):
 
     rows = printed[0]
     assert [(r["depth"], r["type"], r["name"]) for r in rows] == [
-        (0, "f", "zPods"), (1, "va", "zpod-cloud"), (2, "vm", "zcore")], rows
+        (0, "f", "zPods"), (1, "va", "zbox-lab"), (2, "vm", "zcore")], rows
 
     # `--depth` stops it: one level is what `ls` itself would have shown.
     printed.clear()
@@ -5296,7 +5296,7 @@ def _ssh_run(monkeypatch, argv, *, row):
 
 VM_ROW = {"tag": "vm", "name": "zbox-01", "moref": "vm-1",
           "runtime.powerState": "poweredOn", "guest.ipAddress": "10.0.0.5"}
-HOST_ROW = {"tag": "h", "name": "esxi11.cloud.zpod.io", "moref": "host-1"}
+HOST_ROW = {"tag": "h", "name": "esxi11.zcli-qa.zpod.io", "moref": "host-1"}
 
 
 def test_ssh_takes_the_account_to_connect_as(monkeypatch):
@@ -5311,7 +5311,7 @@ def test_ssh_takes_the_account_to_connect_as(monkeypatch):
 
     # The same flag on the same builder, so `host ssh` cannot be the one that lacks it.
     host = _ssh_run(monkeypatch, ["host", "ssh", "esxi11", "-u", "admin"], row=HOST_ROW)
-    assert host.execed == [["ssh", "admin@esxi11.cloud.zpod.io"]], host.output
+    assert host.execed == [["ssh", "admin@esxi11.zcli-qa.zpod.io"]], host.output
 
 
 def test_ssh_without_a_user_defaults_the_way_the_tui_prefills_its_box(monkeypatch):
@@ -5322,7 +5322,7 @@ def test_ssh_without_a_user_defaults_the_way_the_tui_prefills_its_box(monkeypatc
     from zcli_vsphere import ops
 
     host = _ssh_run(monkeypatch, ["host", "ssh", "esxi11"], row=HOST_ROW)
-    assert host.execed == [["ssh", "root@esxi11.cloud.zpod.io"]], host.output
+    assert host.execed == [["ssh", "root@esxi11.zcli-qa.zpod.io"]], host.output
 
     vm = _ssh_run(monkeypatch, ["vm", "ssh", "zbox-01"], row=VM_ROW)
     assert vm.execed == [["ssh", "10.0.0.5"]], vm.output
@@ -5333,7 +5333,7 @@ def test_ssh_without_a_user_defaults_the_way_the_tui_prefills_its_box(monkeypatc
     # An explicit empty string is a choice too, and it means ssh's own default rather
     # than the object's — otherwise `-u ""` on a host would silently connect as root.
     bare = _ssh_run(monkeypatch, ["host", "ssh", "esxi11", "-u", ""], row=HOST_ROW)
-    assert bare.execed == [["ssh", "esxi11.cloud.zpod.io"]], bare.output
+    assert bare.execed == [["ssh", "esxi11.zcli-qa.zpod.io"]], bare.output
 
 
 def test_ssh_hands_over_an_argument_list_and_not_a_split_string(monkeypatch):

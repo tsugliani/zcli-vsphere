@@ -417,10 +417,10 @@ def test_console_urls_are_shortened_for_display():
     """A ~200-character URL wrapped over three unselectable terminal lines."""
     from zcli_vsphere.tui.detail import _shorten
 
-    url = "https://vcsa.cloud.zpod.io/ui/webconsole.html?vmId=vm-25&vmName=vcd&" + "t" * 160
+    url = "https://vcsa.zcli-qa.zpod.io/ui/webconsole.html?vmId=vm-25&vmName=vcd&" + "t" * 160
     short = _shorten(url)
     assert len(short) < len(url)
-    assert short.startswith("https://vcsa.cloud.zpod.io")
+    assert short.startswith("https://vcsa.zcli-qa.zpod.io")
     assert url[-16:] in short, "the tail identifies which ticket this is"
     # One line, and nothing but the URL: the character count was visual noise, and the
     # copy hint belongs once at the foot of the panel rather than after every link.
@@ -1070,14 +1070,14 @@ def test_copy_menu_offers_the_values_worth_pasting():
         "path": "/Datacenter/vm/zbox-01",
         "moref": "vm-42",
         "guest.ipAddress": "10.60.60.60",
-        "guest.hostName": "zbox-01.cloud.zpod.io",
+        "guest.hostName": "zbox-01.zcli-qa.zpod.io",
         "config.uuid": "4218-133a",
         "obj": None,
     }
 
     items = dict(pageview.copyables(None, row))
     assert items["ip address"] == "10.60.60.60"
-    assert items["hostname"] == "zbox-01.cloud.zpod.io"
+    assert items["hostname"] == "zbox-01.zcli-qa.zpod.io"
     assert items["moref"] == "vm-42"
     # An address is what you reach for; a moref is what a script already has.
     labels = [label for label, _v in pageview.copyables(None, row)]
@@ -2201,7 +2201,7 @@ def test_short_host_keeps_addresses_intact():
     """Splitting on the first dot turns 10.0.0.50 into "172"."""
     from zcli_vsphere.objects import short_host
 
-    assert short_host("esxi11.cloud.zpod.io") == "esxi11"
+    assert short_host("esxi11.zcli-qa.zpod.io") == "esxi11"
     assert short_host("10.0.0.50") == "10.0.0.50"
     assert short_host("esxi11") == "esxi11"
 
@@ -4348,7 +4348,7 @@ def test_the_template_folder_is_offered_rather_than_assumed():
             return folder.value, folder.options, folder.labels
 
     # A folder that does not exist yet — the usual case on a fresh environment.
-    missing = "/zpod-dc01/vm/not-created-yet"
+    missing = "/mgmt-domain-dc01/vm/not-created-yet"
     value, options, labels = asyncio.run(check(missing))
     assert value == missing, "preselected"
     assert options[0] == missing, "and offered first"
@@ -4358,7 +4358,7 @@ def test_the_template_folder_is_offered_rather_than_assumed():
     # And one that does. The fixture syncs into the folder a default install resolves to,
     # so this is the ordinary case, and marking an existing folder "(created)" would be a
     # small lie about what pressing enter is going to do.
-    wanted = "/zpod-dc01/vm/zcli-templates"
+    wanted = "/mgmt-domain-dc01/vm/zcli-templates"
     value, options, labels = asyncio.run(check(wanted))
     assert value == wanted, "preselected"
     assert wanted in options
@@ -5184,8 +5184,8 @@ def test_a_datastore_missing_from_one_host_is_flagged_and_a_local_one_is_not():
                 for _label, value, _style in pageview._ds_gaps(session, row)]
 
     flagged = gaps(shared)
-    assert flagged and "3 of 4 hosts" in flagged[0]
-    assert "esxi14" in flagged[0], "and says which host cannot see it"
+    assert flagged and "2 of 3 hosts" in flagged[0]
+    assert "esxi13" in flagged[0], "and says which host cannot see it"
 
     assert gaps(whole) == [], "a datastore every host mounts is silent"
     assert gaps(local) == [], "and so is a local disk"
@@ -5310,8 +5310,8 @@ def test_ssh_goes_somewhere_defensible_or_says_why_not():
     account worth assuming and a VM belongs to somebody else."""
     from zcli_vsphere import ops
 
-    host = {"tag": "h", "name": "esxi11.cloud.zpod.io"}
-    assert ops.ssh_target(host) == ("ssh root@esxi11.cloud.zpod.io", "")
+    host = {"tag": "h", "name": "esxi11.zcli-qa.zpod.io"}
+    assert ops.ssh_target(host) == ("ssh root@esxi11.zcli-qa.zpod.io", "")
 
     running = {"tag": "vm", "runtime.powerState": "poweredOn", "guest.ipAddress": "10.0.0.5"}
     assert ops.ssh_target(running) == ("ssh 10.0.0.5", "")
@@ -5491,8 +5491,8 @@ def test_ssh_address_suggests_a_user_rather_than_assuming_one():
     change the account rather than sending root, or their own login, unannounced."""
     from zcli_vsphere import ops
 
-    host = {"tag": "h", "name": "esxi11.cloud.zpod.io"}
-    assert ops.ssh_address(host) == ("esxi11.cloud.zpod.io", "root", "")
+    host = {"tag": "h", "name": "esxi11.zcli-qa.zpod.io"}
+    assert ops.ssh_address(host) == ("esxi11.zcli-qa.zpod.io", "root", "")
 
     running = {"tag": "vm", "runtime.powerState": "poweredOn", "guest.ipAddress": "10.0.0.5"}
     assert ops.ssh_address(running) == ("10.0.0.5", "", "")
@@ -6632,7 +6632,7 @@ def test_the_filter_marks_what_it_matched():
     from zcli_vsphere.pageview import event_lines
 
     items = [{"time": None, "user": "administrator@cloud.zpod.io", "type": "VmPoweredOnEvent",
-              "message": "zbox-01 on esxi11.cloud.zpod.io in zpod-dc01 is powered on"}]
+              "message": "zbox-01 on esxi11.zcli-qa.zpod.io in mgmt-domain-dc01 is powered on"}]
 
     def marked(query: str) -> list[str]:
         text = event_lines(items, 100, query)
@@ -6643,7 +6643,7 @@ def test_the_filter_marks_what_it_matched():
     # Every hit in the message, not the first. There is no account column to mark since
     # the pane gave that width back to the messages; vCenter writes the account into the
     # text it formats, which is where a search for one now lands.
-    assert marked("cloud") == ["cloud"]
+    assert marked("zcli-qa") == ["zcli-qa"]
     assert marked("esxi11") == ["esxi11"]
     assert marked("ZBOX") == ["zbox"], "the filter is case-insensitive; the mark must be too"
     assert marked("") == [], "an empty filter marks nothing"
@@ -8043,7 +8043,7 @@ def test_the_inspector_opens_on_the_vcenter_at_the_top_of_the_tree():
             return N(objects=[N(obj=si, propSet=[], missingSet=[])], token=None)
 
     session = N(si=si, content=N(propertyCollector=Collector()))
-    row = {"name": "vcsa.cloud.zpod.io", "moref": "vcenter", "path": "/", "tag": "vc",
+    row = {"name": "vcsa.zcli-qa.zpod.io", "moref": "vcenter", "path": "/", "tag": "vc",
            "obj": None}
 
     before, _after = _drive_inspector(session, row)
@@ -8375,10 +8375,10 @@ def test_the_migration_bar_gets_the_line_to_itself():
                      descriptionId="migrate", error=None)
 
     async def drive(monkeypatch):
-        hosts = [{"name": "esxi13.cloud.zpod.io", "moref": "host-1", "tag": "h",
+        hosts = [{"name": "esxi13.zcli-qa.zpod.io", "moref": "host-1", "tag": "h",
                   "path": "/a", "parent": "vim.ClusterComputeResource:domain-c1",
                   "obj": N(), "vm": []},
-                 {"name": "esxi12.cloud.zpod.io", "moref": "host-2", "tag": "h",
+                 {"name": "esxi12.zcli-qa.zpod.io", "moref": "host-2", "tag": "h",
                   "path": "/b", "parent": "vim.ClusterComputeResource:domain-c1",
                   "obj": N(), "vm": []}]
         monkeypatch.setattr(inventory, "rows_for", lambda s, tag: hosts if tag == "h"
@@ -8416,7 +8416,7 @@ def test_the_migration_bar_gets_the_line_to_itself():
     lines = shown.splitlines()
     assert len(lines) == 3, f"the bar and the names are still on one line: {shown!r}"
     assert lines[0].strip() == (
-        "Migrating zbox-01 from esxi13.cloud.zpod.io → esxi12.cloud.zpod.io …"), lines[0]
+        "Migrating zbox-01 from esxi13.zcli-qa.zpod.io → esxi12.zcli-qa.zpod.io …"), lines[0]
     assert not lines[1].strip(), "no blank line between the sentence and the bar"
     assert "esxi" not in lines[2], f"a hostname is still beside the bar: {lines[2]!r}"
     assert "46%" in lines[2]
@@ -9552,7 +9552,7 @@ def test_a_vm_with_no_host_is_drawn_in_its_cluster_not_beside_the_datacenter():
                         if r["path"].startswith(cluster["path"] + "/"))
             inventory.rows_for(app.session, "vm").append({
                 "moref": "vm-9999", "name": "clone-in-flight", "tag": "vm",
-                "path": "/zpod-dc01/vm/zcli-templates/clone-in-flight",
+                "path": "/mgmt-domain-dc01/vm/zcli-templates/clone-in-flight",
                 "runtime.host": None, "resourcePool": N(_moId=pool["moref"]),
             })
             index = screen._index(app.session)
@@ -9830,7 +9830,7 @@ def test_the_page_size_is_a_setting():
     assert Settings(event_page=250).event_page == 250, "a larger choice is still a choice"
 
 
-def _nic_pane(keys=(), *, networks=("VM Network", "zpod-mgmt", "zpod-trunk"),
+def _nic_pane(keys=(), *, networks=("VM Network", "mgmt-domain-cl01-vds01-pg-vm-mgmt", "zpod-trunk"),
               on="VM Network"):
     """The NIC pane over a stub VM, and what it asked the vCenter to do."""
     import asyncio
@@ -9852,7 +9852,7 @@ def _nic_pane(keys=(), *, networks=("VM Network", "zpod-mgmt", "zpod-trunk"),
 
     cards = [pageview.Nic(label="nic0", mac="00:50:56:98:0a:82", network=on,
                           kind="dvpg", connected=True),
-             pageview.Nic(label="nic1", mac="00:50:56:98:0a:83", network="zpod-mgmt",
+             pageview.Nic(label="nic1", mac="00:50:56:98:0a:83", network="mgmt-domain-cl01-vds01-pg-vm-mgmt",
                           kind="std", connected=False)]
     targets = [{"name": name, "moref": f"pg-{i}", "obj": {"name": name},
                 "_kind": "dvpg", "_vlan": "0", "_switch": "DSwitch"}
@@ -9903,7 +9903,7 @@ def test_the_nic_pane_lists_every_adapter_with_its_mac_and_network():
 
     assert "nic0" in state["body"] and "nic1" in state["body"]
     assert "00:50:56:98:0a:82" in state["body"], "the MAC is not on the row"
-    assert "VM Network" in state["body"] and "zpod-mgmt" in state["body"]
+    assert "VM Network" in state["body"] and "mgmt-domain-cl01-vds01-pg-vm-mgmt" in state["body"]
     # Connected or not is part of "what is this leg doing", and it differs per NIC here.
     assert "connected" in state["body"] and "disconnected" in state["body"]
     assert state["applied"] == [], "listing the NICs reconfigured something"
@@ -9918,7 +9918,7 @@ def test_the_nic_pane_offers_the_networks_the_host_can_see_and_applies_one():
     """
     listing = _nic_pane(["enter"])
     assert "connect to" in listing["title"], listing["title"]
-    for name in ("VM Network", "zpod-mgmt", "zpod-trunk"):
+    for name in ("VM Network", "mgmt-domain-cl01-vds01-pg-vm-mgmt", "zpod-trunk"):
         assert name in listing["body"], f"{name} is not offered"
     # Which one it is on now is marked rather than described: a sentence at the end of a
     # row of facts is read as another fact.
@@ -9930,7 +9930,7 @@ def test_the_nic_pane_offers_the_networks_the_host_can_see_and_applies_one():
 
     # The cursor starts on the current network, so `down` is the first different one.
     moved = _nic_pane(["enter", "down", "enter"])
-    assert moved["applied"] == [("nic0", "zpod-mgmt")], moved["applied"]
+    assert moved["applied"] == [("nic0", "mgmt-domain-cl01-vds01-pg-vm-mgmt")], moved["applied"]
 
 
 def test_moving_a_nic_to_the_network_it_is_already_on_does_nothing():
@@ -9968,7 +9968,7 @@ def test_the_portgroup_list_is_something_you_type_at():
     known, so arrowing through them is the wrong gesture. The box opens focused with the
     list; typing narrows it, the cursor lands on the first match, and Enter takes it.
     """
-    opened = _nic_pane(["enter"], networks=("VM Network", "zpod-mgmt", "zpod-trunk"))
+    opened = _nic_pane(["enter"], networks=("VM Network", "mgmt-domain-cl01-vds01-pg-vm-mgmt", "zpod-trunk"))
     assert opened["filter_shown"], "the filter box is not shown with the list"
     assert opened["filter_focused"], "typing would not reach the filter"
 

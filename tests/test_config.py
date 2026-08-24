@@ -12,7 +12,7 @@ pytestmark = pytest.mark.unit
 
 def _cfg_with_env(**overrides) -> config.Config:
     env = config.Environment(
-        name="cloud", host="vcsa.cloud.zpod.io", user="admin@vsphere.local",
+        name="cloud", host="vcsa.zcli-qa.zpod.io", user="admin@vsphere.local",
         password="secret-value", **overrides,
     )
     return config.Config(default_env="cloud", environments={"cloud": env})
@@ -22,7 +22,7 @@ def test_round_trip_is_encrypted_on_disk():
     config.save(_cfg_with_env())
     blob = config.config_path().read_bytes()
     assert b"secret-value" not in blob, "the password must not be readable on disk"
-    assert b"vcsa.cloud.zpod.io" not in blob
+    assert b"vcsa.zcli-qa.zpod.io" not in blob
 
     loaded = config.load()
     assert loaded.environments["cloud"].password == "secret-value"
@@ -55,7 +55,7 @@ def test_corrupt_config_reports_the_fix():
 
 def test_precedence_flag_beats_env_beats_config(monkeypatch):
     cfg = _cfg_with_env()
-    assert config.resolve_env(cfg).host == "vcsa.cloud.zpod.io"
+    assert config.resolve_env(cfg).host == "vcsa.zcli-qa.zpod.io"
 
     monkeypatch.setenv("ZCLI_VSPHERE_HOST", "from-env")
     assert config.resolve_env(cfg).host == "from-env"

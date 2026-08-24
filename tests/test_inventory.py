@@ -19,8 +19,8 @@ def test_moref_and_path_are_recognised():
     assert inventory.is_moref("resgroup-v88")
     assert inventory.is_moref("domain-c7")
     assert not inventory.is_moref("paris-prd-web-01")  # a name that merely looks structured
-    assert inventory.is_path("/zpod-dc01/vm/Workloads/paris-prd-web-01")
-    assert inventory.is_glob("/zpod-dc01/vm/Workloads/paris-prd-*")
+    assert inventory.is_path("/mgmt-domain-dc01/vm/Workloads/paris-prd-web-01")
+    assert inventory.is_glob("/mgmt-domain-dc01/vm/Workloads/paris-prd-*")
 
 
 def test_resolve_by_name(demo_session):
@@ -36,10 +36,10 @@ def test_a_dotted_name_answers_to_its_first_label(demo_session):
     """The reported bug: `host vmknics esxi11` resolved and `host info esxi11` did not.
 
     Both spellings have to reach the same row, because the operator's `esxi11` and
-    vCenter's `esxi11.cloud.zpod.io` are the same host — the domain is in the name only
+    vCenter's `esxi11.zcli-qa.zpod.io` are the same host — the domain is in the name only
     because that is how somebody registered it.
     """
-    full = inventory.resolve_one(demo_session, "esxi11.cloud.zpod.io", "h")
+    full = inventory.resolve_one(demo_session, "esxi11.zcli-qa.zpod.io", "h")
     assert inventory.resolve_one(demo_session, "esxi11", "h")["moref"] == full["moref"]
 
 
@@ -52,7 +52,7 @@ def test_an_ip_registered_host_answers_to_its_address_and_nothing_shorter(demo_s
     """
     rows = demo_session.cached("h")
     rows.append({**rows[0], "moref": "host-99", "name": "172.20.244.50",
-                 "path": "/zpod-dc01/host/zpod-cl01/172.20.244.50"})
+                 "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/172.20.244.50"})
     try:
         assert inventory.resolve_one(demo_session, "172.20.244.50", "h")["moref"] == "host-99"
         for prefix in ("172", "172.20", "172.20.244"):
@@ -66,7 +66,7 @@ def test_two_hosts_sharing_a_first_label_stay_ambiguous(demo_session):
     """One rule, and it still refuses to guess. `esxi11` in two domains is a question."""
     rows = demo_session.cached("h")
     rows.append({**rows[0], "moref": "host-98", "name": "esxi11.other.zpod.io",
-                 "path": "/zpod-dc01/host/zpod-cl01/esxi11.other.zpod.io"})
+                 "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.other.zpod.io"})
     try:
         with pytest.raises(Ambiguous) as caught:
             inventory.resolve(demo_session, "esxi11", "h")
@@ -81,10 +81,10 @@ def test_two_hosts_sharing_a_first_label_stay_ambiguous(demo_session):
 
 def test_an_exact_registration_wins_over_a_shortened_one(demo_session):
     """A host really registered as `esxi11` is that host, not a candidate beside
-    `esxi11.cloud.zpod.io`. Exact is checked first and stops there."""
+    `esxi11.zcli-qa.zpod.io`. Exact is checked first and stops there."""
     rows = demo_session.cached("h")
     rows.append({**rows[0], "moref": "host-97", "name": "esxi11",
-                 "path": "/zpod-dc01/host/zpod-cl01/esxi11"})
+                 "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11"})
     try:
         assert inventory.resolve_one(demo_session, "esxi11", "h")["moref"] == "host-97"
     finally:
@@ -110,7 +110,7 @@ def test_the_rule_is_not_only_for_hosts(demo_session):
     dotted name gets it — the asymmetry was never really about hosts."""
     rows = demo_session.cached("vm")
     rows.append({**rows[0], "moref": "vm-9998", "name": "appliance.corp.example",
-                 "path": "/zpod-dc01/vm/Workloads/appliance.corp.example"})
+                 "path": "/mgmt-domain-dc01/vm/Workloads/appliance.corp.example"})
     try:
         assert inventory.resolve_one(demo_session, "appliance", "vm")["moref"] == "vm-9998"
     finally:
@@ -118,7 +118,7 @@ def test_the_rule_is_not_only_for_hosts(demo_session):
 
 
 def test_resolve_by_absolute_path(demo_session):
-    hits = inventory.resolve(demo_session, "/zpod-dc01/vm/Infrastructure/zbox-13.6")
+    hits = inventory.resolve(demo_session, "/mgmt-domain-dc01/vm/Infrastructure/zbox-13.6")
     assert hits[0]["moref"] == "vm-1042"
 
 
@@ -128,7 +128,7 @@ def test_resolve_by_relative_path(demo_session):
 
 
 def test_glob_is_scoped_to_its_folder(demo_session):
-    hits = inventory.resolve(demo_session, "/zpod-dc01/vm/Workloads/paris-prd-web-*", many=True)
+    hits = inventory.resolve(demo_session, "/mgmt-domain-dc01/vm/Workloads/paris-prd-web-*", many=True)
     names = sorted(h["name"] for h in hits)
     assert names == ["paris-prd-web-01", "paris-prd-web-02"]
     # Same folder, same site, different role — a glob must not reach past its pattern.
@@ -145,7 +145,7 @@ def test_ambiguous_name_refuses_and_lists_candidates(demo_session):
     # this test is about the refusal, not about the inventory's contents.
     original = rows[0]
     name = original["name"]
-    twin_path = f"/zpod-dc01/vm/Workloads/{name}"
+    twin_path = f"/mgmt-domain-dc01/vm/Workloads/{name}"
     clone = dict(original)
     clone.update(moref="vm-9999", path=twin_path)
     rows.append(clone)
@@ -167,20 +167,24 @@ def test_unknown_name_suggests_near_matches(demo_session):
 
 
 def test_ls_lists_one_level_only(demo_session):
-    entries = inventory.ls(demo_session, "/zpod-dc01/vm")
+    entries = inventory.ls(demo_session, "/mgmt-domain-dc01/vm")
     names = {e["name"] for e in entries}
     assert names == {"Infrastructure", "Workloads", "zcli-templates"}, "ls must not recurse"
 
 
 def test_ls_puts_containers_first(demo_session):
-    entries = inventory.ls(demo_session, "/zpod-dc01/vm/Workloads")
+    entries = inventory.ls(demo_session, "/mgmt-domain-dc01/vm/Workloads")
     assert all(TYPES[e["tag"]].container for e in entries[:0] or [])
     assert {e["name"] for e in entries} >= {"paris-prd-web-01", "sanjose-dev-ci-01"}
 
 
 def test_search_groups_by_type(demo_session):
-    grouped = inventory.search(demo_session, "zpod")
-    assert set(grouped) >= {"vm", "h", "cl", "pg"}
+    grouped = inventory.search(demo_session, "mgmt-domain")
+    assert set(grouped) >= {"cl", "pg"}, "the cluster and its portgroups"
+    grouped = inventory.search(demo_session, "zcli-qa")
+    assert set(grouped) >= {"h"}, "every host carries the environment's domain"
+    grouped = inventory.search(demo_session, "zbox")
+    assert set(grouped) >= {"vm"}, "the four boxes the captures are taken on"
     assert all(grouped.values()), "empty groups must be omitted, not shown"
 
 
@@ -193,7 +197,7 @@ def test_json_always_carries_both_identifiers(demo_session):
     row = inventory.resolve(demo_session, "zbox-13.6", "vm")[0]
     payload = render.json_row(TYPES["vm"], row)
     assert payload["moref"] == "vm-1042"
-    assert payload["path"] == "/zpod-dc01/vm/Infrastructure/zbox-13.6"
+    assert payload["path"] == "/mgmt-domain-dc01/vm/Infrastructure/zbox-13.6"
 
 
 def test_json_emits_machine_values_not_display_text(demo_session):
@@ -438,7 +442,7 @@ def test_a_vm_in_a_vapp_gets_the_whole_path():
         "datacenter-2": ("dc", "group-d1"),
         "domain-c7": ("Cluster", "datacenter-2"),
         "resgroup-8": ("Resources", "domain-c7"),
-        "resgroup-v9": ("zpod-cloud", "resgroup-8"),
+        "resgroup-v9": ("zbox-lab", "resgroup-8"),
         # As vCenter reports it: a member of the vApp, with no parent of its own.
         "vm-1": ("zcore", None),
         "vm-2": ("elsewhere", "datacenter-2"),
@@ -455,7 +459,7 @@ def test_a_vm_in_a_vapp_gets_the_whole_path():
     assert session._names["vm-2"][1] == "datacenter-2"
 
     built = session._build_path("vm-1", "group-d1")
-    assert built == "/dc/Cluster/Resources/zpod-cloud/zcore", built
+    assert built == "/dc/Cluster/Resources/zbox-lab/zcore", built
 
 
 @pytest.mark.unit

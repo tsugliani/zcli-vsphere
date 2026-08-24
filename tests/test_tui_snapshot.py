@@ -417,9 +417,9 @@ def test_sync_confirm(snap_compare):
         template=SimpleNamespace(name="zbox-13.5", size=998632448),
         entity_name="zbox-13.5",
         replaces=None,
-        folder_path="/zpod-dc01/vm/zcli-templates",
+        folder_path="/mgmt-domain-dc01/vm/zcli-templates",
         folder_exists=True,
-        datastore=SimpleNamespace(name="vsanDatastore"),
+        datastore=SimpleNamespace(name="mgmt-domain-cl01-ds-vsan01"),
         method="stream",
     )
     _seed_catalog("13.5", "13.6")
@@ -472,7 +472,7 @@ def test_env_manager(snap_compare):
             environments={
                 "cloud": config.Environment(
                     name="cloud",
-                    host="vcsa.cloud.zpod.io",
+                    host="vcsa.zcli-qa.zpod.io",
                     user="administrator@cloud.zpod.io",
                     password="x",
                     insecure=True,
@@ -498,7 +498,7 @@ def _two_envs() -> None:
     config.save(config.Config(
         default_env="cloud",
         environments={
-            "cloud": env("cloud", "vcsa.cloud.zpod.io"),
+            "cloud": env("cloud", "vcsa.zcli-qa.zpod.io"),
             "lab": env("lab", "vcsa.lab.zpod.io"),
             "edge": env("edge", "vcsa.edge.zpod.io"),
         },
@@ -566,7 +566,7 @@ def test_env_add_form_filled(snap_compare):
     """
     from zcli_vsphere.tui.app import ZcliApp
 
-    keys = ["a", *"cloud", "tab", *"vcsa.cloud.zpod.io", "tab",
+    keys = ["a", *"cloud", "tab", *"vcsa.zcli-qa.zpod.io", "tab",
             *"administrator@cloud.zpod.io", "tab", *"correct-horse", "tab"]
     assert snap_compare(ZcliApp(None), terminal_size=SIZE, press=keys)
 
@@ -575,7 +575,7 @@ def test_env_add_form_filled(snap_compare):
 # screenshot is stable, and fed through the app's own renderer so it cannot drift from
 # what a real probe prints.
 PROBE_STEPS = [
-    ("tcp", True, "vcsa.cloud.zpod.io:443", "21 ms"),
+    ("tcp", True, "vcsa.zcli-qa.zpod.io:443", "21 ms"),
     ("tls", None, "verification disabled", "self-signed accepted"),
     ("login", True, "administrator@cloud.zpod.io", "session acquired"),
     ("api", True, "VMware vCenter Server 8.0.3", "build 24022515"),
@@ -596,7 +596,7 @@ def test_env_probe(snap_compare):
             default_env="cloud",
             environments={
                 "cloud": config.Environment(
-                    name="cloud", host="vcsa.cloud.zpod.io",
+                    name="cloud", host="vcsa.zcli-qa.zpod.io",
                     user="administrator@cloud.zpod.io", password="x",
                     insecure=True, api_version="8.0.3.0", last_ok=None,
                 )
@@ -635,7 +635,7 @@ def test_detail_screen_vm(snap_compare):
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def run(pilot):
-        vm = _named(pilot.app, "vm", "paris-prd-web-01")
+        vm = _named(pilot.app, "vm", "zbox-35")
         pilot.app.push_screen(DetailScreen(vm))
         for _ in range(10):
             await pilot.pause()
@@ -674,7 +674,7 @@ def test_detail_screen_datastore(snap_compare):
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def run(pilot):
-        store = _named(pilot.app, "ds", "ssd-01")
+        store = _named(pilot.app, "ds", "NFS-01")
         pilot.app.push_screen(DetailScreen(store))
         for _ in range(10):
             await pilot.pause()
@@ -692,7 +692,7 @@ def test_detail_screen_vsan_datastore(snap_compare):
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def run(pilot):
-        store = _named(pilot.app, "ds", "vsanDatastore")
+        store = _named(pilot.app, "ds", "mgmt-domain-cl01-ds-vsan01")
         pilot.app.push_screen(DetailScreen(store))
         for _ in range(10):
             await pilot.pause()
@@ -740,7 +740,7 @@ def test_detail_screen_distributed_switch(snap_compare):
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def run(pilot):
-        switch = _named(pilot.app, "dvs", "zpod-dvs")
+        switch = _named(pilot.app, "dvs", "mgmt-domain-cl01-vds01")
         pilot.app.push_screen(DetailScreen(switch))
         for _ in range(10):
             await pilot.pause()
@@ -783,7 +783,7 @@ def test_related_objects_for_a_vm(snap_compare):
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def run(pilot):
-        vm = _named(pilot.app, "vm", "paris-prd-web-01")
+        vm = _named(pilot.app, "vm", "zbox-35")
         pilot.app.push_screen(DetailScreen(vm))
         for _ in range(8):
             await pilot.pause()
@@ -915,7 +915,7 @@ def test_detail_says_when_no_release_data_was_fetched(snap_compare):
 # rather than produced by driving the app, so the screenshot is stable and the levels are
 # the ones being demonstrated rather than whatever happened to fire.
 LOG_LINES = [
-    ("DEBUG", "vsphere", "connect vcsa.cloud.zpod.io:443 tls=skip-verify"),
+    ("DEBUG", "vsphere", "connect vcsa.zcli-qa.zpod.io:443 tls=skip-verify"),
     ("INFO", "vsphere", "session VMware vCenter Server 8.0.3 api 8.0.3.0 build 24022515"),
     ("DEBUG", "collect", "RetrievePropertiesEx vm props=18 objects=77 in 0.31s"),
     ("DEBUG", "collect", "cache hit vm (77 rows, age 2.1s)"),
@@ -1025,14 +1025,14 @@ def _nfs_fixture(monkeypatch):
 
     from zcli_vsphere import inventory, mounts
 
-    hosts = [{"name": f"esxi1{index + 1}.cloud.zpod.io", "moref": f"host-{index}",
-              "tag": "h", "obj": SimpleNamespace(name=f"esxi1{index + 1}.cloud.zpod.io")}
+    hosts = [{"name": f"esxi1{index + 1}.zcli-qa.zpod.io", "moref": f"host-{index}",
+              "tag": "h", "obj": SimpleNamespace(name=f"esxi1{index + 1}.zcli-qa.zpod.io")}
              for index in range(3)]
     monkeypatch.setattr(inventory, "rows_for",
                         lambda session, tag: hosts if tag == "h" else [])
     monkeypatch.setattr(mounts, "vmknics", lambda host: ["vmk0", "vmk10"])
 
-    nas = SimpleNamespace(remoteHost="zcore.cloud.zpod.io", type="NFS",
+    nas = SimpleNamespace(remoteHost="zcore.zcli-qa.zpod.io", type="NFS",
                           remotePath="/FILER/STORAGE01/NFS-03", accessMode="readWrite")
     row = {"name": "NFS-03", "moref": "datastore-3", "tag": "ds", "summary.type": "NFS",
            "path": "/Datacenter/datastore/NFS-03",
@@ -1114,7 +1114,7 @@ def test_add_datastore_wizard_reads_the_plan_back(snap_compare, monkeypatch):
         await pilot.press("right")
         await pilot.pause()
         wizard.query_one("#nfs-name").value = "NFS-03"
-        wizard.query_one("#nfs-server").value = "zcore.cloud.zpod.io"
+        wizard.query_one("#nfs-server").value = "zcore.zcli-qa.zpod.io"
         wizard.query_one("#nfs-folder").value = "/FILER/STORAGE01/NFS-03"
         await pilot.press("tab", "tab", "tab")
         await pilot.press("space")            # bind to an adapter
@@ -1153,7 +1153,7 @@ def test_add_datastore_wizard_fields_are_in_this_app_s_theme(snap_compare, monke
         await pilot.press("right")            # on to the fields
         await pilot.pause()
         wizard.query_one("#nfs-name").value = "NFS-03"
-        wizard.query_one("#nfs-server").value = "zcore.cloud.zpod.io"
+        wizard.query_one("#nfs-server").value = "zcore.zcli-qa.zpod.io"
         wizard.query_one("#nfs-folder").value = "/FILER/STORAGE01/NFS-03"
         await pilot.press("tab", "tab", "tab")
         await pilot.press("space")            # bind to an adapter
@@ -1178,7 +1178,7 @@ def test_add_datastore_wizard_picks_the_adapters(snap_compare, monkeypatch):
         await pilot.press("right")
         await pilot.pause()
         wizard.query_one("#nfs-name").value = "NFS-03"
-        wizard.query_one("#nfs-server").value = "zcore.cloud.zpod.io"
+        wizard.query_one("#nfs-server").value = "zcore.zcli-qa.zpod.io"
         wizard.query_one("#nfs-folder").value = "/FILER/STORAGE01/NFS-03"
         await pilot.press("tab", "tab", "tab")
         await pilot.press("space")
@@ -1237,7 +1237,7 @@ def test_add_datastore_wizard_ends_with_a_result_per_host(snap_compare, monkeypa
         await pilot.press("right")
         await pilot.pause()
         wizard.query_one("#nfs-name").value = "NFS-02"
-        wizard.query_one("#nfs-server").value = "zcore.cloud.zpod.io"
+        wizard.query_one("#nfs-server").value = "zcore.zcli-qa.zpod.io"
         wizard.query_one("#nfs-folder").value = "/FILER/STORAGE01/NFS-02"
         await pilot.press("tab", "tab", "tab")
         await pilot.press("space")                     # bind to an adapter

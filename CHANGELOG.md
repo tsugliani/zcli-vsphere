@@ -117,6 +117,33 @@ if it is stale.
 
 ### Added
 
+- **The demo fixture mirrors the environment the captures are taken in.** The TUI pictures
+  came from an invented estate — `zpod-dc01`, `zpod-cl01`, `esxi11.cloud.zpod.io`,
+  `vsanDatastore` — and the CLI pictures beside them from a real one. Same *kind* of object
+  after the last release, never the same object, and a reader invited to compare two
+  vCenters. The fixture now carries zcli-qa's datacenter, cluster, three hosts, the two
+  datastores under their real names, the five portgroups on `mgmt-domain-cl01-vds01`, and
+  the four boxes the captures are about: `zbox-35` and `zbox-36` on their static addresses,
+  `zbox-03` and `zbox-04` on the ones DHCP gave them. `vm info zbox-35` on a page now sits
+  beside a picture of `zbox-35`.
+
+  What the lab cannot illustrate stays: a datastore cluster, local datastores, standard
+  portgroups, a second switch, a host mid-evacuation. Those are the subjects of pages the
+  lab has nothing to show for, and a *state* like maintenance mode has to be reproducible
+  rather than borrowed from whatever the estate was doing that afternoon.
+
+  Three fixture bugs came out of it, all mine and all found by guards: VMs were spread over
+  four hosts when three remained, so a VM whose host had gone lost its cluster with it; two
+  new morefs collided with existing ones; and the host rows hard-coded the cluster name
+  instead of reading the constant, which broke every VM's path to its cluster.
+
+- **The demo fixture never reaches the network.** `rest.client_for` builds a client from
+  `session.env`, and this fixture carries a real `Environment` — so the moment its VMs
+  gained a managed object, the data-set section stopped being skipped and started calling a
+  live vCenter from inside the test suite. The answer varied with the network, which made
+  two screenshots flaky: a picture that sometimes had a section in it and sometimes did
+  not. The fixture refuses instantly now, the way a vCenter too old for data sets does.
+
 - **`vm hw upgrade` — raising a VM's virtual hardware version, on both surfaces.** The gap
   had teeth: vSphere Data Sets need hardware 20 or newer, a VM cloned from a template built
   before that arrives at 14, and the feature is present on the vCenter, present on the

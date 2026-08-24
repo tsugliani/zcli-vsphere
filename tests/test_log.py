@@ -246,7 +246,7 @@ def test_resolving_an_environment_says_which_source_won(monkeypatch, tmp_path):
     cfg = config.Config(
         default_env="cloud",
         environments={"cloud": config.Environment(
-            name="cloud", host="vcsa.cloud.zpod.io", user="admin@vsphere.local")},
+            name="cloud", host="vcsa.zcli-qa.zpod.io", user="admin@vsphere.local")},
     )
     config.resolve_env(cfg, None)
     config.resolve_env(cfg, "cloud")

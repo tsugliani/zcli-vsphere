@@ -18,8 +18,8 @@ from pyVmomi import vim
 from .config import Environment
 from .metrics import Alarm, RunningTask
 
-DC = "zpod-dc01"
-CLUSTER = "zpod-cl01"
+DC = "mgmt-domain-dc01"
+CLUSTER = "mgmt-domain-cl01"
 
 
 class _Ref:
@@ -77,6 +77,18 @@ class _ManagedVM:
         # "no snapshots" is telling the truth about this fixture rather than hiding a
         # section. Snapshots are read through `storage.py`, which wants a second stand-in.
         self.snapshot = None
+
+
+class _RefusedRest:
+    """Stands in for the REST client and refuses instantly, the way an older vCenter does.
+
+    Deterministic on purpose: the callers all treat a refusal as "this vCenter has no data
+    sets", log it once and draw the page without the section, which is exactly what the
+    fixture should show — it has no data sets either.
+    """
+
+    def request(self, method: str, path: str, **_kw):
+        raise RuntimeError("the demo fixture has no REST API")
 
 
 class _Mount:
@@ -147,7 +159,7 @@ def _vm(name, moref, path, state, cpu, mem_mb, ip, guest, tools="guestToolsRunni
         "config.firmware": "bios",
         "guest.ipAddress": ip,
         # Names in this fixture are already fully qualified where it matters; appending a
-        # domain to one produced "zcore.cloud.zpod.io.cloud.zpod.io".
+        # domain to one produced "zcore.zcli-qa.zpod.io.zcli-qa.zpod.io".
         # The guest's own idea of its name, which is not always the VM's: workloads here
         # report a different domain, exactly as they do when the naming convention in
         # vCenter and the one in DNS were decided by different teams.
@@ -200,7 +212,7 @@ def _host(name, moref, cpu_pct, mem_pct, vms, maint=False,
     return {
         "moref": moref,
         "name": name,
-        "path": f"/{DC}/host/zpod-cl01/{name}",
+        "path": f"/{DC}/host/{CLUSTER}/{name}",
         "tag": "h",
         "runtime.connectionState": "connected",
         "runtime.powerState": "poweredOn",
@@ -360,15 +372,31 @@ def _workloads() -> list[dict]:
     ]
     return [
         _vm(name, f"vm-2{index:03d}", f"/{DC}/vm/Workloads/{name}", state, cpu, mem, ip, guest,
-            host=f"host-{20 + index % 4}", domain="zpod.lab")
+            # Three hosts, as the mirrored cluster has. It was four, and a VM left
+            # pointing at the host that went lost its cluster with it — every
+            # relation from a VM upward runs through the host it is on.
+            host=f"host-{20 + index % 3}", domain="zcli-qa.zpod.io")
         for index, (name, cpu, mem, ip, state, guest) in enumerate(plan, start=1)
     ]
 
 
 ROWS: dict[str, list[dict]] = {
     "vm": _vapp_members() + _workloads() + [
+        _vm("zbox-03", "vm-3003", f"/{DC}/vm/Workloads/zbox-03", "poweredOn",
+            2, 4096, "10.60.59.58", DEBIAN, host="host-20", domain="zcli-qa.zpod.io"),
+        _vm("zbox-04", "vm-3004", f"/{DC}/vm/Workloads/zbox-04", "poweredOn",
+            2, 4096, "10.60.59.51", DEBIAN, host="host-21", domain="zcli-qa.zpod.io"),
+        # The four the website's captures are taken on. They exist here under the same
+        # names, on the same addresses, so a page's TUI picture and its CLI picture are
+        # about the same machine rather than about two estates that happen to share a
+        # layout. `zbox-35` and `zbox-36` are the static pair that carry the data sets;
+        # `zbox-03` and `zbox-04` take DHCP and live in the `zbox-lab` vApp.
+        _vm("zbox-35", "vm-3035", f"/{DC}/vm/zcli-templates/zbox-35", "poweredOn",
+            2, 4096, "10.60.59.35", DEBIAN, host="host-22", domain="zcli-qa.zpod.io"),
+        _vm("zbox-36", "vm-3036", f"/{DC}/vm/zcli-templates/zbox-36", "poweredOn",
+            2, 4096, "10.60.59.36", DEBIAN, host="host-22", domain="zcli-qa.zpod.io"),
         _vm("zbox-13.6", "vm-1042", f"/{DC}/vm/Infrastructure/zbox-13.6", "poweredOn",
-            2, 4096, "10.60.10.36", DEBIAN),
+            2, 4096, "10.60.59.30", DEBIAN),
         _vm("zpod-vcsa", "vm-1015", f"/{DC}/vm/Infrastructure/zpod-vcsa", "poweredOn",
             4, 21504, "10.60.10.10", PHOTON),
         _vm("zpod-router", "vm-1009", f"/{DC}/vm/Infrastructure/zpod-router", "poweredOn",
@@ -390,14 +418,17 @@ ROWS: dict[str, list[dict]] = {
         # Four hosts, four answers from the update check: two builds behind on 8.0, the
         # newest 8.0 there is, one host still on the 7.0 line — which must be offered 7.0
         # U3w and never 8.0 — and one in maintenance, which changes nothing about its build.
-        _host("esxi11.cloud.zpod.io", "host-20", 38, 61, 14, build="24022515"),
-        _host("esxi12.cloud.zpod.io", "host-21", 27, 44, 13, build="25429389"),
-        _host("esxi13.cloud.zpod.io", "host-22", 31, 57, 11,
+        _host("esxi11.zcli-qa.zpod.io", "host-20", 12, 75, 4, build="24022515"),
+        _host("esxi12.zcli-qa.zpod.io", "host-21", 16, 77, 4, build="25429389"),
+        # In maintenance, with its VMs still on it — a host mid-evacuation, which is the
+        # state the maintenance and evacuation pages are about and the one the lab is
+        # never in when a capture is taken. The inventory is mirrored; a *state* like this
+        # one is the fixture's own, because it has to be reproducible.
+        _host("esxi13.zcli-qa.zpod.io", "host-22", 19, 72, 8, maint=True,
               version="7.0.3", build="23794027"),
-        _host("esxi14.cloud.zpod.io", "host-23", 0, 0, 0, maint=True, build="24022515"),
     ],
     "ds": [
-        _ds("vsanDatastore", "datastore-11", "vsan", 141312, 108544, 61,
+        _ds("mgmt-domain-cl01-ds-vsan01", "datastore-11", "vsan", 2580, 1503, 16,
             folder="vSAN Storages"),
         _ds("ssd-01", "datastore-31", "vmfs6", 2979, 2903, 4,
             folder="Shared Storages/DatastoreCluster-SSD"),
@@ -407,7 +438,7 @@ ROWS: dict[str, list[dict]] = {
             folder="Shared Storages/DatastoreCluster-SSD"),
         _ds("ssd-04", "datastore-34", "vmfs6", 2979, 2902, 5,
             folder="Shared Storages/DatastoreCluster-SSD"),
-        _ds("nfs-templates", "datastore-41", "nfs41", 4096, 1204, 2,
+        _ds("NFS-01", "datastore-41", "nfs41", 1031, 1031, 0,
             folder="Shared Storages"),
         _ds("storageLocal-esxi11", "datastore-51", "vmfs6", 446, 402, 1,
             folder="Local Storages"),
@@ -420,19 +451,24 @@ ROWS: dict[str, list[dict]] = {
              _POD_MEMBERS, 11916, 11616),
     ],
     "pg": [
-        _pg("zpod-mgmt", "dvportgroup-42", "dvpg", "10", "zpod-dvs", "128", 31,
-            folder="zpod-dvs", switch_ref="dvs-30"),
-        _pg("zpod-vmotion", "dvportgroup-43", "dvpg", "20", "zpod-dvs", "128", 0,
-            folder="zpod-dvs", switch_ref="dvs-30"),
-        _pg("zpod-vsan", "dvportgroup-44", "dvpg", "30", "zpod-dvs", "128", 0,
-            folder="zpod-dvs", switch_ref="dvs-30"),
-        _pg("zpod-trunk", "dvportgroup-45", "dvpg", "0-4094", "zpod-dvs", "8", 4,
-            folder="zpod-dvs", switch_ref="dvs-30"),
+        _pg("mgmt-domain-cl01-vds01-pg-vm-mgmt", "dvportgroup-42", "dvpg", "untagged",
+            "mgmt-domain-cl01-vds01", "10", 16,
+            folder="mgmt-domain-cl01-vds01", switch_ref="dvs-30"),
+        _pg("mgmt-domain-cl01-vds01-pg-esx-mgmt", "dvportgroup-47", "dvpg", "untagged",
+            "mgmt-domain-cl01-vds01", "3", 0,
+            folder="mgmt-domain-cl01-vds01", switch_ref="dvs-30"),
+        _pg("mgmt-domain-cl01-vds01-pg-vmotion", "dvportgroup-43", "dvpg", "10",
+            "mgmt-domain-cl01-vds01", "8", 0,
+            folder="mgmt-domain-cl01-vds01", switch_ref="dvs-30"),
+        _pg("mgmt-domain-cl01-vds01-pg-vsan", "dvportgroup-44", "dvpg", "20",
+            "mgmt-domain-cl01-vds01", "8", 0,
+            folder="mgmt-domain-cl01-vds01", switch_ref="dvs-30"),
         # Every distributed switch has one, it is listed beside the real portgroups, and
         # placing a VM on it fails. A fixture without one proves nothing about the code
         # that has to tell them apart.
-        _pg("zpod-dvs-DVUplinks-30", "dvportgroup-46", "dvpg", "0-4094", "zpod-dvs", "12", 0,
-            folder="zpod-dvs", switch_ref="dvs-30", uplink=True),
+        _pg("mgmt-domain-cl01-DVUplinks-20", "dvportgroup-46", "dvpg", "0-4094",
+            "mgmt-domain-cl01-vds01", "6", 0,
+            folder="mgmt-domain-cl01-vds01", switch_ref="dvs-30", uplink=True),
         _pg("vrack-vlan-10", "dvportgroup-61", "dvpg", "10", "zpod-vrack", "128", 9,
             folder="vrack", switch_ref="dvs-31"),
         _pg("vrack-vlan-20", "dvportgroup-62", "dvpg", "20", "zpod-vrack", "128", 4,
@@ -447,11 +483,12 @@ ROWS: dict[str, list[dict]] = {
         _pg("Local PortGroup", "network-9", "std", "0", "Local vSwitch", "—", 1, hosts=1),
     ],
     "dvs": [
-        _dvs("zpod-dvs", "dvs-30", f"/{DC}/network/zpod-dvs/zpod-dvs"),
+        _dvs("mgmt-domain-cl01-vds01", "dvs-30",
+             f"/{DC}/network/mgmt-domain-cl01-vds01/mgmt-domain-cl01-vds01"),
         _dvs("zpod-vrack", "dvs-31", f"/{DC}/network/vrack/zpod-vrack"),
     ],
     "va": [
-        _vapp("zpod-cloud", "resgroup-v101", _VAPP_VMS["zpod-cloud"]),
+        _vapp("zbox-lab", "resgroup-v101", _VAPP_VMS["zpod-cloud"]),
         _vapp("zpod-netboot", "resgroup-v103", _VAPP_VMS["zpod-netboot"]),
         _vapp("zpod-vcf910", "resgroup-v102", _VAPP_VMS["zpod-vcf910"]),
     ],
@@ -662,11 +699,11 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
     for index, guest in enumerate(guests):
         workload = "/Workloads/" in guest.get("path", "")
         if guest.get("config.template"):
-            store, net = stores["nfs-templates"], nets["zpod-mgmt"]
+            store, net = stores["NFS-01"], nets["mgmt-domain-cl01-vds01-pg-vm-mgmt"]
         elif workload:
             store, net = ssds[index % len(ssds)], workload_nets[index % len(workload_nets)]
         else:
-            store, net = stores["vsanDatastore"], nets["zpod-mgmt"]
+            store, net = stores["mgmt-domain-cl01-ds-vsan01"], nets["mgmt-domain-cl01-vds01-pg-vm-mgmt"]
         store["vm"].append(_Ref(guest["moref"]))
         net["vm"].append(_Ref(guest["moref"]))
 
@@ -815,18 +852,18 @@ EVENTS = [
         "session 52a1c0de-9f3b-4a7c-8e21-6d5f0b2c9a11 established over the vSphere API",
         "administrator@cloud.zpod.io", 3),
     _event_type("VmPoweredOnEvent")(
-        "zbox-01 on esxi11.cloud.zpod.io in zpod-dc01 is powered on",
+        "zbox-01 on esxi11.zcli-qa.zpod.io in zpod-dc01 is powered on",
         "administrator@cloud.zpod.io", 9),
     _event_type("AlarmStatusChangedEvent")(
-        "Alarm 'Certificate Status' on vcsa.cloud.zpod.io changed from Green to Red",
+        "Alarm 'Certificate Status' on vcsa.zcli-qa.zpod.io changed from Green to Red",
         "system", 18),
     _event_type("DrsVmMigratedEvent")(
-        "DRS migrated zbox-01 from esxi12.cloud.zpod.io to esxi11.cloud.zpod.io in "
-        "cluster zpod-cl01 in zpod-dc01", "system", 34),
+        "DRS migrated zbox-01 from esxi12.zcli-qa.zpod.io to esxi11.zcli-qa.zpod.io in "
+        f"cluster {CLUSTER} in {DC}", "system", 34),
     _event_type("TaskEvent")(
         "Task: Deploy OVF template", "administrator@cloud.zpod.io", 51),
     _event_type("VmReconfiguredEvent")(
-        "Reconfigured zbox-02 on esxi13.cloud.zpod.io in zpod-dc01. "
+        "Reconfigured zbox-02 on esxi13.zcli-qa.zpod.io in zpod-dc01. "
         "Modified: config.hardware.memoryMB: 4096 -> 8192", "administrator@cloud.zpod.io", 67),
 ]
 
@@ -926,7 +963,7 @@ class DemoSession:
     env: Environment = field(
         default_factory=lambda: Environment(
             name="cloud",
-            host="vcsa.cloud.zpod.io",
+            host="vcsa.zcli-qa.zpod.io",
             user="administrator@cloud.zpod.io",
             insecure=True,
             api_version="8.0.3.0",
@@ -1023,6 +1060,14 @@ class DemoSession:
             for moref, devices in DEVICES.items()
         ]
 
+    # No REST client, ever. `rest.client_for` builds one on first use from `session.env`,
+    # and this fixture carries a real `Environment` — so the moment the demo VMs gained a
+    # managed object, the data-set section stopped being skipped and started making a live
+    # call to a real vCenter from a test. It was answered differently depending on the
+    # network, which made two screenshots flaky: a picture that sometimes had a section in
+    # it and sometimes did not. A fixture that reaches the network is not a fixture.
+    _rest = property(lambda self: _RefusedRest())
+
     def keep_alive(self, every: float = 600.0) -> None:
         """Nothing to keep alive: there is no session behind this one.
 
@@ -1118,11 +1163,11 @@ def _alarm(name, severity, entity, entity_type, minutes, acked_by="", entity_ref
 
 
 ALARMS = [
-    _alarm("Host connection and power state", "critical", "esxi13.cloud.zpod.io", "HostSystem", 4),
+    _alarm("Host connection and power state", "critical", "esxi13.zcli-qa.zpod.io", "HostSystem", 4),
     _alarm("Datastore usage on disk", "warning", "NFS-01", "Datastore", 37),
     _alarm("Virtual machine memory usage", "warning", "vcd", "VirtualMachine", 96,
            acked_by="CLOUD\\Administrator"),
-    _alarm("Host hardware sensor state", "unknown", "esxi12.cloud.zpod.io", "HostSystem", 210),
+    _alarm("Host hardware sensor state", "unknown", "esxi12.zcli-qa.zpod.io", "HostSystem", 210),
     # On the vCenter itself, not on anything inside it. The fixture had none, which is why
     # nothing noticed that a vCenter-level alarm appeared in the Alarms view and on no page
     # — certificate expiry is the real one, and it is the kind nobody sees coming.

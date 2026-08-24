@@ -385,7 +385,7 @@ def test_a_vm_on_two_datastores_is_not_counted_twice():
         def __init__(self, name):
             self.name = name
 
-    here = {"name": "vsanDatastore"}
-    assert _on_datastore(File("[vsanDatastore] vm/vm.vmdk"), here)
+    here = {"name": "mgmt-domain-cl01-ds-vsan01"}
+    assert _on_datastore(File("[mgmt-domain-cl01-ds-vsan01] vm/vm.vmdk"), here)
     assert not _on_datastore(File("[NFS-01] vm/vm_1.vmdk"), here)
     assert not _on_datastore(File(""), here)
