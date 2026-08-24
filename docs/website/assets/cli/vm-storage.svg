@@ -1,4 +1,4 @@
-<svg class="rich-terminal" viewBox="0 0 1202 1221.1999999999998" xmlns="http://www.w3.org/2000/svg">
+<svg class="rich-terminal" viewBox="0 0 1373 513.5999999999999" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -19,247 +19,125 @@
         font-weight: 700;
     }
 
-    .terminal-2092994627-matrix {
+    .terminal-642615360-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-2092994627-title {
+    .terminal-642615360-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-2092994627-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-2092994627-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-2092994627-r3 { fill: #ced6e0 }
-.terminal-2092994627-r4 { fill: #2b333f }
-.terminal-2092994627-r5 { fill: #2b333f;font-weight: bold }
-.terminal-2092994627-r6 { fill: #61bc8d }
-.terminal-2092994627-r7 { fill: #737e8c }
-.terminal-2092994627-r8 { fill: #5fb6b6;font-weight: bold }
-.terminal-2092994627-r9 { fill: #5fb6b6 }
-.terminal-2092994627-r10 { fill: #77bd83 }
-.terminal-2092994627-r11 { fill: #b2bf68 }
-.terminal-2092994627-r12 { fill: #84bd7d }
-.terminal-2092994627-r13 { fill: #92be76 }
-.terminal-2092994627-r14 { fill: #7cbd80 }
-.terminal-2092994627-r15 { fill: #6ebd87 }
-.terminal-2092994627-r16 { fill: #6dbd87 }
-.terminal-2092994627-r17 { fill: #71bd85 }
-.terminal-2092994627-r18 { fill: #6fbd87 }
-.terminal-2092994627-r19 { fill: #76bd83 }
-.terminal-2092994627-r20 { fill: #71bd86 }
-.terminal-2092994627-r21 { fill: #6fbd86 }
+    .terminal-642615360-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-642615360-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-642615360-r3 { fill: #ced6e0 }
+.terminal-642615360-r4 { fill: #2b333f }
+.terminal-642615360-r5 { fill: #2b333f;font-weight: bold }
+.terminal-642615360-r6 { fill: #61bc8d }
+.terminal-642615360-r7 { fill: #737e8c }
+.terminal-642615360-r8 { fill: #5fb6b6;font-weight: bold }
+.terminal-642615360-r9 { fill: #5fb6b6 }
+.terminal-642615360-r10 { fill: #e4695e }
+.terminal-642615360-r11 { fill: #a98cd8 }
+.terminal-642615360-r12 { fill: #8fa3c4 }
+.terminal-642615360-r13 { fill: #f0c24b }
+.terminal-642615360-r14 { fill: #77bd83 }
+.terminal-642615360-r15 { fill: #98be74 }
     </style>
 
     <defs>
-    <clipPath id="terminal-2092994627-clip-terminal">
-      <rect x="0" y="0" width="1182.3999999999999" height="1170.1999999999998" />
+    <clipPath id="terminal-642615360-clip-terminal">
+      <rect x="0" y="0" width="1353.1999999999998" height="462.59999999999997" />
     </clipPath>
-    <clipPath id="terminal-2092994627-line-0">
-    <rect x="0" y="1.5" width="1183.4" height="24.65"/>
+    <clipPath id="terminal-642615360-line-0">
+    <rect x="0" y="1.5" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-1">
-    <rect x="0" y="25.9" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-1">
+    <rect x="0" y="25.9" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-2">
-    <rect x="0" y="50.3" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-2">
+    <rect x="0" y="50.3" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-3">
-    <rect x="0" y="74.7" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-3">
+    <rect x="0" y="74.7" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-4">
-    <rect x="0" y="99.1" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-4">
+    <rect x="0" y="99.1" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-5">
-    <rect x="0" y="123.5" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-5">
+    <rect x="0" y="123.5" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-6">
-    <rect x="0" y="147.9" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-6">
+    <rect x="0" y="147.9" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-7">
-    <rect x="0" y="172.3" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-7">
+    <rect x="0" y="172.3" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-8">
-    <rect x="0" y="196.7" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-8">
+    <rect x="0" y="196.7" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-9">
-    <rect x="0" y="221.1" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-9">
+    <rect x="0" y="221.1" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-10">
-    <rect x="0" y="245.5" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-10">
+    <rect x="0" y="245.5" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-11">
-    <rect x="0" y="269.9" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-11">
+    <rect x="0" y="269.9" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-12">
-    <rect x="0" y="294.3" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-12">
+    <rect x="0" y="294.3" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-13">
-    <rect x="0" y="318.7" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-13">
+    <rect x="0" y="318.7" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-14">
-    <rect x="0" y="343.1" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-14">
+    <rect x="0" y="343.1" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-15">
-    <rect x="0" y="367.5" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-15">
+    <rect x="0" y="367.5" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-16">
-    <rect x="0" y="391.9" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-16">
+    <rect x="0" y="391.9" width="1354.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2092994627-line-17">
-    <rect x="0" y="416.3" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-18">
-    <rect x="0" y="440.7" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-19">
-    <rect x="0" y="465.1" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-20">
-    <rect x="0" y="489.5" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-21">
-    <rect x="0" y="513.9" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-22">
-    <rect x="0" y="538.3" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-23">
-    <rect x="0" y="562.7" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-24">
-    <rect x="0" y="587.1" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-25">
-    <rect x="0" y="611.5" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-26">
-    <rect x="0" y="635.9" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-27">
-    <rect x="0" y="660.3" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-28">
-    <rect x="0" y="684.7" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-29">
-    <rect x="0" y="709.1" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-30">
-    <rect x="0" y="733.5" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-31">
-    <rect x="0" y="757.9" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-32">
-    <rect x="0" y="782.3" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-33">
-    <rect x="0" y="806.7" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-34">
-    <rect x="0" y="831.1" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-35">
-    <rect x="0" y="855.5" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-36">
-    <rect x="0" y="879.9" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-37">
-    <rect x="0" y="904.3" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-38">
-    <rect x="0" y="928.7" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-39">
-    <rect x="0" y="953.1" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-40">
-    <rect x="0" y="977.5" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-41">
-    <rect x="0" y="1001.9" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-42">
-    <rect x="0" y="1026.3" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-43">
-    <rect x="0" y="1050.7" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-44">
-    <rect x="0" y="1075.1" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-45">
-    <rect x="0" y="1099.5" width="1183.4" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2092994627-line-46">
-    <rect x="0" y="1123.9" width="1183.4" height="24.65"/>
+<clipPath id="terminal-642615360-line-17">
+    <rect x="0" y="416.3" width="1354.2" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1200" height="1219.2" rx="8"/>
+    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1371" height="511.6" rx="8"/>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-2092994627-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-642615360-clip-terminal)">
     
-    <g class="terminal-2092994627-matrix">
-    <text class="terminal-2092994627-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-2092994627-line-0)">$&#160;</text><text class="terminal-2092994627-r2" x="24.4" y="20" textLength="805.2" clip-path="url(#terminal-2092994627-line-0)">zcli-vsphere&#160;-e&#160;cloud&#160;vm&#160;info&#160;vcsa&#160;-s&#160;&#x27;storage,&#160;guest-filesystems&#x27;</text><text class="terminal-2092994627-r3" x="1183.4" y="20" textLength="12.2" clip-path="url(#terminal-2092994627-line-0)">
-</text><text class="terminal-2092994627-r3" x="1183.4" y="44.4" textLength="12.2" clip-path="url(#terminal-2092994627-line-1)">
-</text><text class="terminal-2092994627-r4" x="24.4" y="68.8" textLength="24.4" clip-path="url(#terminal-2092994627-line-2)">╭─</text><text class="terminal-2092994627-r5" x="48.8" y="68.8" textLength="73.2" clip-path="url(#terminal-2092994627-line-2)">&#160;vcsa&#160;</text><text class="terminal-2092994627-r4" x="122" y="68.8" textLength="1037" clip-path="url(#terminal-2092994627-line-2)">─────────────────────────────────────────────────────────────────────────────────────</text><text class="terminal-2092994627-r4" x="1159" y="68.8" textLength="24.4" clip-path="url(#terminal-2092994627-line-2)">─╮</text><text class="terminal-2092994627-r3" x="1183.4" y="68.8" textLength="12.2" clip-path="url(#terminal-2092994627-line-2)">
-</text><text class="terminal-2092994627-r4" x="24.4" y="93.2" textLength="12.2" clip-path="url(#terminal-2092994627-line-3)">│</text><text class="terminal-2092994627-r6" x="48.8" y="93.2" textLength="146.4" clip-path="url(#terminal-2092994627-line-3)">●&#160;powered&#160;on</text><text class="terminal-2092994627-r7" x="195.2" y="93.2" textLength="658.8" clip-path="url(#terminal-2092994627-line-3)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;/Datacenter/vm/Discovered&#160;virtual&#160;machine/vcsa</text><text class="terminal-2092994627-r4" x="1171.2" y="93.2" textLength="12.2" clip-path="url(#terminal-2092994627-line-3)">│</text><text class="terminal-2092994627-r3" x="1183.4" y="93.2" textLength="12.2" clip-path="url(#terminal-2092994627-line-3)">
-</text><text class="terminal-2092994627-r4" x="24.4" y="117.6" textLength="1159" clip-path="url(#terminal-2092994627-line-4)">╰─────────────────────────────────────────────────────────────────────────────────────────────╯</text><text class="terminal-2092994627-r3" x="1183.4" y="117.6" textLength="12.2" clip-path="url(#terminal-2092994627-line-4)">
-</text><text class="terminal-2092994627-r3" x="1183.4" y="142" textLength="12.2" clip-path="url(#terminal-2092994627-line-5)">
-</text><text class="terminal-2092994627-r8" x="24.4" y="166.4" textLength="85.4" clip-path="url(#terminal-2092994627-line-6)">STORAGE</text><text class="terminal-2092994627-r3" x="1183.4" y="166.4" textLength="12.2" clip-path="url(#terminal-2092994627-line-6)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="190.8" textLength="170.8" clip-path="url(#terminal-2092994627-line-7)">allocated&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="190.8" textLength="97.6" clip-path="url(#terminal-2092994627-line-7)">741.8&#160;GB</text><text class="terminal-2092994627-r7" x="317.2" y="190.8" textLength="341.6" clip-path="url(#terminal-2092994627-line-7)">&#160;&#160;&#160;across&#160;17&#160;disks,&#160;all&#160;thin</text><text class="terminal-2092994627-r3" x="1183.4" y="190.8" textLength="12.2" clip-path="url(#terminal-2092994627-line-7)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="215.2" textLength="170.8" clip-path="url(#terminal-2092994627-line-8)">written&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r10" x="219.6" y="215.2" textLength="488" clip-path="url(#terminal-2092994627-line-8)">███░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░</text><text class="terminal-2092994627-r3" x="707.6" y="215.2" textLength="244" clip-path="url(#terminal-2092994627-line-8)">&#160;68.2&#160;GB&#160;of&#160;741.8&#160;GB</text><text class="terminal-2092994627-r7" x="951.6" y="215.2" textLength="48.8" clip-path="url(#terminal-2092994627-line-8)">&#160;&#160;9%</text><text class="terminal-2092994627-r3" x="1183.4" y="215.2" textLength="12.2" clip-path="url(#terminal-2092994627-line-8)">
-</text><text class="terminal-2092994627-r3" x="1183.4" y="239.6" textLength="12.2" clip-path="url(#terminal-2092994627-line-9)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="264" textLength="170.8" clip-path="url(#terminal-2092994627-line-10)">disk1&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="264" textLength="146.4" clip-path="url(#terminal-2092994627-line-10)">&#160;&#160;&#160;&#160;&#160;49&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="264" textLength="73.2" clip-path="url(#terminal-2092994627-line-10)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="264" textLength="219.6" clip-path="url(#terminal-2092994627-line-10)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="264" textLength="170.8" clip-path="url(#terminal-2092994627-line-10)">vcsa/vcsa.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="264" textLength="12.2" clip-path="url(#terminal-2092994627-line-10)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="288.4" textLength="170.8" clip-path="url(#terminal-2092994627-line-11)">disk2&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="288.4" textLength="146.4" clip-path="url(#terminal-2092994627-line-11)">&#160;&#160;&#160;&#160;&#160;&#160;7&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="288.4" textLength="73.2" clip-path="url(#terminal-2092994627-line-11)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="288.4" textLength="219.6" clip-path="url(#terminal-2092994627-line-11)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="288.4" textLength="195.2" clip-path="url(#terminal-2092994627-line-11)">vcsa/vcsa_1.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="288.4" textLength="12.2" clip-path="url(#terminal-2092994627-line-11)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="312.8" textLength="170.8" clip-path="url(#terminal-2092994627-line-12)">disk3&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="312.8" textLength="146.4" clip-path="url(#terminal-2092994627-line-12)">&#160;&#160;&#160;&#160;&#160;25&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="312.8" textLength="73.2" clip-path="url(#terminal-2092994627-line-12)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="312.8" textLength="219.6" clip-path="url(#terminal-2092994627-line-12)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="312.8" textLength="195.2" clip-path="url(#terminal-2092994627-line-12)">vcsa/vcsa_2.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="312.8" textLength="12.2" clip-path="url(#terminal-2092994627-line-12)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="337.2" textLength="170.8" clip-path="url(#terminal-2092994627-line-13)">disk4&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="337.2" textLength="146.4" clip-path="url(#terminal-2092994627-line-13)">&#160;&#160;&#160;&#160;&#160;50&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="337.2" textLength="73.2" clip-path="url(#terminal-2092994627-line-13)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="337.2" textLength="219.6" clip-path="url(#terminal-2092994627-line-13)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="337.2" textLength="195.2" clip-path="url(#terminal-2092994627-line-13)">vcsa/vcsa_3.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="337.2" textLength="12.2" clip-path="url(#terminal-2092994627-line-13)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="361.6" textLength="170.8" clip-path="url(#terminal-2092994627-line-14)">disk5&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="361.6" textLength="146.4" clip-path="url(#terminal-2092994627-line-14)">&#160;&#160;&#160;&#160;&#160;50&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="361.6" textLength="73.2" clip-path="url(#terminal-2092994627-line-14)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="361.6" textLength="219.6" clip-path="url(#terminal-2092994627-line-14)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="361.6" textLength="195.2" clip-path="url(#terminal-2092994627-line-14)">vcsa/vcsa_4.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="361.6" textLength="12.2" clip-path="url(#terminal-2092994627-line-14)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="386" textLength="170.8" clip-path="url(#terminal-2092994627-line-15)">disk6&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="386" textLength="146.4" clip-path="url(#terminal-2092994627-line-15)">&#160;&#160;&#160;&#160;&#160;10&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="386" textLength="73.2" clip-path="url(#terminal-2092994627-line-15)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="386" textLength="219.6" clip-path="url(#terminal-2092994627-line-15)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="386" textLength="195.2" clip-path="url(#terminal-2092994627-line-15)">vcsa/vcsa_5.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="386" textLength="12.2" clip-path="url(#terminal-2092994627-line-15)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="410.4" textLength="170.8" clip-path="url(#terminal-2092994627-line-16)">disk7&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="410.4" textLength="146.4" clip-path="url(#terminal-2092994627-line-16)">&#160;&#160;&#160;&#160;&#160;15&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="410.4" textLength="73.2" clip-path="url(#terminal-2092994627-line-16)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="410.4" textLength="219.6" clip-path="url(#terminal-2092994627-line-16)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="410.4" textLength="195.2" clip-path="url(#terminal-2092994627-line-16)">vcsa/vcsa_6.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="410.4" textLength="12.2" clip-path="url(#terminal-2092994627-line-16)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="434.8" textLength="170.8" clip-path="url(#terminal-2092994627-line-17)">disk8&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="434.8" textLength="146.4" clip-path="url(#terminal-2092994627-line-17)">&#160;&#160;&#160;&#160;&#160;25&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="434.8" textLength="73.2" clip-path="url(#terminal-2092994627-line-17)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="434.8" textLength="219.6" clip-path="url(#terminal-2092994627-line-17)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="434.8" textLength="195.2" clip-path="url(#terminal-2092994627-line-17)">vcsa/vcsa_7.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="434.8" textLength="12.2" clip-path="url(#terminal-2092994627-line-17)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="459.2" textLength="170.8" clip-path="url(#terminal-2092994627-line-18)">disk9&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="459.2" textLength="146.4" clip-path="url(#terminal-2092994627-line-18)">&#160;&#160;&#160;&#160;&#160;&#160;1&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="459.2" textLength="73.2" clip-path="url(#terminal-2092994627-line-18)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="459.2" textLength="219.6" clip-path="url(#terminal-2092994627-line-18)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="459.2" textLength="195.2" clip-path="url(#terminal-2092994627-line-18)">vcsa/vcsa_8.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="459.2" textLength="12.2" clip-path="url(#terminal-2092994627-line-18)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="483.6" textLength="170.8" clip-path="url(#terminal-2092994627-line-19)">disk10&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="483.6" textLength="146.4" clip-path="url(#terminal-2092994627-line-19)">&#160;&#160;&#160;&#160;&#160;10&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="483.6" textLength="73.2" clip-path="url(#terminal-2092994627-line-19)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="483.6" textLength="219.6" clip-path="url(#terminal-2092994627-line-19)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="483.6" textLength="195.2" clip-path="url(#terminal-2092994627-line-19)">vcsa/vcsa_9.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="483.6" textLength="12.2" clip-path="url(#terminal-2092994627-line-19)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="508" textLength="170.8" clip-path="url(#terminal-2092994627-line-20)">disk11&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="508" textLength="146.4" clip-path="url(#terminal-2092994627-line-20)">&#160;&#160;&#160;&#160;&#160;10&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="508" textLength="73.2" clip-path="url(#terminal-2092994627-line-20)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="508" textLength="219.6" clip-path="url(#terminal-2092994627-line-20)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="508" textLength="207.4" clip-path="url(#terminal-2092994627-line-20)">vcsa/vcsa_10.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="508" textLength="12.2" clip-path="url(#terminal-2092994627-line-20)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="532.4" textLength="170.8" clip-path="url(#terminal-2092994627-line-21)">disk12&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="532.4" textLength="146.4" clip-path="url(#terminal-2092994627-line-21)">&#160;&#160;&#160;&#160;100&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="532.4" textLength="73.2" clip-path="url(#terminal-2092994627-line-21)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="532.4" textLength="219.6" clip-path="url(#terminal-2092994627-line-21)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="532.4" textLength="207.4" clip-path="url(#terminal-2092994627-line-21)">vcsa/vcsa_11.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="532.4" textLength="12.2" clip-path="url(#terminal-2092994627-line-21)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="556.8" textLength="170.8" clip-path="url(#terminal-2092994627-line-22)">disk13&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="556.8" textLength="146.4" clip-path="url(#terminal-2092994627-line-22)">&#160;&#160;&#160;&#160;&#160;50&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="556.8" textLength="73.2" clip-path="url(#terminal-2092994627-line-22)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="556.8" textLength="219.6" clip-path="url(#terminal-2092994627-line-22)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="556.8" textLength="207.4" clip-path="url(#terminal-2092994627-line-22)">vcsa/vcsa_12.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="556.8" textLength="12.2" clip-path="url(#terminal-2092994627-line-22)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="581.2" textLength="170.8" clip-path="url(#terminal-2092994627-line-23)">disk14&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="581.2" textLength="146.4" clip-path="url(#terminal-2092994627-line-23)">&#160;&#160;&#160;&#160;&#160;25&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="581.2" textLength="73.2" clip-path="url(#terminal-2092994627-line-23)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="581.2" textLength="219.6" clip-path="url(#terminal-2092994627-line-23)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="581.2" textLength="207.4" clip-path="url(#terminal-2092994627-line-23)">vcsa/vcsa_13.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="581.2" textLength="12.2" clip-path="url(#terminal-2092994627-line-23)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="605.6" textLength="170.8" clip-path="url(#terminal-2092994627-line-24)">disk15&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="605.6" textLength="146.4" clip-path="url(#terminal-2092994627-line-24)">&#160;&#160;&#160;&#160;&#160;15&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="605.6" textLength="73.2" clip-path="url(#terminal-2092994627-line-24)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="605.6" textLength="219.6" clip-path="url(#terminal-2092994627-line-24)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="605.6" textLength="207.4" clip-path="url(#terminal-2092994627-line-24)">vcsa/vcsa_14.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="605.6" textLength="12.2" clip-path="url(#terminal-2092994627-line-24)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="630" textLength="170.8" clip-path="url(#terminal-2092994627-line-25)">disk16&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="630" textLength="146.4" clip-path="url(#terminal-2092994627-line-25)">&#160;&#160;&#160;&#160;100&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="630" textLength="73.2" clip-path="url(#terminal-2092994627-line-25)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="630" textLength="219.6" clip-path="url(#terminal-2092994627-line-25)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="630" textLength="207.4" clip-path="url(#terminal-2092994627-line-25)">vcsa/vcsa_15.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="630" textLength="12.2" clip-path="url(#terminal-2092994627-line-25)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="654.4" textLength="170.8" clip-path="url(#terminal-2092994627-line-26)">disk17&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r9" x="219.6" y="654.4" textLength="146.4" clip-path="url(#terminal-2092994627-line-26)">&#160;&#160;&#160;&#160;200&#160;GB&#160;&#160;</text><text class="terminal-2092994627-r7" x="366" y="654.4" textLength="73.2" clip-path="url(#terminal-2092994627-line-26)">thin&#160;&#160;</text><text class="terminal-2092994627-r9" x="439.2" y="654.4" textLength="219.6" clip-path="url(#terminal-2092994627-line-26)">NFS-01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="658.8" y="654.4" textLength="207.4" clip-path="url(#terminal-2092994627-line-26)">vcsa/vcsa_16.vmdk</text><text class="terminal-2092994627-r3" x="1183.4" y="654.4" textLength="12.2" clip-path="url(#terminal-2092994627-line-26)">
-</text><text class="terminal-2092994627-r7" x="48.8" y="678.8" textLength="170.8" clip-path="url(#terminal-2092994627-line-27)">cdrom1&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r7" x="219.6" y="678.8" textLength="353.8" clip-path="url(#terminal-2092994627-line-27)">CD/DVD&#160;drive&#160;0&#160;(disconnected)</text><text class="terminal-2092994627-r3" x="1183.4" y="678.8" textLength="12.2" clip-path="url(#terminal-2092994627-line-27)">
-</text><text class="terminal-2092994627-r3" x="1183.4" y="703.2" textLength="12.2" clip-path="url(#terminal-2092994627-line-28)">
-</text><text class="terminal-2092994627-r8" x="24.4" y="727.6" textLength="207.4" clip-path="url(#terminal-2092994627-line-29)">GUEST&#160;FILESYSTEMS</text><text class="terminal-2092994627-r3" x="1183.4" y="727.6" textLength="12.2" clip-path="url(#terminal-2092994627-line-29)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="752" textLength="268.4" clip-path="url(#terminal-2092994627-line-30)">/&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r11" x="317.2" y="752" textLength="573.4" clip-path="url(#terminal-2092994627-line-30)">█████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;34%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="752" textLength="280.6" clip-path="url(#terminal-2092994627-line-30)">15.9&#160;GB&#160;used&#160;of&#160;46.9&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="752" textLength="12.2" clip-path="url(#terminal-2092994627-line-30)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="776.4" textLength="268.4" clip-path="url(#terminal-2092994627-line-31)">/boot&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r12" x="317.2" y="776.4" textLength="573.4" clip-path="url(#terminal-2092994627-line-31)">█████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;15%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="776.4" textLength="244" clip-path="url(#terminal-2092994627-line-31)">72&#160;MB&#160;used&#160;of&#160;487&#160;MB</text><text class="terminal-2092994627-r3" x="1183.4" y="776.4" textLength="12.2" clip-path="url(#terminal-2092994627-line-31)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="800.8" textLength="268.4" clip-path="url(#terminal-2092994627-line-32)">/boot/efi&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r13" x="317.2" y="800.8" textLength="573.4" clip-path="url(#terminal-2092994627-line-32)">████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;21%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="800.8" textLength="219.6" clip-path="url(#terminal-2092994627-line-32)">2&#160;MB&#160;used&#160;of&#160;10&#160;MB</text><text class="terminal-2092994627-r3" x="1183.4" y="800.8" textLength="12.2" clip-path="url(#terminal-2092994627-line-32)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="825.2" textLength="268.4" clip-path="url(#terminal-2092994627-line-33)">/storage/archive&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r14" x="317.2" y="825.2" textLength="573.4" clip-path="url(#terminal-2092994627-line-33)">████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;11%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="825.2" textLength="268.4" clip-path="url(#terminal-2092994627-line-33)">5.6&#160;GB&#160;used&#160;of&#160;48.9&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="825.2" textLength="12.2" clip-path="url(#terminal-2092994627-line-33)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="849.6" textLength="268.4" clip-path="url(#terminal-2092994627-line-34)">/storage/autodeploy&#160;&#160;&#160;</text><text class="terminal-2092994627-r15" x="317.2" y="849.6" textLength="573.4" clip-path="url(#terminal-2092994627-line-34)">██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;5%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="849.6" textLength="256.2" clip-path="url(#terminal-2092994627-line-34)">528&#160;MB&#160;used&#160;of&#160;9.7&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="849.6" textLength="12.2" clip-path="url(#terminal-2092994627-line-34)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="874" textLength="268.4" clip-path="url(#terminal-2092994627-line-35)">/storage/core&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r16" x="317.2" y="874" textLength="573.4" clip-path="url(#terminal-2092994627-line-35)">██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;5%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="874" textLength="268.4" clip-path="url(#terminal-2092994627-line-35)">2.5&#160;GB&#160;used&#160;of&#160;48.9&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="874" textLength="12.2" clip-path="url(#terminal-2092994627-line-35)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="898.4" textLength="268.4" clip-path="url(#terminal-2092994627-line-36)">/storage/db&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r17" x="317.2" y="898.4" textLength="573.4" clip-path="url(#terminal-2092994627-line-36)">██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;7%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="898.4" textLength="256.2" clip-path="url(#terminal-2092994627-line-36)">682&#160;MB&#160;used&#160;of&#160;9.7&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="898.4" textLength="12.2" clip-path="url(#terminal-2092994627-line-36)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="922.8" textLength="268.4" clip-path="url(#terminal-2092994627-line-37)">/storage/dblog&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r18" x="317.2" y="922.8" textLength="573.4" clip-path="url(#terminal-2092994627-line-37)">██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;6%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="922.8" textLength="268.4" clip-path="url(#terminal-2092994627-line-37)">880&#160;MB&#160;used&#160;of&#160;14.7&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="922.8" textLength="12.2" clip-path="url(#terminal-2092994627-line-37)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="947.2" textLength="268.4" clip-path="url(#terminal-2092994627-line-38)">/storage/imagebuilder&#160;</text><text class="terminal-2092994627-r15" x="317.2" y="947.2" textLength="573.4" clip-path="url(#terminal-2092994627-line-38)">██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;5%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="947.2" textLength="256.2" clip-path="url(#terminal-2092994627-line-38)">528&#160;MB&#160;used&#160;of&#160;9.7&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="947.2" textLength="12.2" clip-path="url(#terminal-2092994627-line-38)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="971.6" textLength="268.4" clip-path="url(#terminal-2092994627-line-39)">/storage/lifecycle&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r10" x="317.2" y="971.6" textLength="573.4" clip-path="url(#terminal-2092994627-line-39)">███░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;9%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="971.6" textLength="268.4" clip-path="url(#terminal-2092994627-line-39)">9.0&#160;GB&#160;used&#160;of&#160;97.9&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="971.6" textLength="12.2" clip-path="url(#terminal-2092994627-line-39)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="996" textLength="268.4" clip-path="url(#terminal-2092994627-line-40)">/storage/log&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r19" x="317.2" y="996" textLength="573.4" clip-path="url(#terminal-2092994627-line-40)">███░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;9%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="996" textLength="268.4" clip-path="url(#terminal-2092994627-line-40)">4.2&#160;GB&#160;used&#160;of&#160;48.9&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="996" textLength="12.2" clip-path="url(#terminal-2092994627-line-40)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="1020.4" textLength="268.4" clip-path="url(#terminal-2092994627-line-41)">/storage/lvm_snapshot&#160;</text><text class="terminal-2092994627-r16" x="317.2" y="1020.4" textLength="573.4" clip-path="url(#terminal-2092994627-line-41)">██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;5%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="1020.4" textLength="292.8" clip-path="url(#terminal-2092994627-line-41)">10.0&#160;GB&#160;used&#160;of&#160;195.8&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="1020.4" textLength="12.2" clip-path="url(#terminal-2092994627-line-41)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="1044.8" textLength="268.4" clip-path="url(#terminal-2092994627-line-42)">/storage/netdump&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r20" x="317.2" y="1044.8" textLength="573.4" clip-path="url(#terminal-2092994627-line-42)">██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;7%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="1044.8" textLength="244" clip-path="url(#terminal-2092994627-line-42)">67&#160;MB&#160;used&#160;of&#160;982&#160;MB</text><text class="terminal-2092994627-r3" x="1183.4" y="1044.8" textLength="12.2" clip-path="url(#terminal-2092994627-line-42)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="1069.2" textLength="268.4" clip-path="url(#terminal-2092994627-line-43)">/storage/seat&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r21" x="317.2" y="1069.2" textLength="573.4" clip-path="url(#terminal-2092994627-line-43)">██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;6%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="1069.2" textLength="268.4" clip-path="url(#terminal-2092994627-line-43)">1.5&#160;GB&#160;used&#160;of&#160;24.4&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="1069.2" textLength="12.2" clip-path="url(#terminal-2092994627-line-43)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="1093.6" textLength="268.4" clip-path="url(#terminal-2092994627-line-44)">/storage/updatemgr&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r15" x="317.2" y="1093.6" textLength="573.4" clip-path="url(#terminal-2092994627-line-44)">██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;5%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="1093.6" textLength="268.4" clip-path="url(#terminal-2092994627-line-44)">5.3&#160;GB&#160;used&#160;of&#160;97.9&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="1093.6" textLength="12.2" clip-path="url(#terminal-2092994627-line-44)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="1118" textLength="268.4" clip-path="url(#terminal-2092994627-line-45)">/storage/vtsdb&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r15" x="317.2" y="1118" textLength="573.4" clip-path="url(#terminal-2092994627-line-45)">██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;5%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="1118" textLength="268.4" clip-path="url(#terminal-2092994627-line-45)">1.3&#160;GB&#160;used&#160;of&#160;24.4&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="1118" textLength="12.2" clip-path="url(#terminal-2092994627-line-45)">
-</text><text class="terminal-2092994627-r3" x="48.8" y="1142.4" textLength="268.4" clip-path="url(#terminal-2092994627-line-46)">/storage/vtsdblog&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2092994627-r15" x="317.2" y="1142.4" textLength="573.4" clip-path="url(#terminal-2092994627-line-46)">██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;5%&#160;&#160;</text><text class="terminal-2092994627-r7" x="890.6" y="1142.4" textLength="268.4" clip-path="url(#terminal-2092994627-line-46)">816&#160;MB&#160;used&#160;of&#160;14.7&#160;GB</text><text class="terminal-2092994627-r3" x="1183.4" y="1142.4" textLength="12.2" clip-path="url(#terminal-2092994627-line-46)">
-</text><text class="terminal-2092994627-r3" x="1183.4" y="1166.8" textLength="12.2" clip-path="url(#terminal-2092994627-line-47)">
+    <g class="terminal-642615360-matrix">
+    <text class="terminal-642615360-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-642615360-line-0)">$&#160;</text><text class="terminal-642615360-r2" x="24.4" y="20" textLength="866.2" clip-path="url(#terminal-642615360-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vm&#160;info&#160;zbox-35&#160;-s&#160;&#x27;storage,&#160;guest-filesystems&#x27;</text><text class="terminal-642615360-r3" x="1354.2" y="20" textLength="12.2" clip-path="url(#terminal-642615360-line-0)">
+</text><text class="terminal-642615360-r3" x="1354.2" y="44.4" textLength="12.2" clip-path="url(#terminal-642615360-line-1)">
+</text><text class="terminal-642615360-r4" x="24.4" y="68.8" textLength="24.4" clip-path="url(#terminal-642615360-line-2)">╭─</text><text class="terminal-642615360-r5" x="48.8" y="68.8" textLength="109.8" clip-path="url(#terminal-642615360-line-2)">&#160;zbox-35&#160;</text><text class="terminal-642615360-r4" x="158.6" y="68.8" textLength="1171.2" clip-path="url(#terminal-642615360-line-2)">────────────────────────────────────────────────────────────────────────────────────────────────</text><text class="terminal-642615360-r4" x="1329.8" y="68.8" textLength="24.4" clip-path="url(#terminal-642615360-line-2)">─╮</text><text class="terminal-642615360-r3" x="1354.2" y="68.8" textLength="12.2" clip-path="url(#terminal-642615360-line-2)">
+</text><text class="terminal-642615360-r4" x="24.4" y="93.2" textLength="12.2" clip-path="url(#terminal-642615360-line-3)">│</text><text class="terminal-642615360-r6" x="48.8" y="93.2" textLength="146.4" clip-path="url(#terminal-642615360-line-3)">●&#160;powered&#160;on</text><text class="terminal-642615360-r7" x="195.2" y="93.2" textLength="622.2" clip-path="url(#terminal-642615360-line-3)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;/mgmt-domain-dc01/vm/zcli-templates/zbox-35</text><text class="terminal-642615360-r4" x="1342" y="93.2" textLength="12.2" clip-path="url(#terminal-642615360-line-3)">│</text><text class="terminal-642615360-r3" x="1354.2" y="93.2" textLength="12.2" clip-path="url(#terminal-642615360-line-3)">
+</text><text class="terminal-642615360-r4" x="24.4" y="117.6" textLength="1329.8" clip-path="url(#terminal-642615360-line-4)">╰───────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text><text class="terminal-642615360-r3" x="1354.2" y="117.6" textLength="12.2" clip-path="url(#terminal-642615360-line-4)">
+</text><text class="terminal-642615360-r3" x="1354.2" y="142" textLength="12.2" clip-path="url(#terminal-642615360-line-5)">
+</text><text class="terminal-642615360-r8" x="24.4" y="166.4" textLength="85.4" clip-path="url(#terminal-642615360-line-6)">STORAGE</text><text class="terminal-642615360-r3" x="1354.2" y="166.4" textLength="12.2" clip-path="url(#terminal-642615360-line-6)">
+</text><text class="terminal-642615360-r7" x="48.8" y="190.8" textLength="170.8" clip-path="url(#terminal-642615360-line-7)">allocated&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-642615360-r9" x="219.6" y="190.8" textLength="85.4" clip-path="url(#terminal-642615360-line-7)">50.0&#160;GB</text><text class="terminal-642615360-r7" x="305" y="190.8" textLength="280.6" clip-path="url(#terminal-642615360-line-7)">&#160;&#160;&#160;across&#160;1&#160;disk,&#160;thick</text><text class="terminal-642615360-r3" x="1354.2" y="190.8" textLength="12.2" clip-path="url(#terminal-642615360-line-7)">
+</text><text class="terminal-642615360-r7" x="48.8" y="215.2" textLength="170.8" clip-path="url(#terminal-642615360-line-8)">written&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-642615360-r10" x="219.6" y="215.2" textLength="488" clip-path="url(#terminal-642615360-line-8)">████████████████████████████████████████</text><text class="terminal-642615360-r3" x="707.6" y="215.2" textLength="231.8" clip-path="url(#terminal-642615360-line-8)">&#160;78.5&#160;GB&#160;of&#160;50.0&#160;GB</text><text class="terminal-642615360-r7" x="939.4" y="215.2" textLength="73.2" clip-path="url(#terminal-642615360-line-8)">&#160;&#160;100%</text><text class="terminal-642615360-r3" x="1354.2" y="215.2" textLength="12.2" clip-path="url(#terminal-642615360-line-8)">
+</text><text class="terminal-642615360-r7" x="48.8" y="239.6" textLength="170.8" clip-path="url(#terminal-642615360-line-9)">swap&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-642615360-r11" x="219.6" y="239.6" textLength="73.2" clip-path="url(#terminal-642615360-line-9)">4.1&#160;GB</text><text class="terminal-642615360-r7" x="292.8" y="239.6" textLength="597.8" clip-path="url(#terminal-642615360-line-9)">&#160;&#160;&#160;memory&#160;that&#160;is&#160;not&#160;reserved,&#160;while&#160;the&#160;VM&#160;runs</text><text class="terminal-642615360-r3" x="1354.2" y="239.6" textLength="12.2" clip-path="url(#terminal-642615360-line-9)">
+</text><text class="terminal-642615360-r7" x="48.8" y="264" textLength="170.8" clip-path="url(#terminal-642615360-line-10)">maximum&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-642615360-r9" x="219.6" y="264" textLength="85.4" clip-path="url(#terminal-642615360-line-10)">50.0&#160;GB</text><text class="terminal-642615360-r9" x="305" y="264" textLength="73.2" clip-path="url(#terminal-642615360-line-10)">&#160;disks</text><text class="terminal-642615360-r7" x="378.2" y="264" textLength="61" clip-path="url(#terminal-642615360-line-10)">&#160;&#160;+&#160;&#160;</text><text class="terminal-642615360-r11" x="439.2" y="264" textLength="73.2" clip-path="url(#terminal-642615360-line-10)">4.1&#160;GB</text><text class="terminal-642615360-r11" x="512.4" y="264" textLength="61" clip-path="url(#terminal-642615360-line-10)">&#160;swap</text><text class="terminal-642615360-r7" x="573.4" y="264" textLength="61" clip-path="url(#terminal-642615360-line-10)">&#160;&#160;+&#160;&#160;</text><text class="terminal-642615360-r12" x="634.4" y="264" textLength="85.4" clip-path="url(#terminal-642615360-line-10)">28.4&#160;GB</text><text class="terminal-642615360-r12" x="719.8" y="264" textLength="170.8" clip-path="url(#terminal-642615360-line-10)">&#160;other&#160;objects</text><text class="terminal-642615360-r7" x="890.6" y="264" textLength="61" clip-path="url(#terminal-642615360-line-10)">&#160;&#160;=&#160;&#160;</text><text class="terminal-642615360-r13" x="951.6" y="264" textLength="85.4" clip-path="url(#terminal-642615360-line-10)">82.5&#160;GB</text><text class="terminal-642615360-r3" x="1354.2" y="264" textLength="12.2" clip-path="url(#terminal-642615360-line-10)">
+</text><text class="terminal-642615360-r7" x="48.8" y="288.4" textLength="170.8" clip-path="url(#terminal-642615360-line-11)">policy&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-642615360-r3" x="219.6" y="288.4" textLength="756.4" clip-path="url(#terminal-642615360-line-11)">mgmt-domain-cl01&#160;-&#160;Optimal&#160;Datastore&#160;Default&#160;Policy&#160;-&#160;AutoRAID</text><text class="terminal-642615360-r3" x="1354.2" y="288.4" textLength="12.2" clip-path="url(#terminal-642615360-line-11)">
+</text><text class="terminal-642615360-r3" x="1354.2" y="312.8" textLength="12.2" clip-path="url(#terminal-642615360-line-12)">
+</text><text class="terminal-642615360-r7" x="48.8" y="337.2" textLength="170.8" clip-path="url(#terminal-642615360-line-13)">disk1&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-642615360-r9" x="219.6" y="337.2" textLength="146.4" clip-path="url(#terminal-642615360-line-13)">&#160;&#160;&#160;&#160;&#160;50&#160;GB&#160;&#160;</text><text class="terminal-642615360-r7" x="366" y="337.2" textLength="73.2" clip-path="url(#terminal-642615360-line-13)">thick&#160;</text><text class="terminal-642615360-r9" x="439.2" y="337.2" textLength="317.2" clip-path="url(#terminal-642615360-line-13)">mgmt-domain-cl01-ds-vsan01</text><text class="terminal-642615360-r7" x="756.4" y="337.2" textLength="597.8" clip-path="url(#terminal-642615360-line-13)">876b8c6a-6814-6b42-98df-00505691579b/zbox-35.vmdk</text><text class="terminal-642615360-r3" x="1354.2" y="337.2" textLength="12.2" clip-path="url(#terminal-642615360-line-13)">
+</text><text class="terminal-642615360-r3" x="1354.2" y="361.6" textLength="12.2" clip-path="url(#terminal-642615360-line-14)">
+</text><text class="terminal-642615360-r8" x="24.4" y="386" textLength="207.4" clip-path="url(#terminal-642615360-line-15)">GUEST&#160;FILESYSTEMS</text><text class="terminal-642615360-r3" x="1354.2" y="386" textLength="12.2" clip-path="url(#terminal-642615360-line-15)">
+</text><text class="terminal-642615360-r3" x="48.8" y="410.4" textLength="73.2" clip-path="url(#terminal-642615360-line-16)">/&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-642615360-r14" x="122" y="410.4" textLength="573.4" clip-path="url(#terminal-642615360-line-16)">███░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;9%&#160;&#160;</text><text class="terminal-642615360-r7" x="695.4" y="410.4" textLength="268.4" clip-path="url(#terminal-642615360-line-16)">3.7&#160;GB&#160;used&#160;of&#160;40.9&#160;GB</text><text class="terminal-642615360-r3" x="1354.2" y="410.4" textLength="12.2" clip-path="url(#terminal-642615360-line-16)">
+</text><text class="terminal-642615360-r3" x="48.8" y="434.8" textLength="73.2" clip-path="url(#terminal-642615360-line-17)">/boot&#160;</text><text class="terminal-642615360-r15" x="122" y="434.8" textLength="573.4" clip-path="url(#terminal-642615360-line-17)">█████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;23%&#160;&#160;</text><text class="terminal-642615360-r7" x="695.4" y="434.8" textLength="256.2" clip-path="url(#terminal-642615360-line-17)">103&#160;MB&#160;used&#160;of&#160;446&#160;MB</text><text class="terminal-642615360-r3" x="1354.2" y="434.8" textLength="12.2" clip-path="url(#terminal-642615360-line-17)">
+</text><text class="terminal-642615360-r3" x="1354.2" y="459.2" textLength="12.2" clip-path="url(#terminal-642615360-line-18)">
 </text>
     </g>
     </g>

@@ -1,25 +1,25 @@
-<pre class="term"><span style="color: #61bc8d; font-weight: bold">$ </span><span style="color: #ced6e0; font-weight: bold">zcli-vsphere -e cloud cluster info Cluster -s &#x27;drs, high-availability&#x27;</span>
+<pre class="term"><span style="color: #61bc8d; font-weight: bold">$ </span><span style="color: #ced6e0; font-weight: bold">zcli-vsphere -e zcli-qa cluster info mgmt-domain-cl01 -s &#x27;drs, high-availability&#x27;</span>
 
-  <span style="color: #2b333f; text-decoration-color: #2b333f">╭─</span><span style="color: #2b333f; font-weight: bold"> Cluster </span><span style="color: #2b333f; text-decoration-color: #2b333f">─────────────────────────────────────────────────────────────────╮</span>
-  <span style="color: #2b333f; text-decoration-color: #2b333f">│</span> <span style="color: #737e8c; text-decoration-color: #737e8c">/Datacenter/host/Cluster</span>                                                  <span style="color: #2b333f; text-decoration-color: #2b333f">│</span>
-  <span style="color: #2b333f; text-decoration-color: #2b333f">╰───────────────────────────────────────────────────────────────────────────╯</span>
-                                                                               
-  <span style="color: #5fb6b6; font-weight: bold">DRS</span>                                                                          
-    <span style="color: #737e8c; text-decoration-color: #737e8c">enabled               </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">yes</span>                                                  
-    <span style="color: #737e8c; text-decoration-color: #737e8c">automation            </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">fullyAutomated</span>                                       
-    <span style="color: #737e8c; text-decoration-color: #737e8c">migration threshold   3 of 5 (moderate)</span>                                    
-    <span style="color: #737e8c; text-decoration-color: #737e8c">vm overrides          0</span>                                                    
-    <span style="color: #737e8c; text-decoration-color: #737e8c">rules                 0</span>                                                    
-    <span style="color: #737e8c; text-decoration-color: #737e8c">predictive drs        no</span>                                                   
-                                                                               
-  <span style="color: #5fb6b6; font-weight: bold">HIGH AVAILABILITY</span>                                                            
-    <span style="color: #737e8c; text-decoration-color: #737e8c">enabled               </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">yes</span>                                                  
-    <span style="color: #737e8c; text-decoration-color: #737e8c">host monitoring       </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">enabled</span>                                              
-    <span style="color: #737e8c; text-decoration-color: #737e8c">vm monitoring         vmMonitoringDisabled</span>                                 
-    <span style="color: #737e8c; text-decoration-color: #737e8c">admission control     disabled</span>                                             
-    <span style="color: #737e8c; text-decoration-color: #737e8c">policy                vim.cluster.FailoverLevel  tolerate 1 host failure(s)</span>
-    <span style="color: #737e8c; text-decoration-color: #737e8c">isolation response    none</span>                                                 
-    <span style="color: #737e8c; text-decoration-color: #737e8c">restart priority      medium</span>                                               
-    <span style="color: #737e8c; text-decoration-color: #737e8c">heartbeat datastores  allFeasibleDsWithUserPreference</span>                      
+  <span style="color: #2b333f; text-decoration-color: #2b333f">╭─</span><span style="color: #2b333f; font-weight: bold"> mgmt-domain-cl01 </span><span style="color: #2b333f; text-decoration-color: #2b333f">────────────────────────────────────────────────────────────╮</span>
+  <span style="color: #2b333f; text-decoration-color: #2b333f">│</span> <span style="color: #737e8c; text-decoration-color: #737e8c">/mgmt-domain-dc01/host/mgmt-domain-cl01</span>                                       <span style="color: #2b333f; text-decoration-color: #2b333f">│</span>
+  <span style="color: #2b333f; text-decoration-color: #2b333f">╰───────────────────────────────────────────────────────────────────────────────╯</span>
+                                                                                   
+  <span style="color: #5fb6b6; font-weight: bold">DRS</span>                                                                              
+    <span style="color: #737e8c; text-decoration-color: #737e8c">enabled               </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">yes</span>                                                      
+    <span style="color: #737e8c; text-decoration-color: #737e8c">automation            </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">fullyAutomated</span>                                           
+    <span style="color: #737e8c; text-decoration-color: #737e8c">migration threshold   3 of 5 (moderate)</span>                                        
+    <span style="color: #737e8c; text-decoration-color: #737e8c">vm overrides          0</span>                                                        
+    <span style="color: #737e8c; text-decoration-color: #737e8c">rules                 0</span>                                                        
+    <span style="color: #737e8c; text-decoration-color: #737e8c">predictive drs        no</span>                                                       
+                                                                                   
+  <span style="color: #5fb6b6; font-weight: bold">HIGH AVAILABILITY</span>                                                                
+    <span style="color: #737e8c; text-decoration-color: #737e8c">enabled               </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">yes</span>                                                      
+    <span style="color: #737e8c; text-decoration-color: #737e8c">host monitoring       </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">enabled</span>                                                  
+    <span style="color: #737e8c; text-decoration-color: #737e8c">vm monitoring         vmMonitoringOnly</span>                                         
+    <span style="color: #737e8c; text-decoration-color: #737e8c">admission control     </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">enabled</span>                                                  
+    <span style="color: #737e8c; text-decoration-color: #737e8c">policy                vim.cluster.FailoverResources  tolerate 1 host failure(s)</span>
+    <span style="color: #737e8c; text-decoration-color: #737e8c">isolation response    powerOff</span>                                                 
+    <span style="color: #737e8c; text-decoration-color: #737e8c">restart priority      medium</span>                                                   
+    <span style="color: #737e8c; text-decoration-color: #737e8c">heartbeat datastores  allFeasibleDsWithUserPreference</span>                          
 
 </pre>

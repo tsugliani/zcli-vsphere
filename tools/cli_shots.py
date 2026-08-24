@@ -41,64 +41,69 @@ from capture_size import CLI_WIDTH  # noqa: E402
 # when you ask it something it cannot answer is a feature, not a failure to screenshot.
 SHOTS: list[tuple] = [
     ("vm-list", ["vm", "list", "--limit", "8"]),
-    ("vm-info", ["vm", "info", "vcsa", "-s", "identity, utilisation, vmware-tools"]),
-    ("host-info", ["host", "info", "esxi11.cloud.zpod.io",
+    ("vm-info", ["vm", "info", "zbox-35", "-s", "identity, utilisation, vmware-tools"]),
+    ("host-info", ["host", "info", "esxi11.zcli-qa.zpod.io",
                    "-s", "state, hardware, load"]),
-    ("host-storage", ["host", "info", "esxi11.cloud.zpod.io", "-s", "storage-devices"]),
-    ("host-network", ["host", "info", "esxi11.cloud.zpod.io",
+    ("host-storage", ["host", "info", "esxi11.zcli-qa.zpod.io", "-s", "storage-devices"]),
+    ("host-network", ["host", "info", "esxi11.zcli-qa.zpod.io",
                       "-s", "network-topology, vmkernel-ports"]),
     ("ds-info", ["datastore", "info", "NFS-01"]),
-    ("find", ["find", "vcsa"]),
+    ("find", ["find", "zbox"]),
     ("updates", ["env", "version"]),
-    ("events", ["event", "esxi11.cloud.zpod.io", "-n", "8"]),
+    ("events", ["event", "esxi11.zcli-qa.zpod.io", "-n", "8"]),
     # The top-level twin of `events`, which is where this question now lives.
     ("tasks", ["task", "-n", "8"]),
     # The filters, which are what turn a wall of history into an answer.
     ("tasks-filtered", ["task", "-n", "60", "--name", "nas", "--since", "7d"]),
-    ("nic-targets", ["vm", "net", "targets", "vcsa"]),
-    ("inspect", ["inspect", "esxi11.cloud.zpod.io"]),
+    ("nic-targets", ["vm", "net", "targets", "zbox-35"]),
+    ("inspect", ["inspect", "esxi11.zcli-qa.zpod.io"]),
     # One per page that had no picture. Read-only every one of them: a screenshot is not
     # worth changing an estate for, and a console URL is never captured at all because it
     # carries a one-shot ticket.
-    ("find-all-envs", ["--all-envs", "find", "vcsa"]),
+    ("find-all-envs", ["--all-envs", "find", "zbox"]),
     # Two named environments, which is the other half of the same idea and the one the
     # "two vCenters, one question" page is about.
-    ("updates-two", ["-e", "cloud, timetest", "env", "version"]),
+    ("updates-two", ["-e", "zcli-qa, cloud", "env", "version"]),
     ("find-fields", ["find", "esxi", "--type", "h",
                      "--fields", "name,ver,cpu,mem", "--sort", "-cpu"]),
-    ("find-sections", ["host", "info", "esxi11.cloud.zpod.io", "--section", "?"], 2),
-    ("vm-utilisation", ["vm", "info", "vcsa", "-s", "utilisation, resources"]),
-    ("vm-storage", ["vm", "info", "vcsa", "-s", "storage, guest-filesystems"]),
-    ("vm-network", ["vm", "info", "vcsa", "-s", "network"]),
-    ("cluster-info", ["cluster", "info", "Cluster", "-s", "capacity, utilisation, per-host"]),
-    ("cluster-drs", ["cluster", "info", "Cluster", "-s", "drs, high-availability"]),
+    ("find-sections", ["host", "info", "esxi11.zcli-qa.zpod.io", "--section", "?"], 2),
+    ("vm-utilisation", ["vm", "info", "zbox-35", "-s", "utilisation, resources"]),
+    ("vm-storage", ["vm", "info", "zbox-35", "-s", "storage, guest-filesystems"]),
+    ("vm-network", ["vm", "info", "zbox-35", "-s", "network"]),
+    ("cluster-info", ["cluster", "info", "mgmt-domain-cl01", "-s", "capacity, utilisation, per-host"]),
+    ("cluster-drs", ["cluster", "info", "mgmt-domain-cl01", "-s", "drs, high-availability"]),
     # The only lab with vSAN, so this one names its own environment.
-    ("ds-vsan", ["datastore", "info", "mgmt-domain-cl01-ds-vsan01", "-s", "vsan"], 0,
-     "vcf910400"),
+    ("ds-vsan", ["datastore", "info", "mgmt-domain-cl01-ds-vsan01", "-s", "vsan"]),
     ("ds-list", ["datastore", "list"]),
     ("net-list", ["network", "list"]),
     ("host-list", ["host", "list"]),
-    ("host-evacuation", ["host", "info", "esxi11.cloud.zpod.io", "-s", "evacuation"]),
+    ("host-evacuation", ["host", "info", "esxi11.zcli-qa.zpod.io", "-s", "evacuation"]),
     ("template-list", ["template", "list"]),
     ("env-list", ["env", "list"]),
     # No `--json` shot: the tool refuses `--svg` alongside it, because machine output goes
     # straight to stdout and never reaches the recorder — the picture would be blank. The
     # website shows that payload as text, which is what it is.
-    ("refused", ["vm", "info", "vcsa", "--section", "nope"], 2),
-    ("related", ["related", "esxi11.cloud.zpod.io"]),
+    ("refused", ["vm", "info", "zbox-35", "--section", "nope"], 2),
+    ("related", ["related", "zbox-35"]),
     ("ls", ["ls", "/"]),
     ("index", ["index", "list"]),
     ("alarms", ["alarm", "list"]),
-    ("vapp-info", ["vapp", "list"]),
-    ("net-info", ["network", "info", "VM Network"]),
-    ("pool-info", ["pool", "list"]),
+    ("vapp-list", ["vapp", "list"]),
+    # `zbox-lab` holds the two DHCP boxes. A vApp had to exist for this to be a picture of
+    # anything: no lab had one, and the capture that stood here for releases was named
+    # `vapp-info` and contained `vapp list` — a listing under a name the website used on a
+    # page about reading *one*.
+    ("vapp-info", ["vapp", "info", "zbox-lab"]),
+    ("net-info", ["network", "info", "mgmt-domain-cl01-vds01-pg-vm-mgmt"]),
+    ("pool-list", ["pool", "list"]),
+    ("pool-info", ["pool", "info", "Resources"]),
     # No `--help` shot: Click prints it straight to stdout without going through the
     # console this records, so the picture would be blank. The keymap page shows the TUI's
     # help overlay instead, which is the same question answered by the other surface.
     ("doctor", ["doctor"]),
     # `vm snapshot` reads and only reads — see the note on `REFUSED_VERBS`. The tree is
     # the one worth a picture: the shape is the information.
-    ("snapshot-list", ["-e", "cloud, timetest, vcf910400", "vm", "snapshot", "list"]),
+    ("snapshot-list", ["-e", "zcli-qa, cloud", "vm", "snapshot", "list"]),
     ("snapshot-tree", ["-e", "vcf910400", "vm", "snapshot", "tree"]),
     ("snapshot-info", ["-e", "vcf910400", "vm", "snapshot", "info", "vcflicense"]),
     # The type markers, and the same listing without them.
@@ -109,21 +114,23 @@ SHOTS: list[tuple] = [
     # `--dry-run` is the only form of a mount a screenshot may be taken of: the verb
     # itself is refused below, and "this one would fail anyway" is exactly the reasoning
     # that shut a vCenter down once already.
+    # Short enough that the echoed command fits one line at the capture width: it wrapped,
+    # and the guard that the text half and the picture half of a capture agree reads the
+    # first line of each.
     ("ds-mount-plan", ["--dry-run", "datastore", "add", "NFS-06",
-                       "--server", "zcore.cloud.zpod.io",
-                       "--folder", "/FILER/STORAGE01/NFS-06", "--vmknic", "vmk0"]),
+                       "--server", "nfs.zcli-qa.zpod.io", "--folder", "/NFS-06"]),
     # Data sets, read rather than written. The access columns are the point of the picture:
     # `GUEST` is what decides whether the feature does anything at all, and the one set to
     # NONE is there so the warning is in the shot rather than described beside it.
-    ("guest-datasets", ["vm", "guest", "list", "guestset01"]),
+    ("guest-datasets", ["vm", "guest", "list", "zbox-35"]),
     # The other half of the bulk write: one `vm guest set-all` put this whole firewall
     # configuration on the VM, and this is it read back — including the nft rule, which is
     # the multi-line value most likely to have arrived as one line, and which happens to be
     # the rule that opens management ssh on a box you cannot yet reach.
-    ("guest-bundle", ["vm", "guest", "get-all", "guestset02", "-d", "com.zpod.fw"]),
+    ("guest-bundle", ["vm", "guest", "get-all", "zbox-36", "-d", "com.zpod.fw"]),
     # The other direction. Both keys here were written *by the guest* with
     # `vmtoolsd --cmd datasets-set-entry`, over no network, and read back from vCenter.
-    ("guest-beacon", ["vm", "guest", "get-all", "guestset01", "-d", "com.zpod.beacon"]),
+    ("guest-beacon", ["vm", "guest", "get-all", "zbox-35", "-d", "com.zpod.beacon"]),
     # Every environment's index, in inventory order, with what the index is for above it.
     ("index-refresh", ["index", "refresh", "--all-envs"]),
     # There was a `vm shutdown vcsa -y` here, captured for the power section on the

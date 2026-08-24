@@ -1,19 +1,19 @@
-<pre class="term"><span style="color: #61bc8d; font-weight: bold">$ </span><span style="color: #ced6e0; font-weight: bold">zcli-vsphere -e cloud vm info vcsa -s &#x27;utilisation, resources&#x27;</span>
+<pre class="term"><span style="color: #61bc8d; font-weight: bold">$ </span><span style="color: #ced6e0; font-weight: bold">zcli-vsphere -e zcli-qa vm info zbox-35 -s &#x27;utilisation, resources&#x27;</span>
 
-  <span style="color: #2b333f; text-decoration-color: #2b333f">╭─</span><span style="color: #2b333f; font-weight: bold"> vcsa </span><span style="color: #2b333f; text-decoration-color: #2b333f">────────────────────────────────────────────────────────────────────────────────╮</span>
-  <span style="color: #2b333f; text-decoration-color: #2b333f">│</span> <span style="color: #61bc8d; text-decoration-color: #61bc8d">● powered on</span><span style="color: #737e8c; text-decoration-color: #737e8c">        /Datacenter/vm/Discovered virtual machine/vcsa</span>                    <span style="color: #2b333f; text-decoration-color: #2b333f">│</span>
-  <span style="color: #2b333f; text-decoration-color: #2b333f">╰───────────────────────────────────────────────────────────────────────────────────────╯</span>
-                                                                                           
-  <span style="color: #5fb6b6; font-weight: bold">UTILISATION</span>                                                                              
-    <span style="color: #737e8c; text-decoration-color: #737e8c">cpu           </span><span style="color: #70bd86; text-decoration-color: #70bd86">██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   6%  </span><span style="color: #737e8c; text-decoration-color: #737e8c">0.80 / 12.37 GHz</span>          
-    <span style="color: #737e8c; text-decoration-color: #737e8c">mem active    </span><span style="color: #7bbd81; text-decoration-color: #7bbd81">████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  11%  </span><span style="color: #737e8c; text-decoration-color: #737e8c">2.3 / 21.0 GB</span>             
-    <span style="color: #737e8c; text-decoration-color: #737e8c">mem consumed  </span><span style="color: #5fb6b6; text-decoration-color: #5fb6b6">████████████████████████████████████████ 100%  </span><span style="color: #737e8c; text-decoration-color: #737e8c">21.0 / 21.0 GB on the host</span>
-    <span style="color: #737e8c; text-decoration-color: #737e8c">throughput    </span><span style="color: #8fa3c4; text-decoration-color: #8fa3c4">net 4 KB/s     </span><span style="color: #5fb6b6; text-decoration-color: #5fb6b6">disk r 0 KB/s     w 77 KB/s    </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">4 ms</span>                       
-    <span style="color: #737e8c; text-decoration-color: #737e8c">uptime        </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">4d 1h 3m</span>                                                                 
-                                                                                           
-  <span style="color: #5fb6b6; font-weight: bold">RESOURCES</span>                                                                                
-    <span style="color: #737e8c; text-decoration-color: #737e8c">cpu           4 vCPU · 1 core/socket</span>                                                   
-    <span style="color: #737e8c; text-decoration-color: #737e8c">memory        21 GB</span>                                                                    
-    <span style="color: #737e8c; text-decoration-color: #737e8c">hot-add       cpu enabled · memory enabled</span>                                             
+  <span style="color: #2b333f; text-decoration-color: #2b333f">╭─</span><span style="color: #2b333f; font-weight: bold"> zbox-35 </span><span style="color: #2b333f; text-decoration-color: #2b333f">───────────────────────────────────────────────────────────────────────────╮</span>
+  <span style="color: #2b333f; text-decoration-color: #2b333f">│</span> <span style="color: #61bc8d; text-decoration-color: #61bc8d">● powered on</span><span style="color: #737e8c; text-decoration-color: #737e8c">        /mgmt-domain-dc01/vm/zcli-templates/zbox-35</span>                     <span style="color: #2b333f; text-decoration-color: #2b333f">│</span>
+  <span style="color: #2b333f; text-decoration-color: #2b333f">╰─────────────────────────────────────────────────────────────────────────────────────╯</span>
+                                                                                         
+  <span style="color: #5fb6b6; font-weight: bold">UTILISATION</span>                                                                            
+    <span style="color: #737e8c; text-decoration-color: #737e8c">cpu           </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   0%  </span><span style="color: #737e8c; text-decoration-color: #737e8c">0.00 / 6.19 GHz</span>         
+    <span style="color: #737e8c; text-decoration-color: #737e8c">mem active    </span><span style="color: #e49c4e; text-decoration-color: #e49c4e">██████████████████████████████░░░░░░░░░░  75%  </span><span style="color: #737e8c; text-decoration-color: #737e8c">3.0 / 4.0 GB</span>            
+    <span style="color: #737e8c; text-decoration-color: #737e8c">mem consumed  </span><span style="color: #5fb6b6; text-decoration-color: #5fb6b6">██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  15%  </span><span style="color: #737e8c; text-decoration-color: #737e8c">0.6 / 4.0 GB on the host</span>
+    <span style="color: #737e8c; text-decoration-color: #737e8c">throughput    </span><span style="color: #8fa3c4; text-decoration-color: #8fa3c4">net 0 KB/s     </span><span style="color: #5fb6b6; text-decoration-color: #5fb6b6">disk r 0 KB/s     w 1 KB/s     </span><span style="color: #61bc8d; text-decoration-color: #61bc8d">2 ms</span>                     
+    <span style="color: #737e8c; text-decoration-color: #737e8c">uptime        </span><span style="color: #ced6e0; text-decoration-color: #ced6e0">0h 0m</span>                                                                  
+                                                                                         
+  <span style="color: #5fb6b6; font-weight: bold">RESOURCES</span>                                                                              
+    <span style="color: #737e8c; text-decoration-color: #737e8c">cpu           2 vCPU · 2 core/socket</span>                                                 
+    <span style="color: #737e8c; text-decoration-color: #737e8c">memory        4 GB</span>                                                                   
+    <span style="color: #737e8c; text-decoration-color: #737e8c">hot-add       cpu disabled · memory disabled</span>                                         
 
 </pre>

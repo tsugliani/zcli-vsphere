@@ -117,6 +117,28 @@ if it is stale.
 
 ### Added
 
+- **Every CLI capture is taken against one named environment, on objects that exist for
+  the purpose.** They were taken against whatever was connected: a `vm info` of `vcsa` —
+  the appliance *serving* the environment, which every power command refuses and which is a
+  poor subject for a page about reading a VM — a cluster called `Cluster`, a `find vcsa`,
+  data sets on a VM called `guestset01`, and three shots naming a different lab. `zcli-qa`
+  is the environment now, and `cloud` appears only where a command is showing off working
+  across two vCenters at once: `-e "zcli-qa, cloud"`.
+
+  Four VMs were built for it from the `zbox-13.6` template — `zbox-35` and `zbox-36` on
+  static addresses, `zbox-03` and `zbox-04` on DHCP — and the two static ones carry the
+  data sets the guest pages read, including one at `guest-access NONE` so the warning about
+  a set the guest cannot see is *in* the picture rather than described beside it. A `vApp`
+  had to be created for `vapp info` to be a picture of anything: no lab had one, which is
+  why the capture named `vapp-info` had contained `vapp list` for releases — a listing
+  under a name the website used on a page about reading one.
+
+  Two things surfaced while doing it, both worth knowing: data sets need virtual hardware
+  20 or newer and the template deploys at `vmx-14`, so the two static VMs had to be
+  upgraded — and `zcli-vsphere` has no command for that. And the OVA on the target carries
+  a property the catalog's cached descriptor does not (`guestinfo.zboxtui`, and no
+  `ssh_enabled`), so `--props` refused a key the catalog had shown as valid.
+
 - **Seven object types gained a detail-page picture, and two pages stopped showing the
   wrong object.** `test_detail_screen_vm` opened its page by pressing `down` four times
   from the tree root and screenshotting whatever it landed on; the tree's contents changed

@@ -84,7 +84,7 @@ RELEASES: tuple[Release, ...] = (
                 it lands and no way to land it but this.""",
                 tui="",
                 cli="guest-bundle",
-                command="zcli-vsphere vm guest get-all guestset02 -d com.zpod.fw",
+                command="zcli-vsphere vm guest get-all zbox-36 -d com.zpod.fw",
                 note="""Driven hard against a lab rather than reasoned about. The three
                 ceilings were bisected and one of them was wrong here — a description is
                 4096 bytes, not the documented 1024, so this tool had been refusing
@@ -106,7 +106,7 @@ RELEASES: tuple[Release, ...] = (
                 <code>NONE</code> both refuse it loudly.""",
                 tui="",
                 cli="guest-beacon",
-                command="zcli-vsphere vm guest get-all guestset01 -d com.zpod.beacon",
+                command="zcli-vsphere vm guest get-all zbox-35 -d com.zpod.beacon",
                 note="""Two things to design around, both measured: a guest-written value
                 carries <em>no provenance</em> — vCenter records nothing about who wrote it —
                 and reading several keys is several round trips, so a bundle read while the
@@ -125,7 +125,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="host_detail_update_block",
                 cli="host-network",
                 keys="Enter on a host",
-                command='zcli-vsphere host info esxi11 -s "network-topology, vmkernel-ports"',
+                command='zcli-vsphere host info esxi11.zcli-qa.zpod.io -s "network-topology, vmkernel-ports"',
             ),
             Case(
                 slug="rel-030-vmknics",
@@ -158,7 +158,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="help_overlay",
                 cli="find-sections",
                 keys="?",
-                command="zcli-vsphere host info esxi11 --section ?",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io --section ?",
             ),
         ),
     ),
@@ -199,7 +199,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="mount_pane_shows_what_each_host_said",
                 cli="ds-mount-plan",
                 keys="x, then m",
-                command="zcli-vsphere --dry-run datastore add NFS-06 --server zcore --folder /F/NFS-06",
+                command="zcli-vsphere --dry-run datastore add NFS-06 --server nfs.zcli-qa.zpod.io --folder /NFS-06",
                 note="""The reason a failure is readable at all: vCenter reports one as
                 <em>an error occurred during host configuration: .</em> and hides what the
                 host said in a field beside it. Every fault in this tool reads that field
@@ -218,7 +218,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="host_list_marks_what_is_behind",
                 cli="updates-two",
                 keys="u on a host or the vCenter",
-                command='zcli-vsphere -e "cloud, timetest" env version',
+                command='zcli-vsphere -e "zcli-qa, cloud" env version',
             ),
             Case(
                 slug="rel-025-names",
@@ -280,7 +280,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="mount_pane_shows_what_each_host_said",
                 cli="ds-mount-plan",
                 keys="x, then m",
-                command="zcli-vsphere --dry-run datastore add NFS-06 --server zcore --folder /F/NFS-06",
+                command="zcli-vsphere --dry-run datastore add NFS-06 --server nfs.zcli-qa.zpod.io --folder /NFS-06",
                 note="""There is no unmount, and a test enforces it: a datastore with a
                 running VM on it is not recoverable from this side of the API.""",
             ),
@@ -377,7 +377,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="explorer_with_two_vcenters",
                 cli="updates-two",
                 keys="a, to open a second vCenter in the tree",
-                command='zcli-vsphere -e "cloud, timetest" env version',
+                command='zcli-vsphere -e "zcli-qa, cloud" env version',
                 note="""Ctrl+K searches every vCenter open in the tree, and `@` still
                 reaches the ones you are not connected to.""",
             ),
@@ -448,7 +448,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="events_pane_filtered",
                 cli="events",
                 keys="v",
-                command="zcli-vsphere event esxi11 -n 8",
+                command="zcli-vsphere event esxi11.zcli-qa.zpod.io -n 8",
             ),
             Case(
                 slug="rel-022-text",
@@ -461,7 +461,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="every_pane_has_a_picture[inspector.InspectorScreen]",
                 cli="inspect",
                 keys="i",
-                command="zcli-vsphere inspect esxi11",
+                command="zcli-vsphere inspect esxi11.zcli-qa.zpod.io",
             ),
         ),
     ),
@@ -510,7 +510,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="every_pane_has_a_picture[detail.PromptScreen]",
                 cli="host-info",
                 keys="h",
-                command="zcli-vsphere host info esxi11 -s state, hardware, load",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io -s state, hardware, load",
             ),
         ),
     ),
@@ -530,7 +530,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="detail_screen_vm",
                 cli="find-sections",
                 keys="Enter",
-                command="zcli-vsphere host info esxi11 --section ?",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io --section ?",
             ),
             Case(
                 slug="rel-020-storage",
@@ -543,7 +543,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="explorer_storage",
                 cli="host-storage",
                 keys="4",
-                command="zcli-vsphere host info esxi11 -s storage-devices",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io -s storage-devices",
             ),
             Case(
                 slug="rel-020-updates",
@@ -569,7 +569,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="every_pane_has_a_picture[vmotion.VMotionScreen]",
                 cli="host-evacuation",
                 keys="V",
-                command="zcli-vsphere host info esxi11 -s evacuation",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io -s evacuation",
             ),
             Case(
                 slug="rel-020-events",
@@ -581,7 +581,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="events_pane_filtered",
                 cli="events",
                 keys="v",
-                command="zcli-vsphere event esxi11 -n 8",
+                command="zcli-vsphere event esxi11.zcli-qa.zpod.io -n 8",
             ),
         ),
     ),
@@ -596,75 +596,75 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "find-explorer": ("explorer_hosts_and_clusters", "ls", "zcli-vsphere ls /"),
     "find-lenses": ("explorer_storage", "ds-list", "zcli-vsphere datastore list"),
     "find-lists": ("network_list", "net-list", "zcli-vsphere network list"),
-    "find-palette": ("palette_groups_every_type", "find", "zcli-vsphere find vcsa"),
+    "find-palette": ("palette_groups_every_type", "find", "zcli-vsphere find zbox"),
     # The capture is a name search; the page is about addresses. Retaking it needs the
     # lab, which was unreachable when this was written — so the page states what the
     # picture actually shows, and the prose above it carries the address example.
-    "find-address": ("palette_finds_an_ip_address", "find", "zcli-vsphere find vcsa"),
+    "find-address": ("palette_finds_an_ip_address", "find", "zcli-vsphere find zbox"),
     "find-nothing": ("palette_no_matches", "refused",
-                     "zcli-vsphere vm info vcsa --section nope"),
+                     "zcli-vsphere vm info zbox-35 --section nope"),
     "find-advanced": ("search_view_options", "find-fields",
                       'zcli-vsphere find esxi --type h --fields "name,ver,cpu,mem"'),
     "find-across": ("explorer_with_two_vcenters", "find-all-envs",
-                    "zcli-vsphere --all-envs find vcsa"),
+                    "zcli-vsphere --all-envs find zbox"),
     # The index the page above reads from, and what refreshing every one of them prints.
     "find-index": ("palette_groups_every_type", "index", "zcli-vsphere index list"),
     "find-cli": ("search_pane", "find-sections",
-                 "zcli-vsphere host info esxi11 --section ?"),
-    "read-detail": ("detail_screen_vm", "vm-info", "zcli-vsphere vm info vcsa"),
+                 "zcli-vsphere host info esxi11.zcli-qa.zpod.io --section ?"),
+    "read-detail": ("detail_screen_vm", "vm-info", "zcli-vsphere vm info zbox-35"),
     "read-live": ("detail_screen_vm", "vm-utilisation",
-                  'zcli-vsphere vm info vcsa -s "utilisation, resources"'),
-    "read-host": ("detail_screen_host_maintenance", "host-info", "zcli-vsphere host info esxi11"),
+                  'zcli-vsphere vm info zbox-35 -s "utilisation, resources"'),
+    "read-host": ("detail_screen_host_maintenance", "host-info", "zcli-vsphere host info esxi11.zcli-qa.zpod.io"),
     "read-cluster": ("detail_screen_cluster", "cluster-info",
-                     'zcli-vsphere cluster info Cluster -s "capacity, utilisation"'),
-    "read-related": ("related_objects_for_a_vm", "related", "zcli-vsphere related esxi11"),
+                     'zcli-vsphere cluster info mgmt-domain-cl01 -s "capacity, utilisation"'),
+    "read-related": ("related_objects_for_a_vm", "related", "zcli-vsphere related zbox-35"),
     "read-copy": ("every_pane_has_a_picture[detail.CopyScreen]", "vm-info",
-                  "zcli-vsphere vm info vcsa"),
-    "read-events": ("events_pane_filtered", "events", "zcli-vsphere event esxi11 -n 8"),
+                  "zcli-vsphere vm info zbox-35"),
+    "read-events": ("events_pane_filtered", "events", "zcli-vsphere event esxi11.zcli-qa.zpod.io -n 8"),
     "read-alarms": ("alarm_pane", "alarms", "zcli-vsphere alarm list"),
     "storage-vm": ("detail_screen_vm", "vm-storage",
-                   'zcli-vsphere vm info vcsa -s "storage, guest-filesystems"'),
+                   'zcli-vsphere vm info zbox-35 -s "storage, guest-filesystems"'),
     "storage-mount": ("mount_pane_shows_what_each_host_said", "ds-mount-plan",
-                      'zcli-vsphere --dry-run datastore add NFS-06 --server zcore --folder /F/NFS-06'),
+                      'zcli-vsphere --dry-run datastore add NFS-06 --server nfs.zcli-qa.zpod.io --folder /NFS-06'),
     "storage-datastore": ("detail_screen_datastore", "ds-info",
                           "zcli-vsphere datastore info NFS-01"),
     "storage-vsan": ("detail_screen_vsan_datastore", "ds-vsan",
                      "zcli-vsphere datastore info mgmt-domain-cl01-ds-vsan01 -s vsan"),
     "storage-policy": ("detail_screen_vm", "vm-storage",
-                       "zcli-vsphere vm info vcsa -s storage"),
+                       "zcli-vsphere vm info zbox-35 -s storage"),
     "storage-snapshots": ("detail_screen_vm", "snapshot-tree",
                           "zcli-vsphere -e vcf910400 vm snapshot tree"),
     "storage-balance": ("detail_screen_vsan_datastore", "ds-list", "zcli-vsphere datastore list"),
     "storage-host": ("detail_screen_host_maintenance", "host-storage",
-                     "zcli-vsphere host info esxi11 -s storage-devices"),
-    "net-standard": ("network_list", "net-info", "zcli-vsphere network info 'VM Network'"),
+                     "zcli-vsphere host info esxi11.zcli-qa.zpod.io -s storage-devices"),
+    "net-standard": ("network_list", "net-info", "zcli-vsphere network info mgmt-domain-cl01-vds01-pg-vm-mgmt"),
     "net-topology": ("detail_screen_host_maintenance", "host-network",
-                     'zcli-vsphere host info esxi11 -s "network-topology, vmkernel-ports"'),
+                     'zcli-vsphere host info esxi11.zcli-qa.zpod.io -s "network-topology, vmkernel-ports"'),
     "net-vm": ("every_pane_has_a_picture[nics.NicScreen]", "vm-network",
-               "zcli-vsphere vm info vcsa -s network"),
+               "zcli-vsphere vm info zbox-35 -s network"),
     "op-actions": ("every_pane_has_a_picture[detail.ActionScreen]", "vm-info",
-                   "zcli-vsphere vm info vcsa"),
+                   "zcli-vsphere vm info zbox-35"),
     "op-nics": ("every_pane_has_a_picture[nics.NicScreen]", "nic-targets",
-                "zcli-vsphere vm net targets vcsa"),
+                "zcli-vsphere vm net targets zbox-35"),
     # The CLI half is the Tools block, not a power command: whether a guest operation can
     # reach this VM at all is what the section is about, and it is the read that answers
     # it. There was a captured `vm shutdown` here — see the note in tools/cli_shots.py.
     "op-power": ("every_pane_has_a_picture[detail.ConfirmActionScreen]",
-                 "vm-info", "zcli-vsphere vm info vcsa -s identity, utilisation, vmware-tools"),
+                 "vm-info", "zcli-vsphere vm info zbox-35 -s identity, utilisation, vmware-tools"),
     "op-maint": ("detail_screen_host_maintenance", "host-evacuation",
-                 "zcli-vsphere host info esxi11 -s evacuation"),
+                 "zcli-vsphere host info esxi11.zcli-qa.zpod.io -s evacuation"),
     "op-svmotion": ("svmotion_pane_shows_what_the_move_would_cost", "tasks-filtered",
                     "zcli-vsphere task --name relocate"),
     "op-console": ("every_pane_has_a_picture[detail.ConsoleScreen]", "", ""),
     # No TUI half: data sets are a CLI feature so far, and an empty string is how this
     # table says "nothing to show" rather than "nobody looked".
-    "op-datasets": ("", "guest-datasets", "zcli-vsphere vm guest list guestset01"),
+    "op-datasets": ("", "guest-datasets", "zcli-vsphere vm guest list zbox-35"),
     # The bundle read back, and the beacon the *guest* wrote. Both are readings: the shot
     # list refuses a mutating verb, and `set-all` is one however it is spelled.
     "op-datasets-bulk": ("", "guest-bundle",
-                         "zcli-vsphere vm guest get-all guestset02 -d com.zpod.fw"),
+                         "zcli-vsphere vm guest get-all zbox-36 -d com.zpod.fw"),
     "op-datasets-guest": ("", "guest-beacon",
-                          "zcli-vsphere vm guest get-all guestset01 -d com.zpod.beacon"),
+                          "zcli-vsphere vm guest get-all zbox-35 -d com.zpod.beacon"),
     "op-tasks": ("task_pane", "tasks", "zcli-vsphere task -n 8"),
     "op-xvmotion": ("every_pane_has_a_picture[xvmotion.XvMotionWizard]", "host-list",
                     "zcli-vsphere host list"),
@@ -673,7 +673,7 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "deploy-deploy": ("deploy_wizard", "vm-list", "zcli-vsphere vm list --limit 8"),
     "deploy-placement": ("compute_picker", "ds-list", "zcli-vsphere datastore list"),
     "deploy-properties": ("template_property_sheet", "vm-info",
-                          "zcli-vsphere vm info vcsa"),
+                          "zcli-vsphere vm info zbox-35"),
     "lifecycle-updates": ("host_detail_update_block", "updates", "zcli-vsphere env version"),
     "lifecycle-releases": ("release_pane", "updates", "zcli-vsphere env version"),
     "lifecycle-none": ("detail_says_when_no_release_data_was_fetched", "updates",
@@ -683,18 +683,18 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "auto-fields": ("search_view_options", "find-fields",
                     'zcli-vsphere find esxi --type h --fields "name,ver,cpu,mem" --sort -cpu'),
     "auto-envs": ("explorer_with_two_vcenters", "find-all-envs",
-                  "zcli-vsphere --all-envs find vcsa"),
+                  "zcli-vsphere --all-envs find zbox"),
     "auto-across": ("explorer_with_two_vcenters", "updates-two",
-                    'zcli-vsphere -e "cloud, timetest" env version'),
+                    'zcli-vsphere -e "zcli-qa, cloud" env version'),
     "auto-activity": ("task_pane", "tasks-filtered",
                       'zcli-vsphere task -n 60 --name nas --since 7d'),
     "auto-inspect": ("every_pane_has_a_picture[inspector.InspectorScreen]", "inspect",
-                     "zcli-vsphere inspect esxi11"),
+                     "zcli-vsphere inspect esxi11.zcli-qa.zpod.io"),
     "auto-json": ("every_pane_has_a_picture[detail.CopyScreen]", "", ""),
     "auto-logs": ("log_viewer", "doctor", "zcli-vsphere doctor"),
     "auto-exit": ("every_pane_has_a_picture[detail.ConfirmActionScreen]", "refused",
-                  "zcli-vsphere vm info vcsa --section nope"),
-    "auto-playbooks": ("", "find-all-envs", "zcli-vsphere --all-envs find vcsa"),
+                  "zcli-vsphere vm info zbox-35 --section nope"),
+    "auto-playbooks": ("", "find-all-envs", "zcli-vsphere --all-envs find zbox"),
     "connect-manage": ("env_manager", "env-list", "zcli-vsphere env list"),
     "connect-add": ("every_pane_has_a_picture[envs.EnvFormScreen]", "env-list",
                     "zcli-vsphere env list"),
@@ -711,13 +711,13 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "look-tree": ("explorer_vms_and_folders", "ls", "zcli-vsphere ls /"),
     "look-bars": ("host_list_marks_what_is_behind", "host-list", "zcli-vsphere host list"),
     # The rest of the pages that had a screen and no command.
-    "read-vm": ("detail_screen_vm", "vm-info", "zcli-vsphere vm info vcsa"),
+    "read-vm": ("detail_screen_vm", "vm-info", "zcli-vsphere vm info zbox-35"),
     "read-datastore": ("detail_screen_datastore", "ds-info", "zcli-vsphere datastore info NFS-01"),
     # The capture named `vapp-info` contains `vapp list` — one of two captures named
     # for a command they do not show (`pool-info` is the other). Stating the truth
     # here rather than the intent: the page is honest and wrong-shaped until the
     # capture is re-taken as a real `vapp info`, which needs a live vCenter.
-    "read-vapp": ("detail_screen_vapp", "vapp-info", "zcli-vsphere vapp list"),
+    "read-vapp": ("detail_screen_vapp", "vapp-info", "zcli-vsphere vapp info zbox-lab"),
     "net-list": ("network_list", "net-list", "zcli-vsphere network list"),
     "op-alarms": ("alarm_pane", "alarms", "zcli-vsphere alarm list"),
     "deploy-add": ("template_add_form", "template-list", "zcli-vsphere template list"),
@@ -729,7 +729,7 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     # The CLI's own "what can I ask for": `--help` cannot be captured, so this is the
     # same idea one level down.
     "look-help": ("help_overlay", "find-sections",
-                  "zcli-vsphere host info esxi11 --section ?"),
+                  "zcli-vsphere host info esxi11.zcli-qa.zpod.io --section ?"),
 }
 
 
@@ -902,7 +902,7 @@ TOPICS: tuple[Page, ...] = (
                 tui="palette_groups_every_type",
                 cli="find",
                 keys="Ctrl+K",
-                command="zcli-vsphere -e cloud find vcsa",
+                command="zcli-vsphere -e zcli-qa find zbox",
             ),
             Case(
                 slug="by-address",
@@ -912,7 +912,7 @@ TOPICS: tuple[Page, ...] = (
                 tui="palette_finds_a_mac_address",
                 cli="find-all-envs",
                 keys="Ctrl+K",
-                command="zcli-vsphere --all-envs find vcsa",
+                command="zcli-vsphere --all-envs find zbox",
                 note="""The command takes a list of environments, and every row says which
                 vCenter it came from. One that will not answer falls back to its cached
                 index, with the age on the row.""",
@@ -937,7 +937,7 @@ TOPICS: tuple[Page, ...] = (
                 tui="detail_screen_vm",
                 cli="vm-info",
                 keys="Enter on a VM",
-                command='zcli-vsphere vm info vcsa -s "identity, utilisation, vmware-tools"',
+                command='zcli-vsphere vm info zbox-35 -s "identity, utilisation, vmware-tools"',
             ),
             Case(
                 slug="host",
@@ -948,7 +948,7 @@ TOPICS: tuple[Page, ...] = (
                 tui="vcenter_detail",
                 cli="host-info",
                 keys="Enter on a host",
-                command='zcli-vsphere host info esxi11 -s "state, hardware, load"',
+                command='zcli-vsphere host info esxi11.zcli-qa.zpod.io -s "state, hardware, load"',
             ),
             Case(
                 slug="host-storage",
@@ -958,7 +958,7 @@ TOPICS: tuple[Page, ...] = (
                 accounts for is checked against the partition table, so a detached
                 datastore reads <em>vmfs unmounted</em> rather than <em>none</em>.""",
                 cli="host-storage",
-                command="zcli-vsphere host info esxi11 -s storage-devices",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io -s storage-devices",
                 note="""<em>none</em> is what somebody reads immediately before
                 reformatting a disk, which is why the unmounted case is orange.""",
             ),
@@ -968,7 +968,7 @@ TOPICS: tuple[Page, ...] = (
                 prose="""The switch topology with the uplinks joined to their portgroups,
                 then every VMkernel port with the services it carries.""",
                 cli="host-network",
-                command='zcli-vsphere host info esxi11 -s "network-topology, vmkernel-ports"',
+                command='zcli-vsphere host info esxi11.zcli-qa.zpod.io -s "network-topology, vmkernel-ports"',
             ),
             Case(
                 slug="datastore",
@@ -990,7 +990,7 @@ TOPICS: tuple[Page, ...] = (
                 descend.""",
                 cli="inspect",
                 keys="x  i",
-                command="zcli-vsphere inspect esxi11",
+                command="zcli-vsphere inspect esxi11.zcli-qa.zpod.io",
             ),
         ),
     ),
@@ -1012,7 +1012,7 @@ TOPICS: tuple[Page, ...] = (
                 tui="events_pane_filtered",
                 cli="events",
                 keys="v",
-                command="zcli-vsphere event esxi11 -n 8",
+                command="zcli-vsphere event esxi11.zcli-qa.zpod.io -n 8",
             ),
             Case(
                 slug="tasks",
@@ -1056,7 +1056,7 @@ TOPICS: tuple[Page, ...] = (
                 same list.""",
                 cli="nic-targets",
                 keys="x  w",
-                command="zcli-vsphere vm net targets vcsa",
+                command="zcli-vsphere vm net targets zbox-35",
                 note="""Not every network in the vCenter: a portgroup on a switch this host
                 is not attached to is accepted by <code>ReconfigVM_Task</code> and then
                 leaves the guest on a network with no uplink.""",
@@ -1071,7 +1071,7 @@ TOPICS: tuple[Page, ...] = (
                 tui="host_detail_update_block",
                 cli="updates-two",
                 keys="x  u",
-                command='zcli-vsphere -e "cloud, timetest" env version',
+                command='zcli-vsphere -e "zcli-qa, cloud" env version',
             ),
         ),
     ),
@@ -1132,7 +1132,7 @@ TOPICS: tuple[Page, ...] = (
                 answer. Exit 2 is usage, and a script can branch on it.""",
                 tui="every_pane_has_a_picture[detail.ConfirmActionScreen]",
                 cli="refused",
-                command="zcli-vsphere vm info vcsa --section nope",
+                command="zcli-vsphere vm info zbox-35 --section nope",
             ),
         ),
     ),
@@ -1174,7 +1174,7 @@ TOPICS: tuple[Page, ...] = (
                 tui="palette_finds_an_ip_address",
                 cli="find-all-envs",
                 keys="Ctrl+K",
-                command="zcli-vsphere --all-envs find vcsa",
+                command="zcli-vsphere --all-envs find zbox",
             ),
         ),
         extra=_reference("compare"),

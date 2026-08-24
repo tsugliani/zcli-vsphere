@@ -1,4 +1,4 @@
-<svg class="rich-terminal" viewBox="0 0 1153 489.2" xmlns="http://www.w3.org/2000/svg">
+<svg class="rich-terminal" viewBox="0 0 811 269.6" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -19,111 +19,75 @@
         font-weight: 700;
     }
 
-    .terminal-722511627-matrix {
+    .terminal-4001356543-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-722511627-title {
+    .terminal-4001356543-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-722511627-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-722511627-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-722511627-r3 { fill: #ced6e0 }
-.terminal-722511627-r4 { fill: #737e8c }
-.terminal-722511627-r5 { fill: #f0c24b }
+    .terminal-4001356543-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-4001356543-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-4001356543-r3 { fill: #ced6e0 }
+.terminal-4001356543-r4 { fill: #737e8c }
+.terminal-4001356543-r5 { fill: #f0c24b }
     </style>
 
     <defs>
-    <clipPath id="terminal-722511627-clip-terminal">
-      <rect x="0" y="0" width="1133.6" height="438.2" />
+    <clipPath id="terminal-4001356543-clip-terminal">
+      <rect x="0" y="0" width="792.0" height="218.6" />
     </clipPath>
-    <clipPath id="terminal-722511627-line-0">
-    <rect x="0" y="1.5" width="1134.6" height="24.65"/>
+    <clipPath id="terminal-4001356543-line-0">
+    <rect x="0" y="1.5" width="793" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-722511627-line-1">
-    <rect x="0" y="25.9" width="1134.6" height="24.65"/>
+<clipPath id="terminal-4001356543-line-1">
+    <rect x="0" y="25.9" width="793" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-722511627-line-2">
-    <rect x="0" y="50.3" width="1134.6" height="24.65"/>
+<clipPath id="terminal-4001356543-line-2">
+    <rect x="0" y="50.3" width="793" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-722511627-line-3">
-    <rect x="0" y="74.7" width="1134.6" height="24.65"/>
+<clipPath id="terminal-4001356543-line-3">
+    <rect x="0" y="74.7" width="793" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-722511627-line-4">
-    <rect x="0" y="99.1" width="1134.6" height="24.65"/>
+<clipPath id="terminal-4001356543-line-4">
+    <rect x="0" y="99.1" width="793" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-722511627-line-5">
-    <rect x="0" y="123.5" width="1134.6" height="24.65"/>
+<clipPath id="terminal-4001356543-line-5">
+    <rect x="0" y="123.5" width="793" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-722511627-line-6">
-    <rect x="0" y="147.9" width="1134.6" height="24.65"/>
+<clipPath id="terminal-4001356543-line-6">
+    <rect x="0" y="147.9" width="793" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-722511627-line-7">
-    <rect x="0" y="172.3" width="1134.6" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-722511627-line-8">
-    <rect x="0" y="196.7" width="1134.6" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-722511627-line-9">
-    <rect x="0" y="221.1" width="1134.6" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-722511627-line-10">
-    <rect x="0" y="245.5" width="1134.6" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-722511627-line-11">
-    <rect x="0" y="269.9" width="1134.6" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-722511627-line-12">
-    <rect x="0" y="294.3" width="1134.6" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-722511627-line-13">
-    <rect x="0" y="318.7" width="1134.6" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-722511627-line-14">
-    <rect x="0" y="343.1" width="1134.6" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-722511627-line-15">
-    <rect x="0" y="367.5" width="1134.6" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-722511627-line-16">
-    <rect x="0" y="391.9" width="1134.6" height="24.65"/>
+<clipPath id="terminal-4001356543-line-7">
+    <rect x="0" y="172.3" width="793" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1151" height="487.2" rx="8"/>
+    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="809" height="267.6" rx="8"/>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-722511627-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-4001356543-clip-terminal)">
     
-    <g class="terminal-722511627-matrix">
-    <text class="terminal-722511627-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-722511627-line-0)">$&#160;</text><text class="terminal-722511627-r2" x="24.4" y="20" textLength="780.8" clip-path="url(#terminal-722511627-line-0)">zcli-vsphere&#160;-e&#160;cloud&#160;vm&#160;guest&#160;get-all&#160;guestset02&#160;-d&#160;com.zpod.fw</text><text class="terminal-722511627-r3" x="1134.6" y="20" textLength="12.2" clip-path="url(#terminal-722511627-line-0)">
-</text><text class="terminal-722511627-r3" x="1134.6" y="44.4" textLength="12.2" clip-path="url(#terminal-722511627-line-1)">
-</text><text class="terminal-722511627-r4" x="24.4" y="68.8" textLength="219.6" clip-path="url(#terminal-722511627-line-2)">KEY&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r4" x="268.4" y="68.8" textLength="866.2" clip-path="url(#terminal-722511627-line-2)">VALUE&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r3" x="1134.6" y="68.8" textLength="12.2" clip-path="url(#terminal-722511627-line-2)">
-</text><text class="terminal-722511627-r3" x="24.4" y="93.2" textLength="219.6" clip-path="url(#terminal-722511627-line-3)">lan_if&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r5" x="268.4" y="93.2" textLength="866.2" clip-path="url(#terminal-722511627-line-3)">eth1&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r3" x="1134.6" y="93.2" textLength="12.2" clip-path="url(#terminal-722511627-line-3)">
-</text><text class="terminal-722511627-r3" x="24.4" y="117.6" textLength="219.6" clip-path="url(#terminal-722511627-line-4)">mgmt_cidr&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r5" x="268.4" y="117.6" textLength="866.2" clip-path="url(#terminal-722511627-line-4)">10.60.71.0/24&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r3" x="1134.6" y="117.6" textLength="12.2" clip-path="url(#terminal-722511627-line-4)">
-</text><text class="terminal-722511627-r3" x="24.4" y="142" textLength="219.6" clip-path="url(#terminal-722511627-line-5)">nft_rules&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r5" x="268.4" y="142" textLength="866.2" clip-path="url(#terminal-722511627-line-5)">table&#160;inet&#160;filter&#160;{&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r3" x="1134.6" y="142" textLength="12.2" clip-path="url(#terminal-722511627-line-5)">
-</text><text class="terminal-722511627-r5" x="268.4" y="166.4" textLength="866.2" clip-path="url(#terminal-722511627-line-6)">&#160;&#160;chain&#160;input&#160;{&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r3" x="1134.6" y="166.4" textLength="12.2" clip-path="url(#terminal-722511627-line-6)">
-</text><text class="terminal-722511627-r5" x="268.4" y="190.8" textLength="866.2" clip-path="url(#terminal-722511627-line-7)">&#160;&#160;&#160;&#160;type&#160;filter&#160;hook&#160;input&#160;priority&#160;0;&#160;policy&#160;drop;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r3" x="1134.6" y="190.8" textLength="12.2" clip-path="url(#terminal-722511627-line-7)">
-</text><text class="terminal-722511627-r5" x="268.4" y="215.2" textLength="866.2" clip-path="url(#terminal-722511627-line-8)">&#160;&#160;&#160;&#160;ct&#160;state&#160;established,related&#160;accept&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r3" x="1134.6" y="215.2" textLength="12.2" clip-path="url(#terminal-722511627-line-8)">
-</text><text class="terminal-722511627-r5" x="268.4" y="239.6" textLength="866.2" clip-path="url(#terminal-722511627-line-9)">&#160;&#160;&#160;&#160;iifname&#160;&quot;lo&quot;&#160;accept&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r3" x="1134.6" y="239.6" textLength="12.2" clip-path="url(#terminal-722511627-line-9)">
-</text><text class="terminal-722511627-r5" x="268.4" y="264" textLength="866.2" clip-path="url(#terminal-722511627-line-10)">&#160;&#160;&#160;&#160;ip&#160;saddr&#160;10.60.71.0/24&#160;tcp&#160;dport&#160;22&#160;accept&#160;comment&#160;&quot;management&#160;ssh&quot;</text><text class="terminal-722511627-r3" x="1134.6" y="264" textLength="12.2" clip-path="url(#terminal-722511627-line-10)">
-</text><text class="terminal-722511627-r5" x="268.4" y="288.4" textLength="866.2" clip-path="url(#terminal-722511627-line-11)">&#160;&#160;}&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r3" x="1134.6" y="288.4" textLength="12.2" clip-path="url(#terminal-722511627-line-11)">
-</text><text class="terminal-722511627-r5" x="268.4" y="312.8" textLength="866.2" clip-path="url(#terminal-722511627-line-12)">}&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r3" x="1134.6" y="312.8" textLength="12.2" clip-path="url(#terminal-722511627-line-12)">
-</text><text class="terminal-722511627-r3" x="1134.6" y="337.2" textLength="12.2" clip-path="url(#terminal-722511627-line-13)">
-</text><text class="terminal-722511627-r3" x="24.4" y="361.6" textLength="219.6" clip-path="url(#terminal-722511627-line-14)">wan_if&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r5" x="268.4" y="361.6" textLength="866.2" clip-path="url(#terminal-722511627-line-14)">eth0&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-722511627-r3" x="1134.6" y="361.6" textLength="12.2" clip-path="url(#terminal-722511627-line-14)">
-</text><text class="terminal-722511627-r3" x="1134.6" y="386" textLength="12.2" clip-path="url(#terminal-722511627-line-15)">
-</text><text class="terminal-722511627-r4" x="24.4" y="410.4" textLength="109.8" clip-path="url(#terminal-722511627-line-16)">4&#160;entries</text><text class="terminal-722511627-r3" x="1134.6" y="410.4" textLength="12.2" clip-path="url(#terminal-722511627-line-16)">
-</text><text class="terminal-722511627-r3" x="1134.6" y="434.8" textLength="12.2" clip-path="url(#terminal-722511627-line-17)">
+    <g class="terminal-4001356543-matrix">
+    <text class="terminal-4001356543-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-4001356543-line-0)">$&#160;</text><text class="terminal-4001356543-r2" x="24.4" y="20" textLength="768.6" clip-path="url(#terminal-4001356543-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vm&#160;guest&#160;get-all&#160;zbox-36&#160;-d&#160;com.zpod.fw</text><text class="terminal-4001356543-r3" x="793" y="20" textLength="12.2" clip-path="url(#terminal-4001356543-line-0)">
+</text><text class="terminal-4001356543-r3" x="793" y="44.4" textLength="12.2" clip-path="url(#terminal-4001356543-line-1)">
+</text><text class="terminal-4001356543-r4" x="24.4" y="68.8" textLength="219.6" clip-path="url(#terminal-4001356543-line-2)">KEY&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4001356543-r4" x="268.4" y="68.8" textLength="329.4" clip-path="url(#terminal-4001356543-line-2)">VALUE&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4001356543-r3" x="793" y="68.8" textLength="12.2" clip-path="url(#terminal-4001356543-line-2)">
+</text><text class="terminal-4001356543-r3" x="24.4" y="93.2" textLength="219.6" clip-path="url(#terminal-4001356543-line-3)">applied&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4001356543-r5" x="268.4" y="93.2" textLength="329.4" clip-path="url(#terminal-4001356543-line-3)">2026-08-24T18:07:00Z&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4001356543-r3" x="793" y="93.2" textLength="12.2" clip-path="url(#terminal-4001356543-line-3)">
+</text><text class="terminal-4001356543-r3" x="24.4" y="117.6" textLength="219.6" clip-path="url(#terminal-4001356543-line-4)">rule.https&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4001356543-r5" x="268.4" y="117.6" textLength="329.4" clip-path="url(#terminal-4001356543-line-4)">allow&#160;443&#160;from&#160;any&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4001356543-r3" x="793" y="117.6" textLength="12.2" clip-path="url(#terminal-4001356543-line-4)">
+</text><text class="terminal-4001356543-r3" x="24.4" y="142" textLength="219.6" clip-path="url(#terminal-4001356543-line-5)">rule.ssh&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-4001356543-r5" x="268.4" y="142" textLength="329.4" clip-path="url(#terminal-4001356543-line-5)">allow&#160;22&#160;from&#160;10.60.59.0/26</text><text class="terminal-4001356543-r3" x="793" y="142" textLength="12.2" clip-path="url(#terminal-4001356543-line-5)">
+</text><text class="terminal-4001356543-r3" x="793" y="166.4" textLength="12.2" clip-path="url(#terminal-4001356543-line-6)">
+</text><text class="terminal-4001356543-r4" x="24.4" y="190.8" textLength="109.8" clip-path="url(#terminal-4001356543-line-7)">3&#160;entries</text><text class="terminal-4001356543-r3" x="793" y="190.8" textLength="12.2" clip-path="url(#terminal-4001356543-line-7)">
+</text><text class="terminal-4001356543-r3" x="793" y="215.2" textLength="12.2" clip-path="url(#terminal-4001356543-line-8)">
 </text>
     </g>
     </g>
