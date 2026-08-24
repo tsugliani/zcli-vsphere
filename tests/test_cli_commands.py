@@ -2948,6 +2948,54 @@ def test_the_vcenter_you_are_connected_through_cannot_be_powered_off():
         assert "vcsa.cloud.zpod.io" in message, (operation.__name__, message)
 
 
+def test_a_hardware_upgrade_refuses_a_running_vm_and_never_schedules_one():
+    """The gap this fills had teeth: data sets need hardware 20 or newer, a VM cloned from
+    an older template arrives at 14, and the tool that reported the refusal could not fix
+    it. Four VMs on the lab had to be upgraded by hand through pyVmomi to take a screenshot
+    of the feature working.
+
+    Two rules. Virtual hardware is upgraded with the machine **off** — vCenter will accept
+    `ScheduledHardwareUpgradeInfo` and change it hours later, which is a thing to ask for
+    deliberately and never a thing to get because a command was typed at the wrong moment.
+    And an upgrade that would not raise the version is a no-op that says so rather than a
+    task nobody needed.
+    """
+    from types import SimpleNamespace as N
+
+    import pytest as _pytest
+
+    from zcli_vsphere import ops
+    from zcli_vsphere.errors import UsageError
+
+    def _vm(version: str, state: str = "poweredOff", on_upgrade=None):
+        return N(
+            name="zbox-03",
+            _stub=N(host="esxi11.zcli-qa.zpod.io:443"),
+            guest=N(hostName="zbox-03", ipAddress="10.60.59.58", net=[]),
+            runtime=N(powerState=state),
+            config=N(version=version),
+            UpgradeVM_Task=on_upgrade or (lambda version=None: N(info=N(state="success"))),
+        )
+
+    assert ops.hardware_version(_vm("vmx-14")) == 14
+    assert ops.hardware_version(_vm("")) == 0, "a VM that cannot say is not a 0 to compare"
+
+    with _pytest.raises(UsageError) as refused:
+        ops.upgrade_hardware(_vm("vmx-14", state="poweredOn"))
+    said = f"{refused.value}{refused.value.detail or ''}{refused.value.hint or ''}"
+    assert "powered on" in said and "vm off" in said, said
+
+    with _pytest.raises(UsageError):
+        ops.upgrade_hardware(_vm("vmx-14"), version="21")   # not a version string
+
+    # Already there: no task, and it says so.
+    def refuse(version=None):
+        raise AssertionError("a task was started for an upgrade that changes nothing")
+
+    assert ops.upgrade_hardware(_vm("vmx-21", on_upgrade=refuse),
+                                version="vmx-21") == "already vmx-21"
+
+
 def test_a_guest_shutdown_without_tools_is_refused_with_the_hard_way_out():
     """The CLI half of what the actions pane greys out.
 

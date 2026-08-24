@@ -153,6 +153,17 @@ VM_ACTIONS = (
         "g", "grow disk", lambda session, row, value: _grow(row["obj"], value),
         prompt="disk1=80G",
     ),
+    # Off only, like the command: the alternative vCenter offers is to schedule the change
+    # for the next power cycle, which alters a machine hours after anybody asked.
+    Action(
+        # Uppercase, with the other operations that move or rebuild a machine — `V`, `S`,
+        # `X`, `D`. Not `u`: that is *Available Updates* on a host, which opens a pane and
+        # runs nothing, and an entry that acts has no business borrowing a letter another
+        # screen already binds to something harmless.
+        "U", "upgrade hardware", _vm(ops.upgrade_hardware), needs="poweredOff",
+        note="newest the host supports",
+        confirm="an upgraded VM will not run on an older host",
+    ),
     # `n` for network. It was `w` for wiring, because `n` had been "new snapshot" before
     # snapshots came off this surface — but that association is years dead, the guard that
     # keeps snapshots read-only asserts it by *label* rather than by letter now, and `w`

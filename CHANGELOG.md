@@ -117,6 +117,25 @@ if it is stale.
 
 ### Added
 
+- **`vm hw upgrade` — raising a VM's virtual hardware version, on both surfaces.** The gap
+  had teeth: vSphere Data Sets need hardware 20 or newer, a VM cloned from a template built
+  before that arrives at 14, and the feature is present on the vCenter, present on the
+  host, and refused on the VM. The tool reported that refusal and could not fix it — the
+  four boxes the website's captures are taken on had to be upgraded through raw pyVmomi
+  before the data-set pages could exist at all.
+
+  It takes the newest version the host supports unless `--version` names one, and it
+  refuses a running VM with the command that stops it. Deliberately *not* scheduled:
+  vCenter accepts `ScheduledHardwareUpgradeInfo` and changes the machine at some later
+  reboot, which is a thing to ask for on purpose and never a thing to receive because a
+  command was typed at the wrong moment. `U` in the actions pane is the same operation,
+  uppercase with the others that move or rebuild a machine — not `u`, which is *Available
+  Updates* on a host and opens a pane that runs nothing.
+
+  Both surfaces confirm, because an upgraded VM will not run on an older host and this tool
+  cannot put the version back. The website gains *Raising a VM's hardware version* under
+  Operating, with the upgrade and its refusal both captured live: `vmx-14 → vmx-22`.
+
 - **Every CLI capture is taken against one named environment, on objects that exist for
   the purpose.** They were taken against whatever was connected: a `vm info` of `vcsa` —
   the appliance *serving* the environment, which every power command refuses and which is a

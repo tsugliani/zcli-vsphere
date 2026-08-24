@@ -141,6 +141,33 @@ def test_the_confirmation_for_something_that_cannot_be_undone(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
+def test_the_hardware_upgrade_is_offered_on_a_powered_off_vm(snap_compare):
+    """`U` in the actions pane, on a VM that is off — the TUI half of `vm hw upgrade`.
+
+    The page this illustrates is about a gap with teeth: data sets need virtual hardware 20
+    or newer, a VM cloned from an older template arrives at 14, and until this command
+    existed the tool that reported the refusal could not fix it. The confirmation is the
+    picture worth taking, because an upgraded VM will not run on an older host.
+    """
+    from zcli_vsphere.tui import actions as action_table
+    from zcli_vsphere.tui.detail import ActionScreen
+
+    async def run(pilot):
+        row = next(r for r in pilot.app.session.cached("vm")
+                   if r.get("runtime.powerState") == "poweredOff")
+        screen = ActionScreen(row, list(action_table.for_row(row)))
+        pilot.app.push_screen(screen)
+        for _ in range(6):
+            await pilot.pause()
+        screen.cursor = next(i for i, a in enumerate(screen.actions)
+                             if a.label == "upgrade hardware")
+        screen._paint()
+        for _ in range(4):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
 def test_the_actions_pane_greys_what_the_guest_cannot_answer(snap_compare):
     """`zcli_actions_modal` on a VM whose VMware Tools is not running.
 

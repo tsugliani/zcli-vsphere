@@ -119,6 +119,14 @@ SHOTS: list[tuple] = [
     # first line of each.
     ("ds-mount-plan", ["--dry-run", "datastore", "add", "NFS-06",
                        "--server", "nfs.zcli-qa.zpod.io", "--folder", "/NFS-06"]),
+    # The hardware upgrade, which is a *change* and is captured deliberately: it is
+    # additive, reversible only by editing the VM's files, and taken on `zbox-03` — a box
+    # built for these pictures, off, and holding nothing. The rule the list follows is that
+    # a screenshot is not worth changing an estate for; this one is the change the page is
+    # about, on a machine that exists to be changed. Data sets need hardware 20 and the
+    # template deploys at 14, so this is also the step that makes the pages below possible.
+    ("vm-hw-upgrade", ["vm", "hw", "upgrade", "zbox-03", "-y"]),
+    ("vm-hw-refused", ["vm", "hw", "upgrade", "zbox-35", "-y"], 2),
     # Data sets, read rather than written. The access columns are the point of the picture:
     # `GUEST` is what decides whether the feature does anything at all, and the one set to
     # NONE is there so the warning is in the shot rather than described beside it.

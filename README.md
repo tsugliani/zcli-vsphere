@@ -13,7 +13,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1033%20unit%20%C2%B7%2099%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1036%20unit%20%C2%B7%20100%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -524,7 +524,7 @@ both spellings invites you to wonder how they differ.
 | `vm template` | `list` |  |
 | `vm net` | `targets` · `list` · `set` · `connect` · `disconnect` · `add` | a VM's NICs, and what they can be moved onto |
 | `vm disk` | `list` · `grow` · `add` | virtual disks — growing one is refused if it would shrink |
-| `vm hw` | `set` · `iso` | CPU, memory and the CD drive |
+| `vm hw` | `upgrade` · `set` · `iso` | CPU, memory and the CD drive |
 | `vm props` | `list` · `set` | vApp properties *on a VM* — vCenter's overloading, not ours |
 | `vm guest` | `info` · `list` · `get` · `get-all` · `set` · `set-all` · `delete` | what VMware Tools reports from inside |
 | `vm tag` | `list` · `add` · `rm` | categories and tags, over the REST API |

@@ -260,6 +260,7 @@ ACTION_TO_COMMAND = {
     ("vm", "screenshot"): "vm screenshot",
     ("vm", "console links"): "vm console",
     ("vm", "grow disk"): "vm disk",          # `vm disk grow`, a nested group
+    ("vm", "upgrade hardware"): "vm hw",     # `vm hw upgrade`, the same nested shape
     ("vm", "destroy"): "vm rm",
     ("ds", "mount on other hosts"): "ds mount",
     ("ds", "add an NFS datastore"): "ds add",

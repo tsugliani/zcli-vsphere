@@ -14,6 +14,7 @@ Two rules earn their keep in this module:
 
 from __future__ import annotations
 
+import re
 import shlex
 import time
 from collections.abc import Callable, Iterator
@@ -617,6 +618,49 @@ def set_hardware(vm, *, cpu: int | None = None, memory_mb: int | None = None) ->
         _reconfigure(vm, spec)
         results.append({"field": field, "applied": True, "from": current, "to": value})
     return results
+
+
+def hardware_version(vm) -> int:
+    """`vmx-21` as 21. `0` when the VM cannot say, which is not a number to compare."""
+    raw = getattr(vm.config, "version", "") or ""
+    digits = raw.rsplit("-", 1)[-1]
+    return int(digits) if digits.isdigit() else 0
+
+
+def upgrade_hardware(vm, *, version: str | None = None) -> str:
+    """Raise a VM's virtual hardware version. Refuses while it is powered on.
+
+    The version an operator actually wants is almost always "the newest this host can
+    run", which is what vCenter does when asked for none — so `version` is the exception
+    rather than the argument.
+
+    This exists because it was missing, and the gap had teeth: vSphere Data Sets need
+    hardware 20 or newer, and a VM cloned from a template built in 2019 arrives at 14. The
+    feature is present on the vCenter, present on the host, and refused on the VM, and the
+    tool that reported the refusal could not fix it.
+
+    Refuses on a running VM rather than scheduling the upgrade for the next power cycle.
+    `ScheduledHardwareUpgradeInfo` would make this succeed now and change the machine
+    later, which is a thing to have asked for explicitly and never a thing to do because a
+    command was typed at the wrong time.
+    """
+    _refuse_if_it_is_this_vcenter(vm, "hardware upgrade")
+    was = getattr(vm.config, "version", "") or "unknown"
+    if vm.runtime.powerState != POWER_OFF:
+        raise UsageError(
+            f"{vm.name} is powered on",
+            detail="virtual hardware is upgraded while the machine is off",
+            hint=f"zcli-vsphere vm off {vm.name}  (or shutdown, with Tools)",
+        )
+    if version and not re.fullmatch(r"vmx-\d+", version):
+        raise UsageError(f"not a hardware version: {version}",
+                         hint="vmx-21, or omit it for the newest the host supports")
+    if version and hardware_version(vm) >= int(version.rsplit("-", 1)[-1]):
+        return f"already {was}"
+
+    task(vm.UpgradeVM_Task(version=version) if version else vm.UpgradeVM_Task())
+    now = getattr(vm.config, "version", "") or "unknown"
+    return f"{was} → {now}"
 
 
 def mount_iso(vm, path: str) -> str:

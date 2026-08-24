@@ -94,7 +94,7 @@ Never start these — they hold the terminal and wait for a person: `console`, `
 | `vm template` | `list` | — |
 | `vm net` | `targets` `list` | `set` `connect` `disconnect` `add` |
 | `vm disk` | `list` | `grow` `add` |
-| `vm hw` | — | `set` `iso` |
+| `vm hw` | — | `upgrade` `set` `iso` |
 | `vm props` | `list` | `set` |
 | `vm guest` | `info` `list` `get` `get-all` | `set` `set-all` `delete` |
 | `vm tag` | `list` | `add` `rm` |

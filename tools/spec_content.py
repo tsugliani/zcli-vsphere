@@ -780,6 +780,37 @@ $ zcli-vsphere -e cloud host info esxi11 -s physical-nics <span class="y">--long
 
 $ zcli-vsphere -e timetest vm net set vcsa --nic nic0 --network VM Network</pre>"""),
 
+            ("op-hardware", "Raising a VM's hardware version",
+             """The gap that has teeth. vSphere Data Sets need virtual hardware 20 or
+             newer; a VM cloned from a template built before that arrives at 14. The
+             feature is on the vCenter, on the host, and refused on the VM — and the tool
+             that reported the refusal could not fix it, so the four boxes these pages are
+             captured on had to be upgraded through raw pyVmomi to make the data-set pages
+             possible at all.<br><br>
+             <code>vm hw upgrade</code> is that missing step, and <kbd>U</kbd> in the
+             actions pane is the same operation. It takes the newest version the host
+             supports unless you name one, and it upgrades the machine <strong>now</strong>
+             rather than scheduling it: vCenter will accept a scheduled upgrade and change
+             the VM hours later, which is a thing to ask for on purpose and never a thing
+             to receive because a command was typed at the wrong moment.""",
+             ["the_hardware_upgrade_is_offered_on_a_powered_off_vm"],
+             """<div class="cmds"><table><tbody>
+             <tr><td>vm hw upgrade <span class="df">NAME</span></td><td>To the newest the host supports. Confirms first.</td></tr>
+             <tr><td>vm hw upgrade <span class="df">NAME --version vmx-21</span></td><td>To a named version, for a cluster you still have to vMotion across.</td></tr>
+             <tr><td>U <span class="df">in the actions pane</span></td><td>The same operation, greyed while the VM is on.</td></tr>
+             </tbody></table></div>
+             <p class="aside"><strong>Powered off, and it says so rather than waiting.</strong>
+             A running VM is refused with the command that stops it, because the alternative
+             — accepting the request and applying it at some later reboot — is a machine
+             that changes when nobody is watching.</p>
+             <pre class="term">$ zcli-vsphere -e zcli-qa vm hw upgrade zbox-35 -y
+  <span class="m">✗ usage  zbox-35 is powered on</span>
+  <span class="m">         virtual hardware is upgraded while the machine is off</span>
+  <span class="m">         fix: zcli-vsphere vm off zbox-35  (or shutdown, with Tools)</span></pre>
+             <p class="aside">An upgraded VM will not run on an older host, and this tool
+             cannot put the version back — which is why both surfaces confirm. The upgrade
+             itself is additive: the guest sees the new devices at its next boot.</p>"""),
+
             ("op-power", "Power and guest operations",
              """Guest operations refuse without VMware Tools rather than silently falling
              back to a hard action — <em>shutdown guest</em> failing over to <em>power

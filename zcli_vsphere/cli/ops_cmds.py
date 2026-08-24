@@ -509,7 +509,55 @@ def register(vm_app: typer.Typer) -> None:
 
     # ── hardware ─────────────────────────────────────────────────────────────
     hw_app = typer.Typer(no_args_is_help=True)
-    vm_app.add_typer(hw_app, name="hw", help="CPU and memory.")
+    vm_app.add_typer(hw_app, name="hw", help="CPU, memory and the hardware version.")
+
+    @hw_app.command("upgrade")
+    def hw_upgrade(
+        ctx: typer.Context,
+        ref: str,
+        version: str = typer.Option(
+            None, "--version",
+            help="e.g. vmx-21. Omit for the newest the host supports."),
+        yes: bool = typer.Option(False, "-y", "--yes"),
+    ) -> None:
+        """Raise a VM's virtual hardware version. The VM must be powered off.
+
+        The gap this fills has teeth: vSphere Data Sets need hardware 20 or newer, and a VM
+        cloned from a template built before that arrives at 14. The feature is on the
+        vCenter, on the host, and refused on the VM — and until now the tool that reported
+        the refusal could not fix it.
+
+        Not scheduled for the next power cycle. vCenter will happily accept
+        `ScheduledHardwareUpgradeInfo` and change the machine hours later, which is a thing
+        to ask for deliberately and never a thing to get because a command was typed while
+        the VM was running.
+        """
+        from . import state_of
+
+        state = state_of(ctx)
+        row = inventory.resolve_one(state.session(), ref, "vm")
+        vm = row["obj"]
+        was = getattr(vm.config, "version", "") or "unknown"
+
+        _confirm(
+            state,
+            f"upgrade {row['name']} from {was}"
+            + (f" to {version}?" if version else " to the newest this host supports?"),
+            [row],
+            detail="an upgraded VM will not run on an older host, and the change cannot "
+                   "be undone from here",
+            yes=yes,
+        )
+
+        result = ops.upgrade_hardware(vm, version=version)
+        if state.as_json:
+            render.print_json({"name": row["name"], "result": result})
+            return
+
+        out = render.console()
+        out.print()
+        render.step(out, "hardware", result, "the guest sees new devices at next boot")
+        out.print()
 
     @hw_app.command("set")
     def hw_set(

@@ -9036,6 +9036,33 @@ def test_a_greyed_action_cannot_be_run_at_all():
     assert ran == ["enter maintenance"], ran
 
 
+def test_upgrading_hardware_is_offered_only_on_a_powered_off_vm():
+    """The TUI half of `vm hw upgrade`, greyed for the state that forbids it.
+
+    `U`, not `u`: `u` is *Available Updates* on a host, which opens a pane and runs
+    nothing, and an entry that acts has no business borrowing a letter another screen binds
+    to something harmless. Uppercase puts it with the other operations that move or rebuild
+    a machine — `V`, `S`, `X`, `D`.
+    """
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui import actions as action_table
+
+    upgrade = next(a for a in action_table.ACTIONS["vm"] if a.label == "upgrade hardware")
+    assert upgrade.key == "U", upgrade.key
+    assert upgrade.confirm, "a hardware upgrade cannot be undone from here"
+
+    session = DemoSession()
+    off = next(r for r in session.cached("vm")
+               if r.get("runtime.powerState") == "poweredOff")
+    on = next(r for r in session.cached("vm")
+              if r.get("runtime.powerState") == "poweredOn")
+
+    assert action_table.available(upgrade, off), "offered on a VM that is off"
+    assert not action_table.available(upgrade, on), "offered on a running VM"
+    # Blocked by the state, which the page behind the pane shows, so the row says nothing.
+    assert action_table.blocked_by(upgrade, on) == ""
+
+
 def test_a_guest_action_needs_tools_and_says_so_only_when_it_is_missing():
     """Asked for: stop printing `needs Tools` at people whose Tools is running.
 

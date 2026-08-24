@@ -649,6 +649,8 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     # The CLI half is the Tools block, not a power command: whether a guest operation can
     # reach this VM at all is what the section is about, and it is the read that answers
     # it. There was a captured `vm shutdown` here — see the note in tools/cli_shots.py.
+    "op-hardware": ("the_hardware_upgrade_is_offered_on_a_powered_off_vm", "vm-hw-upgrade",
+                    "zcli-vsphere vm hw upgrade zbox-03 -y"),
     "op-power": ("every_pane_has_a_picture[detail.ConfirmActionScreen]",
                  "vm-info", "zcli-vsphere vm info zbox-35 -s identity, utilisation, vmware-tools"),
     "op-maint": ("detail_screen_host_maintenance", "host-evacuation",
