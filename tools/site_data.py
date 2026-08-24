@@ -64,6 +64,69 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.1",
+        date="2026-08-24",
+        headline="Every picture on this site is now one estate: the pane and the command "
+                 "beside it are the same object, in the same vCenter. Plus the hardware "
+                 "upgrade the tool could report and not perform.",
+        highlights=(
+            Case(
+                slug="rel-031-parity",
+                title="The same object on both sides of the page",
+                prose="""The pairing is the argument this project makes — the pane on the
+                left and the command on the right are one codebase answering one question —
+                and the pictures had quietly stopped making it. The TUI half came from an
+                invented estate and the CLI half from a real one, so a page about reading a
+                VM showed a <em>host</em> page beside <code>vm info</code>, a datastore page
+                showed a datacenter, and the page about <code>related</code> showed an
+                explorer where the key had never been pressed. Every one of those passed
+                every test: a snapshot test asserts that a picture has not changed, never
+                that it is the right picture. The fixture mirrors the environment the
+                captures are taken in now, and a guard reads the object type out of each
+                page's command and the pane title out of its picture and fails when they
+                disagree.""",
+                tui="detail_screen_vm",
+                cli="vm-info",
+                command="zcli-vsphere vm info zbox-35",
+                note="""It caught two mistakes in the change that introduced it, and an
+                older guard caught a third: the capture named `vapp-info` had contained
+                `vapp list` for releases, on a page about reading a single vApp.""",
+            ),
+            Case(
+                slug="rel-031-hardware",
+                title="Raising a VM's hardware version",
+                prose="""Data sets need virtual hardware 20 or newer, and a VM cloned from a
+                template built before that arrives at 14. The feature is on the vCenter, on
+                the host, and refused on the VM — and this tool said so and could do nothing
+                about it. The four boxes these captures come from had to be upgraded through
+                raw pyVmomi first, which is the clearest statement of the gap there is.
+                <code>vm hw upgrade</code> takes the newest version the host supports, and
+                refuses a running VM rather than scheduling the change for some later
+                reboot.""",
+                tui="the_hardware_upgrade_is_offered_on_a_powered_off_vm",
+                cli="vm-hw-upgrade",
+                command="zcli-vsphere vm hw upgrade zbox-03 -y",
+                note="""`U` in the actions pane is the same operation. Not `u`: that is
+                *Available Updates* on a host, which opens a pane and runs nothing.""",
+            ),
+            Case(
+                slug="rel-031-datasets",
+                title="A VM's data sets, with what is in them",
+                prose="""The section drew a name, a key count, a size and an access word —
+                everything about a data set except its contents, while the keys were already
+                in hand. Each key gets a row with its value now. Values are the part that
+                costs, one GET each with no batch read in the API, so the page spends a fixed
+                number and says where it stopped.""",
+                tui="",
+                cli="guest-datasets",
+                command="zcli-vsphere vm guest list zbox-35",
+                note="""The set at `guest-access NONE` is in the picture on purpose: it is
+                the failure that looks like success, and the warning belongs where it can be
+                seen rather than described beside it.""",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.0",
         date="2026-08-23",
         headline="Configure a machine that has no network path to it — and let it answer "

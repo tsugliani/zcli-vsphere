@@ -33,7 +33,7 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
-## [Unreleased]
+## [0.3.1] — 2026-08-24
 
 ### Added
 
