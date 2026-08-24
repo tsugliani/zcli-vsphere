@@ -117,6 +117,55 @@ if it is stale.
 
 ### Fixed
 
+- **A VM's data sets showed everything about themselves except what was in them.** The
+  section drew a name, a key *count*, a size and the guest's access — `com.zpod.beacon
+  2 keys · 0 MB · guest read write` — while the keys themselves were already in hand:
+  `datasets.sets` asks for them, so the page had them and printed a number instead. Each
+  key now gets a row with its value beside it. Values are the part that costs — the API has
+  no batch read, so one GET per key — so the page spends a fixed number of them and says
+  where it stopped: keys past the eighth in a set become `N more` with the
+  `vm guest get-all` that prints them, and a key whose value was not read still draws,
+  because knowing `magic_token` is set is most of what the section is for. A value is
+  flattened to one line and cut with a marker, which is what stops a PEM block from
+  becoming a certificate down the middle of a detail page. Both surfaces, from the one
+  function: the section and `vm info -s "data sets"` cannot disagree.
+
+- **The storage vMotion pane listed datastores the VM's host has not mounted.** They were
+  greyed, with `not mounted on this host` beside them, on the argument that "why is NFS-09
+  not in this list" is a question worth answering on screen. It is a question somebody asks
+  once. The cost was a chooser where the rows that could not be chosen outnumbered the ones
+  that could on any estate with more than one cluster, and a chooser is read by looking for
+  something to pick — every unpickable row in it is read first and discarded. They are not
+  candidates, so they are no longer in the list of candidates. A host that reports no
+  datastores at all still shows everything: that is *nothing known*, not *nothing mounted*.
+
+- **`shutdown guest` and `restart guest` no longer explain themselves twice.** Their
+  confirmations read `asks the guest to shut down — services stop` and `asks the guest to
+  reboot — services restart`. The clause after the dash is what any guest shutdown means,
+  said at somebody who reached this screen by choosing to shut down a guest.
+
+- **`needs Tools` was printed at people whose Tools was running, and not enforced where it
+  was not.** It was a standing note on `shutdown guest` and `restart guest` — on every VM,
+  met or not, in the column that otherwise says what an action *does* — and it was only a
+  note: both rows were offered as runnable, so Enter reached `ops.shutdown`, which refuses
+  without Tools and always did. A prerequisite stated where it does not apply, and not
+  enforced where it does.
+
+  It is a precondition now, on the same footing as power state. With Tools answering the
+  rows carry no note at all and run. Without it they are greyed, say `requires VMware
+  Tools` in the greyed ink, and do nothing on Enter, the accelerator or a double click —
+  the same silence `power on` gives on a VM that is already on.
+
+  The rule the design files carried was *a greyed row says nothing*, and it stays that way
+  for every reason the page already shows: a VM's power state is in the header, the
+  identity section and the tree, so a third copy beside the row is noise. Tools is not
+  anywhere on the page, and a greyed row with no reason reads as a bug. So a reason is
+  named when the page cannot show it, and only while it is the one blocking — a VM that is
+  *off* greys `shutdown guest` for its state and says nothing, rather than volunteering a
+  second reason. `zcli-vsphere vm shutdown` has refused without Tools since it was written,
+  and names the hard power off in the hint; the pane now agrees with it before the
+  keystroke instead of after.
+
 - **The actions pane's title bar and footer stopped mid-pane.** `zcli_actions_modal` — the
   pane `x` opens — is as wide as the actions in it, and its two bars had been given
   `width: auto` to match, on the theory that a child claiming 100% of an auto-width parent

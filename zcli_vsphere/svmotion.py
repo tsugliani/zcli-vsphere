@@ -43,7 +43,6 @@ class Target:
     capacity: int = 0
     free: int = 0
     current: bool = False       # the VM is already here
-    reachable: bool = True      # mounted on the host the VM is running on
     verdict: str = ""           # vCenter's own sentence when it refuses
     checked: bool = False
 
@@ -64,7 +63,7 @@ class Target:
 
     @property
     def available(self) -> bool:
-        return self.reachable and not self.current and not self.verdict
+        return not self.current and not self.verdict
 
     def as_json(self, moving: int = 0) -> dict:
         return {
@@ -73,7 +72,7 @@ class Target:
             "used_pct": round(self.used_pct, 1),
             "after_pct": round(self.after(moving), 1) if moving else None,
             "fits": self.fits(moving) if moving else None,
-            "current": self.current, "reachable": self.reachable,
+            "current": self.current,
             "refused": self.verdict or None,
         }
 
@@ -114,6 +113,14 @@ def targets(session, row: dict) -> Plan:
 
     Ordered by free space rather than by name: the question is where there is room, and a
     list sorted alphabetically makes the reader do the sorting.
+
+    *Can see* is the whole of it. A datastore the host has not mounted was listed and
+    greyed for a while, on the argument that "why is NFS-09 not in this list" is a question
+    worth answering on screen. It is a question somebody asks once, and the price was a
+    list where the rows that could not be chosen outnumbered the ones that could on any
+    estate with more than one cluster — a chooser is read by looking for what to pick, and
+    every unpickable row in it is read first and discarded. They are not candidates, so
+    they are not in the list of candidates.
     """
     from . import inventory
 
@@ -130,6 +137,11 @@ def targets(session, row: dict) -> Plan:
 
     for candidate in inventory.rows_for(session, "ds"):
         moref = candidate.get("moref", "")
+        # `not visible` is a host that reported no datastores at all — nothing is known
+        # rather than nothing is mounted, and hiding the whole list on that would be
+        # answering a question nobody could then ask.
+        if visible and moref not in visible:
+            continue
         capacity = int(candidate.get("summary.capacity") or 0)
         free = int(candidate.get("summary.freeSpace") or 0)
         plan.targets.append(Target(
@@ -139,9 +151,6 @@ def targets(session, row: dict) -> Plan:
             capacity=capacity,
             free=free,
             current=moref in here,
-            # A datastore the host cannot see is listed and greyed rather than hidden:
-            # "why is NFS-03 not in this list" is a question, and the answer is on screen.
-            reachable=(not visible) or moref in visible,
         ))
 
     plan.targets.sort(key=lambda target: (target.current, -target.free))
@@ -165,7 +174,7 @@ def check(session, vm, plan: Plan) -> Plan:
         return plan
 
     for target in plan.targets:
-        if not target.reachable or target.current:
+        if target.current:
             continue
         spec = vim.vm.RelocateSpec(datastore=_managed(session, target.moref))
         try:

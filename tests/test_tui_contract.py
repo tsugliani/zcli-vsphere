@@ -5649,18 +5649,26 @@ def test_an_action_note_is_cut_only_where_there_is_no_room():
     long = Action("g", "clear", lambda *_: "", confirm="x" * 80)
     assert _action_note(long, True)[0] == "confirms"
 
-    # An action that cannot run says *nothing*, whatever the room. It used to print
+    # An action blocked by a *state* says nothing, whatever the room. It used to print
     # `needs off`, which restates what greying the row already said, in the column that is
     # otherwise carrying what an action does — and a list where half the notes explain
     # absence reads as a list of problems rather than a list of operations.
     blocked = Action("p", "power on", lambda *_: "", needs="poweredOff")
     assert _action_note(blocked, False)[0] == ""
 
-    # And a note beats a confirmation where an action has both: `needs Tools` is what you
-    # need while choosing, and the confirmation is shown in full one keystroke later.
-    both = Action("s", "shutdown guest", lambda *_: "", note="needs Tools",
-                  confirm="asks the guest to shut down")
-    assert _action_note(both, True)[0] == "needs Tools"
+    # An action blocked by something the page does *not* show says which condition, in the
+    # greyed ink rather than a warning colour: one unavailable row, not an alarm.
+    from zcli_vsphere import theme
+
+    said, colour = _action_note(blocked, False, blocked="requires VMware Tools")
+    assert said == "requires VMware Tools" and colour == theme.LINE
+
+    # And a note beats a confirmation where an action has both: what running it means is
+    # what you need while choosing, and the confirmation is shown in full one keystroke
+    # later.
+    both = Action("n", "modify NIC connection", lambda *_: "",
+                  note="portgroup per adapter", confirm="disconnects the leg")
+    assert _action_note(both, True)[0] == "portgroup per adapter"
 
 
 def test_connecting_an_environment_does_not_switch_to_it():
@@ -8877,6 +8885,84 @@ def test_a_greyed_action_cannot_be_run_at_all():
     # And on a host that is not in maintenance, the same key does its job.
     ran, _ = asyncio.run(press(("m",), maintenance=False))
     assert ran == ["enter maintenance"], ran
+
+
+def test_a_guest_action_needs_tools_and_says_so_only_when_it_is_missing():
+    """Asked for: stop printing `needs Tools` at people whose Tools is running.
+
+    It was a standing note on `shutdown guest` and `restart guest` — shown on every VM,
+    including the ones where the prerequisite was met, in the column that otherwise says
+    what an action *does*. And it was only a note: the rows were offered as runnable, so
+    pressing Enter reached `ops.shutdown`, which refuses without Tools. A prerequisite
+    stated where it does not apply, and not enforced where it does.
+
+    Now it is a requirement. Tools answering: no note, and the row runs. Tools not
+    answering: greyed, `requires VMware Tools`, and Enter does nothing — the same silence
+    `power on` gives on a VM that is already on.
+    """
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui import actions as action_table
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import ActionScreen, _action_note
+
+    def _vm_with(session, *, tools: bool):
+        return next(r for r in session.cached("vm")
+                    if (r.get("guest.toolsRunningStatus") == "guestToolsRunning") is tools
+                    and r.get("runtime.powerState") == "poweredOn")
+
+    async def press(*, tools: bool):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            await settle(pilot)
+            row = _vm_with(app.session, tools=tools)
+            chosen = []
+            screen = ActionScreen(row, list(action_table.for_row(row)))
+            app.push_screen(screen, lambda action: chosen.append(action))
+            await settle(pilot)
+            await pilot.press("s")
+            await settle(pilot)
+            return [a.label for a in chosen if a]
+
+    session = DemoSession()
+    without = _vm_with(session, tools=False)
+    with_tools = _vm_with(session, tools=True)
+    shutdown = next(a for a in action_table.ACTIONS["vm"] if a.label == "shutdown guest")
+
+    # The fixture has to carry both, or this test passes by having nothing to look at.
+    assert without["name"] != with_tools["name"]
+
+    assert action_table.available(shutdown, with_tools), "Tools is running — it can run"
+    assert not action_table.available(shutdown, without), "Tools is not — it cannot"
+
+    # The note, both ways round. Nothing to say when the prerequisite is met.
+    assert action_table.blocked_by(shutdown, with_tools) == ""
+    assert action_table.blocked_by(shutdown, without) == "requires VMware Tools"
+    assert _action_note(shutdown, True, blocked="")[0] != "needs Tools"
+    assert _action_note(shutdown, False,
+                        blocked=action_table.blocked_by(shutdown, without))[0] == (
+        "requires VMware Tools")
+
+    # A row blocked by power state still says nothing: that reason is on the page behind
+    # the pane, and this pane is not where it gets repeated.
+    power_on = next(a for a in action_table.ACTIONS["vm"] if a.label == "power on")
+    assert not action_table.available(power_on, with_tools)
+    assert action_table.blocked_by(power_on, with_tools) == ""
+
+    # And when the VM is off, `shutdown guest` is blocked by the state, not by Tools —
+    # naming the second reason for a row blocked by the first is how a list of operations
+    # turns into a list of problems.
+    off = next(r for r in session.cached("vm")
+               if r.get("runtime.powerState") == "poweredOff")
+    assert action_table.blocked_by(shutdown, off) == ""
+
+    # A row that cannot say is not greyed out: the property may simply not be collected.
+    assert action_table.available(shutdown, {"runtime.powerState": "poweredOn"})
+
+    assert asyncio.run(press(tools=True)) == ["shutdown guest"]
+    assert asyncio.run(press(tools=False)) == [], "the accelerator ran it without Tools"
 
 
 def test_every_scrollbar_in_the_app_is_one_cell():

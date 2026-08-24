@@ -693,6 +693,92 @@ def test_the_vm_page_lists_the_data_sets_it_has(monkeypatch):
     assert "read only" in text and "none" in text, "the guest's access is on every row"
 
 
+def test_the_page_shows_each_key_and_its_value(monkeypatch):
+    """Reported: the section looked right and said nothing a reader wanted.
+
+    A name, a key *count*, a size and an access word — everything about a data set except
+    what is in it. The keys cost nothing extra (`datasets.sets` already asks for them), so
+    a page that had them and printed `4 keys` was withholding what it had.
+
+    Values are one GET each — the API has no batch read — so they are budgeted rather than
+    unbounded, and a key whose value was not read still gets its row.
+    """
+    from zcli_vsphere import datasets, pageview
+
+    entries = {("com.zpod.fw", "rule.ssh"): "allow 22 from 10.60.0.0/16",
+               ("com.zpod.fw", "rule.https"): "allow 443 from any",
+               ("com.zpod.secret", "token"): "41"}
+    read: list = []
+
+    monkeypatch.setattr(datasets, "sets", lambda session, moref, **kw: _fake_sets())
+    monkeypatch.setattr(pageview, "datasets_value",
+                        lambda session, moref, name, key:
+                        read.append((name, key)) or entries[(name, key)])
+
+    rows = pageview.vm_dataset_rows(object(), {"moref": "vm-1"}, vm=object())
+    text = "\n".join(str(value) for _l, value, _s in rows)
+
+    assert "rule.ssh" in text and "allow 22 from 10.60.0.0/16" in text, "key and value"
+    assert "rule.https" in text and "allow 443 from any" in text
+    assert "token" in text and "41" in text, "and the second set's key too"
+    assert len(read) == 3, f"one read per key, and no more: {read}"
+
+
+def test_a_data_set_page_spends_a_fixed_number_of_round_trips(monkeypatch):
+    """Each value is its own GET. A VM somebody has been scripting against can hold plenty,
+    and a detail page that turns one keystroke into forty round trips is a page that hangs.
+
+    The keys still draw — knowing `magic_token` is set is most of what the section is for —
+    and the ones past the per-set cap become a count and the command that prints them all.
+    """
+    from zcli_vsphere import datasets, pageview
+
+    many = datasets.DataSet(name="com.zpod.many", guest="READ_ONLY",
+                            keys=[f"key{n:02d}" for n in range(40)])
+    read: list = []
+    monkeypatch.setattr(datasets, "sets", lambda session, moref, **kw: [many] * 6)
+    monkeypatch.setattr(pageview, "datasets_value",
+                        lambda session, moref, name, key: read.append(key) or "x")
+
+    rows = pageview.vm_dataset_rows(object(), {"moref": "vm-1"}, vm=object())
+    text = "\n".join(str(value) for _l, value, _s in rows)
+
+    assert len(read) <= pageview.DATASET_VALUES_READ, f"{len(read)} round trips"
+    # Six sets of eight keys drawn: the budget runs out part way, and the rest still show.
+    drawn = sum(1 for line in text.splitlines() if "key0" in line or "key1" in line)
+    assert drawn == 6 * pageview.DATASET_KEYS_SHOWN, drawn
+    assert "32 more" in text and "vm guest get-all" in text, (
+        "the keys past the cap are counted, with the command that prints them")
+
+
+def test_a_data_set_value_is_one_line_and_a_key_that_will_not_read_is_a_dash(monkeypatch):
+    """Data sets hold whatever a script put in them, which on this lab includes a PEM
+    block. Rendered faithfully that is a certificate down the middle of a detail page."""
+    from zcli_vsphere import datasets, pageview
+
+    one = datasets.DataSet(name="com.zpod.pem", guest="READ_ONLY", keys=["cert", "gone"])
+    pem = "-----BEGIN CERTIFICATE-----\n" + ("MIIB" * 40) + "\n-----END CERTIFICATE-----"
+
+    def value(session, moref, name, key):
+        if key == "gone":
+            raise RuntimeError("vCenter said no")
+        return pem
+
+    monkeypatch.setattr(datasets, "sets", lambda session, moref, **kw: [one])
+    monkeypatch.setattr(pageview, "datasets_value", value)
+
+    rows = pageview.vm_dataset_rows(object(), {"moref": "vm-1"}, vm=object())
+    lines = [str(value) for _l, value, _s in rows]
+
+    cert = next(line for line in lines if "cert" in line)
+    assert "\n" not in cert, "a multi-line value took the page with it"
+    assert cert.rstrip().endswith("…"), "cut without a marker reads as the whole value"
+    assert len(cert.strip()) < len(pem)
+
+    # One key vCenter refuses is one dash, not a section that failed.
+    assert any("gone" in line and "—" in line for line in lines)
+
+
 def test_the_page_says_which_data_sets_the_guest_cannot_read(monkeypatch):
     """The failure that looks like success: a set written at `NONE` reads back correctly
     from vCenter, prints a tick, and is refused every entry inside the guest."""

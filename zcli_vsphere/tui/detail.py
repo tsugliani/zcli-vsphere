@@ -104,7 +104,7 @@ def info_width(screen_width: int) -> int:
 
 
 
-def _action_note(action, usable: bool, limit: int = 0) -> tuple[str, str]:
+def _action_note(action, usable: bool, limit: int = 0, blocked: str = "") -> tuple[str, str]:
     """What follows an action's name: why it cannot run, or what running it means.
 
     Shared by the pane on `x` and the list the detail page draws beside it — they are the
@@ -113,20 +113,25 @@ def _action_note(action, usable: bool, limit: int = 0) -> tuple[str, str]:
     ``limit`` is what the caller can actually spend. The modal is auto-width and passes
     none, so a note is read in full there; the detail page's column is fixed and narrow,
     and a note that wraps onto a second line there costs a row for every action below it.
+
+    ``blocked`` is `actions.blocked_by()` — a reason the page behind the pane does not
+    already show. Empty for every state precondition, which is most of them.
     """
     if not usable:
-        # Nothing. Greyed out is the whole message, and it is the clearer one: `needs on`
-        # beside a greyed row restates what the grey already said, in a column that is
-        # otherwise carrying what an action *does*. This used to print it, on the argument
-        # that the reason is actionable — but the reason is visible on the page behind the
-        # pane, and a list where half the notes explain absence reads as a list of problems
-        # rather than a list of operations.
-        return "", theme.MUTED
-    # A note wins over a confirmation, where an action has both. The note is a
-    # *prerequisite* — `needs Tools` — which is what you need while choosing; the
+        # Grey says *that* it cannot run. It says nothing about why, which is right for a
+        # power state — that is on the page behind the pane, in the header and the identity
+        # section, and a third copy beside a greyed row reads as a list of problems rather
+        # than a list of operations.
+        #
+        # It is not right for a condition the page does not show. A greyed `shutdown guest`
+        # on a running VM looks like a bug until something says `requires VMware Tools`, so
+        # the one reason that is not visible elsewhere is printed, in the same ink as the
+        # rest of the row: one unavailable thing, not a warning.
+        return (blocked, theme.LINE) if blocked else ("", theme.MUTED)
+    # A note wins over a confirmation, where an action has both. The note says what running
+    # it *means* — `portgroup per adapter` — which is what you need while choosing; the
     # confirmation is shown in full on the next screen the moment you press Enter, so
-    # nothing is lost by not repeating it here. Adding a confirmation to `shutdown guest`
-    # hid its `needs Tools` behind a sentence that was about to be shown anyway.
+    # nothing is lost by not repeating it here.
     if action.confirm and not action.note:
         # The confirmation itself where it is short enough to read here: "confirms" alone
         # says an operation is dangerous without saying how.
@@ -572,7 +577,8 @@ class ActionScreen(ModalScreen[object]):
                        style=theme.AMBER if usable else theme.LINE)
             out.append(f"{action.label:<{label_width}}",
                        style=(theme.INK if selected else theme.MUTED) if usable else theme.LINE)
-            note, colour = _action_note(action, usable)
+            note, colour = _action_note(
+                action, usable, blocked=action_table.blocked_by(action, self.row))
             if note:
                 out.append(note, style=colour)
             out.append("\n")

@@ -322,7 +322,7 @@ ROWS: dict[str, list[dict]] = {
         _vm("zpod-vcsa", "vm-1015", f"/{DC}/vm/Infrastructure/zpod-vcsa", "poweredOn",
             4, 21504, "10.60.10.10", PHOTON),
         _vm("zpod-router", "vm-1009", f"/{DC}/vm/Infrastructure/zpod-router", "poweredOn",
-            2, 2048, "10.60.10.1", DEBIAN),
+            2, 2048, "10.60.10.1", DEBIAN, tools="guestToolsNotRunning"),
         _vm("zpod-dns", "vm-1011", f"/{DC}/vm/Infrastructure/zpod-dns", "poweredOn",
             1, 1024, "10.60.10.2", DEBIAN),
     ],

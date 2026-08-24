@@ -1249,6 +1249,7 @@ def vm_dataset_rows(session, row: dict, vm) -> list:
 
     blind = set(datasets.guest_blind(found))
     rows: list = []
+    budget = DATASET_VALUES_READ
     for data_set in found:
         summary = Text()
         summary.append(plural(len(data_set.keys), "key"), style=theme.INK)
@@ -1261,6 +1262,8 @@ def vm_dataset_rows(session, row: dict, vm) -> list:
             # A continuation line, which is what a blank label means here — the
             # description is prose about the row above rather than a value of its own.
             rows.append((BLANK, Text(f"  {data_set.description}", style=theme.MUTED), None))
+        entry_rows, budget = _dataset_entry_rows(session, moref, data_set, budget)
+        rows.extend(entry_rows)
 
     if blind:
         rows.append((BLANK, Text(""), None))
@@ -1268,6 +1271,75 @@ def vm_dataset_rows(session, row: dict, vm) -> list:
             f"  {theme.WARN} the guest cannot read "
             f"{', '.join(sorted(blind))} — access is set to none", style=theme.AMBER), None))
     return rows
+
+
+# What a data set's content costs to draw. The keys arrive with the set — `datasets.sets`
+# already asks for them, and a name with no keys under it is a row saying a number instead
+# of saying the thing. Each *value* is its own GET, because the API has no batch read, so
+# the page spends a fixed number of them and says plainly where it stopped rather than
+# turning one keystroke into forty round trips on a VM somebody has been scripting against.
+DATASET_KEYS_SHOWN = 8       # per data set, before the rest become a count
+DATASET_VALUES_READ = 24     # per page: one GET each
+DATASET_VALUE_WIDTH = 52     # a value column wider than this is a wall, not a reading
+
+
+def _dataset_entry_rows(session, moref: str, data_set, budget: int) -> tuple[list, int]:
+    """One row per key: the key, and its value where there was budget left to read it.
+
+    Returns the rows and what remains of the budget, which is per *page* rather than per
+    set — twelve sets of four keys is the same forty-eight round trips as one set of
+    forty-eight, and the reader looking at the top of the section cares about neither.
+    """
+    if not data_set.keys:
+        return [], budget
+
+    shown = data_set.keys[:DATASET_KEYS_SHOWN]
+    width = max(len(key) for key in shown) + 2
+    rows: list = []
+    for key in shown:
+        line = Text(f"    {key:<{width}}", style=theme.MUTED)
+        if budget > 0:
+            budget -= 1
+            try:
+                value = datasets_value(session, moref, data_set.name, key)
+            except Exception as exc:  # noqa: BLE001 - one unreadable key is not a page
+                log_absent(f"data set {data_set.name}/{key}", exc)
+                value = None
+            if value is None:
+                line.append("—", style=theme.LINE)
+            else:
+                line.append(_one_line(value, DATASET_VALUE_WIDTH), style=theme.INK)
+        else:
+            # The key is free and the value is not, so the key is still worth drawing:
+            # knowing `magic_token` is set is most of what the section is for.
+            line.append("…", style=theme.LINE)
+        rows.append((BLANK, line, None))
+
+    left = len(data_set.keys) - len(shown)
+    if left:
+        rows.append((BLANK, Text(
+            f"    {left} more — zcli-vsphere vm guest get-all <vm> -d {data_set.name}",
+            style=theme.MUTED), None))
+    return rows, budget
+
+
+def datasets_value(session, moref: str, name: str, key: str) -> str:
+    """One entry's value. Its own function so a test can watch what the page reads."""
+    from . import datasets
+
+    return datasets.get(session, moref, name, key)
+
+
+def _one_line(value: str, width: int) -> str:
+    """A value as one line of a table: newlines collapsed, cut where it will not fit.
+
+    Data sets hold whatever a script put in them, which on this lab includes a PEM block.
+    A page that renders that faithfully is a page with a certificate down the middle of it.
+    """
+    flat = " ".join(str(value).split())
+    if len(flat) <= width:
+        return flat
+    return flat[: max(1, width - 1)].rstrip() + "…"
 
 
 def vm_mount_rows(read, layout) -> list:

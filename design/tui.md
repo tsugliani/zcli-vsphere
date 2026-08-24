@@ -400,13 +400,26 @@ letter anywhere else — a guard fails the build. An entry either acts, or opens
 - **Every row is one ink.** What cannot be undone is *not* marked here — the warning is on
   `zcli_confirm`, which is where the decision is made. A red row in a list you are arrowing
   through colours a choice nobody has made yet.
-- **An action that cannot run is greyed out and says nothing.** Greying it out is the whole
-  message. `needs off` beside a greyed row restates what the grey already said, in the
-  column that is otherwise carrying what an action *does* — and a list where half the notes
-  explain absence reads as a list of problems rather than a list of operations.
-- The note beside a label is a **prerequisite** (`needs Tools`) where there is one, and the
-  confirmation only where there is not: the confirmation is shown in full one keystroke
-  later, so repeating it here costs the prerequisite its place.
+- **An action that cannot run is greyed out, and the grey is usually the whole message.**
+  `needs off` beside a greyed row restates what the grey already said, in the column that
+  is otherwise carrying what an action *does* — and a list where half the notes explain
+  absence reads as a list of problems rather than a list of operations. **Silent whenever
+  the reason is on the page behind the pane**, which every power state is: the header, the
+  identity section and the tree all show it.
+- **A reason the page does not show is named, and only while it is the one blocking.**
+  Nothing on a VM's page says whether VMware Tools is answering, so a greyed
+  `shutdown guest` with nothing beside it reads as a bug rather than as an unavailable
+  operation. That row says `requires VMware Tools`, in the greyed ink — one unavailable
+  row, not a warning. When the VM is *off*, the same row says nothing again: it is blocked
+  by the state, and naming the second reason for a row blocked by the first is the list of
+  problems all over again.
+- **A prerequisite is enforced, not merely mentioned.** `needs Tools` used to be a standing
+  note on every VM, including the ones where Tools was running, and the row was still
+  offered as runnable — so Enter reached a call that refuses. A precondition either greys
+  the row or is not written down.
+- The note beside a label otherwise says **what running it means** (`portgroup per
+  adapter`), and the confirmation only where there is none: the confirmation is shown in
+  full one keystroke later, so repeating it here costs the note its place.
 
 **Impact** — This is the whole safety model for mutations in the TUI.
 
@@ -455,6 +468,16 @@ back with `escape` before closing.
 **Constraints** — Binds `escape,q`. Built from the panel parts — **do not invent a fourth
 pane shape.** Every modal needs a snapshot; `tests/panes.py` discovers them and a pane with
 no picture fails the build.
+
+**A menu greys what it cannot run; a chooser omits what cannot be chosen.** The two look
+like the same rule and are not, and each has been changed to match the other at least once.
+`zcli_actions` is a menu: the rows are an object's operations, the set is the same every
+time it opens, and an operator learns where `d` sits — a list that changes shape with the
+power state is a list nobody can learn, so an unavailable row is greyed and stays put. The
+svMotion pane is a chooser over inventory: its rows are datastores, there is no shape to
+learn, and it is read by looking for something to pick. A datastore the VM's host has not
+mounted is not a candidate, so it is not in it. Ask which of the two a new pane is before
+deciding how it treats what it cannot offer.
 
 **Impact** — The pane shapes are the app's grammar. A one-off shape reads as a different
 program.

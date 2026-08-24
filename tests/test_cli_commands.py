@@ -2948,6 +2948,41 @@ def test_the_vcenter_you_are_connected_through_cannot_be_powered_off():
         assert "vcsa.cloud.zpod.io" in message, (operation.__name__, message)
 
 
+def test_a_guest_shutdown_without_tools_is_refused_with_the_hard_way_out():
+    """The CLI half of what the actions pane greys out.
+
+    `ops.shutdown` and `ops.restart` ask the *guest* to do something, through Tools. With
+    Tools not answering there is nobody to ask, and falling back to a hard power off would
+    be answering a request nobody made — so both refuse, and both name the command that
+    does it the hard way, because that is what the operator came to do.
+
+    Pinned here because the TUI now greys those rows and says `requires VMware Tools`: the
+    two surfaces are one decision, and this is the one that has to be true first.
+    """
+    from types import SimpleNamespace as N
+
+    import pytest as _pytest
+
+    from zcli_vsphere import ops
+    from zcli_vsphere.errors import UsageError
+
+    def _vm(tools: str, state: str = "poweredOn"):
+        return N(
+            name="paris-prd-web-01",
+            _stub=N(host="esxi11.cloud.zpod.io:443"),
+            guest=N(hostName="paris-prd-web-01", ipAddress="10.60.20.21",
+                    toolsRunningStatus=tools, net=[]),
+            runtime=N(powerState=state),
+        )
+
+    for operation, hard in ((ops.shutdown, "vm off"), (ops.restart, "vm reset")):
+        with _pytest.raises(UsageError) as raised:
+            operation(_vm("guestToolsNotRunning"))
+        said = f"{raised.value}{raised.value.hint or ''}"
+        assert "VMware Tools" in said, (operation.__name__, said)
+        assert hard in said, (operation.__name__, said)
+
+
 def test_the_appliance_is_recognised_by_address_when_it_has_no_name():
     """Tools reports addresses long before it reports a hostname, and an environment is
     as often registered by IP as by name. Either side of the match is enough."""
@@ -4497,16 +4532,33 @@ def test_where_a_vm_could_move_its_disks_is_what_the_host_can_see():
     by_name = {target.name: target for target in plan.targets}
     assert by_name["NFS-01"].current, "the datastore the VM is on is not marked"
     assert not by_name["NFS-01"].available, "it offered the datastore the VM is already on"
-    # Listed and greyed rather than hidden: "why is NFS-09 not in this list" is a question,
-    # and the answer belongs on screen.
-    assert not by_name["NFS-09"].reachable and "NFS-09" in by_name
+    # A datastore the host has not mounted is not a candidate, so it is not in the list of
+    # candidates. It was listed and greyed for a while, on the argument that "why is NFS-09
+    # not in this list" is a question worth answering on screen — a question somebody asks
+    # once, against a chooser read by looking for what to pick, where every unpickable row
+    # is read first and discarded.
+    assert "NFS-09" not in by_name, "a datastore the host cannot see is still offered"
     assert by_name["NFS-02"].available and by_name["NFS-02"].fits(plan.moving)
     assert not by_name["NFS-03"].fits(plan.moving), "2 GB free took an 8 GB VM"
 
     # Biggest free first, and the one it is already on last: the question is where there
     # is room, and sorting by name makes the reader do the sorting.
-    assert [target.name for target in plan.targets] == ["NFS-02", "NFS-09", "NFS-03",
-                                                        "NFS-01"]
+    assert [target.name for target in plan.targets] == ["NFS-02", "NFS-03", "NFS-01"]
+
+    # A host that reports no datastores at all knows nothing, rather than knowing that
+    # nothing is mounted — everything is offered rather than an empty pane.
+    blind = SimpleNamespace(datastore=[])
+    vm_on_blind = SimpleNamespace(
+        name="zbox-01", datastore=[here_obj], runtime=SimpleNamespace(host=blind),
+        summary=vm.summary)
+    patch = pytest.MonkeyPatch()
+    patch.setattr(inventory, "rows_for",
+                  lambda session, tag: [here_row, roomy_row, tight_row, elsewhere_row])
+    try:
+        unknown = svmotion.targets(object(), {"name": "zbox-01", "obj": vm_on_blind})
+    finally:
+        patch.undo()
+    assert "NFS-09" in {target.name for target in unknown.targets}
 
     # What the target would be *at* once the VM lands is the number that decides it.
     assert round(by_name["NFS-02"].after(plan.moving)) == 11

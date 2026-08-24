@@ -115,6 +115,33 @@ def test_the_confirmation_for_something_that_cannot_be_undone(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
+def test_the_actions_pane_greys_what_the_guest_cannot_answer(snap_compare):
+    """`zcli_actions_modal` on a VM whose VMware Tools is not running.
+
+    The picture is the rule: `shutdown guest` and `restart guest` are greyed and say
+    `requires VMware Tools`, while every state-blocked row on this app's panes says
+    nothing. The difference is whether the reason is visible on the page behind the pane —
+    power is, in three places; whether Tools is answering is not, and a greyed row with no
+    reason looks like a bug rather than an unavailable operation.
+
+    The ordinary form, where Tools is answering and neither row carries a note at all, is
+    snapshotted by `test_every_pane_has_a_picture`.
+    """
+    from zcli_vsphere.tui import actions as action_table
+    from zcli_vsphere.tui.detail import ActionScreen
+
+    async def run(pilot):
+        session = pilot.app.session
+        row = next(r for r in session.cached("vm")
+                   if r.get("guest.toolsRunningStatus") != "guestToolsRunning"
+                   and r.get("runtime.powerState") == "poweredOn")
+        pilot.app.push_screen(ActionScreen(row, list(action_table.ACTIONS["vm"])))
+        for _ in range(6):
+            await pilot.pause()
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
 def test_settings_screen(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, press=["f10"])
 

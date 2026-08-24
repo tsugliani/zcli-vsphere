@@ -35,6 +35,13 @@ class Action:
     # What the key is *called* on screen, when Textual's name for it is not what is on the
     # keycap: `plus_sign` is a fine binding and a poor label.
     key_label: str = ""
+    # A precondition the page behind the pane does *not* already show. `needs` covers
+    # power state, which is on the page in three places — so a greyed `power on` needs no
+    # explanation. Nothing on the page says whether VMware Tools is answering, so a greyed
+    # `shutdown guest` with nothing beside it is a row that looks broken rather than
+    # unavailable. Named here, explained by `REQUIREMENTS`, shown only when it is the thing
+    # blocking the action.
+    requires: str = ""
     # This one does not come back. Marked rather than inferred from the label, because
     # "delete template" removes a catalog entry and "destroy" removes disks, and a list
     # that greps for a word is a list that misses the next verb somebody uses. Drawn in
@@ -65,6 +72,7 @@ class ScreenAction:
     confirm: str | None = None
     prompt: str | None = None
     note: str = ""
+    requires: str = ""
     destructive: bool = False
     opens: str | None = None
     key_label: str = ""
@@ -96,13 +104,16 @@ VM_ACTIONS = (
     # call actually does to the guest.
     Action("p", "power on", _vm(ops.power_on), needs=("poweredOff", "suspended"),
            confirm="starts the guest, and anything it serves"),
+    # `requires` rather than a note: `ops.shutdown` refuses without Tools and says so, so
+    # offering the row as runnable is offering a keystroke whose only outcome is an error.
+    # The note used to read `needs Tools` on every VM, including the ones where Tools was
+    # answering — a prerequisite stated at somebody it does not apply to.
     Action(
-        "s", "shutdown guest", _vm(ops.shutdown), needs="poweredOn",
-        note="needs Tools",
-        confirm="asks the guest to shut down — services stop",
+        "s", "shutdown guest", _vm(ops.shutdown), needs="poweredOn", requires="tools",
+        confirm="asks the guest to shut down",
     ),
-    Action("r", "restart guest", _vm(ops.restart), needs="poweredOn", note="needs Tools",
-           confirm="asks the guest to reboot — services restart"),
+    Action("r", "restart guest", _vm(ops.restart), needs="poweredOn", requires="tools",
+           confirm="asks the guest to reboot"),
     Action(
         "o", "power off", _vm(ops.power_off), needs=("poweredOn", "suspended"),
         confirm="pulls the cord — the guest is not asked to shut down",
@@ -293,13 +304,40 @@ def _in_maintenance(row: dict) -> bool | None:
     return bool(flag) if flag is not None else None
 
 
-def available(action: Action, row: dict) -> bool:
-    """Whether the precondition holds, so the screen can grey it out rather than fail.
+@dataclass(frozen=True)
+class Requirement:
+    """A precondition that is not visible on the page, and what to say when it fails.
 
-    An action offered from a state it cannot run in is an action that fails when pressed,
-    which teaches an operator to distrust the whole pane — so the answer to "can this run"
-    is one function, and everything that draws the list asks it.
+    Separate from `needs` because the two want different things on screen. `needs` is a
+    power state, which the page shows in the header, the identity section and the tree —
+    so a greyed `power on` explains itself and a note beside it would be the third copy.
+    A requirement is something the operator cannot see from the pane: greying the row is
+    then only half a message, and the missing half is which condition to go and fix.
     """
+
+    holds: Callable[[dict], bool | None]  # None: the row cannot say
+    reason: str
+
+
+def _tools_running(row: dict) -> bool | None:
+    """Whether the guest's VMware Tools is answering. `None` when the row cannot say."""
+    status = row.get("guest.toolsRunningStatus")
+    if status is None:
+        guest = getattr(row.get("obj"), "guest", None)
+        status = getattr(guest, "toolsRunningStatus", None)
+    return status == "guestToolsRunning" if status else None
+
+
+# One row per requirement, the same rule the rest of this file follows. The reason is
+# written as the pane will show it: lower case, present tense, naming the condition rather
+# than the failure — `requires VMware Tools`, not `no Tools`.
+REQUIREMENTS = {
+    "tools": Requirement(holds=_tools_running, reason="requires VMware Tools"),
+}
+
+
+def _state_ok(action: Action, row: dict) -> bool:
+    """Whether `needs` holds. The power half of the question."""
     if action.needs is None:
         return True
     wanted = (action.needs,) if isinstance(action.needs, str) else action.needs
@@ -317,6 +355,37 @@ def available(action: Action, row: dict) -> bool:
         if state == name:
             return True
     return False
+
+
+def _requirement_ok(action, row: dict) -> bool:
+    """Whether the named requirement holds. A row that cannot say is not greyed out —
+    the same rule `_state_ok` follows for a property the collector did not fetch."""
+    requirement = REQUIREMENTS.get(getattr(action, "requires", "") or "")
+    return True if requirement is None else requirement.holds(row) is not False
+
+
+def available(action: Action, row: dict) -> bool:
+    """Whether the preconditions hold, so the screen can grey it out rather than fail.
+
+    An action offered from a state it cannot run in is an action that fails when pressed,
+    which teaches an operator to distrust the whole pane — so the answer to "can this run"
+    is one function, and everything that draws the list asks it.
+    """
+    return _state_ok(action, row) and _requirement_ok(action, row)
+
+
+def blocked_by(action, row: dict) -> str:
+    """Why a greyed row is greyed, where the reason is not already on the page.
+
+    Empty for a state precondition: `power on` on a running VM is greyed and says nothing,
+    because the power state is the first thing on the page behind the pane. Empty, too,
+    when the state is what fails — a VM that is off does not need to be told its Tools is
+    not answering, and naming the second reason for a row blocked by the first is how a
+    list of operations turns into a list of problems.
+    """
+    if not _state_ok(action, row) or _requirement_ok(action, row):
+        return ""
+    return REQUIREMENTS[action.requires].reason
 
 
 # ── the few actions that need more than a single ops call ────────────────────

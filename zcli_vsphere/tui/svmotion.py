@@ -110,9 +110,7 @@ class SvMotionScreen(ModalScreen[None]):
             return
         target = self.plan.targets[self.cursor]
         if not target.available:
-            self.notify(target.verdict or
-                        ("the VM is already here" if target.current else
-                         "this datastore is not mounted on the VM's host"))
+            self.notify(target.verdict or "the VM is already here")
             return
         if not target.fits(self.plan.moving):
             self.notify(f"{target.name} has {human_bytes(target.free)} free and this VM "
@@ -213,8 +211,6 @@ class SvMotionScreen(ModalScreen[None]):
 
         if target.current:
             out.append("   the VM is here", style=theme.CYAN)
-        elif not target.reachable:
-            out.append("   not mounted on this host", style=theme.MUTED)
         elif target.verdict:
             out.append(f"   {theme.FAIL} {target.verdict}", style=theme.RED)
         elif not target.fits(moving):
