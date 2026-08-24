@@ -822,9 +822,16 @@ TOPICS: tuple[Page, ...] = (
         slug="index",
         title="Overview",
         blurb="What this is, and what it is for",
-        intro="""<p>A CLI and a TUI over the vSphere API, built around the first ten
-        minutes of a problem: <em>find it, see everything about it, see what happened to
-        it, change one thing safely</em> — across several vCenters at once.</p>
+        intro="""<p><strong>An opinionated CLI and TUI over the vSphere API</strong>, built
+        around the first ten minutes of a problem: <em>find it, see everything about it, see
+        what happened to it, change one thing safely</em> — across several vCenters at
+        once.</p>
+        <p>Opinionated on purpose. The density, the palette, what confirms and what does
+        not, which commands exist and which deliberately do not — snapshots are read-only
+        here, and that is a decision rather than a gap — are one person&#x27;s taste applied
+        everywhere rather than settled per screen. A consistent opinion beats a committee of
+        defaults, and it is what makes two programs feel like one tool. The whole of it is
+        written down, so you can disagree with it precisely.</p>
         <p>Both surfaces know the same things. Every section a detail page draws,
         <code>info</code> prints; every list the pane offers, a command prints. That is
         held by tests that compare the two rather than by anybody remembering, and the
@@ -1186,6 +1193,34 @@ CHILDREN: dict[str, tuple[str, ...]] = {
 }
 
 
+MAIN_SLUG = "whats-new-main"
+
+
+def release_slug(version: str) -> str:
+    return "whats-new-" + version.replace(".", "-")
+
+
+def release_pages() -> tuple[Page, ...]:
+    """One page per release, newest first, and the working tree's own page above them.
+
+    The releases page was one long scroll of every version — the same shape the whole site
+    was rebuilt out of. A reader who upgraded from 0.2.5 wants 0.3.0 and nothing else, and
+    a version's pictures are its own.
+
+    The page at the top is `main`: what has landed since the last tag, written the same way
+    as a release so that cutting one is a rename rather than a new page. It is the only one
+    that can legitimately have no pictures at all — right after a release, nothing has
+    changed yet.
+    """
+    pages = [Page(slug=MAIN_SLUG, title="Current main branch",
+                  blurb="Landed since the last release, not shipped yet",
+                  parent="changelog")]
+    pages += [Page(slug=release_slug(release.version), title=f"v{release.version}",
+                   blurb=f"Released {release.date}", parent="changelog")
+              for release in RELEASES]
+    return tuple(pages)
+
+
 def _all_pages() -> tuple[Page, ...]:
     """Topics, each followed by its children — and a child's `parent` is the *topic*.
 
@@ -1197,6 +1232,8 @@ def _all_pages() -> tuple[Page, ...]:
     out: list[Page] = []
     for page in TOPICS:
         out.append(page)
+        if page.slug == "changelog":
+            out.extend(release_pages())
         for anchor in CHILDREN.get(page.slug, ()):
             out.extend(replace(child, parent=page.slug) for child in guide_pages(anchor))
     return tuple(out)

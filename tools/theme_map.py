@@ -132,16 +132,22 @@ def tokenise(markup: str) -> str:
         markup)
 
 
-def variables_css(sources: list[Path]) -> str:
+def variables_css(sources: list[Path], extra: tuple[str, ...] = ()) -> str:
     """The two tables: every colour the site uses, dark and light.
 
     Built by scanning the captures rather than by collecting as pages render, so the
     output does not depend on the order pages happen to be built in — and so the stylesheet
     can be written before them, as it always has been.
+
+    `extra` is for captures that are not files any more: the per-release galleries inline
+    the picture *as that release shipped it*, read out of git, and a retired colour with no
+    variable declared for it renders as nothing at all.
     """
     found: set[str] = set()
     for path in sources:
         found.update(match.group(0).lower() for match in HEX.finditer(path.read_text()))
+    for text in extra:
+        found.update(match.group(0).lower() for match in HEX.finditer(text))
 
     ordered = sorted(found)
     dark = "".join(f"{variable(colour)}:{colour};" for colour in ordered)

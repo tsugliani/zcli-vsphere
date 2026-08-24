@@ -30,6 +30,7 @@ import html as html_mod
 import re
 import shutil
 import sys
+from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,7 +39,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shots import CLI_SHOTS, SNAPS, cli_text  # noqa: E402
 from shots import cli as cli_shot  # noqa: E402
 from shots import tui as tui_shot  # noqa: E402
-from site_data import PAGES, RELEASES, Case, Page  # noqa: E402
+from site_data import (  # noqa: E402
+    MAIN_SLUG,
+    PAGES,
+    RELEASES,
+    Case,
+    Page,
+    release_slug,
+)
 from testcount import counts  # noqa: E402
 
 FONT = ROOT / "tools" / "assets" / "mono-nf.woff2"
@@ -148,28 +156,215 @@ def _changelog_file() -> list[tuple[str, str, str]]:
     return out
 
 
-def changelog_html() -> str:
-    """The releases page: highlights with pictures, then the release's own entries."""
-    highlights = {release.version: release for release in RELEASES}
+# ── what's new: an index, and a page per release ─────────────────────────────────────
+#
+# One long scroll of every version was the shape the whole site was rebuilt out of. A
+# reader who has just upgraded wants the version they upgraded *to*, and a version's
+# pictures are its own — so each gets a page, and the parent is the way in.
+
+
+@cache
+def _drift_for(version: str) -> object | None:
+    """What moved on screen in one release: the captures at its tag against the one before.
+
+    `main` is the same question asked of the working tree, which is what makes cutting a
+    release a rename rather than a new page. None when there is nothing to compare against
+    — the first release, or a clone with no tags — and the page then says so rather than
+    showing an empty gallery.
+    """
+    import svg_drift
+
+    if version == "main":
+        base = svg_drift.baseline_ref(None)
+        return svg_drift.compare(base) if base else None
+
+    tag = f"v{version}"
+    if tag not in svg_drift.release_tags():
+        return None
+    previous = svg_drift.previous_tag(tag)
+    return svg_drift.compare(previous, tag) if previous else None
+
+
+# Three per surface. The whole set is the drift report's job — 99 pictures moved between
+# 0.2.5 and 0.3.0, and a page carrying all of them is a page nobody scrolls to the end of.
+# What is *new* comes first, then whatever moved most, because a caption change and a
+# redesigned pane are not equally worth a reader's attention.
+GALLERY_PER_SURFACE = 3
+
+
+def _gallery_picks(drift) -> list[tuple[object, list]]:
+    if drift is None:
+        return []
+    import svg_drift
+
+    out = []
+    for surface in svg_drift.SURFACES:
+        changes = [change for change in drift.by_surface(surface)
+                   if change.after and change.status in ("added", "changed")]
+        added = [change for change in changes if change.status == "added"]
+        moved = sorted((change for change in changes if change.status == "changed"),
+                       key=lambda change: -change.lines_changed)
+        picks = (added + moved)[:GALLERY_PER_SURFACE]
+        if picks:
+            out.append((surface, picks))
+    return out
+
+
+def gallery_captures(version: str) -> list[str]:
+    """Every capture this version's gallery will inline, as raw SVG.
+
+    Wanted before any page is written: the stylesheet carries a variable per colour, it is
+    written first, and a picture from three releases ago can hold a colour no current
+    capture does.
+    """
+    return [change.after for _surface, picks in _gallery_picks(_drift_for(version))
+            for change in picks]
+
+
+def _capture_name(surface_key: str, filename: str) -> str:
+    stem = filename.removesuffix(".svg")
+    return stem.removeprefix("test_").replace("_", " ") if surface_key == "tui" else stem
+
+
+def gallery_html(version: str, prefix: str) -> str:
+    """The captures this release added or changed, as pictures rather than as a diff.
+
+    The *after* only. This is a what's-new page, not the drift report: what a reader wants
+    is the screen as it is now, with a word saying whether it is new or moved.
+    """
+    from shots import clean, is_a_theme_picture
+
+    drift = _drift_for(version)
+    picks = _gallery_picks(drift)
+    if not picks:
+        if drift is None:
+            return ""
+        return ('<p class="prose">Nothing this release changed shows up in a capture — '
+                "the pictures are the same as the release before it.</p>")
+
     blocks = []
-    for version, date, body in _changelog_file():
+    for surface, changes in picks:
+        cards = []
+        for at, change in enumerate(changes):
+            name = _capture_name(surface.key, change.name)
+            body = clean(change.after, f"{prefix}-{surface.key}{at}",
+                         themable=not is_a_theme_picture(change.name))
+            label = "new" if change.status == "added" else "changed"
+            cards.append(f"""<figure class="galshot">
+        <figcaption><span class="galtag {label}">{label}</span>
+          <code>{html_mod.escape(name)}</code></figcaption>
+        {body}
+      </figure>""")
+        totals = drift.totals[surface.key]
+        moved = totals["changed"] + totals["added"]
+        more = (f" — {moved - len(changes)} more moved" if moved > len(changes) else "")
+        plural = "s" if moved != 1 else ""
+        blocks.append(f"""<section class="gallery">
+      <h3>{html_mod.escape(surface.label)}
+        <span class="galcount">{moved} capture{plural}{more}</span></h3>
+      <div class="galgrid">{''.join(cards)}</div>
+    </section>""")
+    return "\n".join(blocks)
+
+
+def whats_new_index(page: Page) -> str:
+    """The way in: the newest release in full, then a card per version.
+
+    `[Unreleased]` is skipped here rather than filtered at the source: it is a real section
+    of the file and the *main* page is what shows it. Treating it as the newest release put
+    a version called "Unreleased" in the list and left the page with no pictures, because no
+    `Release` carries highlights under that name.
+    """
+    entries = [entry for entry in _changelog_file() if entry[0][:1].isdigit()]
+    highlights = {release.version: release for release in RELEASES}
+    newest = entries[0] if entries else None
+
+    cards = [f'<a class="relcard" href="{_href(MAIN_SLUG, bundle=False)}" '
+             f'data-page="{MAIN_SLUG}">'
+             f'<span class="relver">Current main branch</span>'
+             f'<span class="reldate">not released yet</span>'
+             f'<em>{html_mod.escape(_summary_line("main"))}</em></a>']
+    for version, date, _body in entries:
         release = highlights.get(version)
-        page = Page(slug="changelog", title=version)
-        shown = "".join(case_html(page, case) for case in (release.highlights if release
-                                                           else ()))
-        blocks.append(f"""<section class="release" id="v{version.replace('.', '-')}">
+        cards.append(
+            f'<a class="relcard" href="{_href(release_slug(version), bundle=False)}" '
+            f'data-page="{release_slug(version)}">'
+            f'<span class="relver">v{html_mod.escape(version)}</span>'
+            f'<span class="reldate">{html_mod.escape(date)}</span>'
+            f'<em>{html_mod.escape(release.headline if release else "")}</em></a>')
+
+    latest = ""
+    if newest:
+        version, date, _body = newest
+        release = highlights.get(version)
+        shown = "".join(case_html(Page(slug="changelog", title=version), case)
+                        for case in (release.highlights if release else ()))
+        latest = f"""<section class="release">
       <div class="relhead">
-        <h2>{html_mod.escape(version)}</h2>
+        <h2>The latest release — v{html_mod.escape(version)}</h2>
         <span class="reldate">{html_mod.escape(date)}</span>
       </div>
       {f'<p class="relhead-line">{html_mod.escape(release.headline)}</p>' if release else ''}
       {shown}
-      <details class="relrest"{' open' if not shown else ''}>
-        <summary>Everything in {html_mod.escape(version)}</summary>
-        <div class="relbody">{body}</div>
-      </details>
-    </section>""")
-    return "\n".join(blocks)
+      <p class="prose"><a class="relmore" href="{_href(release_slug(version), bundle=False)}"
+         data-page="{release_slug(version)}">Everything in v{html_mod.escape(version)} →</a></p>
+    </section>"""
+
+    return f"""{latest}
+    <section class="release">
+      <h2>Every release</h2>
+      <div class="relcards">{''.join(cards)}</div>
+    </section>"""
+
+
+def _summary_line(version: str) -> str:
+    """One line saying what moved on screen, for a card that has no headline of its own."""
+    drift = _drift_for(version)
+    if drift is None:
+        return "nothing to compare against"
+    moved = sum(totals["changed"] + totals["added"] + totals["removed"]
+                for totals in drift.totals.values())
+    if not moved:
+        return "no captures have changed since the last release"
+    return f"{moved} capture{'s' if moved != 1 else ''} new or changed"
+
+
+def release_page_html(page: Page) -> str:
+    """One version: what it is, the changes worth looking at, the gallery, then the file."""
+    from site_data import MAIN_SLUG as _main
+
+    is_main = page.slug == _main
+    version = "main" if is_main else next(
+        (release.version for release in RELEASES
+         if release_slug(release.version) == page.slug), "")
+
+    entries = {found: (date, body) for found, date, body in _changelog_file()}
+    release = next((found for found in RELEASES if found.version == version), None)
+
+    if is_main:
+        date, body = entries.get("Unreleased", ("", ""))
+        headline = ("What has landed on <code>main</code> since the last release. When one "
+                    "is cut this becomes that version's page, unchanged.")
+        title, label = "Current main branch", "Unreleased"
+    else:
+        date, body = entries.get(version, ("", ""))
+        headline = html_mod.escape(release.headline) if release else ""
+        title, label = f"v{version}", f"Released {date}" if date else ""
+
+    shown = "".join(case_html(Page(slug=page.slug, title=title), case)
+                    for case in (release.highlights if release else ()))
+
+    return f"""<header class="page-head">
+      <p class="eyebrow">{html_mod.escape(label)}</p>
+      <h1>{html_mod.escape(title)}</h1>
+      <div class="prose wide-prose">{headline}</div>
+    </header>
+    {shown}
+    {gallery_html(version, page.slug)}
+    <details class="relrest"{' open' if not shown else ''}>
+      <summary>Everything in {html_mod.escape(title)}</summary>
+      <div class="relbody">{body or '<p>Nothing yet.</p>'}</div>
+    </details>"""
 
 
 def page_html(page: Page) -> str:
@@ -179,7 +374,9 @@ def page_html(page: Page) -> str:
       <h1>{html_mod.escape(page.title)}</h1>
       {page.intro}
     </header>
-    {changelog_html()}"""
+    {whats_new_index(page)}"""
+    if page.parent == "changelog":
+        return release_page_html(page)
 
     cases = "\n".join(case_html(page, case) for case in page.cases)
     return f"""<header class="page-head">
@@ -243,7 +440,14 @@ def search_index() -> str:
     entries = []
     for page in PAGES:
         body = page_html(page)
-        text = re.sub(r"<[^>]+>", " ", body)
+        # A capture comes out first, whole. Stripping tags alone leaves the *contents* of
+        # its `<style>` block behind — a screenful of `.terminal-r4 { fill: #333b45 }` —
+        # which is not a word anybody types, crowds the 1400 characters that are, and put
+        # a light-theme picture's raw colours into every page of the site through the
+        # index rather than through the page that draws it.
+        text = re.sub(r"<svg\b.*?</svg>", " ", body, flags=re.S)
+        text = re.sub(r"<style\b.*?</style>", " ", text, flags=re.S)
+        text = re.sub(r"<[^>]+>", " ", text)
         text = html_mod.unescape(text)
         text = re.sub(r"\s+", " ", text).strip()
         topic = next((p.title for p in PAGES if p.slug == page.parent), "")
@@ -364,6 +568,41 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .relbody h3{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;
   color:var(--accent);margin:20px 0 6px;}
 .relbody ul{margin:0;padding-left:20px;}
+
+/* The index is a list of versions, and each release has its own page. One long scroll of
+   every version was the shape this whole site was rebuilt out of. */
+.relcards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));}
+.relcard{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;text-decoration:none;
+  border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px 16px;}
+.relcard:hover{border-color:var(--accent);}
+.relver{font-weight:600;color:var(--accent);font-size:1.02rem;}
+.relcard .reldate{justify-self:end;align-self:center;}
+.relcard em{grid-column:1/-1;font-style:normal;color:var(--muted);font-size:.86rem;
+  line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  overflow:hidden;}
+.relmore{color:var(--accent);text-decoration:none;font-size:.94rem;}
+.relmore:hover{text-decoration:underline;}
+
+/* The gallery: what a release changed on screen, as the pictures rather than as a diff.
+   Three per surface — the whole set is what `tools/svg_drift.py` writes, and 99 pictures
+   moved between 0.2.5 and 0.3.0. */
+.gallery{margin:0 0 34px;}
+.gallery h3{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:1.05rem;
+  margin:0 0 12px;color:var(--ink);}
+.galcount{color:var(--muted);font-size:.82rem;font-weight:400;}
+.galgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));}
+.galshot{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);
+  padding:12px;min-width:0;
+  /* A release page can carry six captures and the reader sees two. */
+  content-visibility:auto;contain-intrinsic-size:auto 320px;}
+.galshot figcaption{display:flex;align-items:center;gap:8px;margin:0 0 10px;
+  font-size:.8rem;color:var(--muted);}
+.galshot figcaption code{font-size:.8rem;}
+.galshot svg{width:100%;height:auto;display:block;border-radius:8px;}
+.galtag{font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;border-radius:99px;
+  padding:2px 8px;border:1px solid currentColor;}
+.galtag.new{color:var(--accent);}
+.galtag.changed{color:var(--muted);}
 .relbody li{margin:0 0 12px;line-height:1.62;}
 .relbody code{font-family:'zmono',monospace;font-size:.86em;color:var(--accent);}
 .brand em{font-style:normal;color:var(--muted);font-weight:400;font-size:.86rem;}
@@ -643,7 +882,9 @@ ROUTER = """
   // whole rail then looks dead — which is exactly how this was reported. The hash is
   // still updated, best effort, so a link to a page keeps working.
   document.addEventListener('click', function (event) {
-    var link = event.target.closest('.rail a[data-page]');
+    // Any link that names a page, not only the rail's: the release cards on the
+    // what's-new index are page links sitting in the content.
+    var link = event.target.closest('a[data-page]');
     if (!link) return;
     event.preventDefault();
     show(link.dataset.page);
@@ -722,7 +963,14 @@ def build() -> None:
                                   *sorted(CLI_SHOTS.glob("*.html")),
                                   *sorted(SNAPS.glob("*.svg"))]
                 if not is_a_theme_picture(path.stem)]
-    colours = variables_css(captured)
+    # A gallery inlines a capture *as that release shipped it*, read out of git — and a
+    # colour that no current capture uses would otherwise have no variable declared for it,
+    # which renders as nothing at all rather than as the wrong colour.
+    from site_data import RELEASES as _releases
+
+    historical = tuple(text for version in ("main", *(r.version for r in _releases))
+                       for text in gallery_captures(version))
+    colours = variables_css(captured, historical)
     (assets / "site.css").write_text(font_face() + CSS + colours)
     (assets / "site.js").write_text(JS)
 

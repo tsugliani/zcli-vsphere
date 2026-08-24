@@ -986,6 +986,15 @@ ONE_SURFACE_ONLY = {
 }
 
 
+# A page may show nothing at all only when having nothing to show is the honest answer.
+# One page qualifies: `main` is what has landed since the last tag, and the morning after a
+# release that is nothing. It is not an excuse for a page whose pictures were forgotten —
+# every other release page carries its version's highlights and its gallery.
+MAY_BE_PICTURELESS = {
+    "whats-new-main": "the working tree right after a release has changed no captures yet",
+}
+
+
 def test_every_page_of_the_website_shows_both_surfaces():
     """Asked for: every page should show the CLI and the TUI in context.
 
@@ -1007,7 +1016,8 @@ def test_every_page_of_the_website_shows_both_surfaces():
         has_tui = 'data-surface="tui"' in body or 'class="shots one"' in body
         has_cli = 'data-surface="cli"' in body
         if not (has_tui or has_cli):
-            bare.append(page.slug)
+            if page.slug not in MAY_BE_PICTURELESS:
+                bare.append(page.slug)
         elif not (has_tui and has_cli) and page.slug not in ONE_SURFACE_ONLY:
             single.append(page.slug)
 
@@ -1021,6 +1031,8 @@ def test_every_page_of_the_website_shows_both_surfaces():
     slugs = {page.slug for page in PAGES}
     stale = sorted(set(ONE_SURFACE_ONLY) - slugs)
     assert not stale, f"ONE_SURFACE_ONLY names pages that are gone: {stale}"
+    stale = sorted(set(MAY_BE_PICTURELESS) - slugs)
+    assert not stale, f"MAY_BE_PICTURELESS names pages that are gone: {stale}"
 
 
 def test_no_captured_command_contradicts_itself():
