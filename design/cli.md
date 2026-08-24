@@ -1,0 +1,261 @@
+# CLI elements
+
+The named parts of the command line's output, what each is for, and what breaks when one is
+built differently. Read [`design/README.md`](README.md) first — it carries the palette, the glyph
+set and the guards that apply to both surfaces. The TUI's parts are in
+[`design/tui.md`](tui.md).
+
+The CLI is not a lesser surface with the TUI's ideas removed. It is the same inventory drawn
+into a terminal instead of into panes, and four elements — `zcli_section`, `zcli_row`,
+`zcli_bar`, `zcli_chip` — are **literally the same code**, from `pageview.py`. Where a name
+appears in both files, it is one thing.
+
+Every element also has to survive being piped, redirected, logged and read by something that
+is not a person. That is the constraint the TUI does not have, and it is why half the rules
+below exist.
+
+---
+
+## The shapes
+
+```
+                                              ← zcli_env_head   (only when several vCenters)
+  cloud · vcsa.cloud.zpod.io
+
+  NAME        PWR    GUEST            CPU     MEM        ← zcli_columns
+  web-01      ● on   Debian 12          2    4 GB        ← zcli_table rows
+  web-02      ○ off  Debian 12          2    4 GB
+
+     15 virtual machines                                 ← zcli_count
+```
+
+```
+  IDENTITY                                    ← zcli_section
+    guest      Debian GNU/Linux 12            ← zcli_row
+    tools      running
+    state      ● poweredOn                    ← glyph and colour, never colour alone
+
+  UTILISATION
+    cpu        ███████░░░  68%                ← zcli_bar
+    datastore  NFS-02  [dvpg]                 ← zcli_chip
+```
+
+```
+  [                                           ← zcli_json  (--json: this, and nothing else)
+    {"env": "cloud", "name": "web-01", "pwr": "poweredOn", "ip": "10.60.60.11"},
+    {"env": "cloud", "name": "web-02", "pwr": "poweredOff", "ip": null}
+  ]
+```
+
+```
+  ⠋ reading 18 virtual machines…              ← zcli_progress   (stderr, disappears)
+
+  would mount NFS-06 on 3 hosts               ← zcli_plan       (--dry-run)
+    esxi11   vmk1  10.60.60.11
+    esxi12   vmk1  10.60.60.12
+
+  ✗ esxi13: no vmkernel adapter on that subnet    ← zcli_error  (stderr, exit 5)
+```
+
+---
+
+## `zcli_env_head`
+
+**Structure** — One line naming the environment and its vCenter, blank line above.
+
+**Displayed** — Only when a run spans more than one vCenter (`-e a,b`, `--all-envs`). A
+single-environment run has no heading, because there is nothing to distinguish.
+
+**Constraints** — Never printed for one environment; a heading over every run is noise that
+teaches people to ignore headings. In `--json` it is not a heading at all — it is an `env`
+field on every row.
+
+**Impact** — A moref is unique inside one vCenter and not across four. This heading, and the
+`env` field it becomes, are the only things making a multi-environment answer usable.
+
+**Today** — `render.print_list`.
+
+## `zcli_table`
+
+**Structure** — `zcli_columns` — uppercase muted headers — then one row per object. The
+first three columns are the same three on every listing of a type, so `vm list` and
+`host vms` do not disagree about what a VM's first three facts are.
+
+**Displayed** — Every listing command.
+
+**Constraints** —
+
+- Widths are **measured from the data**, never constants, and capped against the terminal's
+  actual width rather than an assumed 80.
+- `--fields` adds columns; `--fields ?` lists what is offered. Do not invent a second
+  spelling for that.
+- Sorting, filtering and limiting happen in the query, not by drawing everything.
+- `--json` replaces the whole table, not decorates it: `--svg` is refused alongside `--json`
+  because machine output has no picture.
+
+**Impact** — A constant width truncates the strings people paste into tickets. A first
+column that differs per command makes two listings of the same objects unmergeable.
+
+**Today** — `render.table`, `render.print_list`.
+
+## `zcli_count`
+
+**Structure** — One line under the table: the number and what was counted, pluralised,
+indented past the rows.
+
+**Displayed** — Under every listing.
+
+**Constraints** — Counts what is **shown**, so it reflects `--filter` and `--limit`. Says the
+noun — `15 virtual machines`, not `15 rows`. Absent under `--json`, where the array's length
+is the count.
+
+**Impact** — A count that ignores the active filter reads as a broken filter.
+
+**Today** — `render.print_list`.
+
+## `zcli_section`
+
+**Structure** — An uppercase heading, blank line above, then its `zcli_row`s. Cyan.
+
+**Displayed** — Every `info` command, and `--section` picks from them. `--section ?` lists
+what there is.
+
+**Constraints** — **The same function draws this and the TUI's `zcli_page` section**
+(`pageview.py`). A section written for one surface is a section the other cannot answer
+with, and a test compares them. Every section is also a command of its own — `host
+vmkernel-ports` *is* `host info -s vmkernel-ports`, to the byte.
+
+**Impact** — This is the whole "the same question, either way" argument the project makes.
+Breaking it breaks the premise, not just a page.
+
+**Today** — `pageview.py`, printed by the `info` commands.
+
+## `zcli_row`
+
+**Structure** — A muted label in a measured column, then the value. A blank label is a
+continuation line and is not indented into the label column.
+
+**Displayed** — Inside every `zcli_section`.
+
+**Constraints** — The label column is measured **per section**. `null` in `--json` where a
+value is genuinely unknown — never `false`, never the empty string, never `"-"`: they lead
+to opposite next actions. On screen, unknown is `—`.
+
+**Impact** — `null` versus `false` has already sent a script down the wrong branch; it is
+one of the three `--json` fields 0.3.0 had to change.
+
+**Today** — `pageview.py`.
+
+## `zcli_bar`
+
+**Structure** — A gradient bar and the percentage beside it, drawn to the width available.
+
+**Displayed** — Wherever a proportion is the point: datastore usage, memory, CPU.
+
+**Constraints** — Gradient, not three buckets — 79% and 81% are not meaningfully different
+and a hard jump implies they are. The bar is drawn to the **terminal's** width, where the
+TUI draws to the pane's; that is the one thing the two surfaces legitimately compute
+differently. `--no-color` removes the colour and keeps the bar.
+
+**Impact** — A column of bare percentages makes the reader do the noticing by arithmetic.
+
+**Today** — `theme.bar`, `theme.gradient`.
+
+## `zcli_chip`
+
+**Structure** — A short bracketed marker after a value: `[dvpg]`, `[nfs]`, `[thin]`.
+
+**Displayed** — Where a value has a kind that changes what you can do with it.
+
+**Constraints** — One or two words, always the same word for the same kind, coloured by
+type from the palette. Not a substitute for a column — if you are reaching for a third chip
+on one row, it wanted a column.
+
+**Impact** — Chips are how a row says "this one is different" without a column nobody needs
+on the other ninety rows.
+
+**Today** — `hostview.chip`.
+
+## `zcli_progress`
+
+**Structure** — A spinner and a sentence, on **stderr**, replaced in place and gone when the
+work finishes.
+
+**Displayed** — Anything with a wait long enough to look hung. Long vCenter tasks get a real
+progress bar, because vCenter reports genuine progress for them.
+
+**Constraints** — stderr, never stdout, so a pipe is unaffected. Suppressed by `--quiet` and
+by a non-TTY stdout. Never printed under `--json`.
+
+**Impact** — On stdout it corrupts every payload it precedes.
+
+**Today** — `render.working`.
+
+## `zcli_plan`
+
+**Structure** — What would happen, in full, then nothing happening. Exit 0.
+
+**Displayed** — `--dry-run`, on every mutating command.
+
+**Constraints** — Resolves the **whole** plan — every name to an object, every placement
+decision — so it fails on the things the real run would fail on. A dry run that skips
+resolution is a dry run that passes and a real run that does not. It changes nothing, and
+it says what it would change per target, not in aggregate.
+
+**Impact** — This is the rehearsal an operator gets before touching production, and the
+first thing an agent is told to run.
+
+**Today** — the `--dry-run` paths in `cli/`.
+
+## `zcli_error`
+
+**Structure** — `✗`, what failed, and where — the fault message from vCenter when there is
+one. On **stderr**.
+
+**Displayed** — Any failure. Exit code by family: `2` usage, `3` connection/auth/TLS, `4`
+not found, `5` the vSphere task failed, `6` aborted, `7` partial.
+
+**Constraints** —
+
+- **stderr, always.** `2>/dev/null` used to hide nothing and a failure landed inside a
+  payload being piped to `jq`. This is fixed and must stay fixed.
+- The **exit code is the contract**, not the message text. `3` is the family worth
+  retrying; nothing else is.
+- A bulk operation that partly succeeded exits `7` and says what landed — not `0`, and not
+  `1` for the whole batch.
+- Never `--verbose`-only. A failure explains itself at the default level.
+
+**Impact** — Everything scripted against this tool branches on these. They are the most
+load-bearing thing on this page.
+
+**Today** — `render.print_error`, `zcli_vsphere/errors.py`.
+
+## `zcli_json`
+
+**Structure** — The same answer as a payload: an array for a listing, an object for an
+`info`, `sections` keyed by name.
+
+**Displayed** — `--json` on any listing or `info`.
+
+**Constraints** — Stable field names. `null` for genuinely unknown. An `env` field on every
+row whenever a run spans more than one vCenter. **Nothing else on stdout** — no heading, no
+count, no spinner, no warning. Renaming a field is a breaking change and belongs in the
+changelog's Breaking section.
+
+**Impact** — This is the API. Three fields changed in 0.3.0 and each needed a migration
+note.
+
+**Today** — `render.print_list`, the `--json` paths in `cli/`.
+
+---
+
+## Colour, and when there is none
+
+`--no-color` strips colour and keeps everything else — glyphs, bars, alignment. `--no-icons`
+replaces Nerd Font type markers with three coloured letters, and leaves colour alone. The
+two are separate flags because they answer different questions: what your terminal's palette
+can do, and what its font has.
+
+**Colour is never the only carrier of meaning.** Power state is a glyph and a colour. An
+available update is `↑`, not a coloured dot. Everything above still reads correctly through
+`| cat`.

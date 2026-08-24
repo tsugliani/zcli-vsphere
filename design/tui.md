@@ -1,0 +1,546 @@
+# TUI elements
+
+The named parts of the terminal UI, what each is for, and what breaks when one is built
+differently. Read [`design/README.md`](README.md) first — it carries the palette, the glyph set,
+the key rules and the guards that apply to both surfaces. The CLI's parts are in
+[`design/cli.md`](cli.md).
+
+**Use these names.** "The box at the top" and "the right-hand thing" cost a round trip
+every time; `zcli_header` and `zcli_actions` do not.
+
+Each element lists **Today** — the widget and id it is in the code right now. The names
+below are the vocabulary; the code converges on them as each part is next touched, and
+nothing is renamed for its own sake.
+
+---
+
+## The frame
+
+```
+┌─ zcli_app ─────────────────────────────────────────────────────────────────┐
+│  zcli-vsphere   env cloud · vcsa.cloud.zpod.io · ● connected               │ zcli_header
+├────────────────────────────────────────────────────────────────────────────┤
+│   Explorer   Networks   Storage   Alarms   Tasks   Advanced Search         │ zcli_viewbar
+├─ zcli_content ─────────────────────────────────────────────────────────────┤
+│                                                                            │
+│    « zcli_list, or zcli_page + zcli_actions, or a zcli_modal over either »  │
+│                                                                            │
+├────────────────────────────────────────────────────────────────────────────┤
+│  vm-1042 · /DC/vm/prod/web-01                                              │ zcli_idline
+│  enter open   x actions   ^F filter   tab next view   ? help               │ zcli_footer
+└────────────────────────────────────────────────────────────────────────────┘
+                                                    ┌──────────────────────┐
+                                                    │ ▌ alarm cleared      │ zcli_toast
+                                                    └──────────────────────┘
+```
+
+---
+
+## `zcli_app`
+
+**Structure** — The root screen. Owns the palette (`get_css_variables` turns `theme.py`
+into `$zc-*`), the stylesheet, and the bindings that work anywhere.
+
+**Displayed** — Always. Everything else is inside it.
+
+**Constraints** — It never draws content of its own. A screen that needs something on every
+other screen adds it to the frame, not to itself.
+
+**Impact** — The palette reaches the stylesheet from here. A colour that does not come
+through `get_css_variables` cannot switch theme, which is how a dark badge lands on a light
+page.
+
+**Today** — `ZcliApp` in `tui/app.py`.
+
+## `zcli_header`
+
+**Structure** — One line: product name, environment, vCenter host, connection state as a
+glyph and a word.
+
+**Displayed** — Every screen, top. Never scrolls.
+
+**Constraints** — Identity only. It is not a status line and not a place to report what
+just happened — that is `zcli_result` and `zcli_toast`. Fixed height 1.
+
+**Impact** — It is the only thing saying *which vCenter you are about to change*. Anything
+added here pushes that off the line.
+
+**Today** — `HeaderBar`, `#header`.
+
+## `zcli_viewbar`
+
+**Structure** — The lenses, in order, with the current one marked. The digits that select
+them are derived from the bar, never written twice.
+
+**Displayed** — On screens you can switch view from. Absent on detail pages and panes.
+
+**Constraints** — The order is the keyboard order: view *n* is the *n*th entry. A test
+reads the bar rather than a list, so inserting a lens renumbers the keys correctly and
+nothing has to be updated by hand.
+
+**Impact** — Reordering it silently remaps every digit a user has in muscle memory.
+
+**Today** — `ViewBar`, `#viewbar`.
+
+## `zcli_content`
+
+**Structure** — The region between `zcli_viewbar` and `zcli_idline`. Holds one of: a
+`zcli_list`; a `zcli_page` beside a `zcli_actions`; or either with a `zcli_modal` over it.
+
+**Displayed** — Always, and it is the only part that scrolls.
+
+**Constraints** — Takes the slack. Everything around it is fixed height, so a terminal
+resize changes this and nothing else. Nothing inside sets its own background — the pane
+does.
+
+**Impact** — A fixed height here is how a pane ends up four cells past the bottom of an
+80×24 terminal.
+
+**Today** — `Vertical`/`Horizontal`, `#body`.
+
+## `zcli_idline`
+
+**Structure** — One line: the moref and the inventory path of whatever the cursor is on.
+
+**Displayed** — On list screens, above `zcli_footer`. Empty rather than absent when nothing
+is selected, so the footer does not move.
+
+**Constraints** — Never wraps; the path elides from the left, because the leaf is the part
+you are reading.
+
+**Impact** — It is the answer to "which of the four VMs called `web-01`". Losing it means
+copying morefs out of `--json`.
+
+**Today** — `IdLine`, `#idline`.
+
+## `zcli_footer`
+
+**Structure** — Every key the current screen binds, as `key what` pairs, built by
+`pane_hints()` / `KeyHints`.
+
+**Displayed** — Every screen, bottom, one line.
+
+**Constraints** — It lists what the screen *actually* binds — a footer promising a key that
+does nothing is worse than no footer. It says what the key will **do now**, not what the
+action is called: `c disconnect` over a connected NIC, never `c toggle`.
+
+**Impact** — This is the only discoverability the TUI has. A pane whose footer is out of
+date has features nobody finds.
+
+**Today** — `KeyHints`, `#hints`.
+
+## `zcli_toast`
+
+**Structure** — A badge, bottom right, with a coloured left edge by severity: green
+information, amber warning, red error.
+
+**Displayed** — Something finished and there is nothing to answer. Dismisses itself.
+
+**Constraints** — Never for anything needing a decision — that is a `zcli_modal`. Colours
+come from `$zc-*`, not from Textual's `$success`/`$warning`/`$error`, or it stays dark on a
+light terminal.
+
+**Impact** — The one element the framework styles by default and the app must override.
+
+**Today** — `Toast`, styled in `style.tcss`.
+
+---
+
+## The three bodies
+
+`zcli_content` holds one of these.
+
+### A list screen
+
+```
+├─ zcli_content ─────────────────────────────────────────────────────────────┤
+│ ┌─ Explorer · Hosts & Clusters ──────────────────────────┐                 │ zcli_panel
+│ │  NAME              PWR    GUEST            CPU     MEM │ ← zcli_columns  │  └ zcli_panel_title
+│ │  web-01            ● on   Debian 12          2   4 GB  │                 │
+│ │  web-02            ○ off  Debian 12          2   4 GB  │ zcli_list       │
+│ └────────────────────────────────────────────────────────┘                 │
+│   15 virtual machines                                                      │ zcli_summary
+```
+
+### A detail screen
+
+```
+├─ zcli_content ─────────────────────────────────────────────────────────────┤
+│ ┌─ web-01 · Virtual Machine ────────────┐┌─ Actions · x ──────┐            │
+│ │                                       ││                    │            │
+│ │  IDENTITY               ← zcli_section││  n  modify NIC     │ zcli_actions│
+│ │    guest    Debian 12   ← zcli_row    ││  g  grow disk      │            │
+│ │    tools    running                   ││  d  destroy        │            │
+│ │                                       ││                    │            │
+│ │  UTILISATION                          ││                    │            │
+│ │    cpu      ███████░░░ 68%            ││                    │            │
+│ │             ↑ zcli_bar                ││                    │            │
+│ │    store    NFS-02 [dvpg] ← zcli_chip ││                    │            │
+│ └───────────────────────────────────────┘└────────────────────┘            │
+│                       ↑ zcli_page                                          │
+│  deploying web-03 …                                                        │ zcli_result
+```
+
+### A modal over either
+
+```
+    ┌─ Add an NFS datastore ─────────────────────────────┐  zcli_modal
+    │  1 protocol › 2 share › 3 hosts › 4 adapters       │  └ zcli_panel_title
+    ├────────────────────────────────────────────────────┤     zcli_wizard step bar
+    │  filter portgroups                                 │  zcli_filter
+    │                                                    │
+    │   Name                                             │
+    │    NFS-03                                          │  zcli_field
+    │   ▐X▌ Bind to a VMkernel adapter                   │  zcli_toggle
+    │                                                    │  zcli_panel_body
+    ├────────────────────────────────────────────────────┤
+    │   ⏎ connect   c connect   ↑↓ move   q/esc close    │  zcli_panel_hints
+    └────────────────────────────────────────────────────┘
+```
+
+And the same pane once a task is running — the bottom two lines are what gets confused:
+
+```
+    ┌─ Storage vMotion · web-01 ─────────────────────────┐
+    │   NFS-02        12 TB free   20% → 25%             │  zcli_panel_body
+    │   NFS-06         2 TB free   94% → 99%             │
+    │                                                    │
+    │   ███████████████░░░░░  68%                        │  zcli_result   ← blank line above
+    │   moving web-01 to NFS-02 …                        │                   and below
+    │                                                    │
+    ├────────────────────────────────────────────────────┤
+    │   moving…                                          │  zcli_panel_hints, busy
+    └────────────────────────────────────────────────────┘
+```
+
+---
+
+## Content elements
+
+### `zcli_panel`
+
+**Structure** — The generic bordered region. Border, background and the title's placement
+come from the class, not from the pane using it. Three parts:
+`zcli_panel_title` · `zcli_panel_body` · `zcli_panel_hints`.
+
+**Displayed** — Wherever content needs a frame: the list, the page, the actions column,
+every modal.
+
+**Constraints** — **Never set border, background or padding on an individual panel.** If a
+panel needs to differ, it differs in width or height. One border colour, one background,
+one radius, everywhere.
+
+**Impact** — Panels are what the app looks like. Two panels with different borders is the
+single most visible inconsistency available.
+
+**Today** — `.pane` / `.pane-modal` in `style.tcss`.
+
+### `zcli_panel_title`
+
+**Structure** — The panel's border title: what it is, and — when the panel has keys of its
+own — the key that opens it, as `Actions · x`.
+
+**Displayed** — Every panel. Left-aligned, inside the top border.
+
+**Constraints** — Built by `pane_title()` so the leading space and the ink are the same
+everywhere. A type icon goes before the name and is the same icon that type has in the
+tree.
+
+**Impact** — A panel titled with a name but not its key is a panel promising keys that
+appear to do nothing.
+
+**Today** — `border_title`, or `PaneBar` with `classes="pane-title"`.
+
+### `zcli_panel_body`
+
+**Structure** — The scrolling region between title and hints.
+
+**Displayed** — Every panel.
+
+**Constraints** — `can_focus=False`. A `VerticalScroll` binds space, the arrows and the page
+keys, and a focused widget is asked before the screen — so a focusable body silently eats
+the pane's own keys. This has been fixed twice.
+
+**Impact** — Keys that do nothing, with no error and nothing in the log.
+
+**Today** — `VerticalScroll` with `classes="pane-body"`.
+
+### `zcli_panel_hints`
+
+**Structure** — The panel's own footer, same shape as `zcli_footer`. **While the pane is
+busy it stops listing keys and says what is happening** — `moving…`, `reconfiguring…` —
+because none of those keys do anything until the task returns.
+
+**Displayed** — Modal panels only. A panel inside a screen uses the screen's footer.
+
+**Constraints** — Includes the way out (`q/esc close`, or `esc back` in a two-stage pane).
+The busy sentence is built by the same `pane_hints()` with an empty key, so it sits on the
+same line in the same ink rather than becoming a second kind of footer.
+
+This is the one element that changes what it *is* rather than what it says, and it is worth
+knowing when reading a bug report: a pane showing `moving…` at the bottom is still its
+`zcli_panel_hints`, not a `zcli_result` and not the `zcli_idline`. The progress bar above it
+is the `zcli_result`.
+
+**Impact** — A modal with no stated exit is a modal people kill the terminal to leave. A
+footer still offering keys during a task is a footer offering keys that do nothing.
+
+**Today** — `PaneBar` with `classes="pane-hints"`, from `pane_hints()`.
+
+### `zcli_list`
+
+**Structure** — Uppercase muted column headers, then one row per object. Columns are
+measured from the data; the first three are the same three on every listing of that type.
+
+**Displayed** — Every list screen, filling `zcli_content`. A `zcli_summary` sits under it.
+
+**Constraints** — Column widths are **never constants**. State is a glyph *and* a colour.
+Sorting and filtering happen in the tool, not by drawing everything and hiding rows.
+
+**Impact** — A fixed width truncates exactly the strings people paste into tickets — LUN
+device names, portgroup names.
+
+**Today** — `DataTable`, `#rows`.
+
+### `zcli_summary`
+
+**Structure** — One line under the list: the count, pluralised, indented past the rows.
+
+**Displayed** — Under every list.
+
+**Constraints** — Says what was counted, not just a number. Reflects the filter, not the
+inventory.
+
+**Impact** — A count that ignores the active filter reads as a bug in the filter.
+
+**Today** — `Static`, `#summary`.
+
+### `zcli_page`
+
+**Structure** — An object's detail, as `zcli_section`s of `zcli_row`s. Painted in two
+passes: everything needing no round trip immediately, the rest behind a spinner.
+
+**Displayed** — On opening an object. Shares `zcli_content` with `zcli_actions`.
+
+**Constraints** — **Sections come from `pageview.py`**, which is also what the CLI's `info`
+prints. Writing a section here alone is how the two surfaces came to disagree, and a test
+compares them. The two-pass paint is not optional: building a page reads from the vCenter,
+and doing that before the first paint is what made the app look frozen.
+
+**Impact** — A page section written only here is a section the CLI cannot answer with, and
+a test failure naming both.
+
+**Today** — `VerticalScroll.pane`, `#infopane`, holding `#info`.
+
+### `zcli_section`
+
+**Structure** — An uppercase heading in `$zc-cyan`, a blank line above it, then its rows.
+
+**Displayed** — In `zcli_page` and in the CLI's `info` — the same function draws both.
+
+**Constraints** — Uppercase, never bold-and-title-case. A section with no rows is omitted
+entirely rather than drawn empty.
+
+**Impact** — Shared with the CLI. Changing the shape here changes both surfaces, which is
+the point.
+
+**Today** — built in `pageview.py`, rendered by `detail._sections()`.
+
+### `zcli_row`
+
+**Structure** — A muted label in a measured column, then the value in `$zc-ink` or a state
+colour. A blank label means a continuation line and is not indented into the label column.
+
+**Displayed** — Inside every `zcli_section`.
+
+**Constraints** — The label column is measured **per section**, not per page and never as a
+constant. A value may arrive as pre-coloured `Text`; a plain string takes the row style.
+
+**Impact** — One fixed width truncated LUN device names for a release.
+
+**Today** — `(label, value, style)` tuples from `pageview.py`.
+
+### `zcli_actions`
+
+**Structure** — A panel of `key  label  note` lines: everything that can be done to the
+object on the page.
+
+**Displayed** — Beside `zcli_page`, opened with `x`. Narrow, and narrower still on a small
+terminal.
+
+**Constraints** — **Every operation goes through here.** Nothing irreversible is on a bare
+letter anywhere else — a guard fails the build. An entry either acts, or opens a
+`zcli_modal` that acts.
+
+- **Anything that changes the guest's power state confirms**, including the gentle ones. A
+  guest shutdown is polite to the operating system and abrupt to whoever is using what it
+  serves, and this is a list you arrow through — the row under the cursor is one Enter from
+  running. Each confirmation says what *that* call does, not a generic warning.
+- **Every row is one ink.** What cannot be undone is *not* marked here — the warning is on
+  `zcli_confirm`, which is where the decision is made. A red row in a list you are arrowing
+  through colours a choice nobody has made yet.
+- **An action that cannot run is greyed out and says nothing.** Greying it out is the whole
+  message. `needs off` beside a greyed row restates what the grey already said, in the
+  column that is otherwise carrying what an action *does* — and a list where half the notes
+  explain absence reads as a list of problems rather than a list of operations.
+- The note beside a label is a **prerequisite** (`needs Tools`) where there is one, and the
+  confirmation only where there is not: the confirmation is shown in full one keystroke
+  later, so repeating it here costs the prerequisite its place.
+
+**Impact** — This is the whole safety model for mutations in the TUI.
+
+**Today** — `VerticalScroll.pane`, `#actionpane`, holding `#actionlist`; entries in
+`tui/actions.py`.
+
+### `zcli_result`
+
+**Structure** — What the current work is doing, and what it did. **Two placements, one
+element:**
+
+- **Under `zcli_content`** on a detail screen — one line, panel background, green.
+- **Inside a `zcli_modal`, above its `zcli_panel_hints`** — auto height, because it grows a
+  `zcli_bar` and a sentence while a migration runs.
+
+**Displayed** — Empty rather than absent, so nothing moves when it fills. In a modal it is
+empty until something is happening, so the pane is a list until it is a migration.
+
+**Constraints** — For work that belongs to the pane. A `zcli_toast` is for something that
+is over; this is for something in progress and its outcome.
+
+**Margin on both edges** in the modal placement. A margin above alone only moves the
+crowding down: the bar stops touching the list and starts touching `zcli_panel_hints`. All
+three migration panes share one rule for exactly this reason — it was written for vMotion,
+copied to cross-vCenter vMotion, and not copied to storage vMotion, which shipped with its
+progress bar flush against the footer.
+
+**Impact** — Without it, a long reconfigure looks like nothing happened. Styled per-pane, it
+looks like three panes from three programs.
+
+**Today** — `Static`, `#result` on a screen; `#vmotion-result, #svmotion-result,
+#xvm-result` in a modal, under one selector.
+
+---
+
+## Modals and input
+
+### `zcli_modal`
+
+**Structure** — A `zcli_panel` over the screen: title, body, hints. Two-stage panes step
+back with `escape` before closing.
+
+**Displayed** — Anything needing a decision, a form, or a list to pick from.
+
+**Constraints** — Binds `escape,q`. Built from the panel parts — **do not invent a fourth
+pane shape.** Every modal needs a snapshot; `tests/panes.py` discovers them and a pane with
+no picture fails the build.
+
+**Impact** — The pane shapes are the app's grammar. A one-off shape reads as a different
+program.
+
+**Today** — `ModalScreen` subclasses with `Vertical.pane-modal`.
+
+### `zcli_wizard`
+
+**Structure** — A `zcli_modal` with a step bar under the title: `1 protocol › 2 share ›
+3 hosts`, current step marked.
+
+**Displayed** — Anything taking more than one decision.
+
+**Constraints** — `→`/`←` move between steps; the last step is a recap of every decision
+while it is still cheap to notice a typo. Steps are numbered from the bar, not hard-coded.
+
+**Impact** — The recap step is where a wrong folder gets caught instead of mounted.
+
+**Today** — `AddDatastoreWizard` in `tui/mount.py`.
+
+### `zcli_confirm`
+
+The yes/no dialog. Every operation that changes something passes through one.
+
+```
+    ┌─ ⚠  destroy · zbox-01 ─────────────────────────────┐  zcli_panel_title, .destructive
+    ├────────────────────────────────────────────────────┤
+    │   destroys the VM, its disks and all its snapshots │  the consequence, red
+    │                                                    │  zcli_panel_body
+    ├────────────────────────────────────────────────────┤
+    │   y yes   n / esc no                               │  zcli_panel_hints
+    └────────────────────────────────────────────────────┘
+```
+
+**Structure** — A `zcli_modal` with the action and the object in the title, the
+*consequence* in the body, and `y` / `n` in the hints. Facts that are really key/value
+pairs — a size, a folder, a datastore — go in an aligned column above the consequence, not
+into a run-on sentence joined by middots.
+
+**Displayed** — Before any action carrying a `confirm`. That is **every power action**
+including the gentle ones, everything destructive, and anything whose blast radius is
+larger than the object you are looking at.
+
+**Constraints** —
+
+- **It states the consequence, it does not just ask.** "Are you sure?" is a question with
+  one useful answer and no information in it. What goes here is what *that* call does —
+  `pulls the cord — the guest is not asked to shut down`, not `power off the VM?`.
+- **`y` / `enter` yes, `n` / `escape` no.** The same two keys everywhere.
+- **Every confirmation looks the same except the destructive one**, which is what makes
+  that one different rather than merely loud: red title bar, `⚠` beside the action's name,
+  and the consequence in red instead of amber.
+- The warning lives **here**, not in `zcli_actions`. A red row in a list you are arrowing
+  through colours a choice nobody has made yet; this is the screen where the decision is
+  actually made and where there is room to say what will be lost.
+- Destructive is a **flag on the action**, never inferred from its label.
+
+**Impact** — This is the last thing between a keystroke and an estate. A confirmation that
+looks like every other confirmation is one people learn to press `y` at.
+
+**Today** — `ConfirmActionScreen` in `tui/detail.py` for object actions, `ConfirmScreen` in
+`tui/envs.py` for the environment manager; `#confirm`, `#confirm-title`,
+`#confirm-title.destructive`.
+
+### `zcli_field`
+
+**Structure** — A one-line input with a muted label above or beside it. No border, no
+margin, `$zc-raised` background, `$zc-selected` when focused.
+
+**Displayed** — In forms and wizards.
+
+**Constraints** — Styled on the **bare `Input` type**, not per form. It was declared five
+times and the sixth form came up in Textual's theme: bordered, three lines tall, in a
+palette this app does not use.
+
+**Impact** — The most visible default-theme leak available, and the one that has actually
+shipped.
+
+**Today** — `Input`, base rule in `style.tcss`.
+
+### `zcli_filter`
+
+**Structure** — A `zcli_field` at the top of a list you type to narrow. Placeholder says
+what it filters.
+
+**Displayed** — Palette, search, child picker, events pane, the NIC pane's portgroup list.
+Focused the moment the list it filters appears.
+
+**Constraints** — One line, no chrome, one shared rule for all five. The cursor lands on the
+first match after typing, so `⏎` takes the row you meant. A focused filter consumes
+printable keys, which is *why* a pane can still bind bare letters.
+
+**Impact** — Five copies of one rule is how the sixth was forgotten.
+
+**Today** — `Input`, `#palette-input, #picker-input, #events-filter, #searchbox,
+#nics-filter`.
+
+### `zcli_toggle`
+
+**Structure** — A one-line checkbox: mark, then label. Amber mark, because amber is "on"
+everywhere here.
+
+**Displayed** — In forms, for a boolean.
+
+**Constraints** — `Toggle` (this app's) and `Checkbox` (the framework's) must look
+identical — a form holding both must not read as two forms. Use the framework's where a
+text field is on the same step, because an `Input` consumes the space bar.
+
+**Impact** — Two checkbox styles in one wizard.
+
+**Today** — `Toggle` in `tui/widgets.py`; `Checkbox` styled to match.

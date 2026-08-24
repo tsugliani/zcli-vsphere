@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "zcli-vsphere"
 dynamic = ["version"]
-description = "A fast CLI and TUI for everyday vSphere operations"
+description = "An opinionated CLI and TUI for everyday vSphere operations"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
