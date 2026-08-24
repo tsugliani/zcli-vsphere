@@ -1210,6 +1210,66 @@ def vm_property_rows(vm) -> list:
             for key, value, _label in properties]
 
 
+def vm_dataset_rows(session, row: dict, vm) -> list:
+    """The vSphere Data Sets on a VM, read-only.
+
+    Data sets are key/value data on the VM's vCenter object that VMware Tools reads from
+    inside the guest over the hypervisor backdoor — no route, no port, no credential. They
+    were driven from the command line only, deliberately: the feature exists to be used by
+    something that is not a person, and a form to fill in is the wrong shape for that.
+
+    *Listing* them is a different question, and it is the one a page is for. A VM with a
+    data set on it is configured by something you cannot see from anywhere else on this
+    page, and "there is something here" is exactly what a detail page owes a reader. No
+    actions, no editing: `vm guest` is where they are written.
+
+    The guest's access is on every row because it is the one thing about a data set that
+    fails in the direction of looking like success — a set written at `NONE` reads back
+    correctly from vCenter and is refused every entry inside the guest.
+
+    Gated on `vm`, like the OVF properties above it: this is a REST call, and the page's
+    first paint is the content that costs no round trip.
+    """
+    if vm is None or session is None:
+        return []
+    moref = row.get("moref")
+    if not moref:
+        return []
+    try:
+        from . import datasets
+
+        found = datasets.sets(session, moref)
+    except Exception as exc:  # noqa: BLE001 - a VM page is worth showing without them
+        # Older vCenters have no data sets at all, and a VM too old for them answers with a
+        # fault. Neither is a page failure, and neither is worth a row saying so.
+        log_absent("vm data sets", exc)
+        return []
+    if not found:
+        return []
+
+    blind = set(datasets.guest_blind(found))
+    rows: list = []
+    for data_set in found:
+        summary = Text()
+        summary.append(plural(len(data_set.keys), "key"), style=theme.INK)
+        summary.append(f"  ·  {human_bytes(data_set.used)}", style=theme.MUTED)
+        summary.append("  ·  guest ", style=theme.MUTED)
+        summary.append(data_set.guest.lower().replace("_", " "),
+                       style=theme.AMBER if data_set.name in blind else theme.GREEN)
+        rows.append((data_set.name, summary, None))
+        if data_set.description:
+            # A continuation line, which is what a blank label means here — the
+            # description is prose about the row above rather than a value of its own.
+            rows.append((BLANK, Text(f"  {data_set.description}", style=theme.MUTED), None))
+
+    if blind:
+        rows.append((BLANK, Text(""), None))
+        rows.append((BLANK, Text(
+            f"  {theme.WARN} the guest cannot read "
+            f"{', '.join(sorted(blind))} — access is set to none", style=theme.AMBER), None))
+    return rows
+
+
 def vm_mount_rows(read, layout) -> list:
     """The only storage percentage on a VM page that means anything: what the guest reports.
 
@@ -1336,6 +1396,7 @@ def vm_blocks(session, row: dict, *, vm, read, layout: VmLayout) -> list:
          + ([(BLANK, Text(""), None)] if disks else []) + disks + vm_cdrom_rows(vm)),
         ("GUEST FILESYSTEMS", vm_mount_rows(read, layout.mounts)),
         ("OVF PROPERTIES", vm_property_rows(vm)),
+        ("DATA SETS", vm_dataset_rows(session, row, vm)),
     ]
 
 

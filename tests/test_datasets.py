@@ -647,3 +647,90 @@ def test_a_bundle_never_truncates_a_key_or_a_value(monkeypatch, stub):
                  client=stub)
     assert long_key in result.output
     assert "…" not in result.output
+
+
+# ── on the VM page ───────────────────────────────────────────────────────────────────
+
+
+def _fake_sets():
+    from zcli_vsphere.datasets import DataSet
+
+    return [
+        DataSet(name="com.zpod.fw", description="packet filter, applied at boot",
+                guest="READ_ONLY", used=412, keys=["rule.ssh", "rule.https"]),
+        DataSet(name="com.zpod.secret", description="", guest="NONE", used=64,
+                keys=["token"]),
+    ]
+
+
+# No TUI snapshot for this section, and the reason is worth stating rather than leaving as
+# a gap somebody adds one to fill: the demo fixture carries no managed objects at all, and
+# every section gated on one — `OVF PROPERTIES` beside this one, the storage detail rows —
+# is invisible in every screen picture the suite takes. What renders these rows is tested
+# here, and the live suite's `test_both_surfaces_carry_the_same_sections` is what sees them
+# drawn against a real vCenter.
+
+
+def test_the_vm_page_lists_the_data_sets_it_has(monkeypatch):
+    """Read-only, and on the page rather than in a pane.
+
+    Data sets are driven from the command line by decision — the feature exists to be used
+    by something that is not a person. *Listing* them is the other question: a VM carrying
+    one is configured by something invisible from anywhere else on the page, and "there is
+    something here" is what a detail page owes a reader.
+    """
+    from zcli_vsphere import datasets, pageview
+
+    monkeypatch.setattr(datasets, "sets", lambda session, moref, **kw: _fake_sets())
+    rows = pageview.vm_dataset_rows(object(), {"moref": "vm-1"}, vm=object())
+
+    labels = [label for label, _v, _s in rows if label]
+    assert labels == ["com.zpod.fw", "com.zpod.secret"], "one row per data set, in order"
+
+    text = " ".join(str(value) for _l, value, _s in rows)
+    assert "2 keys" in text and "1 key" in text, "the count is pluralised"
+    assert "packet filter, applied at boot" in text, "the description is a continuation line"
+    assert "read only" in text and "none" in text, "the guest's access is on every row"
+
+
+def test_the_page_says_which_data_sets_the_guest_cannot_read(monkeypatch):
+    """The failure that looks like success: a set written at `NONE` reads back correctly
+    from vCenter, prints a tick, and is refused every entry inside the guest."""
+    from zcli_vsphere import datasets, pageview
+
+    monkeypatch.setattr(datasets, "sets", lambda session, moref, **kw: _fake_sets())
+    rows = pageview.vm_dataset_rows(object(), {"moref": "vm-1"}, vm=object())
+
+    warning = " ".join(str(value) for _l, value, _s in rows)
+    assert "com.zpod.secret" in warning and "cannot read" in warning
+    assert "com.zpod.fw" not in warning.split("cannot read")[1], (
+        "a readable set is not named in the warning")
+
+
+def test_the_data_sets_section_is_absent_rather_than_broken(monkeypatch):
+    """Three ways it legitimately has nothing to say, and none of them is a page failure.
+
+    The first paint is the content that costs no round trip, so a page being built without
+    its object must not reach for the network — which is the same gate the OVF properties
+    above it use.
+    """
+    from zcli_vsphere import datasets, pageview
+
+    called = []
+    monkeypatch.setattr(datasets, "sets",
+                        lambda session, moref, **kw: called.append(moref) or [])
+
+    assert pageview.vm_dataset_rows(object(), {"moref": "vm-1"}, vm=None) == []
+    assert not called, "the fast pass must not make a REST call"
+
+    assert pageview.vm_dataset_rows(None, {"moref": "vm-1"}, vm=object()) == []
+    assert pageview.vm_dataset_rows(object(), {}, vm=object()) == []
+    assert pageview.vm_dataset_rows(object(), {"moref": "vm-1"}, vm=object()) == [], (
+        "a VM with no data sets gets no section at all")
+
+    def refuse(session, moref, **kw):
+        raise RuntimeError("this vCenter has never heard of data sets")
+
+    monkeypatch.setattr(datasets, "sets", refuse)
+    assert pageview.vm_dataset_rows(object(), {"moref": "vm-1"}, vm=object()) == [], (
+        "an older vCenter is a section that is absent, not a page that failed")
