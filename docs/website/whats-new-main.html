@@ -694,6 +694,27 @@ shipped beside the tests it describes.</p>
 <h3>Fixed</h3>
 <ul>
 <li>
+<p><strong>The actions pane's title bar and footer stopped mid-pane.</strong> <code>zcli_actions_modal</code> — the
+pane <code>x</code> opens — is as wide as the actions in it, and its two bars had been given
+<code>width: auto</code> to match, on the theory that a child claiming 100% of an auto-width parent
+has nothing to resolve against. It has: the parent takes its width from the children that
+are not percentages, and the percentages resolve against that. What auto bought instead
+was a title bar sized to the title and a footer sized to the footer — 34 cells and 32
+cells inside a pane 60 wide, two coloured strips ending at different columns, which is
+the single most visible way to make a pane look unfinished. They span the pane now, from
+<code>.pane-title</code> and <code>.pane-hints</code> like every other pane's.</p>
+<p>This was reported three times, and the third one got past the test written for the first
+two. <code>test_every_skeleton_bar_fills_the_width_of_its_pane</code> checked that a bar's text
+reaches the bar's own edge — which it did, because <code>PaneBar</code> pads to its own width. A bar
+narrower than its pane fills itself and passes. It measures the bar against the pane as
+well now.</p>
+<p>The pane also had no name. <code>zcli_actions</code> is the <em>list</em> of <code>key label note</code> lines, and it
+has two placements: the column beside <code>zcli_page</code> on a detail screen, which lists, and
+this modal, which is where a row is chosen and run. <a href="design/tui.md"><code>design/tui.md</code></a>
+names the modal <code>zcli_actions_modal</code> and says what it is — a <code>zcli_modal</code> with no shape
+of its own, which is why it is named: so it stays that way.</p>
+</li>
+<li>
 <p><strong>The README was showing three screenshots the app no longer draws, and the drift report
 was built not to notice.</strong> <code>docs/img/</code> holds fifteen copies — eight snapshots, seven CLI
 captures — because GitHub renders markdown and a screenshot there has to be a file an

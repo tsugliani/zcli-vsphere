@@ -117,6 +117,28 @@ if it is stale.
 
 ### Fixed
 
+- **The actions pane's title bar and footer stopped mid-pane.** `zcli_actions_modal` — the
+  pane `x` opens — is as wide as the actions in it, and its two bars had been given
+  `width: auto` to match, on the theory that a child claiming 100% of an auto-width parent
+  has nothing to resolve against. It has: the parent takes its width from the children that
+  are not percentages, and the percentages resolve against that. What auto bought instead
+  was a title bar sized to the title and a footer sized to the footer — 34 cells and 32
+  cells inside a pane 60 wide, two coloured strips ending at different columns, which is
+  the single most visible way to make a pane look unfinished. They span the pane now, from
+  `.pane-title` and `.pane-hints` like every other pane's.
+
+  This was reported three times, and the third one got past the test written for the first
+  two. `test_every_skeleton_bar_fills_the_width_of_its_pane` checked that a bar's text
+  reaches the bar's own edge — which it did, because `PaneBar` pads to its own width. A bar
+  narrower than its pane fills itself and passes. It measures the bar against the pane as
+  well now.
+
+  The pane also had no name. `zcli_actions` is the *list* of `key label note` lines, and it
+  has two placements: the column beside `zcli_page` on a detail screen, which lists, and
+  this modal, which is where a row is chosen and run. [`design/tui.md`](design/tui.md)
+  names the modal `zcli_actions_modal` and says what it is — a `zcli_modal` with no shape
+  of its own, which is why it is named: so it stays that way.
+
 - **The README was showing three screenshots the app no longer draws, and the drift report
   was built not to notice.** `docs/img/` holds fifteen copies — eight snapshots, seven CLI
   captures — because GitHub renders markdown and a screenshot there has to be a file an

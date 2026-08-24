@@ -591,16 +591,23 @@ ValueScreen {
 }
 
 /* The actions pane is as wide as the actions in it: a list of ten short labels stretched
-   across a 200-column terminal reads as a screen, not as a menu. Auto width needs the
-   children to be auto too, or a Static claiming 100% of an auto parent has nothing to
-   resolve against. */
+   across a 200-column terminal reads as a screen, not as a menu.
+
+   Only the *list* is auto. The rule used to give the title bar and the hints bar `width:
+   auto` as well, on the theory that a child claiming 100% of an auto parent has nothing to
+   resolve against — it has: the parent resolves its width from the children that are not
+   percentages, and the percentages resolve against that. What auto bought instead was a
+   title bar sized to the title and a footer sized to the footer, painting 34 and 32 cells
+   of a 60-cell pane and stopping at two different columns. Spanning the pane is the whole
+   job of those two, so they take it from `.pane-title` and `.pane-hints` like every other
+   pane's do. */
 #actions {
     width: auto;
     min-width: 44;
     max-width: 70%;
 }
 
-#actions-title, #actions-hint, #actions-list {
+#actions-list {
     width: auto;
 }
 

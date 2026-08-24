@@ -7530,13 +7530,22 @@ def test_the_copy_pane_offers_json_even_where_there_is_no_inventory_row():
 
 
 def test_every_skeleton_bar_fills_the_width_of_its_pane():
-    """Reported twice. A title or footer built from a plain `Static` paints its background
-    only as far as its text, so the bar stops mid-pane and the popup looks unfinished —
-    which is precisely what `PaneBar` exists to prevent by padding to the widget width.
+    """Reported three times, and the third one got past this test.
 
-    The first fix converted the panes that were complained about. Twenty-two of thirty-five
-    bars were still plain `Static`, including the actions pane, which is why this is a test
-    and not a second round of conversions: the skeleton has to be enforced, not remembered.
+    A title or footer built from a plain `Static` paints its background only as far as its
+    text, so the bar stops mid-pane and the popup looks unfinished — which is precisely
+    what `PaneBar` exists to prevent by padding to the widget width. The first fix
+    converted the panes that were complained about. Twenty-two of thirty-five bars were
+    still plain `Static`, including the actions pane, which is why this is a test and not a
+    second round of conversions: the skeleton has to be enforced, not remembered.
+
+    There are two ways to stop short, though, and this only asked about one. A bar pads its
+    text to *its own* width — so a bar narrower than the pane fills itself and passes. That
+    is what `zcli_actions_modal` did: `#actions` is auto-width, sized to the actions in it,
+    and its title and hints were given `width: auto` to match, on the theory that a
+    percentage inside an auto parent has nothing to resolve against. Each bar then sized to
+    its own text: a 34-cell title and a 32-cell footer in a 60-cell pane, stopping at
+    different columns. So the bar is measured against the pane as well as against itself.
     """
     import asyncio
 
@@ -7595,11 +7604,21 @@ def test_every_skeleton_bar_fills_the_width_of_its_pane():
                     if not ({"pane-title", "pane-hints"} & set(classes)):
                         continue
                     if isinstance(widget, PaneBar):
-                        # The bar must actually reach the pane's inner edge.
+                        # One: the text reaches the bar's own inner edge.
                         rendered = widget.render()
                         room = widget.size.width - sum(widget.styles.padding[1::2])
                         if rendered.cell_len < room:
                             wrong.append(f"{name}: {widget.id} stops {room} short")
+                        # Two: the bar reaches the pane's. `size` is the content box and
+                        # `outer_size` includes the bar's own padding, so it is the outer
+                        # box that has to cover the pane's inner width. `>=` rather than
+                        # `==`: `#computepick-title` carries `margin: 0 -1` deliberately,
+                        # to paint under the border.
+                        pane = widget.parent
+                        if widget.outer_size.width < pane.size.width:
+                            wrong.append(
+                                f"{name}: {widget.id} is {widget.outer_size.width} wide "
+                                f"in a {pane.size.width}-wide pane")
                     elif isinstance(widget, Static):
                         wrong.append(f"{name}: {widget.id or type(widget).__name__} "
                                      "is a plain Static")

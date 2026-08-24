@@ -246,6 +246,11 @@ own — the key that opens it, as `Actions · x`.
 everywhere. A type icon goes before the name and is the same icon that type has in the
 tree.
 
+**It spans the pane**, always — including when the pane is `width: auto`. The background is
+the bar, so a bar sized to its own text is a coloured strip that stops mid-pane. Never give
+it a width; `.pane-title` already has one, and a percentage inside an auto-width parent
+resolves correctly against the width the parent takes from its other children.
+
 **Impact** — A panel titled with a name but not its key is a panel promising keys that
 appear to do nothing.
 
@@ -276,6 +281,14 @@ because none of those keys do anything until the task returns.
 **Constraints** — Includes the way out (`q/esc close`, or `esc back` in a two-stage pane).
 The busy sentence is built by the same `pane_hints()` with an empty key, so it sits on the
 same line in the same ink rather than becoming a second kind of footer.
+
+**It spans the pane**, on the same terms as `zcli_panel_title` and for the same reason. The
+two are a matched pair at the top and bottom of every pane: when they stop at different
+columns — 34 and 32 in a pane 60 wide, which is what `zcli_actions_modal` did — the pane
+reads as three pieces that were built separately.
+`test_every_skeleton_bar_fills_the_width_of_its_pane` measures both against the pane, not
+against themselves; the first version of it measured each bar against its own width, and
+that is how this shipped.
 
 This is the one element that changes what it *is* rather than what it says, and it is worth
 knowing when reading a bug report: a pane showing `moving…` at the bottom is still its
@@ -362,11 +375,19 @@ constant. A value may arrive as pre-coloured `Text`; a plain string takes the ro
 
 ### `zcli_actions`
 
-**Structure** — A panel of `key  label  note` lines: everything that can be done to the
-object on the page.
+**Structure** — The list of `key  label  note` lines: everything that can be done to the
+object in hand. The list is the element; it appears in two places and is the same list in
+both.
 
-**Displayed** — Beside `zcli_page`, opened with `x`. Narrow, and narrower still on a small
-terminal.
+**Displayed** — Two placements, one list:
+
+- **Beside `zcli_page`**, as a column on a detail screen. Narrow, and narrower still on a
+  small terminal. It *lists* — nothing is arrowed through and nothing runs from it.
+- **Inside `zcli_actions_modal`**, on `x`. That is where a row is chosen and run, and on a
+  list screen it is the only placement there is.
+
+Naming the list rather than the box is deliberate: `zcli_actions` is what an operator reads
+either way, and the modal is a `zcli_modal` like any other.
 
 **Constraints** — **Every operation goes through here.** Nothing irreversible is on a bare
 letter anywhere else — a guard fails the build. An entry either acts, or opens a
@@ -389,8 +410,9 @@ letter anywhere else — a guard fails the build. An entry either acts, or opens
 
 **Impact** — This is the whole safety model for mutations in the TUI.
 
-**Today** — `VerticalScroll.pane`, `#actionpane`, holding `#actionlist`; entries in
-`tui/actions.py`.
+**Today** — the column is `VerticalScroll.pane`, `#actionpane`, holding `#actionlist`; the
+modal's copy is `#actions-list` inside `ActionScreen`. Both are painted from the entries in
+`tui/actions.py`, which is why they cannot disagree.
 
 ### `zcli_result`
 
@@ -438,6 +460,61 @@ no picture fails the build.
 program.
 
 **Today** — `ModalScreen` subclasses with `Vertical.pane-modal`.
+
+### `zcli_actions_modal`
+
+`zcli_actions` in a `zcli_modal`. **It has no shape of its own, and naming it is how that
+stays true** — the name exists so a bug report can say which of the two action lists it
+means, not so the pane can grow rules of its own.
+
+```
+    ┌─ web-01 · actions ─────────────────────────────────┐  zcli_panel_title
+    │                                                    │
+    │   ▸ p  power on                                    │  zcli_actions, in the
+    │     s  shutdown guest         needs Tools          │  zcli_panel_body
+    │     g  grow disk              asks first           │
+    │     n  modify NIC connection  portgroup per adapter│
+    │     d  destroy                confirms             │
+    │                                                    │
+    │   ⏎ run   ↑↓ move   esc close                      │  zcli_panel_hints
+    └────────────────────────────────────────────────────┘
+```
+
+**Structure** — The three skeleton parts and nothing else: a `zcli_panel_title` of
+`object · actions`, a `zcli_panel_body` holding `zcli_actions`, a `zcli_panel_hints` of
+`⏎ run   ↑↓ move   esc close`.
+
+**Displayed** — On `x`, wherever an object is under the cursor: a list screen, a detail
+page — where the `zcli_actions` column beside `zcli_page` lists the same entries — the
+host's service list, and the template catalogue.
+
+**Constraints** —
+
+- **It is a generic panel and stays one.** Border, background, padding and the title's
+  placement come from `zcli_panel`; this pane declares none of them. A pane that needs to
+  differ differs in **width or height only** — which is the one thing this pane does.
+- **Auto width, from the list.** The pane is as wide as its longest `key  label  note`
+  line, between `min-width: 44` and `max-width: 70%`: ten short labels stretched across a
+  200-column terminal read as a screen rather than as a menu.
+- **The bars still span the pane.** Auto width applies to the *body*, never to
+  `zcli_panel_title` or `zcli_panel_hints`. Giving those `width: auto` sizes each to its
+  own text, and a title bar ending at column 34 above a footer ending at column 32, in a
+  pane 60 wide, is the single most visible way to make a pane look unfinished. Reported
+  three times.
+- **Keys are the modal keymap, unchanged.** `enter` runs, `↑↓` moves, `escape,q` closes.
+  Nothing runs on a bare letter here: the letter shown beside a row is what that row *is
+  bound to inside this pane*, and it is reached by arrowing to the row or by pressing it
+  with the pane open — never from the screen behind it.
+- Everything `zcli_actions` says about availability, ink and confirmation applies here,
+  because it is the same list.
+
+**Impact** — This is the pane an operator is looking at when they decide to change
+something, so it is the one that has to look deliberate. It is also the shortest possible
+example of the skeleton: if a new pane needs a shape, compare it with this one first.
+
+**Today** — `ActionScreen` in `tui/detail.py`; `#actions` (`Vertical.pane-modal`),
+`#actions-title`, `#actions-body`, `#actions-list`, `#actions-hint`. Opened from
+`detail.py`, `panes.py`, `services.py` and `templates.py`.
 
 ### `zcli_wizard`
 
