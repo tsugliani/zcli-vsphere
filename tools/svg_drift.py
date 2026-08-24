@@ -1,0 +1,550 @@
+#!/usr/bin/env python
+"""Every screenshot this repository ships, against the ones the last release shipped.
+
+The pictures are generated and committed — 86 TUI snapshots from the snapshot suite, 49
+CLI captures from `tools/cli_shots.py` — and three surfaces read them: the website, the
+README and the build book. That makes them easy to change by accident. A column widens, a
+label moves, a table gains a row, and the run that regenerates them rewrites forty files
+nobody looked at.
+
+The snapshot suite already catches a change against the *last committed* picture, which is
+the right question while editing and the wrong one across a release. By the time a release
+is cut every changed picture has been accepted and the suite is green: the accumulated
+difference between what 0.2.5 showed and what 0.3.0 shows is exactly the thing no check was
+asking about, and exactly the thing a reader notices first.
+
+So this asks the other question — what looks different from the last released version — and
+answers it with the two pictures side by side.
+
+    uv run python tools/svg_drift.py               # summary, and a report if anything moved
+    uv run python tools/svg_drift.py --since v0.2.4
+    uv run python tools/svg_drift.py --open        # and open the report in a browser
+    uv run python tools/svg_drift.py --json        # for something else to read
+
+It also runs at the end of every `pytest` session, from `tests/svg_drift_plugin.py`. That
+is the rule in AGENTS.md; this is the thing the rule calls. It never fails a run — a
+changed picture is ordinary work, and the point is that you see it rather than that you are
+stopped by it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import difflib
+import html as html_mod
+import json
+import re
+import subprocess
+import sys
+import webbrowser
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REPORT = ROOT / "svg_drift_report.html"
+
+
+@dataclass(frozen=True)
+class Surface:
+    """One set of committed pictures, and the command that regenerates it."""
+
+    key: str
+    label: str
+    directory: str
+    refresh: str
+    note: str
+
+
+# The two surfaces the tool has, which is why the report has two halves. `docs/img/` is
+# deliberately absent: it is a copy of a subset of both, made by `tools/readme_shots.py`,
+# so it drifts only as an echo of something already listed here.
+SURFACES = (
+    Surface(
+        key="tui",
+        label="TUI",
+        directory="tests/__snapshots__/test_tui_snapshot",
+        refresh="uv run pytest -m snapshot --snapshot-update",
+        note="exported by the snapshot suite — a screen cannot appear anywhere "
+             "unless a test renders it",
+    ),
+    Surface(
+        key="cli",
+        label="CLI",
+        directory="docs/website/assets/cli",
+        refresh="uv run python tools/cli_shots.py <env>",
+        note="captured by running the real command with --svg against a real vCenter",
+    ),
+)
+
+
+# ── git ──────────────────────────────────────────────────────────────────────────────
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(
+        ("git", *args), cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+
+
+def _git_ok(*args: str) -> bool:
+    return subprocess.run(("git", *args), cwd=ROOT, capture_output=True).returncode == 0
+
+
+def baseline_ref(explicit: str | None = None) -> str | None:
+    """The release to compare against: the one named, or the last tag before HEAD.
+
+    None when there is nothing to compare with — no git, no tags, or a shallow clone that
+    fetched none. That is a reason to say so and stop, not a reason to fail: the check
+    runs on every test run, including in places where the history is not all there.
+    """
+    if not _git_ok("rev-parse", "--git-dir"):
+        return None
+    if explicit:
+        ref = explicit if explicit.startswith("v") or not re.fullmatch(
+            r"[0-9][0-9.]*", explicit) else f"v{explicit}"
+        if not _git_ok("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"):
+            raise SystemExit(f"no such ref: {explicit}")
+        return ref
+    try:
+        return _git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*").strip() or None
+    except subprocess.CalledProcessError:
+        return None
+
+
+def _pictures_at(ref: str, directory: str) -> dict[str, str]:
+    """Every `.svg` under `directory` as of `ref`, name → text.
+
+    One `ls-tree` and one `cat-file --batch` rather than a `git show` per file: this runs
+    after every test session and 135 subprocesses would be felt.
+    """
+    try:
+        listing = _git("ls-tree", "-r", "-z", ref, "--", directory)
+    except subprocess.CalledProcessError:
+        return {}
+
+    # sha → *names*, plural: two captures with identical content are one blob, and keying
+    # a single name off the sha loses the other one — which then reads as a picture that
+    # did not exist in the last release. `test_alarm_pane.svg` and
+    # `test_alarm_pane_hides_acknowledged.svg` are byte-identical today.
+    wanted: dict[str, list[str]] = {}
+    for entry in listing.split("\0"):
+        if not entry:
+            continue
+        meta, _, path = entry.partition("\t")
+        if not path.endswith(".svg"):
+            continue
+        _mode, kind, sha = meta.split()
+        if kind == "blob":
+            wanted.setdefault(sha, []).append(Path(path).name)
+
+    if not wanted:
+        return {}
+
+    blob = subprocess.run(
+        ("git", "cat-file", "--batch"),
+        cwd=ROOT,
+        input=("\n".join(wanted) + "\n").encode(),
+        capture_output=True,
+        check=True,
+    ).stdout
+
+    out: dict[str, str] = {}
+    at = 0
+    while at < len(blob):
+        end = blob.index(b"\n", at)
+        sha, _kind, size = blob[at:end].decode().split()
+        at = end + 1
+        text = blob[at:at + int(size)].decode("utf-8", "replace")
+        for name in wanted[sha]:
+            out[name] = text
+        at += int(size) + 1
+    return out
+
+
+def _pictures_now(directory: str) -> dict[str, str]:
+    where = ROOT / directory
+    if not where.is_dir():
+        return {}
+    return {path.name: path.read_text() for path in sorted(where.glob("*.svg"))}
+
+
+# ── reading a capture back as text ───────────────────────────────────────────────────
+
+
+def svg_to_lines(svg: str) -> list[str]:
+    """Rebuild the terminal's text from the exported SVG.
+
+    Rich writes one `<text>` per run with an x offset and an exact advance width, so the
+    grid can be reproduced rather than guessed at. Copied from `tools/shot.py` rather than
+    imported: that module builds a TUI app at import time, and this one has to run in a
+    checkout where nothing is installed.
+
+    What it buys is the difference between "these two files differ" and "this line moved" —
+    a picture whose bytes changed but whose text did not is a restyle, and one whose text
+    changed is a screen that now says something else. Those want different attention.
+    """
+    rows: dict[float, list[tuple[float, str]]] = {}
+    units: list[float] = []
+    for match in re.finditer(
+        r'<text[^>]*x="([\d.]+)"[^>]*y="([\d.]+)"[^>]*?(?:textLength="([\d.]+)")?[^>]*>(.*?)</text>',
+        svg,
+        re.S,
+    ):
+        x, y = float(match.group(1)), float(match.group(2))
+        length = float(match.group(3)) if match.group(3) else None
+        text = re.sub(r"<[^>]+>", "", html_mod.unescape(match.group(4)).replace("\xa0", " "))
+        if not text or "-title" in match.group(0):
+            continue                     # the SVG's own chrome, not app content
+        if length:
+            units.append(length / len(text))
+        rows.setdefault(y, []).append((x, text))
+
+    if not rows:
+        return []
+    units.sort()
+    unit = units[len(units) // 2] if units else 12.2
+
+    lines = []
+    for y in sorted(rows):
+        line = ""
+        for x, text in sorted(rows[y]):
+            line = line.ljust(int(round(x / unit))) + text
+        lines.append(line.rstrip())
+    return lines
+
+
+# ── the comparison ───────────────────────────────────────────────────────────────────
+
+
+@dataclass
+class Change:
+    surface: Surface
+    name: str
+    status: str                          # added · removed · changed
+    before: str = ""
+    after: str = ""
+    diff: list[str] = field(default_factory=list)
+    lines_changed: int = 0
+
+    @property
+    def restyled(self) -> bool:
+        """Different bytes, identical text — a colour or a layout, not a new answer."""
+        return self.status == "changed" and self.lines_changed == 0
+
+
+@dataclass
+class Drift:
+    baseline: str | None
+    head: str
+    changes: list[Change]
+    totals: dict[str, dict[str, int]]
+
+    @property
+    def moved(self) -> bool:
+        return bool(self.changes)
+
+    def by_surface(self, surface: Surface) -> list[Change]:
+        return [change for change in self.changes if change.surface is surface]
+
+
+def release_tags() -> list[str]:
+    """Every `v*` tag, oldest first. Empty without git, or in a clone that fetched none."""
+    if not _git_ok("rev-parse", "--git-dir"):
+        return []
+    try:
+        return [line for line in
+                _git("tag", "-l", "v[0-9]*", "--sort=v:refname").splitlines() if line]
+    except subprocess.CalledProcessError:
+        return []
+
+
+def previous_tag(tag: str) -> str:
+    """The release before this one, by version order rather than by date.
+
+    Tags are cut in version order here, but a hotfix on an older line would not be, and a
+    "what changed in this release" gallery comparing against whatever was tagged most
+    recently would then show the wrong difference.
+    """
+    def key(name: str) -> tuple:
+        return tuple(int(part) for part in re.findall(r"\d+", name))
+
+    older = [name for name in release_tags() if key(name) < key(tag)]
+    return max(older, key=key) if older else ""
+
+
+def compare(ref: str | None = None, head: str | None = None) -> Drift:
+    """What the pictures at `head` look like next to the ones `ref` shipped.
+
+    `head` defaults to the working tree, which is the question a test run asks. Naming a
+    ref instead asks it of a release that already happened — what did 0.2.5 change about
+    what this tool looks like — which is what the website's per-release galleries are.
+    """
+    base = baseline_ref(ref)
+    if head:
+        at = head
+    elif _git_ok("rev-parse", "--git-dir"):
+        at = _git("rev-parse", "--short", "HEAD").strip()
+    else:
+        at = "working tree"
+
+    changes: list[Change] = []
+    totals: dict[str, dict[str, int]] = {}
+    for surface in SURFACES:
+        before = _pictures_at(base, surface.directory) if base else {}
+        after = (_pictures_at(head, surface.directory) if head
+                 else _pictures_now(surface.directory))
+        counts = {"pictures": len(after), "changed": 0, "added": 0, "removed": 0}
+
+        for name in sorted(set(before) | set(after)):
+            was, now = before.get(name), after.get(name)
+            if was == now:
+                continue
+            if was is None:
+                status = "added"
+            elif now is None:
+                status = "removed"
+            else:
+                status = "changed"
+            counts[status] += 1
+
+            diff: list[str] = []
+            moved_lines = 0
+            if status == "changed":
+                old_lines, new_lines = svg_to_lines(was), svg_to_lines(now)
+                diff = list(difflib.unified_diff(
+                    old_lines, new_lines, lineterm="", n=1,
+                    fromfile=base or "before", tofile="working tree"))
+                moved_lines = sum(
+                    1 for line in diff[2:]
+                    if line[:1] in "+-" and not line.startswith(("+++", "---")))
+
+            changes.append(Change(surface, name, status, was or "", now or "",
+                                  diff, moved_lines))
+        totals[surface.key] = counts
+
+    # Changed first, then added, then removed; and within "changed", the pictures whose
+    # text actually moved before the ones that were only restyled.
+    order = {"changed": 0, "added": 1, "removed": 2}
+    changes.sort(key=lambda change: (order[change.status], change.restyled, change.name))
+    return Drift(base, at, changes, totals)
+
+
+# ── the report ───────────────────────────────────────────────────────────────────────
+
+
+def _inline(svg: str, prefix: str) -> str:
+    """One capture, ready to sit on a page beside another one.
+
+    Rich's class names are global — two exports on one page fight over `terminal-r1` — so
+    every one of them is namespaced. The `@font-face` rules go too: they point at a CDN,
+    and a report about what changed locally should not reach the network to render. Rich
+    positions every run explicitly, so the fallback monospace face lands in the same grid.
+    """
+    if "<svg" not in svg:
+        return "<p class='broken'>not an SVG</p>"
+    body = svg[svg.index("<svg"):svg.rindex("</svg>") + 6]
+    body = re.sub(r"@font-face\s*\{[^}]*\}", "", body)
+    body = re.sub(r"\bterminal-", f"{prefix}-terminal-", body)
+    body = re.sub(r'<svg([^>]*?)\swidth="[\d.]+"', r"<svg\1", body, count=1)
+    return re.sub(r'<svg([^>]*?)\sheight="[\d.]+"', r"<svg\1", body, count=1)
+
+
+CSS = """
+:root { color-scheme: dark; --bg:#0f1319; --panel:#171C24; --line:#2b3441;
+        --ink:#d7dee9; --dim:#8a97a8; --ok:#61bc8d; --warn:#e0af68;
+        --gone:#e06c75; --new:#7aa2f7; }
+* { box-sizing: border-box; }
+body { margin:0; padding:2rem 1.5rem 6rem; background:var(--bg); color:var(--ink);
+       font:15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1600px; margin: 0 auto; }
+h1 { font-size:1.5rem; margin:0 0 .35rem; }
+h2 { font-size:1.15rem; margin:3rem 0 .25rem; padding-top:1rem;
+     border-top:1px solid var(--line); }
+h3 { font-size:.95rem; margin:0; font-family:ui-monospace, monospace; font-weight:600; }
+p.lede, p.note { color:var(--dim); margin:.2rem 0 0; }
+p.note { font-size:.85rem; }
+code { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.85em;
+       background:var(--panel); border:1px solid var(--line); border-radius:4px;
+       padding:.1em .35em; }
+.counts { display:flex; flex-wrap:wrap; gap:.5rem; margin:1rem 0 0; padding:0; list-style:none; }
+.counts li { background:var(--panel); border:1px solid var(--line); border-radius:6px;
+             padding:.4rem .7rem; font-size:.85rem; }
+.counts b { font-weight:600; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:8px;
+        margin:1.25rem 0; overflow:hidden;
+        /* A release that restyles one footer changes 85 pictures, and the report then
+           carries 170 inlined SVGs. Containment lets the browser skip laying out the
+           ones nobody has scrolled to yet, which is the difference between a page that
+           opens and a page that hangs. */
+        content-visibility:auto; contain-intrinsic-size:auto 520px; }
+.head { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap;
+        padding:.7rem .9rem; border-bottom:1px solid var(--line); }
+.tag { font-size:.72rem; letter-spacing:.04em; text-transform:uppercase;
+       border-radius:99px; padding:.15rem .55rem; border:1px solid currentColor; }
+.tag.changed { color:var(--warn); } .tag.added { color:var(--new); }
+.tag.removed { color:var(--gone); } .tag.restyled { color:var(--dim); }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line); }
+.pair.solo { grid-template-columns:1fr; }
+.side { background:var(--panel); padding:.8rem; min-width:0; }
+.side > figcaption { font-size:.78rem; color:var(--dim); margin-bottom:.45rem;
+                     font-family:ui-monospace, monospace; }
+.side svg { width:100%; height:auto; display:block; border-radius:4px; }
+.side.empty { display:flex; align-items:center; justify-content:center; color:var(--dim);
+              font-size:.85rem; min-height:120px; }
+details { border-top:1px solid var(--line); }
+summary { cursor:pointer; padding:.55rem .9rem; font-size:.82rem; color:var(--dim); }
+pre { margin:0; padding:.8rem .9rem; overflow-x:auto; background:var(--bg);
+      font-family:ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size:.78rem; line-height:1.5; }
+pre i { font-style:normal; display:block; white-space:pre; }
+pre i.plus { color:var(--ok); } pre i.minus { color:var(--gone); }
+pre i.at { color:var(--dim); }
+@media (max-width: 900px) { .pair { grid-template-columns:1fr; } }
+"""
+
+
+def _diff_html(diff: list[str]) -> str:
+    rows = []
+    for line in diff[2:]:
+        kind = ("plus" if line.startswith("+") else "minus" if line.startswith("-")
+                else "at" if line.startswith("@@") else "")
+        rows.append(f"<i class='{kind}'>{html_mod.escape(line) or '&nbsp;'}</i>")
+    return "<pre>" + "".join(rows) + "</pre>"
+
+
+def _card_html(change: Change, index: int) -> str:
+    label = "restyled" if change.restyled else change.status
+    detail = {
+        "changed": f"{change.lines_changed} line{'s' if change.lines_changed != 1 else ''} moved",
+        "restyled": "same text, different rendering",
+        "added": "new since the last release",
+        "removed": "gone since the last release",
+    }[label]
+
+    sides = []
+    if change.before:
+        sides.append(f"<figure class='side'><figcaption>before</figcaption>"
+                     f"{_inline(change.before, f'b{index}')}</figure>")
+    elif change.status == "added":
+        sides.append("<div class='side empty'>did not exist</div>")
+    if change.after:
+        sides.append(f"<figure class='side'><figcaption>after</figcaption>"
+                     f"{_inline(change.after, f'a{index}')}</figure>")
+    elif change.status == "removed":
+        sides.append("<div class='side empty'>no longer captured</div>")
+
+    body = _diff_html(change.diff) if change.diff else ""
+    return f"""<article class="card" id="{html_mod.escape(change.surface.key)}-{html_mod.escape(change.name)}">
+  <div class="head">
+    <h3>{html_mod.escape(change.name)}</h3>
+    <span class="tag {label}">{label}</span>
+    <span class="note" style="color:var(--dim);font-size:.82rem">{detail}</span>
+  </div>
+  <div class="pair{' solo' if len(sides) == 1 else ''}">{''.join(sides)}</div>
+  {f'<details><summary>what the text says now</summary>{body}</details>' if body else ''}
+</article>"""
+
+
+def report_html(drift: Drift) -> str:
+    counts = []
+    for surface in SURFACES:
+        totals = drift.totals[surface.key]
+        moved = totals["changed"] + totals["added"] + totals["removed"]
+        counts.append(f"<li><b>{surface.label}</b> · {totals['pictures']} pictures · "
+                      f"{moved} moved</li>")
+
+    sections = []
+    for index, surface in enumerate(SURFACES):
+        changes = drift.by_surface(surface)
+        cards = "".join(_card_html(change, index * 1000 + at)
+                        for at, change in enumerate(changes))
+        sections.append(f"""<section>
+  <h2>{surface.label} — {len(changes)} changed</h2>
+  <p class="note">{html_mod.escape(surface.note)}. Regenerate with
+     <code>{html_mod.escape(surface.refresh)}</code>.</p>
+  {cards or "<p class='lede'>Nothing moved.</p>"}
+</section>""")
+
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screenshot drift since {html_mod.escape(drift.baseline or 'the last release')}</title>
+<style>{CSS}</style></head>
+<body><main>
+  <h1>What the screenshots look like now</h1>
+  <p class="lede">Every committed capture at <code>{html_mod.escape(drift.head)}</code>,
+     beside the one <code>{html_mod.escape(drift.baseline or '—')}</code> shipped.
+     Before on the left, after on the right.</p>
+  <ul class="counts">{''.join(counts)}</ul>
+  {''.join(sections)}
+</main></body></html>"""
+
+
+def write_report(drift: Drift, where: Path = REPORT) -> Path:
+    where.write_text(report_html(drift))
+    return where
+
+
+# ── what it says when it has run ─────────────────────────────────────────────────────
+
+
+def summary_lines(drift: Drift) -> list[str]:
+    """The two-to-four lines worth printing after a test run."""
+    if drift.baseline is None:
+        return ["screenshots: no release tag to compare against — skipped"]
+    if not drift.moved:
+        return [f"screenshots: unchanged since {drift.baseline}"]
+
+    lines = [f"screenshots: changed since {drift.baseline}"]
+    for surface in SURFACES:
+        totals = drift.totals[surface.key]
+        parts = [f"{totals[kind]} {kind}" for kind in ("changed", "added", "removed")
+                 if totals[kind]]
+        if parts:
+            restyled = sum(1 for change in drift.by_surface(surface) if change.restyled)
+            tail = f" ({restyled} restyled only)" if restyled else ""
+            lines.append(f"  {surface.label:<4} {totals['pictures']} pictures · "
+                         + " · ".join(parts) + tail)
+    return lines
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--since", metavar="REF",
+                        help="compare against this tag instead of the last one")
+    parser.add_argument("--open", action="store_true", dest="open_it",
+                        help="open the report in a browser")
+    parser.add_argument("--json", action="store_true", dest="as_json",
+                        help="print the comparison as JSON and write no report")
+    parser.add_argument("--fail-on-drift", action="store_true",
+                        help="exit 1 when anything moved (for a gate that wants one)")
+    args = parser.parse_args(argv)
+
+    drift = compare(args.since)
+
+    if args.as_json:
+        print(json.dumps({
+            "baseline": drift.baseline,
+            "head": drift.head,
+            "totals": drift.totals,
+            "changes": [{"surface": change.surface.key, "name": change.name,
+                         "status": change.status, "restyled": change.restyled,
+                         "lines_changed": change.lines_changed}
+                        for change in drift.changes],
+        }, indent=2))
+        return 1 if (args.fail_on_drift and drift.moved) else 0
+
+    for line in summary_lines(drift):
+        print(line)
+
+    if drift.moved:
+        where = write_report(drift)
+        print(f"  side by side → {where.relative_to(ROOT)}")
+        if args.open_it:
+            webbrowser.open(where.as_uri())
+
+    return 1 if (args.fail_on_drift and drift.moved) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

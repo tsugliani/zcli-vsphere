@@ -27,8 +27,9 @@ def pytest_addoption(parser):
 
 
 # Live fixtures live in their own module so the default (unit) run never imports pyvmomi
-# machinery it does not need.
-pytest_plugins = ["tests.conftest_live"]
+# machinery it does not need. The drift plugin is loaded here rather than left to a flag,
+# because a check nobody remembers to pass is a check nobody runs — see AGENTS.md.
+pytest_plugins = ["tests.conftest_live", "tests.svg_drift_plugin"]
 
 
 @pytest.fixture(autouse=True)
