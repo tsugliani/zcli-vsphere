@@ -576,6 +576,8 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .hero-cmd span{color:var(--green);}
 .hero-cmd code{color:var(--ink);background:none;padding:0;}
 .hero-cmd em{color:var(--muted);font-style:normal;font-size:.82rem;font-family:inherit;}
+.hero-note{color:var(--muted);max-width:62ch;font-size:.88rem;margin:-12px 0 20px;}
+.hero-note a{color:var(--accent);}
 .btns{display:flex;flex-wrap:wrap;gap:10px;}
 .btn{display:inline-block;padding:10px 18px;border-radius:9px;border:1px solid var(--line);
   background:var(--panel);color:var(--ink);text-decoration:none;font-size:.94rem;}
@@ -711,6 +713,11 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
   padding:20px 24px;margin:0 0 24px;}
 .ref h3{margin-bottom:.1em;}
 .cmds,.keys,pre.term{overflow-x:auto;max-width:100%;}
+/* A heading inside a reference card, for the one card that has three ways to do the same
+   thing and has to say which is which. */
+.ref h4{margin:22px 0 6px;font-size:.95rem;color:var(--ink);}
+.ref h4 a{color:var(--accent);}
+.ref h4:first-of-type{margin-top:8px;}
 pre.term{background:var(--term-bg);border:1px solid var(--line);border-radius:10px;
   padding:14px 16px;font-family:'zmono',monospace;font-size:.84rem;line-height:1.5;}
 pre.term .g{color:var(--green);} pre.term .r{color:var(--red);}

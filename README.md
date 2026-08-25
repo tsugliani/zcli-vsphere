@@ -196,24 +196,36 @@ percentages makes you do the noticing by arithmetic. Bars are drawn to the width
 
 ## Install
 
-Nothing here needs a virtualenv, a `requirements.txt`, or a build step.
+An ordinary Python package with a console script, so whichever installer you already use
+will work. Nothing here needs a virtualenv, a `requirements.txt`, or a build step.
+
+**With [uv](https://docs.astral.sh/uv/)** — a fast Python package manager from Astral, and
+the only route that will fetch a Python for you if you have none:
 
 ```sh
-# Run it without installing anything — uv fetches deps into a throwaway env
-uvx zcli-vsphere vm list
+# Get uv itself (macOS/Linux; Windows: powershell -c "irm https://astral.sh/uv/install.ps1 | iex")
+curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# Before it is on PyPI, or to run a branch
+uvx zcli-vsphere vm list         # run it with nothing installed
+uv tool install zcli-vsphere     # or keep it on PATH; upgrade with `uv tool upgrade`
+```
+
+**With [pipx](https://pipx.pypa.io/) or pip**, if you already have Python 3.13 or newer:
+
+```sh
+pipx install zcli-vsphere        # isolated, on PATH — the one to prefer
+pipx run zcli-vsphere vm list    # or nothing installed, the pipx way
+pip install zcli-vsphere         # into the current environment — use a virtualenv
+```
+
+**From a checkout:**
+
+```sh
+# A branch, or before it is on PyPI
 uvx --from git+https://github.com/tsugliani/zcli-vsphere zcli-vsphere
 
-# Keep it on PATH
-uv tool install zcli-vsphere
-pipx install zcli-vsphere        # equivalent, if you prefer pipx
-
-# From a clone, packaged
-uvx --from . zcli-vsphere
-
-# From a clone, zero packaging — PEP 723 inline dependencies
-./zcli-vsphere.py vm list
+uvx --from . zcli-vsphere        # from a clone, packaged
+./zcli-vsphere.py vm list        # from a clone, zero packaging — PEP 723 inline deps
 ```
 
 Requires Python ≥ 3.13 — and `uv` will fetch a suitable interpreter itself if you do not have one.

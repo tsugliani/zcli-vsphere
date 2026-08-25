@@ -98,17 +98,46 @@ def _counts() -> tuple[int, int]:
 
 REFERENCE: list[tuple] = [
     (
-        "install", "Running it", "Five ways in, one codebase",
-        """A real package with a console script, plus a PEP 723 shim so a clone runs with
-        nothing installed at all. A test parses both dependency lists and fails the build
-        if they drift apart — it is the only thing keeping the two entry points honest.""",
-        """<div class="cmds"><table><tbody>
-        <tr><td>uvx zcli-vsphere tui</td><td>From PyPI, nothing installed. Without a subcommand you get the help.</td></tr>
-        <tr><td>uvx --from git+… zcli-vsphere</td><td>Straight from a checkout URL.</td></tr>
-        <tr><td>uv tool install zcli-vsphere</td><td>On the PATH permanently. <code>pipx</code> works the same way.</td></tr>
+        "install", "Installing it", "Python 3.13 or newer, and any of five ways in",
+        """It is an ordinary Python package with a console script, published on PyPI, so
+        whichever installer you already use will work. There is also a PEP 723 shim, which
+        lets a clone run with nothing installed at all — a test parses both dependency lists
+        and fails the build if they drift apart, which is the only thing keeping the two
+        entry points honest.""",
+        """<h4>With <a href="https://docs.astral.sh/uv/" rel="noopener">uv</a> — recommended</h4>
+        <p class="prose"><a href="https://docs.astral.sh/uv/" rel="noopener">uv</a> is a
+        fast Python package manager from Astral. It installs the right Python for you, so
+        this works on a machine with no Python at all. One line to get it:</p>
+        <div class="cmds"><table><tbody>
+        <tr><td>curl -LsSf https://astral.sh/uv/install.sh | sh</td><td>macOS and Linux. Windows: <code>powershell -c "irm https://astral.sh/uv/install.ps1 | iex"</code>. Or <code>brew install uv</code>.</td></tr>
+        </tbody></table></div>
+        <p class="prose">Then either run it without installing anything, or put it on your
+        PATH:</p>
+        <div class="cmds"><table><tbody>
+        <tr><td>uvx zcli-vsphere tui</td><td><strong>Nothing installed.</strong> <code>uvx</code> fetches the package into a throwaway environment and runs it. Without a subcommand you get the help.</td></tr>
+        <tr><td>uv tool install zcli-vsphere</td><td><strong>On the PATH permanently.</strong> Then just <code>zcli-vsphere</code>. Upgrade with <code>uv tool upgrade zcli-vsphere</code>.</td></tr>
+        </tbody></table></div>
+
+        <h4>With pipx or pip</h4>
+        <p class="prose">If you already have Python 3.13 or newer, these do the same job.
+        <a href="https://pipx.pypa.io/" rel="noopener">pipx</a> is the one to reach for: it
+        keeps the tool in its own environment rather than in the Python you use for
+        everything else.</p>
+        <div class="cmds"><table><tbody>
+        <tr><td>pipx install zcli-vsphere</td><td>Isolated, on the PATH. <code>pipx upgrade zcli-vsphere</code> later.</td></tr>
+        <tr><td>pipx run zcli-vsphere tui</td><td>Nothing installed, the pipx way.</td></tr>
+        <tr><td>pip install zcli-vsphere</td><td>Into the current environment — use a virtualenv rather than the system Python.</td></tr>
+        </tbody></table></div>
+
+        <h4>From a checkout</h4>
+        <div class="cmds"><table><tbody>
+        <tr><td>uvx --from git+https://github.com/tsugliani/zcli-vsphere zcli-vsphere</td><td>Straight from the repository, no clone.</td></tr>
         <tr><td>uvx --from . zcli-vsphere</td><td>From a clone you are editing.</td></tr>
-        <tr><td>./zcli-vsphere.py</td><td>PEP 723 inline deps — a clone and uv, nothing else.</td></tr>
-        </tbody></table></div>""",
+        <tr><td>./zcli-vsphere.py</td><td>PEP 723 inline dependencies — a clone and uv, nothing else. No install step at all.</td></tr>
+        </tbody></table></div>
+        <p class="note">Python 3.13 is the floor, and 3.14 is tested on every commit. Only
+        <code>uv</code> will fetch a Python for you; the pip and pipx routes need one
+        already installed.</p>""",
     ),
     (
         "conventions", "Conventions", "Global options, precedence, and output modes",
