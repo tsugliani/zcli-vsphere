@@ -10,8 +10,10 @@ The data comes from Virten's community release feeds, which are the only machine
 list of VMware build numbers there is. Two rules, taken from `index`, apply to it:
 
 * **Nothing is fetched behind your back.** The feed is read from a file on disk. Fetching
-  is something you ask for — ``lifecycle refresh`` on the CLI, ``R`` in the TUI — and the
-  age of what is on disk is always shown next to what it claims.
+  is something you ask for — ``lifecycle --refresh`` on the CLI, ``r`` in the release
+  pane — and the age of what is on disk is always shown next to what it claims. The pane
+  used to fetch as it opened when the cache was empty, which is a defensible reading of
+  "you asked" and not what this paragraph says.
 * **A missing feed is not an error.** With no cache, every surface says the data has not
   been fetched rather than quietly reporting that everything is up to date. Those two
   states look identical if you only ever draw the arrow, and they mean opposite things.

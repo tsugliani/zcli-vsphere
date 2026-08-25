@@ -74,10 +74,6 @@ class ReleaseScreen(ModalScreen[None]):
         # is measured against zero, and that frame is the one that stays on screen until
         # something else moves.
         self.call_after_refresh(self._paint)
-        if not self.releases:
-            # Nothing cached: the pane was opened to see releases, which is as clear a
-            # request to fetch them as pressing a key would be.
-            self.action_refresh()
 
     # ── the list ─────────────────────────────────────────────────────────────
 
@@ -172,7 +168,16 @@ class ReleaseScreen(ModalScreen[None]):
         if self.busy:
             return Text("\n  fetching from virten.net …\n", style=theme.MUTED)
         if not self.releases:
-            return Text(f"\n  {self.note or 'no release data'}\n", style=theme.MUTED)
+            # Named, not merely absent. This used to fetch as the pane opened, on the
+            # argument that opening it is as clear a request as pressing a key — which is
+            # true enough, and still not what this module promises. `lifecycle` opens by
+            # saying nothing is fetched behind your back and that fetching is something you
+            # ask for, and a promise of that shape is worth being exactly true: an operator
+            # on an air-gapped box should not have a pane reach the internet because they
+            # looked at it. So the pane says what it has, what would get more, and which
+            # key does it.
+            return Text(f"\n  {self.note or 'no release data — r fetches it from '
+                                            'virten.net'}\n", style=theme.MUTED)
         if len(self.releases) == 1 and self.releases[0].build == self.running_build:
             # The good outcome, said out loud. A pane holding one row and no explanation
             # reads as a pane that failed to load.
