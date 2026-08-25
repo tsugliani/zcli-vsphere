@@ -212,6 +212,10 @@ SHOTS: list[tuple] = [
     ("ds-mount-plan", ["--dry-run", "datastore", "add", "NFS-06",
                        "--server", "zcore.zcli-qa.zpod.io",
                        "--folder", "/FILER/STORAGE01/NFS-06"]),
+    # And the other direction, on the same terms: `rm` is a refused verb, so this is the
+    # plan it would carry out — which is also the half worth showing, since the guards run
+    # before the plan is printed and a share with anything registered on it never gets one.
+    ("ds-rm-plan", ["--dry-run", "datastore", "rm", "NFS-05"]),
     # The hardware upgrade, which is a *change* and is captured deliberately — on a machine
     # made for the picture and destroyed after it. See `STAGED` below for why it cannot be
     # pointed at a VM that stays.
@@ -279,7 +283,13 @@ GROUPS = frozenset({"vm", "host", "cluster", "datastore", "network", "ds", "net"
 # the reasoning that shut a vCenter down, and it was wrong for the same reason it looks
 # right: it was a judgement about what the command would do rather than a fact about what
 # it can do.
-DRY_RUN_SAFE = frozenset({"mount", "add"})
+# `rm` joins them on the same terms, and the command was read before it did:
+# `ds_cmds.ds_rm` resolves the datastore, runs `mounts.removable`, resolves the hosts and
+# then — `if state.dry_run` — prints the plan and returns, above the confirmation and well
+# above the first `RemoveDatastore`. The guard runs *before* the plan on purpose, so a dry
+# run of something that would be refused says so rather than printing a tidy plan for an
+# operation that cannot happen; that is also what makes this the half worth a picture.
+DRY_RUN_SAFE = frozenset({"mount", "add", "rm"})
 
 
 def is_read_only(argv: list[str]) -> tuple[bool, str]:

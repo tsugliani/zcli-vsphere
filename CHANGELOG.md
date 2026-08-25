@@ -35,6 +35,41 @@ if it is stale.
 
 ## [Unreleased]
 
+## [0.3.2] — 2026-08-25
+
+### Added
+
+- **An NFS datastore can be removed from hosts, and the removal is guarded rather than
+  refused.** `datastore rm` on the command line, `d` in the actions pane. It used to be
+  refused outright and the reasons were good ones — a share with a running VM on it is not
+  recoverable from this side of the API — but all three of them are answerable, so they are
+  answered before anything is asked of a host: NFS only, nothing *registered* on it (a
+  powered-off VM and a template are as unrecoverable as a running one, and the check names
+  what it found), and both surfaces confirm with the datastore and the hosts named. The
+  check runs against the datastore rather than the host, because a share that holds a VM is
+  unsafe to remove from *any* of the four hosts that have it.
+
+- **Datastore clusters are a type this tool lists and reads.** The Storage view puts them
+  with the datastores in them — the cluster first, its own shares under it, the ones in no
+  cluster last — and `datastore cluster list` and `datastore cluster info` are the same
+  question on the command line, with the filters, `--fields` and the JSON shape every other
+  listing has. A datastore's own page names the cluster it is in. The type had a descriptor,
+  a place in the tree and a detail page in the TUI, and neither surface could list one.
+
+- **A cluster's per-host table says which host HA elected, and how long each has been up.**
+  `esxi13(*)` is the primary and `esxi11(-)` a secondary, in amber and violet with a legend
+  under the table; anything else HA reports is `!` in orange, because a host that is
+  isolated or partitioned is not a secondary. vCenter reports the role per *host*, so the
+  cluster's own HA block cannot say who the master is — this table is the only place the
+  answer fits.
+
+- **A host says how long it has been up**, on its page, in `host list`, and in the cluster's
+  per-host table: `43m`, `22h`, `3 days`. `--json` gives `126:13:45`, which is exact and
+  still readable. `runtime.bootTime` had been collected for years and drawn nowhere.
+
+- **A VMkernel port says which VLAN it is on** on the host page, not only in `host vmknics`.
+  Which VLAN a port is on is exactly what you check about a port you already know.
+
 ### Security
 
 - **Two vCenters that are not labs are no longer named anywhere in this repository.** They
@@ -58,6 +93,56 @@ if it is stale.
   names, and the captures that carried them have been retaken.
 
 ### Fixed
+
+- **Quitting the TUI left the process running.** The window closed and `^C` landed in
+  `threading._shutdown`. `@work(thread=True)` runs on asyncio's default executor, whose
+  threads are not daemons — Python joins them at exit — and one of them was blocked in
+  `WaitForUpdatesEx` with a loop that waits again when the wait times out. Not a pause of
+  sixty seconds: the process stayed up for as long as the vCenter kept answering. The
+  teardown existed and nothing called it; the watchers stop when the app unmounts, and the
+  loop also ends when the app does.
+
+- **Every view that draws inventory is live, not only the explorer.** The watcher started
+  when the tree mounted and stopped when it unmounted, so the moment a reader moved to the
+  Networks lens, the storage list or Advanced Search, nothing was watching: two portgroups
+  created in the client reached none of them, and a share removed from a host left the pane
+  behind it saying it was still mounted. The watcher belongs to the app now and every screen
+  in the stack hears about a change — including the page *underneath* a pane, which is
+  usually the page the pane is changing.
+
+- **A detail page follows the object it is about.** If the object is still there the page
+  rebuilds from the new row; if it is gone the page closes and says which object went.
+  Leaving a reader holding a picture of something deleted is the one answer that is
+  certainly wrong.
+
+- **The NFS wizard's two checkboxes could not be answered with space.** Space *was* reaching
+  the widget — it was the framework's `Checkbox`, whose two states differ only in the colour
+  of the X, and both of this app's rules for it set that colour to the same amber, so
+  checked and unchecked were the same pixels. The arrows made it worse: they moved a cursor
+  that step does not draw, and every move repainted and put focus back in the first field.
+  The framework's checkbox is imported nowhere now, the arrows walk all five rows as one
+  list, and the focused toggle carries the cursor.
+
+- **Storage vMotion refused a powered-off VM.** A relocate moves disks whether the guest is
+  running or not — cold is the easier of the two and needs no vMotion licence — and
+  `vm move --datastore` has never asked. The pane greyed out the one case that always works.
+
+- **A host vCenter cannot reach was green in the explorer.** The tree drew every host's
+  `runtime.powerState`, which stays `poweredOn` on a host that has been lost — the machine
+  is on, vCenter simply cannot reach it — so a disconnected or unresponsive host wore the
+  same green dot as a healthy one, in the view where a whole cluster is read at a glance.
+
+- **`HIGH AVAILABILITY` reported a failover level for a policy that reserves a percentage.**
+  It read `vim.cluster.FailoverResources  tolerate 1 host failure(s)`: a pyVmomi class name
+  leaked through a replace that only stripped the suffix, and the resources policy also
+  carries a `failoverLevel`, so the branch testing for that attribute first hid the
+  percentages the policy actually reserves. It says what it reserves and what that was
+  computed from, and the section gained what HA does when a *datastore* goes away — APD and
+  PDL — which it had never mentioned.
+
+- **VMkernel ports are listed the way the host names them.** ESXi answered `vmk2, vmk0,
+  vmk1, vmk10` on a lab host, and sorting the names as text is no better — it puts `vmk10`
+  between `vmk1` and `vmk2`.
 
 - **Two VMs with the same name no longer share one spinner in the explorer.** Reported from
   zcli-qa: two VMs deployed from `zbox-13.6` into different folders, both called
@@ -101,6 +186,38 @@ if it is stale.
   rebuild.
 
 ### Changed
+
+- **A cluster page reads capacity, utilisation, DRS, HA, per host, virtual machines.** How a
+  cluster is *set up* belongs beside what it is doing; both were underneath everything, so
+  on a cluster of eighteen guests a reader scrolled past every one of them to find out
+  whether HA was even on. The `SERVICES` block is gone with it: it said `drs:
+  fullyAutomated` and `ha: on`, which is the first row of each of the two sections a few
+  lines below it.
+
+- **A host's status is a glyph, a word and a colour.** `● ok`, `◐ mnt`, `○ disconnected` —
+  the same three marks a VM's power cell uses, meaning the same three things. The column is
+  headed `STATUS` rather than `ST`, and `--json` calls the field `status` and carries
+  vCenter's own state text.
+
+- **The cluster's per-host table compares percentages; the gigabytes are on the host's
+  page.** `75%  96G` twice per row is two questions in one column, and only one of them is
+  what a table of hosts is read to answer. The host's own `LOAD` block gained `mem consumed`
+  and `mem active` with their totals, and a `10.4 / 49 GHz` beside the CPU bar.
+
+- **An MTU is amber and a VLAN is violet, wherever either is drawn.** An MTU is a number you
+  check against another number — a port at 1500 on a switch at 9000 is the fault behind half
+  of "vMotion is slow" — and both were the same grey as the words around them.
+
+- **One checkbox, `[x]`, in the whole app.** It was four spellings: `[✓]` from the toggle,
+  the settings screen, the template gutter and a multi-pick, and `[x]` written by hand in
+  the NFS wizard's host list and, separately, in the CLI's pool page — so `expandable`
+  printed `[x]` from the command line and `[✓]` on the page for one field, for a release. A
+  guard fails the build on a box spelled at the point of use. `✓` keeps its own job: it
+  means *this happened and it went well*, which is not what an unanswered checkbox means.
+
+- **The website shows the CLI as text and the TUI as pictures.** A capture opened on its own
+  brings its own font, so the glyphs are the ones the terminal drew rather than whatever the
+  reader's browser fell back to.
 
 - **The website states its test count in one place instead of eighty-eight.** The nav rail
   carries it on every page of a static site, so adding a single test rewrote all 88 files

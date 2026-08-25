@@ -64,6 +64,106 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.2",
+        date="2026-08-25",
+        headline="A datastore can be removed from a host again — guarded rather than "
+                 "refused — datastore clusters are a type the tool lists and reads, and "
+                 "every view redraws itself when the vCenter changes rather than only the "
+                 "tree.",
+        highlights=(
+            Case(
+                slug="rel-032-remove",
+                title="Removing an NFS datastore, guarded rather than refused",
+                prose="""There was no unmount here, deliberately, and the reasons were good
+                ones: a share with a running VM on it is not recoverable from this side of
+                the API, the consequences land on machines nobody was looking at, and the
+                operation reads identically to the safe one right up until it does not.
+                <br><br>All three are answerable, so they are answered — before anything is
+                asked of a host. NFS only, because a VMFS datastore is a LUN and removing it
+                is a different operation. Nothing <em>registered</em> on it, which is not
+                the same as nothing running: a powered-off VM and a template are as
+                unrecoverable as a live one, and the check names what it found rather than
+                saying no. And both surfaces confirm with the datastore and the hosts
+                named.<br><br>The check runs against the <em>datastore</em> rather than the
+                host, because a share mounted on four hosts and holding one VM is unsafe to
+                remove from any of them — including the three the VM is not on.""",
+                tui="every_pane_has_a_picture[mount.RemoveScreen]",
+                cli="ds-rm-plan",
+                keys="x, then d",
+                command="zcli-vsphere --dry-run datastore rm NFS-05",
+                note="""`--dry-run` is the only form of it a screenshot may be taken of, as
+                with the mount beside it: the verb is refused by the capture tool. The plan
+                is printed after the guards run, so a share with anything registered on it
+                never gets one.""",
+            ),
+            Case(
+                slug="rel-032-clusters",
+                title="Datastore clusters, on both surfaces",
+                prose="""The type had a descriptor, a place in the tree and a detail page in
+                the TUI — and no way to list one on either surface. The Storage view puts
+                them with the datastores in them: the cluster first, its own shares under
+                it, the ones in no cluster last. One list rather than a seventh lens,
+                because they are one question — where can this VM go, and how full is it —
+                and a lens that is empty on most vCenters is a lens nobody opens.<br><br>
+                <code>datastore cluster list</code> and <code>datastore cluster info</code>
+                are the same question on the command line, from the same factories as every
+                other type, so the filters, <code>--fields</code> and the JSON shape came
+                with them. The page itself moved to the shared builder, where the parity
+                test compares the two.""",
+                tui="detail_screen_datastore_cluster",
+                cli="ds-cluster-info",
+                command="zcli-vsphere datastore cluster info sddc-ds-cluster",
+                note="""It never drew its members, on either surface: it resolved the pod's
+                `childEntity` refs, and a list of managed objects is recorded as its
+                *length*, so against the fixture it matched none of them and drew an empty
+                section that the test — which read the method's source for the word
+                DATASTORES — was happy with.""",
+            ),
+            Case(
+                slug="rel-032-cluster-page",
+                title="A cluster page in the order the questions are asked",
+                prose="""Capacity, utilisation, DRS, HA, per host, virtual machines. How a
+                cluster is <em>set up</em> belongs beside what it is doing, and both were
+                underneath everything — so on a cluster of eighteen guests a reader scrolled
+                past every one of them to find out whether HA was even on, which is how HA
+                was reported as having no section at all.<br><br>The section itself was
+                wrong where it was read: it reported a failover level for a policy that
+                reserves a percentage, and leaked a pyVmomi class name doing it. It now says
+                what admission control reserves and what that was computed from, what HA
+                does when a <em>datastore</em> goes away rather than a host, and the two
+                enums whose vSphere spelling says least in words. The per-host table marks
+                which host HA elected and how long each has been up.""",
+                tui="detail_screen_cluster",
+                cli="cluster-drs",
+                command='zcli-vsphere cluster info mgmt-domain-cl01 -s "drs, high-availability"',
+                note="""The fixture could not draw either section: the recording carried no
+                `configurationEx`, so both said *not available* in every published picture
+                of a cluster — and the vSAN block below them had been returning empty for
+                the same reason.""",
+            ),
+            Case(
+                slug="rel-032-live",
+                title="Every view is live, not only the tree",
+                prose="""The inventory watcher started when the tree mounted and stopped
+                when it unmounted, so the moment a reader moved to the Networks lens, the
+                storage list or Advanced Search, nothing was watching. Two portgroups
+                created by hand in the client reached none of those views, and a share
+                removed from a host left the page behind the pane saying it was still
+                mounted on three.<br><br>It belongs to the app now, and a change reaches
+                every screen in the stack — including the page <em>underneath</em> a pane,
+                which is usually the page the pane is changing. A detail page follows the
+                object it is about: it rebuilds from the new row, or closes and says which
+                object went.""",
+                tui="network_list",
+                cli="net-list",
+                command="zcli-vsphere network list",
+                note="""And quitting used to leave the process running: those watcher
+                threads are not daemons, Python joins them at exit, and one was blocked in
+                `WaitForUpdatesEx` with a loop that waits again when the wait times out.""",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.1",
         date="2026-08-24",
         headline="Every picture on this site is now one estate: the pane and the command "

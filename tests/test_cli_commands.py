@@ -4772,10 +4772,17 @@ def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):
     sys.path.insert(0, "tools")
     from cli_shots import DRY_RUN_SAFE, REFUSED_VERBS, is_read_only
 
-    assert {"mount", "add"} <= REFUSED_VERBS, "a mount is an estate change"
-    assert {"mount", "add"} == DRY_RUN_SAFE, DRY_RUN_SAFE
+    assert {"mount", "add", "rm"} <= REFUSED_VERBS, "a mount is an estate change"
+    # The closed list, named here so a fourth verb cannot join it without this test being
+    # part of the change. `rm` earned its place the way the other two did — `ds_rm` prints
+    # the plan and returns above the confirmation and well above the first removal — and
+    # the guard runs *before* the plan, so a dry run of something that would be refused
+    # says so rather than printing a tidy plan for an operation that cannot happen.
+    assert {"mount", "add", "rm"} == DRY_RUN_SAFE, DRY_RUN_SAFE
     assert is_read_only(["ds", "add", "NFS-06"])[0] is False
     assert is_read_only(["--dry-run", "ds", "add", "NFS-06"])[0] is True
+    assert is_read_only(["ds", "rm", "NFS-05"])[0] is False
+    assert is_read_only(["--dry-run", "ds", "rm", "NFS-05"])[0] is True
     # A dry run of something *not* on the list is still refused: the flag alone is not
     # evidence that the command honours it.
     assert is_read_only(["--dry-run", "vm", "destroy", "zbox-01"])[0] is False
