@@ -391,6 +391,9 @@ def template_inspect(ctx: typer.Context, url: str) -> None:
     out = render.console()
     out.print()
     out.print(Padding(render.panel(desc.name or url, desc.info or ""), (0, 0, 0, 2)))
+    # An OVF key is whatever the appliance author called it — `guestinfo.cis.appliance.net.addr`
+    # is a real one — so the column is measured over this descriptor's own keys.
+    key_col = render.pad_column([p.key for p in desc.properties], minimum=24)
     render.sections(
         [
             (
@@ -418,7 +421,8 @@ def template_inspect(ctx: typer.Context, url: str) -> None:
                     )
                 ]
                 + [
-                    ("", Text(f"{p.key:<24}", style="ink") + Text(f"{p.type:<9}", style="muted")
+                    ("", Text(f"{p.key:<{key_col}}", style="ink")
+                     + Text(f"{p.type:<9}", style="muted")
                      + Text(p.ova_default or ASK, style="muted"))
                     for p in desc.properties
                 ],
@@ -513,12 +517,13 @@ def template_refresh(
     out = render.console()
     out.print()
 
+    width = render.pad_column([tpl.name for tpl in targets], minimum=20)
     for tpl in targets:
         with render.working(f"re-reading {tpl.name}"):
             appeared, vanished = _apply_descriptor(tpl, ovf.fetch(tpl.url))
         line = Text("  ")
         line.append(theme.OK, style="ok")
-        line.append(f" {tpl.name:<20}", style="bold")
+        line.append(f" {tpl.name:<{width}}", style="bold")
         line.append(f"{len(tpl.properties)} properties", style="muted")
         out.print(line)
         _report_diff(out, appeared, vanished)

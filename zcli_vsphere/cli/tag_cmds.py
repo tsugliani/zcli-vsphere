@@ -137,8 +137,9 @@ def register(app: typer.Typer, vm_app: typer.Typer) -> None:
 
         out = render.console()
         out.print()
+        width = render.pad_column([row.get("name", "") for row in rows], minimum=28)
         for row in rows:
-            out.print(Padding(Text(f"{row.get('name', ''):<28}", style="ink")
+            out.print(Padding(Text(f"{row.get('name', ''):<{width}}", style="ink")
                               + Text(row["path"], style="muted"), (0, 0, 0, 2)))
         out.print(
             Padding(Text(f"{len(rows)} VM(s) tagged {tag.label}", style="muted"), (1, 0, 1, 2))
@@ -196,12 +197,13 @@ def register(app: typer.Typer, vm_app: typer.Typer) -> None:
 
         out = render.console()
         out.print()
+        width = render.pad_column(labels, minimum=26)
         for label in labels:
             tag = client.find_tag(label)
             result = client.attach(tag, row["moref"])
             line = Text("   ")
             line.append(theme.OK, style="ok")
-            line.append(f" {tag.label:<26}", style="ink")
+            line.append(f" {tag.label:<{width}}", style="ink")
             # Saying so matters: otherwise the previous tag looks like it vanished.
             line.append(result if result != "attached" else "attached", style="muted")
             out.print(line)
@@ -219,12 +221,13 @@ def register(app: typer.Typer, vm_app: typer.Typer) -> None:
 
         out = render.console()
         out.print()
+        width = render.pad_column(labels, minimum=26)
         for label in labels:
             tag = client.find_tag(label)
             client.detach(tag, row["moref"])
             line = Text("   ")
             line.append(theme.OK, style="ok")
-            line.append(f" {tag.label:<26}", style="ink")
+            line.append(f" {tag.label:<{width}}", style="ink")
             line.append("detached", style="muted")
             out.print(line)
         out.print()

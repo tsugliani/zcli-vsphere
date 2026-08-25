@@ -644,12 +644,16 @@ def _ds_hosts(session, row: dict) -> list:
         names = {}
 
     rows = [("hosts", str(len(mounts)), None)]
-    for index, mount in enumerate(sorted(
-        mounts, key=lambda m: names.get(getattr(m.key, "_moId", ""), "")
-    )):
+    ordered = sorted(mounts, key=lambda m: names.get(getattr(m.key, "_moId", ""), ""))
+    # Measured over the hosts that have it: a fully qualified host name is longer than
+    # thirty on plenty of estates, and it ran into the word that says whether the mount is
+    # accessible — which is the only reason this line has two columns.
+    host_col = max([30, *(len(names.get(getattr(m.key, "_moId", ""), "?")) + 2
+                          for m in ordered)])
+    for index, mount in enumerate(ordered):
         name = names.get(getattr(mount.key, "_moId", ""), "?")
         state = getattr(getattr(mount, "mountInfo", None), "accessible", None)
-        line = Text(f"{name:<30}", style=theme.INK)
+        line = Text(f"{name:<{host_col}}", style=theme.INK)
         if state is not None:
             line.append("mounted" if state else "not accessible",
                         style=theme.state_colour("connected" if state else "disconnected"))

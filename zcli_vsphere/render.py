@@ -816,10 +816,16 @@ def print_error(exc, *, verbose: bool = False) -> None:
 
     candidates = getattr(exc, "candidates", None)
     if candidates:
+        # Both columns measured. This block is printed when a name matched several objects,
+        # so it is read by comparing the *paths* — and a path longer than forty-four cells
+        # ran into the power state beside it, on the one screen whose whole job is telling
+        # four similar objects apart.
+        ref_col = pad_column([ref for ref, *_ in candidates], minimum=12)
+        path_col = pad_column([path for _r, path, *_ in candidates], minimum=44)
         for ref, path, extra in candidates:
             line = Text(pad)
-            line.append(f"{ref:<12}", style="muted")
-            line.append(f"{path:<44}", style="ink")
+            line.append(f"{ref:<{ref_col}}", style="muted")
+            line.append(f"{path:<{path_col}}", style="ink")
             line.append(extra, style="muted")
             out.print(line)
 

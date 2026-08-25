@@ -3714,6 +3714,82 @@ def test_a_column_always_leaves_a_gap_before_the_next_one(monkeypatch):
             f"column at {start} has no gap before it: {row[start - 4:start + 4]!r}")
 
 
+# Values whose length is fixed by what they *are*, and the reason each one is. A column
+# padded to a constant is safe only when nothing can be longer than the constant.
+BOUNDED_COLUMNS = {
+    "device.macAddress or theme.DASH": "a MAC is seventeen characters",
+    "address or theme.DASH": "an IPv4 address is fifteen",
+    "step.text": "the probe's own sentences, written in `doctor` and no longer than this",
+    "option.attr.replace('_', '-')": "the settings model's field names, which are in the code",
+}
+
+
+def test_no_terminal_column_is_padded_to_a_number_somebody_picked():
+    """The sweep asked for after the fourth report of the same shape.
+
+    A value padded to a literal width lines up beautifully until something is longer than
+    the literal — and then the padding does nothing at all, the value runs into whatever
+    follows it, and the row is long enough to wrap. That is one bug with several faces: a
+    datastore called `mgmt-domain-cl01-ds-vsan01` printed against a vSAN path as one word,
+    a VM name against its inventory path in every confirmation, an OVF key against its
+    value, a tag label against `attached`, an ambiguous name's path against its power
+    state.
+
+    `render.pad_column` is the answer and has been since it was written: measure the column
+    over the rows about to be printed. It costs the same line of code and cannot cut.
+
+    Sixteen cells is the floor this looks at, because that is about where a column stops
+    being a label — `{'network':<12}` is a word this codebase chose — and starts being
+    somebody else's name. Anything genuinely bounded is named above with the reason.
+    """
+    import ast
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).resolve().parent.parent / "zcli_vsphere"
+    literal_width = re.compile(r"^[<>^]?(\d+)$")
+
+    offenders = []
+    for path in sorted(root.rglob("*.py")):
+        # The panes measure themselves and have nothing to the right to grow into — see
+        # the test below, which draws the same line about `theme.elide`.
+        if path.parent.name == "tui":
+            continue
+        for node in ast.walk(ast.parse(path.read_text())):
+            if not isinstance(node, ast.FormattedValue) or node.format_spec is None:
+                continue
+            # A literal being padded is a label: `f"{'network':<12}"`.
+            if isinstance(node.value, ast.Constant):
+                continue
+            parts = node.format_spec.values
+            # `<{width}` computes its own width, which is the thing being asked for.
+            if any(isinstance(part, ast.FormattedValue) for part in parts):
+                continue
+            spec = "".join(p.value for p in parts if isinstance(p, ast.Constant))
+            found = literal_width.match(spec)
+            if not found or int(found.group(1)) < 16:
+                continue
+            drawn = ast.unparse(node.value)
+            if drawn in BOUNDED_COLUMNS:
+                continue
+            offenders.append(
+                f"{path.relative_to(root)}:{node.lineno}: {{:{spec}}} over {drawn}")
+
+    assert not offenders, (
+        "these pad a value to a number rather than measuring the column — use "
+        f"render.pad_column, or name it in BOUNDED_COLUMNS with why it cannot grow: "
+        f"{offenders}")
+
+    # And the exemptions stay real: a value that stops being drawn takes its excuse with it.
+    drawn_anywhere = set()
+    for path in sorted(root.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.FormattedValue):
+                drawn_anywhere.add(ast.unparse(node.value))
+    stale = sorted(set(BOUNDED_COLUMNS) - drawn_anywhere)
+    assert not stale, f"BOUNDED_COLUMNS excuses values nothing draws: {stale}"
+
+
 def test_no_command_line_column_pads_to_the_width_it_cuts_at():
     """The guard for the above over the source, because it is a shape and not a column.
 

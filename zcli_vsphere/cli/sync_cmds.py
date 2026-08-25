@@ -458,14 +458,21 @@ def register(template_app: typer.Typer, vm_app: typer.Typer) -> None:
             out.print(Padding(Text(f"Deploy plan · from {template}", style="bold"), (0, 0, 1, 2)))
             for target in names:
                 out.print(Padding(Text(target, style="ink"), (0, 0, 0, 4)))
+            # Measured over the properties this plan carries: an OVF key is whatever the
+            # appliance author called it, and one longer than the column ran into the
+            # value beside it.
+            key_col = render.pad_column(vapp_values, minimum=24)
+            value_col = render.pad_column(
+                ["••••••••" if "password" in key.lower() and value else (value or "(empty)")
+                 for key, (value, _origin) in vapp_values.items()], minimum=22)
             for key, (value, origin) in vapp_values.items():
                 # A dry run is printed to a terminal and pasted into tickets; a secret
                 # must not appear here just because nothing was created.
                 secret = "password" in key.lower()
                 shown = "••••••••" if secret and value else (value or "(empty)")
                 line = Text("    ")
-                line.append(f"{key:<24}", style="muted")
-                line.append(f"{shown:<22}", style="accent")
+                line.append(f"{key:<{key_col}}", style="muted")
+                line.append(f"{shown:<{value_col}}", style="accent")
                 line.append(origin, style="muted")
                 out.print(line)
             out.print(

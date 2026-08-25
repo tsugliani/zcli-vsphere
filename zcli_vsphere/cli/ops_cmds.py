@@ -54,9 +54,13 @@ def _confirm(state, question: str, rows: list[dict], detail: str = "",
     out = render.console()
     out.print()
     out.print(Padding(Text(f"{theme.WARN} {question}", style="warn"), (0, 0, 1, 2)))
+    # Measured over the rows about to be printed: a name longer than the column ran
+    # straight into the path beside it, and every object in this list is named by
+    # somebody else.
+    width = render.pad_column([row.get("name", "?") for row in rows], minimum=28)
     for row in rows:
         line = Text("    ")
-        line.append(f"{row.get('name', '?'):<28}", style="bold")
+        line.append(f"{row.get('name', '?'):<{width}}", style="bold")
         line.append(row.get("path", ""), style="muted")
         out.print(line)
     if detail:
@@ -129,16 +133,20 @@ def _report(state, results: tuple[list, list], verb: str) -> None:
         )
     else:
         out.print()
+        # One column over both lists, so the outcomes line up with each other.
+        width = render.pad_column(
+            [row.get("name", "?") for row, _ in good] + [row.get("name", "?") for row, _ in bad],
+            minimum=26)
         for row, text in good:
             line = Text("  ")
             line.append(theme.OK, style="ok")
-            line.append(f" {row.get('name', '?'):<26}", style="bold")
+            line.append(f" {row.get('name', '?'):<{width}}", style="bold")
             line.append(text, style="muted")
             out.print(line)
         for row, exc in bad if (good or len(bad) > 1) else []:
             line = Text("  ")
             line.append(theme.FAIL, style="crit")
-            line.append(f" {row.get('name', '?'):<26}", style="bold")
+            line.append(f" {row.get('name', '?'):<{width}}", style="bold")
             line.append(getattr(exc, "message", None) or str(exc), style="crit")
             out.print(line)
         # A single failure re-raises below and prints its own block; a tally saying
@@ -642,17 +650,25 @@ def register(vm_app: typer.Typer) -> None:
             out.print(Padding(Text(f"{row['name']} has no vApp properties", style="muted"),
                               (0, 0, 1, 2)))
             return
+        # Both columns measured: an OVF key is whatever the appliance author called it and
+        # a value is whatever was answered, and either running into what follows is how a
+        # property listing stops being a table.
+        key_col = render.pad_column([key for key, _v, _l in items], minimum=24)
+        value_col = render.pad_column(
+            [value or theme.DASH for _k, value, _l in items] + ["(withheld by vSphere)"],
+            minimum=24)
         for key, value, label in items:
             kind = types.get(key, "string")
             line = Text("    ")
-            line.append(f"{key:<24}", style="muted")
+            line.append(f"{key:<{key_col}}", style="muted")
             line.append(f"{kind:<10}", style="muted")
             if kind == "password":
                 # vSphere never returns a password-typed value: empty here does NOT mean
                 # the value was not set, and saying "—" would read as a failed injection.
-                line.append(f"{'(withheld by vSphere)':<24}", style="muted")
+                line.append(f"{'(withheld by vSphere)':<{value_col}}", style="muted")
             else:
-                line.append(f"{value or theme.DASH:<24}", style="accent" if value else "muted")
+                line.append(f"{value or theme.DASH:<{value_col}}",
+                            style="accent" if value else "muted")
             if label:
                 line.append(label, style="muted")
             out.print(line)
@@ -1019,9 +1035,10 @@ def _dry_run(state, verb: str, rows: list[dict]) -> None:
     out = render.console()
     out.print()
     out.print(Padding(Text(f"would {verb}", style="bold"), (0, 0, 1, 2)))
+    width = render.pad_column([row.get("name", "?") for row in rows], minimum=28)
     for row in rows:
         line = Text("    ")
-        line.append(f"{row.get('name', '?'):<28}")
+        line.append(f"{row.get('name', '?'):<{width}}")
         line.append(row.get("path", ""), style="muted")
         out.print(line)
     out.print(Padding(Text(f"{len(rows)} object(s) · nothing was changed", style="muted"),

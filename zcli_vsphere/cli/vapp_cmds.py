@@ -186,14 +186,19 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
             out.print(Padding(Text(f"{row['name']} has no vApp properties", style="muted"),
                               (0, 0, 1, 2)))
             return
+        key_col = render.pad_column([key for key, *_rest in items], minimum=24)
+        value_col = render.pad_column(
+            [value or theme.DASH for _k, value, *_rest in items] + ["(withheld by vSphere)"],
+            minimum=24)
         for key, value, kind, label in items:
             line = Text("    ")
-            line.append(f"{key:<24}", style="muted")
+            line.append(f"{key:<{key_col}}", style="muted")
             line.append(f"{kind:<10}", style="muted")
             if kind == "password":
-                line.append(f"{'(withheld by vSphere)':<24}", style="muted")
+                line.append(f"{'(withheld by vSphere)':<{value_col}}", style="muted")
             else:
-                line.append(f"{value or theme.DASH:<24}", style="accent" if value else "muted")
+                line.append(f"{value or theme.DASH:<{value_col}}",
+                            style="accent" if value else "muted")
             line.append(label or "", style="muted")
             out.print(line)
         out.print()
@@ -468,9 +473,13 @@ def _default_pool(session):
     )
 
 
-def _line(out, label: str, text: str, note: str = "", *, style: str = "muted") -> None:
+def _line(out, label: str, text: str, note: str = "", *, style: str = "muted",
+          width: int = 28) -> None:
+    """One reported line. `width` is measured by the caller when it has several to line
+    up — a name longer than the column would otherwise run into the note beside it, and
+    the note is the half that says what happened."""
     line = Text("    ")
     line.append(f"{label:<11}", style="muted")
-    line.append(f"{text:<28}", style="bold")
+    line.append(f"{text:<{max(width, len(text) + 2) if note else width}}", style="bold")
     line.append(note, style=style)
     out.print(line)
