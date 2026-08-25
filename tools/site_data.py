@@ -1004,12 +1004,13 @@ TOPICS: tuple[Page, ...] = (
         blurb="What this is, and what it is for",
         intro="""
         <section class="hero">
-          <p class="eyebrow">One tool, two surfaces · vSphere 7, 8 and 9</p>
-          <h1>Everything about one VM in a line you can pipe — or a pane you can walk.</h1>
-          <p class="lede">An opinionated CLI and TUI over the vSphere API, built around the
-          first ten minutes of a problem: <em>find it, see everything about it, see what
-          happened to it, change one thing safely</em> — across several vCenters at
-          once.</p>
+          <p class="eyebrow">TUI + CLI · one codebase · vSphere 7, 8 and 9</p>
+          <h1>The Swiss army knife for vSphere — walk it in a TUI, script it from the
+          CLI.</h1>
+          <p class="lede">Every blade on one handle: <em>find anything across every
+          vCenter, read everything about it, change one thing safely</em> — from a pane you
+          can walk at 2am, or a command you can pipe into <code>jq</code> at nine the next
+          morning. Same codebase, same answers, <code>--json</code> on all of it.</p>
           <div class="hero-cmd"><span>$</span><code>uvx zcli-vsphere tui</code>
             <em>nothing installed</em></div>
           <p class="hero-note">New to <a href="https://docs.astral.sh/uv/"

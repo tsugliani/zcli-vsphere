@@ -1,9 +1,10 @@
 <h1 align="center">zcli-vsphere</h1>
 
 <p align="center">
-  <b>vSphere from the terminal, without the client.</b><br>
-  An opinionated CLI <i>and</i> TUI over one codebase, for people who already know
-  vSphere and would rather it took two keystrokes.<br>
+  <b>The Swiss army knife for vSphere — walk it in a TUI, script it from the CLI.</b><br>
+  One codebase, two surfaces, <code>--json</code> on everything: find anything across every
+  vCenter, read everything about it, change one thing safely — from a pane you can walk or
+  a command your pipeline runs.<br>
   <sub>Opinionated on purpose — the whole design is <a href="design/README.md">written
   down</a>, so you can disagree with it precisely.</sub>
 </p>
