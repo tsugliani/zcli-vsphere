@@ -95,6 +95,14 @@ def idle_granularity(request, monkeypatch):
     marker = request.node.get_closest_marker("idle_granularity")
     seconds = marker.args[0] if marker and marker.args else IDLE_GRANULARITY
     monkeypatch.setattr(textual_wait, "SLEEP_GRANULARITY", seconds)
+    # And the budget with it. Textual derives `SLEEP_IDLE = SLEEP_GRANULARITY / 20` once,
+    # at import, and `wait_for_idle` calls an app idle when it burned less than that much
+    # CPU in a window of the first. Moving one and not the other changes the *ratio*: at
+    # 5 ms against the untouched 1 ms budget, "not working" would mean under 20% of a core
+    # rather than under 5% — four times more willing to call a busy app idle, which is the
+    # direction that produces flakes rather than speed.
+    if hasattr(textual_wait, "SLEEP_IDLE"):
+        monkeypatch.setattr(textual_wait, "SLEEP_IDLE", seconds / 20.0)
     yield
 
 

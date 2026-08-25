@@ -377,23 +377,16 @@ def release_page_html(page: Page) -> str:
     </details>"""
 
 
+@cache
 def page_html(page: Page) -> str:
-    """One page's body. Memoised by slug: the search index renders every page to get its
-    text, the bundle renders every page again for its section, and the per-page files
-    render them a third time — the same HTML, built 352 times for 88 pages."""
-    cached = _PAGE_HTML.get(page.slug)
-    if cached is not None:
-        return cached
-    _PAGE_HTML[page.slug] = built = _page_html(page)
-    return built
+    """One page's body.
 
-
-# Keyed by slug rather than by the `Page` itself: a frozen dataclass holding lists is not
-# hashable, and the slug is what identifies a page everywhere else in this file.
-_PAGE_HTML: dict[str, str] = {}
-
-
-def _page_html(page: Page) -> str:
+    Cached, like the three other reads in this file that cannot change inside one process:
+    the search index renders every page to get its text, the bundle renders every page
+    again for its section, and the per-page files render them a third time — the same HTML,
+    built 352 times for 88 pages. `page_html.cache_clear()` for anything that needs it
+    rebuilt, which matters in a test session rather than in a build.
+    """
     if page.slug == "changelog":
         return f"""<header class="page-head">
       <p class="eyebrow">{html_mod.escape(page.blurb)}</p>
@@ -455,8 +448,12 @@ def nav_html(current: str, *, bundle: bool) -> str:
     return "\n".join(out)
 
 
+@cache
 def search_index() -> str:
     """Every page's title, topic and text, as one array the page can search.
+
+    Cached for the same reason as `page_html`: the asset and the one-file bundle each ask
+    for it, and it renders all 88 pages to answer.
 
     Built here rather than fetched, because the published artifact is one file and cannot
     ask for anything. Tags and entities are stripped: what a reader types is words.

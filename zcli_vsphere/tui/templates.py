@@ -432,8 +432,9 @@ class TemplateScreen(DeployRunner, Screen):
     def _repaint_jobs(self) -> None:
         """Redraw the transfer cell of every template that has a job against it."""
         table = self.query_one("#catalog", DataTable)
+        env = env_of(self.app.session)
         for tpl in self._templates:
-            if self.app.sync_jobs.get(tpl.name, env_of(self.app.session)) is None:
+            if self.app.sync_jobs.get(tpl.name, env) is None:
                 continue
             with contextlib.suppress(Exception):  # the row may have gone in the meantime
                 table.update_cell(tpl.name, "onenv",

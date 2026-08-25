@@ -10,6 +10,7 @@ from types import SimpleNamespace as N
 
 import pytest
 
+from tests.pilot import settle
 from zcli_vsphere import xvmotion
 
 pytestmark = pytest.mark.unit
@@ -304,8 +305,7 @@ def test_the_wizard_walks_its_phases_and_shows_each_one_its_fields():
     async def walk():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 44)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             # The fixture's VM rows carry no managed object, which `describe` correctly
             # calls a blocker — and a blocked VM cannot leave phase 1, which is right and
             # would make this test measure the guard instead of the walk.
@@ -313,8 +313,7 @@ def test_the_wizard_walks_its_phases_and_shows_each_one_its_fields():
             screen = XvMotionWizard(app.session, row)
             screen.plan.source.blockers.clear()
             app.push_screen(screen)
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             screen.plan.source.blockers.clear()
 
             seen = []
@@ -324,13 +323,11 @@ def test_the_wizard_walks_its_phases_and_shows_each_one_its_fields():
                              [f.id for f in screen.query(Choice) if f.display],
                              (content.plain if hasattr(content, "plain") else "").strip()))
                 await pilot.press("right")
-                for _ in range(4):
-                    await pilot.pause()
+                await settle(pilot)
             end = screen.phase
             for _ in range(len(PHASES)):
                 await pilot.press("left")
-                for _ in range(3):
-                    await pilot.pause()
+                await settle(pilot)
             return seen, end, screen.phase
 
     seen, end, back = asyncio.run(walk())
@@ -542,20 +539,17 @@ def test_each_phase_focuses_a_field_you_can_actually_answer():
     async def walk():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 44)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             row = {**rows_for(app.session, "vm")[0], "obj": None}
             screen = XvMotionWizard(app.session, row)
             app.push_screen(screen)
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             screen.plan.source.blockers.clear()
 
             focused = []
             for _ in range(2):  # phases 2 and 3, the ones with fields
                 await pilot.press("right")
-                for _ in range(6):
-                    await pilot.pause()
+                await settle(pilot)
                 focused.append(app.focused)
             env_field = screen.query_one("#xvm-env", Choice)
             return focused, env_field.rows, env_field.options
@@ -622,13 +616,11 @@ def test_enter_migrates_only_on_the_last_phase():
     async def probe():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 44)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             row = {**rows_for(app.session, "vm")[0], "obj": None}
             screen = XvMotionWizard(app.session, row)
             app.push_screen(screen)
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             screen.plan.source.blockers.clear()
 
             allowed = {}
@@ -689,13 +681,11 @@ def test_choosing_a_destination_applies_the_values_it_displays():
     async def connect_and_read():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 44)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             row = {**rows_for(app.session, "vm")[0], "obj": None}
             screen = XvMotionWizard(app.session, row)
             app.push_screen(screen)
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             screen.plan.source.blockers.clear()
             screen.plan.source.nics = [_nic(network="VM Network")]
 
@@ -703,8 +693,7 @@ def test_choosing_a_destination_applies_the_values_it_displays():
             env = config.Environment(name="cloud", host="vcsa.invalid", user="u",
                                      password="x", insecure=True)
             screen._destination_ready(env, session)
-            for _ in range(8):
-                await pilot.pause()
+            await settle(pilot)
 
             shown = {name: screen.query_one(f"#xvm-{name}", Choice).value
                      for name in ("pool", "folder", "datastore")}
@@ -825,20 +814,17 @@ def test_the_wizard_keeps_the_size_it_opened_at():
     async def walk(width, height):
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(width, height)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             row = {**rows_for(app.session, "vm")[0], "obj": None}
             screen = XvMotionWizard(app.session, row)
             app.push_screen(screen)
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             screen.plan.source.blockers.clear()
             sizes = []
             for _ in range(len(PHASES)):
                 sizes.append(tuple(screen.query_one("#xvm").size))
                 await pilot.press("right")
-                for _ in range(5):
-                    await pilot.pause()
+                await settle(pilot)
             return sizes
 
     for width, height in ((120, 34), (200, 50), (80, 24)):
@@ -917,17 +903,14 @@ def test_the_progress_bar_spans_the_pane():
     async def draw():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(120, 34)) as pilot:
-            for _ in range(12):
-                await pilot.pause()
+            await settle(pilot)
             row = {**rows_for(app.session, "vm")[0], "obj": None}
             screen = XvMotionWizard(app.session, row)
             app.push_screen(screen)
-            for _ in range(10):
-                await pilot.pause()
+            await settle(pilot)
             screen.plan.env_name = "cloud"
             screen._progress(40)
-            for _ in range(6):
-                await pilot.pause()
+            await settle(pilot)
             drawn = screen.query_one("#xvm-result", Static).render().plain
             return drawn, screen.query_one("#xvm").size.width
 

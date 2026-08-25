@@ -19,7 +19,6 @@ the website offers them as two tabs over the same question.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import subprocess
 import sys
@@ -55,6 +54,9 @@ JOBS = 6
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from capture_size import CLI_WIDTH  # noqa: E402
+
+sys.path.insert(0, str(ROOT))
+from zcli_vsphere import config  # noqa: E402
 
 # (name, [command], expected exit, environment). The terminal width is not part of a shot:
 # it comes from `tools/capture_size.py`, which the TUI snapshots read too, because the two
@@ -236,6 +238,32 @@ def is_read_only(argv: list[str]) -> tuple[bool, str]:
     return True, ""
 
 
+def foreign_identities(environments) -> list[str]:
+    """The identities in these environments that name something outside the lab domains.
+
+    Both halves of an environment, not just the host. The account is written
+    `administrator@<domain>` and `env list` prints it beside the host, so an estate can be
+    named by the login even where every host is a lab — which is the field the reported
+    leak actually travelled in. A bare local account with no `@` names no domain and is
+    judged by its host alone.
+
+    Pure, and separate from the refusal below, so a test can hand it rows and watch it
+    answer rather than grep this file for the call.
+    """
+    out: set[str] = set()
+    for env in environments:
+        host = str(getattr(env, "host", "") or "")
+        user = str(getattr(env, "user", "") or "")
+        candidates = [host]
+        if "@" in user:
+            candidates.append(user.rsplit("@", 1)[-1])
+        for candidate in candidates:
+            named = candidate.strip().lower()
+            if named and not named.endswith(LAB_DOMAINS):
+                out.add(host if candidate is host else user)
+    return sorted(out)
+
+
 def refuse_foreign_environments(config_dir: Path) -> list[str]:
     """Every environment the captures can see, or an exit naming the ones they must not.
 
@@ -244,36 +272,31 @@ def refuse_foreign_environments(config_dir: Path) -> list[str]:
     commit, a website and a search index. Reads whichever configuration is actually in
     use, so pointing this at the wrong directory is caught rather than trusted.
     """
-    environ = dict(os.environ)
-    environ["ZCLI_VSPHERE_CONFIG_DIR"] = str(config_dir)
-    result = subprocess.run(
-        ["uv", "run", "zcli-vsphere", "--non-interactive", "--json", "env", "list"],
-        cwd=ROOT, capture_output=True, text=True, env=environ, check=False,
-    )
-    if result.returncode != 0:
+    os.environ["ZCLI_VSPHERE_CONFIG_DIR"] = str(config_dir)
+    try:
+        environments = list(config.load().environments.values())
+    except Exception as exc:  # noqa: BLE001 - a config that cannot be read is a refusal
         raise SystemExit(
             f"cannot read the capture configuration at {config_dir}\n"
-            f"  {result.stderr.strip()[:200]}\n"
+            f"  {exc}\n"
             "  Create it with the lab environments only — copying your own config and "
             "removing everything else is enough:\n"
             f"    cp -a ~/.config/zcli-vsphere/. {config_dir}/\n"
             f"    ZCLI_VSPHERE_CONFIG_DIR={config_dir} zcli-vsphere env rm <the others>"
-        )
+        ) from exc
 
-    rows = json.loads(result.stdout or "[]")
-    foreign = sorted({row["host"] for row in rows
-                      if not str(row.get("host", "")).endswith(LAB_DOMAINS)})
+    foreign = foreign_identities(environments)
     if foreign:
         raise SystemExit(
             "refusing to capture: the configuration these shots would run against holds "
             "an estate outside the lab domains\n"
-            + "".join(f"    {host}\n" for host in foreign)
+            + "".join(f"    {named}\n" for named in foreign)
             + f"  Allowed: {', '.join('*' + d for d in LAB_DOMAINS)}\n"
             f"  Remove them from {config_dir} — `env list` and `doctor` print every "
             "registered environment, so a picture would carry them into the website, the "
             "build book and the search index."
         )
-    return sorted(row["name"] for row in rows)
+    return sorted(env.name for env in environments)
 
 
 def capture(env: str, name: str, argv: list[str], width: int,
@@ -359,12 +382,12 @@ def main() -> None:
     # takes the same run to 18 s.
     failed = []
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        started = [
-            (shot[0], pool.submit(capture, shot[3] if len(shot) > 3 else args.env,
-                                  shot[0], shot[1], CLI_WIDTH,
-                                  shot[2] if len(shot) > 2 else 0))
-            for shot in wanted
-        ]
+        started = []
+        for shot in wanted:
+            name, argv = shot[0], shot[1]
+            expect = shot[2] if len(shot) > 2 else 0
+            env = shot[3] if len(shot) > 3 else args.env
+            started.append((name, pool.submit(capture, env, name, argv, CLI_WIDTH, expect)))
         # Reported in the order the shots are declared, not the order they finish: this
         # list is read against `SHOTS` when a picture looks wrong, and a jumbled one is
         # the same list with the useful part taken out.

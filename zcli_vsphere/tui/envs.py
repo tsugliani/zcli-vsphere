@@ -22,7 +22,7 @@ from textual.widgets import DataTable, Input, Static
 
 from .. import config, probe, theme
 from ..objects import ago
-from ..vsphere import connect
+from ..vsphere import connect, env_of
 from .widgets import (
     HeaderBar,
     KeyHints,
@@ -559,8 +559,7 @@ class EnvScreen(Screen):
         self.app.session = session
         # Enter connects *and* switches, so the environment joins the tree either way —
         # otherwise the vCenter you are actively looking at is the one missing from it.
-        name = getattr(getattr(session, "env", None), "name", "") or "?"
-        self.app.sessions.setdefault(name, session)
+        self.app.sessions.setdefault(env_of(session), session)
         self.app.switch_screen(ExplorerScreen())
 
     def action_leave(self) -> None:

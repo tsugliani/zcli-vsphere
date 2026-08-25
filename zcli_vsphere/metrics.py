@@ -500,27 +500,44 @@ def entity_refs(session, tasks: list) -> dict[str, str]:
 
     So it is asked for on its own, and a batch that comes back poisoned is retried one
     task at a time: a task nobody can name then costs the others nothing, and answers ""
-    for itself. Callers cache the result — a task's entity never changes — so this runs
-    once per task rather than once per progress update.
+    for itself.
+
+    Three answers, not two. A task moref mapped to an entity moref was read. Mapped to ""
+    it was read and has no entity this client can name — permanent, cache it. *Missing
+    from the result* means it was not read at all, which is transient, and the caller must
+    ask again rather than remember a "no". Callers cache the first two — a task's entity
+    never changes — so this runs once per task rather than once per progress update.
     """
     if not tasks:
         return {}
 
-    def read(batch: list) -> dict[str, dict]:
-        return session.collect_for(batch, ("info.entity",))
+    from .vsphere import is_transient
 
     try:
-        collected = read(tasks)
+        collected = session.collect_for(tasks, ("info.entity",))
     except Exception as exc:  # noqa: BLE001 - one unnameable entity must not hide the rest
         log.debug(f"reading task entities in one call failed ({exc}) — one at a time")
         collected = {}
         for task in tasks:
-            with contextlib.suppress(Exception):
-                collected.update(read([task]))
+            moref = getattr(task, "_moId", "")
+            try:
+                collected.update(session.collect_for([task], ("info.entity",)))
+            except Exception as one:  # noqa: BLE001 - see below
+                if is_transient(one):
+                    # A dropped socket, not a type nobody can map. Left out of the answer
+                    # entirely so the caller asks again, because the two failures need
+                    # opposite treatment and telling them apart is the whole reason this
+                    # loop exists: caching a transient one as "has no entity" would demote
+                    # a running migration to name-matching for as long as it runs, which
+                    # is the bug this function was written to fix, arriving by accident.
+                    continue
+                collected[moref] = {}
 
-    return {moref: getattr(row.get("info.entity"), "_moId", "")
-            for moref, row in collected.items()
-            if getattr(row.get("info.entity"), "_moId", "")}
+    out: dict[str, str] = {}
+    for moref, row in collected.items():
+        ref = row.get("info.entity")
+        out[moref] = getattr(ref, "_moId", "") if ref is not None else ""
+    return out
 
 
 def task_row(state: dict, entity: str = "") -> RunningTask:
@@ -796,8 +813,14 @@ class TaskWatcher:
             return
         pending, self._pending = self._pending, {}
         found = entity_refs(self.session, list(pending.values()))
-        for moref in pending:
-            self._entity[moref] = found.get(moref, "")
+        for moref, task in pending.items():
+            if moref in found:
+                self._entity[moref] = found[moref]
+            else:
+                # Not read — see `entity_refs`. Back on the queue rather than remembered
+                # as nameless, or one unlucky collect would name-match this task for the
+                # rest of its life.
+                self._pending[moref] = task
 
     def _apply(self, object_update) -> None:
         moref = object_update.obj._moId

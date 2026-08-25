@@ -237,9 +237,51 @@ def test_one_unnameable_task_entity_does_not_hide_the_others():
     session = Collector()
     tasks = [N(_moId="task-1"), poison, N(_moId="task-3")]
 
-    assert entity_refs(session, tasks) == {"task-1": "vm-1", "task-3": "vm-3"}
+    # Three answers, not two. A moref for the ones that were read, and `""` for the one
+    # that was read and cannot be named — permanent, so the watcher may remember it.
+    assert entity_refs(session, tasks) == {"task-1": "vm-1", "task-2": "", "task-3": "vm-3"}
     # One batch, then one call per task once the batch failed — and never again, because
     # the watcher caches what came back.
     assert session.calls == [["task-1", "task-2", "task-3"],
                              ["task-1"], ["task-2"], ["task-3"]]
     assert entity_refs(session, []) == {}
+
+
+def test_a_task_whose_entity_could_not_be_reached_is_asked_about_again():
+    """The third answer: absent, meaning "not read", which must not be cached as "no".
+
+    A `ContentLibrary` entity is unnameable forever and a dropped socket is unnameable for
+    a moment, and the two need opposite treatment. Remembering a dropped socket as "this
+    task has no entity" would match it by name for as long as it runs — which for a
+    storage vMotion is minutes, and is exactly the two-VMs-one-spinner fault that
+    `RunningTask.entity` exists to prevent, arriving by accident and unreproducibly.
+    """
+    import http.client
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere.metrics import TaskWatcher, entity_refs
+
+    dropped = N(_moId="task-9")
+
+    class Collector:
+        def __init__(self):
+            self.calls = []
+
+        def collect_for(self, objs, props):
+            self.calls.append([o._moId for o in objs])
+            if any(o is dropped for o in objs):
+                raise http.client.RemoteDisconnected("connection closed")
+            return {o._moId: {"info.entity": N(_moId="vm-7")} for o in objs}
+
+    session = Collector()
+    # Left out entirely rather than answered "" — the caller is meant to ask again.
+    assert entity_refs(session, [N(_moId="task-8"), dropped]) == {"task-8": "vm-7"}
+
+    # And the watcher does ask again: the task stays pending instead of being pinned.
+    watcher = TaskWatcher.__new__(TaskWatcher)
+    watcher.session = session
+    watcher._pending = {"task-9": dropped}
+    watcher._entity = {}
+    watcher._name_entities()
+    assert watcher._entity == {}, "a dropped connection was remembered as 'no entity'"
+    assert set(watcher._pending) == {"task-9"}, "and it will never be asked about again"

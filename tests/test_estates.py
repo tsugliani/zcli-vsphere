@@ -56,9 +56,10 @@ REFERENCE_HOSTS = frozenset({
 # Suffixes that are invented for a doc or a fixture rather than resolvable anywhere:
 # `vcsa.lab.local`, `esxi11.lab`, `filer.lab`. `.local` is mDNS and `.lab` is not a
 # delegated TLD, so neither can be somebody's estate by accident.
-PLACEHOLDER_SUFFIX = (".local", ".lab", ".invalid", ".test", ".example",
-                      # IANA keeps these for documentation and nothing else.
-                      ".example.com", ".example.net", ".example.org")
+# IANA keeps these for documentation and nothing else. `.local`, `.lab` and friends are
+# absent deliberately: `HOST` only ever emits a name whose last label is in `TLD`, and none
+# of them is, so entries for them would read as protection that never runs.
+PLACEHOLDER_SUFFIX = (".example.com", ".example.net", ".example.org")
 
 # Invented hosts that happen to use a real TLD. Named individually rather than given a
 # suffix rule, because "a hostname under a real TLD that is fine" should always be an
@@ -153,10 +154,22 @@ def _is_a_host(name: str) -> bool:
     return len(labels) >= 3 or "-" in name
 
 
+# What follows a match, so a name is judged whole. `cloud` is a real TLD, so `HOST` stops
+# after `vcsa.b.cloud` in `vcsa.b.cloud.lab` — and reported one of the three allowed lab
+# domains as an offender, because the part that makes it a lab is the part it cut off.
+# `.match(text, pos)` anchors at `pos` on its own; an `\A` here would anchor at the
+# start of the file and match nothing.
+TRAILING = re.compile(r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+", re.I)
+
+
 def _hosts(text: str) -> set[str]:
     found = set()
     for match in HOST.finditer(text):
-        host = match.group(0).lower().rstrip(".")
+        host = match.group(0).lower()
+        more = TRAILING.match(text, match.end())
+        if more:
+            host += more.group(0).lower()
+        host = host.rstrip(".")
         if host.endswith(LAB_DOMAINS) or host.endswith(PLACEHOLDER_SUFFIX):
             continue
         if host in REFERENCE_HOSTS or host in PLACEHOLDER_HOSTS:
@@ -226,10 +239,11 @@ FORBIDDEN = (
     "Segment-Lab", "zpods-lab", "Provider",
 )
 
-# The two files that hold these strings on purpose, because they are what looks for them.
-# Every sweep below skips them: a detector that fails on its own denylist is a detector
-# nobody can write.
-DETECTORS = ("tests/test_estates.py", "tests/test_fixtures.py")
+# This file holds the strings it looks for, and is the only one that has to. Every sweep
+# below skips it: a detector that fails on its own denylist is a detector nobody can write.
+# `tests/test_fixtures.py` was exempt here too and did not need to be — its own needles
+# (`zbox`, `zpod`, `esxi1`) are ones these sweeps allow everywhere.
+DETECTORS = ("tests/test_estates.py",)
 
 
 @pytest.mark.unit
@@ -263,14 +277,26 @@ def test_the_capture_tool_refuses_a_configuration_it_should_not_photograph():
     a refusal nobody has seen work is a refusal nobody knows is there.
     """
     import sys
+    from types import SimpleNamespace as N
 
     sys.path.insert(0, str(ROOT / "tools"))
     import cli_shots
 
     assert cli_shots.LAB_DOMAINS == LAB_DOMAINS, (
         "the capture tool and this guard disagree about which estates are labs")
-    source = (ROOT / "tools" / "cli_shots.py").read_text()
-    assert "refuse_foreign_environments(CAPTURE_CONFIG)" in source, (
-        "cli_shots.py no longer checks its configuration before capturing")
-    assert '"ZCLI_VSPHERE_CONFIG_DIR": str(CAPTURE_CONFIG)' in source, (
-        "cli_shots.py no longer captures against the capture-only configuration")
+
+    lab = N(name="zcli-qa", host="vcsa.zcli-qa.zpod.io", user="administrator@zcli-qa.zpod.io")
+    assert cli_shots.foreign_identities([lab]) == []
+
+    # A host that is not a lab, which is how the leak that prompted all this arrived.
+    provider = N(name="p", host="vcsa.provider.example.net", user="admin")
+    assert cli_shots.foreign_identities([provider]) == ["vcsa.provider.example.net"]
+
+    # And the other half of the row: `env list` prints the account beside the host, so an
+    # estate can be named by the login while every host is a lab.
+    borrowed = N(name="b", host="vcsa.cloud.zpod.io", user="administrator@provider.example.net")
+    assert cli_shots.foreign_identities([borrowed]) == [
+        "administrator@provider.example.net"]
+
+    # A bare local account names no domain and must not be mistaken for one.
+    assert cli_shots.foreign_identities([N(name="l", host="vcsa.a.zpod.lab", user="root")]) == []

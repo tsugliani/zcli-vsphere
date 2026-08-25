@@ -3307,28 +3307,23 @@ def test_palette_rows_respond_to_the_mouse():
             # under load, `size.height` can still be 0 and the scroll offset unapplied, and
             # this test then clicked a line computed from a state that no longer held — a
             # flake that only appeared in a full run, roughly one time in four.
+            # Wait for the layout to settle rather than assuming one pause was enough. Read
+            # under load, `size.height` can still be 0 and the scroll offset unapplied, and
+            # this test then clicked a line computed from a state that no longer held — a
+            # flake that only appeared in a full run, roughly one time in four.
+            #
+            # The scroll is animated, so the wait has to be for the animation and not for
+            # the event loop: settling first and reading after is what makes the reading
+            # below the one the click is computed from. A second loop that watched for two
+            # consecutive readings to agree stood here instead, and did not help — it never
+            # re-read `visible`, so the stale line was still the line that got clicked.
             pane = screen.query_one("#palette-results")
-            visible: list[int] = []
-            for _ in range(200):
-                await pilot.pause()
-                top, height = pane.scroll_offset.y, pane.size.height
-                visible = [ln for ln in sorted(screen._row_at) if top <= ln < top + height]
-                if top > 0 and len(visible) >= 2:
-                    break
+            await pilot.wait_for_scheduled_animations()
+            await settle(pilot)
+            top, height = pane.scroll_offset.y, pane.size.height
+            visible = [ln for ln in sorted(screen._row_at) if top <= ln < top + height]
             assert top > 0, "the pane must actually be scrolled for this to prove anything"
             assert len(visible) >= 2, "and show at least two clickable rows"
-
-            # Settled is not the same as still. The loop above stops at the first reading
-            # that satisfies it, and the pane can be mid-scroll at that moment — the click
-            # is then computed from a line that has moved by the time it lands, and the
-            # cursor comes back one row out. Wait for two consecutive readings to agree.
-            steady = None
-            for _ in range(200):
-                await pilot.pause()
-                now = (pane.scroll_offset.y, pane.size.height)
-                if now == steady:
-                    break
-                steady = now
 
             line = visible[1]
             wanted = screen._row_at[line]
@@ -9906,7 +9901,6 @@ def test_the_events_pane_shows_each_event_once():
 def _paged_events(keys=(), *, history=500, size=(120, 24)):
     """The events pane over a fixture with more history than one page."""
     import asyncio
-    import time
 
     from textual.widgets import Static
 
@@ -9935,20 +9929,17 @@ def _paged_events(keys=(), *, history=500, size=(120, 24)):
                 screen = EventScreen(app.session, vcenter_row(app.session))
                 app.push_screen(screen)
                 await settle(pilot)
-                body = app.screen.query_one("#events-body")
                 for key in keys:
                     await pilot.press(key)
                     await settle(pilot)
                     # `end` scrolls with an animation, and the pane asks for another page
-                    # only once it has actually arrived at the bottom. Settling does not
-                    # cover that — an animation is not a worker — so this waits for the
-                    # arrival itself, on a deadline in seconds. A pane with nothing to
-                    # scroll passes straight through, which is what the exhausted-history
-                    # case needs.
-                    deadline = time.monotonic() + 3
-                    while (body.scroll_y < body.max_scroll_y
-                           and time.monotonic() < deadline):
-                        await pilot.pause()
+                    # only once it has arrived. Settling does not cover that — an animation
+                    # is not a worker — and Textual has the wait for it, which is the whole
+                    # of what is needed here. A hand-rolled `while scroll_y < max_scroll_y`
+                    # stood here and could never succeed: arriving at the bottom loads
+                    # another page, which moves `max_scroll_y` further away. It ran to its
+                    # three-second deadline on seven of the eleven presses in this file.
+                    await pilot.wait_for_scheduled_animations()
                     await settle(pilot)
                 return {
                     "asked": asked,

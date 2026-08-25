@@ -964,10 +964,8 @@ def _recent_task_rows(session, entity, limit: int) -> list[dict]:
         log.warning(f"could not read the recent tasks: {exc!r}")
         return []
 
-    wanted = getattr(entity, "_moId", None) if entity is not None else None
-    named = getattr(entity, "name", None) if entity is not None else None
-    return [
-        {
+    def shaped(row) -> dict:
+        return {
             "name": row.name,
             "target": row.target,
             "state": row.state,
@@ -977,10 +975,17 @@ def _recent_task_rows(session, entity, limit: int) -> list[dict]:
             "end": row.completed,
             "error": row.error or None,
         }
-        for row in rows
-        if wanted is None
-        or (row.entity == wanted if row.entity else row.target == named)
-    ]
+
+    # No object named is the whole list, and it is worth its own line: folding it into the
+    # match below meant an `entity` that reports no moref widened the filter to everything
+    # rather than falling back to the name, which is the opposite of what the caller asked.
+    if entity is None:
+        return [shaped(row) for row in rows]
+
+    wanted = getattr(entity, "_moId", "")
+    named = getattr(entity, "name", None)
+    return [shaped(row) for row in rows
+            if (row.entity == wanted if row.entity and wanted else row.target == named)]
 
 
 def _task_when(item: dict):

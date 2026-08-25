@@ -112,14 +112,14 @@ class Busy:
         return (self.by_ref.get(row.get("moref", ""))
                 or self.by_name.get(row.get("name", "")))
 
-    def marked(self) -> set:
-        """What is marked, for asking whether anything has appeared or finished.
+    def same_objects_as(self, other: Busy) -> bool:
+        """Whether these two mark the same things, however their percentages differ.
 
-        Tagged by which map it came from, so a moref and a name can never look equal —
-        the two key spaces are separate and an object called `vm-42` is allowed to exist.
+        The two key spaces are compared separately rather than merged, so a moref and a
+        name can never look equal — an object called `vm-42` is allowed to exist.
         """
-        return ({("ref", ref) for ref in self.by_ref}
-                | {("name", name) for name in self.by_name})
+        return (self.by_ref.keys() == other.by_ref.keys()
+                and self.by_name.keys() == other.by_name.keys())
 
     def __bool__(self) -> bool:
         return bool(self.by_ref or self.by_name)
@@ -643,7 +643,7 @@ class ExplorerScreen(RowActions, Screen):
         busy = Busy.of(tasks)
         was = self._busy.get(env)
         self._busy[env] = busy
-        if was is not None and was.marked() == busy.marked():
+        if was is not None and busy.same_objects_as(was):
             return  # the same objects, newer percentages
         # An object started or finished something: the marker appears or goes, and the
         # rows around it may have changed too.
@@ -1827,7 +1827,7 @@ class ZcliApp(App):
         if existing is not None:
             return existing
         session = connect(env)
-        self.sessions[env.name] = session
+        self.sessions[env_of(session)] = session
         log.info(f"connected {env.name} · {len(self.sessions)} in the tree")
         # The first connection is also the active one: there is nothing else it could be.
         if self.session is None:
