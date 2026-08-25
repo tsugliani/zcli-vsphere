@@ -582,14 +582,36 @@ def being_created(row: dict) -> bool:
 
 
 def host_state(row: dict) -> str:
+    """`● ok`, `◐ mnt`, `○ disconnected` — the same shape a VM's power cell has.
+
+    A glyph *and* a word, never one of them: colour is not the only carrier of meaning
+    anywhere in this app, and the states this column is read to find — `notResponding` and
+    `disconnected` — are exactly the ones a reader must not have to tell apart by hue.
+
+    `ok` and `mnt` are abbreviations, words chosen to be short. `state[:9]` was not: it
+    printed `disconnec` and `notRespon`. The column's declared width is a floor, so it
+    grows to hold the whole word on the rare row that has one.
+    """
     if _g(row, "runtime.inMaintenanceMode"):
-        return "mnt"
+        return f"{theme.PARTIAL} mnt"
     state = _g(row, "runtime.connectionState", "")
-    # `ok` and `mnt` are abbreviations — words chosen to be short. `state[:9]` was not:
-    # it printed `disconnec` and `notRespon`, which are the two states a host listing is
-    # read to find. The column's declared four cells are a floor, so `ST` grows to hold
-    # the whole word on the rare row that has one and stays four wide otherwise.
-    return "ok" if state == "connected" else state
+    return f"{host_state_glyph(row)} {'ok' if state == 'connected' else state}"
+
+
+def host_state_glyph(row: dict) -> str:
+    """The mark beside a host's state: the filled dot a running VM gets when all is well.
+
+    Half-filled for a host vCenter can see but is not hearing from, and hollow for one it
+    has lost — the same three glyphs the power column uses, meaning the same three things.
+    """
+    if _g(row, "runtime.inMaintenanceMode"):
+        return theme.PARTIAL
+    state = _g(row, "runtime.connectionState", "")
+    if state == "connected":
+        return theme.ON
+    if state == "notResponding":
+        return theme.PARTIAL
+    return theme.OFF
 
 
 def host_state_long(row: dict) -> str:
@@ -675,8 +697,8 @@ HOST = ObjectType(
     container=True,
     columns=(
         Column("NAME", 21, lambda r: _g(r, "name", "?"), fit=True),
-        Column("ST", 4, host_state, style=host_state_style,
-               label="state", long=host_state_long,
+        Column("STATUS", 6, host_state, style=host_state_style,
+               label="status", long=host_state_long,
                raw=lambda r: _g(r, "runtime.connectionState")),
         Column("CPU", 15, host_cpu, grow=True, style=lambda r: theme.gradient(_host_cpu_pct(r)),
                raw=lambda r: round(_host_cpu_pct(r), 1)),

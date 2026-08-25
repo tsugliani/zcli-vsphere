@@ -9325,7 +9325,7 @@ def test_a_column_shown_on_its_own_line_uses_a_word_rather_than_a_heading():
 
     for shown in (down, up):
         assert "\nst " not in shown and "\nver " not in shown, shown
-        assert "state" in shown and "version" in shown, shown
+        assert "status" in shown and "version" in shown, shown
 
     assert "Maintenance Mode" in down, down
     assert "mnt" not in down, down
@@ -9345,10 +9345,20 @@ def test_a_column_shown_on_its_own_line_uses_a_word_rather_than_a_heading():
                         "config.product.build": "1"})
     assert "8.0.3" in bare and "build 1" in bare, bare
 
-    # The short forms are still what the table draws — this is about the other place.
-    state = next(c for c in TYPES["h"].columns if c.header == "ST")
-    assert state.get({"runtime.inMaintenanceMode": True}) == "mnt"
-    assert state.title() == "state"
+    # The short forms are still what the table draws — this is about the other place. The
+    # cell carries the same mark a VM's power cell does, and the word beside it: a glyph
+    # alone would leave the two states this column is read to find — `notResponding` and
+    # `disconnected` — telling themselves apart by hue.
+    from zcli_vsphere import theme
+
+    state = next(c for c in TYPES["h"].columns if c.header == "STATUS")
+    assert state.get({"runtime.inMaintenanceMode": True}) == f"{theme.PARTIAL} mnt"
+    assert state.get({"runtime.connectionState": "connected"}) == f"{theme.ON} ok"
+    assert state.get({"runtime.connectionState": "disconnected"}) == (
+        f"{theme.OFF} disconnected")
+    assert state.title() == "status"
+    # And `--json` gets the state vCenter reported, under the name the column now has.
+    assert state.raw({"runtime.connectionState": "notResponding"}) == "notResponding"
 
 
 def test_a_cluster_leads_to_its_datastores_and_its_networks():
