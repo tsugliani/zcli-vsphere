@@ -1527,14 +1527,19 @@ def vm_mount_rows(read, layout, row_width: int = 0) -> list:
                                  style=theme.MUTED), None)]
         return [(BLANK, Text("needs VMware Tools", style=theme.MUTED), None)]
 
-    # Wider than it was, and cut from the left. Twenty-four was chosen against `/`,
-    # `/boot` and `/var/log`; a modern appliance mounts a dozen paths under
-    # `/var/lib/kubelet/plugins/kubernetes.io/csi/…`, and cutting those from the right
-    # drew eleven rows all reading `/var/lib/kubelet/plugin` — a column of one value where
-    # the reader needed eleven. The end of a mount path is what tells them apart.
+    # As wide as the paths are, up to what the row has left after everything that is not
+    # the path: a bar at its floor, the percentage, and the longest figure. A third of the
+    # row was a guess, and on a 163-column terminal it cut ninety-character Kubernetes
+    # mounts at forty with two thirds of the line empty beside them.
+    #
+    # Cut from the left, because the end of a mount path is what tells them apart: cutting
+    # from the right drew eleven rows all reading `/var/lib/kubelet/plugin`, which is a
+    # column of one value where the reader needed eleven.
     room = row_width or 96
-    cap = max(24, min(40, room // 3))
-    width = min(max(len(m.path) for m in info.mounts) + 1, cap)
+    figure_room = max(len(f"{human_bytes(m.used)} used of {human_bytes(m.capacity)}")
+                      for m in info.mounts)
+    budget = room - theme.BAR_MIN - PCT_CELL - figure_room - 1
+    width = min(max(len(m.path) for m in info.mounts) + 1, max(24, budget))
     figures, cells = layout(
         width,
         {m.path: f"{human_bytes(m.used)} used of {human_bytes(m.capacity)}"

@@ -107,7 +107,12 @@ def _vm_blocks(row: dict, session) -> list:
     layout = pageview.VmLayout(
         utilisation=lambda long, _short: (long, _cli_bar_cells(30)),
         storage_bar=lambda figures: _cli_bar_cells(len(figures) + 8),
-        mounts=lambda width, long, _short: (long, _cli_bar_cells(width + 10)),
+        # The bar gets what the row has left: the path column, the percentage and the
+        # widest figure are what share the line with it. `width + 10` was a reserve that
+        # counted neither the percentage nor the figures.
+        mounts=lambda width, long, _short: (
+            long, _cli_bar_cells(width + pageview.PCT_CELL
+                                 + max((len(value) for value in long.values()), default=0))),
         # What a full-width row has after the indent and the label column, which is what
         # `_cli_spare` already measures.
         row_width=_cli_spare(0),
