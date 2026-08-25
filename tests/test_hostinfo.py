@@ -504,7 +504,7 @@ def test_a_storage_tag_is_drawn_in_the_same_shape_as_the_vmkernel_tag():
 
     from zcli_vsphere import hostview
     from zcli_vsphere.hostinfo import Vmknic
-    from zcli_vsphere.hostview import _lun_line, _widths, lun_widths, vmknic_line
+    from zcli_vsphere.hostview import _lun_line, lun_widths, vmknic_line
 
     def style_of(drawn, needle):
         return next(str(span.style) for span in drawn.spans
@@ -512,8 +512,7 @@ def test_a_storage_tag_is_drawn_in_the_same_shape_as_the_vmkernel_tag():
 
     vmk = Vmknic(device="vmk1", address="10.0.0.2", prefix="24", mac="00:11:22:33:44:55",
                  mtu=9000, dhcp=False, portgroup="vsan-pg", services=["vsan"])
-    port = vmknic_line(vmk, _widths([vmk], lambda v: v.address, lambda v: v.portgroup,
-                                  lambda v: f"mtu {v.mtu}"))
+    port = vmknic_line(vmk, hostview.vmknic_widths([vmk]))
 
     luns = [_lun(tags=("vsan",))]
     widths = lun_widths(luns)
@@ -530,6 +529,88 @@ def test_a_storage_tag_is_drawn_in_the_same_shape_as_the_vmkernel_tag():
     for fn in (hostview.vmknic_line, hostview._lun_line):
         assert "solid_chip" in inspect.getsource(fn) or "solid=True" in inspect.getsource(fn)
         assert " on {" not in inspect.getsource(fn), "a chip drawn by hand will drift again"
+
+
+def test_vmkernel_ports_are_listed_the_way_the_host_names_them():
+    """Reported: `vmk2` first, then `vmk0`, `vmk1`, `vmk10` — which is nobody's mental
+    model of a list of adapters. ESXi answers in its own order, and sorting the names as
+    text is no better: it puts `vmk10` between `vmk1` and `vmk2`.
+    """
+    from zcli_vsphere.hostinfo import device_order
+
+    names = ["vmk2", "vmk0", "vmk1", "vmk10", "vmk11", "vmk50"]
+    assert sorted(names, key=device_order) == [
+        "vmk0", "vmk1", "vmk2", "vmk10", "vmk11", "vmk50"]
+    # The same rule for the other numbered device on a host page.
+    assert sorted(["vmnic10", "vmnic2", "vmnic0"], key=device_order) == [
+        "vmnic0", "vmnic2", "vmnic10"]
+
+    # And the wizard's adapter list, which is the same names read to pick one.
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import mounts
+
+    host = N(config=N(network=N(vnic=[N(device=name) for name in names])))
+    assert mounts.vmknics(host) == sorted(names, key=device_order)
+
+
+def test_a_vmkernel_port_says_which_vlan_it_is_on(monkeypatch):
+    """Asked for: the VLAN on the host page, not only in `host vmknics`.
+
+    It was in the long form alone, on the argument that the short one is read by somebody
+    who already knows the port. Which VLAN a port is on is the thing you check *about* a
+    port you know, and the host page was the one place that could not answer it.
+    """
+    from zcli_vsphere import theme
+    from zcli_vsphere.hostinfo import Vmknic
+    from zcli_vsphere.hostview import vmknic_line, vmknic_widths
+
+    ports = [
+        Vmknic(device="vmk0", address="10.0.0.2", prefix="24", mac="00:11:22:33:44:55",
+               mtu=9000, dhcp=False, portgroup="pg-vsan", services=["vsan"],
+               vlan="vlan 20"),
+        Vmknic(device="vmk50", address="169.254.1.1", prefix="16", mac="—",
+               mtu=1500, dhcp=False, portgroup="—", services=[]),
+    ]
+    widths = vmknic_widths(ports)
+    on_vlan, without = (vmknic_line(port, widths) for port in ports)
+
+    assert "vlan 20" in on_vlan.plain, on_vlan.plain
+    ink = {span.style for span in on_vlan.spans
+           if on_vlan.plain[span.start:span.end].startswith("vlan 20")}
+    assert ink == {theme.VIOLET}, ink
+    # A dash is not a fact and keeps the ink every other absent value has.
+    assert theme.DASH in without.plain
+    assert theme.VIOLET not in {str(span.style) for span in without.spans}
+
+
+def test_every_mtu_is_drawn_the_same_way():
+    """Asked for: an MTU in a colour of its own, wherever the tool prints one.
+
+    It is a number you check against another number — a port at 1500 on a switch at 9000 is
+    the fault behind half of "vMotion is slow" — and it was the same grey as the words
+    around it. Both places that draw one go through `mtu_text`, so there is one answer to
+    what colour it is.
+    """
+    import inspect
+
+    from zcli_vsphere import hostview, theme
+
+    drawn = hostview.mtu_text(9000)
+    assert drawn.plain == "mtu 9000"
+    ink = {span.style for span in drawn.spans if drawn.plain[span.start:span.end] == "9000"}
+    assert ink == {theme.AMBER}, ink
+    # The word stays muted: it is the label, and the number is the value.
+    assert str(drawn.style) == theme.MUTED, drawn.style
+
+    header = hostview._topology_line("[DSwitch] distributed · mtu 1700", "head")
+    assert "1700" in header.plain
+    assert theme.AMBER in {str(span.style) for span in header.spans}, (
+        "the switch header's MTU is not the colour every other MTU is")
+
+    for source in (inspect.getsource(hostview.vmknic_line),
+                   inspect.getsource(hostview._topology_line)):
+        assert "mtu_text" in source, "an MTU written by hand will drift again"
 
 
 def test_the_two_storage_sections_are_both_in_adapter_order():
@@ -839,7 +920,14 @@ def test_no_row_is_cut_or_run_together_by_the_data_it_is_given():
     the rows have to stay readable: nothing cut, and never two values touching.
     """
     from zcli_vsphere.hostinfo import Hba, Lun, Pnic, Vmknic
-    from zcli_vsphere.hostview import _hba_line, _lun_line, _pnic_line, _widths, vmknic_line
+    from zcli_vsphere.hostview import (
+        _hba_line,
+        _lun_line,
+        _pnic_line,
+        _widths,
+        vmknic_line,
+        vmknic_widths,
+    )
 
     long_id = "t10.NVMe____Micron_7450_MTFDKCC1T9TFR_______________6D66573A0275A000"
     # A provider's switch name, in the shape they really take — long enough to be the
@@ -903,7 +991,7 @@ def test_no_row_is_cut_or_run_together_by_the_data_it_is_given():
     # The row for a NIC that reports almost nothing: the driver is all it has.
     check(_pnic_line(nics[1], pnic_w), "the sparse physical NIC row", ["i"])
 
-    vmk_w = _widths(vmks, lambda v: v.address, lambda v: v.portgroup, lambda v: v.mtu)
+    vmk_w = vmknic_widths(vmks)
     check(vmknic_line(vmks[0], vmk_w), "the VMkernel row",
           [vmks[0].address, vmks[0].portgroup, "9000", "management", "vsan"])
     check(vmknic_line(vmks[1], vmk_w), "the sparse VMkernel row", ["169.254.1.1", "1500"])

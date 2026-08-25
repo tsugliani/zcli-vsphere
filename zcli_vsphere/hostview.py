@@ -93,6 +93,19 @@ def _pnic_line(nic, widths: list[int]) -> Text:
     return out
 
 
+def mtu_text(mtu, *, width: int = 0) -> Text:
+    """`mtu 9000` — the word muted, the number in amber, everywhere one is drawn.
+
+    An MTU is a number you check against another number: a VMkernel port at 1500 on a
+    switch at 9000 is the fault behind half of "vMotion is slow" and all of "the NFS mount
+    hangs on large writes". It was the same grey as the words around it on every line that
+    carried one, which is the colour this palette uses for what you are not reading.
+    """
+    out = Text("mtu ", style=theme.MUTED)
+    out.append(f"{mtu:<{width}}" if width else str(mtu), style=theme.AMBER)
+    return out
+
+
 def vmknic_widths(vmknics, *, full: bool = False) -> list[int]:
     """The columns `vmknic_line` writes into, measured across the ports given to it.
 
@@ -103,8 +116,12 @@ def vmknic_widths(vmknics, *, full: bool = False) -> list[int]:
     getters = [lambda v: v.address]
     if full:
         getters += [lambda v: v.prefix or theme.DASH,
-                    lambda v: v.gateway or theme.DASH,
-                    lambda v: v.vlan or theme.DASH]
+                    lambda v: v.gateway or theme.DASH]
+    # The VLAN is in both forms. It was in the long one only, on the argument that the
+    # short one is read by somebody who already knows the port — but which VLAN a VMkernel
+    # port is on is the thing you check *about* a port you know, and the host page was the
+    # one place that could not answer it.
+    getters += [lambda v: v.vlan or theme.DASH]
     return _widths(*[vmknics, *getters, lambda v: v.portgroup, lambda v: v.mtu])
 
 
@@ -119,21 +136,22 @@ def vmknic_line(vmk, widths: list[int], *, full: bool = False) -> Text:
     if full:
         address_w, prefix_w, gateway_w, vlan_w, portgroup_w, mtu_w = widths
     else:
-        address_w, portgroup_w, mtu_w = widths
+        address_w, vlan_w, portgroup_w, mtu_w = widths
     out = Text()
     out.append(f"{vmk.address:<{address_w}}", style=theme.IP)
     if full:
         out.append(f"{vmk.prefix or theme.DASH:<{prefix_w}}", style=theme.MUTED)
         out.append(f"{vmk.gateway or theme.DASH:<{gateway_w}}", style=theme.IP)
-        # Violet, and only where there is one. A VLAN id is the fact this long form is read
-        # for — somebody picking the adapter to bind a mount to scans that column — and it
-        # was drawn in the same muted grey as the mask beside it, which is the colour this
-        # palette uses for things you are not looking at. A dash is not a fact, so it keeps
-        # the muted style every other absent value has.
-        out.append(f"{vmk.vlan or theme.DASH:<{vlan_w}}",
-                   style=theme.VIOLET if vmk.vlan else theme.MUTED)
+    # Violet, and only where there is one. A VLAN id is the fact this line is read for —
+    # somebody picking the adapter to bind a mount to scans that column, and somebody on
+    # the host page is asking which segment this port is actually on — and it was drawn in
+    # the same muted grey as the mask beside it, which is the colour this palette uses for
+    # things you are not looking at. A dash is not a fact, so it keeps the muted style
+    # every other absent value has.
+    out.append(f"{vmk.vlan or theme.DASH:<{vlan_w}}",
+               style=theme.VIOLET if vmk.vlan else theme.MUTED)
     out.append(f"{vmk.portgroup:<{portgroup_w}}", style=theme.INK)
-    out.append(f"mtu {vmk.mtu:<{mtu_w}}", style=theme.MUTED)
+    out.append_text(mtu_text(vmk.mtu, width=mtu_w))
     for index, service in enumerate(vmk.services):
         if index:
             out.append(" ", style=theme.MUTED)
@@ -141,6 +159,23 @@ def vmknic_line(vmk, widths: list[int], *, full: bool = False) -> Text:
         out.append_text(solid_chip(service, theme.service_colour(service)))
     if vmk.dhcp:
         out.append("  dhcp", style=theme.MUTED)
+    return out
+
+
+def _topology_line(text: str, hint: str) -> Text:
+    """One line of the switch topology, in the ink its hint asks for.
+
+    The switch header carries an MTU, and that number is coloured like every other MTU in
+    the tool rather than taking the heading's cyan — which is why this builds a `Text`
+    rather than handing a string and a style to the printer.
+    """
+    style = (theme.CYAN if hint == "head"
+             else theme.MUTED if hint == "muted" else theme.INK)
+    head, sep, mtu = text.partition(hostinfo.MTU_TAIL)
+    out = Text(head, style=style)
+    if sep:
+        out.append(sep.replace("mtu ", ""), style=theme.MUTED)
+        out.append_text(mtu_text(mtu))
     return out
 
 
@@ -286,8 +321,7 @@ def config_blocks(detail, *, nics_expanded: bool = False
     lun_w = lun_widths(detail.luns)
     return [
         ("NETWORK TOPOLOGY",
-         [("", text, theme.CYAN if hint == "head" else
-           theme.MUTED if hint == "muted" else theme.INK)
+         [("", _topology_line(text, hint), None)
           for text, hint in hostinfo.topology(detail.switches)]),
         ("PHYSICAL NICS", _pnic_rows(detail, pnic_w, expanded=nics_expanded)),
         ("VMKERNEL PORTS",

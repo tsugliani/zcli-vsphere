@@ -7032,7 +7032,12 @@ def test_host_table_columns_keep_their_gap_whatever_the_names_are():
     """
     from types import SimpleNamespace as N
 
-    from zcli_vsphere.hostview import _pnic_line, _widths, vmknic_line
+    from zcli_vsphere.hostview import (
+        _pnic_line,
+        _widths,
+        vmknic_line,
+        vmknic_widths,
+    )
 
     pnics = [N(mac="00:50:56:91:af:a8", speed="10 Gb", speed_mb=10000,
                driver="nvmxnet3_ens", uplink_for="mgmt-domain-cl01-vds01",
@@ -7053,10 +7058,13 @@ def test_host_table_columns_keep_their_gap_whatever_the_names_are():
             assert f"{nic.driver_version}fw" not in line, line
 
     vmks = [N(address="172.16.20.11", portgroup="mgmt-domain-cl01-vds01-pg-vsan",
-              mtu=8000, services=["vsan"], dhcp=False),
+              vlan="vlan 20", mtu=8000, services=["vsan"], dhcp=False),
             N(address="10.60.14.11", portgroup="mgmt-domain-cl01-vds01-pg-esx-mgmt",
-              mtu=1500, services=["management"], dhcp=False)]
-    widths = _widths(vmks, lambda v: v.address, lambda v: v.portgroup, lambda v: v.mtu)
+              vlan="", mtu=1500, services=["management"], dhcp=False)]
+    # The real measurer, not three of its four columns retyped here: the VLAN arrived in
+    # this row after this test was written, and a hand-built width list simply unpacked
+    # short.
+    widths = vmknic_widths(vmks)
     for vmk in vmks:
         line = vmknic_line(vmk, widths).plain
         assert f"{vmk.portgroup}mtu" not in line, line

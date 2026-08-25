@@ -173,9 +173,17 @@ def share_of(datastore) -> Share:
 
 
 def vmknics(host) -> list[str]:
-    """The VMkernel adapters on a host, in the order ESXi lists them."""
+    """The VMkernel adapters on a host, in the order the host *names* them.
+
+    Not the order ESXi returns them in, which put `vmk2` first on a lab host, and not the
+    order an alphabet gives, which puts `vmk10` between `vmk1` and `vmk2`. The wizard's
+    adapter step is a list to pick from and the host page is a list to read; both are the
+    same eleven names and they should be in the same order in both.
+    """
+    from .hostinfo import device_order
+
     try:
-        return [nic.device for nic in host.config.network.vnic]
+        return sorted((nic.device for nic in host.config.network.vnic), key=device_order)
     except Exception as exc:  # noqa: BLE001 - a host that cannot say has none to offer
         log.debug(f"no vmknics from {getattr(host, 'name', '?')}: {exc}")
         return []

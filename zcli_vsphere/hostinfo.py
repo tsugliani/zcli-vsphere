@@ -12,6 +12,7 @@ reports an empty ``portgroup`` with the real value hidden in a port binding.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, replace
 
 from pyVmomi import vim
@@ -426,6 +427,12 @@ def gather(session, host) -> HostDetail:
             )
         )
 
+    # vmk0, vmk1, vmk2, vmk10 — the order the host names them in, not the order vCenter
+    # happens to return them and not the one a string sort gives. ESXi answered with vmk2
+    # first on a lab host, which is nobody's mental model of a list of adapters, and
+    # sorting the names as text puts vmk10 between vmk1 and vmk2.
+    detail.vmknics.sort(key=lambda vmk: device_order(vmk.device))
+
     # Standard switches and their portgroups.
     std_portgroups: dict[str, list[Portgroup]] = {}
     for portgroup in network.portgroup or []:
@@ -572,6 +579,23 @@ def vmknic_data(vmk: Vmknic) -> dict:
     }
 
 
+# What separates a switch's name from its MTU on the header line. Named because the
+# renderer splits the line here to colour the number like every other MTU in the tool, and
+# a separator agreed between two modules by retyping it is one they will stop agreeing on.
+MTU_TAIL = " · mtu "
+
+
+def device_order(device: str) -> tuple:
+    """`vmk2` before `vmk10`, and `vmnic1` before `vmnic10`.
+
+    A device name is a word and a number, and only the word sorts as text. Splitting on
+    the digits keeps the two apart, so a host with eleven VMkernel ports lists them the way
+    it names them rather than the way an alphabet does.
+    """
+    parts = re.split(r"(\d+)", device or "")
+    return tuple(int(part) if part.isdigit() else part for part in parts)
+
+
 def topology(switches: list[Switch]) -> list[tuple[str, str]]:
     """Render the switch topology as (text, style-hint) lines.
 
@@ -589,7 +613,7 @@ def topology(switches: list[Switch]) -> list[tuple[str, str]]:
     for switch in switches:
         header = f"[{switch.name}] {switch.kind}"
         if switch.mtu:
-            header += f" · mtu {switch.mtu}"
+            header += f"{MTU_TAIL}{switch.mtu}"
         lines.append((header, "head"))
 
         groups = switch.portgroups
