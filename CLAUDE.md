@@ -10,14 +10,13 @@ What follows is the Claude-specific part.
 
 ## Exploring this repository
 
-`jCodemunch-MCP` tools are the preferred way to navigate code here — `resolve_repo` /
-`get_file_outline` / `get_symbol_source` rather than reading whole files. Two of them are
-worth reaching for by name in a repository this generated: `find_importers` before renaming
-anything in `tools/`, and `get_blast_radius` before changing a shared helper, because the
-website, the build book and the README all read from the same few modules.
+Two checks are worth running before an edit lands, in a repository this generated: find
+what imports a name in `tools/` before renaming it, and find every caller of a shared
+helper before changing it, because the website, the build book and the README all read
+from the same few modules.
 
-When those tools are not available in a session, ordinary search is fine — say which you
-used rather than implying an index that was not consulted.
+Whatever you navigate with — ordinary search is fine — say which you used, rather than
+implying an index that was not consulted.
 
 ## `gh` needs a workaround on this machine
 
