@@ -2398,6 +2398,56 @@ def test_a_cluster_page_reads_capacity_utilisation_drs_ha_per_host_vms():
     assert headings[5].startswith("VIRTUAL MACHINES"), headings
 
 
+def test_a_host_that_vcenter_cannot_reach_is_not_green_anywhere():
+    """Asked for: connected green, maintenance orange, disconnected or not responding red.
+
+    The column had those colours from `state_colour` and the tree did not: it drew every
+    host's `runtime.powerState`, which stays `poweredOn` on a host vCenter has lost — the
+    machine is on, vCenter simply cannot reach it — so a disconnected host wore the same
+    green dot as a healthy one in the one view where a whole cluster is read at a glance.
+    """
+    import asyncio
+
+    from tests.pilot import running, settle
+    from zcli_vsphere import inventory, theme
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.objects import TYPES, host_state_glyph, host_state_style
+
+    wanted = {
+        "connected": (theme.ON, theme.GREEN),
+        "notResponding": (theme.PARTIAL, theme.RED),
+        "disconnected": (theme.OFF, theme.RED),
+    }
+    for state, (glyph, colour) in wanted.items():
+        row = {"runtime.connectionState": state, "runtime.powerState": "poweredOn"}
+        assert host_state_glyph(row) == glyph, state
+        assert host_state_style(row) == colour, (state, host_state_style(row))
+
+    maintenance = {"runtime.connectionState": "connected",
+                   "runtime.inMaintenanceMode": True}
+    assert host_state_style(maintenance) == theme.ORANGE
+    assert host_state_glyph(maintenance) == theme.PARTIAL
+
+    # The same two, in the tree, on a real row.
+    async def marks():
+        async with running(DemoSession(), size=(120, 40)) as (app, pilot):
+            await settle(pilot)
+            row = dict(inventory.rows_for(app.session, "h")[0])
+            drawn = {}
+            for state in wanted:
+                row["runtime.connectionState"] = state
+                label = app.screen._label("h", row)
+                drawn[state] = (label.plain[-1], label.spans[-1].style)
+            return drawn
+
+    for state, (glyph, colour) in asyncio.run(marks()).items():
+        assert (glyph, colour) == (wanted[state][0], wanted[state][1]), (state, glyph, colour)
+
+    # And the column the tree borrows them from still agrees.
+    column = next(c for c in TYPES["h"].columns if c.header == "STATUS")
+    assert column.style({"runtime.connectionState": "notResponding"}) == theme.RED
+
+
 def test_a_cluster_page_says_which_host_ha_elected():
     """Asked for: a mark beside the primary and the secondaries, and a legend to read it by.
 

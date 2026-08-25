@@ -30,6 +30,8 @@ from ..objects import (
     TYPES,
     being_created,
     folder_root,
+    host_state_glyph,
+    host_state_style,
     is_agent,
     is_root_folder,
     is_root_pool,
@@ -1177,6 +1179,14 @@ class ExplorerScreen(RowActions, Screen):
             # reads as two states rather than one, and the one that matters is the second.
             label.append("  (Maintenance Mode)", style=theme.ORANGE)
             label.append(f"  {theme.PARTIAL}", style=theme.ORANGE)
+            return label
+        if tag == "h":
+            # A host's mark is its *connection*, not its power state. `runtime.powerState`
+            # stays `poweredOn` on a host vCenter has lost — the machine is on, vCenter
+            # simply cannot reach it — so a disconnected host drew the same green dot as a
+            # healthy one, in the one view where a whole cluster is read at a glance. The
+            # same glyph and the same colour the `STATUS` column uses.
+            label.append(f"  {host_state_glyph(row)}", style=host_state_style(row))
             return label
         state = row.get("runtime.powerState")
         if state:
