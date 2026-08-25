@@ -192,6 +192,21 @@ def record(env_name: str) -> dict:
             vmknics[row["moref"]] = found
     print(f"  h     {len(vmknics):>4} with their vmknics", file=sys.stderr)
 
+    # A cluster's DRS and HA configuration, which lives on the object rather than in any
+    # property this tool collects: `configurationEx` is one fetch, and both blocks read it.
+    # Without it the fixture's cluster page says `not available` twice — in the two
+    # sections that now sit directly under UTILISATION, which is to say in every picture
+    # of a cluster this repository publishes.
+    clusters: dict[str, dict] = {}
+    for row in rows.get("cl", []):
+        obj = _by_moref.get(row["moref"])
+        # Not `config`: that name is the imported module in this function, and shadowing it
+        # here made every later `config.load()` a reference to a local.
+        settings = getattr(obj, "configurationEx", None)
+        if settings is not None:
+            clusters[row["moref"]] = {"configurationEx": _plain(settings)}
+    print(f"  cl    {len(clusters):>4} with their DRS and HA configuration", file=sys.stderr)
+
     about = session.content.about
     return {
         "meta": {
@@ -210,6 +225,7 @@ def record(env_name: str) -> dict:
         "macs": macs,
         "datastores": stores,
         "vmknics": vmknics,
+        "clusters": clusters,
     }
 
 

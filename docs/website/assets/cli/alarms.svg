@@ -1,4 +1,4 @@
-<svg class="rich-terminal" viewBox="0 0 994 196.39999999999998" xmlns="http://www.w3.org/2000/svg">
+<svg class="rich-terminal" viewBox="0 0 580 172.0" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -19,64 +19,58 @@
         font-weight: 700;
     }
 
-    .terminal-2310833660-matrix {
+    .terminal-511361982-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-2310833660-title {
+    .terminal-511361982-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-2310833660-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-2310833660-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-2310833660-r3 { fill: #ced6e0 }
-.terminal-2310833660-r4 { fill: #e0904f }
-.terminal-2310833660-r5 { fill: #737e8c }
-.terminal-2310833660-r6 { fill: #6ea9dc }
+    .terminal-511361982-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-511361982-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-511361982-r3 { fill: #ced6e0 }
+.terminal-511361982-r4 { fill: #737e8c }
     </style>
 
     <defs>
-    <clipPath id="terminal-2310833660-clip-terminal">
-      <rect x="0" y="0" width="975.0" height="145.39999999999998" />
+    <clipPath id="terminal-511361982-clip-terminal">
+      <rect x="0" y="0" width="560.1999999999999" height="121.0" />
     </clipPath>
-    <clipPath id="terminal-2310833660-line-0">
-    <rect x="0" y="1.5" width="976" height="24.65"/>
+    <clipPath id="terminal-511361982-line-0">
+    <rect x="0" y="1.5" width="561.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2310833660-line-1">
-    <rect x="0" y="25.9" width="976" height="24.65"/>
+<clipPath id="terminal-511361982-line-1">
+    <rect x="0" y="25.9" width="561.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2310833660-line-2">
-    <rect x="0" y="50.3" width="976" height="24.65"/>
+<clipPath id="terminal-511361982-line-2">
+    <rect x="0" y="50.3" width="561.2" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2310833660-line-3">
-    <rect x="0" y="74.7" width="976" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-2310833660-line-4">
-    <rect x="0" y="99.1" width="976" height="24.65"/>
+<clipPath id="terminal-511361982-line-3">
+    <rect x="0" y="74.7" width="561.2" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="992" height="194.4" rx="8"/>
+    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="578" height="170" rx="8"/>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-2310833660-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-511361982-clip-terminal)">
     
-    <g class="terminal-2310833660-matrix">
-    <text class="terminal-2310833660-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-2310833660-line-0)">$&#160;</text><text class="terminal-2310833660-r2" x="24.4" y="20" textLength="414.8" clip-path="url(#terminal-2310833660-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;alarm&#160;list</text><text class="terminal-2310833660-r3" x="976" y="20" textLength="12.2" clip-path="url(#terminal-2310833660-line-0)">
-</text><text class="terminal-2310833660-r3" x="976" y="44.4" textLength="12.2" clip-path="url(#terminal-2310833660-line-1)">
-</text><text class="terminal-2310833660-r4" x="24.4" y="68.8" textLength="109.8" clip-path="url(#terminal-2310833660-line-2)">warning&#160;&#160;</text><text class="terminal-2310833660-r3" x="134.2" y="68.8" textLength="488" clip-path="url(#terminal-2310833660-line-2)">vSAN&#160;cluster&#160;alarm&#160;&#x27;vSAN&#160;disk&#160;balance&#x27;&#160;&#160;</text><text class="terminal-2310833660-r5" x="622.2" y="68.8" textLength="292.8" clip-path="url(#terminal-2310833660-line-2)">mgmt-domain-cl01&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2310833660-r6" x="915" y="68.8" textLength="61" clip-path="url(#terminal-2310833660-line-2)">348.9</text><text class="terminal-2310833660-r3" x="976" y="68.8" textLength="12.2" clip-path="url(#terminal-2310833660-line-2)">
-</text><text class="terminal-2310833660-r3" x="976" y="93.2" textLength="12.2" clip-path="url(#terminal-2310833660-line-3)">
-</text><text class="terminal-2310833660-r5" x="24.4" y="117.6" textLength="134.2" clip-path="url(#terminal-2310833660-line-4)">1&#160;triggered</text><text class="terminal-2310833660-r3" x="976" y="117.6" textLength="12.2" clip-path="url(#terminal-2310833660-line-4)">
-</text><text class="terminal-2310833660-r3" x="976" y="142" textLength="12.2" clip-path="url(#terminal-2310833660-line-5)">
+    <g class="terminal-511361982-matrix">
+    <text class="terminal-511361982-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-511361982-line-0)">$&#160;</text><text class="terminal-511361982-r2" x="24.4" y="20" textLength="414.8" clip-path="url(#terminal-511361982-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;alarm&#160;list</text><text class="terminal-511361982-r3" x="561.2" y="20" textLength="12.2" clip-path="url(#terminal-511361982-line-0)">
+</text><text class="terminal-511361982-r3" x="561.2" y="44.4" textLength="12.2" clip-path="url(#terminal-511361982-line-1)">
+</text><text class="terminal-511361982-r3" x="561.2" y="68.8" textLength="12.2" clip-path="url(#terminal-511361982-line-2)">
+</text><text class="terminal-511361982-r4" x="24.4" y="93.2" textLength="134.2" clip-path="url(#terminal-511361982-line-3)">0&#160;triggered</text><text class="terminal-511361982-r3" x="561.2" y="93.2" textLength="12.2" clip-path="url(#terminal-511361982-line-3)">
+</text><text class="terminal-511361982-r3" x="561.2" y="117.6" textLength="12.2" clip-path="url(#terminal-511361982-line-4)">
 </text>
     </g>
     </g>

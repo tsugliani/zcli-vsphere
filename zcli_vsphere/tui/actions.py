@@ -144,9 +144,13 @@ VM_ACTIONS = (
     # not something a neighbouring keystroke should ever start by accident.
     # `S` for storage, beside `V` for the host move: the two halves of "move this VM",
     # one key apart, both opening a pane rather than acting on the keystroke.
+    # No power gate. A relocate moves a VM's disks whether it is running or not — cold is
+    # the *easier* of the two, it needs no vMotion licence and vCenter is happier about it
+    # — and `vm move --datastore` has never asked. So the pane greyed out the one case that
+    # always works, on the argument that the pane is "about the live case" because that is
+    # the one with a progress bar worth watching. Reported from the app.
     Action("S", "svMotion", lambda session, row, value=None: "",
-           note="to another datastore", needs="poweredOn",
-           opens="svmotion"),
+           note="to another datastore", opens="svmotion"),
     Action("X", "xvMotion", lambda session, row, value=None: "",
            note="move to another vCenter", opens="xvmotion"),
     Action(

@@ -236,31 +236,86 @@ def ha_rows(obj):
     rows += [
         ("host monitoring", str(das.hostMonitoring or "?"),
          theme.state_colour(str(das.hostMonitoring or "").replace("Enabled", "enabled"))),
-        ("vm monitoring", str(das.vmMonitoring or "?"), None),
+        # vSphere's own value, in words. `vmMonitoringOnly` beside `enabled` on the line
+        # above reads as a third state of the same thing; it is a different question —
+        # whether HA restarts a guest that has stopped answering, and whether it watches
+        # the application inside it as well.
+        ("vm monitoring", _VM_MONITORING.get(str(das.vmMonitoring or ""),
+                                             str(das.vmMonitoring or "?")), None),
         ("admission control", "enabled" if das.admissionControlEnabled else "disabled",
          theme.state_colour(bool(das.admissionControlEnabled))),
     ]
 
     policy = das.admissionControlPolicy
     if policy is not None:
-        name = type(policy).__name__.replace("ClusterFailures", "").replace("AdmissionControlPolicy", "")
-        detail = ""
-        if hasattr(policy, "failoverLevel"):
-            detail = f"tolerate {policy.failoverLevel} host failure(s)"
-        elif hasattr(policy, "cpuFailoverResourcesPercent"):
-            detail = (f"reserve {policy.cpuFailoverResourcesPercent}% cpu / "
-                      f"{policy.memoryFailoverResourcesPercent}% memory")
-        rows.append(("policy", f"{name}  {detail}".strip(), None))
+        rows.append(("policy", _admission_policy(policy), None))
 
     defaults = das.defaultVmSettings
     if defaults is not None:
         rows += [
-            ("isolation response", str(defaults.isolationResponse or "none"), None),
+            ("isolation response",
+             _spaced(str(defaults.isolationResponse or "none")).lower(), None),
             ("restart priority", str(defaults.restartPriority or "none"), None),
         ]
+        # What HA does when a datastore goes away rather than a host: APD is "the storage
+        # stopped answering and may come back", PDL is "it is gone". They are configured
+        # separately, they are the half of HA that has nothing to do with hosts, and this
+        # section did not mention them at all.
+        protection = getattr(defaults, "vmComponentProtectionSettings", None)
+        for label, attr in (("storage all-paths-down", "vmStorageProtectionForAPD"),
+                            ("storage device lost", "vmStorageProtectionForPDL")):
+            setting = str(getattr(protection, attr, "") or "")
+            if setting and setting != "disabled":
+                rows.append((label, _spaced(setting).lower(), None))
     rows.append(("heartbeat datastores",
-                 str(das.hBDatastoreCandidatePolicy or "?"), None))
+                 _HEARTBEAT.get(str(das.hBDatastoreCandidatePolicy or ""),
+                                str(das.hBDatastoreCandidatePolicy or "?")), None))
     return rows
+
+
+# The two HA enums whose vSphere spelling says least. Spacing the camel case is not enough
+# for either: `all Feasible Ds With User Preference` is not an improvement on the original,
+# and `vm Monitoring Only` still does not say what is being monitored.
+_VM_MONITORING = {
+    "vmMonitoringDisabled": "off",
+    "vmMonitoringOnly": "guest heartbeats",
+    "vmAndAppMonitoring": "guest heartbeats and application",
+}
+_HEARTBEAT = {
+    "allFeasibleDs": "any the cluster can reach",
+    "userSelectedDs": "only the chosen ones",
+    "allFeasibleDsWithUserPreference": "the chosen ones first, then any",
+}
+
+
+def _admission_policy(policy) -> str:
+    """The admission-control policy in words, not as a pyVmomi class name.
+
+    It read `vim.cluster.FailoverResources  tolerate 1 host failure(s)`, which is wrong
+    twice over: the class name leaked through a `replace` that only ever stripped the
+    suffix, and the *resources* policy also carries a `failoverLevel` — so the branch
+    testing for that attribute first reported the failover level of a policy that reserves
+    a percentage, and hid the percentage it actually reserves.
+
+    Percentages before level, therefore, and the level named as what it is when vCenter is
+    computing the percentages from it.
+    """
+    kind = _spaced(type(policy).__name__.rsplit(".", 1)[-1]
+                   .replace("AdmissionControlPolicy", "")).lower()
+    if hasattr(policy, "cpuFailoverResourcesPercent"):
+        detail = (f"reserve {policy.cpuFailoverResourcesPercent}% cpu / "
+                  f"{policy.memoryFailoverResourcesPercent}% memory")
+        if getattr(policy, "autoComputePercentages", False):
+            level = getattr(policy, "failoverLevel", 0) or 0
+            detail += f", computed from {plural(level, 'host failure')}"
+    elif hasattr(policy, "failoverHosts"):
+        names = [getattr(host, "name", "?") for host in (policy.failoverHosts or [])]
+        detail = ", ".join(names) or "none named"
+    elif hasattr(policy, "failoverLevel"):
+        detail = f"tolerate {plural(policy.failoverLevel or 0, 'host failure')}"
+    else:
+        detail = ""
+    return f"{kind}  {detail}".strip()
 
 
 def tools_rows(row: dict, vm, *, continued: str = " ") -> list:
@@ -851,6 +906,12 @@ def _vsan_balance_rows(session, cluster: dict, *, esa: bool, width: int,
 
     if width <= 0:
         return []
+    # Nothing to draw on a detail page's first paint: this reads every host's vSAN
+    # configuration through `collect_for`, which answers nothing inside `cache_only` — so
+    # the call was a round trip's worth of intent on the UI thread and a table nobody got.
+    # The second pass, on a worker, is what fills this in.
+    if inventory.only_cached():
+        return []
     try:
         balance = storage_info.vsan_disk_balance(session, cluster_hosts(session, cluster))
     except Exception as exc:  # noqa: BLE001 - the rest of the page is still worth showing
@@ -986,7 +1047,7 @@ def host_blocks(session, row: dict, *, bar_cells: int, hint=None) -> list:
       answer "should anything else start here", and both belong on a host page.
     """
     from . import lifecycle, theme
-    from .objects import _host_cpu_pct, _host_mem_pct
+    from .objects import _host_cpu_pct, _host_mem_pct, uptime_text
 
     feed = lifecycle.cached("esxi")
     connection = row.get("runtime.connectionState")
@@ -998,6 +1059,10 @@ def host_blocks(session, row: dict, *, bar_cells: int, hint=None) -> list:
             ("connection", connection or "?", theme.state_colour(connection)),
             ("maintenance", "yes" if maintenance else "no",
              theme.WARN_C if maintenance else theme.MUTED),
+            # Collected for years — `runtime.bootTime` was in the property list — and
+            # drawn nowhere, on the page an operator opens *because* something rebooted.
+            ("uptime", uptime_text(row.get("summary.quickStats.uptime")), None),
+            *_ha_role_rows(row),
             ("version", version_line(row.get("config.product.version", "?"),
                                      row.get("config.product.build", "?"),
                                      feed, prefix="ESXi "), None),
@@ -1019,6 +1084,23 @@ def host_blocks(session, row: dict, *, bar_cells: int, hint=None) -> list:
             ("networks", str(len(row.get("network") or [])), None),
         ]),
     ]
+
+
+def _ha_role_rows(row: dict) -> list:
+    """What HA has this host doing, where HA is on.
+
+    The cluster's own HA block cannot say who the primary is — vCenter reports the role per
+    host — so the host page is the only place the question has an answer, and the per-host
+    table's mark is the same fact read from the same property.
+    """
+    from . import theme
+    from .objects import HA_ROLES, ha_marker
+
+    mark, why = ha_marker(row)
+    if not mark:
+        return []
+    ordinary = mark in {glyph for glyph, _word in HA_ROLES.values()}
+    return [("ha", f"{why}  {mark}", None if ordinary else theme.ORANGE)]
 
 
 def cluster_capacity(row: dict) -> list:
@@ -1958,29 +2040,60 @@ def host_table_fit(hosts, *, width: int, settings=None) -> tuple[int, int, bool]
     the bounds are applied — otherwise each bar would claim the whole pane.
     """
     offset = 3 + max([14] + [len(name) for name, *_ in hosts]) + 2
-    share = (width - offset - NET_COL - CPU_FIGURES - 2 * MEM_FIGURES) // 3
+    fixed = NET_COL + CPU_FIGURES + 2 * MEM_FIGURES
+    share = (width - offset - fixed) // 3
     cells = theme.bar_cells(share, settings)
-    needed = offset + NET_COL + CPU_FIGURES + 2 * MEM_FIGURES + 3 * cells
+    needed = offset + fixed + 3 * cells
     return cells, needed, width >= needed
 
 
 def _host_rows(hosts, cells: int) -> list:
-    """One row per host: HOST · CPU · MEM CONSUMED · MEM ACTIVE · NET."""
+    """One row per host: HOST · CPU · MEM CONSUMED · MEM ACTIVE · NET · UP."""
     cpu_col, mem_col = cells + CPU_FIGURES, cells + MEM_FIGURES
     header = Text(
         f"{'CPU':<{cpu_col}}{'MEM CONSUMED':<{mem_col}}{'MEM ACTIVE':<{mem_col}}NET",
         style=theme.MUTED,
     )
     rows = [("HOST", header, None)]
-    for name, sample, consumed_pct, active_pct in hosts:
+    for name, sample, consumed_pct, active_pct, mark, uptime in hosts:
         line = bar_cell(sample.cpu_pct, bar_width=cells, pad=cpu_col)
         line.append(bar_cell(consumed_pct, f"{sample.mem_consumed_gb:.0f}G",
                              bar_width=cells, pad=mem_col))
         line.append(bar_cell(active_pct, f"{sample.mem_active_gb:.0f}G",
                              bar_width=cells, pad=mem_col))
         line.append(f"{sample.net_kbps / 1024:>4.1f} MB/s", style=theme.MAC)
-        rows.append((name, line, None))
+        rows.append((_label(mark, name, uptime), line, None))
     return rows
+
+
+# The HA marks and what each is drawn in. Amber for the primary, because amber is what
+# this app colours the one thing in a list that is different; violet for the secondaries,
+# which is a colour that reads as a category rather than as a warning; orange for a host
+# HA cannot account for, which is the one row worth stopping at.
+# Role names, resolved when the row is drawn: a hex written into a table like this one is
+# read before anybody has chosen a palette, and stays the colour it was.
+HA_INK = {"*": "AMBER", "-": "VIOLET", "!": "ORANGE"}
+
+
+def _label(mark: str, name: str, uptime: str) -> Text:
+    """`esxi13(*)  5d` — what the row is about, before the numbers start.
+
+    Both facts ride in the label column rather than in columns of their own. The HA mark is
+    one cell and belongs to the name — a column headed `HA` holding one character per host
+    is three wasted cells and a header that has to be explained anyway. Uptime is here for
+    a harder reason: a column of its own costs the three usage bars eight cells between
+    them, which on the width a detail pane actually has is the difference between this
+    table and its two-line fallback. The label column is measured from its longest entry
+    and has a floor of fourteen, so on ordinary host names both of these are free.
+    """
+    out = Text(name, style=theme.MUTED)
+    if mark:
+        out.append("(", style=theme.MUTED)
+        out.append(mark, style=theme.role(HA_INK.get(mark, "MUTED")))
+        out.append(")", style=theme.MUTED)
+    if uptime:
+        out.append(f"  {uptime}", style=theme.MUTED)
+    return out
 
 
 def _host_rows_narrow(hosts) -> list:
@@ -1991,7 +2104,7 @@ def _host_rows_narrow(hosts) -> list:
     What has to line up is the same metric down the column, host against host.
     """
     rows = []
-    for name, sample, consumed_pct, active_pct in hosts:
+    for name, sample, consumed_pct, active_pct, mark, uptime in hosts:
         first = _gauge("cpu", sample.cpu_pct, width=5)
         first.append(f"net {sample.net_kbps / 1024:>5.1f} MB/s", style=theme.MAC)
 
@@ -1999,7 +2112,7 @@ def _host_rows_narrow(hosts) -> list:
         second.append(_gauge("cons", consumed_pct, f"{sample.mem_consumed_gb:.0f}G", width=5))
         second.append(_gauge("act", active_pct, f"{sample.mem_active_gb:.0f}G", width=5))
 
-        rows.append((name, first, None))
+        rows.append((_label(mark, name, uptime), first, None))
         rows.append((BLANK, second, None))
     return rows
 
@@ -2061,20 +2174,63 @@ def cluster_load(session, row: dict, *, bar_cells: int, width: int, settings=Non
               "— a wide gap means reclaimable memory", style=theme.MUTED), None),
     ]
 
+    # HA's own view of each host, and how long it has been up. Both are on the host row
+    # the metrics were rolled up from; the roll-up carries neither, so they are matched
+    # back by name from the same cached read `cluster_hosts` does.
+    from .objects import ha_marker, uptime_short
+
+    facts = {r.get("name", ""): r for r in cluster_hosts(session, row)}
+
     # Every host in a cluster shares a domain, so the short name is what distinguishes
     # them — and those cells are what the gauges need.
-    hosts = [
-        (short_host(name), sample,
-         _load_pct(sample.mem_consumed_gb, memory_gb),
-         _load_pct(sample.mem_active_gb, memory_gb))
-        for name, sample, _capacity, memory_gb in live.hosts
-    ]
+    hosts = []
+    for name, sample, _capacity, memory_gb in live.hosts:
+        fact = facts.get(name, {})
+        mark, _why = ha_marker(fact)
+        hosts.append((
+            short_host(name), sample,
+            _load_pct(sample.mem_consumed_gb, memory_gb),
+            _load_pct(sample.mem_active_gb, memory_gb),
+            mark, uptime_short(fact.get("summary.quickStats.uptime")),
+        ))
     cells, _needed, one_line = host_table_fit(hosts, width=width, settings=settings)
     per_host = _host_rows(hosts, cells) if one_line else _host_rows_narrow(hosts)
     per_host.append((BLANK,
                      Text(f"% of each host's own memory · total {live.total_mem_gb:.0f} GB",
                           style=theme.MUTED), None))
+    per_host += _ha_legend(hosts)
     return [("UTILISATION", usage), ("PER HOST", per_host)]
+
+
+def _ha_legend(hosts) -> list:
+    """What the mark in front of a host's name means, and only where there is one.
+
+    Under the table rather than in a column header, because it explains one cell and a
+    header explaining a cell is a header the reader has to hold. Muted, like the line above
+    it: the marks are for glancing at, and a legend that competes with them for attention
+    has made the table harder to read rather than easier.
+    """
+    marks = {mark for *_rest, mark, _uptime in hosts if mark}
+    said: list[tuple[str, str]] = [
+        (mark, word) for mark, word in (("*", "HA primary"), ("-", "secondary"))
+        if mark in marks]
+    if "!" in marks:
+        said.append(("!", "not participating — see the host"))
+    if not said and not any(uptime for *_rest, uptime in hosts):
+        return []
+
+    line = Text()
+    for mark, word in said:
+        if line:
+            line.append(" · ", style=theme.MUTED)
+        # The mark in the ink it is drawn in on the rows above, which is what makes this a
+        # legend rather than a sentence about one.
+        line.append(mark, style=theme.role(HA_INK.get(mark, "MUTED")))
+        line.append(f" {word}", style=theme.MUTED)
+    if any(uptime for *_rest, uptime in hosts):
+        line.append(" · " if line else "", style=theme.MUTED)
+        line.append("uptime beside the name", style=theme.MUTED)
+    return [(BLANK, line, None)]
 
 
 def evacuation_rows(session, row: dict) -> list:

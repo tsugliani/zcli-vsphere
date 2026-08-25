@@ -605,8 +605,8 @@ def sections(blocks: list[tuple[str, list[tuple[str, Any]]]], *, width: int = 14
     its value. Capped, because one long label should not indent every other line on the
     page past reading.
     """
-    labels = [len(str(label)) for _heading, entries in blocks for label, *_ in entries
-              if label]
+    labels = [label.cell_len if isinstance(label, Text) else len(str(label))
+              for _heading, entries in blocks for label, *_ in entries if label]
     width = min(max([width, *(size + 2 for size in labels)]), 26)
     out = console()
     for heading, entries in blocks:
@@ -624,7 +624,14 @@ def sections(blocks: list[tuple[str, list[tuple[str, Any]]]], *, width: int = 14
                 # Continuation line: keeps a multi-line value aligned under its label.
                 out.print(Padding(_as_text(value), (0, 0, 0, 4 + width)))
                 continue
-            line = Text(f"{label:<{width}}", style="muted")
+            if isinstance(label, Text):
+                # A label that carries a colour of its own — the HA mark beside a host's
+                # name is the one that needed this. Padded rather than formatted: `:<14`
+                # on a `Text` measures its repr, which is forty characters of nothing.
+                line = label.copy()
+                line.pad_right(max(0, width - label.cell_len))
+            else:
+                line = Text(f"{label:<{width}}", style="muted")
             line.append_text(_as_text(value))
             out.print(Padding(line, (0, 0, 0, 4)))
     out.print()

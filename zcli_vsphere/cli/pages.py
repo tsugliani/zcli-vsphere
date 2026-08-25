@@ -953,25 +953,27 @@ def _cluster_live_blocks(row: dict, session) -> list:
     """
     from .. import config, pageview
 
-    blocks = list(_as_kv(pageview.cluster_load(
+    utilisation, per_host = _as_kv(pageview.cluster_load(
         session, row, bar_cells=_cli_bar_cells(24),
-        width=render.console().width - 4, settings=config.settings())))
+        width=render.console().width - 4, settings=config.settings()))
 
     vms, agents = pageview.cluster_vm_rows(session, row,
                                            width=render.console().width - 4)
     heading = f"VIRTUAL MACHINES ({len(vms)})"
     if agents:
         heading += f"   {agents} agent VMs hidden"
-    blocks.append((heading, _as_kv([("", vms)])[0][1]))
 
     obj = row.get("obj")
-    if obj is not None:
-        blocks.append(("DRS", [(label or None, _as_cli_text(value, style))
-                               for label, value, style in pageview.drs_rows(obj)]))
-        blocks.append(("HIGH AVAILABILITY",
-                       [(label or None, _as_cli_text(value, style))
-                        for label, value, style in pageview.ha_rows(obj)]))
-    return blocks
+    setup = [] if obj is None else [
+        ("DRS", [(label or None, _as_cli_text(value, style))
+                 for label, value, style in pageview.drs_rows(obj)]),
+        ("HIGH AVAILABILITY", [(label or None, _as_cli_text(value, style))
+                               for label, value, style in pageview.ha_rows(obj)]),
+    ]
+    # Capacity, utilisation, DRS, HA, per host, VMs — the same order as the page, and for
+    # the same reason: how the cluster is set up belongs beside what it is doing, not
+    # under a list of every VM in it.
+    return [utilisation, *setup, per_host, (heading, _as_kv([("", vms)])[0][1])]
 
 
 def _as_cli_text(value, style) -> Text:
@@ -985,20 +987,12 @@ def _as_cli_text(value, style) -> Text:
 def _cluster_blocks(row: dict, session):
     from .. import pageview
 
+    # No SERVICES block. It said `drs: fullyAutomated` and `ha: on` — the first row of each
+    # of the two sections that now sit a few lines below it, in a section of its own, on the
+    # one surface that had it. Two lines of screen for something said again immediately and
+    # in more detail.
     return [
         *_as_kv(pageview.cluster_capacity(row)),
-        (
-            "SERVICES",
-            [
-                render.kv(
-                    "drs",
-                    str(row.get("configuration.drsConfig.defaultVmBehavior", "off"))
-                    if row.get("configuration.drsConfig.enabled")
-                    else "off",
-                ),
-                render.kv("ha", "on" if row.get("configuration.dasConfig.enabled") else "off"),
-            ],
-        ),
         *_cluster_live_blocks(row, session),
     ]
 

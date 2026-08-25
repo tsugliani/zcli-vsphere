@@ -4354,6 +4354,56 @@ def test_mounting_reports_each_host_as_it_lands(monkeypatch):
     assert not results[2].ok and "denied the mount request" in results[2].detail
 
 
+def test_the_cluster_page_is_the_same_page_on_both_surfaces():
+    """The sections, in the order asked for, and no SERVICES block.
+
+    It said `drs: fullyAutomated` and `ha: on` — the first row of each of the two sections
+    a few lines below it, on the one surface that had it. Two lines of screen for something
+    said again immediately and in more detail.
+    """
+    from zcli_vsphere import inventory
+    from zcli_vsphere.cli import pages
+    from zcli_vsphere.demo import DemoSession
+
+    session = DemoSession()
+    row = inventory.rows_for(session, "cl")[0]
+    order = [title for title, rows in pages._cluster_blocks(row, session) if rows]
+
+    assert order[:5] == ["CAPACITY", "UTILISATION", "DRS", "HIGH AVAILABILITY",
+                         "PER HOST"], order
+    assert order[5].startswith("VIRTUAL MACHINES"), order
+    assert "SERVICES" not in order, "the block that said what the two below it say"
+
+
+def test_ha_admission_control_is_reported_as_what_it_reserves():
+    """It read `vim.cluster.FailoverResources  tolerate 1 host failure(s)`, which is wrong
+    twice: a pyVmomi class name leaked through a `replace` that only stripped the suffix,
+    and the *resources* policy also carries a `failoverLevel` — so the branch testing for
+    that attribute first reported a failover level as if it were the policy, and hid the
+    percentage the policy actually reserves.
+    """
+    from types import SimpleNamespace as N
+
+    from zcli_vsphere import pageview
+
+    class FailoverResourcesAdmissionControlPolicy(N):
+        pass
+
+    class FailoverLevelAdmissionControlPolicy(N):
+        pass
+
+    resources = FailoverResourcesAdmissionControlPolicy(
+        cpuFailoverResourcesPercent=33, memoryFailoverResourcesPercent=33,
+        failoverLevel=1, autoComputePercentages=True)
+    said = pageview._admission_policy(resources)
+    assert "33% cpu" in said and "33% memory" in said, said
+    assert "computed from 1 host failure" in said, said
+    assert "vim." not in said and "AdmissionControlPolicy" not in said, said
+
+    slots = FailoverLevelAdmissionControlPolicy(failoverLevel=2)
+    assert pageview._admission_policy(slots) == "failover level  tolerate 2 host failures"
+
+
 def test_datastore_clusters_are_listed_and_read_from_the_command_line(monkeypatch):
     """Reported: "the TUI storage view does not show datastore clusters, nor the CLI".
 
@@ -4887,10 +4937,12 @@ def test_a_storage_move_is_the_same_command_on_both_surfaces():
 
     labels = {action.label: action for action in ACTIONS["vm"]}
     assert "svMotion" in labels and labels["svMotion"].opens == "svmotion"
-    # Powered off, a VM's disks move the same way — but vCenter is much happier about it
-    # and the pane is about the live case, which is the one with a progress bar worth
-    # watching.
-    assert labels["svMotion"].needs == "poweredOn"
+    # And on a powered-off VM too, which is what "the same command" means here. This asked
+    # for `poweredOn` — greying out the one case that always works, since a cold relocate
+    # needs no vMotion licence and is what vCenter would rather be given — while the
+    # command beside it had no such condition. Two surfaces, one operation, one answer.
+    assert labels["svMotion"].needs is None, (
+        "the pane refuses a move the command line performs")
 
 
 def test_a_bare_invocation_prints_the_help(monkeypatch):

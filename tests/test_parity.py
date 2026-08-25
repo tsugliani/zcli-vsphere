@@ -512,6 +512,11 @@ def _no_bar(value) -> str:
     return re.sub(r"[█░▏▎▍▌▋▊▉]+", "█", str(getattr(value, "plain", value)))
 
 
+def _plain(label) -> str:
+    """A row's label as text, whether it was written as one or coloured."""
+    return getattr(label, "plain", label if isinstance(label, str) else str(label or ""))
+
+
 def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
     """The point of one builder is that there is nothing left to drift.
 
@@ -551,9 +556,12 @@ def test_the_shared_page_sections_are_the_same_rows_on_both_surfaces():
         for section in owned:
             # Labels stripped: a continuation row is `" "` in the shared vocabulary and
             # `""` to the command line's printer — the same row, spelled for two printers.
-            want = [((label or "").strip(), _no_bar(value))
+            # And read through `_plain`, because a label may carry a colour of its own: a
+            # host's HA mark is drawn inside its name, and the two surfaces have to agree
+            # about that row like any other.
+            want = [(_plain(label).strip(), _no_bar(value))
                     for label, value, _style in shared[section]]
-            got = [((label or "").strip(), _no_bar(value))
+            got = [(_plain(label).strip(), _no_bar(value))
                    for label, value in on_cli[section]]
             assert got == want, f"{tag}.{section} differs on the command line: {got} != {want}"
             checked += 1

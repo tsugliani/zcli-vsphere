@@ -441,13 +441,20 @@ class PageBlocks:
         return out
     def _cluster_blocks(self):
         """The cluster page. CAPACITY, UTILISATION and PER HOST come from `pageview`; the
-        VM list, DRS and HA are still this surface's, and so are the two widths."""
+        VM list, DRS and HA are still this surface's, and so are the two widths.
+
+        Order: capacity, utilisation, DRS, HA, per host, VMs. How the cluster is *set up*
+        belongs beside what it is doing, and it was underneath everything instead — a
+        reader on a cluster of eighteen VMs scrolled past the whole list to find out
+        whether HA was even on, which is how it was reported as having no section at all.
+        The two long, scrolling blocks go last for the same reason.
+        """
         row = self.row
         (_capacity_title, capacity), = pageview.cluster_capacity(row)
         if self.live() is None:
             return [(_capacity_title, capacity)]
 
-        load = pageview.cluster_load(
+        utilisation, per_host = pageview.cluster_load(
             self.app.session, row,
             bar_cells=self.bar_cells_for(LABEL, ["1000.0 / 1000 GHz"]),
             width=self.content_width(), settings=self.app.settings)
@@ -462,10 +469,11 @@ class PageBlocks:
             heading += f"   {agents} agent VMs hidden"
         return [
             (_capacity_title, capacity),
-            *load,
-            (heading, vms),
+            utilisation,
             ("DRS", self._drs_rows()),
             ("HIGH AVAILABILITY", self._ha_rows()),
+            per_host,
+            (heading, vms),
         ]
     def _cluster_vms_rows(self):
         """(VM rows, hidden agent count) — shared by the page and the open-child picker."""

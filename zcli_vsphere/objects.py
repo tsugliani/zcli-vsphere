@@ -9,6 +9,7 @@ Deliberately no inheritance tree: a type is a record of facts about itself.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -537,6 +538,13 @@ HOST_PROPS = (
     "runtime.powerState",
     "runtime.inMaintenanceMode",
     "runtime.bootTime",
+    # Which host HA elected as the primary, and what the others are doing. One property,
+    # and the only place a client can read the role from: vCenter reports it per host and
+    # not on the cluster, so the cluster's own HA block cannot say who is master.
+    "runtime.dasHostState.state",
+    # Seconds since the host booted. vCenter's own figure rather than one derived from
+    # `bootTime` and the clock on this laptop, which are two different clocks.
+    "summary.quickStats.uptime",
     "summary.hardware.model",
     "summary.hardware.vendor",
     "summary.hardware.cpuModel",
@@ -679,6 +687,12 @@ HOST = ObjectType(
         Column("VER", 8, host_version, style=host_version_style,
                label="version", long=host_version_long,
                raw=lambda r: _g(r, "config.product.version")),
+        # How long since it booted, which is the column a list of hosts is scanned down
+        # after a maintenance window — and the one fact about a host that was collected
+        # (`runtime.bootTime`, for years) and shown nowhere.
+        Column("UP", 7, lambda r: uptime_text(_g(r, "summary.quickStats.uptime")),
+               align="right", label="uptime",
+               raw=lambda r: _g(r, "summary.quickStats.uptime")),
     ),
 )
 
@@ -700,6 +714,64 @@ CLUSTER_PROPS = (
     "resourcePool",
     "parent",
 )
+
+
+def uptime_text(seconds: float | None) -> str:
+    """`43m`, `22h`, `3 days`. Short enough for a column, obvious without a legend.
+
+    One unit, never two: the question a list of hosts answers with this is "has anything
+    rebooted", and `5d 6h 12m` makes the reader parse three numbers to find out that the
+    answer is no. The VM page keeps the precise form — one machine, one line, and there the
+    minutes matter.
+    """
+    return _uptime(seconds, days="day")
+
+
+def uptime_short(seconds: float | None) -> str:
+    """The same, one letter shorter: `43m`, `22h`, `5d`.
+
+    For the per-host table, where this rides in the label column beside the host's name
+    rather than in a column of its own — a column would have cost the three usage bars
+    eight cells between them and tipped the whole table into its two-line form on the
+    width a detail pane actually has.
+    """
+    return _uptime(seconds, days="d")
+
+
+def _uptime(seconds: float | None, *, days: str) -> str:
+    total = int(seconds or 0)
+    if total <= 0:
+        return theme.DASH
+    if total < 3600:
+        return f"{total // 60}m"
+    if total < 86400:
+        return f"{total // 3600}h"
+    count = total // 86400
+    return plural(count, days) if days != "d" else f"{count}d"
+
+
+# vSphere's own words for what HA has elected each host to be, and the mark each gets.
+# `*` and `-` because they are one cell, they are not glyphs anybody has to have a font
+# for, and the difference between them is visible down a column at a glance — which is
+# the whole job. Anything else HA reports is a host that is not doing its job: isolated,
+# partitioned from the master, or not answering at all. That is not a secondary, and
+# drawing it as one would hide the one row worth looking at.
+HA_ROLES = {"master": ("*", "primary"), "connectedToMaster": ("-", "secondary")}
+
+
+def ha_marker(row: dict) -> tuple[str, str]:
+    """`(mark, why)` for a host's HA role. Empty when the cluster has no HA."""
+    state = str(_g(row, "runtime.dasHostState.state", "") or "")
+    if not state:
+        return "", ""
+    if state in HA_ROLES:
+        return HA_ROLES[state]
+    return "!", _spaced_lower(state)
+
+
+def _spaced_lower(name: str) -> str:
+    """`networkPartitionedFromMaster` -> `network partitioned from master`."""
+    return re.sub(r"(?<!^)(?=[A-Z])", " ", name).lower()
 
 
 def _sum(row: dict, attr: str, default: Any = None) -> Any:

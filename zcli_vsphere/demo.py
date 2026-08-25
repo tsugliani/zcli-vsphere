@@ -432,6 +432,12 @@ def load_estate(name: str) -> tuple[dict, dict]:
         if row["moref"] in adapters:
             row["obj"] = _HostSystem(row["moref"], row.get("name", ""),
                                      adapters[row["moref"]])
+    configured = recorded.get("clusters") or {}
+    for row in rows.get("cl", []):
+        detail = configured.get(row["moref"])
+        if detail is not None:
+            row["obj"] = _Cluster(row["moref"], row.get("name", ""),
+                                  _decode(detail.get("configurationEx")))
     return _overlay(rows), recorded["meta"]
 
 
@@ -499,6 +505,30 @@ class _HostSystem(vim.HostSystem):
     @property
     def config(self):
         return self._config
+
+
+class _Cluster(vim.ClusterComputeResource):
+    """A cluster reference that also carries how it is configured.
+
+    `configurationEx` is not a property this tool collects — it is read off the object, and
+    both the DRS and the HA block read it through one prefetch. A reference has none, so
+    the fixture's cluster page said `not available` twice, in the two sections that sit
+    directly under UTILISATION. A subclass for the same reason `_Datastore` is one: this is
+    still handed to pyVmomi where a cluster is expected.
+    """
+
+    def __init__(self, moid: str, name: str = "", configuration=None):
+        super().__init__(moid)
+        object.__setattr__(self, "_name", name)
+        object.__setattr__(self, "_configuration", configuration)
+
+    @property
+    def name(self):
+        return self._name
+
+    @property
+    def configurationEx(self):  # noqa: N802 - vSphere's own spelling
+        return self._configuration
 
 
 class _HostConfig:

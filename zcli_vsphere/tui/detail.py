@@ -1431,9 +1431,18 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
                 out.append(f"\n {heading}\n", style=f"bold {theme.CYAN}")
             # Per-section label width, measured. A fixed width truncated LUN device names,
             # which are exactly the strings you paste into a support ticket.
-            width = max([14] + [len(str(label)) for label, _v, _s in rows if label])
+            width = max([14] + [label.cell_len if isinstance(label, Text) else len(str(label))
+                                for label, _v, _s in rows if label])
             for label, value, style in rows:
-                if label:
+                if isinstance(label, Text):
+                    # A label with a colour of its own, which is the HA mark beside a
+                    # host's name. `:<14` on a `Text` pads its repr, so it is padded here.
+                    out.append("   ")
+                    padded = label.copy()
+                    padded.pad_right(max(0, width - label.cell_len))
+                    out.append_text(padded)
+                    out.append("  ")
+                elif label:
                     out.append(f"   {label:<{width}}  ", style=theme.MUTED)
                 else:
                     # A blank label means a continuation line — used by the topology, which

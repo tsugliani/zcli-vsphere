@@ -2375,6 +2375,100 @@ def test_a_storage_change_reloads_the_view_that_lists_it():
     assert "self.also" in source, "the view reloads for its own type only"
 
 
+def test_a_cluster_page_reads_capacity_utilisation_drs_ha_per_host_vms():
+    """Asked for, in those words. How a cluster is *set up* belongs beside what it is
+    doing, and both were under the VM list — on a cluster of eighteen guests the reader
+    scrolled past every one of them to find out whether HA was even on, which is how it
+    was reported as having no HA section at all.
+
+    The two long, scrolling blocks go last for the same reason they were in the way.
+    """
+    import re
+
+    from tests.pilot import page_text
+
+    # Section headings are the lines with a single leading space; a table's own header row
+    # is indented three, which is how `HOST  CPU  MEM …` is not mistaken for one.
+    page = page_text("cl", size=(120, 70))
+    order = [line[1:] for line in page.splitlines()
+             if re.fullmatch(r" [A-Z][A-Z ]+(\(\d+\).*)?", line.rstrip())]
+    headings = [name.strip() for name in order]
+    assert headings[:5] == ["CAPACITY", "UTILISATION", "DRS", "HIGH AVAILABILITY",
+                            "PER HOST"], headings
+    assert headings[5].startswith("VIRTUAL MACHINES"), headings
+
+
+def test_a_cluster_page_says_which_host_ha_elected():
+    """Asked for: a mark beside the primary and the secondaries, and a legend to read it by.
+
+    vCenter reports the role per *host* — `runtime.dasHostState.state` — so the cluster's
+    own HA block cannot say who the master is, and this is the only table where the answer
+    fits. The mark rides inside the name rather than in a column of its own: a column would
+    have cost the three usage bars eight cells between them, which is the difference
+    between this table and its two-line fallback on the width a detail pane has.
+    """
+    from zcli_vsphere import inventory, pageview, theme
+    from zcli_vsphere.demo import DemoSession
+
+    session = DemoSession()
+    cluster = inventory.rows_for(session, "cl")[0]
+    (_utilisation, (_title, rows)) = pageview.cluster_load(
+        session, cluster, bar_cells=8, width=120)
+
+    labels = [label for label, _value, _style in rows if getattr(label, "plain", "")]
+    marks = {label.plain[label.plain.index("(") + 1]: label
+             for label in labels if "(" in label.plain}
+    assert set(marks) == {"*", "-"}, (
+        f"one primary and its secondaries is what HA reports: "
+        f"{[label.plain for label in labels]}")
+    assert sum(1 for label in labels if "(*)" in label.plain) == 1, "HA elects one master"
+
+    # In the ink the legend uses, which is what makes it a legend and not a sentence.
+    inks = {mark: {style.style for style in label.spans
+                   if style.start == label.plain.index(f"({mark})") + 1}
+            for mark, label in marks.items()}
+    assert inks["*"] == {theme.AMBER}, inks
+    assert inks["-"] == {theme.VIOLET}, inks
+
+    legend = rows[-1][1]
+    assert "HA primary" in legend.plain and "secondary" in legend.plain, legend.plain
+    assert "uptime beside the name" in legend.plain, legend.plain
+    assert {span.style for span in legend.spans} >= {theme.AMBER, theme.VIOLET}, (
+        "the legend's marks are not drawn in the colours the rows use")
+
+
+def test_a_host_says_how_long_it_has_been_up():
+    """Asked for: short and obvious — `22h`, `3 days` — on the host and in the cluster's
+    per-host table.
+
+    `runtime.bootTime` had been collected for years and drawn nowhere. This reads vCenter's
+    own `summary.quickStats.uptime` instead: two clocks, and the one on this laptop is not
+    the one the host booted by.
+    """
+    from tests.pilot import page_text
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.objects import TYPES, uptime_short, uptime_text
+
+    assert uptime_text(0) == "—" and uptime_short(None) == "—"
+    assert uptime_text(43 * 60) == "43m"
+    assert uptime_text(22 * 3600) == "22h"
+    assert uptime_text(3 * 86400) == "3 days"
+    assert uptime_text(86400) == "1 day", "one day is not 1 days"
+    # The table's form is a letter shorter, because it rides beside the host's name.
+    assert uptime_short(3 * 86400) == "3d" and uptime_short(22 * 3600) == "22h"
+
+    session = DemoSession()
+    host = inventory.rows_for(session, "h")[0]
+    assert host.get("summary.quickStats.uptime"), "the recording carries no uptime"
+
+    page = page_text("h", host["name"])
+    assert "uptime" in page, f"the host page does not say how long it has been up: {page}"
+
+    column = next(c for c in TYPES["h"].columns if c.header == "UP")
+    assert column.get(host) == uptime_text(host["summary.quickStats.uptime"])
+
+
 def test_datastore_clusters_have_a_page_of_their_own():
     """The type existed but opening one showed nothing at all.
 
@@ -10561,7 +10655,16 @@ def test_a_detail_page_stays_within_its_round_trip_budget():
     # hosts — the load block and the VM list both bailed out before reading anything, so
     # the page cost nothing because half of it was never drawn. A recorded cluster carries
     # both, and the three reads are one memoised `rows_for("h")` on a real session.
-    BUDGET = {"vm": 2, "h": 5, "cl": 4, "ds": 18, "pg": 9, "va": 4, "rp": 8, "vc": 14,
+    # `ds` went 18 → 21 when the fixture's cluster gained its `configurationEx`. Nothing
+    # about the page changed: the vSAN section reads `vsanConfigInfo` off the cluster, the
+    # recording had none, so the whole block returned before its health and disk-balance
+    # reads — on a real vCenter those three calls have always been made, and the budget
+    # was measured against a fixture that could not reach them.
+    # `cl` went 4 → 5 when the per-host table gained the HA mark and the uptime beside
+    # each name: they are on the host rows, the metrics roll-up carries neither, so the
+    # table reads the hosts once more. Cached on a real session — the same read the load
+    # block already made — and counted here because this harness counts every way in.
+    BUDGET = {"vm": 2, "h": 5, "cl": 5, "ds": 21, "pg": 9, "va": 4, "rp": 8, "vc": 14,
               "tpl": 2, "pod": 4}
 
     class _Counted(DemoSession):
@@ -11192,8 +11295,10 @@ def test_the_removal_pane_refuses_before_it_offers_anything():
     names what is in the way — a pane that lets you select four hosts and *then* refuses
     has wasted the operator's decision.
 
-    Read straight off the estate. `NFS-02` holds `zbox-41` on `zcli-qa` and `NFS-04` holds
-    nothing, which is a fact about the lab rather than about this test.
+    Read straight off the estate, and by *shape* rather than by name: which share holds a
+    VM is a fact about the lab, and the lab is where this feature gets used — the names
+    were `NFS-02` and `zbox-41` until a storage vMotion moved one guest, and this test
+    failed for a change that had nothing to do with it.
     """
     import asyncio
 
@@ -11213,16 +11318,27 @@ def test_the_removal_pane_refuses_before_it_offers_anything():
             await settle(pilot)
             return screen
 
-    held = asyncio.run(open_on("NFS-02"))
+    from zcli_vsphere import mounts
+
+    session = DemoSession()
+    shares = [r for r in session.cached("ds")
+              if getattr(getattr(r.get("obj"), "info", None), "nas", None) is not None]
+    occupied = next(r for r in shares if mounts.registered_on(r.get("obj")))
+    empty = next(r for r in shares if not mounts.registered_on(r.get("obj")))
+    on_it = mounts.registered_on(occupied.get("obj"))
+    guest = (on_it.vms + on_it.templates)[0]
+
+    held = asyncio.run(open_on(occupied["name"]))
     assert held._problem, "a datastore with a VM on it must refuse when the pane opens"
-    assert "zbox-41" in held._problem, held._problem
+    assert guest in held._problem, (
+        f"the pane refuses without naming what is in the way: {held._problem}")
     assert not held.hosts, "no host may be offered while the share is in use"
     held.action_toggle()
     assert not held.chosen, "space must do nothing while the pane is refusing"
 
-    free = asyncio.run(open_on("NFS-04"))
+    free = asyncio.run(open_on(empty["name"]))
     assert not free._problem, free._problem
-    assert len(free.hosts) == 3, "the three hosts that have it are what a removal picks"
+    assert free.hosts, "the hosts that have it are what a removal picks"
 
     # And a datastore that is not NFS is refused for a different reason, in its own words.
     vsan = asyncio.run(open_on("mgmt-domain-cl01-ds-vsan01"))
