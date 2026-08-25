@@ -48,12 +48,13 @@ jobs:
           enable-cache: true
       - name: lint
         run: uv run --python ${{ matrix.python }} --group dev ruff check zcli_vsphere tests tools
-      # `-n auto`: one worker per core on the runner. The suite is mostly waiting rather
-      # than computing — a `pilot.pause()` sleeps whatever Textual's idle sampler is set
-      # to, and there are thousands of them — so splitting it is close to free, and the
-      # billed minutes above are the reason to care.
+      # `-n auto` comes from `addopts`, so this is one worker per core on the runner
+      # without asking. The suite is mostly waiting rather than computing — a
+      # `pilot.pause()` sleeps whatever Textual's idle sampler is set to, and there are
+      # thousands of them — so splitting it is close to free, and the billed minutes above
+      # are the reason to care.
       - name: test
-        run: uv run --python ${{ matrix.python }} --group dev pytest -q -n auto
+        run: uv run --python ${{ matrix.python }} --group dev pytest -q
       # The snapshots are SVG exports of real screens; a diff is a layout regression and
       # the report is how you see what moved.
       - name: upload snapshot report

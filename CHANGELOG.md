@@ -121,8 +121,9 @@ if it is stale.
   genuinely needs it; and the 49 surviving `for _ in range(N): await pilot.pause()` loops
   in the snapshot file became `settle(pilot)`, which is what `tests/pilot.py` was written
   for. That is four minutes. `pytest-xdist` is now a dev dependency and CI passes
-  `-n auto`, which is most of the rest — deliberately *not* in `addopts`, because a
-  one-file run pays 1.4 s of worker startup and wants none of it.
+  `-n auto`, which is most of the rest, and which *is* in `addopts` — so a bare
+  `uv run pytest` uses every core. A single-file run pays about 1.6 s of worker startup
+  for that, and `-n 0` declines it.
 
   The last of it was not the suite at all. `hoist_globals` runs before every command to
   move a global flag in front of its subcommand, and asked Typer for the command tree to

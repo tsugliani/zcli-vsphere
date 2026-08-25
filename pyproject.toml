@@ -100,7 +100,13 @@ exclude = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Default run is unit only: fast, hermetic, no network. CI adds vcsim.
-addopts = "-m unit --strict-markers"
+#
+# `-n auto` is one worker per core. The suite is mostly *waiting* rather than computing —
+# a `pilot.pause()` sleeps for however finely Textual samples idleness, and there are
+# thousands of them — so splitting it is close to free: four minutes becomes forty
+# seconds. A single-file run pays about 1.4 s of worker startup for it, which is the
+# trade; `-p no:xdist` opts out of it for anything that would rather not pay.
+addopts = "-m unit --strict-markers -n auto"
 markers = [
   "unit: no network, pure functions",
   "vcsim: needs the govmomi simulator on localhost:8989",

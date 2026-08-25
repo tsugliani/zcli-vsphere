@@ -9,8 +9,8 @@ same source — which is what most of the advice below is about.
 
 ```sh
 uv sync                                          # dev environment from pyproject.toml
-uv run pytest                                    # unit only: hermetic, no network, ~3 min
-uv run pytest -n auto                            # the same, split over every core: ~40 s
+uv run pytest                                    # unit only: hermetic, no network, ~40 s
+uv run pytest -n 0                               # the same, one core, when a traceback interleaves
 uv run ruff check zcli_vsphere tests tools       # the other required check
 uv run zcli-vsphere --help
 ```

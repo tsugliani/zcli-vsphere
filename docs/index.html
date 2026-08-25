@@ -1834,8 +1834,9 @@ with <code>@pytest.mark.idle_granularity()</code> to restore the coarse one for 
 genuinely needs it; and the 49 surviving <code>for _ in range(N): await pilot.pause()</code> loops
 in the snapshot file became <code>settle(pilot)</code>, which is what <code>tests/pilot.py</code> was written
 for. That is four minutes. <code>pytest-xdist</code> is now a dev dependency and CI passes
-<code>-n auto</code>, which is most of the rest — deliberately <em>not</em> in <code>addopts</code>, because a
-one-file run pays 1.4 s of worker startup and wants none of it.</p>
+<code>-n auto</code>, which is most of the rest, and which <em>is</em> in <code>addopts</code> — so a bare
+<code>uv run pytest</code> uses every core. A single-file run pays about 1.6 s of worker startup
+for that, and <code>-n 0</code> declines it.</p>
 <p>The last of it was not the suite at all. <code>hoist_globals</code> runs before every command to
 move a global flag in front of its subcommand, and asked Typer for the command tree to
 do it — and <code>typer.main.get_command</code> does not look anything up, it rebuilds every

@@ -47,8 +47,12 @@ def counts(here: Path | None = None) -> dict[str, int]:
         [sys.executable, "-m", "pytest", target, "--collect-only", "-q",
          # Overrides the `-m unit` that `addopts` applies, so one collection sees every
          # tier. `-p no:cacheprovider` keeps this from writing a `.pytest_cache` into a
-         # tree that a site build has no business touching.
-         "-m", "", "-p", "count_plugin", "-p", "no:cacheprovider"],
+         # tree that a site build has no business touching, and `-n 0` undoes the
+         # `-n auto` in `addopts`: workers are a way to run tests faster and there are no
+         # tests to run here, so they were most of a second of pure startup. `-n 0` rather
+         # than `-p no:xdist`, which unloads the plugin and leaves pytest unable to parse
+         # the `-n` that `addopts` is still passing it.
+         "-m", "", "-n", "0", "-p", "count_plugin", "-p", "no:cacheprovider"],
         cwd=ROOT, capture_output=True, text=True, check=False,
         env={**os.environ, "PYTHONPATH": str(TOOLS)},
     )
