@@ -1762,8 +1762,14 @@ class ZcliApp(App):
         """
         for tag in change.tags:
             session.invalidate(tag)
-        if self.screen is not None:
-            self.screen.post_message(InventoryChanged(set(change.tags), change.structural))
+        # Every screen in the stack, not only the one on top. A pane is usually *over* the
+        # page it changes — the removal pane sits on the datastore's own page — so posting
+        # to the top screen alone left the page underneath saying the share was mounted on
+        # three hosts after it had been removed from all of them, and the reader saw it the
+        # moment they closed the pane.
+        for screen in list(self.screen_stack):
+            with contextlib.suppress(Exception):  # a screen on its way out
+                screen.post_message(InventoryChanged(set(change.tags), change.structural))
 
     def on_mount(self) -> None:
         self.theme = "textual-dark"

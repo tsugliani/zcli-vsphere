@@ -11123,3 +11123,65 @@ def test_advanced_search_reruns_on_any_change():
             return len(loads)
 
     assert asyncio.run(drive()) == 1, "search did not run again when the inventory moved"
+
+
+def test_a_detail_page_follows_the_object_it_is_about():
+    """Reported: `NFS-05` removed from every host, and the page behind the pane went on
+    saying it was mounted on three — visible the moment the pane was closed.
+
+    A page is about one object, so a change to that type has two answers and the wrong one
+    is doing nothing. Still there: the page is stale and rebuilds from the new row. Gone:
+    there is nothing to draw, and leaving the reader holding a picture of a deleted object
+    is worse than closing it and saying so.
+    """
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import InventoryChanged, ZcliApp
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def drive(vanish: bool):
+        session = DemoSession()
+        app = ZcliApp(session)
+        async with app.run_test(size=(110, 34)) as pilot:
+            await settle(pilot)
+            row = next(r for r in session.cached("ds") if r["name"] == "NFS-05")
+            app.push_screen(DetailScreen(row))
+            await settle(pilot)
+            page = app.screen
+
+            if vanish:
+                # The share removed from its last host: vCenter stops reporting it.
+                monkey = [r for r in session.cached("ds") if r["moref"] != row["moref"]]
+            else:
+                # Still there, with one host fewer — which is what removing it from one
+                # host looks like from the inventory's side.
+                monkey = [{**r, "host": (r.get("host") or [])[:-1]}
+                          if r["moref"] == row["moref"] else r
+                          for r in session.cached("ds")]
+
+            original = inventory.rows_for
+            inventory.rows_for = (lambda s, tag, _m=monkey, _o=original:
+                                  _m if tag == "ds" else _o(s, tag))
+            painted = []
+            page.render_all = lambda: painted.append(1)
+            try:
+                page.post_message(InventoryChanged({"ds"}, True))
+                await settle(pilot)
+                return type(app.screen).__name__, len(painted), page.row
+            finally:
+                inventory.rows_for = original
+
+    on_top, painted, _row = asyncio.run(drive(vanish=True))
+    assert on_top != "DetailScreen", "the page stayed open on an object that is gone"
+    assert not painted, "a page about a deleted object should not be repainted"
+
+    on_top, painted, row = asyncio.run(drive(vanish=False))
+    assert on_top == "DetailScreen", "the page closed on an object that still exists"
+    assert painted == [1] or painted, "the page did not redraw after its object changed"
+    # `NFS-05` is on two of the three hosts, deliberately; the change took one away.
+    assert len(row.get("host") or []) == 1, (
+        "the page kept the old row — every block reads from it, and painting new blocks "
+        "from an old row is how a page comes to disagree with itself")

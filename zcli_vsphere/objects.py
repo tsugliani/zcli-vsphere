@@ -893,7 +893,15 @@ def pg_vlan_style(row: dict) -> str:
         return theme.ORANGE
     if text.startswith("pvlan"):
         return theme.VIOLET
-    return theme.BLUE if ("-" in text or "," in text) else theme.INK
+    # A range or a list is a trunk, which is a different kind of thing from a VLAN id and
+    # keeps its own colour: `0-4094` on an uplink is not a network you put a VM on.
+    if "-" in text or "," in text:
+        return theme.BLUE
+    # And a plain id is violet, the palette's fourth categorical hue — the same change the
+    # `host vmknics` VLAN column got, for the same reason. It was `INK`, which is the
+    # colour of ordinary text, so the one column that view is read for looked like every
+    # other column on the row.
+    return theme.VIOLET
 
 
 def pg_name_style(row: dict) -> str:

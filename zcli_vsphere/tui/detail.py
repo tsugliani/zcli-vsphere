@@ -1254,6 +1254,47 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
         if self._open_actions:
             self.action_actions()
 
+    def on_show(self) -> None:
+        # A page can be the screen a reader lands on — `related` opens one from anywhere —
+        # and it is the screen most often left open while something else changes the
+        # object it is about.
+        self.app.watch_inventory()
+
+    def on_inventory_changed(self, event) -> None:
+        """Redraw when this object changed, and leave when it is gone.
+
+        Reported: `NFS-05` removed from every host, and the page behind the pane went on
+        saying it was mounted on three. A page is about one object, so there are two
+        answers and the wrong one is doing nothing — if the object still exists the page is
+        stale and rebuilds, and if it does not then there is no page to draw and the reader
+        is holding a picture of something that has been deleted.
+        """
+        from .. import inventory
+
+        tag = self.row.get("tag", "")
+        if tag not in event.tags:
+            return
+        try:
+            rows = inventory.rows_for(self.app.session, tag)
+        except Exception as exc:  # noqa: BLE001 - a page that cannot re-read stays put
+            log.debug(f"could not re-read {tag} after a change: {exc}")
+            return
+
+        mine = self.row.get("moref")
+        current = next((row for row in rows if row.get("moref") == mine), None)
+        if current is None:
+            # Gone. Back to the view it was opened from, saying why: a page that closes
+            # itself with no reason reads as the app losing its place.
+            name = self.row.get("name", "?")
+            self.app.pop_screen()
+            self.app.notify(f"{name} is no longer on this vCenter")
+            return
+        # Still here, and something about it moved. The row is replaced as well as
+        # redrawn: every block on the page reads from it, and painting new blocks from the
+        # old row is how a page comes to disagree with itself.
+        self.row = current
+        self.render_all()
+
     def on_resize(self, event: events.Resize) -> None:
         """Rebuild once the resize has settled, rather than during it.
 

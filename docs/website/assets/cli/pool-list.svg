@@ -19,49 +19,49 @@
         font-weight: 700;
     }
 
-    .terminal-2107349357-matrix {
+    .terminal-2168428910-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-2107349357-title {
+    .terminal-2168428910-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-2107349357-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-2107349357-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-2107349357-r3 { fill: #ced6e0 }
-.terminal-2107349357-r4 { fill: #737e8c }
-.terminal-2107349357-r5 { fill: #61bc8d }
+    .terminal-2168428910-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-2168428910-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-2168428910-r3 { fill: #ced6e0 }
+.terminal-2168428910-r4 { fill: #737e8c }
+.terminal-2168428910-r5 { fill: #61bc8d }
     </style>
 
     <defs>
-    <clipPath id="terminal-2107349357-clip-terminal">
+    <clipPath id="terminal-2168428910-clip-terminal">
       <rect x="0" y="0" width="755.4" height="194.2" />
     </clipPath>
-    <clipPath id="terminal-2107349357-line-0">
+    <clipPath id="terminal-2168428910-line-0">
     <rect x="0" y="1.5" width="756.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2107349357-line-1">
+<clipPath id="terminal-2168428910-line-1">
     <rect x="0" y="25.9" width="756.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2107349357-line-2">
+<clipPath id="terminal-2168428910-line-2">
     <rect x="0" y="50.3" width="756.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2107349357-line-3">
+<clipPath id="terminal-2168428910-line-3">
     <rect x="0" y="74.7" width="756.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2107349357-line-4">
+<clipPath id="terminal-2168428910-line-4">
     <rect x="0" y="99.1" width="756.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2107349357-line-5">
+<clipPath id="terminal-2168428910-line-5">
     <rect x="0" y="123.5" width="756.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-2107349357-line-6">
+<clipPath id="terminal-2168428910-line-6">
     <rect x="0" y="147.9" width="756.4" height="24.65"/>
             </clipPath>
     </defs>
@@ -73,17 +73,17 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-2107349357-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-2168428910-clip-terminal)">
     
-    <g class="terminal-2107349357-matrix">
-    <text class="terminal-2107349357-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-2107349357-line-0)">$&#160;</text><text class="terminal-2107349357-r2" x="24.4" y="20" textLength="402.6" clip-path="url(#terminal-2107349357-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;pool&#160;list</text><text class="terminal-2107349357-r3" x="756.4" y="20" textLength="12.2" clip-path="url(#terminal-2107349357-line-0)">
-</text><text class="terminal-2107349357-r3" x="756.4" y="44.4" textLength="12.2" clip-path="url(#terminal-2107349357-line-1)">
-</text><text class="terminal-2107349357-r4" x="24.4" y="68.8" textLength="170.8" clip-path="url(#terminal-2107349357-line-2)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2107349357-r4" x="219.6" y="68.8" textLength="61" clip-path="url(#terminal-2107349357-line-2)">&#160;&#160;VMS</text><text class="terminal-2107349357-r4" x="305" y="68.8" textLength="134.2" clip-path="url(#terminal-2107349357-line-2)">&#160;&#160;CPU&#160;LIMIT</text><text class="terminal-2107349357-r4" x="463.6" y="68.8" textLength="134.2" clip-path="url(#terminal-2107349357-line-2)">&#160;&#160;MEM&#160;LIMIT</text><text class="terminal-2107349357-r4" x="622.2" y="68.8" textLength="134.2" clip-path="url(#terminal-2107349357-line-2)">SHARES&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2107349357-r3" x="756.4" y="68.8" textLength="12.2" clip-path="url(#terminal-2107349357-line-2)">
-</text><text class="terminal-2107349357-r3" x="24.4" y="93.2" textLength="170.8" clip-path="url(#terminal-2107349357-line-3)">Resources&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2107349357-r3" x="219.6" y="93.2" textLength="61" clip-path="url(#terminal-2107349357-line-3)">&#160;&#160;&#160;14</text><text class="terminal-2107349357-r3" x="305" y="93.2" textLength="134.2" clip-path="url(#terminal-2107349357-line-3)">&#160;&#160;126.7&#160;GHz</text><text class="terminal-2107349357-r3" x="463.6" y="93.2" textLength="134.2" clip-path="url(#terminal-2107349357-line-3)">&#160;&#160;&#160;&#160;&#160;243&#160;GB</text><text class="terminal-2107349357-r3" x="622.2" y="93.2" textLength="134.2" clip-path="url(#terminal-2107349357-line-3)">normal&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2107349357-r3" x="756.4" y="93.2" textLength="12.2" clip-path="url(#terminal-2107349357-line-3)">
-</text><text class="terminal-2107349357-r3" x="24.4" y="117.6" textLength="170.8" clip-path="url(#terminal-2107349357-line-4)">zpod-workloads</text><text class="terminal-2107349357-r3" x="219.6" y="117.6" textLength="61" clip-path="url(#terminal-2107349357-line-4)">&#160;&#160;&#160;&#160;2</text><text class="terminal-2107349357-r3" x="305" y="117.6" textLength="134.2" clip-path="url(#terminal-2107349357-line-4)">&#160;&#160;&#160;48.0&#160;GHz</text><text class="terminal-2107349357-r3" x="463.6" y="117.6" textLength="134.2" clip-path="url(#terminal-2107349357-line-4)">&#160;&#160;&#160;&#160;&#160;128&#160;GB</text><text class="terminal-2107349357-r3" x="622.2" y="117.6" textLength="134.2" clip-path="url(#terminal-2107349357-line-4)">custom&#160;8000</text><text class="terminal-2107349357-r3" x="756.4" y="117.6" textLength="12.2" clip-path="url(#terminal-2107349357-line-4)">
-</text><text class="terminal-2107349357-r3" x="756.4" y="142" textLength="12.2" clip-path="url(#terminal-2107349357-line-5)">
-</text><text class="terminal-2107349357-r5" x="24.4" y="166.4" textLength="48.8" clip-path="url(#terminal-2107349357-line-6)">&#160;&#160;&#160;</text><text class="terminal-2107349357-r4" x="73.2" y="166.4" textLength="195.2" clip-path="url(#terminal-2107349357-line-6)">2&#160;resource&#160;pools</text><text class="terminal-2107349357-r3" x="756.4" y="166.4" textLength="12.2" clip-path="url(#terminal-2107349357-line-6)">
-</text><text class="terminal-2107349357-r3" x="756.4" y="190.8" textLength="12.2" clip-path="url(#terminal-2107349357-line-7)">
+    <g class="terminal-2168428910-matrix">
+    <text class="terminal-2168428910-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-2168428910-line-0)">$&#160;</text><text class="terminal-2168428910-r2" x="24.4" y="20" textLength="402.6" clip-path="url(#terminal-2168428910-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;pool&#160;list</text><text class="terminal-2168428910-r3" x="756.4" y="20" textLength="12.2" clip-path="url(#terminal-2168428910-line-0)">
+</text><text class="terminal-2168428910-r3" x="756.4" y="44.4" textLength="12.2" clip-path="url(#terminal-2168428910-line-1)">
+</text><text class="terminal-2168428910-r4" x="24.4" y="68.8" textLength="170.8" clip-path="url(#terminal-2168428910-line-2)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2168428910-r4" x="219.6" y="68.8" textLength="61" clip-path="url(#terminal-2168428910-line-2)">&#160;&#160;VMS</text><text class="terminal-2168428910-r4" x="305" y="68.8" textLength="134.2" clip-path="url(#terminal-2168428910-line-2)">&#160;&#160;CPU&#160;LIMIT</text><text class="terminal-2168428910-r4" x="463.6" y="68.8" textLength="134.2" clip-path="url(#terminal-2168428910-line-2)">&#160;&#160;MEM&#160;LIMIT</text><text class="terminal-2168428910-r4" x="622.2" y="68.8" textLength="134.2" clip-path="url(#terminal-2168428910-line-2)">SHARES&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2168428910-r3" x="756.4" y="68.8" textLength="12.2" clip-path="url(#terminal-2168428910-line-2)">
+</text><text class="terminal-2168428910-r3" x="24.4" y="93.2" textLength="170.8" clip-path="url(#terminal-2168428910-line-3)">Resources&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2168428910-r3" x="219.6" y="93.2" textLength="61" clip-path="url(#terminal-2168428910-line-3)">&#160;&#160;&#160;14</text><text class="terminal-2168428910-r3" x="305" y="93.2" textLength="134.2" clip-path="url(#terminal-2168428910-line-3)">&#160;&#160;126.7&#160;GHz</text><text class="terminal-2168428910-r3" x="463.6" y="93.2" textLength="134.2" clip-path="url(#terminal-2168428910-line-3)">&#160;&#160;&#160;&#160;&#160;244&#160;GB</text><text class="terminal-2168428910-r3" x="622.2" y="93.2" textLength="134.2" clip-path="url(#terminal-2168428910-line-3)">normal&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-2168428910-r3" x="756.4" y="93.2" textLength="12.2" clip-path="url(#terminal-2168428910-line-3)">
+</text><text class="terminal-2168428910-r3" x="24.4" y="117.6" textLength="170.8" clip-path="url(#terminal-2168428910-line-4)">zpod-workloads</text><text class="terminal-2168428910-r3" x="219.6" y="117.6" textLength="61" clip-path="url(#terminal-2168428910-line-4)">&#160;&#160;&#160;&#160;2</text><text class="terminal-2168428910-r3" x="305" y="117.6" textLength="134.2" clip-path="url(#terminal-2168428910-line-4)">&#160;&#160;&#160;48.0&#160;GHz</text><text class="terminal-2168428910-r3" x="463.6" y="117.6" textLength="134.2" clip-path="url(#terminal-2168428910-line-4)">&#160;&#160;&#160;&#160;&#160;128&#160;GB</text><text class="terminal-2168428910-r3" x="622.2" y="117.6" textLength="134.2" clip-path="url(#terminal-2168428910-line-4)">custom&#160;8000</text><text class="terminal-2168428910-r3" x="756.4" y="117.6" textLength="12.2" clip-path="url(#terminal-2168428910-line-4)">
+</text><text class="terminal-2168428910-r3" x="756.4" y="142" textLength="12.2" clip-path="url(#terminal-2168428910-line-5)">
+</text><text class="terminal-2168428910-r5" x="24.4" y="166.4" textLength="48.8" clip-path="url(#terminal-2168428910-line-6)">&#160;&#160;&#160;</text><text class="terminal-2168428910-r4" x="73.2" y="166.4" textLength="195.2" clip-path="url(#terminal-2168428910-line-6)">2&#160;resource&#160;pools</text><text class="terminal-2168428910-r3" x="756.4" y="166.4" textLength="12.2" clip-path="url(#terminal-2168428910-line-6)">
+</text><text class="terminal-2168428910-r3" x="756.4" y="190.8" textLength="12.2" clip-path="url(#terminal-2168428910-line-7)">
 </text>
     </g>
     </g>

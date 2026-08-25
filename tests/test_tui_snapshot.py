@@ -1052,7 +1052,14 @@ def _nfs_fixture(monkeypatch):
     from zcli_vsphere.demo import DemoSession
 
     session = DemoSession()
-    row = next(r for r in session.cached("ds") if r["name"] == "NFS-05")
+    # The share on the fewest hosts, by shape rather than by name: a mount pane lists the
+    # hosts that do *not* have it, so a datastore mounted everywhere gives it nothing to
+    # draw. `NFS-05` is on two of `zcli-qa`'s three hosts on purpose and this picks it —
+    # and keeps picking the right one when the lab is rearranged under these tests, which
+    # it is, because the lab is where the feature gets used.
+    stores = [r for r in session.cached("ds") if (r.get("summary.type") or "").upper()
+              .startswith("NFS")]
+    row = min(stores, key=lambda r: len(r.get("host") or []))
     return row, session.cached("h")
 
 
