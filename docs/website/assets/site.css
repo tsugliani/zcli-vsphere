@@ -87,6 +87,15 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
   border-bottom:1px solid var(--line);}
 .toc a:hover{border-color:var(--accent);}
 
+.pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;
+  margin:0 0 32px;}
+.pcard{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:16px 18px;text-decoration:none;color:var(--ink);}
+.pcard:hover{border-color:var(--accent);}
+.pcard span{display:block;font-weight:600;font-size:.98rem;margin-bottom:4px;}
+.pcard em{display:block;color:var(--muted);font-style:normal;font-size:.86rem;
+  line-height:1.45;}
+
 .gallery{margin:0 0 38px;}
 .gallery h2{font-size:1.15rem;margin:0 0 16px;}
 .gtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;}

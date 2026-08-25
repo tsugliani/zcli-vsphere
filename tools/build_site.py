@@ -404,6 +404,12 @@ def page_html(page: Page) -> str:
         return release_page_html(page)
 
     cases = "\n".join(case_html(page, case) for case in page.cases)
+    if page.slug in SECTION_INDEXES:
+        # A section's door lists what is behind it. Without this the page said what the
+        # section was *for* and left the reader to find the rail — which is the one thing a
+        # landing page has to do, and the reason the use cases page was reported as looking
+        # empty.
+        cases = children_html(page) + cases
     if page.parent == "reference" and len(page.cases) > 3:
         # A chapter is long by design — that is what a chapter is — so it opens with what
         # is in it. Anchors, not links to other pages: the whole chapter is here, and the
@@ -424,6 +430,23 @@ def page_html(page: Page) -> str:
     </header>
     {cases}
     {page.extra}"""
+
+
+# The section pages that open with a list of what is under them. `changelog` is not here:
+# it draws release cards of its own, with a date and a headline on each.
+SECTION_INDEXES = ("use-cases", "reference", "about")
+
+
+def children_html(page: Page) -> str:
+    """The pages under this one, as cards: the title, and the line that says what it is."""
+    cards = "".join(
+        f'<a class="pcard" data-page="{child.slug}" '
+        f'href="{_href(child.slug, bundle=False)}">'
+        f"<span>{html_mod.escape(child.title)}</span>"
+        + (f"<em>{html_mod.escape(child.blurb)}</em>" if child.blurb else "")
+        + "</a>"
+        for child in PAGES if child.parent == page.slug)
+    return f'<div class="pcards">{cards}</div>' if cards else ""
 
 
 def _href(slug: str, *, bundle: bool) -> str:
@@ -593,6 +616,15 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .toc a{color:var(--ink);text-decoration:none;font-size:.92rem;
   border-bottom:1px solid var(--line);}
 .toc a:hover{border-color:var(--accent);}
+
+.pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;
+  margin:0 0 32px;}
+.pcard{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:16px 18px;text-decoration:none;color:var(--ink);}
+.pcard:hover{border-color:var(--accent);}
+.pcard span{display:block;font-weight:600;font-size:.98rem;margin-bottom:4px;}
+.pcard em{display:block;color:var(--muted);font-style:normal;font-size:.86rem;
+  line-height:1.45;}
 
 .gallery{margin:0 0 38px;}
 .gallery h2{font-size:1.15rem;margin:0 0 16px;}
