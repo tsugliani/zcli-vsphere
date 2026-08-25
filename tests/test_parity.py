@@ -1599,6 +1599,12 @@ def test_no_info_section_carries_a_drawing():
     session = DemoSession()
     drawings = set("█░▁▂▃▄▅▆▇●○✓✗↑—│┤┬─╭╮╰╯▸")
 
+    # Digits that are an identifier rather than a quantity. A VMware Tools version is a
+    # build number — vCenter answers `13312`, not `13.3.12` — and the fixture said
+    # `12.4.5` until the estate was recorded from a real vCenter, which is how a rule
+    # meant to catch display text in JSON came to be aimed at the API's own answer.
+    NUMERIC_IDENTIFIERS = {"vm.vmware-tools.version"}
+
     def offences(where: str, value) -> list[str]:
         if isinstance(value, dict):
             return [problem for key, item in value.items()
@@ -1609,7 +1615,7 @@ def test_no_info_section_carries_a_drawing():
         if isinstance(value, str):
             if set(value) & drawings:
                 return [f"{where} = {value[:60]!r}"]
-            if value.isdigit():
+            if value.isdigit() and where not in NUMERIC_IDENTIFIERS:
                 return [f"{where} = {value!r} (a number as a string)"]
         return []
 

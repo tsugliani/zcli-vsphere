@@ -1,0 +1,173 @@
+#!/usr/bin/env python
+"""Record one live vCenter's inventory into the file the demo fixture renders from.
+
+The screenshots used to come from a Python literal in ``demo.py`` that somebody kept in
+step with the lab by hand. It drifted, the way a second copy always does: the fixture
+called its estate ``cloud`` while pointing at ``vcsa.zcli-qa.zpod.io``, so every picture
+on the website named one vCenter and showed another. This is the half of the fix that
+does not depend on remembering — the estate is read from the vCenter and written to a
+file, and refreshing it is one command rather than an afternoon of editing dicts.
+
+    uv run python tools/record_estate.py zcli-qa
+    uv run python tools/record_estate.py cloud --out zcli_vsphere/estates/cloud.json
+
+What is recorded is the *inventory*: the rows a property collector hands back, which is
+exactly the shape ``demo.py`` already serves. What is not recorded is virtual hardware —
+disks, NICs, CD drives, OVF properties. Those stay synthesised by ``demo._wire`` for two
+reasons: the synthesis is what makes a screenshot deterministic, and recording real
+hardware would drag real MAC addresses and datastore paths into a repository that
+publishes its fixtures to a website.
+
+Read-only by construction: this calls the same collectors ``find`` and ``ls`` do, and
+nothing else. It refuses any environment outside the lab domains, because the operator's
+own configuration on this machine holds production estates and a recorder pointed at one
+would write it into the repository.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from pyVmomi import vmodl  # noqa: E402
+
+from zcli_vsphere import config, inventory, vsphere  # noqa: E402
+from zcli_vsphere.objects import TYPES  # noqa: E402
+
+# The estates a picture may be taken of. Same list `cli_shots.py` guards its captures
+# with, and for the same reason: these are nested, disposable labs built to validate this
+# tool, and anything else is somebody's actual infrastructure.
+LAB_DOMAINS = (".zpod.io", ".zpod.lab", ".cloud.lab")
+
+OUT_DIR = ROOT / "zcli_vsphere" / "estates"
+
+# Keys whose value is a secret wherever it appears. The recorder writes into a repository
+# that publishes its fixtures, so this is an allowlist inverted: a key that looks like a
+# credential is dropped rather than reviewed later by somebody reading a 4000-line diff.
+SECRET_KEY = re.compile(r"password|passwd|secret|token|credential|licen[sc]e|serial|"
+                        r"thumbprint|privatekey|sessionid", re.I)
+
+
+def _is_lab(host: str) -> bool:
+    return any(str(host or "").lower().endswith(domain) for domain in LAB_DOMAINS)
+
+
+def _moid(value) -> str | None:
+    """The managed object id of anything pyVmomi hands back, or None if it is not one."""
+    moid = getattr(value, "_moId", None)
+    return str(moid) if moid else None
+
+
+def _plain(value):
+    """One property value, as something JSON can hold and the loader can rebuild.
+
+    Four shapes, because a vCenter answers in four. Managed objects become
+    ``{"$ref": moid}`` and lists of them become ``{"$count": n}`` — the count rather than
+    the members deliberately, since ``demo._wire`` derives every edge in the fixture from
+    inventory paths, and a recorded member list would be a second copy of something
+    already stated. Data objects — a resource pool's usage, an allocation's shares — keep
+    their type and their fields, because the pages read them as objects and a pyVmomi
+    repr in a string is not one: recording those as ``str(value)`` is what made the first
+    recording draw an empty resource-pool pane. Times become ``{"$date": ...}`` so a
+    loader hands back a datetime rather than a string that only looks like one.
+    """
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, datetime):
+        return {"$date": value.isoformat(timespec="seconds")}
+    moid = _moid(value)
+    if moid:
+        return {"$ref": moid}
+    if isinstance(value, (list, tuple)):
+        if all(item is None or _moid(item) for item in value):
+            return {"$count": len(value)}
+        return [_plain(item) for item in value]
+    if isinstance(value, vmodl.DynamicData):
+        return {
+            "$type": type(value).__name__,
+            "fields": {
+                prop.name: _plain(getattr(value, prop.name, None))
+                for prop in type(value)._GetPropertyList()
+                if getattr(value, prop.name, None) is not None
+                and prop.name != "dynamicProperty"
+            },
+        }
+    return str(value)
+
+
+def _scrubbed(row: dict) -> dict:
+    out = {}
+    for key, value in row.items():
+        if SECRET_KEY.search(key):
+            continue
+        if isinstance(value, str) and SECRET_KEY.search(value) and "=" in value:
+            continue
+        out[key] = _plain(value)
+    return out
+
+
+def record(env_name: str) -> dict:
+    cfg = config.load()
+    env = config.resolve_env(cfg, env_name)
+    if env.name != env_name:
+        raise SystemExit(
+            f"asked for {env_name!r} and resolved {env.name!r} — name the environment "
+            f"explicitly rather than letting the default answer")
+    if not _is_lab(env.host):
+        raise SystemExit(
+            f"{env.name} is {env.host}, which is not one of {', '.join(LAB_DOMAINS)} — "
+            f"a recorder writes what it reads into this repository, so it records labs "
+            f"only")
+
+    print(f"connecting to {env.name} · {env.host}", file=sys.stderr)
+    session = vsphere.connect(env)
+
+    rows: dict[str, list[dict]] = {}
+    for tag in TYPES:
+        found = inventory.rows_for(session, tag)
+        rows[tag] = [_scrubbed(row) for row in found]
+        print(f"  {tag:<4} {len(found):>4} rows", file=sys.stderr)
+
+    about = session.content.about
+    return {
+        "meta": {
+            "env": env.name,
+            "host": env.host,
+            "user": env.user,
+            "api_version": getattr(about, "apiVersion", None),
+            "product": getattr(about, "fullName", None),
+            # Every relative time in the fixture is measured from this, so a recording made
+            # today and one made in a month render the same ages rather than differing by
+            # a month in every timestamp on screen.
+            "captured_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "recorded_by": "tools/record_estate.py",
+        },
+        "rows": rows,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("env", help="the environment to record, by name")
+    parser.add_argument("--out", type=Path, help="where to write it")
+    args = parser.parse_args(argv)
+
+    estate = record(args.env)
+    where = args.out or OUT_DIR / f"{args.env}.json"
+    where.parent.mkdir(parents=True, exist_ok=True)
+    where.write_text(json.dumps(estate, indent=1, sort_keys=True) + "\n")
+
+    total = sum(len(rows) for rows in estate["rows"].values())
+    print(f"wrote {where.relative_to(ROOT)} · {total} rows", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

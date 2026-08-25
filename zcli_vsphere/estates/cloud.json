@@ -1,0 +1,1592 @@
+{
+ "meta": {
+  "api_version": "8.0.3.0",
+  "captured_at": "2026-08-25T09:36:54+00:00",
+  "env": "cloud",
+  "host": "vcsa.cloud.zpod.io",
+  "product": "VMware vCenter Server 8.0.3 build-25413364",
+  "recorded_by": "tools/record_estate.py",
+  "user": "administrator@cloud.zpod.io"
+ },
+ "rows": {
+  "cl": [
+   {
+    "configuration.dasConfig.enabled": true,
+    "configuration.drsConfig.defaultVmBehavior": "fullyAutomated",
+    "configuration.drsConfig.enabled": true,
+    "datastore": {
+     "$count": 3
+    },
+    "host": {
+     "$count": 3
+    },
+    "moref": "domain-c9",
+    "name": "Cluster",
+    "network": {
+     "$count": 2
+    },
+    "obj": {
+     "$ref": "domain-c9"
+    },
+    "parent": {
+     "$ref": "group-h5"
+    },
+    "path": "/Datacenter/host/Cluster",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "summary": {
+     "$type": "vim.ClusterComputeResource.Summary",
+     "fields": {
+      "admissionControlInfo": {
+       "$type": "vim.cluster.FailoverLevelAdmissionControlInfo",
+       "fields": {
+        "currentFailoverLevel": 0
+       }
+      },
+      "clusterMaintenanceModeStatus": "notInMaintenanceMode",
+      "currentBalance": 195,
+      "currentEVCGraphicsModeKey": "",
+      "currentFailoverLevel": 0,
+      "dasData": {
+       "$type": "vim.cluster.DasDataSummary",
+       "fields": {
+        "clusterConfigVersion": 26,
+        "compatListVersion": 90,
+        "hostListVersion": 36
+       }
+      },
+      "drsScore": 88,
+      "effectiveCpu": 42202,
+      "effectiveMemory": 99624,
+      "numCpuCores": 18,
+      "numCpuThreads": 18,
+      "numEffectiveHosts": 3,
+      "numHosts": 3,
+      "numVmotions": 315,
+      "numVmsPerDrsScoreBucket": [
+       1,
+       0,
+       0,
+       4,
+       7
+      ],
+      "overallStatus": "green",
+      "targetBalance": 163,
+      "totalCpu": 55674,
+      "totalMemory": 154602934272,
+      "usageSummary": {
+       "$type": "vim.cluster.UsageSummary",
+       "fields": {
+        "cpuDemandMhz": 9489,
+        "cpuEntitledMhz": 8434,
+        "cpuReservationMhz": 6000,
+        "memDemandMB": 31900,
+        "memEntitledMB": 52817,
+        "memReservationMB": 25839,
+        "poweredOffCpuReservationMhz": 0,
+        "poweredOffMemReservationMB": 0,
+        "poweredOffVmCount": 4,
+        "statsGenNumber": 8441,
+        "totalCpuCapacityMhz": 42202,
+        "totalMemCapacityMB": 99624,
+        "totalVmCount": 16
+       }
+      },
+      "vcsHealthStatus": "healthy",
+      "vcsSlots": {
+       "$count": 0
+      }
+     }
+    },
+    "tag": "cl"
+   }
+  ],
+  "dc": [
+   {
+    "moref": "datacenter-3",
+    "name": "Datacenter",
+    "obj": {
+     "$ref": "datacenter-3"
+    },
+    "parent": {
+     "$ref": "group-d1"
+    },
+    "path": "/Datacenter",
+    "tag": "dc"
+   }
+  ],
+  "ds": [
+   {
+    "host": [
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-12"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/3dcd3f76-5262a74f",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-18"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/3dcd3f76-5262a74f",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-15"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/3dcd3f76-5262a74f",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     }
+    ],
+    "moref": "datastore-13",
+    "name": "NFS-01",
+    "obj": {
+     "$ref": "datastore-13"
+    },
+    "parent": {
+     "$ref": "group-s6"
+    },
+    "path": "/Datacenter/datastore/NFS-01",
+    "summary.accessible": true,
+    "summary.capacity": 1081099079680,
+    "summary.freeSpace": 820651499520,
+    "summary.maintenanceMode": "normal",
+    "summary.multipleHostAccess": true,
+    "summary.type": "NFS",
+    "summary.uncommitted": 2383931183104,
+    "tag": "ds",
+    "vm": {
+     "$count": 13
+    }
+   },
+   {
+    "host": [
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-12"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/6d50d89a-a1fc4b5a",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-18"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/6d50d89a-a1fc4b5a",
+         "vmknicActive": true,
+         "vmknicName": "vmk0"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-15"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/6d50d89a-a1fc4b5a",
+         "vmknicActive": true,
+         "vmknicName": "vmk0"
+        }
+       }
+      }
+     }
+    ],
+    "moref": "datastore-3011",
+    "name": "NFS-02",
+    "obj": {
+     "$ref": "datastore-3011"
+    },
+    "parent": {
+     "$ref": "group-s6"
+    },
+    "path": "/Datacenter/datastore/NFS-02",
+    "summary.accessible": true,
+    "summary.capacity": 1081099079680,
+    "summary.freeSpace": 820649545728,
+    "summary.maintenanceMode": "normal",
+    "summary.multipleHostAccess": true,
+    "summary.type": "NFS",
+    "summary.uncommitted": 99008270336,
+    "tag": "ds",
+    "vm": {
+     "$count": 2
+    }
+   },
+   {
+    "host": [
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-12"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/2aa83ba9-75851758",
+         "vmknicActive": true,
+         "vmknicName": "vmk0"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-18"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/2aa83ba9-75851758",
+         "vmknicActive": true,
+         "vmknicName": "vmk0"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-15"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/2aa83ba9-75851758",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     }
+    ],
+    "moref": "datastore-3010",
+    "name": "NFS-03",
+    "obj": {
+     "$ref": "datastore-3010"
+    },
+    "parent": {
+     "$ref": "group-s6"
+    },
+    "path": "/Datacenter/datastore/NFS-03",
+    "summary.accessible": true,
+    "summary.capacity": 1081099079680,
+    "summary.freeSpace": 820649545728,
+    "summary.maintenanceMode": "normal",
+    "summary.multipleHostAccess": true,
+    "summary.type": "NFS",
+    "summary.uncommitted": 49507115008,
+    "tag": "ds",
+    "vm": {
+     "$count": 1
+    }
+   }
+  ],
+  "dvs": [
+   {
+    "config.uuid": "50 18 4d fd a3 f9 37 de-a0 91 bf 6c 37 30 69 10",
+    "moref": "dvs-20",
+    "name": "DSwitch",
+    "obj": {
+     "$ref": "dvs-20"
+    },
+    "parent": {
+     "$ref": "group-n7"
+    },
+    "path": "/Datacenter/network/DSwitch",
+    "summary.hostMember": {
+     "$count": 3
+    },
+    "summary.numPorts": 140,
+    "tag": "dvs"
+   }
+  ],
+  "f": [
+   {
+    "childEntity": {
+     "$count": 3
+    },
+    "moref": "group-s6",
+    "name": "datastore",
+    "obj": {
+     "$ref": "group-s6"
+    },
+    "parent": {
+     "$ref": "datacenter-3"
+    },
+    "path": "/Datacenter/datastore",
+    "tag": "f"
+   },
+   {
+    "childEntity": {
+     "$count": 1
+    },
+    "moref": "group-v33",
+    "name": "dfgdfgdfg",
+    "obj": {
+     "$ref": "group-v33"
+    },
+    "parent": {
+     "$ref": "group-v4"
+    },
+    "path": "/Datacenter/vm/dfgdfgdfg",
+    "tag": "f"
+   },
+   {
+    "childEntity": {
+     "$count": 2
+    },
+    "moref": "group-v11",
+    "name": "Discovered virtual machine",
+    "obj": {
+     "$ref": "group-v11"
+    },
+    "parent": {
+     "$ref": "group-v4"
+    },
+    "path": "/Datacenter/vm/Discovered virtual machine",
+    "tag": "f"
+   },
+   {
+    "childEntity": {
+     "$count": 1
+    },
+    "moref": "group-h5",
+    "name": "host",
+    "obj": {
+     "$ref": "group-h5"
+    },
+    "parent": {
+     "$ref": "datacenter-3"
+    },
+    "path": "/Datacenter/host",
+    "tag": "f"
+   },
+   {
+    "childEntity": {
+     "$count": 3
+    },
+    "moref": "group-n7",
+    "name": "network",
+    "obj": {
+     "$ref": "group-n7"
+    },
+    "parent": {
+     "$ref": "datacenter-3"
+    },
+    "path": "/Datacenter/network",
+    "tag": "f"
+   },
+   {
+    "childEntity": {
+     "$count": 2
+    },
+    "moref": "group-v8",
+    "name": "vCLS",
+    "obj": {
+     "$ref": "group-v8"
+    },
+    "parent": {
+     "$ref": "group-v4"
+    },
+    "path": "/Datacenter/vm/vCLS",
+    "tag": "f"
+   },
+   {
+    "childEntity": {
+     "$count": 8
+    },
+    "moref": "group-v4",
+    "name": "vm",
+    "obj": {
+     "$ref": "group-v4"
+    },
+    "parent": {
+     "$ref": "datacenter-3"
+    },
+    "path": "/Datacenter/vm",
+    "tag": "f"
+   },
+   {
+    "childEntity": {
+     "$count": 9
+    },
+    "moref": "group-v99",
+    "name": "zcli-templates",
+    "obj": {
+     "$ref": "group-v99"
+    },
+    "parent": {
+     "$ref": "group-v4"
+    },
+    "path": "/Datacenter/vm/zcli-templates",
+    "tag": "f"
+   }
+  ],
+  "h": [
+   {
+    "config.product.build": "24414501",
+    "config.product.version": "8.0.3",
+    "datastore": {
+     "$count": 3
+    },
+    "moref": "host-15",
+    "name": "esxi11.cloud.zpod.io",
+    "network": {
+     "$count": 2
+    },
+    "obj": {
+     "$ref": "host-15"
+    },
+    "parent": {
+     "$ref": "domain-c9"
+    },
+    "path": "/Datacenter/host/Cluster/esxi11.cloud.zpod.io",
+    "runtime.bootTime": {
+     "$date": "2026-06-19T11:24:09+00:00"
+    },
+    "runtime.connectionState": "connected",
+    "runtime.inMaintenanceMode": false,
+    "runtime.powerState": "poweredOn",
+    "summary.hardware.cpuMhz": 3093,
+    "summary.hardware.cpuModel": "Intel(R) Xeon(R) Gold 6242R CPU @ 3.10GHz",
+    "summary.hardware.memorySize": 51534311424,
+    "summary.hardware.model": "VMware7,1",
+    "summary.hardware.numCpuCores": 6,
+    "summary.hardware.numCpuPkgs": 6,
+    "summary.hardware.vendor": "VMware, Inc.",
+    "summary.quickStats.overallCpuUsage": 6065,
+    "summary.quickStats.overallMemoryUsage": 33751,
+    "tag": "h",
+    "vm": {
+     "$count": 8
+    }
+   },
+   {
+    "config.product.build": "24414501",
+    "config.product.version": "8.0.3",
+    "datastore": {
+     "$count": 3
+    },
+    "moref": "host-18",
+    "name": "esxi12.cloud.zpod.io",
+    "network": {
+     "$count": 2
+    },
+    "obj": {
+     "$ref": "host-18"
+    },
+    "parent": {
+     "$ref": "domain-c9"
+    },
+    "path": "/Datacenter/host/Cluster/esxi12.cloud.zpod.io",
+    "runtime.bootTime": {
+     "$date": "2026-08-18T12:31:01+00:00"
+    },
+    "runtime.connectionState": "connected",
+    "runtime.inMaintenanceMode": false,
+    "runtime.powerState": "poweredOn",
+    "summary.hardware.cpuMhz": 3093,
+    "summary.hardware.cpuModel": "Intel(R) Xeon(R) Gold 6242R CPU @ 3.10GHz",
+    "summary.hardware.memorySize": 51534311424,
+    "summary.hardware.model": "VMware7,1",
+    "summary.hardware.numCpuCores": 6,
+    "summary.hardware.numCpuPkgs": 6,
+    "summary.hardware.vendor": "VMware, Inc.",
+    "summary.quickStats.overallCpuUsage": 1714,
+    "summary.quickStats.overallMemoryUsage": 35550,
+    "tag": "h",
+    "vm": {
+     "$count": 3
+    }
+   },
+   {
+    "config.product.build": "24414501",
+    "config.product.version": "8.0.3",
+    "datastore": {
+     "$count": 3
+    },
+    "moref": "host-12",
+    "name": "esxi13.cloud.zpod.io",
+    "network": {
+     "$count": 2
+    },
+    "obj": {
+     "$ref": "host-12"
+    },
+    "parent": {
+     "$ref": "domain-c9"
+    },
+    "path": "/Datacenter/host/Cluster/esxi13.cloud.zpod.io",
+    "runtime.bootTime": {
+     "$date": "2026-06-19T11:24:09+00:00"
+    },
+    "runtime.connectionState": "connected",
+    "runtime.inMaintenanceMode": false,
+    "runtime.powerState": "poweredOn",
+    "summary.hardware.cpuMhz": 3093,
+    "summary.hardware.cpuModel": "Intel(R) Xeon(R) Gold 6242R CPU @ 3.10GHz",
+    "summary.hardware.memorySize": 51534311424,
+    "summary.hardware.model": "VMware7,1",
+    "summary.hardware.numCpuCores": 6,
+    "summary.hardware.numCpuPkgs": 6,
+    "summary.hardware.vendor": "VMware, Inc.",
+    "summary.quickStats.overallCpuUsage": 1190,
+    "summary.quickStats.overallMemoryUsage": 31208,
+    "tag": "h",
+    "vm": {
+     "$count": 7
+    }
+   }
+  ],
+  "pg": [
+   {
+    "_key": "dvportgroup-21",
+    "_kind": "dvpg",
+    "_ports": "12",
+    "_switch": "DSwitch",
+    "_switch_ref": "dvs-20",
+    "_uplink": true,
+    "_vlan": "0-4094",
+    "host": {
+     "$count": 3
+    },
+    "moref": "dvportgroup-21",
+    "name": "DSwitch-DVUplinks-20",
+    "obj": {
+     "$ref": "dvportgroup-21"
+    },
+    "parent": {
+     "$ref": "group-n7"
+    },
+    "path": "/Datacenter/network/DSwitch-DVUplinks-20",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": {
+     "$count": 0
+    }
+   },
+   {
+    "_key": "dvportgroup-22",
+    "_kind": "dvpg",
+    "_ports": "128",
+    "_switch": "DSwitch",
+    "_switch_ref": "dvs-20",
+    "_uplink": false,
+    "_vlan": "0",
+    "host": {
+     "$count": 3
+    },
+    "moref": "dvportgroup-22",
+    "name": "VM Network",
+    "obj": {
+     "$ref": "dvportgroup-22"
+    },
+    "parent": {
+     "$ref": "group-n7"
+    },
+    "path": "/Datacenter/network/VM Network",
+    "summary.accessible": true,
+    "tag": "pg",
+    "vm": {
+     "$count": 16
+    }
+   }
+  ],
+  "pod": [],
+  "rp": [
+   {
+    "config.cpuAllocation": {
+     "$type": "vim.ResourceAllocationInfo",
+     "fields": {
+      "expandableReservation": true,
+      "limit": 42202,
+      "reservation": 42202,
+      "shares": {
+       "$type": "vim.SharesInfo",
+       "fields": {
+        "level": "normal",
+        "shares": 4000
+       }
+      }
+     }
+    },
+    "config.memoryAllocation": {
+     "$type": "vim.ResourceAllocationInfo",
+     "fields": {
+      "expandableReservation": true,
+      "limit": 99539,
+      "reservation": 99539,
+      "shares": {
+       "$type": "vim.SharesInfo",
+       "fields": {
+        "level": "normal",
+        "shares": 163840
+       }
+      }
+     }
+    },
+    "moref": "resgroup-10",
+    "name": "Resources",
+    "obj": {
+     "$ref": "resgroup-10"
+    },
+    "owner": {
+     "$ref": "domain-c9"
+    },
+    "parent": {
+     "$ref": "domain-c9"
+    },
+    "path": "/Datacenter/host/Cluster/Resources",
+    "resourcePool": {
+     "$count": 0
+    },
+    "runtime.cpu": {
+     "$type": "vim.ResourcePool.ResourceUsage",
+     "fields": {
+      "maxUsage": 42202,
+      "overallUsage": 7136,
+      "reservationUsed": 6000,
+      "reservationUsedForVm": 6000,
+      "unreservedForPool": 36202,
+      "unreservedForVm": 36202
+     }
+    },
+    "runtime.memory": {
+     "$type": "vim.ResourcePool.ResourceUsage",
+     "fields": {
+      "maxUsage": 104370012160,
+      "overallUsage": 91238694912,
+      "reservationUsed": 27094155264,
+      "reservationUsedForVm": 27094155264,
+      "unreservedForPool": 77275856896,
+      "unreservedForVm": 77275856896
+     }
+    },
+    "runtime.overallStatus": "green",
+    "summary.configuredMemoryMB": 115712,
+    "summary.quickStats": {
+     "$type": "vim.ResourcePool.Summary.QuickStats",
+     "fields": {
+      "balloonedMemory": 0,
+      "compressedMemory": 111876,
+      "consumedOverheadMemory": 702,
+      "distributedCpuEntitlement": 8187,
+      "distributedMemoryEntitlement": 52817,
+      "guestMemoryUsage": 15996,
+      "hostMemoryUsage": 87012,
+      "overallCpuDemand": 8372,
+      "overallCpuUsage": 7136,
+      "overheadMemory": 1064,
+      "privateMemory": 86259,
+      "sharedMemory": 6589,
+      "staticCpuEntitlement": 42202,
+      "staticMemoryEntitlement": 99535,
+      "swappedMemory": 744
+     }
+    },
+    "tag": "rp",
+    "vm": {
+     "$count": 15
+    }
+   }
+  ],
+  "tpl": [
+   {
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "50187b97-4809-4baa-5ec6-88716054c3e5",
+    "config.memoryHotAddEnabled": false,
+    "config.template": true,
+    "config.uuid": "421823e3-8d8c-4e96-1f2b-1203cd489534",
+    "config.version": "vmx-14",
+    "guest.toolsRunningStatus": "guestToolsNotRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-125",
+    "name": "zbox-13.4",
+    "obj": {
+     "$ref": "vm-125"
+    },
+    "parent": {
+     "$ref": "group-v99"
+    },
+    "path": "/Datacenter/vm/zcli-templates/zbox-13.4",
+    "runtime.host": {
+     "$ref": "host-15"
+    },
+    "runtime.powerState": "poweredOff",
+    "summary.quickStats.guestMemoryUsage": 0,
+    "summary.quickStats.hostMemoryUsage": 0,
+    "summary.quickStats.overallCpuUsage": 0,
+    "summary.storage.committed": 2464434711,
+    "summary.storage.uncommitted": 57509576704,
+    "tag": "tpl"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "50184833-0657-fbe3-29be-f4703f72586c",
+    "config.memoryHotAddEnabled": false,
+    "config.template": true,
+    "config.uuid": "42186933-57c5-380a-ee58-bbd35b1ff442",
+    "config.version": "vmx-14",
+    "guest.toolsRunningStatus": "guestToolsNotRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-3016",
+    "name": "zbox-13.5",
+    "obj": {
+     "$ref": "vm-3016"
+    },
+    "parent": {
+     "$ref": "group-v99"
+    },
+    "path": "/Datacenter/vm/zcli-templates/zbox-13.5",
+    "runtime.host": {
+     "$ref": "host-15"
+    },
+    "runtime.powerState": "poweredOff",
+    "summary.quickStats.guestMemoryUsage": 0,
+    "summary.quickStats.hostMemoryUsage": 0,
+    "summary.quickStats.overallCpuUsage": 0,
+    "summary.storage.committed": 2751416855,
+    "summary.storage.uncommitted": 57222594560,
+    "tag": "tpl"
+   },
+   {
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "50186e07-9af7-b330-1e8d-b0a69856afc7",
+    "config.memoryHotAddEnabled": false,
+    "config.template": true,
+    "config.uuid": "4218a767-5aa5-bff2-7be0-fc0e2f43171e",
+    "config.version": "vmx-14",
+    "guest.toolsRunningStatus": "guestToolsNotRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-111",
+    "name": "zbox-13.6",
+    "obj": {
+     "$ref": "vm-111"
+    },
+    "parent": {
+     "$ref": "group-v99"
+    },
+    "path": "/Datacenter/vm/zcli-templates/zbox-13.6",
+    "runtime.host": {
+     "$ref": "host-15"
+    },
+    "runtime.powerState": "poweredOff",
+    "summary.quickStats.guestMemoryUsage": 0,
+    "summary.quickStats.hostMemoryUsage": 0,
+    "summary.quickStats.overallCpuUsage": 0,
+    "summary.storage.committed": 2494188054,
+    "summary.storage.uncommitted": 57479823360,
+    "tag": "tpl"
+   }
+  ],
+  "va": [],
+  "vc": [
+   {
+    "about.apiVersion": "8.0.3.0",
+    "about.build": "25413364",
+    "about.fullName": "VMware vCenter Server 8.0.3 build-25413364",
+    "about.name": "VMware vCenter Server",
+    "about.osType": "linux-x64",
+    "about.version": "8.0.3",
+    "env": "cloud",
+    "insecure": true,
+    "moref": "vcenter",
+    "name": "vcsa.cloud.zpod.io",
+    "obj": null,
+    "path": "/",
+    "port": 443,
+    "tag": "vc",
+    "user": "administrator@cloud.zpod.io"
+   }
+  ],
+  "vm": [
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 2,
+    "config.instanceUuid": "5018a646-02ab-859c-2d7d-ed68f105ec14",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "4218b2a4-a0db-91d6-f9fb-145d801852a6",
+    "config.version": "vmx-21",
+    "guest.hostName": "zbox",
+    "guest.ipAddress": "10.60.60.57",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-3012",
+    "name": "guestset01",
+    "obj": {
+     "$ref": "vm-3012"
+    },
+    "parent": {
+     "$ref": "group-v99"
+    },
+    "path": "/Datacenter/vm/zcli-templates/guestset01",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-08-23T15:59:52+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-15"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 122,
+    "summary.quickStats.hostMemoryUsage": 1683,
+    "summary.quickStats.overallCpuUsage": 30,
+    "summary.runtime.maxCpuUsage": 6186,
+    "summary.storage.committed": 3048805613,
+    "summary.storage.uncommitted": 50682073088,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 2,
+    "config.instanceUuid": "5018ca66-62ee-0cb4-2c01-e6e4470b0039",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "4218fea4-0f45-b4d1-333e-fff1fbd11e1c",
+    "config.version": "vmx-21",
+    "guest.hostName": "zbox",
+    "guest.ipAddress": "10.60.60.56",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-3013",
+    "name": "guestset02",
+    "obj": {
+     "$ref": "vm-3013"
+    },
+    "parent": {
+     "$ref": "group-v99"
+    },
+    "path": "/Datacenter/vm/zcli-templates/guestset02",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-08-23T16:01:16+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-12"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 40,
+    "summary.quickStats.hostMemoryUsage": 1667,
+    "summary.quickStats.overallCpuUsage": 30,
+    "summary.runtime.maxCpuUsage": 6186,
+    "summary.storage.committed": 3057559907,
+    "summary.storage.uncommitted": 50632773632,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Ubuntu Linux (64-bit)",
+    "config.hardware.memoryMB": 24576,
+    "config.hardware.numCPU": 6,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "5018cee0-43c4-16dc-a405-c55a6673a5b1",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "4218614d-da6b-6f1f-1ce8-8086068729a4",
+    "config.version": "vmx-13",
+    "guest.hostName": "nsx",
+    "guest.ipAddress": "10.60.60.20",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "12389",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-24",
+    "name": "nsx",
+    "obj": {
+     "$ref": "vm-24"
+    },
+    "parent": {
+     "$ref": "group-v4"
+    },
+    "path": "/Datacenter/vm/nsx",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-08-18T12:32:35+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-15"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 8110,
+    "summary.quickStats.hostMemoryUsage": 24690,
+    "summary.quickStats.overallCpuUsage": 4670,
+    "summary.runtime.maxCpuUsage": 18558,
+    "summary.storage.committed": 56337347543,
+    "summary.storage.uncommitted": 265786273792,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "501892af-b856-335e-2d61-aca17577e355",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "4218ec07-5328-861d-a76c-c7bdf8577481",
+    "config.version": "vmx-14",
+    "guest.hostName": "zbox",
+    "guest.ipAddress": "192.168.42.42",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-1017",
+    "name": "ploooup",
+    "obj": {
+     "$ref": "vm-1017"
+    },
+    "parent": {
+     "$ref": "group-v99"
+    },
+    "path": "/Datacenter/vm/zcli-templates/ploooup",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-08-13T12:44:39+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-15"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 40,
+    "summary.quickStats.hostMemoryUsage": 1141,
+    "summary.quickStats.overallCpuUsage": 30,
+    "summary.runtime.maxCpuUsage": 6186,
+    "summary.storage.committed": 3504625750,
+    "summary.storage.uncommitted": 50184249344,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "5018024e-bab9-5ff5-5413-71c6974a3379",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "42187af6-0b35-b163-8c2e-6eed1ee25fe9",
+    "config.version": "vmx-14",
+    "guest.hostName": "zbox",
+    "guest.ipAddress": "10.60.60.52",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-1044",
+    "name": "sdfsdfsfd",
+    "obj": {
+     "$ref": "vm-1044"
+    },
+    "parent": {
+     "$ref": "group-v99"
+    },
+    "path": "/Datacenter/vm/zcli-templates/sdfsdfsfd",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-08-13T14:29:44+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-12"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 40,
+    "summary.quickStats.hostMemoryUsage": 1487,
+    "summary.quickStats.overallCpuUsage": 30,
+    "summary.runtime.maxCpuUsage": 6186,
+    "summary.storage.committed": 4182781374,
+    "summary.storage.uncommitted": 49506091008,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "5018917d-1506-6fd5-a846-3618c40c0c81",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "4218a4a8-8f82-e09d-7418-89e2d85e8b73",
+    "config.version": "vmx-14",
+    "guest.toolsRunningStatus": "guestToolsNotRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-1039",
+    "name": "sdfsjdfs",
+    "obj": {
+     "$ref": "vm-1039"
+    },
+    "parent": {
+     "$ref": "group-v99"
+    },
+    "path": "/Datacenter/vm/zcli-templates/sdfsjdfs",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.host": {
+     "$ref": "host-12"
+    },
+    "runtime.powerState": "poweredOff",
+    "summary.quickStats.guestMemoryUsage": 0,
+    "summary.quickStats.hostMemoryUsage": 0,
+    "summary.quickStats.overallCpuUsage": 0,
+    "summary.storage.committed": 2494188472,
+    "summary.storage.uncommitted": 57479823360,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "5018bcac-85ad-6ca6-759f-99ac45c84974",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "4218010b-bc8a-0795-11c5-e8d044325267",
+    "config.version": "vmx-14",
+    "guest.hostName": "zbox",
+    "guest.ipAddress": "10.60.60.55",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-1020",
+    "name": "testtmp",
+    "obj": {
+     "$ref": "vm-1020"
+    },
+    "parent": {
+     "$ref": "group-v99"
+    },
+    "path": "/Datacenter/vm/zcli-templates/testtmp",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-08-13T13:15:24+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-18"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 40,
+    "summary.quickStats.hostMemoryUsage": 1545,
+    "summary.quickStats.overallCpuUsage": 30,
+    "summary.runtime.maxCpuUsage": 6186,
+    "summary.storage.committed": 3918054092,
+    "summary.storage.uncommitted": 103457906688,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "VMware vCloud Director",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Other 3.x or later Linux (64-bit)",
+    "config.hardware.memoryMB": 12288,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "5018cede-3dc8-8974-e47d-9091f080ab8f",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "4218133a-ead8-2da9-6d5a-c9313540c83c",
+    "config.version": "vmx-10",
+    "guest.hostName": "vcd.cloud.zpod.io",
+    "guest.ipAddress": "10.60.60.40",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "13312",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-25",
+    "name": "vcd",
+    "obj": {
+     "$ref": "vm-25"
+    },
+    "parent": {
+     "$ref": "group-v4"
+    },
+    "path": "/Datacenter/vm/vcd",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-06-19T12:11:45+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-12"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 3317,
+    "summary.quickStats.hostMemoryUsage": 12251,
+    "summary.quickStats.overallCpuUsage": 866,
+    "summary.runtime.maxCpuUsage": 6186,
+    "summary.storage.committed": 60988282957,
+    "summary.storage.uncommitted": 62252875776,
+    "tag": "vm"
+   },
+   {
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "VMware Photon CRX (64-bit)",
+    "config.hardware.memoryMB": 160,
+    "config.hardware.numCPU": 1,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "52286c76-c517-fda7-ac1a-21865e0f934b",
+    "config.managedBy": {
+     "$type": "vim.ext.ManagedByInfo",
+     "fields": {
+      "extensionKey": "VirtualCenter",
+      "type": "vcls-entity"
+     }
+    },
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "564d7c57-c56c-c1cf-fd03-3dd1fa71a5a0",
+    "config.version": "vmx-21",
+    "guest.hostName": "vcls-514e1142-8ae7-f604-c848-9def3c7b018f",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "12389",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-1018",
+    "name": "vCLS-514e1142-8ae7-f604-c848-9def3c7b018f",
+    "obj": {
+     "$ref": "vm-1018"
+    },
+    "parent": {
+     "$ref": "group-v8"
+    },
+    "path": "/Datacenter/vm/vCLS/vCLS-514e1142-8ae7-f604-c848-9def3c7b018f",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-08-13T13:00:46+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-15"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 11,
+    "summary.quickStats.hostMemoryUsage": 148,
+    "summary.quickStats.overallCpuUsage": 0,
+    "summary.runtime.maxCpuUsage": 0,
+    "summary.storage.committed": 0,
+    "summary.storage.uncommitted": 0,
+    "tag": "vm"
+   },
+   {
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "VMware Photon CRX (64-bit)",
+    "config.hardware.memoryMB": 160,
+    "config.hardware.numCPU": 1,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "52d25cb2-83a8-1ee4-94fb-8fbb61d2648f",
+    "config.managedBy": {
+     "$type": "vim.ext.ManagedByInfo",
+     "fields": {
+      "extensionKey": "VirtualCenter",
+      "type": "vcls-entity"
+     }
+    },
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "564d4513-b0d6-6826-6874-5f0dfb7d64d3",
+    "config.version": "vmx-21",
+    "guest.hostName": "vcls-7af51142-7e7e-9624-d1d4-4b648973d88f",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "12389",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-2007",
+    "name": "vCLS-7af51142-7e7e-9624-d1d4-4b648973d88f",
+    "obj": {
+     "$ref": "vm-2007"
+    },
+    "parent": {
+     "$ref": "group-v8"
+    },
+    "path": "/Datacenter/vm/vCLS/vCLS-7af51142-7e7e-9624-d1d4-4b648973d88f",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-08-18T12:30:23+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-12"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 9,
+    "summary.quickStats.hostMemoryUsage": 147,
+    "summary.quickStats.overallCpuUsage": 0,
+    "summary.runtime.maxCpuUsage": 0,
+    "summary.storage.committed": 0,
+    "summary.storage.uncommitted": 0,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "VMware vCenter Server Appliance",
+    "config.cpuHotAddEnabled": true,
+    "config.firmware": "bios",
+    "config.guestFullName": "Other 3.x or later Linux (64-bit)",
+    "config.hardware.memoryMB": 21504,
+    "config.hardware.numCPU": 4,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "525a30cc-c6a0-c244-5b85-50ae6848b8bd",
+    "config.memoryHotAddEnabled": true,
+    "config.template": false,
+    "config.uuid": "564d2518-55cc-e477-6911-338a70109191",
+    "config.version": "vmx-10",
+    "guest.hostName": "vcsa.cloud.zpod.io",
+    "guest.ipAddress": "10.60.60.10",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "13312",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-17",
+    "name": "vcsa",
+    "obj": {
+     "$ref": "vm-17"
+    },
+    "parent": {
+     "$ref": "group-v11"
+    },
+    "path": "/Datacenter/vm/Discovered virtual machine/vcsa",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-08-19T12:32:39+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-18"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 3225,
+    "summary.quickStats.hostMemoryUsage": 21561,
+    "summary.quickStats.overallCpuUsage": 866,
+    "summary.runtime.maxCpuUsage": 12372,
+    "summary.storage.committed": 74018725694,
+    "summary.storage.uncommitted": 722540355584,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "VMware Aria Operations for Logs",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Other 3.x or later Linux (64-bit)",
+    "config.hardware.memoryMB": 8192,
+    "config.hardware.numCPU": 4,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "50183c48-e6c8-5b9b-574e-8eba3fcb1151",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "421871b8-b377-7200-5202-e7dd0b5497eb",
+    "config.version": "vmx-11",
+    "guest.hostName": "vrli",
+    "guest.ipAddress": "10.60.60.31",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "13312",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-98",
+    "name": "vrli",
+    "obj": {
+     "$ref": "vm-98"
+    },
+    "parent": {
+     "$ref": "group-v4"
+    },
+    "path": "/Datacenter/vm/vrli",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-08-11T18:09:19+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-18"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 819,
+    "summary.quickStats.hostMemoryUsage": 8157,
+    "summary.quickStats.overallCpuUsage": 463,
+    "summary.runtime.maxCpuUsage": 12372,
+    "summary.storage.committed": 10518085817,
+    "summary.storage.uncommitted": 560193646592,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "vRealize Operations Appliance 8.18.7.25423534 running on Photon OS",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Other 3.x or later Linux (64-bit)",
+    "config.hardware.memoryMB": 16384,
+    "config.hardware.numCPU": 4,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "50183dd2-088f-ff0e-afe3-33a3ecf7e5d8",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "42181ab7-90d3-947e-99a4-23c52a9356d0",
+    "config.version": "vmx-11",
+    "guest.hostName": "vrops.cloud.zpod.io",
+    "guest.ipAddress": "10.60.60.30",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "13312",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-97",
+    "name": "vrops",
+    "obj": {
+     "$ref": "vm-97"
+    },
+    "parent": {
+     "$ref": "group-v4"
+    },
+    "path": "/Datacenter/vm/vrops",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-07-28T14:12:28+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-12"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 163,
+    "summary.quickStats.hostMemoryUsage": 9500,
+    "summary.quickStats.overallCpuUsage": 61,
+    "summary.runtime.maxCpuUsage": 12372,
+    "summary.storage.committed": 22512414043,
+    "summary.storage.uncommitted": 277544734720,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "501d8e0f-cb16-6f6c-a8d6-c6aabdd5028a",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "421dfd39-b335-def4-553c-60aeb7761015",
+    "config.version": "vmx-14",
+    "guest.hostName": "xvtest-01",
+    "guest.ipAddress": "10.60.60.50",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-1045",
+    "name": "xvtest-01",
+    "obj": {
+     "$ref": "vm-1045"
+    },
+    "parent": {
+     "$ref": "group-v33"
+    },
+    "path": "/Datacenter/vm/dfgdfgdfg/xvtest-01",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-08-07T23:42:00+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-12"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 40,
+    "summary.quickStats.hostMemoryUsage": 1729,
+    "summary.quickStats.overallCpuUsage": 30,
+    "summary.runtime.maxCpuUsage": 6186,
+    "summary.storage.committed": 4864982369,
+    "summary.storage.uncommitted": 48823902208,
+    "tag": "vm"
+   },
+   {
+    "config.annotation": "",
+    "config.cpuHotAddEnabled": false,
+    "config.firmware": "bios",
+    "config.guestFullName": "Debian GNU/Linux 10 (64-bit)",
+    "config.hardware.memoryMB": 4096,
+    "config.hardware.numCPU": 2,
+    "config.hardware.numCoresPerSocket": 1,
+    "config.instanceUuid": "501851e1-115a-da5b-7ce7-142a8b45a104",
+    "config.memoryHotAddEnabled": false,
+    "config.template": false,
+    "config.uuid": "4218e7a8-c6e0-5fb5-c9ea-89a49418465c",
+    "config.version": "vmx-14",
+    "guest.hostName": "youpi",
+    "guest.ipAddress": "10.60.60.53",
+    "guest.toolsRunningStatus": "guestToolsRunning",
+    "guest.toolsVersion": "12448",
+    "guest.toolsVersionStatus2": "guestToolsUnmanaged",
+    "moref": "vm-3007",
+    "name": "zerzerzr",
+    "obj": {
+     "$ref": "vm-3007"
+    },
+    "parent": {
+     "$ref": "group-v11"
+    },
+    "path": "/Datacenter/vm/Discovered virtual machine/zerzerzr",
+    "resourcePool": {
+     "$ref": "resgroup-10"
+    },
+    "runtime.bootTime": {
+     "$date": "2026-08-19T14:45:26+00:00"
+    },
+    "runtime.host": {
+     "$ref": "host-15"
+    },
+    "runtime.powerState": "poweredOn",
+    "summary.quickStats.guestMemoryUsage": 40,
+    "summary.quickStats.hostMemoryUsage": 1601,
+    "summary.quickStats.overallCpuUsage": 30,
+    "summary.runtime.maxCpuUsage": 6186,
+    "summary.storage.committed": 3294777163,
+    "summary.storage.uncommitted": 61131501568,
+    "tag": "vm"
+   }
+  ]
+ }
+}

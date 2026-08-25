@@ -24,12 +24,12 @@ def test_moref_and_path_are_recognised():
 
 
 def test_resolve_by_name(demo_session):
-    hits = inventory.resolve(demo_session, "zbox-13.6", "vm")
-    assert hits[0]["moref"] == "vm-1042"
+    hits = inventory.resolve(demo_session, "zbox-35", "vm")
+    assert hits[0]["moref"] == "vm-44"
 
 
 def test_resolve_by_moref(demo_session):
-    assert inventory.resolve(demo_session, "vm-1042")[0]["name"] == "zbox-13.6"
+    assert inventory.resolve(demo_session, "vm-44")[0]["name"] == "zbox-35"
 
 
 def test_a_dotted_name_answers_to_its_first_label(demo_session):
@@ -71,7 +71,7 @@ def test_two_hosts_sharing_a_first_label_stay_ambiguous(demo_session):
         with pytest.raises(Ambiguous) as caught:
             inventory.resolve(demo_session, "esxi11", "h")
         named = {moref for moref, _path, _extra in caught.value.candidates}
-        assert named == {"host-20", "host-98"}, named
+        assert named == {"host-12", "host-98"}, named
         # ...and the full name each was registered with still picks exactly one out.
         assert inventory.resolve_one(
             demo_session, "esxi11.other.zpod.io", "h")["moref"] == "host-98"
@@ -102,7 +102,7 @@ def test_the_two_paths_that_disagreed_now_agree(demo_session):
 
     through_info = inventory.resolve_one(demo_session, "esxi11", "h")
     (through_vmknics,) = _host_rows(demo_session, ["esxi11"])
-    assert through_vmknics["moref"] == through_info["moref"] == "host-20"
+    assert through_vmknics["moref"] == through_info["moref"] == "host-12"
 
 
 def test_the_rule_is_not_only_for_hosts(demo_session):
@@ -110,7 +110,7 @@ def test_the_rule_is_not_only_for_hosts(demo_session):
     dotted name gets it — the asymmetry was never really about hosts."""
     rows = demo_session.cached("vm")
     rows.append({**rows[0], "moref": "vm-9998", "name": "appliance.corp.example",
-                 "path": "/mgmt-domain-dc01/vm/Workloads/appliance.corp.example"})
+                 "path": "/mgmt-domain-dc01/vm/zcli-templates/appliance.corp.example"})
     try:
         assert inventory.resolve_one(demo_session, "appliance", "vm")["moref"] == "vm-9998"
     finally:
@@ -118,19 +118,19 @@ def test_the_rule_is_not_only_for_hosts(demo_session):
 
 
 def test_resolve_by_absolute_path(demo_session):
-    hits = inventory.resolve(demo_session, "/mgmt-domain-dc01/vm/Infrastructure/zbox-13.6")
-    assert hits[0]["moref"] == "vm-1042"
+    hits = inventory.resolve(demo_session, "/mgmt-domain-dc01/vm/zcli-templates/zbox-35")
+    assert hits[0]["moref"] == "vm-44"
 
 
 def test_resolve_by_relative_path(demo_session):
-    hits = inventory.resolve(demo_session, "vm/Infrastructure/zbox-13.6")
-    assert hits[0]["moref"] == "vm-1042"
+    hits = inventory.resolve(demo_session, "vm/zcli-templates/zbox-35")
+    assert hits[0]["moref"] == "vm-44"
 
 
 def test_glob_is_scoped_to_its_folder(demo_session):
-    hits = inventory.resolve(demo_session, "/mgmt-domain-dc01/vm/Workloads/paris-prd-web-*", many=True)
+    hits = inventory.resolve(demo_session, "/mgmt-domain-dc01/vm/zcli-templates/zbox-3*", many=True)
     names = sorted(h["name"] for h in hits)
-    assert names == ["paris-prd-web-01", "paris-prd-web-02"]
+    assert names == ["zbox-35", "zbox-36"]
     # Same folder, same site, different role — a glob must not reach past its pattern.
     assert "paris-prd-db-01" not in names
     # And a VM in another folder is never caught by this one.
@@ -145,7 +145,7 @@ def test_ambiguous_name_refuses_and_lists_candidates(demo_session):
     # this test is about the refusal, not about the inventory's contents.
     original = rows[0]
     name = original["name"]
-    twin_path = f"/mgmt-domain-dc01/vm/Workloads/{name}"
+    twin_path = f"/mgmt-domain-dc01/vm/zcli-templates/{name}"
     clone = dict(original)
     clone.update(moref="vm-9999", path=twin_path)
     rows.append(clone)
@@ -169,13 +169,17 @@ def test_unknown_name_suggests_near_matches(demo_session):
 def test_ls_lists_one_level_only(demo_session):
     entries = inventory.ls(demo_session, "/mgmt-domain-dc01/vm")
     names = {e["name"] for e in entries}
-    assert names == {"Infrastructure", "Workloads", "zcli-templates"}, "ls must not recurse"
+    # A datacenter's `/vm` holds the folders one level down *and* the VMs that sit in
+    # none, which is what a real vCenter answers and what the recorded estate has.
+    assert {"Discovered virtual machine", "dup-a", "dup-b", "vcf-management-services",
+            "zcli-templates"} <= names
+    assert "zbox-35" not in names, "ls must not recurse"
 
 
 def test_ls_puts_containers_first(demo_session):
-    entries = inventory.ls(demo_session, "/mgmt-domain-dc01/vm/Workloads")
+    entries = inventory.ls(demo_session, "/mgmt-domain-dc01/vm/zcli-templates")
     assert all(TYPES[e["tag"]].container for e in entries[:0] or [])
-    assert {e["name"] for e in entries} >= {"paris-prd-web-01", "sanjose-dev-ci-01"}
+    assert {e["name"] for e in entries} >= {"zbox-35", "zbox-36"}
 
 
 def test_search_groups_by_type(demo_session):
@@ -189,19 +193,19 @@ def test_search_groups_by_type(demo_session):
 
 
 def test_search_matches_ip_not_just_name(demo_session):
-    grouped = inventory.search(demo_session, "10.60.20.41", ("vm",))
-    assert [r["name"] for r in grouped["vm"]] == ["paris-prd-db-01"]
+    grouped = inventory.search(demo_session, "10.60.59.35", ("vm",))
+    assert [r["name"] for r in grouped["vm"]] == ["zbox-35"]
 
 
 def test_json_always_carries_both_identifiers(demo_session):
-    row = inventory.resolve(demo_session, "zbox-13.6", "vm")[0]
+    row = inventory.resolve(demo_session, "zbox-35", "vm")[0]
     payload = render.json_row(TYPES["vm"], row)
-    assert payload["moref"] == "vm-1042"
-    assert payload["path"] == "/mgmt-domain-dc01/vm/Infrastructure/zbox-13.6"
+    assert payload["moref"] == "vm-44"
+    assert payload["path"] == "/mgmt-domain-dc01/vm/zcli-templates/zbox-35"
 
 
 def test_json_emits_machine_values_not_display_text(demo_session):
-    row = inventory.resolve(demo_session, "zbox-13.6", "vm")[0]
+    row = inventory.resolve(demo_session, "zbox-35", "vm")[0]
     payload = render.json_row(TYPES["vm"], row)
     assert payload["pwr"] == "poweredOn", "a glyph is for a terminal, not for jq"
     assert isinstance(payload["cpu"], int)

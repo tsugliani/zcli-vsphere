@@ -280,7 +280,7 @@ def test_palette_finds_a_mac_address(snap_compare):
     """
     from zcli_vsphere import inventory
 
-    mac = inventory.macs(DemoSession())["vm-2004"][0]
+    mac = inventory.macs(DemoSession())["vm-44"][0]
     assert snap_compare(_app(), terminal_size=SIZE, press=["ctrl+k", *mac])
 
 
@@ -732,7 +732,7 @@ def test_detail_screen_datastore_cluster(snap_compare):
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def run(pilot):
-        pod = _named(pilot.app, "pod", "DatastoreCluster-SSD")
+        pod = _named(pilot.app, "pod", "sddc-ds-cluster")
         pilot.app.push_screen(DetailScreen(pod))
         await settle(pilot)
 
@@ -744,7 +744,7 @@ def test_detail_screen_folder(snap_compare):
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def run(pilot):
-        folder = _named(pilot.app, "f", "Workloads")
+        folder = _named(pilot.app, "f", "vcf-management-services")
         pilot.app.push_screen(DetailScreen(folder))
         await settle(pilot)
 

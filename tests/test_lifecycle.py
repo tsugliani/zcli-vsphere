@@ -235,6 +235,11 @@ def test_for_host_reads_the_properties_already_collected(esxi, demo_session):
 
     row = next(r for r in inventory.rows_for(demo_session, "h")
                if r.get("config.product.build"))
+    # The lab runs 9.1, and this trimmed feed stops at 8.0 — so the row is put on a line
+    # the feed carries and nothing else about it is touched. What is under test is that
+    # `for_host` reads the row it was handed rather than going back to the vCenter, and
+    # that is the same question on any line.
+    row = {**row, "config.product.version": "8.0.3", "config.product.build": "24022515"}
     update = lifecycle.for_host(esxi, row)
     assert update is not None
     assert update.line == lifecycle.line_of(row["config.product.version"])

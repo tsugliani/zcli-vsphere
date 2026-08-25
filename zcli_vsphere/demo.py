@@ -10,8 +10,10 @@ It satisfies the small surface the read-only screens use: ``cached``, ``path``,
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from pyVmomi import vim
 
@@ -89,6 +91,18 @@ class _RefusedRest:
 
     def request(self, method: str, path: str, **_kw):
         raise RuntimeError("the demo fixture has no REST API")
+
+
+class _Duck:
+    """Whatever a recorded data object was, as something with the same attributes.
+
+    Only for the ones pyVmomi will not rebuild — see `_vim_data`. The readers take
+    attributes off these, so attributes are all one needs to be.
+    """
+
+    def __init__(self, fields: dict):
+        for name, value in fields.items():
+            setattr(self, name, value)
 
 
 class _Mount:
@@ -313,251 +327,202 @@ def _vapp(name, moref, members, state="poweredOn"):
 # their VMs. Every screenshot in the docs comes from here, so a feature the fixture cannot
 # express is a feature nobody can see.
 
-_POD_MEMBERS = [f"datastore-3{n}" for n in range(1, 5)]
+# ── the estate ───────────────────────────────────────────────────────────────
+#
+# Recorded from a live vCenter by `tools/record_estate.py` and read back here, rather than
+# written out as a literal and kept in step with the lab by hand. The hand-kept version
+# drifted the way a second copy always does: it called its estate `cloud` while pointing at
+# `vcsa.zcli-qa.zpod.io`, so every picture on the website named one vCenter and showed
+# another, and nothing in the suite could tell.
+#
+# `zcli-qa` is the estate every single-environment picture is taken of. `cloud` is the
+# second one, loaded only by the scenarios that are *about* having two — `--all-envs`,
+# `-e cloud`, a second root in the tree. `tests/test_estates.py` fails if anything else
+# reaches for it.
 
-_VAPP_VMS = {
-    "zpod-cloud": ["vm-4101", "vm-4102", "vm-4103", "vm-4104"],
-    "zpod-vcf910": ["vm-4201", "vm-4202", "vm-4203"],
-    "zpod-netboot": ["vm-4301", "vm-4302"],
-}
+PRIMARY = "zcli-qa"
+SECOND = "cloud"
+ESTATES = Path(__file__).resolve().parent / "estates"
 
 
-ESXI = "VMware ESXi 8.0 or later"
-DEBIAN = "Debian GNU/Linux 10 (64-bit)"
-UBUNTU = "Ubuntu Linux (64-bit)"
-PHOTON = "VMware Photon OS (64-bit)"
-WINDOWS = "Microsoft Windows Server 2016 (64-bit)"
-OTHER32 = "Other (32-bit)"
+def estate_file(name: str) -> Path:
+    return ESTATES / f"{name}.json"
 
 
-def _vapp_members() -> list[dict]:
-    """The VMs inside the vApps: a nested lab, named after the vApp that owns it."""
-    rows = []
-    # Guest OS strings taken from a real nested-lab vCenter rather than assumed: a nested
-    # ESXi reports as ESXi, and the appliances are Debian or "Other" far more often than
-    # they are Photon.
-    plans = {
-        "zpod-cloud": [("zcore", 4, 12288, "10.60.60.2", OTHER32),
-                       ("esxi11", 8, 49152, "10.60.60.11", ESXI),
-                       ("esxi12", 8, 49152, "10.60.60.12", ESXI),
-                       ("esxi13", 8, 49152, "10.60.60.13", ESXI)],
-        "zpod-vcf910": [("vcfinstaller", 4, 16384, "10.60.91.10", PHOTON),
-                        ("esxi11", 8, 65536, "10.60.91.11", ESXI),
-                        ("esxi12", 8, 65536, "10.60.91.12", ESXI)],
-        "zpod-netboot": [("zbox", 2, 4096, "10.60.70.5", DEBIAN),
-                         ("esxi11", 8, 32768, "10.60.70.11", ESXI)],
-    }
-    for vapp, members in plans.items():
-        domain = vapp.replace("zpod-", "") + ".zpod.io"
-        for moref, (short, cpu, mem, ip, guest) in zip(_VAPP_VMS[vapp], members, strict=False):
-            rows.append(_vm(f"{short}.{domain}", moref, f"/{DC}/vm/{vapp}/{short}.{domain}",
-                            "poweredOn", cpu, mem, ip, guest,
-                            host=f"host-{20 + len(rows) % 4}"))
+def _decode(value):
+    """One recorded property, back as the object a page reads.
+
+    The four shapes `tools/record_estate.py` writes, in the order it documents them: a
+    managed object reference, a member count, a time, and a data object with its type.
+    """
+    if isinstance(value, list):
+        return [_decode(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if "$ref" in value:
+        return _Ref(value["$ref"])
+    if "$count" in value:
+        # A count is all the recording carries, because `_wire` derives every real edge
+        # from inventory paths — the same reason the fixture never stated them twice.
+        return [None] * value["$count"]
+    if "$date" in value:
+        return datetime.fromisoformat(value["$date"])
+    if "$type" in value:
+        return _vim_data(value)
+    return value
+
+
+def _vim_data(spec: dict):
+    """A recorded pyVmomi data object, rebuilt as its own class.
+
+    Rebuilt rather than handed back as a dict because the pages read these as objects — a
+    resource pool's usage is `.overallUsage`, not `["overallUsage"]`. The first recording
+    flattened them to their repr and drew an empty resource-pool pane, which is how this
+    came to have a test.
+    """
+    cls = vim
+    for part in spec["$type"].removeprefix("vim.").split("."):
+        cls = getattr(cls, part)
+    fields = {name: _decode(value) for name, value in spec["fields"].items()}
+    try:
+        return cls(**fields)
+    except TypeError:
+        # A data object holding a *managed* object cannot be rebuilt strictly: pyVmomi
+        # type-checks the field, and a recording has a moref where a live one has a
+        # connection. A datastore's mounts are the case that reaches here, and the fixture
+        # has always answered it with a duck — `_Mount` is one, written the day a page
+        # that reads `.key` crashed against the demo and worked everywhere else.
+        return _Duck(fields)
+
+
+def load_estate(name: str) -> tuple[dict, dict]:
+    """One recorded vCenter: its rows, unwired, and the meta block saying what it is.
+
+    The meta block is what the session's environment is built from, so the header names
+    the vCenter the pictures actually came from rather than a name typed beside it.
+    """
+    recorded = json.loads(estate_file(name).read_text())
+    rows = {tag: [{key: _decode(value) for key, value in row.items()} for row in group]
+            for tag, group in recorded["rows"].items()}
+    return _overlay(rows), recorded["meta"]
+
+
+def _pressured(stats):
+    """The root pool's own figures, with the ballooning a busy pool would be showing.
+
+    A copy rather than an edit: the root pool's page is drawn from the real numbers, and
+    only the overlaid child says the host has started taking memory back.
+    """
+    if stats is None:
+        return None
+    return _Duck({**{name: getattr(stats, name, None)
+                     for name in ("overallUsage", "maxUsage", "reservationUsed",
+                                  "reservationUsedForVm", "unreservedForPool",
+                                  "unreservedForVm", "guestMemoryUsage",
+                                  "hostMemoryUsage", "overallCpuUsage")},
+                  # What the guests are asking for, as against what they are getting.
+                  # vCenter reports it on a pool and the lab's root pool does not carry
+                  # it, so the pane's `demand` line had nothing to draw.
+                  "overallCpuDemand": 21400,
+                  "balloonedMemory": 2048, "swappedMemory": 512})
+
+
+def _overlay(rows: dict) -> dict:
+    """The few shapes the lab does not hold, added so their panes have something to draw.
+
+    Every entry is a standing request of the lab rather than a permanent invention: when
+    `zcli-qa` grows a datastore cluster, that entry comes out of here and the picture
+    starts coming from the recording instead. Kept short on purpose — an overlay that
+    grows back to the size of the old literal has undone the point of recording.
+    """
+    # The datacenter and cluster this estate calls itself, so anything still building a
+    # path from them builds the recording's own rather than the one that was true of the
+    # lab on the day the literal was written.
+    global DC, CLUSTER  # noqa: PLW0603
+    if rows.get("dc"):
+        DC = rows["dc"][0]["name"]
+    if rows.get("cl"):
+        CLUSTER = rows["cl"][0]["name"]
+
+    stores = rows.get("ds") or []
+    if stores and not rows.get("pod"):
+        # A datastore cluster: the lab has none, and `pod` is a type with its own pane,
+        # its own row in the explorer and its own line in `find --type`.
+        rows["pod"] = [_pod("sddc-ds-cluster", "group-p900",
+                            f"/{rows['dc'][0]['name']}/datastore/sddc-ds-cluster",
+                            [s["moref"] for s in stores],
+                            sum(s.get("summary.capacity", 0) for s in stores) // 1024**3,
+                            sum(s.get("summary.freeSpace", 0) for s in stores) // 1024**3)]
+    nets = rows.get("pg") or []
+    if nets and not any(n.get("_kind") == "standard" for n in nets):
+        # A standard-switch portgroup beside the distributed ones. The HOSTS column exists
+        # to show that a standard portgroup lives only on the hosts it was defined on, and
+        # an estate with distributed portgroups only cannot show it.
+        rows["pg"] = [*nets, _pg("vm-mgmt-standard", "network-901", "standard", "untagged",
+                                 "vSwitch0", 32, 0, hosts=2)]
+    if stores and not any(not d.get("summary.multipleHostAccess") for d in stores):
+        # A datastore on one host only. The lab shares everything, and the check that
+        # flags a *shared* datastore missing from a host has to be able to stay quiet
+        # about a local disk — which it cannot demonstrate without one.
+        first_host = (rows.get("h") or [{}])[0].get("name", "")
+        rows["ds"] = [*stores, _ds(f"storageLocal-{first_host.split('.')[0]}",
+                                   "datastore-900", "VMFS", 894, 611, 0)]
+
+    guests = rows.get("vm") or []
+    if guests and not any(g.get("guest.toolsRunningStatus") != "guestToolsRunning"
+                          and g.get("runtime.powerState") == "poweredOn" for g in guests):
+        # One running VM without Tools. Every guest in the lab runs open-vm-tools, and a
+        # guest action that has to refuse when Tools are missing cannot show its refusal
+        # against an estate where they never are.
+        stopped = max(guests, key=lambda g: g["name"])
+        stopped["guest.toolsRunningStatus"] = "guestToolsNotRunning"
+        stopped["runtime.powerState"] = "poweredOn"
+
+    pools = rows.get("rp") or []
+    if len(pools) == 1:
+        # A child resource pool. The lab runs everything in the cluster root, and a
+        # `POOLS AND VAPPS` block with only a vApp under it cannot show that a pool nests,
+        # which is the whole reason the block indents.
+        root = pools[0]
+        rows["rp"] = [root, {
+            "moref": "resgroup-900", "name": "zpod-workloads", "tag": "rp",
+            "path": f"{root['path']}/zpod-workloads",
+            # Configured rather than left at the defaults: a share weight somebody set by
+            # hand, a reservation and a limit. A pool page exists to show what was chosen
+            # for it, and a pool at `normal`/`none`/`unlimited` shows that nothing was.
+            "config.cpuAllocation": vim.ResourceAllocationInfo(
+                reservation=8000, expandableReservation=True, limit=48000,
+                shares=vim.SharesInfo(level="custom", shares=8000)),
+            # Capped, and the CPU side is not: `[ ] expandable` beside `[✓] expandable`
+            # on one page is how a reader learns the box means something.
+            "config.memoryAllocation": vim.ResourceAllocationInfo(
+                reservation=16384, expandableReservation=False, limit=131072,
+                shares=vim.SharesInfo(level="normal", shares=163840)),
+            "runtime.cpu": root.get("runtime.cpu"),
+            "runtime.memory": root.get("runtime.memory"),
+            "summary.configuredMemoryMB": root.get("summary.configuredMemoryMB"),
+            # Under memory pressure, which the lab never is: the `pressure` line only
+            # appears when a host has started taking memory back, and it is the line an
+            # operator most wants to find when a pool is in trouble.
+            "summary.quickStats": _pressured(root.get("summary.quickStats")),
+            "runtime.overallStatus": root.get("runtime.overallStatus"),
+            "vm": [], "resourcePool": [],
+        }]
+
+    hosts = rows.get("h") or []
+    if hosts and len({h.get("config.product.build") for h in hosts}) == 1:
+        # One host on an older line. The lab was built in one go and runs one build on
+        # every host, and an estate like that cannot show the update check at all — the
+        # states worth seeing, behind and current, only exist side by side. This is also
+        # the only build here any release feed knows: 9.1.0 is newer than the feeds.
+        hosts[0]["config.product.version"] = "8.0.3"
+        hosts[0]["config.product.build"] = "25067014"
+
+    if hosts and not any(h.get("runtime.inMaintenanceMode") for h in hosts):
+        # One host in maintenance. Every host in the lab is healthy, which is the one
+        # state the host list does not need a picture of.
+        hosts[-1]["runtime.inMaintenanceMode"] = True
     return rows
-
-
-def _workloads() -> list[dict]:
-    """Production VMs under a strict convention: site-environment-role-index."""
-    plan = [
-        ("paris-prd-web-01", 4, 8192, "10.60.20.21", "poweredOn", DEBIAN),
-        ("paris-prd-web-02", 4, 8192, "10.60.20.22", "poweredOn", DEBIAN),
-        ("paris-prd-api-01", 8, 16384, "10.60.20.31", "poweredOn", DEBIAN),
-        ("paris-prd-db-01", 16, 65536, "10.60.20.41", "poweredOn", UBUNTU),
-        ("london-prd-mon-01", 4, 16384, "10.60.21.51", "poweredOn", DEBIAN),
-        ("london-stg-app-01", 4, 8192, "10.60.31.21", "poweredOn", DEBIAN),
-        ("sanjose-dev-ci-01", 8, 16384, "10.60.40.21", "poweredOn", UBUNTU),
-        ("sanjose-dev-ci-02", 8, 16384, None, "poweredOff", UBUNTU),
-        ("paloalto-prd-ad-01", 4, 8192, "10.60.22.11", "poweredOn", WINDOWS),
-        ("sanfrancisco-stg-api-01", 8, 16384, "10.60.32.31", "poweredOn", DEBIAN),
-    ]
-    return [
-        _vm(name, f"vm-2{index:03d}", f"/{DC}/vm/Workloads/{name}", state, cpu, mem, ip, guest,
-            # Three hosts, as the mirrored cluster has. It was four, and a VM left
-            # pointing at the host that went lost its cluster with it — every
-            # relation from a VM upward runs through the host it is on.
-            host=f"host-{20 + index % 3}", domain="zcli-qa.zpod.io")
-        for index, (name, cpu, mem, ip, state, guest) in enumerate(plan, start=1)
-    ]
-
-
-ROWS: dict[str, list[dict]] = {
-    "vm": _vapp_members() + _workloads() + [
-        _vm("zbox-03", "vm-3003", f"/{DC}/vm/Workloads/zbox-03", "poweredOn",
-            2, 4096, "10.60.59.58", DEBIAN, host="host-20", domain="zcli-qa.zpod.io"),
-        _vm("zbox-04", "vm-3004", f"/{DC}/vm/Workloads/zbox-04", "poweredOn",
-            2, 4096, "10.60.59.51", DEBIAN, host="host-21", domain="zcli-qa.zpod.io"),
-        # The four the website's captures are taken on. They exist here under the same
-        # names, on the same addresses, so a page's TUI picture and its CLI picture are
-        # about the same machine rather than about two estates that happen to share a
-        # layout. `zbox-35` and `zbox-36` are the static pair that carry the data sets;
-        # `zbox-03` and `zbox-04` take DHCP and live in the `zbox-lab` vApp.
-        _vm("zbox-35", "vm-3035", f"/{DC}/vm/zcli-templates/zbox-35", "poweredOn",
-            2, 4096, "10.60.59.35", DEBIAN, host="host-22", domain="zcli-qa.zpod.io"),
-        _vm("zbox-36", "vm-3036", f"/{DC}/vm/zcli-templates/zbox-36", "poweredOn",
-            2, 4096, "10.60.59.36", DEBIAN, host="host-22", domain="zcli-qa.zpod.io"),
-        _vm("zbox-13.6", "vm-1042", f"/{DC}/vm/Infrastructure/zbox-13.6", "poweredOn",
-            2, 4096, "10.60.59.30", DEBIAN),
-        _vm("zpod-vcsa", "vm-1015", f"/{DC}/vm/Infrastructure/zpod-vcsa", "poweredOn",
-            4, 21504, "10.60.10.10", PHOTON),
-        _vm("zpod-router", "vm-1009", f"/{DC}/vm/Infrastructure/zpod-router", "poweredOn",
-            2, 2048, "10.60.10.1", DEBIAN, tools="guestToolsNotRunning"),
-        _vm("zpod-dns", "vm-1011", f"/{DC}/vm/Infrastructure/zpod-dns", "poweredOn",
-            1, 1024, "10.60.10.2", DEBIAN),
-    ],
-    # `tag` overridden because `_vm` builds a VM and a template is one with a flag set —
-    # but every screen keys off the tag, so a template row carrying `vm` gets a VM's
-    # actions. Live rows say `tpl`; this said `vm`, which is why the deploy entry could
-    # not be reached in a test.
-    "tpl": [
-        {**_vm("zbox-13.6", "vm-9001", f"/{DC}/vm/zcli-templates/zbox-13.6", "poweredOff",
-               2, 4096, None, DEBIAN), "config.template": True, "tag": "tpl"},
-        {**_vm("esxi-9.0.2.0", "vm-9002", f"/{DC}/vm/zcli-templates/esxi-9.0.2.0", "poweredOff",
-               8, 32768, None, ESXI), "config.template": True, "tag": "tpl"},
-    ],
-    "h": [
-        # Four hosts, four answers from the update check: two builds behind on 8.0, the
-        # newest 8.0 there is, one host still on the 7.0 line — which must be offered 7.0
-        # U3w and never 8.0 — and one in maintenance, which changes nothing about its build.
-        _host("esxi11.zcli-qa.zpod.io", "host-20", 12, 75, 4, build="24022515"),
-        _host("esxi12.zcli-qa.zpod.io", "host-21", 16, 77, 4, build="25429389"),
-        # In maintenance, with its VMs still on it — a host mid-evacuation, which is the
-        # state the maintenance and evacuation pages are about and the one the lab is
-        # never in when a capture is taken. The inventory is mirrored; a *state* like this
-        # one is the fixture's own, because it has to be reproducible.
-        _host("esxi13.zcli-qa.zpod.io", "host-22", 19, 72, 8, maint=True,
-              version="7.0.3", build="23794027"),
-    ],
-    "ds": [
-        _ds("mgmt-domain-cl01-ds-vsan01", "datastore-11", "vsan", 2580, 1503, 16,
-            folder="vSAN Storages"),
-        _ds("ssd-01", "datastore-31", "vmfs6", 2979, 2903, 4,
-            folder="Shared Storages/DatastoreCluster-SSD"),
-        _ds("ssd-02", "datastore-32", "vmfs6", 2979, 2871, 6,
-            folder="Shared Storages/DatastoreCluster-SSD"),
-        _ds("ssd-03", "datastore-33", "vmfs6", 2979, 2940, 3,
-            folder="Shared Storages/DatastoreCluster-SSD"),
-        _ds("ssd-04", "datastore-34", "vmfs6", 2979, 2902, 5,
-            folder="Shared Storages/DatastoreCluster-SSD"),
-        _ds("NFS-01", "datastore-41", "nfs41", 1031, 1031, 0,
-            folder="Shared Storages"),
-        _ds("storageLocal-esxi11", "datastore-51", "vmfs6", 446, 402, 1,
-            folder="Local Storages"),
-        _ds("storageLocal-esxi12", "datastore-52", "vmfs6", 446, 388, 1,
-            folder="Local Storages"),
-    ],
-    "pod": [
-        _pod("DatastoreCluster-SSD", "group-p24402",
-             f"/{DC}/datastore/Shared Storages/DatastoreCluster-SSD",
-             _POD_MEMBERS, 11916, 11616),
-    ],
-    "pg": [
-        _pg("mgmt-domain-cl01-vds01-pg-vm-mgmt", "dvportgroup-42", "dvpg", "untagged",
-            "mgmt-domain-cl01-vds01", "10", 16,
-            folder="mgmt-domain-cl01-vds01", switch_ref="dvs-30"),
-        _pg("mgmt-domain-cl01-vds01-pg-esx-mgmt", "dvportgroup-47", "dvpg", "untagged",
-            "mgmt-domain-cl01-vds01", "3", 0,
-            folder="mgmt-domain-cl01-vds01", switch_ref="dvs-30"),
-        _pg("mgmt-domain-cl01-vds01-pg-vmotion", "dvportgroup-43", "dvpg", "10",
-            "mgmt-domain-cl01-vds01", "8", 0,
-            folder="mgmt-domain-cl01-vds01", switch_ref="dvs-30"),
-        _pg("mgmt-domain-cl01-vds01-pg-vsan", "dvportgroup-44", "dvpg", "20",
-            "mgmt-domain-cl01-vds01", "8", 0,
-            folder="mgmt-domain-cl01-vds01", switch_ref="dvs-30"),
-        # Every distributed switch has one, it is listed beside the real portgroups, and
-        # placing a VM on it fails. A fixture without one proves nothing about the code
-        # that has to tell them apart.
-        _pg("mgmt-domain-cl01-DVUplinks-20", "dvportgroup-46", "dvpg", "0-4094",
-            "mgmt-domain-cl01-vds01", "6", 0,
-            folder="mgmt-domain-cl01-vds01", switch_ref="dvs-30", uplink=True),
-        _pg("vrack-vlan-10", "dvportgroup-61", "dvpg", "10", "zpod-vrack", "128", 9,
-            folder="vrack", switch_ref="dvs-31"),
-        _pg("vrack-vlan-20", "dvportgroup-62", "dvpg", "20", "zpod-vrack", "128", 4,
-            folder="vrack", switch_ref="dvs-31"),
-        _pg("vRack-Public-IP", "dvportgroup-63", "dvpg", "66", "zpod-vrack", "64", 2,
-            folder="vrack", switch_ref="dvs-31"),
-        _pg("dvUplink_vrack", "dvportgroup-64", "dvpg", "0-4094", "zpod-vrack", "12", 0,
-            folder="vrack", switch_ref="dvs-31", uplink=True),
-        # A standard portgroup on every host, and one that exists on a single host —
-        # which is the case the HOSTS column is there to make visible.
-        _pg("CustomerPrivate", "network-8", "std", "674", "vSwitch0", "—", 3),
-        _pg("Local PortGroup", "network-9", "std", "0", "Local vSwitch", "—", 1, hosts=1),
-    ],
-    "dvs": [
-        _dvs("mgmt-domain-cl01-vds01", "dvs-30",
-             f"/{DC}/network/mgmt-domain-cl01-vds01/mgmt-domain-cl01-vds01"),
-        _dvs("zpod-vrack", "dvs-31", f"/{DC}/network/vrack/zpod-vrack"),
-    ],
-    "va": [
-        _vapp("zbox-lab", "resgroup-v101", _VAPP_VMS["zpod-cloud"]),
-        _vapp("zpod-netboot", "resgroup-v103", _VAPP_VMS["zpod-netboot"]),
-        _vapp("zpod-vcf910", "resgroup-v102", _VAPP_VMS["zpod-vcf910"]),
-    ],
-    "rp": [
-        {"moref": "resgroup-10", "name": "Resources", "tag": "rp",
-         "path": f"/{DC}/host/{CLUSTER}/Resources", "vm": [], "resourcePool": [],
-         "parent": None,
-         # A cluster's root pool: everything reserved, everything expandable, which is what
-         # vCenter creates and what most pools are never changed from.
-         "config.cpuAllocation": vim.ResourceAllocationInfo(
-             reservation=160000, limit=160000, expandableReservation=True,
-             shares=vim.SharesInfo(level="normal", shares=4000)),
-         "config.memoryAllocation": vim.ResourceAllocationInfo(
-             reservation=524288, limit=524288, expandableReservation=True,
-             shares=vim.SharesInfo(level="normal", shares=163840)),
-         "runtime.cpu": vim.ResourcePool.ResourceUsage(
-             overallUsage=41000, maxUsage=160000, reservationUsed=0),
-         "runtime.memory": vim.ResourcePool.ResourceUsage(
-             overallUsage=int(310 * 1024**3), maxUsage=int(512 * 1024**3),
-             reservationUsed=int(48 * 1024**3), unreservedForVm=int(464 * 1024**3)),
-         "summary.configuredMemoryMB": 512 * 1024,
-         "summary.quickStats": vim.ResourcePool.Summary.QuickStats(
-             overallCpuUsage=41000, overallCpuDemand=44000,
-             guestMemoryUsage=196608, hostMemoryUsage=317440,
-             balloonedMemory=0, swappedMemory=0),
-         "runtime.overallStatus": "green"},
-        {"moref": "resgroup-42", "name": "zpod-workloads", "tag": "rp",
-         "path": f"/{DC}/host/{CLUSTER}/Resources/zpod-workloads",
-         "vm": [], "resourcePool": [], "parent": _Ref("resgroup-10"),
-         # A pool somebody actually configured: capped, with a share weighting.
-         "config.cpuAllocation": vim.ResourceAllocationInfo(
-             reservation=0, limit=48000, expandableReservation=False,
-             shares=vim.SharesInfo(level="custom", shares=8000)),
-         "config.memoryAllocation": vim.ResourceAllocationInfo(
-             reservation=32768, limit=131072, expandableReservation=False,
-             shares=vim.SharesInfo(level="high", shares=327680)),
-         "runtime.cpu": vim.ResourcePool.ResourceUsage(
-             overallUsage=12400, maxUsage=48000, reservationUsed=0),
-         "runtime.memory": vim.ResourcePool.ResourceUsage(
-             overallUsage=int(96 * 1024**3), maxUsage=int(128 * 1024**3),
-             reservationUsed=int(32 * 1024**3), unreservedForVm=int(96 * 1024**3)),
-         "summary.configuredMemoryMB": 128 * 1024,
-         # A pool under real pressure, so the row that only appears when something is
-         # wrong has somewhere to appear.
-         "summary.quickStats": vim.ResourcePool.Summary.QuickStats(
-             overallCpuUsage=12400, overallCpuDemand=15800,
-             guestMemoryUsage=81920, hostMemoryUsage=98304,
-             balloonedMemory=2048, swappedMemory=512),
-         "runtime.overallStatus": "yellow"},
-    ],
-    "cl": [
-        {"moref": "domain-c9", "name": CLUSTER, "tag": "cl",
-         "path": f"/{DC}/host/{CLUSTER}", "summary": None,
-         "host": [None] * 4, "resourcePool": None},
-    ],
-    "f": [
-        _folder("Infrastructure", "group-v11", f"/{DC}/vm/Infrastructure"),
-        _folder("Workloads", "group-v12", f"/{DC}/vm/Workloads"),
-        _folder("zcli-templates", "group-v13", f"/{DC}/vm/zcli-templates"),
-        _folder("Shared Storages", "group-s21", f"/{DC}/datastore/Shared Storages"),
-        _folder("Local Storages", "group-s22", f"/{DC}/datastore/Local Storages"),
-        _folder("vSAN Storages", "group-s23", f"/{DC}/datastore/vSAN Storages"),
-        _folder("vrack", "group-n31", f"/{DC}/network/vrack"),
-        _folder("zpod-dvs", "group-n32", f"/{DC}/network/zpod-dvs"),
-    ],
-    "dc": [
-        {"moref": "datacenter-2", "name": DC, "path": f"/{DC}", "tag": "dc"},
-    ],
-}
 
 
 
@@ -671,8 +636,6 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
 
     guests = rows["vm"] + rows["tpl"]
     hosts = rows["h"]
-    stores = {r["name"]: r for r in rows["ds"]}
-    nets = {r["name"]: r for r in rows["pg"]}
 
     for host in hosts:
         host["vm"] = [_Ref(g["moref"]) for g in guests
@@ -690,8 +653,20 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
     for net in rows["pg"]:
         net["vm"] = []
 
-    ssds = [stores[f"ssd-0{n}"] for n in (1, 2, 3, 4)]
-    workload_nets = [nets["vrack-vlan-10"], nets["vrack-vlan-20"], nets["vRack-Public-IP"]]
+    # Where things land, derived from what the estate has rather than from the four
+    # datastore names this fixture used to invent. The busiest datastore and portgroup in
+    # the recording are where that vCenter actually runs its VMs, and they are read here —
+    # before the membership lists below are rebuilt, which is while the recorded counts
+    # are still on the rows to be read.
+    shared = [d for d in rows["ds"] if d.get("summary.multipleHostAccess")] or rows["ds"]
+    ssds = shared
+    workload_nets = [n for n in rows["pg"] if not n.get("_uplink")] or rows["pg"]
+    busiest_store = max(rows["ds"], key=lambda d: len(d.get("vm") or []))
+    mgmt_net = max(rows["pg"], key=lambda n: len(n.get("vm") or []))
+    # A template share, if this estate has one that is not where everything else lives.
+    by_type = {d.get("summary.type"): d for d in rows["ds"]}
+    template_store = next((d for kind, d in by_type.items()
+                           if kind != busiest_store.get("summary.type")), busiest_store)
 
     # Placement by what the object is, so the picture is plausible and identical on every
     # run: templates on the NFS share, workloads spread across the SSD cluster and the
@@ -699,11 +674,11 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
     for index, guest in enumerate(guests):
         workload = "/Workloads/" in guest.get("path", "")
         if guest.get("config.template"):
-            store, net = stores["NFS-01"], nets["mgmt-domain-cl01-vds01-pg-vm-mgmt"]
+            store, net = template_store, mgmt_net
         elif workload:
             store, net = ssds[index % len(ssds)], workload_nets[index % len(workload_nets)]
         else:
-            store, net = stores["mgmt-domain-cl01-ds-vsan01"], nets["mgmt-domain-cl01-vds01-pg-vm-mgmt"]
+            store, net = busiest_store, mgmt_net
         store["vm"].append(_Ref(guest["moref"]))
         net["vm"].append(_Ref(guest["moref"]))
 
@@ -770,7 +745,7 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
         mounted = [owner[0]] if local and owner else hosts
         # One shared datastore missing from one host: the placement trap the ATTACHED
         # block exists to show, and a fixture without one proves nothing about it.
-        if store["name"] == "ssd-04":
+        if len(shared) > 1 and store["moref"] == shared[-1]["moref"]:
             mounted = hosts[:-1]
         store["host"] = [_Mount(h["moref"]) for h in mounted]
     for net in rows["pg"]:
@@ -780,6 +755,14 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
         net["host"] = list(every_host) if net["_kind"] == "dvpg" else every_host[:count]
     for switch in rows["dvs"]:
         switch["summary.hostMember"] = list(every_host)
+
+    # A vApp's members, from the paths its guests already carry. The recording states a
+    # count, and the literal this replaced stated the list a second time — but a VM inside
+    # a vApp names it in its inventory path exactly the way every other container is
+    # named, so the membership is already here and derived like all the rest.
+    for vapp in rows["va"]:
+        vapp["vm"] = [_Ref(g["moref"]) for g in guests
+                      if g.get("path", "").rsplit("/", 1)[0] == vapp["path"]]
 
     in_vapp = {ref._moId for vapp in rows["va"] for ref in vapp["vm"]}
     rows["rp"][0]["vm"] = [_Ref(g["moref"]) for g in rows["vm"] if g["moref"] not in in_vapp]
@@ -795,6 +778,7 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
     return rows
 
 
+ROWS, ESTATE = load_estate(PRIMARY)
 ROWS = _wire(ROWS)
 
 
@@ -818,6 +802,11 @@ class _About:
 # The root of the inventory. pyVmomi calls it `group-d1` and names it "Datacenters"; the
 # vSphere client labels it with the vCenter's hostname, which is why an alarm on it looks
 # like an alarm on the vCenter.
+# Who this estate says it is. Events, tasks and acknowledgements used to name
+# `administrator@cloud.zpod.io` on a vCenter reached as `vcsa.zcli-qa.zpod.io` — the same
+# copy-and-paste that made the header name one estate and show another.
+ACCOUNT = ESTATE["user"]
+
 # One fixed clock for every timestamp in the fixture: a screenshot taken twice has to be
 # the same screenshot.
 _NOW = datetime(2026, 7, 28, 11, 6, 25)
@@ -848,23 +837,21 @@ def _event_type(name: str):
 # that do not fit on a line, which is why they were the ones being cut.
 EVENTS = [
     _event_type("UserLoginSessionEvent")(
-        "User administrator@cloud.zpod.io@10.60.10.44 logged in as VMware vim-java 1.0; "
+        f"User {ACCOUNT}@10.60.10.44 logged in as VMware vim-java 1.0; "
         "session 52a1c0de-9f3b-4a7c-8e21-6d5f0b2c9a11 established over the vSphere API",
-        "administrator@cloud.zpod.io", 3),
+        ACCOUNT, 3),
     _event_type("VmPoweredOnEvent")(
-        "zbox-01 on esxi11.zcli-qa.zpod.io in zpod-dc01 is powered on",
-        "administrator@cloud.zpod.io", 9),
+        f"zbox-03 on esxi11.zcli-qa.zpod.io in {DC} is powered on", ACCOUNT, 9),
     _event_type("AlarmStatusChangedEvent")(
         "Alarm 'Certificate Status' on vcsa.zcli-qa.zpod.io changed from Green to Red",
         "system", 18),
     _event_type("DrsVmMigratedEvent")(
-        "DRS migrated zbox-01 from esxi12.zcli-qa.zpod.io to esxi11.zcli-qa.zpod.io in "
+        "DRS migrated zbox-03 from esxi12.zcli-qa.zpod.io to esxi11.zcli-qa.zpod.io in "
         f"cluster {CLUSTER} in {DC}", "system", 34),
-    _event_type("TaskEvent")(
-        "Task: Deploy OVF template", "administrator@cloud.zpod.io", 51),
+    _event_type("TaskEvent")("Task: Deploy OVF template", ACCOUNT, 51),
     _event_type("VmReconfiguredEvent")(
-        "Reconfigured zbox-02 on esxi13.zcli-qa.zpod.io in zpod-dc01. "
-        "Modified: config.hardware.memoryMB: 4096 -> 8192", "administrator@cloud.zpod.io", 67),
+        f"Reconfigured zbox-04 on esxi13.zcli-qa.zpod.io in {DC}. "
+        "Modified: config.hardware.memoryMB: 4096 -> 8192", ACCOUNT, 67),
 ]
 
 
@@ -958,17 +945,40 @@ def _shift(moref: str, offset: int) -> str:
     return f"{head}-{letters}{int(digits) + offset}" if digits else moref
 
 
+_LOADED: dict[str, dict] = {}
+
+
+def estate_rows(name: str) -> dict | None:
+    """The wired rows of a recorded estate, or None if this name has no recording.
+
+    Two estates are recorded: `zcli-qa`, which every single-environment picture is taken
+    of, and `cloud`, which is loaded only where having a second vCenter is the point. Any
+    other name — the `lab` and `vcf910` a snapshot invents to test two roots in one tree —
+    has no file and falls back to a renumbered copy of the primary below.
+    """
+    if name not in _LOADED:
+        if not estate_file(name).exists():
+            return None
+        rows, _meta = load_estate(name)
+        _LOADED[name] = _wire(rows)
+    return _LOADED[name]
+
+
+def environment_for(name: str) -> Environment:
+    """The environment a recorded estate says it is.
+
+    Built from the recording rather than written out beside it: the header naming `cloud`
+    over `vcsa.zcli-qa.zpod.io` for eight releases is what a second copy of an identity
+    costs, and there is no second copy now.
+    """
+    meta = ESTATE if name == PRIMARY else json.loads(estate_file(name).read_text())["meta"]
+    return Environment(name=meta["env"], host=meta["host"], user=meta["user"],
+                       insecure=True, api_version=meta["api_version"])
+
+
 @dataclass
 class DemoSession:
-    env: Environment = field(
-        default_factory=lambda: Environment(
-            name="cloud",
-            host="vcsa.zcli-qa.zpod.io",
-            user="administrator@cloud.zpod.io",
-            insecure=True,
-            api_version="8.0.3.0",
-        )
-    )
+    env: Environment = field(default_factory=lambda: environment_for(PRIMARY))
     latency_ms: int = 31
     built: dict = field(default_factory=dict)
     content: _Content = field(default_factory=_Content)
@@ -1014,13 +1024,20 @@ class DemoSession:
         fixture handed both the same objects out of a module-level table, and anything one
         session wrote onto a row the other read back.
 
-        A session for any environment other than ``cloud`` also gets its *own* morefs and
+        A session for an environment with no recording also gets its *own* morefs and
         its own datacenter name. Two fixture vCenters that number their objects identically
         cannot detect one estate's index being used for the other — every lookup happens to
         succeed against the wrong data — which is precisely the fault that shipped: a
         cluster in the second vCenter was checked for children against the first vCenter's
         index, found none, was drawn as a leaf, and everything under it disappeared.
         """
+        recorded = estate_rows(self.env.name)
+        if recorded is not None:
+            # This session's own vCenter, recorded from the real one. Copied per session
+            # for the same reason the renumbered rows below are: a real `Session` builds
+            # its own dicts, and two of them never share a row.
+            return [dict(row) for row in recorded.get(tag, [])]
+
         offset = self._offset
         if not offset:
             return [dict(row) for row in ROWS[tag]]
@@ -1041,8 +1058,14 @@ class DemoSession:
 
     @property
     def _offset(self) -> int:
-        """Zero for `cloud`, so every existing snapshot is untouched; stable per name."""
-        if self.env.name == "cloud":
+        """Zero for the primary estate; stable per name for anything invented.
+
+        Only reached by a name with no recording of its own — the `lab` and `vcf910` a
+        snapshot conjures to put two roots in one tree. A recorded second estate has
+        genuinely different morefs, which is a better test of estate isolation than a
+        shift of one thousand ever was.
+        """
+        if self.env.name == PRIMARY:
             return 0
         return 1000 * (1 + sum(ord(c) for c in self.env.name) % 9)
 
@@ -1165,8 +1188,8 @@ def _alarm(name, severity, entity, entity_type, minutes, acked_by="", entity_ref
 ALARMS = [
     _alarm("Host connection and power state", "critical", "esxi13.zcli-qa.zpod.io", "HostSystem", 4),
     _alarm("Datastore usage on disk", "warning", "NFS-01", "Datastore", 37),
-    _alarm("Virtual machine memory usage", "warning", "vcd", "VirtualMachine", 96,
-           acked_by="CLOUD\\Administrator"),
+    _alarm("Virtual machine memory usage", "warning", "vcfops", "VirtualMachine", 96,
+           acked_by=ACCOUNT),
     _alarm("Host hardware sensor state", "unknown", "esxi12.zcli-qa.zpod.io", "HostSystem", 210),
     # On the vCenter itself, not on anything inside it. The fixture had none, which is why
     # nothing noticed that a vCenter-level alarm appeared in the Alarms view and on no page
@@ -1196,7 +1219,7 @@ def _entity_of(tag: str, target: str) -> str:
     raise AssertionError(f"the fixture has no {tag} called {target!r} for a task to run on")
 
 
-def _task(name, target, state, progress, minutes, user="CLOUD\\Administrator", error="",
+def _task(name, target, state, progress, minutes, user=ACCOUNT, error="",
           tag="vm"):
     started = _NOW - timedelta(minutes=minutes)
     # A task that has not finished is measured against now, and this fixture's now is
@@ -1221,9 +1244,10 @@ def _task(name, target, state, progress, minutes, user="CLOUD\\Administrator", e
 TASKS = [
     _task("cloneVM", "zbox-13.6", "running", 62, 2, tag="tpl"),
     _task("importVApp", "zbox-lab", "running", 8, 14, tag="va"),
-    _task("createSnapshot", "paris-prd-web-01", "queued", 0, 1),
-    _task("powerOn", "paris-prd-web-02", "success", 100, 3),
-    _task("relocateVM", "paris-prd-api-01", "error", 0, 9,
-          error="insufficient disk space"),
-    _task("reconfigVM", "zcore.cloud.zpod.io", "success", 100, 14, user="system"),
+    _task("createSnapshot", "zbox-35", "queued", 0, 1),
+    _task("powerOn", "zbox-36", "success", 100, 3),
+    _task("relocateVM", "zbox-03", "error", 0, 9, error="insufficient disk space"),
+    # The two rows that share a name: a task on one of them has to be told from a task on
+    # the other by its moref, which is the case the explorer's marker got wrong.
+    _task("reconfigVM", "zbox-duplicate", "running", 45, 14, user="system"),
 ]

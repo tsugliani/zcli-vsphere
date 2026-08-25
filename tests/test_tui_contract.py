@@ -217,8 +217,8 @@ def test_vm_detail_reports_tools_properly():
 
     text = render_text = asyncio.run(render())
     assert "VMWARE TOOLS" in text
-    assert "12.4.5" in text, "the Tools build must be shown, not just running/not running"
-    assert "current" in text
+    assert "13312" in text, "the Tools build must be shown, not just running/not running"
+    assert "unmanaged" in text
     assert "guest ops" in render_text
 
 
@@ -3573,7 +3573,7 @@ def test_the_picker_filters_as_you_type():
             everything = len(picker.rows)
             focused = type(app.focused).__name__
 
-            for char in "ssd":
+            for char in "vsan":
                 await pilot.press(char)
             await pilot.pause()
             narrowed = [r.get("name") for r in picker.rows]
@@ -3593,8 +3593,8 @@ def test_the_picker_filters_as_you_type():
 
     everything, focused, narrowed, moved, wanted, opened = asyncio.run(check())
     assert focused == "Input", "the filter has focus from the moment the pane opens"
-    assert everything > len(narrowed) > 0, f"'ssd' should narrow {everything} rows"
-    assert all("ssd" in name for name in narrowed), narrowed
+    assert everything > len(narrowed) > 0, f"'vsan' should narrow {everything} rows"
+    assert all("vsan" in name for name in narrowed), narrowed
     assert moved == 1, "the arrow moves the row cursor, not the text caret"
     assert opened == wanted, "enter opens the selection from the filtered list"
 
@@ -3831,7 +3831,7 @@ def test_the_picker_filter_ignores_the_path():
             await pilot.pause()
             picker = app.screen
             # A folder every related VM sits under, and which no object is called.
-            assert any("/Workloads" in r.get("path", "") for r in picker.rows), "fixture"
+            assert any("/vcf-management-services" in r.get("path", "") for r in picker.rows), "fixture"
             for char in "Workloads":
                 await pilot.press(char)
             await pilot.pause()
@@ -4079,8 +4079,10 @@ def test_only_templates_present_on_this_vcenter_can_be_deployed():
     on_vcenter = {r["name"] for r in rows_for(session, "tpl")}
     assert on_vcenter, "the fixture must have templates for this to prove anything"
 
-    # A catalog naming one real template and one that was never synced.
-    real = sorted(on_vcenter)[0]
+    # A catalog naming one real template and one that was never synced. `zbox-13.6` is
+    # the one in this vCenter's synced folder; the VCF services template sits elsewhere on
+    # the same vCenter and must not be offered on a name match alone.
+    real = "zbox-13.6"
     rows = synced_rows(session, {real: object(), "never-synced-anywhere": object()})
     assert [r["name"] for r in rows] == [real]
 
@@ -5210,8 +5212,10 @@ def test_a_datastore_missing_from_one_host_is_flagged_and_a_local_one_is_not():
     from zcli_vsphere.demo import DemoSession
 
     session = DemoSession()
-    shared = next(r for r in session.cached("ds") if r["name"] == "ssd-04")
-    whole = next(r for r in session.cached("ds") if r["name"] == "ssd-01")
+    shared = next(r for r in session.cached("ds")
+                  if r.get("summary.multipleHostAccess") and len(r.get("host") or []) < 3)
+    whole = next(r for r in session.cached("ds")
+                 if r.get("summary.multipleHostAccess") and len(r.get("host") or []) == 3)
     local = next(r for r in session.cached("ds") if r["name"].startswith("storageLocal-"))
 
     # Against `pageview`, which both surfaces now build this section from — it was a
@@ -5458,8 +5462,8 @@ def test_a_session_that_worked_still_reports_a_round_trip(monkeypatch):
 
     seen, said, style, printed = _ssh_from_the_pane(monkeypatch, typed="root")
 
-    assert seen == [["ssh", "root@10.60.60.2"]], seen
-    assert said.strip() == "back from ssh root@10.60.60.2", said
+    assert seen == [["ssh", "root@10.60.59.4"]], seen
+    assert said.strip() == "back from ssh root@10.60.59.4", said
     assert style == theme.GREEN
     assert "press enter" not in printed, "a session that worked must not hold the screen"
 
@@ -5469,12 +5473,12 @@ def test_the_tui_hands_ssh_an_argument_list_and_not_a_split_string(monkeypatch):
     `split()`. `ssh a b@address` is a connection to a host called `a` running the remote
     command `b@address` — a machine nobody named, running something nobody typed."""
     seen, said, _style, _printed = _ssh_from_the_pane(monkeypatch, typed="a b")
-    assert seen == [["ssh", "a b@10.60.60.2"]], (
+    assert seen == [["ssh", "a b@10.60.59.4"]], (
         f"a username with a space must stay one argument, not {seen!r}")
 
     # And `shlex.join` quotes what a shell would need quoting, so the line the pane echoes
     # is one that can be pasted back rather than one that would be re-split differently.
-    assert "'a b@10.60.60.2'" in said, said
+    assert "'a b@10.60.59.4'" in said, said
 
 
 def test_ssh_that_is_not_installed_says_that_rather_than_nothing(monkeypatch):
@@ -5869,7 +5873,7 @@ def test_connecting_an_environment_does_not_switch_to_it():
 
     unchanged, names = asyncio.run(check())
     assert unchanged, "connecting another environment moved the active session"
-    assert names == {"cloud", "lab"}
+    assert names == {"zcli-qa", "lab"}
 
 
 def test_the_active_environment_cannot_be_dropped():
@@ -5879,8 +5883,8 @@ def test_the_active_environment_cannot_be_dropped():
 
     session = DemoSession()
     app = ZcliApp(session)
-    app.disconnect_env("cloud")
-    assert app.sessions.get("cloud") is session
+    app.disconnect_env("zcli-qa")
+    assert app.sessions.get("zcli-qa") is session
     assert app.session is session
 
 
@@ -5908,7 +5912,7 @@ def test_a_row_carries_the_vcenter_it_came_from():
     roots, other = asyncio.run(check())
     assert [r["tag"] for r in roots] == ["vc", "vc"], "one root per connected environment"
     assert roots[1]["_session"] is other
-    assert [r["_session"].env.name for r in roots] == ["cloud", "lab"]
+    assert [r["_session"].env.name for r in roots] == ["zcli-qa", "lab"]
 
 
 def _two_vcenter_tree(lens_key: str = ""):
@@ -5957,7 +5961,10 @@ def test_each_vcenter_fills_its_own_subtree(lens_key, lens):
     assert len(trees) == 2, "one root per connected environment"
     for root, descendants in trees:
         assert root["tag"] == "vc"
-        assert len(descendants) > 5, f"{root['name']} is empty in the {lens} lens"
+        # Four, not six: the storage lens over a recorded estate is a datacenter, its
+        # datastores and the cluster they hang from. What is under test is that the
+        # subtree is *there* — it went empty entirely — not how large the lab is.
+        assert len(descendants) >= 4, f"{root['name']} is empty in the {lens} lens"
 
 
 def test_no_row_is_attributed_to_the_wrong_vcenter():
@@ -9643,11 +9650,11 @@ def test_two_vms_with_one_name_do_not_share_a_marker():
 def test_the_fixture_itself_reproduces_the_two_same_named_rows():
     """The demo estate carries the case, so it cannot quietly stop being covered.
 
-    `zbox-13.6` is a template *and* a VM in this fixture, and the clone task runs on the
-    template — which is where vCenter puts it, since the source is what a clone reads. The
-    other tests here build a `RunningTask` by hand to reach the moref path; this one uses
-    the fixture's own tasks, so a change that stopped threading `entity` through would fail
-    here rather than passing everything and silently going back to matching on names.
+    `zbox-duplicate` is two VMs on `zcli-qa` — one name in two folders, which the lab holds
+    on purpose — and the reconfigure runs on one of them. The other tests here build a
+    `RunningTask` by hand to reach the moref path; this one uses the estate's own tasks, so
+    a change that stopped threading `entity` through would fail here rather than passing
+    everything and silently going back to matching on names.
     """
     import asyncio
 
@@ -9666,9 +9673,11 @@ def test_the_fixture_itself_reproduces_the_two_same_named_rows():
             await settle(pilot)
             screen = app.screen
 
-            copy = next(r for r in rows_for(app.session, "vm") if r["name"] == "zbox-13.6")
-            source = next(r for r in rows_for(app.session, "tpl") if r["name"] == "zbox-13.6")
-            assert copy["moref"] != source["moref"], "the fixture stopped carrying the pair"
+            both = [r for r in rows_for(app.session, "vm") if r["name"] == "zbox-duplicate"]
+            assert len(both) == 2, "the estate stopped carrying the two same-named rows"
+            running = next(t for t in app.session.tasks() if t.name == "reconfigVM")
+            source = next(r for r in both if r["moref"] == running.entity)
+            copy = next(r for r in both if r["moref"] != running.entity)
 
             screen._tasks_changed(env_of(app.session), app.session.tasks())
             await settle(pilot)
@@ -9677,8 +9686,8 @@ def test_the_fixture_itself_reproduces_the_two_same_named_rows():
 
     marked, other = asyncio.run(drive())
 
-    assert "cloneVM" in marked, f"the object the task runs on lost its marker: {marked!r}"
-    assert "cloneVM" not in other, (
+    assert "reconfigVM" in marked, f"the object the task runs on lost its marker: {marked!r}"
+    assert "reconfigVM" not in other, (
         f"the other object of the same name is marked too: {other!r}")
 
 
@@ -10309,7 +10318,11 @@ def test_a_detail_page_stays_within_its_round_trip_budget():
     # decomposes the space per VM and asks vSAN about the disk groups; the vCenter page
     # walks every type to summarise the estate. `vm`, `cl` and `tpl` cost nothing at all:
     # everything they draw is on the row the explorer already had.
-    BUDGET = {"vm": 2, "h": 5, "cl": 2, "ds": 18, "pg": 9, "va": 4, "rp": 8, "vc": 14,
+    # `cl` was 2 while the fixture's cluster row carried `summary: None` and four `None`
+    # hosts — the load block and the VM list both bailed out before reading anything, so
+    # the page cost nothing because half of it was never drawn. A recorded cluster carries
+    # both, and the three reads are one memoised `rows_for("h")` on a real session.
+    BUDGET = {"vm": 2, "h": 5, "cl": 4, "ds": 18, "pg": 9, "va": 4, "rp": 8, "vc": 14,
               "tpl": 2, "pod": 4}
 
     class _Counted(DemoSession):
@@ -10741,7 +10754,7 @@ def test_the_palette_searches_every_vcenter_open_in_the_tree():
             await pilot.pause()
             second = DemoSession()
             second.env.name = "timetest"
-            app.sessions = {"cloud": app.session, "timetest": second}
+            app.sessions = {"zcli-qa": app.session, "timetest": second}
             await pilot.press("ctrl+k")
             await settle(pilot)
             for key in "esxi1":
@@ -10753,7 +10766,7 @@ def test_the_palette_searches_every_vcenter_open_in_the_tree():
     rows, second = asyncio.run(search())
 
     envs = {row.get("_env") for row in rows}
-    assert envs == {"cloud", "timetest"}, envs
+    assert envs == {"zcli-qa", "timetest"}, envs
     # And a row from the second one carries its session, not the active one.
     theirs = next(row for row in rows if row.get("_env") == "timetest")
     assert theirs["_session"] is second
