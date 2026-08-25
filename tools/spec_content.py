@@ -572,7 +572,13 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
              adding one <em>is</em> mounting it on the first host. That one is a wizard:
              protocol, the share, the hosts, the VMkernel adapter — one for all of them or
              one per host — and a recap, because the last moment a typo is cheap is before
-             four hosts report the same refusal.""",
+             four hosts report the same refusal.<br><br>
+             Both surfaces do the same work, and the four shares on <code>zcli-qa</code>
+             are how that was checked: <code>NFS-02</code> and <code>NFS-03</code> were
+             mounted on all three hosts with the command above, <code>NFS-04</code> and
+             <code>NFS-05</code> through the wizard on the right. Twelve mounts, two
+             surfaces, one <code>mounts.mount</code> underneath — which is the point of
+             having both rather than the reason to doubt one.""",
              # The first is the case's own picture, paired with the CLI capture; the rest
              # follow the flow: which hosts, which adapters, and the plan read back.
              ["mount_pane_shows_what_each_host_said",
@@ -580,20 +586,21 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
               "add_datastore_wizard_picks_the_adapters",
               "add_datastore_wizard_reads_the_plan_back",
               "add_datastore_wizard_ends_with_a_result_per_host"],
-             """<pre class="term">$ zcli-vsphere -e cloud datastore mount NFS-02
+             """<pre class="term">$ zcli-vsphere -e zcli-qa datastore add NFS-02 --server zcore.zcli-qa.zpod.io --folder /FILER/STORAGE01/NFS-02
 
-  <span class="m">mounting</span> NFS-02  <span class="m">zcore.cloud.zpod.io:/FILER/STORAGE01/NFS-02  NFS</span>
+  <span class="m">mounting</span> NFS-02  <span class="m">zcore.zcli-qa.zpod.io:/FILER/STORAGE01/NFS-02  NFS</span>
 
-  esxi12.cloud.zpod.io  <span class="g">✓ mounted</span>
-  esxi13.cloud.zpod.io  <span class="g">✓ mounted</span>
+  esxi11.zcli-qa.zpod.io  <span class="g">✓ mounted</span>
+  esxi12.zcli-qa.zpod.io  <span class="g">✓ mounted</span>
+  esxi13.zcli-qa.zpod.io  <span class="g">✓ mounted</span>
 
-  <span class="g">2 mounted</span>
+  <span class="g">3 mounted</span>
 
-$ zcli-vsphere -e cloud datastore add NFS-05 --server zcore.cloud.zpod.io --folder /FILER/STORAGE01/NFS-05
+$ zcli-vsphere -e zcli-qa datastore add NFS-99 --server zcore.zcli-qa.zpod.io --folder /FILER/STORAGE01/NFS-99
 
-  esxi11.cloud.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
-  esxi12.cloud.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
-  esxi13.cloud.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
+  esxi11.zcli-qa.zpod.io  <span class="r">✗ Mount failed: Unable to complete Sysinfo operation.  Please see the VMkernel log file for more details.: The NFS server denied the mount request</span>
+  esxi12.zcli-qa.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
+  esxi13.zcli-qa.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
 
   <span class="m">0 mounted · </span><span class="r">3 failed</span>          <span class="m">exit 7</span></pre>
              <p class="aside">The reason is the point. vCenter reports a failed mount as

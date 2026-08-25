@@ -21,7 +21,7 @@
  },
  "meta": {
   "api_version": "9.1.0.0",
-  "captured_at": "2026-08-25T16:28:30+00:00",
+  "captured_at": "2026-08-25T17:07:58+00:00",
   "env": "zcli-qa",
   "host": "vcsa.zcli-qa.zpod.io",
   "product": "VMware vCenter Server 9.1.0.0300.25629530",
@@ -35,7 +35,7 @@
     "configuration.drsConfig.defaultVmBehavior": "fullyAutomated",
     "configuration.drsConfig.enabled": true,
     "datastore": {
-     "$count": 2
+     "$count": 6
     },
     "host": {
      "$count": 3
@@ -67,7 +67,7 @@
        }
       },
       "clusterMaintenanceModeStatus": "notInMaintenanceMode",
-      "currentBalance": 59,
+      "currentBalance": 62,
       "currentEVCGraphicsModeKey": "",
       "currentFailoverLevel": 1,
       "dasData": {
@@ -75,12 +75,12 @@
        "fields": {
         "clusterConfigVersion": 7,
         "compatListVersion": 19,
-        "hostListVersion": 4
+        "hostListVersion": 5
        }
       },
       "drsScore": 97,
       "effectiveCpu": 126654,
-      "effectiveMemory": 250242,
+      "effectiveMemory": 250196,
       "numCpuCores": 48,
       "numCpuThreads": 48,
       "numEffectiveHosts": 3,
@@ -100,20 +100,20 @@
       "usageSummary": {
        "$type": "vim.cluster.UsageSummary",
        "fields": {
-        "cpuDemandMhz": 20786,
-        "cpuEntitledMhz": 18858,
+        "cpuDemandMhz": 21067,
+        "cpuEntitledMhz": 19724,
         "cpuReservationMhz": 6000,
-        "memDemandMB": 51504,
-        "memEntitledMB": 92705,
+        "memDemandMB": 53008,
+        "memEntitledMB": 93213,
         "memReservationMB": 26557,
         "poweredOffCpuReservationMhz": 0,
         "poweredOffMemReservationMB": 0,
         "poweredOffVmCount": 4,
         "reservedTier0MemMB": 0,
-        "statsGenNumber": 7309,
+        "statsGenNumber": 7348,
         "tier0MemCapacityMB": 0,
         "totalCpuCapacityMhz": 126654,
-        "totalMemCapacityMB": 250242,
+        "totalMemCapacityMB": 250196,
         "totalVmCount": 18,
         "unreservedTier0MemMB": 0
        }
@@ -207,11 +207,11 @@
     "path": "/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01",
     "summary.accessible": true,
     "summary.capacity": 2705395286016,
-    "summary.freeSpace": 1473318892833,
+    "summary.freeSpace": 1472556880650,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "vsan",
-    "summary.uncommitted": 7054978034432,
+    "summary.uncommitted": 7054451814528,
     "tag": "ds",
     "vm": {
      "$count": 18
@@ -291,10 +291,343 @@
     "path": "/mgmt-domain-dc01/datastore/NFS-01",
     "summary.accessible": true,
     "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1081096896512,
+    "summary.freeSpace": 1081096880128,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
+    "tag": "ds",
+    "vm": {
+     "$count": 0
+    }
+   },
+   {
+    "host": [
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-26"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/87c756fd-de4652f9",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-27"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/87c756fd-de4652f9",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-12"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/87c756fd-de4652f9",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     }
+    ],
+    "moref": "datastore-64",
+    "name": "NFS-02",
+    "obj": {
+     "$ref": "datastore-64"
+    },
+    "parent": {
+     "$ref": "group-s6"
+    },
+    "path": "/mgmt-domain-dc01/datastore/NFS-02",
+    "summary.accessible": true,
+    "summary.capacity": 1081099079680,
+    "summary.freeSpace": 1081096880128,
+    "summary.maintenanceMode": "normal",
+    "summary.multipleHostAccess": true,
+    "summary.type": "NFS",
+    "tag": "ds",
+    "vm": {
+     "$count": 0
+    }
+   },
+   {
+    "host": [
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-26"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/26725270-39e84fd9",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-27"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/26725270-39e84fd9",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-12"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/26725270-39e84fd9",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     }
+    ],
+    "moref": "datastore-65",
+    "name": "NFS-03",
+    "obj": {
+     "$ref": "datastore-65"
+    },
+    "parent": {
+     "$ref": "group-s6"
+    },
+    "path": "/mgmt-domain-dc01/datastore/NFS-03",
+    "summary.accessible": true,
+    "summary.capacity": 1081099079680,
+    "summary.freeSpace": 1081096880128,
+    "summary.maintenanceMode": "normal",
+    "summary.multipleHostAccess": true,
+    "summary.type": "NFS",
+    "tag": "ds",
+    "vm": {
+     "$count": 0
+    }
+   },
+   {
+    "host": [
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-26"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/b2032d35-d9b81c65",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-27"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/b2032d35-d9b81c65",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-12"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/b2032d35-d9b81c65",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     }
+    ],
+    "moref": "datastore-66",
+    "name": "NFS-04",
+    "obj": {
+     "$ref": "datastore-66"
+    },
+    "parent": {
+     "$ref": "group-s6"
+    },
+    "path": "/mgmt-domain-dc01/datastore/NFS-04",
+    "summary.accessible": true,
+    "summary.capacity": 1081099079680,
+    "summary.freeSpace": 1081096880128,
+    "summary.maintenanceMode": "normal",
+    "summary.multipleHostAccess": true,
+    "summary.type": "NFS",
+    "tag": "ds",
+    "vm": {
+     "$count": 0
+    }
+   },
+   {
+    "host": [
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-12"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/36c78efc-762ccf1a",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-27"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/36c78efc-762ccf1a",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     },
+     {
+      "$type": "vim.Datastore.HostMount",
+      "fields": {
+       "key": {
+        "$ref": "host-26"
+       },
+       "mountInfo": {
+        "$type": "vim.host.MountInfo",
+        "fields": {
+         "accessMode": "readWrite",
+         "accessible": true,
+         "mounted": true,
+         "numTcpConnections": 1,
+         "path": "/vmfs/volumes/36c78efc-762ccf1a",
+         "vmknicActive": false,
+         "vmknicName": "None"
+        }
+       }
+      }
+     }
+    ],
+    "moref": "datastore-67",
+    "name": "NFS-05",
+    "obj": {
+     "$ref": "datastore-67"
+    },
+    "parent": {
+     "$ref": "group-s6"
+    },
+    "path": "/mgmt-domain-dc01/datastore/NFS-05",
+    "summary.accessible": true,
+    "summary.capacity": 1081099079680,
+    "summary.freeSpace": 1081096826880,
+    "summary.maintenanceMode": "normal",
+    "summary.multipleHostAccess": true,
+    "summary.type": "NFS",
+    "summary.uncommitted": 0,
     "tag": "ds",
     "vm": {
      "$count": 0
@@ -323,7 +656,7 @@
   "f": [
    {
     "childEntity": {
-     "$count": 2
+     "$count": 6
     },
     "moref": "group-s6",
     "name": "datastore",
@@ -477,7 +810,7 @@
     "config.product.build": "25370933",
     "config.product.version": "9.1.0",
     "datastore": {
-     "$count": 2
+     "$count": 6
     },
     "moref": "host-12",
     "name": "esxi11.zcli-qa.zpod.io",
@@ -504,8 +837,8 @@
     "summary.hardware.numCpuCores": 16,
     "summary.hardware.numCpuPkgs": 1,
     "summary.hardware.vendor": "VMware, Inc.",
-    "summary.quickStats.overallCpuUsage": 5588,
-    "summary.quickStats.overallMemoryUsage": 98294,
+    "summary.quickStats.overallCpuUsage": 6986,
+    "summary.quickStats.overallMemoryUsage": 98273,
     "tag": "h",
     "vm": {
      "$count": 4
@@ -515,7 +848,7 @@
     "config.product.build": "25370933",
     "config.product.version": "9.1.0",
     "datastore": {
-     "$count": 2
+     "$count": 6
     },
     "moref": "host-26",
     "name": "esxi12.zcli-qa.zpod.io",
@@ -542,8 +875,8 @@
     "summary.hardware.numCpuCores": 16,
     "summary.hardware.numCpuPkgs": 1,
     "summary.hardware.vendor": "VMware, Inc.",
-    "summary.quickStats.overallCpuUsage": 11083,
-    "summary.quickStats.overallMemoryUsage": 100529,
+    "summary.quickStats.overallCpuUsage": 6893,
+    "summary.quickStats.overallMemoryUsage": 100547,
     "tag": "h",
     "vm": {
      "$count": 4
@@ -553,7 +886,7 @@
     "config.product.build": "25370933",
     "config.product.version": "9.1.0",
     "datastore": {
-     "$count": 2
+     "$count": 6
     },
     "moref": "host-27",
     "name": "esxi13.zcli-qa.zpod.io",
@@ -580,8 +913,8 @@
     "summary.hardware.numCpuCores": 16,
     "summary.hardware.numCpuPkgs": 1,
     "summary.hardware.vendor": "VMware, Inc.",
-    "summary.quickStats.overallCpuUsage": 8631,
-    "summary.quickStats.overallMemoryUsage": 94815,
+    "summary.quickStats.overallCpuUsage": 8196,
+    "summary.quickStats.overallMemoryUsage": 94844,
     "tag": "h",
     "vm": {
      "$count": 10
@@ -742,8 +1075,8 @@
      "$type": "vim.ResourceAllocationInfo",
      "fields": {
       "expandableReservation": true,
-      "limit": 248995,
-      "reservation": 248995,
+      "limit": 249812,
+      "reservation": 249812,
       "shares": {
        "$type": "vim.SharesInfo",
        "fields": {
@@ -772,7 +1105,7 @@
      "$type": "vim.ResourcePool.ResourceUsage",
      "fields": {
       "maxUsage": 126654,
-      "overallUsage": 16508,
+      "overallUsage": 16199,
       "reservationUsed": 48218,
       "reservationUsedForVm": 6000,
       "unreservedForPool": 78436,
@@ -782,12 +1115,12 @@
     "runtime.memory": {
      "$type": "vim.ResourcePool.ResourceUsage",
      "fields": {
-      "maxUsage": 261090181120,
-      "overallUsage": 196171792384,
+      "maxUsage": 261946867712,
+      "overallUsage": 196315447296,
       "reservationUsed": 126054563840,
       "reservationUsedForVm": 27847032832,
-      "unreservedForPool": 135035617280,
-      "unreservedForVm": 135035617280
+      "unreservedForPool": 135892303872,
+      "unreservedForVm": 135892303872
      }
     },
     "runtime.overallStatus": "green",
@@ -797,15 +1130,15 @@
      "fields": {
       "balloonedMemory": 0,
       "compressedMemory": 0,
-      "consumedOverheadMemory": 1028,
-      "distributedCpuEntitlement": 17096,
-      "distributedMemoryEntitlement": 92705,
-      "guestMemoryUsage": 36631,
-      "hostMemoryUsage": 187084,
-      "overallCpuDemand": 17127,
-      "overallCpuUsage": 16508,
+      "consumedOverheadMemory": 1029,
+      "distributedCpuEntitlement": 16570,
+      "distributedMemoryEntitlement": 93213,
+      "guestMemoryUsage": 40500,
+      "hostMemoryUsage": 187221,
+      "overallCpuDemand": 16632,
+      "overallCpuUsage": 16199,
       "overheadMemory": 1735,
-      "privateMemory": 186059,
+      "privateMemory": 186195,
       "sharedMemory": 9,
       "staticCpuEntitlement": 126654,
       "staticMemoryEntitlement": 206935,
@@ -924,12 +1257,12 @@
     "runtime.memory": {
      "$type": "vim.ResourcePool.ResourceUsage",
      "fields": {
-      "maxUsage": 261090181120,
-      "overallUsage": 1841299456,
+      "maxUsage": 261946867712,
+      "overallUsage": 1922039808,
       "reservationUsed": 153092096,
       "reservationUsedForVm": 153092096,
-      "unreservedForPool": 135035617280,
-      "unreservedForVm": 135035617280
+      "unreservedForPool": 135892303872,
+      "unreservedForVm": 135892303872
      }
     },
     "summary.config.cpuAllocation": {
@@ -1091,12 +1424,12 @@
      "$ref": "host-26"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 1966,
+    "summary.quickStats.guestMemoryUsage": 1802,
     "summary.quickStats.hostMemoryUsage": 16456,
-    "summary.quickStats.overallCpuUsage": 340,
+    "summary.quickStats.overallCpuUsage": 309,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 15280049792,
-    "summary.storage.uncommitted": 285465158272,
+    "summary.storage.committed": 15282471424,
+    "summary.storage.uncommitted": 285462736640,
     "tag": "vm"
    },
    {
@@ -1136,12 +1469,12 @@
      "$ref": "host-26"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 11059,
+    "summary.quickStats.guestMemoryUsage": 11304,
     "summary.quickStats.hostMemoryUsage": 24684,
-    "summary.quickStats.overallCpuUsage": 3866,
+    "summary.quickStats.overallCpuUsage": 3031,
     "summary.runtime.maxCpuUsage": 18558,
-    "summary.storage.committed": 23530717440,
-    "summary.storage.uncommitted": 298661345024,
+    "summary.storage.committed": 23629923584,
+    "summary.storage.uncommitted": 298562138880,
     "tag": "vm"
    },
    {
@@ -1181,12 +1514,12 @@
      "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 1474,
+    "summary.quickStats.guestMemoryUsage": 983,
     "summary.quickStats.hostMemoryUsage": 16447,
-    "summary.quickStats.overallCpuUsage": 185,
+    "summary.quickStats.overallCpuUsage": 216,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 104777829888,
-    "summary.storage.uncommitted": 893887053568,
+    "summary.storage.committed": 104781026048,
+    "summary.storage.uncommitted": 893883857408,
     "tag": "vm"
    },
    {
@@ -1228,7 +1561,7 @@
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 368,
     "summary.quickStats.hostMemoryUsage": 3976,
-    "summary.quickStats.overallCpuUsage": 123,
+    "summary.quickStats.overallCpuUsage": 154,
     "summary.runtime.maxCpuUsage": 6186,
     "summary.storage.committed": 1549965312,
     "summary.storage.uncommitted": 15718914688,
@@ -1271,12 +1604,12 @@
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 2293,
+    "summary.quickStats.guestMemoryUsage": 3112,
     "summary.quickStats.hostMemoryUsage": 16456,
-    "summary.quickStats.overallCpuUsage": 711,
+    "summary.quickStats.overallCpuUsage": 773,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 26218318336,
-    "summary.storage.uncommitted": 285225775872,
+    "summary.storage.committed": 26228428800,
+    "summary.storage.uncommitted": 285215665408,
     "tag": "vm"
    },
    {
@@ -1316,12 +1649,12 @@
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 3932,
+    "summary.quickStats.guestMemoryUsage": 5160,
     "summary.quickStats.hostMemoryUsage": 24642,
-    "summary.quickStats.overallCpuUsage": 2752,
+    "summary.quickStats.overallCpuUsage": 2783,
     "summary.runtime.maxCpuUsage": 37116,
-    "summary.storage.committed": 43395180416,
-    "summary.storage.uncommitted": 455992615936,
+    "summary.storage.committed": 43512965760,
+    "summary.storage.uncommitted": 455874830592,
     "tag": "vm"
    },
    {
@@ -1362,11 +1695,11 @@
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 3932,
-    "summary.quickStats.hostMemoryUsage": 23930,
-    "summary.quickStats.overallCpuUsage": 1917,
+    "summary.quickStats.hostMemoryUsage": 23990,
+    "summary.quickStats.overallCpuUsage": 1886,
     "summary.runtime.maxCpuUsage": 37116,
-    "summary.storage.committed": 42418144256,
-    "summary.storage.uncommitted": 1442664846976,
+    "summary.storage.committed": 42577232000,
+    "summary.storage.uncommitted": 1442505759232,
     "tag": "vm"
    },
    {
@@ -1406,12 +1739,12 @@
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 4505,
+    "summary.quickStats.guestMemoryUsage": 4710,
     "summary.quickStats.hostMemoryUsage": 10283,
-    "summary.quickStats.overallCpuUsage": 2598,
+    "summary.quickStats.overallCpuUsage": 2536,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 22008761216,
-    "summary.storage.uncommitted": 96214219520,
+    "summary.storage.committed": 22015260544,
+    "summary.storage.uncommitted": 96207720192,
     "tag": "vm"
    },
    {
@@ -1451,12 +1784,12 @@
      "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 3932,
+    "summary.quickStats.guestMemoryUsage": 4669,
     "summary.quickStats.hostMemoryUsage": 24678,
-    "summary.quickStats.overallCpuUsage": 2876,
+    "summary.quickStats.overallCpuUsage": 3000,
     "summary.runtime.maxCpuUsage": 37116,
-    "summary.storage.committed": 29056984320,
-    "summary.storage.uncommitted": 851483384448,
+    "summary.storage.committed": 29188142464,
+    "summary.storage.uncommitted": 851352226304,
     "tag": "vm"
    },
    {
@@ -1496,12 +1829,12 @@
      "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 3010,
+    "summary.quickStats.guestMemoryUsage": 4300,
     "summary.quickStats.hostMemoryUsage": 21588,
-    "summary.quickStats.overallCpuUsage": 1020,
+    "summary.quickStats.overallCpuUsage": 1391,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 45251934848,
-    "summary.storage.uncommitted": 2226865557504,
+    "summary.storage.committed": 45248013952,
+    "summary.storage.uncommitted": 2226868802560,
     "tag": "vm"
    },
    {
@@ -1581,7 +1914,7 @@
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 40,
-    "summary.quickStats.hostMemoryUsage": 621,
+    "summary.quickStats.hostMemoryUsage": 698,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 6186,
     "summary.storage.committed": 84342226944,

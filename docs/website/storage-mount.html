@@ -45,20 +45,27 @@
              adding one <em>is</em> mounting it on the first host. That one is a wizard:
              protocol, the share, the hosts, the VMkernel adapter — one for all of them or
              one per host — and a recap, because the last moment a typo is cheap is before
-             four hosts report the same refusal.</div><pre class="term">$ zcli-vsphere -e cloud datastore mount NFS-02
+             four hosts report the same refusal.<br><br>
+             Both surfaces do the same work, and the four shares on <code>zcli-qa</code>
+             are how that was checked: <code>NFS-02</code> and <code>NFS-03</code> were
+             mounted on all three hosts with the command above, <code>NFS-04</code> and
+             <code>NFS-05</code> through the wizard on the right. Twelve mounts, two
+             surfaces, one <code>mounts.mount</code> underneath — which is the point of
+             having both rather than the reason to doubt one.</div><pre class="term">$ zcli-vsphere -e zcli-qa datastore add NFS-02 --server zcore.zcli-qa.zpod.io --folder /FILER/STORAGE01/NFS-02
 
-  <span class="m">mounting</span> NFS-02  <span class="m">zcore.cloud.zpod.io:/FILER/STORAGE01/NFS-02  NFS</span>
+  <span class="m">mounting</span> NFS-02  <span class="m">zcore.zcli-qa.zpod.io:/FILER/STORAGE01/NFS-02  NFS</span>
 
-  esxi12.cloud.zpod.io  <span class="g">✓ mounted</span>
-  esxi13.cloud.zpod.io  <span class="g">✓ mounted</span>
+  esxi11.zcli-qa.zpod.io  <span class="g">✓ mounted</span>
+  esxi12.zcli-qa.zpod.io  <span class="g">✓ mounted</span>
+  esxi13.zcli-qa.zpod.io  <span class="g">✓ mounted</span>
 
-  <span class="g">2 mounted</span>
+  <span class="g">3 mounted</span>
 
-$ zcli-vsphere -e cloud datastore add NFS-05 --server zcore.cloud.zpod.io --folder /FILER/STORAGE01/NFS-05
+$ zcli-vsphere -e zcli-qa datastore add NFS-99 --server zcore.zcli-qa.zpod.io --folder /FILER/STORAGE01/NFS-99
 
-  esxi11.cloud.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
-  esxi12.cloud.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
-  esxi13.cloud.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
+  esxi11.zcli-qa.zpod.io  <span class="r">✗ Mount failed: Unable to complete Sysinfo operation.  Please see the VMkernel log file for more details.: The NFS server denied the mount request</span>
+  esxi12.zcli-qa.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
+  esxi13.zcli-qa.zpod.io  <span class="r">✗ Mount failed: … The NFS server denied the mount request</span>
 
   <span class="m">0 mounted · </span><span class="r">3 failed</span>          <span class="m">exit 7</span></pre>
              <p class="aside">The reason is the point. vCenter reports a failed mount as
@@ -294,20 +301,20 @@ $ zcli-vsphere -e cloud datastore add NFS-05 --server zcore.cloud.zpod.io --fold
 </text><text class="storage-mount-storage-mount-shot-t-terminal-r3" x="12.2" y="874" textLength="61" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">enter</text><text class="storage-mount-storage-mount-shot-t-terminal-r2" x="73.2" y="874" textLength="61" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">&#160;open</text><text class="storage-mount-storage-mount-shot-t-terminal-r3" x="170.8" y="874" textLength="12.2" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">x</text><text class="storage-mount-storage-mount-shot-t-terminal-r2" x="183" y="874" textLength="97.6" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">&#160;actions</text><text class="storage-mount-storage-mount-shot-t-terminal-r3" x="317.2" y="874" textLength="12.2" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">g</text><text class="storage-mount-storage-mount-shot-t-terminal-r2" x="329.4" y="874" textLength="97.6" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">&#160;related</text><text class="storage-mount-storage-mount-shot-t-terminal-r3" x="463.6" y="874" textLength="85.4" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">H&#160;V&#160;S&#160;N</text><text class="storage-mount-storage-mount-shot-t-terminal-r2" x="549" y="874" textLength="61" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">&#160;lens</text><text class="storage-mount-storage-mount-shot-t-terminal-r3" x="646.6" y="874" textLength="24.4" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">^Y</text><text class="storage-mount-storage-mount-shot-t-terminal-r2" x="671" y="874" textLength="146.4" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">&#160;identifiers</text><text class="storage-mount-storage-mount-shot-t-terminal-r3" x="854" y="874" textLength="36.6" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">tab</text><text class="storage-mount-storage-mount-shot-t-terminal-r2" x="890.6" y="874" textLength="122" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">&#160;next&#160;view</text><text class="storage-mount-storage-mount-shot-t-terminal-r3" x="1049.2" y="874" textLength="24.4" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">^K</text><text class="storage-mount-storage-mount-shot-t-terminal-r2" x="1073.6" y="874" textLength="85.4" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">&#160;search</text><text class="storage-mount-storage-mount-shot-t-terminal-r3" x="1195.6" y="874" textLength="12.2" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">?</text><text class="storage-mount-storage-mount-shot-t-terminal-r2" x="1207.8" y="874" textLength="61" clip-path="url(#storage-mount-storage-mount-shot-t-terminal-line-35)">&#160;help</text>
     </g>
     </g>
-</svg></div><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa --dry-run datastore add NFS-06 --server nfs.zcli-qa.zpod.io --folder /NFS-06</span>
+</svg></div><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa --dry-run datastore add NFS-06 --server zcore.zcli-qa.zpod.io --folder /FILER/STORAGE01/NFS-06</span>
 
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">would mount </span><span style="color: var(--c-ced6e0); font-weight: bold">NFS-06</span>                                                                                  
-                                                                                                      
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">server    </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">nfs.zcli-qa.zpod.io:/NFS-06</span>
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">would mount </span><span style="color: var(--c-ced6e0); font-weight: bold">NFS-06</span>                                                                                                    
+                                                                                                                        
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">server    </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">zcore.zcli-qa.zpod.io:/FILER/STORAGE01/NFS-06</span>
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">protocol  </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">NFS</span>
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">access    </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">read-write</span>
 
     <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">esxi11.zcli-qa.zpod.io  </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">any adapter</span>
     <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">esxi12.zcli-qa.zpod.io  </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">any adapter</span>
     <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">esxi13.zcli-qa.zpod.io  </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">any adapter</span>
-                                                                                                      
-  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">3 host(s) · nothing was changed</span>                                                                     
-                                                                                                      
+                                                                                                                        
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">3 host(s) · nothing was changed</span>                                                                                       
+                                                                                                                        
 </pre></div></div>
       
     </article>

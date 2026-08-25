@@ -200,8 +200,13 @@ SHOTS: list[tuple] = [
     # Short enough that the echoed command fits one line at the capture width: it wrapped,
     # and the guard that the text half and the picture half of a capture agree reads the
     # first line of each.
+    # The real filer and the real export path — `zcore` serves `zcli-qa` its NFS shares,
+    # and `NFS-02` through `NFS-05` were mounted on every host with this command. A dry run
+    # because there is no unmount, by refusal rather than omission: a capture that mounts
+    # something is a capture that can only be taken once.
     ("ds-mount-plan", ["--dry-run", "datastore", "add", "NFS-06",
-                       "--server", "nfs.zcli-qa.zpod.io", "--folder", "/NFS-06"]),
+                       "--server", "zcore.zcli-qa.zpod.io",
+                       "--folder", "/FILER/STORAGE01/NFS-06"]),
     # The hardware upgrade, which is a *change* and is captured deliberately — on a machine
     # made for the picture and destroyed after it. See `STAGED` below for why it cannot be
     # pointed at a VM that stays.

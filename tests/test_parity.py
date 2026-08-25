@@ -1388,8 +1388,14 @@ def test_the_text_capture_and_the_picture_are_of_the_same_command():
         svg = svg_path.read_text()
         import html as html_mod
 
-        picture = html_mod.unescape(
-            "".join(re.findall(r">([^<>]{1,160})</text>", svg)[:4])).replace("\xa0", " ").strip()
+        # The whole picture, not its first few runs. The two halves are taken at different
+        # widths now — the picture at a fixed one for the README, the text at whatever its
+        # output needs — so a long invocation is one line in one and two in the other, and
+        # the fixed-width one cuts what will not fit. What is compared is that the command
+        # is *in* the picture, not where it sits in the markup.
+        picture = " ".join(
+            html_mod.unescape("".join(re.findall(r">([^<>]+)</text>", svg)))
+            .replace("\xa0", " ").split())
 
         text = text_path.read_text()
         assert text.startswith('<pre class="term">'), \
@@ -1402,7 +1408,9 @@ def test_the_text_capture_and_the_picture_are_of_the_same_command():
         first = html_mod.unescape(
             re.sub(r"<[^>]+>", "", text.splitlines()[0])).replace("\xa0", " ").strip()
 
-        if not picture.startswith(first[:60]):
+        # Fifty characters: long enough to name the command and its first argument, short
+        # enough to survive the fixed-width picture cutting the end off a long line.
+        if " ".join(first.split())[:50] not in picture:
             wrong.append(f"{text_path.stem}: text says `{first[:60]}`, "
                          f"picture says `{picture[:60]}`")
         lines = re.sub(r"<[^>]+>", "", text).rstrip().splitlines()

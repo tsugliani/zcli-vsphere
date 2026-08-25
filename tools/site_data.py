@@ -688,7 +688,8 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
     "storage-vm": ("detail_screen_vm", "vm-storage",
                    'zcli-vsphere vm info zbox-35 -s "storage, guest-filesystems"'),
     "storage-mount": ("mount_pane_shows_what_each_host_said", "ds-mount-plan",
-                      'zcli-vsphere --dry-run datastore add NFS-06 --server nfs.zcli-qa.zpod.io --folder /NFS-06'),
+                      'zcli-vsphere --dry-run datastore add NFS-06 '
+                      '--server zcore.zcli-qa.zpod.io --folder /FILER/STORAGE01/NFS-06'),
     "storage-datastore": ("detail_screen_datastore", "ds-info",
                           "zcli-vsphere datastore info NFS-01"),
     "storage-vsan": ("detail_screen_vsan_datastore", "ds-vsan",
