@@ -81,18 +81,6 @@
   // opens; the choice is remembered, because a reader comparing four use cases wants the
   // same surface on each rather than clicking twice per case.
   var KEY = 'zcli-surface';
-  var VIEW = 'zcli-cliview';
-  function views(root, pic) {
-    root.querySelectorAll('.case').forEach(function (item) {
-      var button = item.querySelector('.asimg');
-      if (!button) return;
-      button.setAttribute('aria-pressed', String(pic));
-      button.textContent = pic ? 'text' : 'picture';
-      item.querySelectorAll('.cliview').forEach(function (view) {
-        view.classList.toggle('on', view.classList.contains(pic ? 'pic' : 'text'));
-      });
-    });
-  }
   function apply(root, surface) {
     root.querySelectorAll('.case').forEach(function (item) {
       var tabs = item.querySelectorAll('.tab');
@@ -117,16 +105,6 @@
         apply(document, surface);
         return;
       }
-      // The CLI answer as text or as a picture of the same capture. Remembered like the
-      // surface, and applied to every case at once: a reader who wants selectable text
-      // wants it on the next use case too.
-      var swap = event.target.closest('.asimg');
-      if (swap) {
-        var pic = swap.getAttribute('aria-pressed') !== 'true';
-        try { localStorage.setItem(VIEW, pic ? 'pic' : 'text'); } catch (e) {}
-        views(document, pic);
-        return;
-      }
       var wide = event.target.closest('.wide');
       if (wide) {
         // A toggle, because that is what a button that looks like this is read as. It
@@ -149,11 +127,6 @@
   var saved = asked || 'tui';
   if (!asked) { try { saved = localStorage.getItem(KEY) || 'tui'; } catch (e) {} }
   apply(document, saved);
-  // `?view=pic` for the same reason: a link that says "show me the picture" is a link
-  // somebody will want to send.
-  var view = new URLSearchParams(location.search).get('view');
-  if (!view) { try { view = localStorage.getItem(VIEW) || 'text'; } catch (e) {} }
-  views(document, view === 'pic');
   wire(document);
   window.__zcliApply = apply;
   window.__zcliSurface = saved;

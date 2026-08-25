@@ -37,7 +37,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from shots import CLI_SHOTS, SNAPS, cli_text  # noqa: E402
-from shots import cli as cli_shot  # noqa: E402
 from shots import tui as tui_shot  # noqa: E402
 from site_data import (  # noqa: E402
     MAIN_SLUG,
@@ -85,11 +84,13 @@ def missing() -> list[str]:
 def case_html(page: Page, case: Case) -> str:
     """One use case: the question, and both answers behind two tabs."""
     prefix = f"{page.slug}-{case.slug}"
-    tui, cli = tui_shot(case.tui, f"{prefix}-t"), cli_shot(case.cli, f"{prefix}-c")
-    # The CLI answer twice over, from one capture: as text and as the picture of it. The
-    # text leads — it can be selected, copied, searched with the browser's own find and
-    # re-wrapped on a phone, none of which a picture does — and the picture is a click
-    # away for when exact layout is the point.
+    tui = tui_shot(case.tui, f"{prefix}-t")
+    # The CLI answer is the text, and only the text. It can be selected, copied, searched
+    # with the browser's own find, and — this is the part a picture cannot do — it is not
+    # folded at the width somebody captured it at. A terminal wraps what does not fit; a
+    # *capture* of a terminal has the wrapping baked in, and ten of these carried a last
+    # column folded onto a line of its own. The pictures are still taken: the README embeds
+    # seven of them and `svg_drift.py` compares all of them, both of which need an image.
     text = cli_text(case.cli) if case.cli else ""
     tabs, panels = [], []
 
@@ -99,28 +100,33 @@ def case_html(page: Page, case: Case) -> str:
             + (f'<kbd>{html_mod.escape(case.keys)}</kbd>' if case.keys else "")
             + "</button>")
         panels.append(f'<div class="shot" data-surface="tui">{tui}</div>')
-    if cli:
+    if text:
         selected = "false" if tui else "true"
         tabs.append(
             f'<button class="tab" data-surface="cli" aria-selected="{selected}">CLI</button>')
-        # No command line above the picture: the capture carries `$ …` on its first line
-        # now, and printing it twice reads as two different things.
-        views = (f'<div class="cliview text on">{text}</div>'
-                 f'<div class="cliview pic">{cli}</div>') if text else cli
-        panels.append(f'<div class="shot" data-surface="cli">{views}</div>')
+        # No command line above it: the capture carries `$ …` on its first line, and
+        # printing it twice reads as two different things.
+        panels.append(f'<div class="shot" data-surface="cli">{text}</div>')
 
     controls = ""
     if tabs:
-        swap = ('<button class="asimg" data-view="pic" aria-pressed="false" '
-                'title="The same capture as a picture">picture</button>') if text else ""
+        # The TUI capture is inlined, because that is what lets it follow the reader's
+        # light or dark theme — an SVG inside an `<img>` is its own document and the page's
+        # variables do not reach it — and because `docs/index.html` is one file, where a
+        # link to a sibling would not resolve. Inlining costs the one thing a reader
+        # reasonably expects of a picture, which is to be able to open it on its own, so
+        # the file is written beside the page and named here.
+        open_link = (f'<a class="asimg" href="assets/tui/{case.tui}.svg" target="_blank" '
+                     f'rel="noopener" title="Open this capture on its own">open</a>'
+                     if tui and case.tui else "")
         controls = (
             '<div class="surfaces" role="tablist">' + "".join(tabs)
-            + '<span class="grow"></span>' + swap
+            + '<span class="grow"></span>' + open_link
             + '<button class="wide" aria-pressed="false" title="Wider view">⤢</button>'
             + "</div>")
 
     command = ""
-    if case.command and not cli:
+    if case.command and not text:
         command = f'<div class="cmdline standalone">$ {html_mod.escape(case.command)}</div>'
 
     # The surface is on the article so the stylesheet can hide the text/picture swap while
@@ -555,20 +561,21 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .wide{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);
   cursor:pointer;padding:5px 10px;font-size:.9rem;}
 .wide:hover{color:var(--accent);border-color:var(--accent);}
-/* Pressed, like `.asimg` beside it: a toggle that looks identical in both states is a
-   button people press twice to find out which one they are in. */
+/* Pressed states are drawn, because a toggle that looks identical in both is a button
+   people press twice to find out which one they are in. */
 .wide[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);}
 .shots{border:1px solid var(--line);border-radius:0 10px 10px 10px;background:var(--term-bg);
   padding:14px;overflow-x:auto;}
 .shot{display:none;} .shot.on{display:block;}
-.cliview{display:none;} .cliview.on{display:block;}
 /* Inside the shot box the text needs no frame of its own: the box already is one. */
 .shot pre.term{border:none;background:none;border-radius:0;padding:0;margin:0;}
+/* A link, not a button: it opens the capture as a file, and middle-click and
+   open-in-new-tab have to behave the way they do everywhere else. */
 .asimg{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);
-  cursor:pointer;padding:5px 10px;font:inherit;font-size:.8rem;}
+  cursor:pointer;padding:5px 10px;font:inherit;font-size:.8rem;text-decoration:none;}
 .asimg:hover{color:var(--accent);border-color:var(--accent);}
-.asimg[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);}
-.case:not([data-surface="cli"]) .asimg{display:none;}
+/* Only beside the picture it opens. The CLI tab has no picture to open. */
+.case:not([data-surface="tui"]) .asimg{display:none;}
 .shot svg{width:100%;height:auto;display:block;}
 .cmdline{font-family:'zmono',monospace;font-size:.86rem;color:var(--green);
   padding:0 0 10px;white-space:pre-wrap;word-break:break-word;}
@@ -778,18 +785,6 @@ JS = """
   // opens; the choice is remembered, because a reader comparing four use cases wants the
   // same surface on each rather than clicking twice per case.
   var KEY = 'zcli-surface';
-  var VIEW = 'zcli-cliview';
-  function views(root, pic) {
-    root.querySelectorAll('.case').forEach(function (item) {
-      var button = item.querySelector('.asimg');
-      if (!button) return;
-      button.setAttribute('aria-pressed', String(pic));
-      button.textContent = pic ? 'text' : 'picture';
-      item.querySelectorAll('.cliview').forEach(function (view) {
-        view.classList.toggle('on', view.classList.contains(pic ? 'pic' : 'text'));
-      });
-    });
-  }
   function apply(root, surface) {
     root.querySelectorAll('.case').forEach(function (item) {
       var tabs = item.querySelectorAll('.tab');
@@ -814,16 +809,6 @@ JS = """
         apply(document, surface);
         return;
       }
-      // The CLI answer as text or as a picture of the same capture. Remembered like the
-      // surface, and applied to every case at once: a reader who wants selectable text
-      // wants it on the next use case too.
-      var swap = event.target.closest('.asimg');
-      if (swap) {
-        var pic = swap.getAttribute('aria-pressed') !== 'true';
-        try { localStorage.setItem(VIEW, pic ? 'pic' : 'text'); } catch (e) {}
-        views(document, pic);
-        return;
-      }
       var wide = event.target.closest('.wide');
       if (wide) {
         // A toggle, because that is what a button that looks like this is read as. It
@@ -846,11 +831,6 @@ JS = """
   var saved = asked || 'tui';
   if (!asked) { try { saved = localStorage.getItem(KEY) || 'tui'; } catch (e) {} }
   apply(document, saved);
-  // `?view=pic` for the same reason: a link that says "show me the picture" is a link
-  // somebody will want to send.
-  var view = new URLSearchParams(location.search).get('view');
-  if (!view) { try { view = localStorage.getItem(VIEW) || 'text'; } catch (e) {} }
-  views(document, view === 'pic');
   wire(document);
   window.__zcliApply = apply;
   window.__zcliSurface = saved;
@@ -962,7 +942,12 @@ def font_face() -> str:
 
 def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = "") -> str:
     """One page. `standalone` writes the CSS and JS inline, for the bundle."""
-    head = (f"<style>{font_face()}{CSS}{capture_colours()}{counts_css()}</style>"
+    # The bundle is one file, so the link that opens a capture on its own has nothing to
+    # resolve against — a published artifact has no `assets/` beside it. Hidden there
+    # rather than built differently: one markup path, and the reader of the bundle still
+    # has the picture, inline and themed, which is what they came for.
+    head = (f"<style>{font_face()}{CSS}{capture_colours()}{counts_css()}"
+            ".asimg{display:none;}</style>"
             if standalone else '<link rel="stylesheet" href="assets/site.css">')
     # The bundle carries the search index inline, because a published artifact is one
     # file and cannot ask for a second. The multi-file site links it instead. It is by far
@@ -1025,6 +1010,19 @@ def build() -> None:
     (assets / "site.js").write_text(JS)
     # One copy for the whole site, rather than one per page. See `shell`.
     (assets / "search-index.js").write_text(f"window.__zcliIndex={search_index()};")
+
+    # The TUI captures as files as well as inline, so `open` has something to open. Copied
+    # rather than linked into the snapshot directory: `docs/website/` is what gets served,
+    # and a page that reaches up into `tests/` is a page that works here and nowhere else.
+    tui_assets = assets / "tui"
+    tui_assets.mkdir(exist_ok=True)
+    wanted = {case.tui for page in PAGES for case in page.cases if case.tui}
+    for stem in sorted(wanted):
+        # `shots.tui` looks up `test_<name>.svg`; a case names the pane, not the test.
+        source = SNAPS / f"test_{stem}.svg"
+        if source.exists():
+            (tui_assets / f"{stem}.svg").write_text(source.read_text())
+    print(f"wrote {len(wanted)} TUI captures to {tui_assets}")
 
     # One file per page, for reading in the repository or serving as a static site.
     for page in PAGES:

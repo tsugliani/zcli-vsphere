@@ -70,4 +70,11 @@ TUI: tuple[int, int] = _size("ZCLI_CAPTURE_TUI", (120, 36))
 # lines the command printed. So only the width is a decision, and it is the same number as
 # the TUI's columns — the two surfaces sit side by side on every page of the website, and
 # two widths there is the comparison arguing with itself.
+#
+# A floor rather than a fixed width, which is the one thing this file used to get wrong. A
+# command draws to the terminal it is given and the *terminal* wraps what does not fit, so a
+# capture taken at a width narrower than the rows photographs the wrapping: ten of the
+# fifty-three shots carried a folded last column, and the reader had no way to tell that
+# from how the command behaves. `cli_shots.fitting_width` measures what each one needs and
+# widens only those, so the median shot is still this number and none of them wraps.
 CLI_WIDTH: int = _width("ZCLI_CAPTURE_CLI_WIDTH", TUI[0])

@@ -43,7 +43,7 @@
                 guest admits to, resources, network cards, storage, guest filesystems and
                 OVF properties.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a VM</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a VM</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><a class="asimg" href="assets/tui/detail_screen_vm.svg" target="_blank" rel="noopener" title="Open this capture on its own">open</a><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -253,7 +253,7 @@
 </text><text class="objects-vm-t-terminal-r3" x="12.2" y="874" textLength="12.2" clip-path="url(#objects-vm-t-terminal-line-35)">x</text><text class="objects-vm-t-terminal-r2" x="24.4" y="874" textLength="97.6" clip-path="url(#objects-vm-t-terminal-line-35)">&#160;actions</text><text class="objects-vm-t-terminal-r3" x="158.6" y="874" textLength="12.2" clip-path="url(#objects-vm-t-terminal-line-35)">v</text><text class="objects-vm-t-terminal-r2" x="170.8" y="874" textLength="85.4" clip-path="url(#objects-vm-t-terminal-line-35)">&#160;events</text><text class="objects-vm-t-terminal-r3" x="292.8" y="874" textLength="12.2" clip-path="url(#objects-vm-t-terminal-line-35)">h</text><text class="objects-vm-t-terminal-r2" x="305" y="874" textLength="48.8" clip-path="url(#objects-vm-t-terminal-line-35)">&#160;ssh</text><text class="objects-vm-t-terminal-r3" x="390.4" y="874" textLength="12.2" clip-path="url(#objects-vm-t-terminal-line-35)">g</text><text class="objects-vm-t-terminal-r2" x="402.6" y="874" textLength="97.6" clip-path="url(#objects-vm-t-terminal-line-35)">&#160;related</text><text class="objects-vm-t-terminal-r3" x="536.8" y="874" textLength="12.2" clip-path="url(#objects-vm-t-terminal-line-35)">r</text><text class="objects-vm-t-terminal-r2" x="549" y="874" textLength="97.6" clip-path="url(#objects-vm-t-terminal-line-35)">&#160;refresh</text><text class="objects-vm-t-terminal-r3" x="683.2" y="874" textLength="24.4" clip-path="url(#objects-vm-t-terminal-line-35)">^Y</text><text class="objects-vm-t-terminal-r2" x="707.6" y="874" textLength="146.4" clip-path="url(#objects-vm-t-terminal-line-35)">&#160;identifiers</text><text class="objects-vm-t-terminal-r3" x="890.6" y="874" textLength="24.4" clip-path="url(#objects-vm-t-terminal-line-35)">^K</text><text class="objects-vm-t-terminal-r2" x="915" y="874" textLength="85.4" clip-path="url(#objects-vm-t-terminal-line-35)">&#160;search</text><text class="objects-vm-t-terminal-r3" x="1037" y="874" textLength="85.4" clip-path="url(#objects-vm-t-terminal-line-35)">esc/q/←</text><text class="objects-vm-t-terminal-r2" x="1122.4" y="874" textLength="61" clip-path="url(#objects-vm-t-terminal-line-35)">&#160;back</text>
     </g>
     </g>
-</svg></div><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa vm info zbox-35 -s &#x27;identity, utilisation, vmware-tools&#x27;</span>
+</svg></div><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa vm info zbox-35 -s &#x27;identity, utilisation, vmware-tools&#x27;</span>
 
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> zbox-35 </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">───────────────────────────────────────────────────────────────────────────╮</span>
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">● powered on</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">        /mgmt-domain-dc01/vm/zcli-templates/zbox-35</span>                     <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
@@ -271,8 +271,8 @@
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">cpu           </span><span style="color: var(--c-62bc8c); text-decoration-color: var(--c-62bc8c)">█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   0%  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">0.03 / 6.19 GHz</span>         
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mem active    </span><span style="color: var(--c-63bc8c); text-decoration-color: var(--c-63bc8c)">█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   1%  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">0.0 / 4.0 GB</span>            
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mem consumed  </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">██████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  27%  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">1.1 / 4.0 GB on the host</span>
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">throughput    </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">net 0 KB/s     </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">disk r 0 KB/s     w 1 KB/s     </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">2 ms</span>                     
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">uptime        </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">17h 54m</span>                                                                
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">throughput    </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">net 0 KB/s     </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">disk r 0 KB/s     w 11 KB/s    </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">3 ms</span>                     
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">uptime        </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">19h 19m</span>                                                                
                                                                                          
   <span style="color: var(--c-5fb6b6); font-weight: bold">VMWARE TOOLS</span>                                                                           
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">status        </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">running</span>                                                                
@@ -282,188 +282,7 @@
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">guest ops     </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">available</span>                                                              
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">addresses     </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">10.60.59.35/26</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">   mgmt-domain-cl01-vds01-pg-vm-mgmt</span>                     
 
-</pre></div><div class="cliview pic"><svg class="rich-terminal" viewBox="0 0 1104 757.5999999999999" xmlns="http://www.w3.org/2000/svg">
-    <!-- Generated with Rich https://www.textualize.io -->
-    <style>
-
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Regular"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Regular.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Regular.woff") format("woff");
-        font-style: normal;
-        font-weight: 400;
-    }
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Bold"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Bold.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Bold.woff") format("woff");
-        font-style: bold;
-        font-weight: 700;
-    }
-
-    .objects-vm-c-terminal-752711303-matrix {
-        font-family: 'zmono', monospace;
-        font-size: 20px;
-        line-height: 24.4px;
-        font-variant-east-asian: full-width;
-    }
-
-    .objects-vm-c-terminal-752711303-title {
-        font-size: 18px;
-        font-weight: bold;
-        font-family: arial;
-    }
-
-    .objects-vm-c-terminal-752711303-r1 { fill: var(--c-61bc8d);font-weight: bold }
-.objects-vm-c-terminal-752711303-r2 { fill: var(--c-ced6e0);font-weight: bold }
-.objects-vm-c-terminal-752711303-r3 { fill: var(--c-ced6e0) }
-.objects-vm-c-terminal-752711303-r4 { fill: var(--c-2b333f) }
-.objects-vm-c-terminal-752711303-r5 { fill: var(--c-2b333f);font-weight: bold }
-.objects-vm-c-terminal-752711303-r6 { fill: var(--c-61bc8d) }
-.objects-vm-c-terminal-752711303-r7 { fill: var(--c-737e8c) }
-.objects-vm-c-terminal-752711303-r8 { fill: var(--c-5fb6b6);font-weight: bold }
-.objects-vm-c-terminal-752711303-r9 { fill: var(--c-7fc6e8) }
-.objects-vm-c-terminal-752711303-r10 { fill: var(--c-62bc8c) }
-.objects-vm-c-terminal-752711303-r11 { fill: var(--c-63bc8c) }
-.objects-vm-c-terminal-752711303-r12 { fill: var(--c-5fb6b6) }
-.objects-vm-c-terminal-752711303-r13 { fill: var(--c-8fa3c4) }
-    </style>
-
-    <defs>
-    <clipPath id="objects-vm-c-terminal-752711303-clip-terminal">
-      <rect x="0" y="0" width="1084.8" height="706.5999999999999" />
-    </clipPath>
-    <clipPath id="objects-vm-c-terminal-752711303-line-0">
-    <rect x="0" y="1.5" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-1">
-    <rect x="0" y="25.9" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-2">
-    <rect x="0" y="50.3" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-3">
-    <rect x="0" y="74.7" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-4">
-    <rect x="0" y="99.1" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-5">
-    <rect x="0" y="123.5" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-6">
-    <rect x="0" y="147.9" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-7">
-    <rect x="0" y="172.3" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-8">
-    <rect x="0" y="196.7" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-9">
-    <rect x="0" y="221.1" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-10">
-    <rect x="0" y="245.5" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-11">
-    <rect x="0" y="269.9" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-12">
-    <rect x="0" y="294.3" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-13">
-    <rect x="0" y="318.7" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-14">
-    <rect x="0" y="343.1" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-15">
-    <rect x="0" y="367.5" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-16">
-    <rect x="0" y="391.9" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-17">
-    <rect x="0" y="416.3" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-18">
-    <rect x="0" y="440.7" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-19">
-    <rect x="0" y="465.1" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-20">
-    <rect x="0" y="489.5" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-21">
-    <rect x="0" y="513.9" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-22">
-    <rect x="0" y="538.3" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-23">
-    <rect x="0" y="562.7" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-24">
-    <rect x="0" y="587.1" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-25">
-    <rect x="0" y="611.5" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-26">
-    <rect x="0" y="635.9" width="1085.8" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-vm-c-terminal-752711303-line-27">
-    <rect x="0" y="660.3" width="1085.8" height="24.65"/>
-            </clipPath>
-    </defs>
-
-    <rect fill="#171c24" style="fill:var(--c-171c24)" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1102" height="755.6" rx="8"/>
-            <g transform="translate(26,22)">
-            <circle cx="0" cy="0" r="7" fill="#ff5f57" style="fill:var(--c-ff5f57)"/>
-            <circle cx="22" cy="0" r="7" fill="#febc2e" style="fill:var(--c-febc2e)"/>
-            <circle cx="44" cy="0" r="7" fill="#28c840" style="fill:var(--c-28c840)"/>
-            </g>
-        
-    <g transform="translate(9, 41)" clip-path="url(#objects-vm-c-terminal-752711303-clip-terminal)">
-    
-    <g class="objects-vm-c-terminal-752711303-matrix">
-    <text class="objects-vm-c-terminal-752711303-r1" x="0" y="20" textLength="24.4" clip-path="url(#objects-vm-c-terminal-752711303-line-0)">$&#160;</text><text class="objects-vm-c-terminal-752711303-r2" x="24.4" y="20" textLength="976" clip-path="url(#objects-vm-c-terminal-752711303-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vm&#160;info&#160;zbox-35&#160;-s&#160;&#x27;identity,&#160;utilisation,&#160;vmware-tools&#x27;</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="20" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-0)">
-</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="44.4" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-1)">
-</text><text class="objects-vm-c-terminal-752711303-r4" x="24.4" y="68.8" textLength="24.4" clip-path="url(#objects-vm-c-terminal-752711303-line-2)">╭─</text><text class="objects-vm-c-terminal-752711303-r5" x="48.8" y="68.8" textLength="109.8" clip-path="url(#objects-vm-c-terminal-752711303-line-2)">&#160;zbox-35&#160;</text><text class="objects-vm-c-terminal-752711303-r4" x="158.6" y="68.8" textLength="902.8" clip-path="url(#objects-vm-c-terminal-752711303-line-2)">──────────────────────────────────────────────────────────────────────────</text><text class="objects-vm-c-terminal-752711303-r4" x="1061.4" y="68.8" textLength="24.4" clip-path="url(#objects-vm-c-terminal-752711303-line-2)">─╮</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="68.8" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-2)">
-</text><text class="objects-vm-c-terminal-752711303-r4" x="24.4" y="93.2" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-3)">│</text><text class="objects-vm-c-terminal-752711303-r6" x="48.8" y="93.2" textLength="146.4" clip-path="url(#objects-vm-c-terminal-752711303-line-3)">●&#160;powered&#160;on</text><text class="objects-vm-c-terminal-752711303-r7" x="195.2" y="93.2" textLength="622.2" clip-path="url(#objects-vm-c-terminal-752711303-line-3)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;/mgmt-domain-dc01/vm/zcli-templates/zbox-35</text><text class="objects-vm-c-terminal-752711303-r4" x="1073.6" y="93.2" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-3)">│</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="93.2" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-3)">
-</text><text class="objects-vm-c-terminal-752711303-r4" x="24.4" y="117.6" textLength="1061.4" clip-path="url(#objects-vm-c-terminal-752711303-line-4)">╰─────────────────────────────────────────────────────────────────────────────────────╯</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="117.6" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-4)">
-</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="142" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-5)">
-</text><text class="objects-vm-c-terminal-752711303-r8" x="24.4" y="166.4" textLength="97.6" clip-path="url(#objects-vm-c-terminal-752711303-line-6)">IDENTITY</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="166.4" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-6)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="190.8" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-7)">state&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r6" x="219.6" y="190.8" textLength="244" clip-path="url(#objects-vm-c-terminal-752711303-line-7)">●&#160;poweredOn&#160;(esxi13)</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="190.8" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-7)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="215.2" textLength="512.4" clip-path="url(#objects-vm-c-terminal-752711303-line-8)">guest&#160;os&#160;&#160;&#160;&#160;&#160;&#160;Debian&#160;GNU/Linux&#160;10&#160;(64-bit)</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="215.2" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-8)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="239.6" textLength="256.2" clip-path="url(#objects-vm-c-terminal-752711303-line-9)">hostname&#160;&#160;&#160;&#160;&#160;&#160;zbox-35</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="239.6" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-9)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="264" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-10)">ip&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r9" x="219.6" y="264" textLength="134.2" clip-path="url(#objects-vm-c-terminal-752711303-line-10)">10.60.59.35</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="264" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-10)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="288.4" textLength="329.4" clip-path="url(#objects-vm-c-terminal-752711303-line-11)">hardware&#160;&#160;&#160;&#160;&#160;&#160;vmx-21&#160;·&#160;bios</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="288.4" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-11)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="312.8" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-12)">annotation&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="312.8" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-12)">
-</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="337.2" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-13)">
-</text><text class="objects-vm-c-terminal-752711303-r8" x="24.4" y="361.6" textLength="134.2" clip-path="url(#objects-vm-c-terminal-752711303-line-14)">UTILISATION</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="361.6" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-14)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="386" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-15)">cpu&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r10" x="219.6" y="386" textLength="573.4" clip-path="url(#objects-vm-c-terminal-752711303-line-15)">█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;0%&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r7" x="793" y="386" textLength="183" clip-path="url(#objects-vm-c-terminal-752711303-line-15)">0.03&#160;/&#160;6.19&#160;GHz</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="386" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-15)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="410.4" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-16)">mem&#160;active&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r11" x="219.6" y="410.4" textLength="573.4" clip-path="url(#objects-vm-c-terminal-752711303-line-16)">█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;&#160;1%&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r7" x="793" y="410.4" textLength="146.4" clip-path="url(#objects-vm-c-terminal-752711303-line-16)">0.0&#160;/&#160;4.0&#160;GB</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="410.4" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-16)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="434.8" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-17)">mem&#160;consumed&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r12" x="219.6" y="434.8" textLength="573.4" clip-path="url(#objects-vm-c-terminal-752711303-line-17)">██████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;27%&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r7" x="793" y="434.8" textLength="292.8" clip-path="url(#objects-vm-c-terminal-752711303-line-17)">1.1&#160;/&#160;4.0&#160;GB&#160;on&#160;the&#160;host</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="434.8" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-17)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="459.2" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-18)">throughput&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r13" x="219.6" y="459.2" textLength="183" clip-path="url(#objects-vm-c-terminal-752711303-line-18)">net&#160;0&#160;KB/s&#160;&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r12" x="402.6" y="459.2" textLength="219.6" clip-path="url(#objects-vm-c-terminal-752711303-line-18)">disk&#160;r&#160;0&#160;KB/s&#160;&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r12" x="622.2" y="459.2" textLength="158.6" clip-path="url(#objects-vm-c-terminal-752711303-line-18)">w&#160;1&#160;KB/s&#160;&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r6" x="780.8" y="459.2" textLength="48.8" clip-path="url(#objects-vm-c-terminal-752711303-line-18)">2&#160;ms</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="459.2" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-18)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="483.6" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-19)">uptime&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r3" x="219.6" y="483.6" textLength="85.4" clip-path="url(#objects-vm-c-terminal-752711303-line-19)">17h&#160;54m</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="483.6" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-19)">
-</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="508" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-20)">
-</text><text class="objects-vm-c-terminal-752711303-r8" x="24.4" y="532.4" textLength="146.4" clip-path="url(#objects-vm-c-terminal-752711303-line-21)">VMWARE&#160;TOOLS</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="532.4" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-21)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="556.8" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-22)">status&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r6" x="219.6" y="556.8" textLength="85.4" clip-path="url(#objects-vm-c-terminal-752711303-line-22)">running</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="556.8" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-22)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="581.2" textLength="231.8" clip-path="url(#objects-vm-c-terminal-752711303-line-23)">version&#160;&#160;&#160;&#160;&#160;&#160;&#160;12448</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="581.2" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-23)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="605.6" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-24)">currency&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r7" x="219.6" y="605.6" textLength="305" clip-path="url(#objects-vm-c-terminal-752711303-line-24)">unmanaged&#160;(open-vm-tools)</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="605.6" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-24)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="630" textLength="292.8" clip-path="url(#objects-vm-c-terminal-752711303-line-25)">family&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;linuxGuest</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="630" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-25)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="654.4" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-26)">guest&#160;ops&#160;&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r6" x="219.6" y="654.4" textLength="109.8" clip-path="url(#objects-vm-c-terminal-752711303-line-26)">available</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="654.4" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-26)">
-</text><text class="objects-vm-c-terminal-752711303-r7" x="48.8" y="678.8" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-27)">addresses&#160;&#160;&#160;&#160;&#160;</text><text class="objects-vm-c-terminal-752711303-r9" x="219.6" y="678.8" textLength="170.8" clip-path="url(#objects-vm-c-terminal-752711303-line-27)">10.60.59.35/26</text><text class="objects-vm-c-terminal-752711303-r7" x="390.4" y="678.8" textLength="439.2" clip-path="url(#objects-vm-c-terminal-752711303-line-27)">&#160;&#160;&#160;mgmt-domain-cl01-vds01-pg-vm-mgmt</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="678.8" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-27)">
-</text><text class="objects-vm-c-terminal-752711303-r3" x="1085.8" y="703.2" textLength="12.2" clip-path="url(#objects-vm-c-terminal-752711303-line-28)">
-</text>
-    </g>
-    </g>
-</svg></div></div></div>
+</pre></div></div>
       
     </article>
 <article class="case" id="host" data-surface="tui">
@@ -472,7 +291,7 @@
                 configuration: switch topology, physical NICs, VMkernel ports, storage
                 adapters and storage devices.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a host</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a host</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><a class="asimg" href="assets/tui/vcenter_detail.svg" target="_blank" rel="noopener" title="Open this capture on its own">open</a><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -680,7 +499,7 @@
 </text><text class="objects-host-t-terminal-r3" x="12.2" y="874" textLength="12.2" clip-path="url(#objects-host-t-terminal-line-35)">x</text><text class="objects-host-t-terminal-r2" x="24.4" y="874" textLength="97.6" clip-path="url(#objects-host-t-terminal-line-35)">&#160;actions</text><text class="objects-host-t-terminal-r3" x="158.6" y="874" textLength="12.2" clip-path="url(#objects-host-t-terminal-line-35)">v</text><text class="objects-host-t-terminal-r2" x="170.8" y="874" textLength="85.4" clip-path="url(#objects-host-t-terminal-line-35)">&#160;events</text><text class="objects-host-t-terminal-r3" x="292.8" y="874" textLength="12.2" clip-path="url(#objects-host-t-terminal-line-35)">h</text><text class="objects-host-t-terminal-r2" x="305" y="874" textLength="48.8" clip-path="url(#objects-host-t-terminal-line-35)">&#160;ssh</text><text class="objects-host-t-terminal-r3" x="390.4" y="874" textLength="12.2" clip-path="url(#objects-host-t-terminal-line-35)">g</text><text class="objects-host-t-terminal-r2" x="402.6" y="874" textLength="97.6" clip-path="url(#objects-host-t-terminal-line-35)">&#160;related</text><text class="objects-host-t-terminal-r3" x="536.8" y="874" textLength="12.2" clip-path="url(#objects-host-t-terminal-line-35)">r</text><text class="objects-host-t-terminal-r2" x="549" y="874" textLength="97.6" clip-path="url(#objects-host-t-terminal-line-35)">&#160;refresh</text><text class="objects-host-t-terminal-r3" x="683.2" y="874" textLength="24.4" clip-path="url(#objects-host-t-terminal-line-35)">^Y</text><text class="objects-host-t-terminal-r2" x="707.6" y="874" textLength="146.4" clip-path="url(#objects-host-t-terminal-line-35)">&#160;identifiers</text><text class="objects-host-t-terminal-r3" x="890.6" y="874" textLength="24.4" clip-path="url(#objects-host-t-terminal-line-35)">^K</text><text class="objects-host-t-terminal-r2" x="915" y="874" textLength="85.4" clip-path="url(#objects-host-t-terminal-line-35)">&#160;search</text><text class="objects-host-t-terminal-r3" x="1037" y="874" textLength="85.4" clip-path="url(#objects-host-t-terminal-line-35)">esc/q/←</text><text class="objects-host-t-terminal-r2" x="1122.4" y="874" textLength="61" clip-path="url(#objects-host-t-terminal-line-35)">&#160;back</text>
     </g>
     </g>
-</svg></div><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa host info esxi11.zcli-qa.zpod.io -s &#x27;state, hardware, load&#x27;</span>
+</svg></div><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa host info esxi11.zcli-qa.zpod.io -s &#x27;state, hardware, load&#x27;</span>
 
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> esxi11.zcli-qa.zpod.io </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">────────────────────────────────────────────────────────╮</span>
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io</span>                  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
@@ -692,7 +511,7 @@
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">version       </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">ESXi 9.1.0   build 25370933</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">   (ESX 9.1.0.0)</span>                        
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">update        </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">↑ ESX 9.1.0.0200   build 25557999   (2 behind)</span>                     
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">released      </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">2026-07-13</span>                                                         
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">release data  42h ago  (stale)</span>                                                   
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">release data  44h ago  (stale)</span>                                                   
                                                                                      
   <span style="color: var(--c-5fb6b6); font-weight: bold">HARDWARE</span>                                                                           
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">model         VMware, Inc. VMware20,1</span>                                            
@@ -701,183 +520,13 @@
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">memory        128.0 GB</span>                                                           
                                                                                      
   <span style="color: var(--c-5fb6b6); font-weight: bold">LOAD</span>                                                                               
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">cpu           </span><span style="color: var(--c-7fbd7f); text-decoration-color: var(--c-7fbd7f)">█████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  13%</span>                      
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">cpu           </span><span style="color: var(--c-82bd7e); text-decoration-color: var(--c-82bd7e)">█████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  14%</span>                      
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">memory        </span><span style="color: var(--c-e49c4e); text-decoration-color: var(--c-e49c4e)">██████████████████████████████░░░░░░░░░░  75%</span>                      
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vms           4</span>                                                                  
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">datastores    2</span>                                                                  
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">networks      5</span>                                                                  
 
-</pre></div><div class="cliview pic"><svg class="rich-terminal" viewBox="0 0 1055 708.8" xmlns="http://www.w3.org/2000/svg">
-    <!-- Generated with Rich https://www.textualize.io -->
-    <style>
-
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Regular"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Regular.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Regular.woff") format("woff");
-        font-style: normal;
-        font-weight: 400;
-    }
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Bold"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Bold.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Bold.woff") format("woff");
-        font-style: bold;
-        font-weight: 700;
-    }
-
-    .objects-host-c-terminal-670617002-matrix {
-        font-family: 'zmono', monospace;
-        font-size: 20px;
-        line-height: 24.4px;
-        font-variant-east-asian: full-width;
-    }
-
-    .objects-host-c-terminal-670617002-title {
-        font-size: 18px;
-        font-weight: bold;
-        font-family: arial;
-    }
-
-    .objects-host-c-terminal-670617002-r1 { fill: var(--c-61bc8d);font-weight: bold }
-.objects-host-c-terminal-670617002-r2 { fill: var(--c-ced6e0);font-weight: bold }
-.objects-host-c-terminal-670617002-r3 { fill: var(--c-ced6e0) }
-.objects-host-c-terminal-670617002-r4 { fill: var(--c-2b333f) }
-.objects-host-c-terminal-670617002-r5 { fill: var(--c-2b333f);font-weight: bold }
-.objects-host-c-terminal-670617002-r6 { fill: var(--c-737e8c) }
-.objects-host-c-terminal-670617002-r7 { fill: var(--c-5fb6b6);font-weight: bold }
-.objects-host-c-terminal-670617002-r8 { fill: var(--c-61bc8d) }
-.objects-host-c-terminal-670617002-r9 { fill: var(--c-7fbd7f) }
-.objects-host-c-terminal-670617002-r10 { fill: var(--c-e49c4e) }
-    </style>
-
-    <defs>
-    <clipPath id="objects-host-c-terminal-670617002-clip-terminal">
-      <rect x="0" y="0" width="1036.0" height="657.8" />
-    </clipPath>
-    <clipPath id="objects-host-c-terminal-670617002-line-0">
-    <rect x="0" y="1.5" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-1">
-    <rect x="0" y="25.9" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-2">
-    <rect x="0" y="50.3" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-3">
-    <rect x="0" y="74.7" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-4">
-    <rect x="0" y="99.1" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-5">
-    <rect x="0" y="123.5" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-6">
-    <rect x="0" y="147.9" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-7">
-    <rect x="0" y="172.3" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-8">
-    <rect x="0" y="196.7" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-9">
-    <rect x="0" y="221.1" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-10">
-    <rect x="0" y="245.5" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-11">
-    <rect x="0" y="269.9" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-12">
-    <rect x="0" y="294.3" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-13">
-    <rect x="0" y="318.7" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-14">
-    <rect x="0" y="343.1" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-15">
-    <rect x="0" y="367.5" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-16">
-    <rect x="0" y="391.9" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-17">
-    <rect x="0" y="416.3" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-18">
-    <rect x="0" y="440.7" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-19">
-    <rect x="0" y="465.1" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-20">
-    <rect x="0" y="489.5" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-21">
-    <rect x="0" y="513.9" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-22">
-    <rect x="0" y="538.3" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-23">
-    <rect x="0" y="562.7" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-24">
-    <rect x="0" y="587.1" width="1037" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-c-terminal-670617002-line-25">
-    <rect x="0" y="611.5" width="1037" height="24.65"/>
-            </clipPath>
-    </defs>
-
-    <rect fill="#171c24" style="fill:var(--c-171c24)" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1053" height="706.8" rx="8"/>
-            <g transform="translate(26,22)">
-            <circle cx="0" cy="0" r="7" fill="#ff5f57" style="fill:var(--c-ff5f57)"/>
-            <circle cx="22" cy="0" r="7" fill="#febc2e" style="fill:var(--c-febc2e)"/>
-            <circle cx="44" cy="0" r="7" fill="#28c840" style="fill:var(--c-28c840)"/>
-            </g>
-        
-    <g transform="translate(9, 41)" clip-path="url(#objects-host-c-terminal-670617002-clip-terminal)">
-    
-    <g class="objects-host-c-terminal-670617002-matrix">
-    <text class="objects-host-c-terminal-670617002-r1" x="0" y="20" textLength="24.4" clip-path="url(#objects-host-c-terminal-670617002-line-0)">$&#160;</text><text class="objects-host-c-terminal-670617002-r2" x="24.4" y="20" textLength="1012.6" clip-path="url(#objects-host-c-terminal-670617002-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;host&#160;info&#160;esxi11.zcli-qa.zpod.io&#160;-s&#160;&#x27;state,&#160;hardware,&#160;load&#x27;</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="20" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-0)">
-</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="44.4" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-1)">
-</text><text class="objects-host-c-terminal-670617002-r4" x="24.4" y="68.8" textLength="24.4" clip-path="url(#objects-host-c-terminal-670617002-line-2)">╭─</text><text class="objects-host-c-terminal-670617002-r5" x="48.8" y="68.8" textLength="292.8" clip-path="url(#objects-host-c-terminal-670617002-line-2)">&#160;esxi11.zcli-qa.zpod.io&#160;</text><text class="objects-host-c-terminal-670617002-r4" x="341.6" y="68.8" textLength="671" clip-path="url(#objects-host-c-terminal-670617002-line-2)">───────────────────────────────────────────────────────</text><text class="objects-host-c-terminal-670617002-r4" x="1012.6" y="68.8" textLength="24.4" clip-path="url(#objects-host-c-terminal-670617002-line-2)">─╮</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="68.8" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-2)">
-</text><text class="objects-host-c-terminal-670617002-r4" x="24.4" y="93.2" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-3)">│</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="93.2" textLength="756.4" clip-path="url(#objects-host-c-terminal-670617002-line-3)">/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io</text><text class="objects-host-c-terminal-670617002-r4" x="1024.8" y="93.2" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-3)">│</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="93.2" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-3)">
-</text><text class="objects-host-c-terminal-670617002-r4" x="24.4" y="117.6" textLength="1012.6" clip-path="url(#objects-host-c-terminal-670617002-line-4)">╰─────────────────────────────────────────────────────────────────────────────────╯</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="117.6" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-4)">
-</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="142" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-5)">
-</text><text class="objects-host-c-terminal-670617002-r7" x="24.4" y="166.4" textLength="61" clip-path="url(#objects-host-c-terminal-670617002-line-6)">STATE</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="166.4" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-6)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="190.8" textLength="170.8" clip-path="url(#objects-host-c-terminal-670617002-line-7)">connection&#160;&#160;&#160;&#160;</text><text class="objects-host-c-terminal-670617002-r8" x="219.6" y="190.8" textLength="109.8" clip-path="url(#objects-host-c-terminal-670617002-line-7)">connected</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="190.8" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-7)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="215.2" textLength="170.8" clip-path="url(#objects-host-c-terminal-670617002-line-8)">maintenance&#160;&#160;&#160;</text><text class="objects-host-c-terminal-670617002-r6" x="219.6" y="215.2" textLength="24.4" clip-path="url(#objects-host-c-terminal-670617002-line-8)">no</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="215.2" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-8)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="239.6" textLength="170.8" clip-path="url(#objects-host-c-terminal-670617002-line-9)">version&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-c-terminal-670617002-r3" x="219.6" y="239.6" textLength="329.4" clip-path="url(#objects-host-c-terminal-670617002-line-9)">ESXi&#160;9.1.0&#160;&#160;&#160;build&#160;25370933</text><text class="objects-host-c-terminal-670617002-r6" x="549" y="239.6" textLength="195.2" clip-path="url(#objects-host-c-terminal-670617002-line-9)">&#160;&#160;&#160;(ESX&#160;9.1.0.0)</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="239.6" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-9)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="264" textLength="170.8" clip-path="url(#objects-host-c-terminal-670617002-line-10)">update&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-c-terminal-670617002-r8" x="219.6" y="264" textLength="561.2" clip-path="url(#objects-host-c-terminal-670617002-line-10)">↑&#160;ESX&#160;9.1.0.0200&#160;&#160;&#160;build&#160;25557999&#160;&#160;&#160;(2&#160;behind)</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="264" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-10)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="288.4" textLength="170.8" clip-path="url(#objects-host-c-terminal-670617002-line-11)">released&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-c-terminal-670617002-r8" x="219.6" y="288.4" textLength="122" clip-path="url(#objects-host-c-terminal-670617002-line-11)">2026-07-13</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="288.4" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-11)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="312.8" textLength="366" clip-path="url(#objects-host-c-terminal-670617002-line-12)">release&#160;data&#160;&#160;42h&#160;ago&#160;&#160;(stale)</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="312.8" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-12)">
-</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="337.2" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-13)">
-</text><text class="objects-host-c-terminal-670617002-r7" x="24.4" y="361.6" textLength="97.6" clip-path="url(#objects-host-c-terminal-670617002-line-14)">HARDWARE</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="361.6" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-14)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="386" textLength="451.4" clip-path="url(#objects-host-c-terminal-670617002-line-15)">model&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;VMware,&#160;Inc.&#160;VMware20,1</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="386" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-15)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="410.4" textLength="719.8" clip-path="url(#objects-host-c-terminal-670617002-line-16)">cpu&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;1&#160;×&#160;Intel(R)&#160;Xeon(R)&#160;Gold&#160;6242R&#160;CPU&#160;@&#160;3.10GHz</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="410.4" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-16)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="434.8" textLength="329.4" clip-path="url(#objects-host-c-terminal-670617002-line-17)">cores&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;16&#160;@&#160;3093&#160;MHz</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="434.8" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-17)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="459.2" textLength="268.4" clip-path="url(#objects-host-c-terminal-670617002-line-18)">memory&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;128.0&#160;GB</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="459.2" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-18)">
-</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="483.6" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-19)">
-</text><text class="objects-host-c-terminal-670617002-r7" x="24.4" y="508" textLength="48.8" clip-path="url(#objects-host-c-terminal-670617002-line-20)">LOAD</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="508" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-20)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="532.4" textLength="170.8" clip-path="url(#objects-host-c-terminal-670617002-line-21)">cpu&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-c-terminal-670617002-r9" x="219.6" y="532.4" textLength="549" clip-path="url(#objects-host-c-terminal-670617002-line-21)">█████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;13%</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="532.4" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-21)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="556.8" textLength="170.8" clip-path="url(#objects-host-c-terminal-670617002-line-22)">memory&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-c-terminal-670617002-r10" x="219.6" y="556.8" textLength="549" clip-path="url(#objects-host-c-terminal-670617002-line-22)">██████████████████████████████░░░░░░░░░░&#160;&#160;75%</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="556.8" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-22)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="581.2" textLength="183" clip-path="url(#objects-host-c-terminal-670617002-line-23)">vms&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;4</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="581.2" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-23)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="605.6" textLength="183" clip-path="url(#objects-host-c-terminal-670617002-line-24)">datastores&#160;&#160;&#160;&#160;2</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="605.6" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-24)">
-</text><text class="objects-host-c-terminal-670617002-r6" x="48.8" y="630" textLength="183" clip-path="url(#objects-host-c-terminal-670617002-line-25)">networks&#160;&#160;&#160;&#160;&#160;&#160;5</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="630" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-25)">
-</text><text class="objects-host-c-terminal-670617002-r3" x="1037" y="654.4" textLength="12.2" clip-path="url(#objects-host-c-terminal-670617002-line-26)">
-</text>
-    </g>
-    </g>
-</svg></div></div></div>
+</pre></div></div>
       
     </article>
 <article class="case" id="host-storage" data-surface="cli">
@@ -887,151 +536,20 @@
                 accounts for is checked against the partition table, so a detached
                 datastore reads <em>vmfs unmounted</em> rather than <em>none</em>.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
-      <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa host info esxi11.zcli-qa.zpod.io -s storage-devices</span>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa host info esxi11.zcli-qa.zpod.io -s storage-devices</span>
 
-  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> esxi11.zcli-qa.zpod.io </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">───────────────────────────────────────────────────────────────────────────────────────────╮</span>
-  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io</span>                                                     <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
-  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
-                                                                                                                        
-  <span style="color: var(--c-5fb6b6); font-weight: bold">STORAGE DEVICES</span>                                                                                                       
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  0 GB  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—    </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">NECVMWar VMware SATA CD00      </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">fw </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">1.00  </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">vmhba0   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">        </span><span style="color: var(--c-10141b); background-color: var(--c-737e8c); font-weight: bold"> none </span>         <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">                </span>               
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mpx.vmhba0:C0:T0:L0</span>                                                                                                 
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">800 GB  </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">SSD  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">NVMe VMware Virtual NVMe Disk  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">fw </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">1.3   </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">vmhba1   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">local   </span><span style="color: var(--c-10141b); background-color: var(--c-f0c24b); font-weight: bold"> vsan </span>         <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">(2 partitions)  </span>               
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">eui.21d49d470d543636000c2966bef046c1</span>                                                                                
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)"> 32 GB  </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">SSD  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">NVMe VMware Virtual NVMe Disk  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">fw </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">1.3   </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">vmhba1   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">local   </span><span style="color: var(--c-10141b); background-color: var(--c-f0be9a); font-weight: bold"> esx-osdata </span>   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">(4 partitions)  </span>               
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">eui.2251c9cbe3a78d52000c296c83b28d9b</span>                                                                                
-    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)"> 40 GB  </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">SSD  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">NVMe VMware Virtual NVMe Disk  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">fw </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">1.3   </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">vmhba1   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">local   </span><span style="color: var(--c-10141b); background-color: var(--c-f0c24b); font-weight: bold"> vsan </span>         <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">(2 partitions)  </span>               
-    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">eui.40e9a887977ed055000c29633d4517ad</span>                                                                                
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> esxi11.zcli-qa.zpod.io </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮</span>
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io</span>                                                                          <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</span>
+                                                                                                                                             
+  <span style="color: var(--c-5fb6b6); font-weight: bold">STORAGE DEVICES</span>                                                                                                                            
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">  0 GB  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">—    </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">NECVMWar VMware SATA CD00      </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">fw </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">1.00  </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">vmhba0   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">        </span><span style="color: var(--c-10141b); background-color: var(--c-737e8c); font-weight: bold"> none </span>         <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">                mpx.vmhba0:C0:T0:L0</span>                 
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">800 GB  </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">SSD  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">NVMe VMware Virtual NVMe Disk  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">fw </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">1.3   </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">vmhba1   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">local   </span><span style="color: var(--c-10141b); background-color: var(--c-f0c24b); font-weight: bold"> vsan </span>         <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">(2 partitions)  eui.21d49d470d543636000c2966bef046c1</span>
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)"> 32 GB  </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">SSD  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">NVMe VMware Virtual NVMe Disk  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">fw </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">1.3   </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">vmhba1   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">local   </span><span style="color: var(--c-10141b); background-color: var(--c-f0be9a); font-weight: bold"> esx-osdata </span>   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">(4 partitions)  eui.2251c9cbe3a78d52000c296c83b28d9b</span>
+    <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)"> 40 GB  </span><span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">SSD  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">NVMe VMware Virtual NVMe Disk  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">fw </span><span style="color: var(--c-a98cd8); text-decoration-color: var(--c-a98cd8)">1.3   </span><span style="color: var(--c-8fa3c4); text-decoration-color: var(--c-8fa3c4)">vmhba1   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">local   </span><span style="color: var(--c-10141b); background-color: var(--c-f0c24b); font-weight: bold"> vsan </span>         <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">(2 partitions)  eui.40e9a887977ed055000c29633d4517ad</span>
 
-</pre></div><div class="cliview pic"><svg class="rich-terminal" viewBox="0 0 1482 440.4" xmlns="http://www.w3.org/2000/svg">
-    <!-- Generated with Rich https://www.textualize.io -->
-    <style>
-
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Regular"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Regular.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Regular.woff") format("woff");
-        font-style: normal;
-        font-weight: 400;
-    }
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Bold"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Bold.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Bold.woff") format("woff");
-        font-style: bold;
-        font-weight: 700;
-    }
-
-    .objects-host-storage-c-terminal-2273943446-matrix {
-        font-family: 'zmono', monospace;
-        font-size: 20px;
-        line-height: 24.4px;
-        font-variant-east-asian: full-width;
-    }
-
-    .objects-host-storage-c-terminal-2273943446-title {
-        font-size: 18px;
-        font-weight: bold;
-        font-family: arial;
-    }
-
-    .objects-host-storage-c-terminal-2273943446-r1 { fill: var(--c-61bc8d);font-weight: bold }
-.objects-host-storage-c-terminal-2273943446-r2 { fill: var(--c-ced6e0);font-weight: bold }
-.objects-host-storage-c-terminal-2273943446-r3 { fill: var(--c-ced6e0) }
-.objects-host-storage-c-terminal-2273943446-r4 { fill: var(--c-2b333f) }
-.objects-host-storage-c-terminal-2273943446-r5 { fill: var(--c-2b333f);font-weight: bold }
-.objects-host-storage-c-terminal-2273943446-r6 { fill: var(--c-737e8c) }
-.objects-host-storage-c-terminal-2273943446-r7 { fill: var(--c-5fb6b6);font-weight: bold }
-.objects-host-storage-c-terminal-2273943446-r8 { fill: var(--c-a98cd8) }
-.objects-host-storage-c-terminal-2273943446-r9 { fill: var(--c-8fa3c4) }
-.objects-host-storage-c-terminal-2273943446-r10 { fill: var(--c-10141b);font-weight: bold }
-.objects-host-storage-c-terminal-2273943446-r11 { fill: var(--c-5fb6b6) }
-    </style>
-
-    <defs>
-    <clipPath id="objects-host-storage-c-terminal-2273943446-clip-terminal">
-      <rect x="0" y="0" width="1463.0" height="389.4" />
-    </clipPath>
-    <clipPath id="objects-host-storage-c-terminal-2273943446-line-0">
-    <rect x="0" y="1.5" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-1">
-    <rect x="0" y="25.9" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-2">
-    <rect x="0" y="50.3" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-3">
-    <rect x="0" y="74.7" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-4">
-    <rect x="0" y="99.1" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-5">
-    <rect x="0" y="123.5" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-6">
-    <rect x="0" y="147.9" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-7">
-    <rect x="0" y="172.3" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-8">
-    <rect x="0" y="196.7" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-9">
-    <rect x="0" y="221.1" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-10">
-    <rect x="0" y="245.5" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-11">
-    <rect x="0" y="269.9" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-12">
-    <rect x="0" y="294.3" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-13">
-    <rect x="0" y="318.7" width="1464" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-storage-c-terminal-2273943446-line-14">
-    <rect x="0" y="343.1" width="1464" height="24.65"/>
-            </clipPath>
-    </defs>
-
-    <rect fill="#171c24" style="fill:var(--c-171c24)" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1480" height="438.4" rx="8"/>
-            <g transform="translate(26,22)">
-            <circle cx="0" cy="0" r="7" fill="#ff5f57" style="fill:var(--c-ff5f57)"/>
-            <circle cx="22" cy="0" r="7" fill="#febc2e" style="fill:var(--c-febc2e)"/>
-            <circle cx="44" cy="0" r="7" fill="#28c840" style="fill:var(--c-28c840)"/>
-            </g>
-        
-    <g transform="translate(9, 41)" clip-path="url(#objects-host-storage-c-terminal-2273943446-clip-terminal)">
-    <rect fill="#737e8c" style="fill:var(--c-737e8c)" x="902.8" y="172.3" width="73.2" height="24.65" shape-rendering="crispEdges"/><rect fill="#f0c24b" style="fill:var(--c-f0c24b)" x="902.8" y="221.1" width="73.2" height="24.65" shape-rendering="crispEdges"/><rect fill="#f0be9a" style="fill:var(--c-f0be9a)" x="902.8" y="269.9" width="146.4" height="24.65" shape-rendering="crispEdges"/><rect fill="#f0c24b" style="fill:var(--c-f0c24b)" x="902.8" y="318.7" width="73.2" height="24.65" shape-rendering="crispEdges"/>
-    <g class="objects-host-storage-c-terminal-2273943446-matrix">
-    <text class="objects-host-storage-c-terminal-2273943446-r1" x="0" y="20" textLength="24.4" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-0)">$&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r2" x="24.4" y="20" textLength="915" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;host&#160;info&#160;esxi11.zcli-qa.zpod.io&#160;-s&#160;storage-devices</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="20" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-0)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="44.4" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-1)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r4" x="24.4" y="68.8" textLength="24.4" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-2)">╭─</text><text class="objects-host-storage-c-terminal-2273943446-r5" x="48.8" y="68.8" textLength="292.8" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-2)">&#160;esxi11.zcli-qa.zpod.io&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r4" x="341.6" y="68.8" textLength="1098" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-2)">──────────────────────────────────────────────────────────────────────────────────────────</text><text class="objects-host-storage-c-terminal-2273943446-r4" x="1439.6" y="68.8" textLength="24.4" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-2)">─╮</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="68.8" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-2)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r4" x="24.4" y="93.2" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-3)">│</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="48.8" y="93.2" textLength="756.4" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-3)">/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io</text><text class="objects-host-storage-c-terminal-2273943446-r4" x="1451.8" y="93.2" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-3)">│</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="93.2" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-3)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r4" x="24.4" y="117.6" textLength="1439.6" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-4)">╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="117.6" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-4)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="142" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-5)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r7" x="24.4" y="166.4" textLength="183" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-6)">STORAGE&#160;DEVICES</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="166.4" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-6)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="48.8" y="190.8" textLength="97.6" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-7)">&#160;&#160;0&#160;GB&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="146.4" y="190.8" textLength="61" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-7)">—&#160;&#160;&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="207.4" y="190.8" textLength="378.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-7)">NECVMWar&#160;VMware&#160;SATA&#160;CD00&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="585.6" y="190.8" textLength="36.6" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-7)">fw&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r8" x="622.2" y="190.8" textLength="73.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-7)">1.00&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r9" x="695.4" y="190.8" textLength="109.8" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-7)">vmhba0&#160;&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r10" x="902.8" y="190.8" textLength="73.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-7)">&#160;none&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="190.8" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-7)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="48.8" y="215.2" textLength="231.8" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-8)">mpx.vmhba0:C0:T0:L0</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="215.2" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-8)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="48.8" y="239.6" textLength="97.6" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-9)">800&#160;GB&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r11" x="146.4" y="239.6" textLength="61" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-9)">SSD&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="207.4" y="239.6" textLength="378.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-9)">NVMe&#160;VMware&#160;Virtual&#160;NVMe&#160;Disk&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="585.6" y="239.6" textLength="36.6" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-9)">fw&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r8" x="622.2" y="239.6" textLength="73.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-9)">1.3&#160;&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r9" x="695.4" y="239.6" textLength="109.8" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-9)">vmhba1&#160;&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="805.2" y="239.6" textLength="97.6" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-9)">local&#160;&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r10" x="902.8" y="239.6" textLength="73.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-9)">&#160;vsan&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="1085.8" y="239.6" textLength="195.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-9)">(2&#160;partitions)&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="239.6" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-9)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="48.8" y="264" textLength="439.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-10)">eui.21d49d470d543636000c2966bef046c1</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="264" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-10)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="48.8" y="288.4" textLength="97.6" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-11)">&#160;32&#160;GB&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r11" x="146.4" y="288.4" textLength="61" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-11)">SSD&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="207.4" y="288.4" textLength="378.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-11)">NVMe&#160;VMware&#160;Virtual&#160;NVMe&#160;Disk&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="585.6" y="288.4" textLength="36.6" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-11)">fw&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r8" x="622.2" y="288.4" textLength="73.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-11)">1.3&#160;&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r9" x="695.4" y="288.4" textLength="109.8" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-11)">vmhba1&#160;&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="805.2" y="288.4" textLength="97.6" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-11)">local&#160;&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r10" x="902.8" y="288.4" textLength="146.4" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-11)">&#160;esx-osdata&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="1085.8" y="288.4" textLength="195.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-11)">(4&#160;partitions)&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="288.4" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-11)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="48.8" y="312.8" textLength="439.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-12)">eui.2251c9cbe3a78d52000c296c83b28d9b</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="312.8" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-12)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="48.8" y="337.2" textLength="97.6" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-13)">&#160;40&#160;GB&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r11" x="146.4" y="337.2" textLength="61" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-13)">SSD&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="207.4" y="337.2" textLength="378.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-13)">NVMe&#160;VMware&#160;Virtual&#160;NVMe&#160;Disk&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="585.6" y="337.2" textLength="36.6" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-13)">fw&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r8" x="622.2" y="337.2" textLength="73.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-13)">1.3&#160;&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r9" x="695.4" y="337.2" textLength="109.8" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-13)">vmhba1&#160;&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="805.2" y="337.2" textLength="97.6" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-13)">local&#160;&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r10" x="902.8" y="337.2" textLength="73.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-13)">&#160;vsan&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="1085.8" y="337.2" textLength="195.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-13)">(2&#160;partitions)&#160;&#160;</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="337.2" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-13)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r6" x="48.8" y="361.6" textLength="439.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-14)">eui.40e9a887977ed055000c29633d4517ad</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="361.6" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-14)">
-</text><text class="objects-host-storage-c-terminal-2273943446-r3" x="1464" y="386" textLength="12.2" clip-path="url(#objects-host-storage-c-terminal-2273943446-line-15)">
-</text>
-    </g>
-    </g>
-</svg></div></div></div>
+</pre></div></div>
       <p class="note"><em>none</em> is what somebody reads immediately before
                 reformatting a disk, which is why the unmounted case is orange.</p>
     </article>
@@ -1040,8 +558,8 @@
       <div class="prose">The switch topology with the uplinks joined to their portgroups,
                 then every VMkernel port with the services it carries.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
-      <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa host info esxi11.zcli-qa.zpod.io -s &#x27;network-topology, vmkernel-ports&#x27;</span>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa host info esxi11.zcli-qa.zpod.io -s &#x27;network-topology, vmkernel-ports&#x27;</span>
 
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> esxi11.zcli-qa.zpod.io </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">───────────────────────────────────────────────────────────────────╮</span>
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io</span>                             <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
@@ -1063,156 +581,7 @@
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk11         </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">172.16.30.13  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">—                                   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu 8000  </span><span style="color: var(--c-10141b); background-color: var(--c-d98ca6); font-weight: bold"> vnetworking </span>     
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vmk50         </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">169.254.1.1   </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">—                                   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">mtu 1500  </span>                  
 
-</pre></div><div class="cliview pic"><svg class="rich-terminal" viewBox="0 0 1190 586.8" xmlns="http://www.w3.org/2000/svg">
-    <!-- Generated with Rich https://www.textualize.io -->
-    <style>
-
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Regular"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Regular.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Regular.woff") format("woff");
-        font-style: normal;
-        font-weight: 400;
-    }
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Bold"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Bold.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Bold.woff") format("woff");
-        font-style: bold;
-        font-weight: 700;
-    }
-
-    .objects-host-network-c-terminal-1583003882-matrix {
-        font-family: 'zmono', monospace;
-        font-size: 20px;
-        line-height: 24.4px;
-        font-variant-east-asian: full-width;
-    }
-
-    .objects-host-network-c-terminal-1583003882-title {
-        font-size: 18px;
-        font-weight: bold;
-        font-family: arial;
-    }
-
-    .objects-host-network-c-terminal-1583003882-r1 { fill: var(--c-61bc8d);font-weight: bold }
-.objects-host-network-c-terminal-1583003882-r2 { fill: var(--c-ced6e0);font-weight: bold }
-.objects-host-network-c-terminal-1583003882-r3 { fill: var(--c-ced6e0) }
-.objects-host-network-c-terminal-1583003882-r4 { fill: var(--c-2b333f) }
-.objects-host-network-c-terminal-1583003882-r5 { fill: var(--c-2b333f);font-weight: bold }
-.objects-host-network-c-terminal-1583003882-r6 { fill: var(--c-737e8c) }
-.objects-host-network-c-terminal-1583003882-r7 { fill: var(--c-5fb6b6);font-weight: bold }
-.objects-host-network-c-terminal-1583003882-r8 { fill: var(--c-7fc6e8) }
-.objects-host-network-c-terminal-1583003882-r9 { fill: var(--c-10141b);font-weight: bold }
-    </style>
-
-    <defs>
-    <clipPath id="objects-host-network-c-terminal-1583003882-clip-terminal">
-      <rect x="0" y="0" width="1170.1999999999998" height="535.8" />
-    </clipPath>
-    <clipPath id="objects-host-network-c-terminal-1583003882-line-0">
-    <rect x="0" y="1.5" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-1">
-    <rect x="0" y="25.9" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-2">
-    <rect x="0" y="50.3" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-3">
-    <rect x="0" y="74.7" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-4">
-    <rect x="0" y="99.1" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-5">
-    <rect x="0" y="123.5" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-6">
-    <rect x="0" y="147.9" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-7">
-    <rect x="0" y="172.3" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-8">
-    <rect x="0" y="196.7" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-9">
-    <rect x="0" y="221.1" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-10">
-    <rect x="0" y="245.5" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-11">
-    <rect x="0" y="269.9" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-12">
-    <rect x="0" y="294.3" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-13">
-    <rect x="0" y="318.7" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-14">
-    <rect x="0" y="343.1" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-15">
-    <rect x="0" y="367.5" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-16">
-    <rect x="0" y="391.9" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-17">
-    <rect x="0" y="416.3" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-18">
-    <rect x="0" y="440.7" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-19">
-    <rect x="0" y="465.1" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-host-network-c-terminal-1583003882-line-20">
-    <rect x="0" y="489.5" width="1171.2" height="24.65"/>
-            </clipPath>
-    </defs>
-
-    <rect fill="#171c24" style="fill:var(--c-171c24)" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1188" height="584.8" rx="8"/>
-            <g transform="translate(26,22)">
-            <circle cx="0" cy="0" r="7" fill="#ff5f57" style="fill:var(--c-ff5f57)"/>
-            <circle cx="22" cy="0" r="7" fill="#febc2e" style="fill:var(--c-febc2e)"/>
-            <circle cx="44" cy="0" r="7" fill="#28c840" style="fill:var(--c-28c840)"/>
-            </g>
-        
-    <g transform="translate(9, 41)" clip-path="url(#objects-host-network-c-terminal-1583003882-clip-terminal)">
-    <rect fill="#f0c24b" style="fill:var(--c-f0c24b)" x="951.6" y="367.5" width="73.2" height="24.65" shape-rendering="crispEdges"/><rect fill="#6ea9dc" style="fill:var(--c-6ea9dc)" x="951.6" y="391.9" width="146.4" height="24.65" shape-rendering="crispEdges"/><rect fill="#5fb6b6" style="fill:var(--c-5fb6b6)" x="951.6" y="416.3" width="109.8" height="24.65" shape-rendering="crispEdges"/><rect fill="#d98ca6" style="fill:var(--c-d98ca6)" x="951.6" y="440.7" width="158.6" height="24.65" shape-rendering="crispEdges"/><rect fill="#d98ca6" style="fill:var(--c-d98ca6)" x="951.6" y="465.1" width="158.6" height="24.65" shape-rendering="crispEdges"/>
-    <g class="objects-host-network-c-terminal-1583003882-matrix">
-    <text class="objects-host-network-c-terminal-1583003882-r1" x="0" y="20" textLength="24.4" clip-path="url(#objects-host-network-c-terminal-1583003882-line-0)">$&#160;</text><text class="objects-host-network-c-terminal-1583003882-r2" x="24.4" y="20" textLength="1146.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;host&#160;info&#160;esxi11.zcli-qa.zpod.io&#160;-s&#160;&#x27;network-topology,&#160;vmkernel-ports&#x27;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="20" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-0)">
-</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="44.4" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-1)">
-</text><text class="objects-host-network-c-terminal-1583003882-r4" x="24.4" y="68.8" textLength="24.4" clip-path="url(#objects-host-network-c-terminal-1583003882-line-2)">╭─</text><text class="objects-host-network-c-terminal-1583003882-r5" x="48.8" y="68.8" textLength="292.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-2)">&#160;esxi11.zcli-qa.zpod.io&#160;</text><text class="objects-host-network-c-terminal-1583003882-r4" x="341.6" y="68.8" textLength="805.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-2)">──────────────────────────────────────────────────────────────────</text><text class="objects-host-network-c-terminal-1583003882-r4" x="1146.8" y="68.8" textLength="24.4" clip-path="url(#objects-host-network-c-terminal-1583003882-line-2)">─╮</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="68.8" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-2)">
-</text><text class="objects-host-network-c-terminal-1583003882-r4" x="24.4" y="93.2" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-3)">│</text><text class="objects-host-network-c-terminal-1583003882-r6" x="48.8" y="93.2" textLength="756.4" clip-path="url(#objects-host-network-c-terminal-1583003882-line-3)">/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io</text><text class="objects-host-network-c-terminal-1583003882-r4" x="1159" y="93.2" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-3)">│</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="93.2" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-3)">
-</text><text class="objects-host-network-c-terminal-1583003882-r4" x="24.4" y="117.6" textLength="1146.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-4)">╰────────────────────────────────────────────────────────────────────────────────────────────╯</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="117.6" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-4)">
-</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="142" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-5)">
-</text><text class="objects-host-network-c-terminal-1583003882-r7" x="24.4" y="166.4" textLength="195.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-6)">NETWORK&#160;TOPOLOGY</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="166.4" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-6)">
-</text><text class="objects-host-network-c-terminal-1583003882-r3" x="48.8" y="190.8" textLength="573.4" clip-path="url(#objects-host-network-c-terminal-1583003882-line-7)">[mgmt-domain-cl01-vds01]&#160;distributed&#160;·&#160;mtu&#160;8000</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="190.8" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-7)">
-</text><text class="objects-host-network-c-terminal-1583003882-r3" x="48.8" y="215.2" textLength="585.6" clip-path="url(#objects-host-network-c-terminal-1583003882-line-8)">&#160;&#160;mgmt-domain-cl01-vds01-pg-esx-mgmt&#160;&#160;vlan&#160;0&#160;&#160;─┐</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="215.2" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-8)">
-</text><text class="objects-host-network-c-terminal-1583003882-r3" x="48.8" y="239.6" textLength="793" clip-path="url(#objects-host-network-c-terminal-1583003882-line-9)">&#160;&#160;mgmt-domain-cl01-vds01-pg-vm-mgmt&#160;&#160;&#160;vlan&#160;0&#160;&#160;─┤──┬&#160;vmnic0&#160;&#160;10&#160;Gb</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="239.6" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-9)">
-</text><text class="objects-host-network-c-terminal-1583003882-r3" x="48.8" y="264" textLength="793" clip-path="url(#objects-host-network-c-terminal-1583003882-line-10)">&#160;&#160;mgmt-domain-cl01-vds01-pg-vmotion&#160;&#160;&#160;vlan&#160;10&#160;&#160;│&#160;&#160;└&#160;vmnic1&#160;&#160;10&#160;Gb</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="264" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-10)">
-</text><text class="objects-host-network-c-terminal-1583003882-r3" x="48.8" y="288.4" textLength="585.6" clip-path="url(#objects-host-network-c-terminal-1583003882-line-11)">&#160;&#160;mgmt-domain-cl01-vds01-pg-vsan&#160;&#160;&#160;&#160;&#160;&#160;vlan&#160;20&#160;─┘</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="288.4" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-11)">
-</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="312.8" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-12)">
-</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="337.2" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-13)">
-</text><text class="objects-host-network-c-terminal-1583003882-r7" x="24.4" y="361.6" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-14)">VMKERNEL&#160;PORTS</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="361.6" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-14)">
-</text><text class="objects-host-network-c-terminal-1583003882-r6" x="48.8" y="386" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-15)">vmk2&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r8" x="219.6" y="386" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-15)">172.16.20.11&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="390.4" y="386" textLength="439.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-15)">mgmt-domain-cl01-vds01-pg-vsan&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r6" x="829.6" y="386" textLength="122" clip-path="url(#objects-host-network-c-terminal-1583003882-line-15)">mtu&#160;8000&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r9" x="951.6" y="386" textLength="73.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-15)">&#160;vsan&#160;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="386" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-15)">
-</text><text class="objects-host-network-c-terminal-1583003882-r6" x="48.8" y="410.4" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-16)">vmk0&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r8" x="219.6" y="410.4" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-16)">10.60.59.11&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="390.4" y="410.4" textLength="439.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-16)">mgmt-domain-cl01-vds01-pg-esx-mgmt&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r6" x="829.6" y="410.4" textLength="122" clip-path="url(#objects-host-network-c-terminal-1583003882-line-16)">mtu&#160;1500&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r9" x="951.6" y="410.4" textLength="146.4" clip-path="url(#objects-host-network-c-terminal-1583003882-line-16)">&#160;management&#160;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="410.4" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-16)">
-</text><text class="objects-host-network-c-terminal-1583003882-r6" x="48.8" y="434.8" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-17)">vmk1&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r8" x="219.6" y="434.8" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-17)">172.16.10.11&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="390.4" y="434.8" textLength="439.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-17)">mgmt-domain-cl01-vds01-pg-vmotion&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r6" x="829.6" y="434.8" textLength="122" clip-path="url(#objects-host-network-c-terminal-1583003882-line-17)">mtu&#160;8000&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r9" x="951.6" y="434.8" textLength="109.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-17)">&#160;vmotion&#160;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="434.8" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-17)">
-</text><text class="objects-host-network-c-terminal-1583003882-r6" x="48.8" y="459.2" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-18)">vmk10&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r8" x="219.6" y="459.2" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-18)">172.16.30.11&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="390.4" y="459.2" textLength="439.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-18)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r6" x="829.6" y="459.2" textLength="122" clip-path="url(#objects-host-network-c-terminal-1583003882-line-18)">mtu&#160;8000&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r9" x="951.6" y="459.2" textLength="158.6" clip-path="url(#objects-host-network-c-terminal-1583003882-line-18)">&#160;vnetworking&#160;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="459.2" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-18)">
-</text><text class="objects-host-network-c-terminal-1583003882-r6" x="48.8" y="483.6" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-19)">vmk11&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r8" x="219.6" y="483.6" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-19)">172.16.30.13&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="390.4" y="483.6" textLength="439.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-19)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r6" x="829.6" y="483.6" textLength="122" clip-path="url(#objects-host-network-c-terminal-1583003882-line-19)">mtu&#160;8000&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r9" x="951.6" y="483.6" textLength="158.6" clip-path="url(#objects-host-network-c-terminal-1583003882-line-19)">&#160;vnetworking&#160;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="483.6" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-19)">
-</text><text class="objects-host-network-c-terminal-1583003882-r6" x="48.8" y="508" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-20)">vmk50&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r8" x="219.6" y="508" textLength="170.8" clip-path="url(#objects-host-network-c-terminal-1583003882-line-20)">169.254.1.1&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="390.4" y="508" textLength="439.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-20)">—&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r6" x="829.6" y="508" textLength="122" clip-path="url(#objects-host-network-c-terminal-1583003882-line-20)">mtu&#160;1500&#160;&#160;</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="508" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-20)">
-</text><text class="objects-host-network-c-terminal-1583003882-r3" x="1171.2" y="532.4" textLength="12.2" clip-path="url(#objects-host-network-c-terminal-1583003882-line-21)">
-</text>
-    </g>
-    </g>
-</svg></div></div></div>
+</pre></div></div>
       
     </article>
 <article class="case" id="datastore" data-surface="tui">
@@ -1221,7 +590,7 @@
                 on vSAN — the health, the partition state and whether anything is
                 resyncing.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a datastore</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>Enter on a datastore</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><a class="asimg" href="assets/tui/detail_screen_datastore.svg" target="_blank" rel="noopener" title="Open this capture on its own">open</a><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -1432,7 +801,7 @@
 </text><text class="objects-datastore-t-terminal-r3" x="12.2" y="874" textLength="12.2" clip-path="url(#objects-datastore-t-terminal-line-35)">x</text><text class="objects-datastore-t-terminal-r2" x="24.4" y="874" textLength="97.6" clip-path="url(#objects-datastore-t-terminal-line-35)">&#160;actions</text><text class="objects-datastore-t-terminal-r3" x="158.6" y="874" textLength="12.2" clip-path="url(#objects-datastore-t-terminal-line-35)">v</text><text class="objects-datastore-t-terminal-r2" x="170.8" y="874" textLength="85.4" clip-path="url(#objects-datastore-t-terminal-line-35)">&#160;events</text><text class="objects-datastore-t-terminal-r3" x="292.8" y="874" textLength="12.2" clip-path="url(#objects-datastore-t-terminal-line-35)">h</text><text class="objects-datastore-t-terminal-r2" x="305" y="874" textLength="48.8" clip-path="url(#objects-datastore-t-terminal-line-35)">&#160;ssh</text><text class="objects-datastore-t-terminal-r3" x="390.4" y="874" textLength="12.2" clip-path="url(#objects-datastore-t-terminal-line-35)">g</text><text class="objects-datastore-t-terminal-r2" x="402.6" y="874" textLength="97.6" clip-path="url(#objects-datastore-t-terminal-line-35)">&#160;related</text><text class="objects-datastore-t-terminal-r3" x="536.8" y="874" textLength="12.2" clip-path="url(#objects-datastore-t-terminal-line-35)">r</text><text class="objects-datastore-t-terminal-r2" x="549" y="874" textLength="97.6" clip-path="url(#objects-datastore-t-terminal-line-35)">&#160;refresh</text><text class="objects-datastore-t-terminal-r3" x="683.2" y="874" textLength="24.4" clip-path="url(#objects-datastore-t-terminal-line-35)">^Y</text><text class="objects-datastore-t-terminal-r2" x="707.6" y="874" textLength="146.4" clip-path="url(#objects-datastore-t-terminal-line-35)">&#160;identifiers</text><text class="objects-datastore-t-terminal-r3" x="890.6" y="874" textLength="24.4" clip-path="url(#objects-datastore-t-terminal-line-35)">^K</text><text class="objects-datastore-t-terminal-r2" x="915" y="874" textLength="85.4" clip-path="url(#objects-datastore-t-terminal-line-35)">&#160;search</text><text class="objects-datastore-t-terminal-r3" x="1037" y="874" textLength="85.4" clip-path="url(#objects-datastore-t-terminal-line-35)">esc/q/←</text><text class="objects-datastore-t-terminal-r2" x="1122.4" y="874" textLength="61" clip-path="url(#objects-datastore-t-terminal-line-35)">&#160;back</text>
     </g>
     </g>
-</svg></div><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa datastore info NFS-01</span>
+</svg></div><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa datastore info NFS-01</span>
 
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> NFS-01 </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">────────────────────────────────────────────────╮</span>
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">/mgmt-domain-dc01/datastore/NFS-01</span>                      <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
@@ -1459,175 +828,7 @@
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">path          /mgmt-domain-dc01/datastore/NFS-01</span>         
     <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">moref         datastore-15</span>                               
 
-</pre></div><div class="cliview pic"><svg class="rich-terminal" viewBox="0 0 763 708.8" xmlns="http://www.w3.org/2000/svg">
-    <!-- Generated with Rich https://www.textualize.io -->
-    <style>
-
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Regular"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Regular.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Regular.woff") format("woff");
-        font-style: normal;
-        font-weight: 400;
-    }
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Bold"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Bold.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Bold.woff") format("woff");
-        font-style: bold;
-        font-weight: 700;
-    }
-
-    .objects-datastore-c-terminal-1356764886-matrix {
-        font-family: 'zmono', monospace;
-        font-size: 20px;
-        line-height: 24.4px;
-        font-variant-east-asian: full-width;
-    }
-
-    .objects-datastore-c-terminal-1356764886-title {
-        font-size: 18px;
-        font-weight: bold;
-        font-family: arial;
-    }
-
-    .objects-datastore-c-terminal-1356764886-r1 { fill: var(--c-61bc8d);font-weight: bold }
-.objects-datastore-c-terminal-1356764886-r2 { fill: var(--c-ced6e0);font-weight: bold }
-.objects-datastore-c-terminal-1356764886-r3 { fill: var(--c-ced6e0) }
-.objects-datastore-c-terminal-1356764886-r4 { fill: var(--c-2b333f) }
-.objects-datastore-c-terminal-1356764886-r5 { fill: var(--c-2b333f);font-weight: bold }
-.objects-datastore-c-terminal-1356764886-r6 { fill: var(--c-737e8c) }
-.objects-datastore-c-terminal-1356764886-r7 { fill: var(--c-5fb6b6);font-weight: bold }
-.objects-datastore-c-terminal-1356764886-r8 { fill: var(--c-61bc8d) }
-    </style>
-
-    <defs>
-    <clipPath id="objects-datastore-c-terminal-1356764886-clip-terminal">
-      <rect x="0" y="0" width="743.1999999999999" height="657.8" />
-    </clipPath>
-    <clipPath id="objects-datastore-c-terminal-1356764886-line-0">
-    <rect x="0" y="1.5" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-1">
-    <rect x="0" y="25.9" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-2">
-    <rect x="0" y="50.3" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-3">
-    <rect x="0" y="74.7" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-4">
-    <rect x="0" y="99.1" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-5">
-    <rect x="0" y="123.5" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-6">
-    <rect x="0" y="147.9" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-7">
-    <rect x="0" y="172.3" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-8">
-    <rect x="0" y="196.7" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-9">
-    <rect x="0" y="221.1" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-10">
-    <rect x="0" y="245.5" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-11">
-    <rect x="0" y="269.9" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-12">
-    <rect x="0" y="294.3" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-13">
-    <rect x="0" y="318.7" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-14">
-    <rect x="0" y="343.1" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-15">
-    <rect x="0" y="367.5" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-16">
-    <rect x="0" y="391.9" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-17">
-    <rect x="0" y="416.3" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-18">
-    <rect x="0" y="440.7" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-19">
-    <rect x="0" y="465.1" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-20">
-    <rect x="0" y="489.5" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-21">
-    <rect x="0" y="513.9" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-22">
-    <rect x="0" y="538.3" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-23">
-    <rect x="0" y="562.7" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-24">
-    <rect x="0" y="587.1" width="744.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-datastore-c-terminal-1356764886-line-25">
-    <rect x="0" y="611.5" width="744.2" height="24.65"/>
-            </clipPath>
-    </defs>
-
-    <rect fill="#171c24" style="fill:var(--c-171c24)" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="761" height="706.8" rx="8"/>
-            <g transform="translate(26,22)">
-            <circle cx="0" cy="0" r="7" fill="#ff5f57" style="fill:var(--c-ff5f57)"/>
-            <circle cx="22" cy="0" r="7" fill="#febc2e" style="fill:var(--c-febc2e)"/>
-            <circle cx="44" cy="0" r="7" fill="#28c840" style="fill:var(--c-28c840)"/>
-            </g>
-        
-    <g transform="translate(9, 41)" clip-path="url(#objects-datastore-c-terminal-1356764886-clip-terminal)">
-    
-    <g class="objects-datastore-c-terminal-1356764886-matrix">
-    <text class="objects-datastore-c-terminal-1356764886-r1" x="0" y="20" textLength="24.4" clip-path="url(#objects-datastore-c-terminal-1356764886-line-0)">$&#160;</text><text class="objects-datastore-c-terminal-1356764886-r2" x="24.4" y="20" textLength="549" clip-path="url(#objects-datastore-c-terminal-1356764886-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;datastore&#160;info&#160;NFS-01</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="20" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-0)">
-</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="44.4" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-1)">
-</text><text class="objects-datastore-c-terminal-1356764886-r4" x="24.4" y="68.8" textLength="24.4" clip-path="url(#objects-datastore-c-terminal-1356764886-line-2)">╭─</text><text class="objects-datastore-c-terminal-1356764886-r5" x="48.8" y="68.8" textLength="97.6" clip-path="url(#objects-datastore-c-terminal-1356764886-line-2)">&#160;NFS-01&#160;</text><text class="objects-datastore-c-terminal-1356764886-r4" x="146.4" y="68.8" textLength="573.4" clip-path="url(#objects-datastore-c-terminal-1356764886-line-2)">───────────────────────────────────────────────</text><text class="objects-datastore-c-terminal-1356764886-r4" x="719.8" y="68.8" textLength="24.4" clip-path="url(#objects-datastore-c-terminal-1356764886-line-2)">─╮</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="68.8" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-2)">
-</text><text class="objects-datastore-c-terminal-1356764886-r4" x="24.4" y="93.2" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-3)">│</text><text class="objects-datastore-c-terminal-1356764886-r6" x="48.8" y="93.2" textLength="414.8" clip-path="url(#objects-datastore-c-terminal-1356764886-line-3)">/mgmt-domain-dc01/datastore/NFS-01</text><text class="objects-datastore-c-terminal-1356764886-r4" x="732" y="93.2" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-3)">│</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="93.2" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-3)">
-</text><text class="objects-datastore-c-terminal-1356764886-r4" x="24.4" y="117.6" textLength="719.8" clip-path="url(#objects-datastore-c-terminal-1356764886-line-4)">╰─────────────────────────────────────────────────────────╯</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="117.6" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-4)">
-</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="142" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-5)">
-</text><text class="objects-datastore-c-terminal-1356764886-r7" x="24.4" y="166.4" textLength="97.6" clip-path="url(#objects-datastore-c-terminal-1356764886-line-6)">CAPACITY</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="166.4" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-6)">
-</text><text class="objects-datastore-c-terminal-1356764886-r6" x="48.8" y="190.8" textLength="207.4" clip-path="url(#objects-datastore-c-terminal-1356764886-line-7)">type&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;NFS</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="190.8" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-7)">
-</text><text class="objects-datastore-c-terminal-1356764886-r6" x="48.8" y="215.2" textLength="280.6" clip-path="url(#objects-datastore-c-terminal-1356764886-line-8)">capacity&#160;&#160;&#160;&#160;&#160;&#160;1006.9&#160;GB</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="215.2" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-8)">
-</text><text class="objects-datastore-c-terminal-1356764886-r6" x="48.8" y="239.6" textLength="170.8" clip-path="url(#objects-datastore-c-terminal-1356764886-line-9)">free&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-datastore-c-terminal-1356764886-r8" x="219.6" y="239.6" textLength="109.8" clip-path="url(#objects-datastore-c-terminal-1356764886-line-9)">1006.8&#160;GB</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="239.6" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-9)">
-</text><text class="objects-datastore-c-terminal-1356764886-r6" x="48.8" y="264" textLength="170.8" clip-path="url(#objects-datastore-c-terminal-1356764886-line-10)">used&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-datastore-c-terminal-1356764886-r8" x="219.6" y="264" textLength="524.6" clip-path="url(#objects-datastore-c-terminal-1356764886-line-10)">█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░&#160;0%</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="264" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-10)">
-</text><text class="objects-datastore-c-terminal-1356764886-r6" x="48.8" y="288.4" textLength="183" clip-path="url(#objects-datastore-c-terminal-1356764886-line-11)">uncommitted&#160;&#160;&#160;—</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="288.4" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-11)">
-</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="312.8" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-12)">
-</text><text class="objects-datastore-c-terminal-1356764886-r7" x="24.4" y="337.2" textLength="97.6" clip-path="url(#objects-datastore-c-terminal-1356764886-line-13)">ATTACHED</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="337.2" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-13)">
-</text><text class="objects-datastore-c-terminal-1356764886-r6" x="48.8" y="361.6" textLength="183" clip-path="url(#objects-datastore-c-terminal-1356764886-line-14)">hosts&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;3</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="361.6" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-14)">
-</text><text class="objects-datastore-c-terminal-1356764886-r6" x="48.8" y="386" textLength="170.8" clip-path="url(#objects-datastore-c-terminal-1356764886-line-15)">attached&#160;to&#160;&#160;&#160;</text><text class="objects-datastore-c-terminal-1356764886-r3" x="219.6" y="386" textLength="366" clip-path="url(#objects-datastore-c-terminal-1356764886-line-15)">esxi11.zcli-qa.zpod.io&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-datastore-c-terminal-1356764886-r8" x="585.6" y="386" textLength="85.4" clip-path="url(#objects-datastore-c-terminal-1356764886-line-15)">mounted</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="386" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-15)">
-</text><text class="objects-datastore-c-terminal-1356764886-r3" x="219.6" y="410.4" textLength="366" clip-path="url(#objects-datastore-c-terminal-1356764886-line-16)">esxi12.zcli-qa.zpod.io&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-datastore-c-terminal-1356764886-r8" x="585.6" y="410.4" textLength="85.4" clip-path="url(#objects-datastore-c-terminal-1356764886-line-16)">mounted</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="410.4" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-16)">
-</text><text class="objects-datastore-c-terminal-1356764886-r3" x="219.6" y="434.8" textLength="366" clip-path="url(#objects-datastore-c-terminal-1356764886-line-17)">esxi13.zcli-qa.zpod.io&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="objects-datastore-c-terminal-1356764886-r8" x="585.6" y="434.8" textLength="85.4" clip-path="url(#objects-datastore-c-terminal-1356764886-line-17)">mounted</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="434.8" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-17)">
-</text><text class="objects-datastore-c-terminal-1356764886-r6" x="48.8" y="459.2" textLength="170.8" clip-path="url(#objects-datastore-c-terminal-1356764886-line-18)">accessible&#160;&#160;&#160;&#160;</text><text class="objects-datastore-c-terminal-1356764886-r8" x="219.6" y="459.2" textLength="36.6" clip-path="url(#objects-datastore-c-terminal-1356764886-line-18)">yes</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="459.2" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-18)">
-</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="483.6" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-19)">
-</text><text class="objects-datastore-c-terminal-1356764886-r7" x="24.4" y="508" textLength="244" clip-path="url(#objects-datastore-c-terminal-1356764886-line-20)">VIRTUAL&#160;MACHINES&#160;(0)</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="508" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-20)">
-</text><text class="objects-datastore-c-terminal-1356764886-r6" x="48.8" y="532.4" textLength="195.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-21)">nothing&#160;attached</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="532.4" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-21)">
-</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="556.8" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-22)">
-</text><text class="objects-datastore-c-terminal-1356764886-r7" x="24.4" y="581.2" textLength="36.6" clip-path="url(#objects-datastore-c-terminal-1356764886-line-23)">IDS</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="581.2" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-23)">
-</text><text class="objects-datastore-c-terminal-1356764886-r6" x="48.8" y="605.6" textLength="585.6" clip-path="url(#objects-datastore-c-terminal-1356764886-line-24)">path&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;/mgmt-domain-dc01/datastore/NFS-01</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="605.6" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-24)">
-</text><text class="objects-datastore-c-terminal-1356764886-r6" x="48.8" y="630" textLength="317.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-25)">moref&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;datastore-15</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="630" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-25)">
-</text><text class="objects-datastore-c-terminal-1356764886-r3" x="744.2" y="654.4" textLength="12.2" clip-path="url(#objects-datastore-c-terminal-1356764886-line-26)">
-</text>
-    </g>
-    </g>
-</svg></div></div></div>
+</pre></div></div>
       
     </article>
 <article class="case" id="inspect" data-surface="cli">
@@ -1637,8 +838,8 @@
                 the signatures and the privilege each needs, <code>--path</code> to
                 descend.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
-      <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa inspect esxi11.zcli-qa.zpod.io</span>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa inspect esxi11.zcli-qa.zpod.io</span>
 
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> esxi11.zcli-qa.zpod.io </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">────────────────────────────────────────────────────────────────────────╮</span>
   <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vim.HostSystem</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">  host-12   ← ManagedEntity ← ExtensibleManagedObject ← ManagedObject</span>             <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
@@ -1682,242 +883,7 @@
                                                                                                      
   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">35 properties · 31 methods · --path NAME to descend · --methods for the operations</span>                 
                                                                                                      
-</pre></div><div class="cliview pic"><svg class="rich-terminal" viewBox="0 0 1251 1123.6" xmlns="http://www.w3.org/2000/svg">
-    <!-- Generated with Rich https://www.textualize.io -->
-    <style>
-
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Regular"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Regular.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Regular.woff") format("woff");
-        font-style: normal;
-        font-weight: 400;
-    }
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Bold"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Bold.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Bold.woff") format("woff");
-        font-style: bold;
-        font-weight: 700;
-    }
-
-    .objects-inspect-c-terminal-267570964-matrix {
-        font-family: 'zmono', monospace;
-        font-size: 20px;
-        line-height: 24.4px;
-        font-variant-east-asian: full-width;
-    }
-
-    .objects-inspect-c-terminal-267570964-title {
-        font-size: 18px;
-        font-weight: bold;
-        font-family: arial;
-    }
-
-    .objects-inspect-c-terminal-267570964-r1 { fill: var(--c-61bc8d);font-weight: bold }
-.objects-inspect-c-terminal-267570964-r2 { fill: var(--c-ced6e0);font-weight: bold }
-.objects-inspect-c-terminal-267570964-r3 { fill: var(--c-ced6e0) }
-.objects-inspect-c-terminal-267570964-r4 { fill: var(--c-2b333f) }
-.objects-inspect-c-terminal-267570964-r5 { fill: var(--c-2b333f);font-weight: bold }
-.objects-inspect-c-terminal-267570964-r6 { fill: var(--c-737e8c) }
-.objects-inspect-c-terminal-267570964-r7 { fill: var(--c-6ea9dc) }
-    </style>
-
-    <defs>
-    <clipPath id="objects-inspect-c-terminal-267570964-clip-terminal">
-      <rect x="0" y="0" width="1231.1999999999998" height="1072.6" />
-    </clipPath>
-    <clipPath id="objects-inspect-c-terminal-267570964-line-0">
-    <rect x="0" y="1.5" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-1">
-    <rect x="0" y="25.9" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-2">
-    <rect x="0" y="50.3" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-3">
-    <rect x="0" y="74.7" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-4">
-    <rect x="0" y="99.1" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-5">
-    <rect x="0" y="123.5" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-6">
-    <rect x="0" y="147.9" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-7">
-    <rect x="0" y="172.3" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-8">
-    <rect x="0" y="196.7" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-9">
-    <rect x="0" y="221.1" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-10">
-    <rect x="0" y="245.5" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-11">
-    <rect x="0" y="269.9" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-12">
-    <rect x="0" y="294.3" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-13">
-    <rect x="0" y="318.7" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-14">
-    <rect x="0" y="343.1" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-15">
-    <rect x="0" y="367.5" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-16">
-    <rect x="0" y="391.9" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-17">
-    <rect x="0" y="416.3" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-18">
-    <rect x="0" y="440.7" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-19">
-    <rect x="0" y="465.1" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-20">
-    <rect x="0" y="489.5" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-21">
-    <rect x="0" y="513.9" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-22">
-    <rect x="0" y="538.3" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-23">
-    <rect x="0" y="562.7" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-24">
-    <rect x="0" y="587.1" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-25">
-    <rect x="0" y="611.5" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-26">
-    <rect x="0" y="635.9" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-27">
-    <rect x="0" y="660.3" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-28">
-    <rect x="0" y="684.7" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-29">
-    <rect x="0" y="709.1" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-30">
-    <rect x="0" y="733.5" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-31">
-    <rect x="0" y="757.9" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-32">
-    <rect x="0" y="782.3" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-33">
-    <rect x="0" y="806.7" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-34">
-    <rect x="0" y="831.1" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-35">
-    <rect x="0" y="855.5" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-36">
-    <rect x="0" y="879.9" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-37">
-    <rect x="0" y="904.3" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-38">
-    <rect x="0" y="928.7" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-39">
-    <rect x="0" y="953.1" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-40">
-    <rect x="0" y="977.5" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-41">
-    <rect x="0" y="1001.9" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="objects-inspect-c-terminal-267570964-line-42">
-    <rect x="0" y="1026.3" width="1232.2" height="24.65"/>
-            </clipPath>
-    </defs>
-
-    <rect fill="#171c24" style="fill:var(--c-171c24)" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1249" height="1121.6" rx="8"/>
-            <g transform="translate(26,22)">
-            <circle cx="0" cy="0" r="7" fill="#ff5f57" style="fill:var(--c-ff5f57)"/>
-            <circle cx="22" cy="0" r="7" fill="#febc2e" style="fill:var(--c-febc2e)"/>
-            <circle cx="44" cy="0" r="7" fill="#28c840" style="fill:var(--c-28c840)"/>
-            </g>
-        
-    <g transform="translate(9, 41)" clip-path="url(#objects-inspect-c-terminal-267570964-clip-terminal)">
-    
-    <g class="objects-inspect-c-terminal-267570964-matrix">
-    <text class="objects-inspect-c-terminal-267570964-r1" x="0" y="20" textLength="24.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-0)">$&#160;</text><text class="objects-inspect-c-terminal-267570964-r2" x="24.4" y="20" textLength="658.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;inspect&#160;esxi11.zcli-qa.zpod.io</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="20" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-0)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="44.4" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-1)">
-</text><text class="objects-inspect-c-terminal-267570964-r4" x="24.4" y="68.8" textLength="24.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-2)">╭─</text><text class="objects-inspect-c-terminal-267570964-r5" x="48.8" y="68.8" textLength="292.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-2)">&#160;esxi11.zcli-qa.zpod.io&#160;</text><text class="objects-inspect-c-terminal-267570964-r4" x="341.6" y="68.8" textLength="866.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-2)">───────────────────────────────────────────────────────────────────────</text><text class="objects-inspect-c-terminal-267570964-r4" x="1207.8" y="68.8" textLength="24.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-2)">─╮</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="68.8" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-2)">
-</text><text class="objects-inspect-c-terminal-267570964-r4" x="24.4" y="93.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-3)">│</text><text class="objects-inspect-c-terminal-267570964-r3" x="48.8" y="93.2" textLength="170.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-3)">vim.HostSystem</text><text class="objects-inspect-c-terminal-267570964-r6" x="219.6" y="93.2" textLength="109.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-3)">&#160;&#160;host-12</text><text class="objects-inspect-c-terminal-267570964-r6" x="329.4" y="93.2" textLength="732" clip-path="url(#objects-inspect-c-terminal-267570964-line-3)">&#160;&#160;&#160;←&#160;ManagedEntity&#160;←&#160;ExtensibleManagedObject&#160;←&#160;ManagedObject</text><text class="objects-inspect-c-terminal-267570964-r4" x="1220" y="93.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-3)">│</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="93.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-3)">
-</text><text class="objects-inspect-c-terminal-267570964-r4" x="24.4" y="117.6" textLength="1207.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-4)">╰─────────────────────────────────────────────────────────────────────────────────────────────────╯</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="117.6" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-4)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="142" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-5)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="166.4" textLength="231.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-6)">alarmActionsEnabled</text><text class="objects-inspect-c-terminal-267570964-r6" x="256.2" y="166.4" textLength="85.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-6)">(bool?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="166.4" textLength="48.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-6)">true</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="166.4" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-6)">
-</text><text class="objects-inspect-c-terminal-267570964-r6" x="24.4" y="190.8" textLength="317.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-7)">answerFileValidationResult</text><text class="objects-inspect-c-terminal-267570964-r6" x="341.6" y="190.8" textLength="305" clip-path="url(#objects-inspect-c-terminal-267570964-line-7)">(AnswerFileStatusResult?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="190.8" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-7)">—</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="190.8" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-7)">
-</text><text class="objects-inspect-c-terminal-267570964-r6" x="24.4" y="215.2" textLength="305" clip-path="url(#objects-inspect-c-terminal-267570964-line-8)">answerFileValidationState</text><text class="objects-inspect-c-terminal-267570964-r6" x="329.4" y="215.2" textLength="305" clip-path="url(#objects-inspect-c-terminal-267570964-line-8)">(AnswerFileStatusResult?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="215.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-8)">—</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="215.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-8)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="239.6" textLength="170.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-9)">availableField</text><text class="objects-inspect-c-terminal-267570964-r6" x="195.2" y="239.6" textLength="451.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-9)">(vim.CustomFieldsManager.FieldDef[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="239.6" textLength="219.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-9)">[1]&#160;CustomFieldDef</text><text class="objects-inspect-c-terminal-267570964-r6" x="902.8" y="239.6" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-9)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="239.6" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-9)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="264" textLength="122" clip-path="url(#objects-inspect-c-terminal-267570964-line-10)">capability</text><text class="objects-inspect-c-terminal-267570964-r6" x="146.4" y="264" textLength="207.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-10)">(HostCapability?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="264" textLength="292.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-10)">HostCapability&#160;·&#160;158&#160;set</text><text class="objects-inspect-c-terminal-267570964-r6" x="976" y="264" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-10)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="264" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-10)">
-</text><text class="objects-inspect-c-terminal-267570964-r6" x="24.4" y="288.4" textLength="256.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-11)">complianceCheckResult</text><text class="objects-inspect-c-terminal-267570964-r6" x="280.6" y="288.4" textLength="231.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-11)">(ComplianceResult?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="288.4" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-11)">—</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="288.4" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-11)">
-</text><text class="objects-inspect-c-terminal-267570964-r6" x="24.4" y="312.8" textLength="244" clip-path="url(#objects-inspect-c-terminal-267570964-line-12)">complianceCheckState</text><text class="objects-inspect-c-terminal-267570964-r6" x="268.4" y="312.8" textLength="402.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-12)">(HostSystemComplianceCheckState?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="695.4" y="312.8" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-12)">—</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="312.8" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-12)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="337.2" textLength="73.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-13)">config</text><text class="objects-inspect-c-terminal-267570964-r6" x="97.6" y="337.2" textLength="207.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-13)">(HostConfigInfo?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="337.2" textLength="280.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-13)">HostConfigInfo&#160;·&#160;44&#160;set</text><text class="objects-inspect-c-terminal-267570964-r6" x="963.8" y="337.2" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-13)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="337.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-13)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="361.6" textLength="134.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-14)">configIssue</text><text class="objects-inspect-c-terminal-267570964-r6" x="158.6" y="361.6" textLength="244" clip-path="url(#objects-inspect-c-terminal-267570964-line-14)">(vim.event.Event[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="361.6" textLength="24.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-14)">[]</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="361.6" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-14)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="386" textLength="158.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-15)">configManager</text><text class="objects-inspect-c-terminal-267570964-r6" x="183" y="386" textLength="231.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-15)">(HostConfigManager)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="386" textLength="317.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-15)">HostConfigManager&#160;·&#160;38&#160;set</text><text class="objects-inspect-c-terminal-267570964-r6" x="1000.4" y="386" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-15)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="386" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-15)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="410.4" textLength="146.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-16)">configStatus</text><text class="objects-inspect-c-terminal-267570964-r6" x="170.8" y="410.4" textLength="256.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-16)">(ManagedEntityStatus)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="410.4" textLength="61" clip-path="url(#objects-inspect-c-terminal-267570964-line-16)">green</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="410.4" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-16)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="434.8" textLength="134.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-17)">customValue</text><text class="objects-inspect-c-terminal-267570964-r6" x="158.6" y="434.8" textLength="414.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-17)">(vim.CustomFieldsManager.Value[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="434.8" textLength="24.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-17)">[]</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="434.8" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-17)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="459.2" textLength="109.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-18)">datastore</text><text class="objects-inspect-c-terminal-267570964-r6" x="134.2" y="459.2" textLength="219.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-18)">(vim.Datastore[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="459.2" textLength="158.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-18)">[2]&#160;Datastore</text><text class="objects-inspect-c-terminal-267570964-r6" x="841.8" y="459.2" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-18)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="459.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-18)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="483.6" textLength="195.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-19)">datastoreBrowser</text><text class="objects-inspect-c-terminal-267570964-r6" x="219.6" y="483.6" textLength="268.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-19)">(HostDatastoreBrowser)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="483.6" textLength="549" clip-path="url(#objects-inspect-c-terminal-267570964-line-19)">HostDatastoreBrowser:datastoreBrowser-host-12</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="483.6" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-19)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="508" textLength="219.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-20)">declaredAlarmState</text><text class="objects-inspect-c-terminal-267570964-r6" x="244" y="508" textLength="305" clip-path="url(#objects-inspect-c-terminal-267570964-line-20)">(vim.alarm.AlarmState[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="508" textLength="183" clip-path="url(#objects-inspect-c-terminal-267570964-line-20)">[71]&#160;AlarmState</text><text class="objects-inspect-c-terminal-267570964-r6" x="866.2" y="508" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-20)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="508" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-20)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="532.4" textLength="170.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-21)">disabledMethod</text><text class="objects-inspect-c-terminal-267570964-r6" x="195.2" y="532.4" textLength="219.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-21)">(ManagedMethod[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="532.4" textLength="85.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-21)">[3]&#160;str</text><text class="objects-inspect-c-terminal-267570964-r6" x="768.6" y="532.4" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-21)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="532.4" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-21)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="556.8" textLength="158.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-22)">effectiveRole</text><text class="objects-inspect-c-terminal-267570964-r6" x="183" y="556.8" textLength="97.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-22)">(int[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="556.8" textLength="85.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-22)">[1]&#160;int</text><text class="objects-inspect-c-terminal-267570964-r6" x="768.6" y="556.8" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-22)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="556.8" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-22)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="581.2" textLength="97.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-23)">hardware</text><text class="objects-inspect-c-terminal-267570964-r6" x="122" y="581.2" textLength="231.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-23)">(HostHardwareInfo?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="581.2" textLength="305" clip-path="url(#objects-inspect-c-terminal-267570964-line-23)">HostHardwareInfo&#160;·&#160;14&#160;set</text><text class="objects-inspect-c-terminal-267570964-r6" x="988.2" y="581.2" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-23)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="581.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-23)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="605.6" textLength="219.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-24)">licensableResource</text><text class="objects-inspect-c-terminal-267570964-r6" x="244" y="605.6" textLength="341.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-24)">(HostLicensableResourceInfo)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="605.6" textLength="414.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-24)">HostLicensableResourceInfo&#160;·&#160;1&#160;set</text><text class="objects-inspect-c-terminal-267570964-r6" x="1098" y="605.6" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-24)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="605.6" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-24)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="630" textLength="48.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-25)">name</text><text class="objects-inspect-c-terminal-267570964-r6" x="73.2" y="630" textLength="61" clip-path="url(#objects-inspect-c-terminal-267570964-line-25)">(str)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="630" textLength="268.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-25)">esxi11.zcli-qa.zpod.io</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="630" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-25)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="654.4" textLength="85.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-26)">network</text><text class="objects-inspect-c-terminal-267570964-r6" x="109.8" y="654.4" textLength="195.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-26)">(vim.Network[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="654.4" textLength="378.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-26)">[5]&#160;DistributedVirtualPortgroup</text><text class="objects-inspect-c-terminal-267570964-r6" x="1061.4" y="654.4" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-26)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="654.4" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-26)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="678.8" textLength="158.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-27)">overallStatus</text><text class="objects-inspect-c-terminal-267570964-r6" x="183" y="678.8" textLength="256.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-27)">(ManagedEntityStatus)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="678.8" textLength="73.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-27)">yellow</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="678.8" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-27)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="703.2" textLength="73.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-28)">parent</text><text class="objects-inspect-c-terminal-267570964-r6" x="97.6" y="703.2" textLength="195.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-28)">(ManagedEntity?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="703.2" textLength="390.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-28)">ClusterComputeResource:domain-c9</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="703.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-28)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="727.6" textLength="122" clip-path="url(#objects-inspect-c-terminal-267570964-line-29)">permission</text><text class="objects-inspect-c-terminal-267570964-r6" x="146.4" y="727.6" textLength="488" clip-path="url(#objects-inspect-c-terminal-267570964-line-29)">(vim.AuthorizationManager.Permission[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="727.6" textLength="24.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-29)">[]</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="727.6" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-29)">
-</text><text class="objects-inspect-c-terminal-267570964-r6" x="24.4" y="752" textLength="305" clip-path="url(#objects-inspect-c-terminal-267570964-line-30)">precheckRemediationResult</text><text class="objects-inspect-c-terminal-267570964-r6" x="329.4" y="752" textLength="439.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-30)">(ApplyHostProfileConfigurationSpec?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="793" y="752" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-30)">—</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="752" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-30)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="776.4" textLength="122" clip-path="url(#objects-inspect-c-terminal-267570964-line-31)">recentTask</text><text class="objects-inspect-c-terminal-267570964-r6" x="146.4" y="776.4" textLength="158.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-31)">(vim.Task[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="776.4" textLength="24.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-31)">[]</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="776.4" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-31)">
-</text><text class="objects-inspect-c-terminal-267570964-r6" x="24.4" y="800.8" textLength="207.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-32)">remediationResult</text><text class="objects-inspect-c-terminal-267570964-r6" x="231.8" y="800.8" textLength="463.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-32)">(ApplyHostProfileConfigurationResult?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="719.8" y="800.8" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-32)">—</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="800.8" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-32)">
-</text><text class="objects-inspect-c-terminal-267570964-r6" x="24.4" y="825.2" textLength="195.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-33)">remediationState</text><text class="objects-inspect-c-terminal-267570964-r6" x="219.6" y="825.2" textLength="353.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-33)">(HostSystemRemediationState?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="825.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-33)">—</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="825.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-33)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="849.6" textLength="85.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-34)">runtime</text><text class="objects-inspect-c-terminal-267570964-r6" x="109.8" y="849.6" textLength="207.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-34)">(HostRuntimeInfo)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="849.6" textLength="292.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-34)">HostRuntimeInfo&#160;·&#160;15&#160;set</text><text class="objects-inspect-c-terminal-267570964-r6" x="976" y="849.6" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-34)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="849.6" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-34)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="874" textLength="85.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-35)">summary</text><text class="objects-inspect-c-terminal-267570964-r6" x="109.8" y="874" textLength="207.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-35)">(HostListSummary)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="874" textLength="280.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-35)">HostListSummary&#160;·&#160;9&#160;set</text><text class="objects-inspect-c-terminal-267570964-r6" x="963.8" y="874" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-35)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="874" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-35)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="898.4" textLength="183" clip-path="url(#objects-inspect-c-terminal-267570964-line-36)">systemResources</text><text class="objects-inspect-c-terminal-267570964-r6" x="207.4" y="898.4" textLength="305" clip-path="url(#objects-inspect-c-terminal-267570964-line-36)">(HostSystemResourceInfo?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="898.4" textLength="366" clip-path="url(#objects-inspect-c-terminal-267570964-line-36)">HostSystemResourceInfo&#160;·&#160;3&#160;set</text><text class="objects-inspect-c-terminal-267570964-r6" x="1049.2" y="898.4" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-36)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="898.4" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-36)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="922.8" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-37)">tag</text><text class="objects-inspect-c-terminal-267570964-r6" x="61" y="922.8" textLength="146.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-37)">(vim.Tag[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="922.8" textLength="24.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-37)">[]</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="922.8" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-37)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="947.2" textLength="231.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-38)">triggeredAlarmState</text><text class="objects-inspect-c-terminal-267570964-r6" x="256.2" y="947.2" textLength="305" clip-path="url(#objects-inspect-c-terminal-267570964-line-38)">(vim.alarm.AlarmState[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="947.2" textLength="170.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-38)">[1]&#160;AlarmState</text><text class="objects-inspect-c-terminal-267570964-r6" x="854" y="947.2" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-38)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="947.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-38)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="971.6" textLength="61" clip-path="url(#objects-inspect-c-terminal-267570964-line-39)">value</text><text class="objects-inspect-c-terminal-267570964-r6" x="85.4" y="971.6" textLength="414.8" clip-path="url(#objects-inspect-c-terminal-267570964-line-39)">(vim.CustomFieldsManager.Value[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="971.6" textLength="24.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-39)">[]</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="971.6" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-39)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="24.4" y="996" textLength="24.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-40)">vm</text><text class="objects-inspect-c-terminal-267570964-r6" x="48.8" y="996" textLength="280.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-40)">(vim.VirtualMachine[]?)</text><text class="objects-inspect-c-terminal-267570964-r7" x="683.2" y="996" textLength="219.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-40)">[4]&#160;VirtualMachine</text><text class="objects-inspect-c-terminal-267570964-r6" x="902.8" y="996" textLength="36.6" clip-path="url(#objects-inspect-c-terminal-267570964-line-40)">&#160;&#160;›</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="996" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-40)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="1020.4" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-41)">
-</text><text class="objects-inspect-c-terminal-267570964-r6" x="24.4" y="1044.8" textLength="1000.4" clip-path="url(#objects-inspect-c-terminal-267570964-line-42)">35&#160;properties&#160;·&#160;31&#160;methods&#160;·&#160;--path&#160;NAME&#160;to&#160;descend&#160;·&#160;--methods&#160;for&#160;the&#160;operations</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="1044.8" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-42)">
-</text><text class="objects-inspect-c-terminal-267570964-r3" x="1232.2" y="1069.2" textLength="12.2" clip-path="url(#objects-inspect-c-terminal-267570964-line-43)">
-</text>
-    </g>
-    </g>
-</svg></div></div></div>
+</pre></div></div>
       
     </article>
     </div></main>

@@ -1355,16 +1355,27 @@ def _capture_lines(svg: str) -> int:
     return len(re.findall(r'<clipPath id="[^"]*-line-\d+"', svg))
 
 
-def test_the_text_capture_and_the_picture_come_from_one_run():
-    """Each CLI capture exists twice: as a picture, and as text a reader can select.
+def test_the_text_capture_and_the_picture_are_of_the_same_command():
+    """Each CLI capture exists twice, and the two are for different readers.
 
-    They are written by the same invocation, and this is what says so. Two runs a minute
-    apart against a live vCenter agree about the command and disagree about a uptime, a
-    task age or a percentage — so a page showing both would be showing a contradiction
-    that nobody could explain, in the two places it is least expected to matter.
+    The **picture** is what the README embeds and what `svg_drift.py` compares, so it is
+    taken at one fixed width for all of them. The **text** is what the website shows, and
+    it is taken at whatever width the command needs — because a CLI has no width of its
+    own, and a capture folded at 120 columns shows the reader a property of the capture
+    rather than of the tool.
+
+    So they are two runs now, and they may legitimately differ in *height*: the picture
+    folds a wide row onto a second line where the text does not. What they may never
+    differ in is which command was run, and the text may never be the taller of the two —
+    that would mean the text wrapped where the picture did not, which is the fault this
+    whole arrangement exists to prevent.
     """
     import re
+    import sys
     from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    from capture_size import CLI_WIDTH
 
     root = Path(__file__).resolve().parent.parent
     shots = root / "docs/website/assets/cli"
@@ -1394,10 +1405,21 @@ def test_the_text_capture_and_the_picture_come_from_one_run():
         if not picture.startswith(first[:60]):
             wrong.append(f"{text_path.stem}: text says `{first[:60]}`, "
                          f"picture says `{picture[:60]}`")
-        rows = len(re.sub(r"<[^>]+>", "", text).rstrip().splitlines())
-        if abs(rows - _capture_lines(svg)) > 1:
-            wrong.append(f"{text_path.stem}: {rows} lines of text against "
-                         f"{_capture_lines(svg)} in the picture")
+        lines = re.sub(r"<[^>]+>", "", text).rstrip().splitlines()
+        rows, drawn = len(lines), _capture_lines(svg)
+        if rows > drawn + 1:
+            wrong.append(f"{text_path.stem}: {rows} lines of text against {drawn} in the "
+                         "picture — the text wrapped where the picture did not")
+        if rows < drawn - 1:
+            # The picture folded rows the text kept whole, which is expected — but only
+            # for a capture whose content is genuinely wider than the fixed width. A
+            # narrow command has nothing to fold, and a height difference there means the
+            # two halves are of different output.
+            widest = max((len(html_mod.unescape(re.sub(r"<[^>]+>", "", line)))
+                          for line in lines), default=0)
+            if widest <= CLI_WIDTH:
+                wrong.append(f"{text_path.stem}: {rows} lines of text against {drawn} in "
+                             f"the picture, but nothing in it is wider than {CLI_WIDTH}")
 
     assert not wrong, "a capture's two halves disagree:\n  " + "\n  ".join(wrong)
 

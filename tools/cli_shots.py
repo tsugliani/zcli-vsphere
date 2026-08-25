@@ -56,6 +56,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from capture_size import CLI_WIDTH  # noqa: E402
 
 sys.path.insert(0, str(ROOT))
+from rich.cells import cell_len  # noqa: E402
+from rich.text import Text  # noqa: E402
+
 from zcli_vsphere import config  # noqa: E402
 
 # ── the one capture that changes an estate ───────────────────────────────────────────
@@ -340,25 +343,156 @@ def refuse_foreign_environments(config_dir: Path) -> list[str]:
     return sorted(env.name for env in environments)
 
 
-def capture(env: str, name: str, argv: list[str], width: int,
-            expect: int = 0) -> tuple[bool, str]:
-    """Take one shot, as a picture and as text. A run that does not end as expected
-    leaves both old shots in place.
+# Wide enough that nothing this tool prints reaches it, so a probe run measures the
+# output's own width rather than the width it was given.
+PROBE_WIDTH = 400
 
-    Returns whether it worked and the line to print for it, rather than printing: several
-    of these run at once, and a caller that owns the printing can keep the report in the
-    order the shots are declared instead of the order they happen to finish.
 
-    `--svg` writes on every exit path — deliberately, because the reason to want a picture
-    of a terminal is usually that something went wrong in it. That makes it exactly the
-    wrong thing to point straight at a committed screenshot: a lab that went unreachable
-    mid-refresh replaced a good capture with a picture of a connection error, and the
-    website showed it. The shot is written beside the target and moved over it only when
-    the run ended the way the shot says it should.
+def content_width(text: str, terminal: int | None = None) -> int:
+    """The widest line in some captured output, in terminal columns.
+
+    Rich pads every line to the width it was given, so the content's own width is what is
+    left when the padding comes off. Counted in cells rather than characters: an em dash is
+    one column and three bytes, and this is a column count.
+
+    `terminal` excludes the lines that are exactly as wide as the terminal they were drawn
+    in. Those are panels and rules, which *expand* to whatever they are given: a `vm info`
+    panel measured 400 columns wide at a 400-column probe, so it looked like the widest
+    content in the repository and asked to be captured at 404. What a panel is worth
+    measuring for is the text inside it, which wraps like prose and is not the thing this
+    is protecting.
+    """
+    return max((width for line in text.splitlines()
+                for width in [cell_len(Text.from_ansi(line).plain.rstrip())]
+                if terminal is None or width < terminal), default=0)
+
+
+def content_lines(text: str) -> int:
+    """How many lines the output has. A wrapped row is an extra one, which is the point."""
+    return len(text.splitlines())
+
+
+def _run(env: str, argv: list[str], width: int) -> str:
+    """The command's output at one terminal width, for measuring rather than for keeping."""
+    return subprocess.run(
+        ["uv", "run", "zcli-vsphere", "-e", env, *argv],
+        cwd=ROOT, capture_output=True, text=True,
+        env={**os.environ, "ZCLI_VSPHERE_CONFIG_DIR": str(CAPTURE_CONFIG),
+             "COLUMNS": str(width)},
+    ).stdout
+
+
+def fitting_width(env: str, argv: list[str], floor: int) -> tuple[int, int]:
+    """The narrowest width this command draws itself whole at, and the lines it has there.
+
+    A CLI has no width of its own: it draws to the terminal it is given, and the terminal
+    wraps what does not fit. A capture has no terminal, so `COLUMNS` *is* the decision — and
+    taking every shot at one number photographed the few commands whose rows are wider than
+    it mid-wrap, with the last column folded onto a line of its own. That is a picture of a
+    narrow terminal, not of the command.
+
+    Measured rather than guessed, and then *checked*, because the content's own width is not
+    the width it needs: a table asked for exactly its content reflows instead, dropping a
+    column narrower and folding more rows than before — the events capture wants 212 columns
+    of content and 216 of terminal. So the widths above the content are tried in turn until
+    the output has the same number of lines it has when nothing constrains it at all.
+
+    Almost every capture still comes out at `CLI_WIDTH`: the median row is 95 columns, and a
+    command that fits has nothing to search for.
+    """
+    whole = _run(env, argv, PROBE_WIDTH)
+    wanted, needed = content_lines(whole), content_width(whole, PROBE_WIDTH)
+    if needed <= floor:
+        return floor, wanted
+    for width in (needed, needed + 2, needed + 4, needed + 8, needed + 16, PROBE_WIDTH):
+        if content_lines(_run(env, argv, width)) == wanted:
+            return width, wanted
+    # Nothing fitted, which cannot happen while `PROBE_WIDTH` is wider than anything this
+    # tool prints. Reported by `capture`, whose line check is the one that fails loudly.
+    return PROBE_WIDTH, wanted
+
+
+def _shoot(env: str, name: str, argv: list[str], width: int, suffixes: tuple[str, ...],
+           expect: int, expect_lines: int | None) -> tuple[bool, str, dict]:
+    """One run of one command, written to one or both of its files.
+
+    `--svg` and `--html` write on every exit path — deliberately, because the reason to want
+    a picture of a terminal is usually that something went wrong in it. That makes them
+    exactly the wrong thing to point straight at a committed capture: a lab that went
+    unreachable mid-refresh replaced a good one with a picture of a connection error, and
+    the website showed it. Each file is written beside its target and moved over it only
+    when the run ended the way the shot says it should.
     """
     import shutil
     import tempfile
 
+    OUT.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix="zcli-shot-"))
+    finals = {suffix: OUT / f"{name}.{suffix}" for suffix in suffixes}
+    targets = {suffix: staging / f"{name}.{suffix}" for suffix in suffixes}
+    flags = [flag for suffix in suffixes for flag in (f"--{suffix}", str(targets[suffix]))]
+    # `-e cloud --all-envs find vcsa` is a contradiction on the face of it: it names one
+    # environment and then asks for all of them. The picture carries the command now, so
+    # a shot that says which environments it wants does not get the default prefixed to
+    # it — what is in the image has to be a line somebody would actually type.
+    names_its_own = "--all-envs" in argv or "-e" in argv or "--env" in argv
+    prefix = [] if names_its_own else ["-e", env]
+    result = subprocess.run(
+        ["uv", "run", "zcli-vsphere", *prefix, *argv, *flags],
+        cwd=ROOT, capture_output=True, text=True,
+        # The CLI draws to the terminal width it is told about; a capture has no terminal.
+        env={**os.environ, "ZCLI_VSPHERE_CONFIG_DIR": str(CAPTURE_CONFIG),
+             "COLUMNS": str(width)},
+    )
+    kept = " (kept the previous one)" if any(f.exists() for f in finals.values()) else ""
+
+    if result.returncode != expect or not all(path.exists() for path in targets.values()):
+        shutil.rmtree(staging, ignore_errors=True)
+        return False, (f"  ! {name}: exit {result.returncode}{kept} "
+                       f"{result.stderr.strip()[:110]}"), {}
+    # The capture must be of the command, not of a terminal that was too narrow for it. A
+    # row that did not fit is folded onto a line of its own, so the output has more lines
+    # than the same command has when nothing constrains it — which is what was measured.
+    if expect_lines is not None and content_lines(result.stdout) != expect_lines:
+        shutil.rmtree(staging, ignore_errors=True)
+        return False, (f"  ! {name}: wrapped at {width} columns — "
+                       f"{content_lines(result.stdout)} lines against {expect_lines}{kept}"), {}
+
+    for suffix, path in targets.items():
+        shutil.move(str(path), finals[suffix])
+    shutil.rmtree(staging, ignore_errors=True)
+    return True, "", {s: finals[s].stat().st_size // 1024 for s in suffixes}
+
+
+def capture(env: str, name: str, argv: list[str], expect: int = 0,
+            *, measure: bool = True) -> tuple[bool, str]:
+    """Take one shot: the picture at the standard width, the text at the width it needs.
+
+    Two runs, and which is which matters.
+
+    The **picture** is fixed at `CLI_WIDTH`. It is what the README embeds — GitHub renders
+    markdown and cannot show a `<pre>`, so seven of these are the only CLI the README has —
+    and what `svg_drift.py` compares against the last release. Both of those want one width
+    for all of them: a comparison between two zoom levels is not a comparison, and a README
+    whose pictures are each a different size reads as an accident.
+
+    The **text** is what the website shows, and it is taken at whatever width the command
+    needs. A CLI has no width of its own — it draws to the terminal it is given and the
+    *terminal* wraps what does not fit — so a page that shows a command's output folded at
+    120 columns is showing the reader a property of the capture rather than of the tool. In
+    a browser the text is `white-space: pre` inside a scrolling block: the reader's window
+    decides what is visible, which is what a terminal does.
+
+    They are no longer one invocation, which they used to have to be: the two views sat side
+    by side behind a swap button, and output from two different runs a minute apart is where
+    "the numbers disagree" comes from. They are never shown together now — the picture is
+    for the README and the drift report, the text is for the website — so the estate moving
+    between the two runs costs nothing that anybody sees.
+
+    Returns whether it worked and the line to print for it, rather than printing: several of
+    these run at once, and a caller that owns the printing can keep the report in the order
+    the shots are declared instead of the order they happen to finish.
+    """
     ok, verb = is_read_only(argv)
     # The exemption is by shot name, never by verb: the refused list stays complete, and a
     # capture is let through only when `STAGED` says this tool built the machine it changes
@@ -368,38 +502,26 @@ def capture(env: str, name: str, argv: list[str], width: int,
         return False, (f"  ! {name}: refused — `{verb}` can change an estate, and a "
                        "screenshot is not a reason to")
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    staging = Path(tempfile.mkdtemp(prefix="zcli-shot-"))
-    # Two files, one run: the picture and the same output as text. They have to come from
-    # the same invocation or the website ends up showing a command's output beside the
-    # output of running it again a minute later, which is where "the numbers disagree"
-    # bug reports come from.
-    finals = {suffix: OUT / f"{name}.{suffix}" for suffix in ("svg", "html")}
-    targets = {suffix: staging / f"{name}.{suffix}" for suffix in ("svg", "html")}
-    # `-e cloud --all-envs find vcsa` is a contradiction on the face of it: it names one
-    # environment and then asks for all of them. The picture carries the command now, so
-    # a shot that says which environments it wants does not get the default prefixed to
-    # it — what is in the image has to be a line somebody would actually type.
-    names_its_own = "--all-envs" in argv or "-e" in argv or "--env" in argv
-    prefix = [] if names_its_own else ["-e", env]
-    result = subprocess.run(
-        ["uv", "run", "zcli-vsphere", *prefix, *argv,
-         "--svg", str(targets["svg"]), "--html", str(targets["html"])],
-        cwd=ROOT, capture_output=True, text=True,
-        # The CLI draws to the terminal width it is told about; a capture has no terminal.
-        env={**os.environ, "ZCLI_VSPHERE_CONFIG_DIR": str(CAPTURE_CONFIG),
-             "COLUMNS": str(width)},
-    )
-    if result.returncode != expect or not all(path.exists() for path in targets.values()):
-        shutil.rmtree(staging, ignore_errors=True)
-        kept = " (kept the previous one)" if finals["svg"].exists() else ""
-        return False, (f"  ! {name}: exit {result.returncode}{kept} "
-                       f"{result.stderr.strip()[:110]}")
-    for suffix, path in targets.items():
-        shutil.move(str(path), finals[suffix])
-    shutil.rmtree(staging, ignore_errors=True)
-    sizes = " + ".join(f"{finals[s].stat().st_size // 1024} KB" for s in ("svg", "html"))
-    return True, f"  ✓ {name}  ({sizes})"
+    if not measure:
+        # A shot that changes something, or that is a picture of a refusal. Running it a
+        # second time is one hardware upgrade too many, so both files come from one run at
+        # the standard width — and both are narrow anyway, being a result rather than a
+        # table.
+        ok, said, sizes = _shoot(env, name, argv, CLI_WIDTH, ("svg", "html"), expect, None)
+        return ok, said or f"  ✓ {name}  ({sizes['svg']} KB + {sizes['html']} KB)"
+
+    ok, said, sizes = _shoot(env, name, argv, CLI_WIDTH, ("svg",), expect, None)
+    if not ok:
+        return False, said
+
+    width, lines = fitting_width(env, argv, CLI_WIDTH)
+    text_ok, text_said, text_sizes = _shoot(
+        env, name, argv, width, ("html",), expect, lines)
+    if not text_ok:
+        return False, text_said
+
+    at = "" if width == CLI_WIDTH else f", text at {width}"
+    return True, f"  ✓ {name}  ({sizes['svg']} KB + {text_sizes['html']} KB{at})"
 
 
 def stage(env: str, argv: list[str]) -> tuple[bool, str]:
@@ -466,8 +588,12 @@ def main() -> None:
                     continue
                 expect = shot[2] if len(shot) > 2 else 0
                 env = shot[3] if len(shot) > 3 else args.env
-                started.append(
-                    (name, pool.submit(capture, env, name, argv, CLI_WIDTH, expect)))
+                # Measured for every shot but the ones that change something: a probe runs
+                # the command a second time, and running `vm hw upgrade` twice is one
+                # upgrade too many. Those are narrow anyway — a result, not a table.
+                started.append((name, pool.submit(
+                    capture, env, name, argv, expect,
+                    measure=name not in STAGED and name not in REFUSALS)))
             # Reported in the order the shots are declared, not the order they finish: this
             # list is read against `SHOTS` when a picture looks wrong, and a jumbled one is
             # the same list with the useful part taken out.

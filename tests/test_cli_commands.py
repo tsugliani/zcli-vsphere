@@ -4468,6 +4468,60 @@ def test_a_failed_mount_says_what_the_host_said():
     assert fault_text(other).startswith("the host refused")
 
 
+
+def test_a_capture_is_measured_in_columns_and_not_in_bytes():
+    """An em dash is one column and three bytes, and a capture width is a column count."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    from cli_shots import content_lines, content_width
+
+    assert content_width("abc") == 3
+    assert content_width("—" * 5) == 5, "an em dash counted as three would widen every shot"
+    assert content_width("abc      \nabcdef  ") == 6, "padding is not content"
+    assert content_width("") == 0
+    assert content_lines("one\ntwo\nthree") == 3
+
+
+def test_a_capture_is_taken_at_a_width_its_output_fits_in(monkeypatch):
+    """The rule the website's pictures depend on: a shot is of the command, not of a
+    terminal that was too narrow for it.
+
+    Ten of the fifty-three captures were being taken at a fixed 120 columns while their rows
+    were wider, so the last column was folded onto a line of its own — `host vmknics` needs
+    122, `event` needs 216. Reported from the website, where a reader with a wide browser
+    saw wrapped output and no reason for it.
+
+    The width is measured and then *checked*, because a table asked for exactly its content
+    reflows rather than fitting: this stands in for `event`, which draws 212 columns of
+    content across 10 lines and needs a 216-column terminal to do it.
+    """
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    import cli_shots
+
+    def fake(env, argv, width):
+        if width >= 216:
+            return ("x" * 212 + "\n") * 10
+        if width >= 122:
+            return ("y" * 100 + "\n") * 12          # reflowed: narrower rows, more lines
+        return ("z" * 60 + "\n") * 20               # narrower still, more lines again
+
+    monkeypatch.setattr(cli_shots, "_run", fake)
+    width, lines = cli_shots.fitting_width("zcli-qa", ["event"], 120)
+    assert lines == 10, "the line count comes from the unconstrained run"
+    assert width == 216, f"settled on {width}, where the output does not fit whole"
+
+    # And a command that fits keeps the standard width rather than being shrunk to its own
+    # content: the pictures on a page are compared with each other, and a narrower one
+    # renders at a different zoom for no reason.
+    monkeypatch.setattr(cli_shots, "_run", lambda env, argv, width: "short\nrows\n")
+    assert cli_shots.fitting_width("zcli-qa", ["vm", "list"], 120) == (120, 2)
+
+
 def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):
     """`--dry-run` on the two commands that change an estate.
 

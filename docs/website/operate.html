@@ -43,7 +43,7 @@
                 hidden — an action that needs the VM off says so instead of quietly doing
                 nothing — and the destructive ones state the consequence.</div>
       <div class="cmdline standalone">$ zcli-vsphere vm on · off · shutdown · restart · reset</div>
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x</kbd></button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x</kbd></button><span class="grow"></span><a class="asimg" href="assets/tui/detail_screen_vapp.svg" target="_blank" rel="noopener" title="Open this capture on its own">open</a><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -261,8 +261,8 @@
                 type at, with a green dot on the one it is on now. The command prints the
                 same list.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
-      <div class="shots"><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa vm net targets zbox-35</span>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa vm net targets zbox-35</span>
 
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">mgmt-domain-cl01-vds01-pg-esx-mgmt  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">dvpg  vlan 0  mgmt-domain-cl01-vds01  </span>
   <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">mgmt-domain-cl01-vds01-pg-vm-mgmt   </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">dvpg  vlan 0  mgmt-domain-cl01-vds01  </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">a NIC is on this one</span>
@@ -271,100 +271,7 @@
                                                                                                 
   <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">4 reachable from this VM&#x27;s host</span>                                                               
                                                                                                 
-</pre></div><div class="cliview pic"><svg class="rich-terminal" viewBox="0 0 1190 269.6" xmlns="http://www.w3.org/2000/svg">
-    <!-- Generated with Rich https://www.textualize.io -->
-    <style>
-
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Regular"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Regular.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Regular.woff") format("woff");
-        font-style: normal;
-        font-weight: 400;
-    }
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Bold"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Bold.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Bold.woff") format("woff");
-        font-style: bold;
-        font-weight: 700;
-    }
-
-    .operate-nics-c-terminal-1899158923-matrix {
-        font-family: 'zmono', monospace;
-        font-size: 20px;
-        line-height: 24.4px;
-        font-variant-east-asian: full-width;
-    }
-
-    .operate-nics-c-terminal-1899158923-title {
-        font-size: 18px;
-        font-weight: bold;
-        font-family: arial;
-    }
-
-    .operate-nics-c-terminal-1899158923-r1 { fill: var(--c-61bc8d);font-weight: bold }
-.operate-nics-c-terminal-1899158923-r2 { fill: var(--c-ced6e0);font-weight: bold }
-.operate-nics-c-terminal-1899158923-r3 { fill: var(--c-ced6e0) }
-.operate-nics-c-terminal-1899158923-r4 { fill: var(--c-737e8c) }
-.operate-nics-c-terminal-1899158923-r5 { fill: var(--c-61bc8d) }
-    </style>
-
-    <defs>
-    <clipPath id="operate-nics-c-terminal-1899158923-clip-terminal">
-      <rect x="0" y="0" width="1170.1999999999998" height="218.6" />
-    </clipPath>
-    <clipPath id="operate-nics-c-terminal-1899158923-line-0">
-    <rect x="0" y="1.5" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-nics-c-terminal-1899158923-line-1">
-    <rect x="0" y="25.9" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-nics-c-terminal-1899158923-line-2">
-    <rect x="0" y="50.3" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-nics-c-terminal-1899158923-line-3">
-    <rect x="0" y="74.7" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-nics-c-terminal-1899158923-line-4">
-    <rect x="0" y="99.1" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-nics-c-terminal-1899158923-line-5">
-    <rect x="0" y="123.5" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-nics-c-terminal-1899158923-line-6">
-    <rect x="0" y="147.9" width="1171.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-nics-c-terminal-1899158923-line-7">
-    <rect x="0" y="172.3" width="1171.2" height="24.65"/>
-            </clipPath>
-    </defs>
-
-    <rect fill="#171c24" style="fill:var(--c-171c24)" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1188" height="267.6" rx="8"/>
-            <g transform="translate(26,22)">
-            <circle cx="0" cy="0" r="7" fill="#ff5f57" style="fill:var(--c-ff5f57)"/>
-            <circle cx="22" cy="0" r="7" fill="#febc2e" style="fill:var(--c-febc2e)"/>
-            <circle cx="44" cy="0" r="7" fill="#28c840" style="fill:var(--c-28c840)"/>
-            </g>
-        
-    <g transform="translate(9, 41)" clip-path="url(#operate-nics-c-terminal-1899158923-clip-terminal)">
-    
-    <g class="operate-nics-c-terminal-1899158923-matrix">
-    <text class="operate-nics-c-terminal-1899158923-r1" x="0" y="20" textLength="24.4" clip-path="url(#operate-nics-c-terminal-1899158923-line-0)">$&#160;</text><text class="operate-nics-c-terminal-1899158923-r2" x="24.4" y="20" textLength="561.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vm&#160;net&#160;targets&#160;zbox-35</text><text class="operate-nics-c-terminal-1899158923-r3" x="1171.2" y="20" textLength="12.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-0)">
-</text><text class="operate-nics-c-terminal-1899158923-r3" x="1171.2" y="44.4" textLength="12.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-1)">
-</text><text class="operate-nics-c-terminal-1899158923-r3" x="24.4" y="68.8" textLength="439.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-2)">mgmt-domain-cl01-vds01-pg-esx-mgmt&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r4" x="463.6" y="68.8" textLength="73.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-2)">dvpg&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r4" x="536.8" y="68.8" textLength="97.6" clip-path="url(#operate-nics-c-terminal-1899158923-line-2)">vlan&#160;0&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r4" x="634.4" y="68.8" textLength="292.8" clip-path="url(#operate-nics-c-terminal-1899158923-line-2)">mgmt-domain-cl01-vds01&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r3" x="1171.2" y="68.8" textLength="12.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-2)">
-</text><text class="operate-nics-c-terminal-1899158923-r3" x="24.4" y="93.2" textLength="439.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-3)">mgmt-domain-cl01-vds01-pg-vm-mgmt&#160;&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r4" x="463.6" y="93.2" textLength="73.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-3)">dvpg&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r4" x="536.8" y="93.2" textLength="97.6" clip-path="url(#operate-nics-c-terminal-1899158923-line-3)">vlan&#160;0&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r4" x="634.4" y="93.2" textLength="292.8" clip-path="url(#operate-nics-c-terminal-1899158923-line-3)">mgmt-domain-cl01-vds01&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r5" x="927.2" y="93.2" textLength="244" clip-path="url(#operate-nics-c-terminal-1899158923-line-3)">a&#160;NIC&#160;is&#160;on&#160;this&#160;one</text><text class="operate-nics-c-terminal-1899158923-r3" x="1171.2" y="93.2" textLength="12.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-3)">
-</text><text class="operate-nics-c-terminal-1899158923-r3" x="24.4" y="117.6" textLength="439.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-4)">mgmt-domain-cl01-vds01-pg-vmotion&#160;&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r4" x="463.6" y="117.6" textLength="73.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-4)">dvpg&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r4" x="536.8" y="117.6" textLength="97.6" clip-path="url(#operate-nics-c-terminal-1899158923-line-4)">vlan&#160;10&#160;</text><text class="operate-nics-c-terminal-1899158923-r4" x="634.4" y="117.6" textLength="292.8" clip-path="url(#operate-nics-c-terminal-1899158923-line-4)">mgmt-domain-cl01-vds01&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r3" x="1171.2" y="117.6" textLength="12.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-4)">
-</text><text class="operate-nics-c-terminal-1899158923-r3" x="24.4" y="142" textLength="439.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-5)">mgmt-domain-cl01-vds01-pg-vsan&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r4" x="463.6" y="142" textLength="73.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-5)">dvpg&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r4" x="536.8" y="142" textLength="97.6" clip-path="url(#operate-nics-c-terminal-1899158923-line-5)">vlan&#160;20&#160;</text><text class="operate-nics-c-terminal-1899158923-r4" x="634.4" y="142" textLength="292.8" clip-path="url(#operate-nics-c-terminal-1899158923-line-5)">mgmt-domain-cl01-vds01&#160;&#160;</text><text class="operate-nics-c-terminal-1899158923-r3" x="1171.2" y="142" textLength="12.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-5)">
-</text><text class="operate-nics-c-terminal-1899158923-r3" x="1171.2" y="166.4" textLength="12.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-6)">
-</text><text class="operate-nics-c-terminal-1899158923-r4" x="24.4" y="190.8" textLength="378.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-7)">4&#160;reachable&#160;from&#160;this&#160;VM&#x27;s&#160;host</text><text class="operate-nics-c-terminal-1899158923-r3" x="1171.2" y="190.8" textLength="12.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-7)">
-</text><text class="operate-nics-c-terminal-1899158923-r3" x="1171.2" y="215.2" textLength="12.2" clip-path="url(#operate-nics-c-terminal-1899158923-line-8)">
-</text>
-    </g>
-    </g>
-</svg></div></div></div>
+</pre></div></div>
       <p class="note">Not every network in the vCenter: a portgroup on a switch this host
                 is not attached to is accepted by <code>ReconfigVM_Task</code> and then
                 leaves the guest on a network with no uplink.</p>
@@ -376,7 +283,7 @@
                 <code>--apply</code>, because this tool does not upgrade a vCenter and a
                 screen that offered to would be lying.</div>
       
-      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x  u</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><button class="asimg" data-view="pic" aria-pressed="false" title="The same capture as a picture">picture</button><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="tui" aria-selected="true">TUI<kbd>x  u</kbd></button><button class="tab" data-surface="cli" aria-selected="false">CLI</button><span class="grow"></span><a class="asimg" href="assets/tui/host_detail_update_block.svg" target="_blank" rel="noopener" title="Open this capture on its own">open</a><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
       <div class="shots"><div class="shot" data-surface="tui"><svg class="rich-terminal" viewBox="0 0 1482 928.4" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
@@ -588,7 +495,7 @@
 </text><text class="operate-updates-t-terminal-r3" x="12.2" y="874" textLength="12.2" clip-path="url(#operate-updates-t-terminal-line-35)">x</text><text class="operate-updates-t-terminal-r2" x="24.4" y="874" textLength="97.6" clip-path="url(#operate-updates-t-terminal-line-35)">&#160;actions</text><text class="operate-updates-t-terminal-r3" x="158.6" y="874" textLength="12.2" clip-path="url(#operate-updates-t-terminal-line-35)">v</text><text class="operate-updates-t-terminal-r2" x="170.8" y="874" textLength="85.4" clip-path="url(#operate-updates-t-terminal-line-35)">&#160;events</text><text class="operate-updates-t-terminal-r3" x="292.8" y="874" textLength="12.2" clip-path="url(#operate-updates-t-terminal-line-35)">h</text><text class="operate-updates-t-terminal-r2" x="305" y="874" textLength="48.8" clip-path="url(#operate-updates-t-terminal-line-35)">&#160;ssh</text><text class="operate-updates-t-terminal-r3" x="390.4" y="874" textLength="12.2" clip-path="url(#operate-updates-t-terminal-line-35)">g</text><text class="operate-updates-t-terminal-r2" x="402.6" y="874" textLength="97.6" clip-path="url(#operate-updates-t-terminal-line-35)">&#160;related</text><text class="operate-updates-t-terminal-r3" x="536.8" y="874" textLength="12.2" clip-path="url(#operate-updates-t-terminal-line-35)">r</text><text class="operate-updates-t-terminal-r2" x="549" y="874" textLength="97.6" clip-path="url(#operate-updates-t-terminal-line-35)">&#160;refresh</text><text class="operate-updates-t-terminal-r3" x="683.2" y="874" textLength="24.4" clip-path="url(#operate-updates-t-terminal-line-35)">^Y</text><text class="operate-updates-t-terminal-r2" x="707.6" y="874" textLength="146.4" clip-path="url(#operate-updates-t-terminal-line-35)">&#160;identifiers</text><text class="operate-updates-t-terminal-r3" x="890.6" y="874" textLength="24.4" clip-path="url(#operate-updates-t-terminal-line-35)">^K</text><text class="operate-updates-t-terminal-r2" x="915" y="874" textLength="85.4" clip-path="url(#operate-updates-t-terminal-line-35)">&#160;search</text><text class="operate-updates-t-terminal-r3" x="1037" y="874" textLength="85.4" clip-path="url(#operate-updates-t-terminal-line-35)">esc/q/←</text><text class="operate-updates-t-terminal-r2" x="1122.4" y="874" textLength="61" clip-path="url(#operate-updates-t-terminal-line-35)">&#160;back</text>
     </g>
     </g>
-</svg></div><div class="shot" data-surface="cli"><div class="cliview text on"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e &#x27;zcli-qa, cloud&#x27; env version</span>
+</svg></div><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e &#x27;zcli-qa, cloud&#x27; env version</span>
 
   <span style="color: var(--c-f0c24b); font-weight: bold">zcli-qa</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">   4 objects · </span><span style="color: var(--c-edb84c); text-decoration-color: var(--c-edb84c)">3 behind</span>
 <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">  └─ </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">vcsa.zcli-qa.zpod.io       </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">vCenter  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">9.1.0</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">(</span><span style="color: var(--c-6ea9dc); text-decoration-color: var(--c-6ea9dc)">25629530</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">)</span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">        </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">✓ Up to date</span>
@@ -602,136 +509,9 @@
 <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">     ├─ </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">esxi12.cloud.zpod.io  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">ESXi     </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">8.0 Update 3c</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">(</span><span style="color: var(--c-6ea9dc); text-decoration-color: var(--c-6ea9dc)">24414501</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">)</span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">  </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">↑ 8.0 Update 3k</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">(</span><span style="color: var(--c-6ea9dc); text-decoration-color: var(--c-6ea9dc)">25595708</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">)</span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">  </span><span style="color: var(--c-b8463e); text-decoration-color: var(--c-b8463e)">14 behind</span>
 <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">     └─ </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">esxi13.cloud.zpod.io  </span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">ESXi     </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">8.0 Update 3c</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">(</span><span style="color: var(--c-6ea9dc); text-decoration-color: var(--c-6ea9dc)">24414501</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">)</span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">  </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">↑ 8.0 Update 3k</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">(</span><span style="color: var(--c-6ea9dc); text-decoration-color: var(--c-6ea9dc)">25595708</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">)</span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">  </span><span style="color: var(--c-b8463e); text-decoration-color: var(--c-b8463e)">14 behind</span>
 
-  <span style="color: var(--c-e0904f); text-decoration-color: var(--c-e0904f)">6 behind</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">   ·   release data 42h ago  (stale)   ·   virten.net</span>                                      
+  <span style="color: var(--c-e0904f); text-decoration-color: var(--c-e0904f)">6 behind</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">   ·   release data 44h ago  (stale)   ·   virten.net</span>                                      
                                                                                                      
-</pre></div><div class="cliview pic"><svg class="rich-terminal" viewBox="0 0 1251 440.4" xmlns="http://www.w3.org/2000/svg">
-    <!-- Generated with Rich https://www.textualize.io -->
-    <style>
-
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Regular"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Regular.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Regular.woff") format("woff");
-        font-style: normal;
-        font-weight: 400;
-    }
-    @font-face {
-        font-family: 'zmono', monospace;
-        src: local("FiraCode-Bold"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff2/FiraCode-Bold.woff2") format("woff2"),
-                url("https://cdnjs.cloudflare.com/ajax/libs/firacode/6.2.0/woff/FiraCode-Bold.woff") format("woff");
-        font-style: bold;
-        font-weight: 700;
-    }
-
-    .operate-updates-c-terminal-2319827823-matrix {
-        font-family: 'zmono', monospace;
-        font-size: 20px;
-        line-height: 24.4px;
-        font-variant-east-asian: full-width;
-    }
-
-    .operate-updates-c-terminal-2319827823-title {
-        font-size: 18px;
-        font-weight: bold;
-        font-family: arial;
-    }
-
-    .operate-updates-c-terminal-2319827823-r1 { fill: var(--c-61bc8d);font-weight: bold }
-.operate-updates-c-terminal-2319827823-r2 { fill: var(--c-ced6e0);font-weight: bold }
-.operate-updates-c-terminal-2319827823-r3 { fill: var(--c-ced6e0) }
-.operate-updates-c-terminal-2319827823-r4 { fill: var(--c-f0c24b);font-weight: bold }
-.operate-updates-c-terminal-2319827823-r5 { fill: var(--c-737e8c) }
-.operate-updates-c-terminal-2319827823-r6 { fill: var(--c-edb84c) }
-.operate-updates-c-terminal-2319827823-r7 { fill: var(--c-2b333f) }
-.operate-updates-c-terminal-2319827823-r8 { fill: var(--c-6ea9dc) }
-.operate-updates-c-terminal-2319827823-r9 { fill: var(--c-61bc8d) }
-.operate-updates-c-terminal-2319827823-r10 { fill: var(--c-b8463e) }
-.operate-updates-c-terminal-2319827823-r11 { fill: var(--c-e0904f) }
-    </style>
-
-    <defs>
-    <clipPath id="operate-updates-c-terminal-2319827823-clip-terminal">
-      <rect x="0" y="0" width="1231.1999999999998" height="389.4" />
-    </clipPath>
-    <clipPath id="operate-updates-c-terminal-2319827823-line-0">
-    <rect x="0" y="1.5" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-1">
-    <rect x="0" y="25.9" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-2">
-    <rect x="0" y="50.3" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-3">
-    <rect x="0" y="74.7" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-4">
-    <rect x="0" y="99.1" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-5">
-    <rect x="0" y="123.5" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-6">
-    <rect x="0" y="147.9" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-7">
-    <rect x="0" y="172.3" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-8">
-    <rect x="0" y="196.7" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-9">
-    <rect x="0" y="221.1" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-10">
-    <rect x="0" y="245.5" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-11">
-    <rect x="0" y="269.9" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-12">
-    <rect x="0" y="294.3" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-13">
-    <rect x="0" y="318.7" width="1232.2" height="24.65"/>
-            </clipPath>
-<clipPath id="operate-updates-c-terminal-2319827823-line-14">
-    <rect x="0" y="343.1" width="1232.2" height="24.65"/>
-            </clipPath>
-    </defs>
-
-    <rect fill="#171c24" style="fill:var(--c-171c24)" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1249" height="438.4" rx="8"/>
-            <g transform="translate(26,22)">
-            <circle cx="0" cy="0" r="7" fill="#ff5f57" style="fill:var(--c-ff5f57)"/>
-            <circle cx="22" cy="0" r="7" fill="#febc2e" style="fill:var(--c-febc2e)"/>
-            <circle cx="44" cy="0" r="7" fill="#28c840" style="fill:var(--c-28c840)"/>
-            </g>
-        
-    <g transform="translate(9, 41)" clip-path="url(#operate-updates-c-terminal-2319827823-clip-terminal)">
-    
-    <g class="operate-updates-c-terminal-2319827823-matrix">
-    <text class="operate-updates-c-terminal-2319827823-r1" x="0" y="20" textLength="24.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-0)">$&#160;</text><text class="operate-updates-c-terminal-2319827823-r2" x="24.4" y="20" textLength="536.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-0)">zcli-vsphere&#160;-e&#160;&#x27;zcli-qa,&#160;cloud&#x27;&#160;env&#160;version</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="20" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-0)">
-</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="44.4" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-1)">
-</text><text class="operate-updates-c-terminal-2319827823-r4" x="24.4" y="68.8" textLength="85.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-2)">zcli-qa</text><text class="operate-updates-c-terminal-2319827823-r5" x="109.8" y="68.8" textLength="146.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-2)">&#160;&#160;&#160;4&#160;objects</text><text class="operate-updates-c-terminal-2319827823-r5" x="256.2" y="68.8" textLength="36.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-2)">&#160;·&#160;</text><text class="operate-updates-c-terminal-2319827823-r6" x="292.8" y="68.8" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-2)">3&#160;behind</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="68.8" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-2)">
-</text><text class="operate-updates-c-terminal-2319827823-r7" x="0" y="93.2" textLength="61" clip-path="url(#operate-updates-c-terminal-2319827823-line-3)">&#160;&#160;└─&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="61" y="93.2" textLength="329.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-3)">vcsa.zcli-qa.zpod.io&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r5" x="390.4" y="93.2" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-3)">vCenter&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="500.2" y="93.2" textLength="61" clip-path="url(#operate-updates-c-terminal-2319827823-line-3)">9.1.0</text><text class="operate-updates-c-terminal-2319827823-r5" x="561.2" y="93.2" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-3)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="573.4" y="93.2" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-3)">25629530</text><text class="operate-updates-c-terminal-2319827823-r5" x="671" y="93.2" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-3)">)</text><text class="operate-updates-c-terminal-2319827823-r9" x="780.8" y="93.2" textLength="146.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-3)">✓&#160;Up&#160;to&#160;date</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="93.2" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-3)">
-</text><text class="operate-updates-c-terminal-2319827823-r7" x="0" y="117.6" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="97.6" y="117.6" textLength="292.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">esxi11.zcli-qa.zpod.io&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r5" x="390.4" y="117.6" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">ESXi&#160;&#160;&#160;&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="500.2" y="117.6" textLength="134.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">ESX&#160;9.1.0.0</text><text class="operate-updates-c-terminal-2319827823-r5" x="634.4" y="117.6" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="646.6" y="117.6" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">25370933</text><text class="operate-updates-c-terminal-2319827823-r5" x="744.2" y="117.6" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">)</text><text class="operate-updates-c-terminal-2319827823-r9" x="780.8" y="117.6" textLength="24.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">↑&#160;</text><text class="operate-updates-c-terminal-2319827823-r9" x="805.2" y="117.6" textLength="170.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">ESX&#160;9.1.0.0200</text><text class="operate-updates-c-terminal-2319827823-r5" x="976" y="117.6" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="988.2" y="117.6" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">25557999</text><text class="operate-updates-c-terminal-2319827823-r5" x="1085.8" y="117.6" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">)</text><text class="operate-updates-c-terminal-2319827823-r6" x="1122.4" y="117.6" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">&#160;2&#160;behind</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="117.6" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-4)">
-</text><text class="operate-updates-c-terminal-2319827823-r7" x="0" y="142" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="97.6" y="142" textLength="292.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">esxi12.zcli-qa.zpod.io&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r5" x="390.4" y="142" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">ESXi&#160;&#160;&#160;&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="500.2" y="142" textLength="134.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">ESX&#160;9.1.0.0</text><text class="operate-updates-c-terminal-2319827823-r5" x="634.4" y="142" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="646.6" y="142" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">25370933</text><text class="operate-updates-c-terminal-2319827823-r5" x="744.2" y="142" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">)</text><text class="operate-updates-c-terminal-2319827823-r9" x="780.8" y="142" textLength="24.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">↑&#160;</text><text class="operate-updates-c-terminal-2319827823-r9" x="805.2" y="142" textLength="170.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">ESX&#160;9.1.0.0200</text><text class="operate-updates-c-terminal-2319827823-r5" x="976" y="142" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="988.2" y="142" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">25557999</text><text class="operate-updates-c-terminal-2319827823-r5" x="1085.8" y="142" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">)</text><text class="operate-updates-c-terminal-2319827823-r6" x="1122.4" y="142" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">&#160;2&#160;behind</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="142" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-5)">
-</text><text class="operate-updates-c-terminal-2319827823-r7" x="0" y="166.4" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="97.6" y="166.4" textLength="292.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">esxi13.zcli-qa.zpod.io&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r5" x="390.4" y="166.4" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">ESXi&#160;&#160;&#160;&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="500.2" y="166.4" textLength="134.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">ESX&#160;9.1.0.0</text><text class="operate-updates-c-terminal-2319827823-r5" x="634.4" y="166.4" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="646.6" y="166.4" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">25370933</text><text class="operate-updates-c-terminal-2319827823-r5" x="744.2" y="166.4" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">)</text><text class="operate-updates-c-terminal-2319827823-r9" x="780.8" y="166.4" textLength="24.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">↑&#160;</text><text class="operate-updates-c-terminal-2319827823-r9" x="805.2" y="166.4" textLength="170.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">ESX&#160;9.1.0.0200</text><text class="operate-updates-c-terminal-2319827823-r5" x="976" y="166.4" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="988.2" y="166.4" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">25557999</text><text class="operate-updates-c-terminal-2319827823-r5" x="1085.8" y="166.4" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">)</text><text class="operate-updates-c-terminal-2319827823-r6" x="1122.4" y="166.4" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">&#160;2&#160;behind</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="166.4" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-6)">
-</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="190.8" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-7)">
-</text><text class="operate-updates-c-terminal-2319827823-r4" x="24.4" y="215.2" textLength="61" clip-path="url(#operate-updates-c-terminal-2319827823-line-8)">cloud</text><text class="operate-updates-c-terminal-2319827823-r5" x="85.4" y="215.2" textLength="146.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-8)">&#160;&#160;&#160;4&#160;objects</text><text class="operate-updates-c-terminal-2319827823-r5" x="231.8" y="215.2" textLength="36.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-8)">&#160;·&#160;</text><text class="operate-updates-c-terminal-2319827823-r10" x="268.4" y="215.2" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-8)">3&#160;behind</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="215.2" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-8)">
-</text><text class="operate-updates-c-terminal-2319827823-r7" x="0" y="239.6" textLength="61" clip-path="url(#operate-updates-c-terminal-2319827823-line-9)">&#160;&#160;└─&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="61" y="239.6" textLength="305" clip-path="url(#operate-updates-c-terminal-2319827823-line-9)">vcsa.cloud.zpod.io&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r5" x="366" y="239.6" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-9)">vCenter&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="475.8" y="239.6" textLength="158.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-9)">8.0&#160;Update&#160;3j</text><text class="operate-updates-c-terminal-2319827823-r5" x="634.4" y="239.6" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-9)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="646.6" y="239.6" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-9)">25413364</text><text class="operate-updates-c-terminal-2319827823-r5" x="744.2" y="239.6" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-9)">)</text><text class="operate-updates-c-terminal-2319827823-r9" x="780.8" y="239.6" textLength="146.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-9)">✓&#160;Up&#160;to&#160;date</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="239.6" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-9)">
-</text><text class="operate-updates-c-terminal-2319827823-r7" x="0" y="264" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="97.6" y="264" textLength="268.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">esxi11.cloud.zpod.io&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r5" x="366" y="264" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">ESXi&#160;&#160;&#160;&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="475.8" y="264" textLength="158.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">8.0&#160;Update&#160;3c</text><text class="operate-updates-c-terminal-2319827823-r5" x="634.4" y="264" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="646.6" y="264" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">24414501</text><text class="operate-updates-c-terminal-2319827823-r5" x="744.2" y="264" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">)</text><text class="operate-updates-c-terminal-2319827823-r9" x="780.8" y="264" textLength="24.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">↑&#160;</text><text class="operate-updates-c-terminal-2319827823-r9" x="805.2" y="264" textLength="158.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">8.0&#160;Update&#160;3k</text><text class="operate-updates-c-terminal-2319827823-r5" x="963.8" y="264" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="976" y="264" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">25595708</text><text class="operate-updates-c-terminal-2319827823-r5" x="1073.6" y="264" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">)</text><text class="operate-updates-c-terminal-2319827823-r10" x="1110.2" y="264" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">14&#160;behind</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="264" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-10)">
-</text><text class="operate-updates-c-terminal-2319827823-r7" x="0" y="288.4" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">&#160;&#160;&#160;&#160;&#160;├─&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="97.6" y="288.4" textLength="268.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">esxi12.cloud.zpod.io&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r5" x="366" y="288.4" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">ESXi&#160;&#160;&#160;&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="475.8" y="288.4" textLength="158.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">8.0&#160;Update&#160;3c</text><text class="operate-updates-c-terminal-2319827823-r5" x="634.4" y="288.4" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="646.6" y="288.4" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">24414501</text><text class="operate-updates-c-terminal-2319827823-r5" x="744.2" y="288.4" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">)</text><text class="operate-updates-c-terminal-2319827823-r9" x="780.8" y="288.4" textLength="24.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">↑&#160;</text><text class="operate-updates-c-terminal-2319827823-r9" x="805.2" y="288.4" textLength="158.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">8.0&#160;Update&#160;3k</text><text class="operate-updates-c-terminal-2319827823-r5" x="963.8" y="288.4" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="976" y="288.4" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">25595708</text><text class="operate-updates-c-terminal-2319827823-r5" x="1073.6" y="288.4" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">)</text><text class="operate-updates-c-terminal-2319827823-r10" x="1110.2" y="288.4" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">14&#160;behind</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="288.4" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-11)">
-</text><text class="operate-updates-c-terminal-2319827823-r7" x="0" y="312.8" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">&#160;&#160;&#160;&#160;&#160;└─&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="97.6" y="312.8" textLength="268.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">esxi13.cloud.zpod.io&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r5" x="366" y="312.8" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">ESXi&#160;&#160;&#160;&#160;&#160;</text><text class="operate-updates-c-terminal-2319827823-r3" x="475.8" y="312.8" textLength="158.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">8.0&#160;Update&#160;3c</text><text class="operate-updates-c-terminal-2319827823-r5" x="634.4" y="312.8" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="646.6" y="312.8" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">24414501</text><text class="operate-updates-c-terminal-2319827823-r5" x="744.2" y="312.8" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">)</text><text class="operate-updates-c-terminal-2319827823-r9" x="780.8" y="312.8" textLength="24.4" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">↑&#160;</text><text class="operate-updates-c-terminal-2319827823-r9" x="805.2" y="312.8" textLength="158.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">8.0&#160;Update&#160;3k</text><text class="operate-updates-c-terminal-2319827823-r5" x="963.8" y="312.8" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">(</text><text class="operate-updates-c-terminal-2319827823-r8" x="976" y="312.8" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">25595708</text><text class="operate-updates-c-terminal-2319827823-r5" x="1073.6" y="312.8" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">)</text><text class="operate-updates-c-terminal-2319827823-r10" x="1110.2" y="312.8" textLength="109.8" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">14&#160;behind</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="312.8" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-12)">
-</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="337.2" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-13)">
-</text><text class="operate-updates-c-terminal-2319827823-r11" x="24.4" y="361.6" textLength="97.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-14)">6&#160;behind</text><text class="operate-updates-c-terminal-2319827823-r5" x="122" y="361.6" textLength="646.6" clip-path="url(#operate-updates-c-terminal-2319827823-line-14)">&#160;&#160;&#160;·&#160;&#160;&#160;release&#160;data&#160;42h&#160;ago&#160;&#160;(stale)&#160;&#160;&#160;·&#160;&#160;&#160;virten.net</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="361.6" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-14)">
-</text><text class="operate-updates-c-terminal-2319827823-r3" x="1232.2" y="386" textLength="12.2" clip-path="url(#operate-updates-c-terminal-2319827823-line-15)">
-</text>
-    </g>
-    </g>
-</svg></div></div></div>
+</pre></div></div>
       
     </article>
     </div></main>
