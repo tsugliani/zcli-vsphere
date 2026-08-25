@@ -692,6 +692,8 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
                       '--server zcore.zcli-qa.zpod.io --folder /FILER/STORAGE01/NFS-06'),
     "storage-datastore": ("detail_screen_datastore", "ds-info",
                           "zcli-vsphere datastore info NFS-01"),
+    "storage-clusters": ("detail_screen_datastore_cluster", "ds-cluster-info",
+                         "zcli-vsphere datastore cluster info sddc-ds-cluster"),
     "storage-vsan": ("detail_screen_vsan_datastore", "ds-vsan",
                      "zcli-vsphere datastore info mgmt-domain-cl01-ds-vsan01 -s vsan"),
     "storage-policy": ("detail_screen_vm", "vm-storage",

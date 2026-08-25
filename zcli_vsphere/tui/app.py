@@ -33,10 +33,12 @@ from ..objects import (
     is_agent,
     is_root_folder,
     is_root_pool,
+    plural,
 )
 from ..vsphere import env_of
 from .resilient import guarded, transient
 from .widgets import (
+    COMPANIONS,
     SPIN_INTERVAL,
     VIEW_BAR,
     HeaderBar,
@@ -266,6 +268,10 @@ class ListScreen(RowActions, Screen):
         self.tag = tag
         self.view_name = tag
         self.spec = TYPES[tag]
+        # The types this view lists beside its own — datastore clusters, in the one view
+        # that has any. They are drawn through *this* spec's columns, because a table has
+        # one header row: what a cluster does not have, the column says it does not have.
+        self.also = COMPANIONS.get(tag, ())
         self.filter_text = ""
 
     def compose(self) -> ComposeResult:
@@ -304,7 +310,12 @@ class ListScreen(RowActions, Screen):
         # A left gutter, and nothing in it. These lists carried a `[ ]` selection box
         # until multi-select was removed: a datastore or a portgroup is not something to
         # act on in bulk, and a checkbox that leads nowhere is an invitation to try.
-        table.add_column("", width=2)
+        #
+        # Except on a view that lists two types, where it carries the same type marker the
+        # tree and the palette use: a row saying `cluster` in the TYPE column is one
+        # reading away from a datastore *called* cluster, and the marker is the answer the
+        # rest of the app already gives.
+        table.add_column("", width=4 if self.also else 2)
         table.loading = True
         self._load()
 
@@ -313,7 +324,11 @@ class ListScreen(RowActions, Screen):
     def _load(self) -> None:
         """Off the UI thread: the first read of a type, or a forced one from `r`, is a
         round trip — switching to this view must not wait on it."""
-        rows = inventory.rows_for(self.app.session, self.tag)
+        if self.also:
+            # Overlapped rather than one after the other: two collector calls that have
+            # nothing to say to each other should not be two waits.
+            inventory.prime(self.app.session, (self.tag, *self.also))
+        rows = self._all_rows()
         self.app.call_from_thread(self._populate, rows)
 
     def _populate(self, rows: list[dict]) -> None:
@@ -375,25 +390,64 @@ class ListScreen(RowActions, Screen):
                 column.width = cells + objects.USAGE_SUFFIX
                 table.refresh(layout=True)
 
+    def _all_rows(self) -> list[dict]:
+        """This view's rows, and the companion type's among them where it has one.
+
+        A cluster is followed by the datastores in it, and the shares that are in no
+        cluster come last — the order the tree draws and the order the question is asked
+        in. `_cluster` is already on every datastore row, so this is a grouping and not a
+        second lookup.
+        """
+        rows = inventory.rows_for(self.app.session, self.tag)
+        if not self.also:
+            return rows
+
+        ordered: list[dict] = []
+        claimed: set[str] = set()
+        for tag in self.also:
+            for container in inventory.rows_for(self.app.session, tag):
+                ordered.append(container)
+                members = [r for r in rows if r.get("_cluster") == container.get("name")]
+                ordered += members
+                claimed.update(r["moref"] for r in members)
+        return ordered + [r for r in rows if r["moref"] not in claimed]
+
     def reload(self) -> None:
         table = self.query_one("#rows", DataTable)
         table.clear()
         self._size_bars(table)
-        rows = inventory.rows_for(self.app.session, self.tag)
+        rows = self._all_rows()
         total = len(rows)
         if self.filter_text:
             needle = self.filter_text.strip().lower()
             rows = [r for r in rows if inventory.matches(self.app.session, r, needle)]
         self._rows = rows
+        icons = self.app.settings.icons
         for row in rows:
-            table.add_row(Text(""), *_row_cells(self.spec, row), key=row["moref"])
+            gutter = type_marker(row["tag"], icons) if self.also else Text("")
+            table.add_row(gutter, *_row_cells(self.spec, row), key=row["moref"])
 
-        noun = self.spec.label.lower() + ("s" if len(rows) != 1 else "")
-        text = f"  {len(rows)} of {total} {noun}" if len(rows) != total else f"  {len(rows)} {noun}"
+        self.query_one("#summary", Static).update(
+            Text(self._counted(rows, total), style=theme.MUTED))
+        self._sync_id()
+
+    def _counted(self, rows: list[dict], total: int) -> str:
+        """The line under the list: what was counted, by type, and the filter that cut it.
+
+        Per type where the view has two, because "7 datastores" on a list holding one
+        cluster and six shares is a count of something that is not on the screen.
+        """
+        parts = []
+        for tag in (self.tag, *self.also):
+            here = [r for r in rows if r.get("tag") == tag]
+            parts.append(plural(len(here), TYPES[tag].label.lower()))
+        # Clusters first, as they are in the list.
+        text = "  " + " · ".join(reversed(parts) if self.also else parts)
+        if len(rows) != total:
+            text += f" · {len(rows)} of {total}"
         if self.filter_text:
             text += " · filter: " + self.filter_text
-        self.query_one("#summary", Static).update(Text(text, style=theme.MUTED))
-        self._sync_id()
+        return text
 
     def _current(self) -> dict | None:
         table = self.query_one("#rows", DataTable)
@@ -452,7 +506,8 @@ class ListScreen(RowActions, Screen):
         self.reload()
 
     def action_refresh_view(self) -> None:
-        self.app.session.invalidate(self.tag)
+        for tag in (self.tag, *self.also):
+            self.app.session.invalidate(tag)
         self.query_one("#rows", DataTable).loading = True
         self._load()
 
@@ -471,10 +526,15 @@ class ListScreen(RowActions, Screen):
         Quietly, and only then: a datastore changing does not move a row on the Networks
         lens, and reloading anyway would throw the cursor away for something the reader
         cannot see. The caches were dropped before this arrived.
+
+        A view that lists a companion type watches for that one too — a datastore cluster
+        created in the client is a row that belongs on the Storage view, and it arrives
+        under its own tag.
         """
-        if self.tag not in event.tags:
+        changed = {tag for tag in (self.tag, *self.also) if tag in event.tags}
+        if not changed:
             return
-        log.debug(f"{self.tag} changed — reloading the {self.tag} view")
+        log.debug(f"{', '.join(sorted(changed))} changed — reloading the {self.tag} view")
         self._load()
 
 

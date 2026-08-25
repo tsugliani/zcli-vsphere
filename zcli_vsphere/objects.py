@@ -793,6 +793,27 @@ def ds_used_style(row: dict) -> str:
     return theme.gradient(_ds_pct(row))
 
 
+def ds_kind(row: dict) -> str:
+    """`vsan`, `NFS`, `VMFS` — or `cluster`, when this row is a datastore cluster.
+
+    The Storage view lists clusters beside the datastores in them, so this column carries
+    both. A pod has no `summary.type`: it is not a kind of storage, it is a set of them,
+    and saying so in the column that answers "what is this row" is cheaper than a second
+    column that is empty on every other line.
+    """
+    return _g(row, "summary.type") or ("cluster" if row.get("tag") == "pod" else theme.DASH)
+
+
+def ds_vms(row: dict) -> int:
+    """VMs on a datastore, or across every member of a cluster.
+
+    `_vms` is put on a pod row by `enrich_pods`, because the question a cluster row is
+    read for is the same question — how much is living here — and answering it with a
+    blank would read as "none".
+    """
+    return row.get("_vms", 0) if row.get("tag") == "pod" else len(_g(row, "vm", []) or [])
+
+
 DATASTORE = ObjectType(
     tag="ds",
     colour="BLUE",
@@ -803,15 +824,13 @@ DATASTORE = ObjectType(
     props=DS_PROPS,
     columns=(
         Column("NAME", 20, lambda r: _g(r, "name", "?"), fit=True),
-        Column("TYPE", 7, lambda r: _g(r, "summary.type", theme.DASH),
-               raw=lambda r: _g(r, "summary.type")),
+        Column("TYPE", 7, ds_kind, raw=ds_kind),
         Column("CAPACITY", 10, lambda r: human_bytes(_g(r, "summary.capacity")), align="right",
                raw=lambda r: _g(r, "summary.capacity", 0)),
         Column("FREE", 10, lambda r: human_bytes(_g(r, "summary.freeSpace")), align="right",
                raw=lambda r: _g(r, "summary.freeSpace", 0)),
         Column("USED", 16, ds_used, grow=True, style=ds_used_style, raw=lambda r: round(_ds_pct(r), 1)),
-        Column("VMS", 4, lambda r: str(len(_g(r, "vm", []) or [])), align="right",
-               raw=lambda r: len(_g(r, "vm", []) or [])),
+        Column("VMS", 4, lambda r: str(ds_vms(r)), align="right", raw=ds_vms),
     ),
 )
 
@@ -1331,6 +1350,41 @@ def enrich_networks(session, rows: list[dict]) -> list[dict]:
         row["_switch"] = switch_names.get(switch._moId, theme.DASH) if switch else theme.DASH
         row["_switch_ref"] = switch._moId if switch else ""
         row["_vlan"] = _vlan_text(extra.get("config.defaultPortConfig"))
+    return rows
+
+
+def enrich_datastores(session, rows: list[dict]) -> list[dict]:
+    """Name the datastore cluster each datastore is in, if it is in one.
+
+    `parent` already carries it, and reading `.name` off that managed object is a round
+    trip per datastore — 33 of them on a provider vCenter, on every storage list. One call
+    for every pod's `childEntity` answers all of them, which is the same trade the DVPG
+    enrichment above makes.
+
+    Standalone is the empty string rather than a dash: the column decides how to draw
+    "none", and a sort key is easier to reason about when absence is falsy.
+    """
+    members: dict[str, str] = {}
+    for pod in session.collect(vim.StoragePod, ("name", "childEntity")):
+        for child in pod.get("childEntity") or []:
+            members[getattr(child, "_moId", "")] = pod.get("name", "?")
+    for row in rows:
+        row["_cluster"] = members.get(row["moref"], "")
+    return rows
+
+
+def enrich_pods(session, rows: list[dict]) -> list[dict]:
+    """What a datastore cluster holds: how many VMs across its members.
+
+    The cluster's own `summary` has capacity and free space but says nothing about what is
+    living on it, and that is the question a row in a storage list is read for. Its members
+    know, so this is one call for every datastore's `vm` list rather than a page open.
+    """
+    on_each = {r["moref"]: len(r.get("vm") or [])
+               for r in session.collect(vim.Datastore, ("vm",))}
+    for row in rows:
+        row["_vms"] = sum(on_each.get(getattr(child, "_moId", ""), 0)
+                          for child in (row.get("childEntity") or []))
     return rows
 
 

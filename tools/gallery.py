@@ -133,7 +133,14 @@ SCREENS = [
      "VMs, hosts and vApps were removed once the explorer covered them, and these two "
      "stayed because their columns carry what a tree cannot."),
     ("test_datastore_list", "Flat list · Datastores",
-     "Usage bars change colour at 75% and 90%."),
+     "Datastore clusters are listed with the datastores in them — the cluster first, its "
+     "own shares under it, and the ones in no cluster last. Two types in one list because "
+     "they are one question; the marker in the gutter and the TYPE column say which is "
+     "which. Usage bars change colour at 75% and 90%."),
+    ("test_detail_screen_datastore_cluster", "Datastore cluster",
+     "What it holds, how full it is between them, and how Storage DRS treats it — the "
+     "automation level, whether a VM's disks are kept together, and the thresholds it "
+     "moves things at. `datastore cluster info` prints the same three sections."),
     ("test_palette_groups_every_type", "Ctrl+K · everything, grouped",
      "<code>zpod</code> hits seven kinds of object and shows all seven. Fixed group order, three rows per "
      "group, and a line naming what was hidden. <kbd>↑↓</kbd> move the cursor, <kbd>Enter</kbd> or a "

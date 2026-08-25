@@ -2295,17 +2295,102 @@ def test_plural_agrees_with_its_count():
     assert plural(0, "disk group") == "0 disk groups"
 
 
-def test_datastore_clusters_have_a_page_of_their_own():
-    """The type existed but opening one showed nothing at all."""
+def test_the_storage_view_lists_the_clusters_with_the_datastores_in_them():
+    """Reported: the Storage view shows datastores and no sign of the cluster three of
+    them are in — only the explorer drew one.
+
+    One list rather than a seventh lens: they are one question. A cluster row is followed
+    by its own datastores and the shares in no cluster come last, which is the order the
+    tree draws and the order the question is asked in. The type marker in the gutter is
+    what tells the two apart at a glance — `cluster` in the TYPE column is one reading
+    away from a datastore *called* cluster.
+    """
+    import asyncio
+
+    from tests.pilot import running, settle
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.objects import TYPES
+
+    session = DemoSession()
+    pod = inventory.rows_for(session, "pod")[0]
+    members = [d["name"] for d in inventory.rows_for(session, "ds")
+               if d.get("_cluster") == pod["name"]]
+    assert len(members) > 1, "a one-datastore cluster proves nothing about the order"
+
+    async def drive():
+        async with running(DemoSession(), size=(120, 34)) as (app, pilot):
+            await pilot.press("3")           # Storage
+            await settle(pilot)
+            screen = app.screen
+            table = screen.query_one("#rows")
+            rows = [[cell.plain if hasattr(cell, "plain") else str(cell)
+                     for cell in table.get_row_at(index)]
+                    for index in range(table.row_count)]
+            return rows, [r.get("tag") for r in screen._rows], screen._counted(
+                screen._rows, len(screen._rows))
+
+    drawn, tags, summary = asyncio.run(drive())
+    names = [cells[1] for cells in drawn]
+
+    assert pod["name"] in names, f"the datastore cluster is not on the Storage view: {names}"
+    assert tags[0] == "pod", f"the cluster does not come first: {tags}"
+    where = names.index(pod["name"])
+    assert names[where + 1:where + 1 + len(members)] == sorted(members, key=str.lower), (
+        f"the cluster's own datastores are not under it: {names}")
+
+    # It is drawn through the datastore columns, because one table has one header row —
+    # so what a cluster does not have, the column has to say it does not have.
+    assert drawn[where][2] == "cluster", (
+        f"the TYPE column does not say what the row is: {drawn[where]}")
+    assert TYPES["pod"].icon in drawn[where][0], (
+        f"the gutter carries no type marker: {drawn[where][0]!r}")
+    assert TYPES["ds"].icon in drawn[where + 1][0]
+
+    assert "1 datastore cluster" in summary and "datastores" in summary, (
+        f"the count is of something that is not on the screen: {summary}")
+
+
+def test_a_storage_change_reloads_the_view_that_lists_it():
+    """A cluster created in the client belongs on the Storage view, and it arrives under
+    its own tag — which the view was not listening for, having only ever drawn one type.
+    """
     import inspect
 
-    from zcli_vsphere.tui.detail import DetailScreen
+    from pyVmomi import vim
 
-    dispatch = inspect.getsource(DetailScreen._blocks)
-    assert '"pod": self._pod_blocks' in dispatch
-    page = inspect.getsource(DetailScreen._pod_blocks)
+    from zcli_vsphere.tui.app import ListScreen
+    from zcli_vsphere.watch import TAGS, WATCHED
+
+    assert vim.StoragePod in WATCHED, "a datastore cluster is not watched at all"
+    assert TAGS[vim.StoragePod][0] == "pod"
+    # Before the folder it subclasses: the first match wins, so a cluster reported as a
+    # folder would invalidate the tree and leave the storage list holding what it had.
+    kinds = list(TAGS)
+    assert kinds.index(vim.StoragePod) < kinds.index(vim.Folder)
+    assert "ds" in TAGS[vim.StoragePod], (
+        "which cluster a datastore is in is on the datastore's page, so both go stale")
+
+    source = inspect.getsource(ListScreen.on_inventory_changed)
+    assert "self.also" in source, "the view reloads for its own type only"
+
+
+def test_datastore_clusters_have_a_page_of_their_own():
+    """The type existed but opening one showed nothing at all.
+
+    Drawn rather than read out of the method's source, which is how this test passed while
+    the members section rendered empty: the page looked for its datastores by resolving the
+    cluster's `childEntity`, and a list of managed objects is recorded as its length, so
+    the fixture matched none of them for as long as it has had a cluster in it.
+    """
+    from tests.pilot import page_text
+
+    page = page_text("pod")
     for section in ("CAPACITY", "STORAGE DRS", "DATASTORES"):
-        assert section in page
+        assert section in page, f"the datastore cluster page drew no {section}: {page}"
+    assert "enabled" in page, "Storage DRS is the reason this is a cluster and not a folder"
+    assert "NFS-0" in page, (
+        f"the cluster's own datastores are not on its page: {page}")
 
 
 def test_left_arrow_goes_back_like_escape_and_q():
@@ -3100,15 +3185,18 @@ def test_figures_give_way_before_the_bar_does():
     """
     import inspect
 
+    from zcli_vsphere import pageview
     from zcli_vsphere.tui.detail import DetailScreen
 
     source = inspect.getsource(DetailScreen.fit_figures)
     assert "theme.BAR_MIN" in source, "the prose goes only once the bar is at its floor"
 
-    # The VM page's three fits are handed to the shared builder from here; the pod page
-    # still measures its own.
-    for method in (DetailScreen._vm_blocks, DetailScreen._pod_blocks):
-        assert "fit_figures" in inspect.getsource(method)
+    # The VM page's three fits are handed to the shared builder from here. The datastore
+    # cluster's page makes the same choice in `pageview`, where the command line makes it
+    # too — it was a copy of this rule on one surface, and `info` had no page at all.
+    assert "fit_figures" in inspect.getsource(DetailScreen._vm_blocks)
+    assert "theme.BAR_MIN" in inspect.getsource(pageview.pod_blocks), (
+        "the cluster page's figures no longer give way before its bar does")
 
 
 def test_the_action_pane_narrows_on_a_small_terminal():

@@ -88,6 +88,11 @@ def test_only_properties_the_tree_draws_are_watched():
     drawn = {"name", "parent", "runtime.host", "runtime.powerState", "config.template",
              "runtime.connectionState", "runtime.inMaintenanceMode", "summary.accessible",
              "host", "vm", "summary.hostMember",
+             # A datastore cluster's row on the Storage view: how many datastores are in
+             # it, and how full they are between them. Both move when a share is added to
+             # the cluster or taken out of it, which is the change that view exists to
+             # show — and the whole row is drawn from these three.
+             "childEntity", "summary.capacity", "summary.freeSpace",
              # A VM being cloned is registered before it is finished and gains its
              # instance uuid at the end. The tree draws a "creating" marker from its
              # absence, so its arrival is exactly when the label has to change.

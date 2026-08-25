@@ -15,6 +15,7 @@ SECTION_HELP = "Only these sections, repeatable. `--section ?` lists them."
 from .apps import (  # noqa: E402 - the groups, not a second set of them
     cluster_app,
     ds_app,
+    ds_cluster_app,
     host_app,
     net_app,
     pool_app,
@@ -208,6 +209,11 @@ host_app.command("list")(_list_for("h"))
 cluster_app.command("list")(_list_for("cl"))
 net_app.command("list")(_list_for("pg"))
 ds_app.command("list")(_list_for("ds"))
+# `datastore cluster list`, from the same factory as every other listing: the filters, the
+# `--fields` selection and the JSON shape come with it rather than being written again for
+# the one type that had no list at all. Reported as "the storage view does not show
+# datastore clusters, nor the CLI" — the tree was the only place either surface drew them.
+ds_cluster_app.command("list")(_list_for("pod"))
 vapp_app.command("list")(_list_for("va"))
 pool_app.command("list")(_list_for("rp"))
 # `vm template list`, not `vm templates`: the tree was swept singular and this was the

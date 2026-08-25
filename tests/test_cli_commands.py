@@ -4354,6 +4354,69 @@ def test_mounting_reports_each_host_as_it_lands(monkeypatch):
     assert not results[2].ok and "denied the mount request" in results[2].detail
 
 
+def test_datastore_clusters_are_listed_and_read_from_the_command_line(monkeypatch):
+    """Reported: "the TUI storage view does not show datastore clusters, nor the CLI".
+
+    The type had a descriptor, a place in the tree and a page on the screen, and neither a
+    `list` nor an `info` — so the only surface that could answer anything about one was the
+    explorer, and only by walking to it.
+
+    Both commands run here against the recorded estate rather than a stub, because the
+    cluster's page is *its members*: a builder that finds none still prints two sections
+    and looks fine.
+    """
+    from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
+
+    session = DemoSession()
+    pods = inventory.rows_for(session, "pod")
+    stores = inventory.rows_for(session, "ds")
+    assert pods, "the fixture has no datastore cluster to list"
+    members = [d["name"] for d in stores if d.get("_cluster") == pods[0]["name"]]
+    assert len(members) > 1, "a one-datastore cluster proves nothing about the listing"
+
+    tags = {"pod": pods, "ds": stores}
+    listed, _ = run(monkeypatch, ["datastore", "cluster", "list"],
+                    rows=pods, tag_rows=tags, session=session)
+    assert listed.exit_code == 0, listed.output
+    assert pods[0]["name"] in listed.output, listed.output
+    assert "datastore cluster" in listed.output, (
+        f"the count does not say what was counted: {listed.output}")
+
+    page, _ = run(monkeypatch, ["datastore", "cluster", "info", pods[0]["name"]],
+                  rows=pods, tag_rows=tags, session=session)
+    assert page.exit_code == 0, page.output
+    for section in ("CAPACITY", "STORAGE DRS", "DATASTORES"):
+        assert section in page.output, f"`info` drew no {section}:\n{page.output}"
+    for name in members:
+        assert name in page.output, (
+            f"{name} is in the cluster and not on its page:\n{page.output}")
+
+
+def test_a_datastore_page_names_the_cluster_it_is_in(monkeypatch):
+    """And the other direction, which is the question asked from the datastore.
+
+    Not a column on the listing: sixteen cells for a field most estates leave empty pushed
+    the usage bar off an 80-column terminal, and the page is where there is room to say it.
+    The row comes from `pageview`, so the detail screen says it too.
+    """
+    from zcli_vsphere import inventory, pageview
+    from zcli_vsphere.demo import DemoSession
+
+    session = DemoSession()
+    stores = inventory.rows_for(session, "ds")
+    inside = next(d for d in stores if d.get("_cluster"))
+    alone = next(d for d in stores if not d.get("_cluster"))
+
+    def capacity_of(row):
+        (_title, rows), *_rest = pageview.ds_blocks(session, row, bar_cells=10)
+        return dict((label, value) for label, value, _style in rows)
+
+    assert capacity_of(inside)["cluster"] == inside["_cluster"]
+    assert "cluster" not in capacity_of(alone), (
+        "a datastore in no cluster grew a row saying so — an empty row is worse than none")
+
+
 def test_find_takes_a_moref(monkeypatch):
     """Asked for: a moref is one of the things most often in hand — a task, an alarm, a
     log line and every `--json` payload carry one — and "which object is vm-1040, and

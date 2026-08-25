@@ -738,21 +738,26 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
     rows["cl"][0]["datastore"] = [_Ref(d["moref"]) for d in rows["ds"]]
     rows["cl"][0]["network"] = [_Ref(n["moref"]) for n in rows["pg"]]
 
-    for store in rows["ds"]:
-        store["vm"] = []
-    for net in rows["pg"]:
-        net["vm"] = []
-
     # Where things land, derived from what the estate has rather than from the four
     # datastore names this fixture used to invent. The busiest datastore and portgroup in
     # the recording are where that vCenter actually runs its VMs, and they are read here —
-    # before the membership lists below are rebuilt, which is while the recorded counts
+    # *before* the membership lists are cleared below, which is while the recorded counts
     # are still on the rows to be read.
+    #
+    # They were read after. `max` over six empty lists returns the first row, so the whole
+    # fixture's storage hung on the order the recording happened to be written in, and a
+    # recording written in a different order moved eighteen VMs from the vSAN datastore to
+    # an NFS share — with nothing in the estate having changed.
     shared = [d for d in rows["ds"] if d.get("summary.multipleHostAccess")] or rows["ds"]
     ssds = shared
     workload_nets = [n for n in rows["pg"] if not n.get("_uplink")] or rows["pg"]
     busiest_store = max(rows["ds"], key=lambda d: len(d.get("vm") or []))
     mgmt_net = max(rows["pg"], key=lambda n: len(n.get("vm") or []))
+
+    for store in rows["ds"]:
+        store["vm"] = []
+    for net in rows["pg"]:
+        net["vm"] = []
     # A template share, if this estate has one that is not where everything else lives.
     by_type = {d.get("summary.type"): d for d in rows["ds"]}
     template_store = next((d for kind, d in by_type.items()
@@ -827,6 +832,15 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
             power=template.get("runtime.powerState", "poweredOff"),
             memory_mb=int(template.get("config.hardware.memoryMB") or 0),
         )
+
+    # A datastore cluster's VM count, from the members this fixture has just placed VMs
+    # on. Recorded as well — the live enrichment puts it on the row — but the recording is
+    # of a vCenter whose VMs are somewhere else than the ones here: `_wire` invents the
+    # placement, and a cluster row saying two above three VMs in its own DATASTORES
+    # section is the fixture contradicting itself.
+    for pod in rows.get("pod", []):
+        pod["_vms"] = sum(len(d.get("vm") or []) for d in rows["ds"]
+                          if d.get("_cluster") == pod.get("name"))
 
     every_host = [_Ref(h["moref"]) for h in hosts]
     for store in rows["ds"]:

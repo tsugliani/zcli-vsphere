@@ -16,16 +16,23 @@ pytestmark = pytest.mark.unit
 
 
 def _command_names(app) -> set[str]:
-    """Every ``group verb`` pair the CLI exposes."""
-    click_app = typer.main.get_command(app)
-    names: set[str] = set()
-    for group_name, group in getattr(click_app, "commands", {}).items():
-        subcommands = getattr(group, "commands", None)
-        if subcommands:
-            names.update(f"{group_name} {verb}" for verb in subcommands)
-        else:
-            names.add(group_name)
-    return names
+    """Every ``group verb`` pair the CLI exposes, however deep the groups go.
+
+    Two levels, until a group grew one of its own: `datastore cluster list` was in the tree
+    and not in this set, so a test asking whether a type has a `list` command was told no
+    about a command that runs.
+    """
+    def walk(node, prefix: str = "") -> set[str]:
+        names: set[str] = set()
+        for name, child in (getattr(node, "commands", None) or {}).items():
+            if getattr(child, "commands", None):
+                names.add(f"{prefix}{name}")
+                names |= walk(child, f"{prefix}{name} ")
+            else:
+                names.add(f"{prefix}{name}")
+        return names
+
+    return walk(typer.main.get_command(app))
 
 
 # Types reachable through a dedicated screen rather than a numbered list view. The template
@@ -50,9 +57,9 @@ def test_every_listable_type_is_reachable_in_the_tui():
     from zcli_vsphere.tui.widgets import VIEW_BAR
 
     cli = _command_names(cli_app)
-    listable = {"vm", "h", "cl", "pg", "ds", "va", "tpl"}
+    listable = {"vm", "h", "cl", "pg", "ds", "va", "tpl", "pod"}
     group_for = {"vm": "vm", "h": "host", "cl": "cluster", "pg": "net", "ds": "ds",
-                 "va": "vapp", "tpl": "template"}
+                 "va": "vapp", "tpl": "template", "pod": "datastore cluster"}
     app_keys = {b.key for b in ZcliApp.BINDINGS}
 
     in_explorer = {tag for table in HIERARCHIES.values()
@@ -416,6 +423,10 @@ def test_the_cli_shows_every_section_the_tui_does():
         "cl": pages._cluster_blocks,
         "va": pages._vapp_blocks,
         "rp": pages._pool_blocks,
+        # The last type to have a page on one surface and nothing on the other: a
+        # datastore cluster was drawn in full by the TUI and `info` did not know the type
+        # existed. Both build from `pageview.pod_blocks` now, so this compares them.
+        "pod": pages._pod_blocks,
     }
 
     session = DemoSession()

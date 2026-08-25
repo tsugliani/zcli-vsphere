@@ -547,9 +547,15 @@ def ds_blocks(session, row: dict, *, bar_cells: int) -> list:
     free = row.get("summary.freeSpace", 0)
     pct = ((capacity - free) / capacity * 100) if capacity else 0
     accessible = row.get("summary.accessible")
+    # The datastore cluster this one is in, where it is in one. Not a column on the list —
+    # sixteen cells for a field most estates leave empty pushed the usage bar off an
+    # 80-column terminal — and not nothing either: whether a share is placed by Storage DRS
+    # or by hand is the first thing that decides what you may do to it.
+    cluster = [("cluster", row.get("_cluster") or "", None)] if row.get("_cluster") else []
     return [
         ("CAPACITY", [
             ("type", row.get("summary.type", "?"), None),
+            *cluster,
             ("capacity", human_bytes(capacity), None),
             ("free", human_bytes(free), theme.GREEN),
             # Gradient rather than three buckets: 79% and 81% are not meaningfully
@@ -2121,6 +2127,126 @@ def evacuation_rows(session, row: dict) -> list:
         line = Text(f"{name:<{name_col}}", style=theme.INK)
         line.append(why, style=theme.ORANGE)
         rows.append((CONTINUED, line, None))
+    return rows
+
+
+# ── datastore clusters ───────────────────────────────────────────────────────
+# The page was on the screen only: the TUI drew a datastore cluster's capacity, its Storage
+# DRS configuration and its members, and `info` had no answer for the type at all. The
+# sections are here for the same reason every other type's are — so the two surfaces cannot
+# describe one object differently — and the fitting is passed in, because that is the one
+# part they genuinely disagree about.
+
+# The indent a page row is drawn at, on both surfaces. Sized here so a block that budgets
+# its own width does not have to import a TUI module to find out.
+ROW_INDENT = 3
+
+
+def pod_blocks(session, row: dict, *, width: int, cells_for) -> list:
+    """A datastore cluster: what it holds, how full it is, and how SDRS treats it.
+
+    `cells_for(reserved)` is the surface's bar budget — the pane on one, the terminal on
+    the other — exactly as `vm_storage_rows` takes it. Everything else is the same
+    decision on both, and it was written on one.
+    """
+    capacity = row.get("summary.capacity", 0) or 0
+    free = row.get("summary.freeSpace", 0) or 0
+    pct = ((capacity - free) / capacity * 100) if capacity else 0
+
+    children = row.get("childEntity") or []
+    # Membership by the name each datastore already carries, not by resolving the pod's
+    # `childEntity` refs. The two agree, and this one also holds in the recording the
+    # pictures are taken from: a list of managed objects is recorded as its length, so the
+    # page went looking for three datastores, matched none of them, and drew no members at
+    # all — for as long as the fixture has had a datastore cluster in it.
+    try:
+        stores = [r for r in inventory.rows_for(session, "ds")
+                  if r.get("_cluster") == row.get("name")]
+    except Exception as exc:  # noqa: BLE001 - a page without its members still draws
+        log_absent("datastore cluster members", exc)
+        stores = []
+
+    short = {r.get("name", "?"): "{} / {}".format(
+        human_bytes(r.get("summary.freeSpace", 0) or 0),
+        human_bytes(r.get("summary.capacity", 0) or 0)) for r in stores}
+    long = {r.get("name", "?"): "{} free of {}".format(
+        human_bytes(r.get("summary.freeSpace", 0) or 0),
+        human_bytes(r.get("summary.capacity", 0) or 0)) for r in stores}
+
+    def cells_beside(label_width: int, values) -> int:
+        longest = max((len(str(value)) for value in values), default=0)
+        return cells_for(ROW_INDENT + label_width + PCT_CELL + longest)
+
+    # Measured like the other name columns, then capped so a minimum bar and the compact
+    # figures still fit: a fixed 27 put this line four cells past the pane on an 80-column
+    # terminal, where the datastore names happen to be long.
+    room = width - ROW_INDENT - PCT_CELL - theme.BAR_MIN - max(
+        (len(f) for f in short.values()), default=0)
+    name_width = max(12, min(max((len(n) for n in short), default=0) + 1, 27, room))
+
+    # The readable figures, or the compact ones when they cost the bar.
+    figures = long if cells_beside(name_width, long.values()) > theme.BAR_MIN else short
+    cells = cells_beside(name_width, figures.values())
+
+    members = []
+    for store in sorted(stores, key=lambda r: r.get("name", "").lower()):
+        store_capacity = store.get("summary.capacity", 0) or 0
+        store_free = store.get("summary.freeSpace", 0) or 0
+        used = ((store_capacity - store_free) / store_capacity * 100) if store_capacity else 0
+        line = Text(f"{store.get('name', '?')[:name_width - 1]:<{name_width}}", style=theme.INK)
+        line.append(f"{theme.bar_pct(used, cells)}  ", style=theme.gradient(used))
+        line.append(figures[store.get("name", "?")], style=theme.MUTED)
+        members.append(("", line, None))
+
+    return [
+        ("CAPACITY", [
+            ("datastores", str(len(children)), None),
+            ("capacity", human_bytes(capacity), None),
+            ("free", human_bytes(free), theme.GREEN),
+            ("used", f"{theme.bar(pct, cells_for(BARE_ROW_RESERVE))} {pct:.0f}%",
+             theme.gradient(pct)),
+        ]),
+        ("STORAGE DRS", pod_sdrs_rows(row)),
+        (f"DATASTORES ({len(members)})", members),
+    ]
+
+
+# A page row with a label column and a percentage after the bar, and nothing else on it.
+BARE_ROW_RESERVE = ROW_INDENT + 16 + len(" 100%")
+
+
+def pod_sdrs_rows(row: dict) -> list:
+    """Storage DRS configuration — the reason this is a cluster and not a folder."""
+    config = row.get("podStorageDrsEntry.storageDrsConfig.podConfig")
+    if config is None:
+        return [("", Text("not available", style=theme.MUTED), None)]
+
+    enabled = bool(getattr(config, "enabled", False))
+    rows = [("enabled", "yes" if enabled else "no", theme.state_colour(enabled))]
+    if not enabled:
+        return rows
+
+    behaviour = str(getattr(config, "defaultVmBehavior", "") or "?")
+    space = getattr(config, "spaceLoadBalanceConfig", None)
+    io_config = getattr(config, "ioLoadBalanceConfig", None)
+    rows += [
+        ("automation", behaviour,
+         theme.GREEN if behaviour == "automated" else theme.ORANGE),
+        ("keep vmdks together",
+         "yes" if getattr(config, "defaultIntraVmAffinity", False) else "no", None),
+        ("io load balancing",
+         "yes" if getattr(config, "ioLoadBalanceEnabled", False) else "no",
+         theme.state_colour(bool(getattr(config, "ioLoadBalanceEnabled", False)))),
+    ]
+    if space is not None:
+        threshold = getattr(space, "spaceUtilizationThreshold", None)
+        if threshold is not None:
+            rows.append(("space threshold", f"{threshold}% used before it moves things",
+                         None))
+    if io_config is not None:
+        latency = getattr(io_config, "ioLatencyThreshold", None)
+        if latency is not None:
+            rows.append(("io latency threshold", f"{latency} ms", None))
     return rows
 
 

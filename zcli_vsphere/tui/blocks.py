@@ -31,7 +31,6 @@ from .. import (
 from ..log import absent as log_absent
 from ..log import mod
 from ..objects import (
-    human_bytes,
     plural,
     shares_text,
     short_host,  # noqa: F401
@@ -40,7 +39,6 @@ from .layout import (
     BARE_RESERVE,
     GB,
     LABEL,
-    PCT_CELL,
     SECTION_INDENT,
     _backing_ref,
 )
@@ -304,95 +302,12 @@ class PageBlocks:
         for moref, row in self.app.session.collect_for(objs, ("config.hardware.device",)).items():
             self._disk_cache[moref] = list(row.get("config.hardware.device") or [])
     def _pod_blocks(self):
-        """A datastore cluster: what it holds, how full it is, and how SDRS treats it."""
+        """A datastore cluster. The sections come from `pageview`, which is where the
+        command line gets the same three; the pane's width and its bar budget are this
+        surface's business and are passed in."""
+        return pageview.pod_blocks(self.app.session, self.row,
+                                   width=self.content_width(), cells_for=self.bar_cells)
 
-        row = self.row
-        capacity = row.get("summary.capacity", 0) or 0
-        free = row.get("summary.freeSpace", 0) or 0
-        pct = ((capacity - free) / capacity * 100) if capacity else 0
-
-        children = row.get("childEntity") or []
-        refs = {getattr(c, "_moId", "") for c in children}
-        try:
-            stores = [r for r in inventory.rows_for(self.app.session, "ds")
-                      if r["moref"] in refs]
-        except Exception as exc:  # noqa: BLE001
-            log_absent("pod blocks", exc)
-            stores = []
-
-        short = {r.get("name", "?"): "{} / {}".format(
-            human_bytes(r.get("summary.freeSpace", 0) or 0),
-            human_bytes(r.get("summary.capacity", 0) or 0)) for r in stores}
-        long = {r.get("name", "?"): "{} free of {}".format(
-            human_bytes(r.get("summary.freeSpace", 0) or 0),
-            human_bytes(r.get("summary.capacity", 0) or 0)) for r in stores}
-
-        # Measured like the other name columns, then capped so a minimum bar and the
-        # compact figures still fit: a fixed 27 put this line four cells past the pane on
-        # an 80-column terminal, where the datastore names happen to be long.
-        room = self.content_width() - SECTION_INDENT - PCT_CELL - theme.BAR_MIN - max(
-            (len(f) for f in short.values()), default=0)
-        width = max(12, min(max((len(n) for n in short), default=0) + 1, 27, room))
-
-        figures = self.fit_figures(width, long, short)
-        cells = self.bar_cells_for(width, figures.values())
-        members = []
-        for store in sorted(stores, key=lambda r: r.get("name", "").lower()):
-            store_capacity = store.get("summary.capacity", 0) or 0
-            store_free = store.get("summary.freeSpace", 0) or 0
-            used = ((store_capacity - store_free) / store_capacity * 100) if store_capacity else 0
-            line = Text(f"{store.get('name', '?')[:width - 1]:<{width}}", style=theme.INK)
-            line.append(f"{theme.bar_pct(used, cells)}  ", style=theme.gradient(used))
-            line.append(figures[store.get("name", "?")], style=theme.MUTED)
-            members.append(("", line, None))
-
-        return [
-            (
-                "CAPACITY",
-                [
-                    ("datastores", str(len(children)), None),
-                    ("capacity", human_bytes(capacity), None),
-                    ("free", human_bytes(free), theme.GREEN),
-                    ("used", f"{theme.bar(pct, self.bar_cells(BARE_RESERVE))} {pct:.0f}%",
-                     theme.gradient(pct)),
-                ],
-            ),
-            ("STORAGE DRS", self._sdrs_rows()),
-            (f"DATASTORES ({len(members)})", members),
-        ]
-    def _sdrs_rows(self):
-        """Storage DRS configuration — the reason this is a cluster and not a folder."""
-        config = self.row.get("podStorageDrsEntry.storageDrsConfig.podConfig")
-        if config is None:
-            return [("", Text("not available", style=theme.MUTED), None)]
-
-        enabled = bool(getattr(config, "enabled", False))
-        rows = [("enabled", "yes" if enabled else "no", theme.state_colour(enabled))]
-        if not enabled:
-            return rows
-
-        behaviour = str(getattr(config, "defaultVmBehavior", "") or "?")
-        space = getattr(config, "spaceLoadBalanceConfig", None)
-        io_config = getattr(config, "ioLoadBalanceConfig", None)
-        rows += [
-            ("automation", behaviour,
-             theme.GREEN if behaviour == "automated" else theme.ORANGE),
-            ("keep vmdks together",
-             "yes" if getattr(config, "defaultIntraVmAffinity", False) else "no", None),
-            ("io load balancing",
-             "yes" if getattr(config, "ioLoadBalanceEnabled", False) else "no",
-             theme.state_colour(bool(getattr(config, "ioLoadBalanceEnabled", False)))),
-        ]
-        if space is not None:
-            threshold = getattr(space, "spaceUtilizationThreshold", None)
-            if threshold is not None:
-                rows.append(("space threshold", f"{threshold}% used before it moves things",
-                             None))
-        if io_config is not None:
-            latency = getattr(io_config, "ioLatencyThreshold", None)
-            if latency is not None:
-                rows.append(("io latency threshold", f"{latency} ms", None))
-        return rows
     def _vsan_heading(self):
         """The block heading carries the hint, with the key coloured like a key.
 

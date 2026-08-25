@@ -158,6 +158,11 @@ SHOTS: list[tuple] = [
     # The only lab with vSAN, so this one names its own environment.
     ("ds-vsan", ["datastore", "info", "mgmt-domain-cl01-ds-vsan01", "-s", "vsan"]),
     ("ds-list", ["datastore", "list"]),
+    # The type the Storage view lists beside the datastores, on the other surface. A
+    # cluster's page is where its members are named — the list says how many and how full,
+    # which is the pair of questions a storage list is opened with.
+    ("ds-cluster-list", ["datastore", "cluster", "list"]),
+    ("ds-cluster-info", ["datastore", "cluster", "info", "sddc-ds-cluster"]),
     ("net-list", ["network", "list"]),
     ("host-list", ["host", "list"]),
     ("host-evacuation", ["host", "info", "esxi11.zcli-qa.zpod.io", "-s", "evacuation"]),

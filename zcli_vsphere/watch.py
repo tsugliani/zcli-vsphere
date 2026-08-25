@@ -53,6 +53,13 @@ WATCHED: dict[type, tuple[str, ...]] = {
     # not move. The other three properties cover the datastore *existing*; this one
     # covers where it is, which is most of what a datastore row says.
     vim.Datastore: ("name", "parent", "summary.accessible", "host"),
+    # A datastore cluster is a `vim.Folder` subclass, so it was already being watched as a
+    # folder — under the folder's two properties and reported as a folder. The Storage view
+    # lists them now, and what moves on that view is the membership and the space:
+    # `childEntity` when a datastore is added to the cluster or taken out of it, and the
+    # summary when either changes what the cluster has.
+    vim.StoragePod: ("name", "parent", "childEntity", "summary.capacity",
+                     "summary.freeSpace"),
     vim.Folder: ("name", "parent"),
     vim.ResourcePool: ("name", "parent"),
     # Networks were not watched at all, which is why the Networks lens was a photograph:
@@ -86,6 +93,13 @@ TAGS: dict[type, tuple[str, ...]] = {
     vim.HostSystem: ("h",),
     vim.ClusterComputeResource: ("cl",),
     vim.Datastore: ("ds",),
+    # Before `vim.Folder`, which it subclasses: the first match wins, and a datastore
+    # cluster reported as a folder invalidated the tree's folders and left the storage
+    # list holding the cluster it had just been told about.
+    #
+    # `ds` as well as `pod`: which cluster a datastore is in is a column on the datastore
+    # row, so moving a share between clusters changes both listings.
+    vim.StoragePod: ("pod", "ds"),
     vim.Folder: ("f",),
     vim.ResourcePool: ("rp", "va"),
     # A portgroup is a `pg` whichever kind it is: the base type is what the filter asks

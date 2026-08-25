@@ -326,6 +326,17 @@ VIEW_BAR = (
 )
 
 
+# What a view lists *beside* its own type. Storage is the one, and it is here rather than
+# in the screen for the same reason `VIEW_BAR` is: the bar and what each of its entries
+# draws are one decision.
+#
+# A datastore cluster is not a datastore, and it was reachable only through the tree — the
+# flat view that exists to say what a tree cannot showed six shares and no sign that three
+# of them are placed by Storage DRS. One list, because they are one question: where can
+# this VM go, and how full is it.
+COMPANIONS: dict[str, tuple[str, ...]] = {"ds": ("pod",)}
+
+
 class ViewBar(Static):
     """The views, as tags across the top, with the current one lit.
 

@@ -24,7 +24,15 @@ from pyVmomi import vim
 from . import telemetry
 from .errors import Ambiguous, NotFound, UsageError
 from .log import mod
-from .objects import TYPES, ObjectType, enrich_networks, enrich_vapps, short_host
+from .objects import (
+    TYPES,
+    ObjectType,
+    enrich_datastores,
+    enrich_networks,
+    enrich_pods,
+    enrich_vapps,
+    short_host,
+)
 
 log = mod("inventory")
 
@@ -159,6 +167,10 @@ def _finish(session, tag: str, rows: list[dict]) -> list[dict]:
             rows = [r for r in rows if r.get("config.template")]
         elif tag == "pg":
             rows = enrich_networks(session, rows)
+        elif tag == "ds":
+            rows = enrich_datastores(session, rows)
+        elif tag == "pod":
+            rows = enrich_pods(session, rows)
         elif tag == "va":
             rows = enrich_vapps(session, rows)
         elif tag == "f":

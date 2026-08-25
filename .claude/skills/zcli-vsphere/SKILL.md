@@ -104,6 +104,7 @@ Never start these — they hold the terminal and wait for a person: `console`, `
 | `cluster` | `list` `info` | — |
 | `network` | `list` `info` | — |
 | `datastore` | `list` `info` | `mount` `rm` `add` |
+| `datastore cluster` | `list` `info` | — |
 | `vapp` | `list` `info` | `on` `shutdown` `suspend` `restart` `off` `ip` `create` `clone` `rm` `export` |
 | `vapp vm` | — | `add` `rm` |
 | `vapp props` | `list` | `set` |

@@ -19,6 +19,7 @@ from ..objects import TYPES, human_bytes
 from .apps import (
     cluster_app,
     ds_app,
+    ds_cluster_app,
     host_app,
     net_app,
     pool_app,
@@ -1151,6 +1152,21 @@ _pool_info = _info_for("rp", _pool_blocks)
 pool_app.command("info")(_pool_info)
 
 
+def _pod_blocks(row: dict, session):
+    """The datastore cluster page — every section of it from `pageview`, which is where
+    the TUI gets the same three. Only the bar budget is this surface's, and it is the
+    terminal rather than a pane."""
+    from .. import pageview
+
+    return _as_kv(pageview.pod_blocks(session, row,
+                                      width=render.console().width - 4,
+                                      cells_for=_cli_bar_cells))
+
+
+_pod_info = _info_for("pod", _pod_blocks)
+ds_cluster_app.command("info")(_pod_info)
+
+
 def _vm_flag_rows(session, row) -> list:
     """What is unusual about this VM, before anything else about it.
 
@@ -1376,6 +1392,7 @@ PAGES = {
     "vm": (vm_app, vm_info, _vm_blocks),
     "h": (host_app, _host_info, _host_blocks),
     "ds": (ds_app, _ds_info, _ds_blocks),
+    "pod": (ds_cluster_app, _pod_info, _pod_blocks),
     "cl": (cluster_app, _cluster_info, _cluster_blocks),
     "pg": (net_app, _net_info, _net_blocks),
     "rp": (pool_app, _pool_info, _pool_blocks),

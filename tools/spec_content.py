@@ -562,7 +562,8 @@ $ zcli-vsphere find --type ds --fields '?'      <span class="m"># what this type
              """A share exists and some of the hosts in the cluster can see it. The pane
              lists the ones that <em>cannot</em> — never every host with the mounted ones
              ticked, because a ticked box reads as something you could untick, and
-             unticking would mean unmount.<br><br>
+             unticking a mount is not what removing a datastore is — that is its own pane,
+             with its own guards, below.<br><br>
              Pick the hosts, press Enter, and each one gets a line: a spinner while it
              tries, then a tick, or the host's own words. They run in parallel, because one
              host with a firewall in the way should not hold up the other three, and they
@@ -614,10 +615,13 @@ $ zcli-vsphere -e zcli-qa datastore add NFS-99 --server zcore.zcli-qa.zpod.io --
              that can reach the filer land, the third does not, and the only difference
              between the lines is which adapter it went out of. A mount is not a thing that
              succeeds or fails; it is a thing that succeeds or fails per host.</p>
-             <p class="aside">There is no unmount, here or anywhere in this tool, and a
-             test enforces it. A datastore with a running VM on it is not recoverable from
-             this side of the API, and the operation reads identically to the safe one
-             right up until it does not.</p>"""),
+             <p class="aside">Removing one is its own action — <code>d</code> on a
+             datastore, <code>datastore rm</code> on the command line — and it is guarded
+             rather than offered: it names the hosts it would take the share from, refuses
+             while anything at all is registered on it, and asks before it starts. It is
+             not the mount pane with the ticks reversed, because it is not the same
+             operation and reading it as one is how a datastore with a running VM on it
+             gets removed from underneath it.</p>"""),
 
             ("storage-datastore", "Where a datastore's space went",
              """vSphere reports usage as one number and the vSAN Management SDK breaks it
@@ -634,6 +638,35 @@ $ zcli-vsphere -e zcli-qa datastore add NFS-99 --server zcore.zcli-qa.zpod.io --
              vSAN's own objects, templates, and anything the datastore does not list as a
              VM. Files are counted where they live, by the datastore in their path, so a VM
              spanning two datastores is not charged to both.</p>"""),
+
+            ("storage-clusters", "Datastore clusters",
+             """A datastore cluster is a set of datastores that Storage DRS places VMs
+             across, and until this release the only surface that drew one was the tree.
+             The Storage view lists them beside the datastores now — the cluster first, its
+             own shares under it, the ones in no cluster last — because they are one
+             question: where can this VM go, and how full is it. Two types in one list, so
+             the marker in the gutter and the <code>TYPE</code> column say which a row is.
+             <br><br>
+             The page is the same three sections on both surfaces: what it holds, how full
+             its members are between them, and the Storage DRS configuration that is the
+             reason it is a cluster and not a folder.""",
+             ["detail_screen_datastore_cluster"],
+             """<pre class="term">$ zcli-vsphere datastore cluster list
+  <span class="m">NAME              DATASTORES     CAPACITY         FREE    USED</span>
+  sddc-ds-cluster            3       2.9 TB       2.9 TB      0%
+
+$ zcli-vsphere datastore cluster info sddc-ds-cluster
+  <span class="m">STORAGE DRS</span>
+    enabled              <span class="g">yes</span>
+    automation           <span class="y">manual</span>
+    keep vmdks together  yes
+    io load balancing    no</pre>
+             <p class="aside">Membership is read from the datastores rather than from the
+             cluster's own <code>childEntity</code>, which is what a datastore's page
+             already needs to name the cluster it is in — one answer, asked from either
+             end. It is not a column on the datastore listing: sixteen cells for a field
+             most estates leave empty pushed the usage bar off an 80-column terminal, and
+             the page is where there is room to say it.</p>"""),
 
             ("storage-vsan", "vSAN health, membership and resync",
              """The three questions asked before touching a vSAN cluster, and two of them
