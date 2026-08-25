@@ -404,6 +404,19 @@ def page_html(page: Page) -> str:
         return release_page_html(page)
 
     cases = "\n".join(case_html(page, case) for case in page.cases)
+    if page.parent == "reference" and len(page.cases) > 3:
+        # A chapter is long by design — that is what a chapter is — so it opens with what
+        # is in it. Anchors, not links to other pages: the whole chapter is here, and the
+        # rail's job is which chapter rather than which paragraph.
+        contents = "".join(
+            f'<a href="#{case.slug}">{html_mod.escape(case.title)}</a>'
+            for case in page.cases)
+        cases = f'<nav class="toc"><b>In this chapter</b>{contents}</nav>\n{cases}'
+    if page.slug == "index":
+        # The front page carries its own header — a hero rather than an eyebrow, a title
+        # and a paragraph. A landing page that opens with the same furniture as page
+        # thirty-one of a reference is a landing page nobody scrolls.
+        return f"{page.intro}\n{cases}\n{page.extra}"
     return f"""<header class="page-head">
       <p class="eyebrow">{html_mod.escape(page.blurb)}</p>
       <h1>{html_mod.escape(page.title)}</h1>
@@ -548,6 +561,58 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .prose em{color:var(--ink);font-style:normal;}
 .note{color:var(--muted);font-size:.9rem;border-left:2px solid var(--line);
   padding-left:12px;margin-top:14px;max-width:80ch;}
+
+/* ── the front page ─────────────────────────────────────────────────────────
+   A hero, a gallery of real captures, three columns and one call to action. Everything
+   here is the front page's own: a reader who has not installed the tool needs a picture
+   and a command, and the rest of the site is written for somebody who has. */
+.hero{padding:46px 0 34px;border-bottom:1px solid var(--line);margin-bottom:34px;}
+.hero h1{font-size:2.1rem;line-height:1.22;margin:10px 0 16px;max-width:22ch;}
+.hero .lede{color:var(--muted);max-width:66ch;font-size:1.03rem;margin:0 0 24px;}
+.hero .lede em{color:var(--ink);font-style:normal;}
+.hero-cmd{display:inline-flex;align-items:center;gap:10px;background:var(--term-bg);
+  border:1px solid var(--line);border-radius:10px;padding:11px 16px;font-family:'zmono',ui-monospace,monospace;
+  font-size:.94rem;margin-bottom:22px;}
+.hero-cmd span{color:var(--green);}
+.hero-cmd code{color:var(--ink);background:none;padding:0;}
+.hero-cmd em{color:var(--muted);font-style:normal;font-size:.82rem;font-family:inherit;}
+.btns{display:flex;flex-wrap:wrap;gap:10px;}
+.btn{display:inline-block;padding:10px 18px;border-radius:9px;border:1px solid var(--line);
+  background:var(--panel);color:var(--ink);text-decoration:none;font-size:.94rem;}
+.btn:hover{border-color:var(--accent);}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#161b22;
+  font-weight:600;}
+.btn.primary:hover{filter:brightness(1.08);}
+
+.toc{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;background:var(--panel);
+  border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:0 0 28px;}
+.toc b{width:100%;font-size:.78rem;text-transform:uppercase;letter-spacing:.09em;
+  color:var(--muted);font-weight:600;}
+.toc a{color:var(--ink);text-decoration:none;font-size:.92rem;
+  border-bottom:1px solid var(--line);}
+.toc a:hover{border-color:var(--accent);}
+
+.gallery{margin:0 0 38px;}
+.gallery h2{font-size:1.15rem;margin:0 0 16px;}
+.gtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;}
+.gcard{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:12px 12px 16px;text-decoration:none;color:var(--ink);}
+.gcard:hover{border-color:var(--accent);}
+.gcard span{display:block;margin:12px 4px 2px;font-weight:600;font-size:.96rem;}
+.gcard em{display:block;margin:0 4px;color:var(--muted);font-style:normal;font-size:.84rem;}
+/* The capture is a thumbnail here: legible enough to recognise the shape of the screen,
+   and the chapter it links to is where it is read. */
+.gshot{overflow:hidden;border-radius:8px;background:var(--term-bg);}
+.gshot svg{display:block;width:100%;height:auto;}
+
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px;
+  margin:0 0 38px;}
+.cols h3{margin:0 0 8px;font-size:1rem;}
+.cols p{color:var(--muted);margin:0;font-size:.94rem;}
+.cta{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:26px 26px 28px;margin-bottom:24px;}
+.cta h2{margin:0 0 10px;font-size:1.25rem;}
+.cta .prose{margin-bottom:18px;}
 
 .case{background:var(--panel);border:1px solid var(--line);border-radius:12px;
   padding:22px 24px 24px;margin:0 0 28px;}
@@ -1047,6 +1112,17 @@ def build() -> None:
         if source.exists():
             (tui_assets / f"{stem}.svg").write_text(standalone(source.read_text()))
     print(f"wrote {len(wanted)} TUI captures to {tui_assets}")
+
+    # Pages that used to exist and no longer do are removed rather than left behind. The
+    # site is generated output, and a stale `find-lenses.html` sitting beside the current
+    # pages is a page the search index does not know about, the rail does not link to, and
+    # a reader can still land on from a bookmark or a search engine — with a nav rail on it
+    # that leads back to a site with no such page in it.
+    current = {"index.html"} | {f"{page.slug}.html" for page in PAGES}
+    for stale in sorted(OUT.glob("*.html")):
+        if stale.name not in current:
+            stale.unlink()
+            print(f"removed {stale}")
 
     # One file per page, for reading in the repository or serving as a static site.
     for page in PAGES:

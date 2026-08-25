@@ -165,7 +165,9 @@ def test_the_website_carries_no_colour_of_its_own():
     from shots import is_a_theme_picture
 
     pages = sorted((root / "docs" / "website").glob("*.html"))
-    assert len(pages) > 60, f"only {len(pages)} pages — was the site built?"
+    # Thirty-odd, not ninety: the site is six sections deep rather than eleven topics with
+    # a page per subsection. The floor is here to catch a build that did not run at all.
+    assert len(pages) > 25, f"only {len(pages)} pages — was the site built?"
 
     for page in pages:
         text = page.read_text()
@@ -1127,34 +1129,27 @@ def test_a_page_shows_the_same_kind_of_thing_on_both_surfaces():
         "pages whose two captures are about different things:\n  " + "\n  ".join(wrong))
 
 
+# One surface, where one surface is the honest answer. Read per *page* rather than per
+# case: a reference chapter carries a dozen subsections and shows both across them, which
+# is the promise — a chapter that could only ever show one of the two is the exception, and
+# there is one.
 ONE_SURFACE_ONLY = {
-    "op-console": "a console URL carries a one-shot ticket and is never captured",
-    "auto-json": "`--svg` is refused alongside `--json`: machine output never reaches the "
-                 "recorder, so the picture would be blank",
-    "auto-playbooks": "shell snippets somebody would copy, not a command with output",
-    "look-icons": "the icon fallback is a property of the TUI's own drawing",
-    "lifecycle": "a topic landing page, whose children carry both",
-    # Not a gap any more, and no longer written as one: data sets get no TUI pane *by
-    # decision*. The feature exists to be driven by something that is not a person — a
-    # pipeline, a boot script, a Terraform output — and a form to fill in is the wrong
-    # shape for that. So this is a property of the feature, like the four above it.
-    "op-datasets": "a CLI-driven automation feature by decision — no pane is owed",
-    "op-datasets-bulk": "a CLI-driven automation feature by decision — no pane is owed",
-    "op-datasets-guest": "a CLI-driven automation feature by decision — no pane is owed",
-    # The sync method is a *field* on the form `connect-add` already pictures, and this
-    # page is about what its three values do to a transfer. No screenshot shows that: the
-    # difference between streaming and caching is where the bytes went, and both draw the
-    # same progress bar.
-    "connect-sync": "a field's behaviour, which no screenshot of the field can show",
+    # Data sets get no TUI pane *by decision*: the feature exists to be driven by something
+    # that is not a person — a pipeline, a boot script, a Terraform output — and a form to
+    # fill in is the wrong shape for that.
+    "uc-datasets": "a CLI-driven automation feature by decision — no pane is owed",
 }
 
 
 # A page may show nothing at all only when having nothing to show is the honest answer.
-# One page qualifies: `main` is what has landed since the last tag, and the morning after a
-# release that is nothing. It is not an excuse for a page whose pictures were forgotten —
-# every other release page carries its version's highlights and its gallery.
+# Three qualify. `main` is what has landed since the last tag, and the morning after a
+# release that is nothing. The other two are the doors to a section rather than pages in
+# it: `use-cases` and `about` say what is behind them and link to it, and a picture on
+# either would be a picture borrowed from a page that owns it.
 MAY_BE_PICTURELESS = {
     "whats-new-main": "the working tree right after a release has changed no captures yet",
+    "use-cases": "a section's door — every page under it carries both surfaces",
+    "about": "prose about the tool rather than a picture of it",
 }
 
 

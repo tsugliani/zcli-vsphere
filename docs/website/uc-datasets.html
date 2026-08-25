@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Configuring an appliance you have no route to · zcli-vsphere</title>
+<link rel="stylesheet" href="assets/site.css">
+</head><body>
+<div class="layout">
+  <nav class="rail">
+    <div class="brand"><b>zcli-vsphere <em>v0.3.2</em></b>
+      <span class="tests"></span>
+      <button class="theme-toggle" type="button">◐ light</button></div>
+    <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
+<a class="topic" data-page="index" href="index.html"><span>Overview</span><em>What this is, and what it is for</em></a>
+<a class="topic" data-page="quickstart" href="quickstart.html"><span>Quickstart</span><em>Installed, connected and looking at your estate in two minutes</em></a>
+<a class="topic" data-page="changelog" href="changelog.html"><span>What&#x27;s new</span><em>Every release, and what it looks like</em></a>
+<div class="kids" data-of="changelog" hidden><a class="child" data-page="whats-new-main" href="whats-new-main.html">Current main branch</a><a class="child" data-page="whats-new-0-3-2" href="whats-new-0-3-2.html">v0.3.2</a><a class="child" data-page="whats-new-0-3-1" href="whats-new-0-3-1.html">v0.3.1</a><a class="child" data-page="whats-new-0-3-0" href="whats-new-0-3-0.html">v0.3.0</a><a class="child" data-page="whats-new-0-2-5" href="whats-new-0-2-5.html">v0.2.5</a><a class="child" data-page="whats-new-0-2-4" href="whats-new-0-2-4.html">v0.2.4</a><a class="child" data-page="whats-new-0-2-3" href="whats-new-0-2-3.html">v0.2.3</a><a class="child" data-page="whats-new-0-2-2" href="whats-new-0-2-2.html">v0.2.2</a><a class="child" data-page="whats-new-0-2-1" href="whats-new-0-2-1.html">v0.2.1</a><a class="child" data-page="whats-new-0-2-0" href="whats-new-0-2-0.html">v0.2.0</a></div>
+<a class="topic" data-page="use-cases" href="use-cases.html"><span>Use cases</span><em>A real question, answered end to end, on both surfaces</em></a>
+<div class="kids" data-of="use-cases"><a class="child" data-page="uc-address" href="uc-address.html">An address off a firewall log</a><a class="child" data-page="uc-nfs" href="uc-nfs.html">A new NFS share, on the hosts that are missing it</a><a class="child" data-page="uc-maintenance" href="uc-maintenance.html">Taking a host out on a Friday</a><a class="child active" data-page="uc-datasets" href="uc-datasets.html">Configuring an appliance you have no route to</a></div>
+<a class="topic" data-page="reference" href="reference.html"><span>Reference</span><em>Conventions, the keymap, exit codes and the object model</em></a>
+<div class="kids" data-of="reference" hidden><a class="child" data-page="connect" href="connect.html">Connecting</a><a class="child" data-page="find" href="find.html">Finding</a><a class="child" data-page="objects" href="objects.html">Reading an object</a><a class="child" data-page="storage" href="storage.html">Storage</a><a class="child" data-page="network" href="network.html">Networking</a><a class="child" data-page="history" href="history.html">What happened</a><a class="child" data-page="operate" href="operate.html">Operating</a><a class="child" data-page="lifecycle" href="lifecycle.html">Templates and deployment</a><a class="child" data-page="automate" href="automate.html">Automating</a><a class="child" data-page="appearance" href="appearance.html">Making it yours</a></div>
+<a class="topic" data-page="about" href="about.html"><span>About</span><em>What it is, how it was built, and what it does not promise</em></a>
+<div class="kids" data-of="about" hidden><a class="child" data-page="compare" href="compare.html">How it compares</a><a class="child" data-page="verification" href="verification.html">Verification</a></div>
+  </nav>
+  <main><div class="wrap"><header class="page-head">
+      <p class="eyebrow">Key/value straight into the guest, over no network at all</p>
+      <h1>Configuring an appliance you have no route to</h1>
+      <p>A firewall cloned from a template comes up on the wrong subnet, or with
+        no address at all. There is no ssh, no console you can type into quickly, and no
+        route. VMware Tools reads key/value data off the VM&#x27;s vCenter object over the
+        hypervisor backdoor — no port, no address, no credential, nothing listening.</p>
+    </header>
+    <article class="case" id="write" data-surface="cli">
+      <h3>Write the configuration, read the answer</h3>
+      <div class="prose">One <code>vm guest set-all</code> puts a whole firewall
+                configuration on the VM — including a multi-line nft rule, which is the value
+                most likely to arrive as one line somewhere else — and the guest writes back
+                what it did with <code>vmtoolsd --cmd datasets-set-entry</code>. The
+                <code>GUEST</code> access column is the thing that decides whether any of it
+                works at all, so it is in the picture rather than described beside it.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa vm guest get-all zbox-36 -d com.zpod.fw</span>
+
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">KEY                 VALUE                      </span>                
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">applied           </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">2026-08-24T18:07:00Z       </span>                
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">rule.https        </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">allow 443 from any         </span>                
+  <span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">rule.ssh          </span>  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">allow 22 from 10.60.59.0/26</span>                
+                                                                 
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">3 entries</span>                                                      
+                                                                 
+</pre></div></div>
+      
+    </article>
+    <div class="prose wide-prose"><p><strong>What it saved.</strong> A console
+        session typed one character at a time through a browser, or a maintenance window
+        spent moving a cable.</p></div></div></main>
+</div>
+<script>window.__zcliBundle=false;</script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>
+</body></html>

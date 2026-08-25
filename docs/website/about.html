@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>About · zcli-vsphere</title>
+<link rel="stylesheet" href="assets/site.css">
+</head><body>
+<div class="layout">
+  <nav class="rail">
+    <div class="brand"><b>zcli-vsphere <em>v0.3.2</em></b>
+      <span class="tests"></span>
+      <button class="theme-toggle" type="button">◐ light</button></div>
+    <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
+<a class="topic" data-page="index" href="index.html"><span>Overview</span><em>What this is, and what it is for</em></a>
+<a class="topic" data-page="quickstart" href="quickstart.html"><span>Quickstart</span><em>Installed, connected and looking at your estate in two minutes</em></a>
+<a class="topic" data-page="changelog" href="changelog.html"><span>What&#x27;s new</span><em>Every release, and what it looks like</em></a>
+<div class="kids" data-of="changelog" hidden><a class="child" data-page="whats-new-main" href="whats-new-main.html">Current main branch</a><a class="child" data-page="whats-new-0-3-2" href="whats-new-0-3-2.html">v0.3.2</a><a class="child" data-page="whats-new-0-3-1" href="whats-new-0-3-1.html">v0.3.1</a><a class="child" data-page="whats-new-0-3-0" href="whats-new-0-3-0.html">v0.3.0</a><a class="child" data-page="whats-new-0-2-5" href="whats-new-0-2-5.html">v0.2.5</a><a class="child" data-page="whats-new-0-2-4" href="whats-new-0-2-4.html">v0.2.4</a><a class="child" data-page="whats-new-0-2-3" href="whats-new-0-2-3.html">v0.2.3</a><a class="child" data-page="whats-new-0-2-2" href="whats-new-0-2-2.html">v0.2.2</a><a class="child" data-page="whats-new-0-2-1" href="whats-new-0-2-1.html">v0.2.1</a><a class="child" data-page="whats-new-0-2-0" href="whats-new-0-2-0.html">v0.2.0</a></div>
+<a class="topic" data-page="use-cases" href="use-cases.html"><span>Use cases</span><em>A real question, answered end to end, on both surfaces</em></a>
+<div class="kids" data-of="use-cases" hidden><a class="child" data-page="uc-address" href="uc-address.html">An address off a firewall log</a><a class="child" data-page="uc-nfs" href="uc-nfs.html">A new NFS share, on the hosts that are missing it</a><a class="child" data-page="uc-maintenance" href="uc-maintenance.html">Taking a host out on a Friday</a><a class="child" data-page="uc-datasets" href="uc-datasets.html">Configuring an appliance you have no route to</a></div>
+<a class="topic" data-page="reference" href="reference.html"><span>Reference</span><em>Conventions, the keymap, exit codes and the object model</em></a>
+<div class="kids" data-of="reference" hidden><a class="child" data-page="connect" href="connect.html">Connecting</a><a class="child" data-page="find" href="find.html">Finding</a><a class="child" data-page="objects" href="objects.html">Reading an object</a><a class="child" data-page="storage" href="storage.html">Storage</a><a class="child" data-page="network" href="network.html">Networking</a><a class="child" data-page="history" href="history.html">What happened</a><a class="child" data-page="operate" href="operate.html">Operating</a><a class="child" data-page="lifecycle" href="lifecycle.html">Templates and deployment</a><a class="child" data-page="automate" href="automate.html">Automating</a><a class="child" data-page="appearance" href="appearance.html">Making it yours</a></div>
+<a class="topic active" data-page="about" href="about.html"><span>About</span><em>What it is, how it was built, and what it does not promise</em></a>
+<div class="kids" data-of="about"><a class="child" data-page="compare" href="compare.html">How it compares</a><a class="child" data-page="verification" href="verification.html">Verification</a></div>
+  </nav>
+  <main><div class="wrap"><header class="page-head">
+      <p class="eyebrow">What it is, how it was built, and what it does not promise</p>
+      <h1>About</h1>
+      <p><strong>zcli-vsphere is a personal tool, built in the open.</strong> It
+        exists because the vSphere client answers a question in six clicks that a terminal
+        can answer in one line, and because the two surfaces most people reach for — a web
+        UI and a pile of PowerCLI — do not agree with each other about anything.</p>
+    </header>
+    
+    
+        <section class="ref" id="vibe">
+          <h3>It was written with an AI assistant, on purpose and in the open</h3>
+          <p class="eyebrow">Vibe-coded, and then held to account</p>
+          <div class="prose">
+          <p>Nearly every line of this tool was written by a large language model working
+          against a human&#x27;s direction, review and lab. That is worth saying plainly
+          rather than leaving for somebody to notice in the commit log: it changes what you
+          should trust and what you should check.</p>
+          <p><strong>What that buys.</strong> The pace, and the parts nobody funds — 1,285
+          tests, a design specification the code is checked against, a build book that
+          records the reasoning behind decisions, a website regenerated from the repository
+          on every change, and screenshots taken from a real vCenter rather than drawn.
+          Consistency at that scale is exactly what an assistant is good at, and it is
+          usually the first thing a side project drops.</p>
+          <p><strong>What it does not buy.</strong> Judgement about your estate. The guards
+          in this tool are real and tested — nothing destructive runs without a confirmation
+          that names what will happen, snapshots are read-only, and removing a datastore
+          refuses while anything is registered on it — but they were written by the same
+          process that wrote the rest, and no amount of tests makes a tool responsible for
+          the machine it is pointed at.</p>
+          <p><strong>How it is checked.</strong> Three tiers: unit tests that need no
+          vCenter, contract tests that drive both surfaces against a recorded estate, and a
+          live tier that runs against a real lab. Both surfaces are compared to each other
+          by tests rather than by anybody remembering. The <a data-page="verification"
+          href="verification.html">verification page</a> is the honest version of this
+          paragraph.</p>
+          </div>
+        </section>
+        <section class="ref" id="read-first">
+          <h3>Read first, write deliberately</h3>
+          <p class="eyebrow">Why there are fewer commands than there could be</p>
+          <div class="prose">
+          <p>This began as a read-only tool. The operations that change state arrived one at
+          a time, each for a task somebody actually had, and there are now more of them than
+          that original scope implied — enough that the line is worth stating rather than
+          left to move quietly. It will not be extended towards completeness: a write path
+          keeps its value while its edges are known, and snapshots staying read-only is the
+          shape of that decision rather than an unfinished corner.</p>
+          <p>Two things follow, and neither is a disclaimer. A confirmation prevents a slip,
+          not a misunderstanding: what this tool shortens is the distance to the API call,
+          never its consequences on the other side, and an operator running a destructive
+          command should be able to say what it will do to the objects underneath before it
+          runs. And it is worth running somewhere that does not matter first.</p>
+          </div>
+        </section>
+        <section class="ref" id="fine-print">
+          <h3>The fine print</h3>
+          <p class="eyebrow">Read this before pointing it at production</p>
+          <div class="prose"><ul>
+            <li><strong>No warranty.</strong> MIT licensed, offered as-is. It is used daily
+              against nested labs and a small production estate; yours is not either of
+              those.</li>
+            <li><strong>Read first, write deliberately.</strong> It began read-only. Every
+              command that changes something was added one at a time, each with a
+              confirmation that says what it does rather than asking whether you are
+              sure.</li>
+            <li><strong>Windows is untested.</strong> Development and testing are on Linux
+              and macOS. Nothing is known to be broken; nothing has been run there.</li>
+            <li><strong><a href="https://www.virten.net" rel="noopener">virten.net</a> is
+              credited.</strong> The update check reads two release feeds maintained there
+              as a community effort — the only machine-readable index of VMware build
+              numbers there is, and the reason that feature can exist at all.</li>
+            <li><strong>VMware, vSphere, vCenter and ESXi</strong> are trademarks of
+              Broadcom. This project is not affiliated with or endorsed by them.</li>
+          </ul></div>
+        </section></div></main>
+</div>
+<script>window.__zcliBundle=false;</script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>
+</body></html>

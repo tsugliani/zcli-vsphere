@@ -1,8 +1,15 @@
-"""What the website is: pages, and the use cases on them.
+"""What the website is: six sections, and the pages under them.
 
-Structured rather than sequential. The old page was one scroll with every screenshot on
-it, which was fine at four features and unreadable at forty — a reader looking for "how do
-I find a VM by MAC" had to know it was two thirds of the way down.
+**Six**, and a reader should be able to hold them in their head: what it is
+(`index`), how to get it (`quickstart`), what changed (`changelog`), what it is *for*
+(`use-cases`), everything it does (`reference`), and who wrote it and what it does not
+promise (`about`).
+
+It was eleven topics with a page per subsection — ninety pages, two levels of rail, and no
+front door. Before that it was one scroll with every screenshot on it, which was fine at
+four features and unreadable at forty. The shape that survives both is a landing page that
+shows the tool, a reference read in chapters, and stories in between: somebody deciding
+whether to install this needs a picture and a command, not a table of contents.
 
 A *use case* is one question and both answers: the pane the TUI opens and the command the
 CLI runs, as two tabs over the same thing. That pairing is the point of the rebuild. The
@@ -901,43 +908,6 @@ PAGE_SHOTS: dict[str, tuple[str, str, str]] = {
 }
 
 
-def guide_pages(anchor: str) -> list[Page]:
-    """One page per subsection of a topic, instead of one long page for the topic.
-
-    Reported on the first rebuild: the pages were still long. They were — a topic page
-    carried its use cases *and* the whole of the old page's writing about that topic, which
-    is four screens of scrolling in a site whose point was to stop scrolling. Each
-    subsection is a page now, and the rail nests them under their topic.
-    """
-    import sys
-    from pathlib import Path
-
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from shots import tui as tui_shot
-    from spec_content import SECTIONS
-
-    for slug, _title, _blurb, _prose, subsections in SECTIONS:
-        if slug != anchor:
-            continue
-        pages = []
-        for sub_id, sub_title, sub_prose, shots, extra in subsections:
-            tui, cli, command = PAGE_SHOTS.get(sub_id, ("", "", ""))
-            # The subsection's own screenshots come first — they were chosen for the words
-            # around them — and the mapping above fills in whichever surface is missing.
-            tui = shots[0] if shots else tui
-            pages.append(Page(
-                slug=sub_id, title=sub_title, blurb="", parent=anchor,
-                intro=f'<div class="prose wide-prose">{sub_prose}</div>{extra}',
-                cases=(Case(slug=f"{sub_id}-shot", title=sub_title, prose="",
-                            tui=tui, cli=cli, command=command),) if (tui or cli) else (),
-                extra="".join(
-                    f'<div class="shots one">{tui_shot(name, f"g-{sub_id}-{index}")}</div>'
-                    for index, name in enumerate(shots[1:], start=1)),
-            ))
-        return pages
-    raise KeyError(f"no section named {anchor!r}")
-
-
 def _guide(anchor: str) -> str:
     """The long-form part of the old page for one topic, with its screenshots.
 
@@ -970,6 +940,41 @@ def _guide(anchor: str) -> str:
     raise KeyError(f"no section named {anchor!r}")
 
 
+def _gallery() -> str:
+    """The front page's pictures: six panes, each linking to the chapter it comes from.
+
+    A landing page has one job — show somebody who has never run this what it looks like —
+    and a wall of prose was doing it badly. The captures are the real ones, taken from a
+    lab vCenter on every build, so this is a gallery rather than an illustration.
+    """
+    import sys
+    from pathlib import Path as _Path
+
+    sys.path.insert(0, str(_Path(__file__).resolve().parent))
+    from shots import tui as tui_shot
+
+    cards = (
+        ("explorer_storage", "Storage, as a tree", "storage",
+         "Datastore clusters, the shares in them, and what is on each"),
+        ("detail_screen_vm", "Everything about one VM", "objects",
+         "Identity, utilisation, storage, network, tools, snapshots"),
+        ("palette_groups_every_type", "One search, every type", "find",
+         "Names, addresses, MACs and guest hostnames at once"),
+        ("task_pane", "What is happening right now", "history",
+         "Running tasks and recent events, pushed rather than polled"),
+        ("detail_screen_cluster", "A cluster, in the order you ask", "objects",
+         "Capacity, utilisation, DRS, HA, per host, virtual machines"),
+        ("deploy_wizard", "Deploy with the answers filled in", "lifecycle",
+         "An OVA from the catalogue, its properties pre-answered"),
+    )
+    tiles = "".join(
+        f'<a class="gcard" data-page="{page}" href="{page}.html">'
+        f'<div class="gshot">{tui_shot(name, f"gal-{name}")}</div>'
+        f"<span>{title}</span><em>{blurb}</em></a>"
+        for name, title, page, blurb in cards)
+    return f'<section class="gallery"><h2>What it looks like</h2><div class="gtiles">{tiles}</div></section>'
+
+
 def _reference(anchor: str) -> str:
     """A card from the old single page, reused rather than rewritten.
 
@@ -997,50 +1002,123 @@ TOPICS: tuple[Page, ...] = (
         slug="index",
         title="Overview",
         blurb="What this is, and what it is for",
-        intro="""<p><strong>An opinionated CLI and TUI over the vSphere API</strong>, built
-        around the first ten minutes of a problem: <em>find it, see everything about it, see
-        what happened to it, change one thing safely</em> — across several vCenters at
-        once.</p>
-        <p>Opinionated on purpose. The density, the palette, what confirms and what does
-        not, which commands exist and which deliberately do not — snapshots are read-only
-        here, and that is a decision rather than a gap — are one person&#x27;s taste applied
-        everywhere rather than settled per screen. A consistent opinion beats a committee of
-        defaults, and it is what makes two programs feel like one tool. The whole of it is
-        written down, so you can disagree with it precisely.</p>
-        <p>Both surfaces know the same things. Every section a detail page draws,
-        <code>info</code> prints; every list the pane offers, a command prints. That is
-        held by tests that compare the two rather than by anybody remembering, and the
-        pages here show them side by side so you can check.</p>
-        <p><strong>Read first; write deliberately.</strong> This began as a read-only
-        tool. The operations that change state arrived one at a time, each for a task
-        somebody actually had, and there are now more of them than that original scope
-        implied — enough that the line is worth stating rather than left to move quietly.
-        It will not be extended towards completeness: a write path keeps its value while
-        its edges are known, and snapshots staying read-only is the shape of that decision
-        rather than an unfinished corner.</p>
-        <p>Two things follow from that, and neither is a disclaimer. A confirmation
-        prevents a slip, not a misunderstanding: what this tool shortens is the distance to
-        the API call, never its consequences on the other side, and an operator running a
-        destructive command should be able to say what it will do to the objects underneath
-        before it runs. And the provenance is worth stating plainly — a large part of this
-        codebase was written by an AI agent under human review, with tests, generated
-        documentation and screenshot comparison standing where years of production wear
-        would normally stand. Both are reasons to read what a mutating command is about to
-        do, and to run it somewhere that does not matter first.</p>""",
+        intro="""
+        <section class="hero">
+          <p class="eyebrow">One tool, two surfaces · vSphere 7, 8 and 9</p>
+          <h1>Everything about one VM in a line you can pipe — or a pane you can walk.</h1>
+          <p class="lede">An opinionated CLI and TUI over the vSphere API, built around the
+          first ten minutes of a problem: <em>find it, see everything about it, see what
+          happened to it, change one thing safely</em> — across several vCenters at
+          once.</p>
+          <div class="hero-cmd"><span>$</span><code>uvx zcli-vsphere tui</code>
+            <em>nothing installed</em></div>
+          <div class="btns">
+            <a class="btn primary" data-page="quickstart" href="quickstart.html">Quickstart
+              →</a>
+            <a class="btn" data-page="use-cases" href="use-cases.html">See it answer a real
+              question</a>
+            <a class="btn" href="https://github.com/tsugliani/zcli-vsphere"
+               rel="noopener">Source</a>
+          </div>
+        </section>""",
         cases=(
             Case(
                 slug="explorer",
-                title="The explorer, and the same inventory as a list",
-                prose="""Four hierarchies — hosts and clusters, VMs and folders, storage,
-                networks — the same four the vSphere client has, so nothing has to be
-                learned. The list views are the same objects with the columns an operator
-                sorts by.""",
+                title="The same inventory, either way",
+                prose="""Four hierarchies over one estate — hosts and clusters, VMs and
+                folders, storage, networks — with the detail page one <kbd>Enter</kbd> away
+                and every action behind <kbd>x</kbd>. The command line answers the same
+                question in a shape you can pipe. Both are one codebase: every section the
+                page draws, <code>info</code> prints, and a test compares them rather than
+                anybody remembering.""",
                 tui="explorer_hosts_and_clusters",
-                cli="vm-list",
-                keys="1",
-                command="zcli-vsphere vm list --limit 8",
+                cli="ls",
+                keys="Enter",
+                command="zcli-vsphere ls /",
             ),
         ),
+        extra=_gallery() + """
+        <section class="cols">
+          <div>
+            <h3>Find it</h3>
+            <p>One palette over every object type, matching names, IP, MAC and guest
+            hostnames at once — and <code>--all-envs</code> asks every registered vCenter in
+            one command.</p>
+          </div>
+          <div>
+            <h3>See all of it</h3>
+            <p>A detail page that answers the questions you would otherwise open four tabs
+            for: where the space went, which host cannot see that datastore, what happened
+            to this VM in the last hour, whether a newer build exists.</p>
+          </div>
+          <div>
+            <h3>Change one thing safely</h3>
+            <p>Every operation confirms with what it <em>does</em> rather than asking
+            whether you are sure. Snapshots are read-only on purpose. Removing a datastore
+            refuses while anything is registered on it.</p>
+          </div>
+        </section>
+        <section class="cta">
+          <h2>It reads before it writes, and so should you.</h2>
+          <p class="prose">Nothing in the quickstart changes your estate: install, register
+          a vCenter, look around. The pictures on this site are taken from a real one on
+          every build.</p>
+          <div class="btns">
+            <a class="btn primary" data-page="quickstart" href="quickstart.html">Install
+              it →</a>
+            <a class="btn" data-page="about" href="about.html">How it was built</a>
+          </div>
+        </section>""",
+    ),
+    Page(
+        slug="quickstart",
+        title="Quickstart",
+        blurb="Installed, connected and looking at your estate in two minutes",
+        intro="""<p>Three commands. One to install it, one to point it at a vCenter, one to
+        look. Nothing is written to your estate by any of them.</p>""",
+        cases=(
+            Case(
+                slug="connect",
+                title="Point it at a vCenter",
+                prose="""<code>env add</code> takes the connection and <em>tests it before
+                saving</em> — there is no way to store an environment that has never
+                connected. The password is read from the keyring, an environment variable or
+                a prompt, in that order, and is never written to the config file. Several
+                vCenters can be registered and given a default; every command takes
+                <code>-e</code> to pick one and <code>--all-envs</code> to ask all of
+                them.""",
+                tui="env_add_form_filled",
+                cli="env-list",
+                keys="Ctrl+E",
+                command="zcli-vsphere env list",
+            ),
+            Case(
+                slug="look",
+                title="Look at it",
+                prose="""<code>tui</code> opens the explorer: four hierarchies over the same
+                inventory, a detail page on <kbd>Enter</kbd>, and every action behind
+                <kbd>x</kbd>. The command line answers the same questions in a shape you can
+                pipe — the two are one codebase, and the pages in the reference show them
+                side by side.""",
+                tui="explorer_hosts_and_clusters",
+                cli="ls",
+                keys="tui",
+                command="zcli-vsphere ls /",
+            ),
+        ),
+        extra=_reference("install") + """
+        <section class="ref" id="next">
+          <h3>Where to go next</h3>
+          <p class="eyebrow">Three ways in, depending on what you came for</p>
+          <div class="prose"><ul>
+            <li><a data-page="use-cases" href="use-cases.html">Use cases</a> — the tool
+              answering a real question, start to finish.</li>
+            <li><a data-page="reference" href="reference.html">Reference</a> — every
+              feature, with both surfaces pictured.</li>
+            <li><a data-page="changelog" href="changelog.html">What&#x27;s new</a> — what
+              changed in the last release, with pictures of it.</li>
+          </ul></div>
+        </section>""",
     ),
     Page(
         slug="changelog",
@@ -1052,6 +1130,127 @@ TOPICS: tuple[Page, ...] = (
         repository is the changelog, and this page is that file with the pictures
         attached.</div>""",
     ),
+    Page(
+        slug="use-cases",
+        title="Use cases",
+        blurb="A real question, answered end to end, on both surfaces",
+        intro="""<p>Each of these starts where the work actually starts — a ticket, an
+        alert, a firewall log with an address in it — and follows it to the answer. They are
+        written one at a time, against the lab the pictures are taken in, and every command
+        in them is one this tool accepts.</p>
+        <p>The pairing is the argument: the pane and the command are one codebase answering
+        one question, so you can start in whichever surface suits the moment and finish in
+        the other.</p>""",
+    ),
+    Page(
+        slug="reference",
+        title="Reference",
+        blurb="Conventions, the keymap, exit codes and the object model",
+        cases=(
+            Case(
+                slug="keys",
+                title="What each surface answers to",
+                prose="""<kbd>?</kbd> opens the help overlay, grouped by task and generated
+                from the application's own bindings. The command line answers
+                <code>doctor</code> with everything a bug report needs.""",
+                tui="help_overlay",
+                cli="doctor",
+                keys="?",
+                command="zcli-vsphere doctor",
+            ),
+        ),
+        intro="""<p>The parts that are the same everywhere: the global options and how a
+        value resolves, how an ambiguous name is refused, what the TUI answers to, what a
+        script can branch on, and how the whole thing is put together.</p>""",
+        # `install` is not here: it is the first thing a reader needs and it lives on the
+        # Quickstart, where they will already be.
+        extra=("".join(_reference(name) for name in
+                       ("conventions", "identity", "sections", "keymap",
+                        "errors", "objects", "colours"))),
+    ),
+    Page(
+        slug="about",
+        title="About",
+        blurb="What it is, how it was built, and what it does not promise",
+        intro="""<p><strong>zcli-vsphere is a personal tool, built in the open.</strong> It
+        exists because the vSphere client answers a question in six clicks that a terminal
+        can answer in one line, and because the two surfaces most people reach for — a web
+        UI and a pile of PowerCLI — do not agree with each other about anything.</p>""",
+        extra="""
+        <section class="ref" id="vibe">
+          <h3>It was written with an AI assistant, on purpose and in the open</h3>
+          <p class="eyebrow">Vibe-coded, and then held to account</p>
+          <div class="prose">
+          <p>Nearly every line of this tool was written by a large language model working
+          against a human&#x27;s direction, review and lab. That is worth saying plainly
+          rather than leaving for somebody to notice in the commit log: it changes what you
+          should trust and what you should check.</p>
+          <p><strong>What that buys.</strong> The pace, and the parts nobody funds — 1,285
+          tests, a design specification the code is checked against, a build book that
+          records the reasoning behind decisions, a website regenerated from the repository
+          on every change, and screenshots taken from a real vCenter rather than drawn.
+          Consistency at that scale is exactly what an assistant is good at, and it is
+          usually the first thing a side project drops.</p>
+          <p><strong>What it does not buy.</strong> Judgement about your estate. The guards
+          in this tool are real and tested — nothing destructive runs without a confirmation
+          that names what will happen, snapshots are read-only, and removing a datastore
+          refuses while anything is registered on it — but they were written by the same
+          process that wrote the rest, and no amount of tests makes a tool responsible for
+          the machine it is pointed at.</p>
+          <p><strong>How it is checked.</strong> Three tiers: unit tests that need no
+          vCenter, contract tests that drive both surfaces against a recorded estate, and a
+          live tier that runs against a real lab. Both surfaces are compared to each other
+          by tests rather than by anybody remembering. The <a data-page="verification"
+          href="verification.html">verification page</a> is the honest version of this
+          paragraph.</p>
+          </div>
+        </section>
+        <section class="ref" id="read-first">
+          <h3>Read first, write deliberately</h3>
+          <p class="eyebrow">Why there are fewer commands than there could be</p>
+          <div class="prose">
+          <p>This began as a read-only tool. The operations that change state arrived one at
+          a time, each for a task somebody actually had, and there are now more of them than
+          that original scope implied — enough that the line is worth stating rather than
+          left to move quietly. It will not be extended towards completeness: a write path
+          keeps its value while its edges are known, and snapshots staying read-only is the
+          shape of that decision rather than an unfinished corner.</p>
+          <p>Two things follow, and neither is a disclaimer. A confirmation prevents a slip,
+          not a misunderstanding: what this tool shortens is the distance to the API call,
+          never its consequences on the other side, and an operator running a destructive
+          command should be able to say what it will do to the objects underneath before it
+          runs. And it is worth running somewhere that does not matter first.</p>
+          </div>
+        </section>
+        <section class="ref" id="fine-print">
+          <h3>The fine print</h3>
+          <p class="eyebrow">Read this before pointing it at production</p>
+          <div class="prose"><ul>
+            <li><strong>No warranty.</strong> MIT licensed, offered as-is. It is used daily
+              against nested labs and a small production estate; yours is not either of
+              those.</li>
+            <li><strong>Read first, write deliberately.</strong> It began read-only. Every
+              command that changes something was added one at a time, each with a
+              confirmation that says what it does rather than asking whether you are
+              sure.</li>
+            <li><strong>Windows is untested.</strong> Development and testing are on Linux
+              and macOS. Nothing is known to be broken; nothing has been run there.</li>
+            <li><strong><a href="https://www.virten.net" rel="noopener">virten.net</a> is
+              credited.</strong> The update check reads two release feeds maintained there
+              as a community effort — the only machine-readable index of VMware build
+              numbers there is, and the reason that feature can exist at all.</li>
+            <li><strong>VMware, vSphere, vCenter and ESXi</strong> are trademarks of
+              Broadcom. This project is not affiliated with or endorsed by them.</li>
+          </ul></div>
+        </section>""",
+    ),
+)
+
+
+# The reference's chapters: one page each, every subsection on it, both surfaces
+# pictured. They were a topic apiece with a page per subsection — ninety pages, and
+# a rail nobody could hold in their head. A chapter is what a reference is read in.
+CHAPTER_PAGES: tuple[Page, ...] = (
     Page(
         slug="find",
         title="Finding",
@@ -1305,29 +1504,43 @@ TOPICS: tuple[Page, ...] = (
         ),
     ),
     Page(
-        slug="reference",
-        title="Reference",
-        blurb="Conventions, the keymap, exit codes and the object model",
-        cases=(
-            Case(
-                slug="keys",
-                title="What each surface answers to",
-                prose="""<kbd>?</kbd> opens the help overlay, grouped by task and generated
-                from the application's own bindings. The command line answers
-                <code>doctor</code> with everything a bug report needs.""",
-                tui="help_overlay",
-                cli="doctor",
-                keys="?",
-                command="zcli-vsphere doctor",
-            ),
-        ),
-        intro="""<p>The parts that are the same everywhere: the global options and how a
-        value resolves, how an ambiguous name is refused, what the TUI answers to, what a
-        script can branch on, and how the whole thing is put together.</p>""",
-        extra=("".join(_reference(name) for name in
-                       ("install", "conventions", "identity", "sections", "keymap",
-                        "errors", "objects", "colours"))),
+        slug="connect",
+        title="Connecting",
+        blurb="Several vCenters, one at a time or all at once",
+        intro="""<p>An environment is a host, an account and where the password lives. It is
+        tested before it is saved, kept in the keyring rather than the config file, and
+        every command takes <code>-e</code> to pick one or <code>--all-envs</code> to ask
+        every one of them.</p>""",
     ),
+    Page(
+        slug="storage",
+        title="Storage",
+        blurb="Datastores, clusters, what is on them and where the space went",
+        intro="""<p>Where a VM&#x27;s disks are, how full the datastore is, which hosts can
+        see it, and what would happen if you moved it. Mounting a share is here too, and so
+        is removing one — guarded rather than refused.</p>""",
+    ),
+    Page(
+        slug="network",
+        title="Networking",
+        blurb="Portgroups, VLANs, uplinks and what a VM is actually attached to",
+        intro="""<p>Type comes from the object&#x27;s class, never its name: a real estate
+        has a distributed portgroup called <code>VM Network</code>, and any check keying off
+        that name is wrong on the first vCenter it meets.</p>""",
+    ),
+    Page(
+        slug="appearance",
+        title="Making it yours",
+        blurb="Icons, bar widths, themes and the keymap",
+        intro="""<p>The defaults are one person&#x27;s taste, and the handful of things that
+        differ by terminal rather than by opinion are settings: Nerd Font icons, how wide a
+        usage bar is, and which theme the two surfaces draw in.</p>""",
+    ),
+)
+
+
+# Under About: the two pages that answer *should I trust this*.
+ABOUT_PAGES: tuple[Page, ...] = (
     Page(
         slug="compare",
         title="How it compares",
@@ -1369,19 +1582,143 @@ TOPICS: tuple[Page, ...] = (
 )
 
 
-# The topic pages carry the use cases; the writing that used to sit under them is now one
-# page per subsection, nested in the rail. Long pages were the thing being fixed.
-CHILDREN: dict[str, tuple[str, ...]] = {
-    "find": ("find",),
-    "objects": ("read", "storage", "network"),
-    "operate": ("operate",),
-    "lifecycle": ("deploy", "lifecycle"),
-    "reference": ("connect", "appearance"),
-    "history": (),
-    "automate": ("automate",),
-    "index": (),
-    "changelog": (),
-}
+# ── the use cases, hand-written one at a time ────────────────────────────────────────
+# A story rather than a feature: what happened, what you typed, what came back, and what it
+# saved. They are the front door for somebody deciding whether to install this at all, so
+# each one has to stand on its own — and each names commands the CLI actually accepts,
+# which a test checks.
+USE_CASE_PAGES: tuple[Page, ...] = (
+    Page(
+        slug="uc-address",
+        title="An address off a firewall log",
+        blurb="Which machine is 10.60.59.35, and where does it live?",
+        intro="""<p>The alert has an address in it and nothing else. In the vSphere client
+        that is a search per vCenter, and the client does not search on IP at all — it
+        searches names. You have four vCenters and the machine is on one of them.</p>""",
+        cases=(
+            Case(
+                slug="palette",
+                title="Type the address into the palette",
+                prose="""<kbd>Ctrl+K</kbd> takes a name, an address, a MAC or a guest
+                hostname and matches on all of them at once. The result names the object,
+                its type and its path, so you know which vCenter and which folder before you
+                open anything.""",
+                tui="palette_finds_an_ip_address",
+                cli="find",
+                keys="Ctrl+K",
+                command="zcli-vsphere find zbox",
+            ),
+            Case(
+                slug="across",
+                title="Or ask every vCenter at once",
+                prose="""<code>--all-envs</code> runs the same search against every
+                registered environment and prints which one answered. One command, one
+                table, and an environment that is down says so rather than failing the
+                run.""",
+                tui="explorer_with_two_vcenters",
+                cli="find-all-envs",
+                command="zcli-vsphere --all-envs find zbox",
+            ),
+        ),
+        extra="""<div class="prose wide-prose"><p><strong>What it saved.</strong> Four
+        client logins, a search that cannot take an address, and the tab-juggling that goes
+        with them. The answer is a path you can paste into the next command.</p></div>""",
+    ),
+    Page(
+        slug="uc-nfs",
+        title="A new NFS share, on the hosts that are missing it",
+        blurb="Mount it on four hosts, see what each one said",
+        intro="""<p>The filer has a new export and the cluster should see it. In the client
+        that is a wizard per host, and the failure — when there is one — is the same
+        sentence on every host whether the export is denied, the path is wrong or the
+        adapter cannot reach the filer.</p>""",
+        cases=(
+            Case(
+                slug="pane",
+                title="The hosts that do not have it",
+                prose="""The pane lists the hosts that <em>cannot</em> see it — never every
+                host with the mounted ones ticked, because a ticked box reads as something
+                you could untick. Each host gets a line: a spinner, then a tick, or the
+                host&#x27;s own words. They run in parallel, because one host with a firewall
+                in the way should not hold up the other three.""",
+                tui="mount_pane_shows_what_each_host_said",
+                cli="ds-mount-plan",
+                keys="x, then m",
+                command=("zcli-vsphere --dry-run datastore add NFS-06 "
+                         "--server zcore.zcli-qa.zpod.io --folder /FILER/STORAGE01/NFS-06"),
+            ),
+            Case(
+                slug="remove",
+                title="And taking one away, guarded",
+                prose="""The opposite operation is deliberately harder to reach: NFS only,
+                nothing <em>registered</em> on it — a powered-off VM and a template are as
+                unrecoverable as a running one — and a confirmation that names the datastore
+                and the hosts. The check runs against the datastore rather than the host,
+                because a share holding one VM is unsafe to remove from any of the four
+                hosts that have it.""",
+                tui="every_pane_has_a_picture[mount.RemoveScreen]",
+                cli="ds-rm-plan",
+                keys="x, then d",
+                command="zcli-vsphere --dry-run datastore rm NFS-05",
+            ),
+        ),
+        extra="""<div class="prose wide-prose"><p><strong>What it saved.</strong> Four
+        wizards, and the twenty minutes that go into working out which of the three
+        identical error messages meant the export was denied.</p></div>""",
+    ),
+    Page(
+        slug="uc-maintenance",
+        title="Taking a host out on a Friday",
+        blurb="What entering maintenance mode would involve, before you ask for it",
+        intro="""<p>vCenter tells you a VM cannot be migrated at the moment it fails to
+        migrate it — with the host half evacuated and DRS retrying. The reasons that account
+        for almost all of it are knowable in advance.</p>""",
+        cases=(
+            Case(
+                slug="preflight",
+                title="The pre-flight",
+                prose="""How many VMs would move, which of them cannot and why: a mounted
+                ISO on local storage, a VM pinned by affinity, a host that is the only one
+                with the datastore. Read before you start rather than discovered half way
+                through.""",
+                tui="detail_screen_host_maintenance",
+                cli="host-evacuation",
+                keys="x, then m",
+                command="zcli-vsphere host info esxi11.zcli-qa.zpod.io -s evacuation",
+            ),
+        ),
+        extra="""<div class="prose wide-prose"><p><strong>What it saved.</strong> The
+        Friday evening where the host sits at 60% evacuated and the last four VMs will not
+        move.</p></div>""",
+    ),
+    Page(
+        slug="uc-datasets",
+        title="Configuring an appliance you have no route to",
+        blurb="Key/value straight into the guest, over no network at all",
+        intro="""<p>A firewall cloned from a template comes up on the wrong subnet, or with
+        no address at all. There is no ssh, no console you can type into quickly, and no
+        route. VMware Tools reads key/value data off the VM&#x27;s vCenter object over the
+        hypervisor backdoor — no port, no address, no credential, nothing listening.</p>""",
+        cases=(
+            Case(
+                slug="write",
+                title="Write the configuration, read the answer",
+                prose="""One <code>vm guest set-all</code> puts a whole firewall
+                configuration on the VM — including a multi-line nft rule, which is the value
+                most likely to arrive as one line somewhere else — and the guest writes back
+                what it did with <code>vmtoolsd --cmd datasets-set-entry</code>. The
+                <code>GUEST</code> access column is the thing that decides whether any of it
+                works at all, so it is in the picture rather than described beside it.""",
+                tui="",
+                cli="guest-bundle",
+                command="zcli-vsphere vm guest get-all zbox-36 -d com.zpod.fw",
+            ),
+        ),
+        extra="""<div class="prose wide-prose"><p><strong>What it saved.</strong> A console
+        session typed one character at a time through a browser, or a maintenance window
+        spent moving a cable.</p></div>""",
+    ),
+)
 
 
 MAIN_SLUG = "whats-new-main"
@@ -1412,21 +1749,94 @@ def release_pages() -> tuple[Page, ...]:
     return tuple(pages)
 
 
-def _all_pages() -> tuple[Page, ...]:
-    """Topics, each followed by its children — and a child's `parent` is the *topic*.
+# Which sections of the long-form writing each chapter carries. A chapter with none is one
+# whose whole content is its own cases — `history` is the one, and it is a chapter rather
+# than a topic because "what happened to this object" is a question about the object rather
+# than a fifth thing the tool does.
+CHAPTERS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("connect", ("connect",)),
+    ("find", ("find",)),
+    ("objects", ("read",)),
+    ("storage", ("storage",)),
+    ("network", ("network",)),
+    ("history", ()),
+    ("operate", ("operate",)),
+    ("lifecycle", ("deploy", "lifecycle")),
+    ("automate", ("automate",)),
+    ("appearance", ("appearance",)),
+)
 
-    `guide_pages` sets it to the section it came from, which is a detail of where the
-    writing lives rather than of where the reader finds it.
+
+def reference_chapters() -> tuple[Page, ...]:
+    """One page per chapter, with every subsection on it as a case.
+
+    The writing was already there — a section of prose and a picture or two per subsection,
+    each written against a real screen — and it was spread over sixty-nine pages nested two
+    deep in a rail. A reference is read by scanning and by searching, and both want the
+    chapter in one place. What each subsection gains here is the *pair*: the pane and the
+    command behind two tabs, from `PAGE_SHOTS`.
+    """
+    import sys
+    from dataclasses import replace
+    from pathlib import Path as _Path
+
+    sys.path.insert(0, str(_Path(__file__).resolve().parent))
+    from shots import tui as tui_shot
+    from spec_content import SECTIONS
+
+    sections = {slug: (title, blurb, prose, subs)
+                for slug, title, blurb, prose, subs in SECTIONS}
+    written = {page.slug: page for page in CHAPTER_PAGES}
+
+    pages = []
+    for chapter, anchors in CHAPTERS:
+        base = written.get(chapter)
+        if base is None:
+            title, blurb, prose, _subs = sections[anchors[0]]
+            base = Page(slug=chapter, title=title, blurb=blurb,
+                        intro=f'<div class="prose wide-prose">{prose}</div>')
+        # A chapter with sections of its own takes them and drops the topic page's old
+        # summary cases: they were written *because* the detail was three clicks away, and
+        # the detail is now the paragraph below them — `op-actions` and `actions` were the
+        # actions pane, twice, one above the other. A chapter with no sections is the other
+        # way round: its cases are all it has.
+        cases = [] if anchors else list(base.cases)
+        for anchor in anchors:
+            _title, _blurb, _prose, subsections = sections[anchor]
+            for sub_id, sub_title, sub_prose, shots, extra in subsections:
+                tui, cli, command = PAGE_SHOTS.get(sub_id, ("", "", ""))
+                # The subsection's own screenshot comes first — it was chosen for the words
+                # around it — and the mapping fills in whichever surface is missing.
+                tui = shots[0] if shots else tui
+                pictures = "".join(
+                    f'<div class="shots one">{tui_shot(name, f"g-{sub_id}-{index}")}</div>'
+                    for index, name in enumerate(shots[1:], start=1))
+                cases.append(Case(slug=sub_id, title=sub_title,
+                                  prose=f"{sub_prose}{extra}{pictures}",
+                                  tui=tui, cli=cli, command=command))
+        pages.append(replace(base, cases=tuple(cases), parent="reference"))
+    return tuple(pages)
+
+
+def _all_pages() -> tuple[Page, ...]:
+    """The six topics, each followed by the pages under it.
+
+    Six rather than eleven, and two levels rather than three: somebody arriving at a tool
+    they have not installed should be able to hold the whole site in their head — what it
+    is, how to get it, what changed, what it is *for*, everything it does, and who wrote it.
     """
     from dataclasses import replace
 
+    under: dict[str, tuple[Page, ...]] = {
+        "changelog": release_pages(),
+        "use-cases": USE_CASE_PAGES,
+        "reference": reference_chapters(),
+        "about": ABOUT_PAGES,
+    }
     out: list[Page] = []
     for page in TOPICS:
         out.append(page)
-        if page.slug == "changelog":
-            out.extend(release_pages())
-        for anchor in CHILDREN.get(page.slug, ()):
-            out.extend(replace(child, parent=page.slug) for child in guide_pages(anchor))
+        out.extend(replace(child, parent=page.slug) for child in under.get(page.slug, ()))
     return tuple(out)
 
 
