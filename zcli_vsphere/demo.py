@@ -10,6 +10,8 @@ It satisfies the small surface the read-only screens use: ``cached``, ``path``,
 
 from __future__ import annotations
 
+import contextlib
+import itertools
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -406,9 +408,36 @@ def load_estate(name: str) -> tuple[dict, dict]:
     the vCenter the pictures actually came from rather than a name typed beside it.
     """
     recorded = json.loads(estate_file(name).read_text())
-    rows = {tag: [{key: _decode(value) for key, value in row.items()} for row in group]
+    rows = {tag: [_managed({key: _decode(value) for key, value in row.items()}, tag)
+                  for row in group]
             for tag, group in recorded["rows"].items()}
     return _overlay(rows), recorded["meta"]
+
+
+def _managed(row: dict, tag: str) -> dict:
+    """One row, with a managed object of the *right type* where the recording has a moref.
+
+    pyVmomi builds a managed object reference client-side — `vim.HostSystem("host-12")` is
+    a real `vim.ManagedEntity` with no connection behind it — and it type-checks the ones
+    it is handed. `ops.recent_events` builds a `vim.event.EventFilterSpec.ByEntity` around
+    whatever `row["obj"]` is, so a stand-in that is merely duck-shaped is refused before
+    the fixture's own event manager is ever reached: the host events pane drew `events
+    unavailable: For "entity" expected type vim.ManagedEntity, but got _Ref`, and the
+    snapshot of it was committed with the error in the picture.
+
+    The old literal avoided this by carrying no `obj` at all outside `vm` and `tpl`, which
+    meant every pane gated on one was dark. A typed reference is the better answer: the
+    panes run, and the code under test is the code that runs against a real vCenter.
+    """
+    from .objects import TYPES
+
+    spec = TYPES.get(tag)
+    moref = row.get("moref")
+    vim_type = getattr(spec, "vim_type", None) if spec else None
+    if moref and vim_type is not None and isinstance(row.get("obj"), _Ref):
+        with contextlib.suppress(Exception):
+            row["obj"] = vim_type(moref)
+    return row
 
 
 def _pressured(stats):
@@ -834,7 +863,14 @@ class _Event:
     what a real vCenter does and what the pane colours on.
     """
 
+    # vCenter numbers events, and `ops._history` reads that number: the newest page and
+    # the paged read below it overlap, and `key` is what tells one event from the same
+    # event seen twice. The fixture had none, so every event that appeared in both was
+    # listed twice the moment the fixture grew a `latestPage` to overlap with.
+    _next_key = itertools.count(1)
+
     def __init__(self, message: str, user: str, minutes: int):
+        self.key = next(_Event._next_key)
         self.fullFormattedMessage = message  # noqa: N815 - pyVmomi's own spelling
         self.userName = user  # noqa: N815
         self.createdTime = _NOW - timedelta(minutes=minutes)  # noqa: N815
@@ -867,12 +903,29 @@ EVENTS = [
 ]
 
 
+# What a real `latestPage` holds. vCenter fills it with the most recent events at
+# creation; `ops.EVENT_PAGE` is the size the paged reads below it use.
+EVENT_PAGE = 10
+
+
 class _Collector:
     """``CreateCollectorForEvents`` hands one of these back."""
 
     def __init__(self, events):
         self._events = events
         self._at = 0
+
+    @property
+    def latestPage(self):  # noqa: N802 - pyVmomi's own spelling
+        """The newest events, which is what a real collector hands over without being asked.
+
+        The fixture had no `latestPage`, so every read through `ops._history` raised, was
+        caught, logged `could not read the newest events`, and fell through to the paged
+        path. The answer still arrived — which is why nothing failed — but demo mode
+        exercised the degraded branch and never the ordinary one, and a warning on every
+        events pane is a warning nobody reads.
+        """
+        return list(self._events[-EVENT_PAGE:])
 
     def ResetCollector(self) -> None:  # noqa: N802 - pyVmomi's own spelling
         """To the newest end, which is where the real one goes and where reading starts."""

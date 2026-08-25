@@ -64,6 +64,28 @@ def _named(app, tag: str, name: str) -> dict:
     raise AssertionError(f"no {tag} named {name} in the fixture — have {have}")
 
 
+def pressing(*keys):
+    """Press these keys, waiting for the app to go quiet after each one.
+
+    `snap_compare(run_before=pressing(...))` pumps a single pause per key, which reads the frame the key
+    started rather than the one it finished — the same "one frame early" this file's own
+    `settle` was written to avoid, and these tests were the ones not using it.
+
+    It shows up as an intermittent snapshot failure that moves between tests, because what
+    is a frame behind depends on how loaded the machine is: `-n auto` runs eighteen workers
+    on this one. The picture that fails is not wrong in an interesting way — a pane visible
+    beside a modal renders one line further on — which is exactly the kind of failure that
+    gets rerun rather than read.
+    """
+    async def run(pilot):
+        await settle(pilot)
+        for key in keys:
+            await pilot.press(key)
+            await settle(pilot)
+
+    return run
+
+
 def test_explorer_without_icons(snap_compare):
     """The fallback is the whole point of the setting, so it is snapshotted too."""
     assert snap_compare(_app(icons=False), terminal_size=SIZE)
@@ -85,7 +107,7 @@ def test_a_detail_page_in_the_light_theme(snap_compare, light_theme):
     """A page with bars, state words and section headings on it — which is where a palette
     that only half switched would show, since those are the colours that come from tables
     rather than from the stylesheet."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=["enter"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("enter"))
 
 
 def test_a_notification_in_the_light_theme(snap_compare, light_theme):
@@ -113,7 +135,7 @@ def test_network_page_lists_each_nic_in_full(snap_compare):
     variable columns are measured from the data now and only cut when they do not fit, and
     this is the picture that says whether they do.
     """
-    assert snap_compare(_app(), terminal_size=SIZE, press=["2", "enter"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("2", "enter"))
 
 
 def test_the_confirmation_for_something_that_cannot_be_undone(snap_compare):
@@ -192,7 +214,7 @@ def test_the_actions_pane_greys_what_the_guest_cannot_answer(snap_compare):
 
 
 def test_settings_screen(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["f10"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("f10"))
 
 
 def test_explorer_hosts_and_clusters(snap_compare):
@@ -202,23 +224,23 @@ def test_explorer_hosts_and_clusters(snap_compare):
 def test_explorer_vms_and_folders(snap_compare):
     """`V` is the lens key. This pressed `tab` until the view bar claimed it, at which
     point the test kept passing while snapshotting the VM list instead."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=["V"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("V"))
 
 
 def test_explorer_storage(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["S"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("S"))
 
 
 def test_explorer_networks(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["N"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("N"))
 
 
 def test_network_list(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["2"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("2"))
 
 
 def test_datastore_list(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["3"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("3"))
 
 
 def test_palette_groups_every_type(snap_compare):
@@ -281,18 +303,18 @@ def test_palette_finds_a_mac_address(snap_compare):
     from zcli_vsphere import inventory
 
     mac = inventory.macs(DemoSession())["vm-44"][0]
-    assert snap_compare(_app(), terminal_size=SIZE, press=["ctrl+k", *mac])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("ctrl+k", *mac))
 
 
 def test_palette_finds_an_ip_address(snap_compare):
     """The other thing you have in your hand — from a firewall log or a ping that answered."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=["ctrl+k", *"10.60.20.4"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("ctrl+k", *"10.60.20.4"))
 
 
 def test_palette_finds_a_guest_hostname(snap_compare):
     """The guest's own name, which is not always the VM's. Every workload here reports a
     domain that appears nowhere in its VM name, so this matches on `guest.hostName` alone."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=["ctrl+k", *"zpod.lab"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("ctrl+k", *"zpod.lab"))
 
 
 def test_palette_no_matches(snap_compare):
@@ -353,11 +375,11 @@ def _seed_catalog(*versions: str) -> None:
 
 def test_template_manager(snap_compare):
     _seed_catalog()
-    assert snap_compare(_app(), terminal_size=SIZE, press=["ctrl+t"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("ctrl+t"))
 
 
 def test_template_manager_empty(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["ctrl+t"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("ctrl+t"))
 
 
 def test_template_add_form(snap_compare):
@@ -375,7 +397,7 @@ def test_template_catalog_pair(snap_compare):
     two can be deployed without being asked eight questions.
     """
     _seed_catalog("13.5", "13.6")
-    assert snap_compare(_app(), terminal_size=SIZE, press=["ctrl+t"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("ctrl+t"))
 
 
 def test_template_property_sheet(snap_compare):
@@ -473,7 +495,7 @@ def test_env_manager(snap_compare):
             },
         )
     )
-    assert snap_compare(_app(), terminal_size=SIZE, press=["ctrl+e"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("ctrl+e"))
 
 
 def _two_envs() -> None:
@@ -541,7 +563,7 @@ def test_env_add_form(snap_compare):
     """Every field the CLI prompts for, including the TLS verify toggle."""
     from zcli_vsphere.tui.app import ZcliApp
 
-    assert snap_compare(ZcliApp(None), terminal_size=SIZE, press=["a"])
+    assert snap_compare(ZcliApp(None), terminal_size=SIZE, run_before=pressing("a"))
 
 
 def test_env_add_form_filled(snap_compare):
@@ -631,7 +653,7 @@ def test_detail_screen_vm(snap_compare):
 def test_related_picker(snap_compare):
     """`v` on any object lists everything reachable from it, grouped by type."""
     assert snap_compare(_app(), terminal_size=SIZE,
-                        press=["down", "down", "down", "down", "enter", "v"])
+                        run_before=pressing("down", "down", "down", "down", "enter", "v"))
 
 
 def test_detail_screen_vapp(snap_compare):
@@ -770,11 +792,11 @@ def test_related_objects_for_a_vm(snap_compare):
 
 
 def test_alarm_pane(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["4"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("4"))
 
 
 def test_alarm_pane_hides_acknowledged(snap_compare):
-    assert snap_compare(_app(), terminal_size=SIZE, press=["4", "a"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("4", "a"))
 
 
 def test_task_pane(snap_compare, monkeypatch):
@@ -791,19 +813,19 @@ def test_task_pane(snap_compare, monkeypatch):
 
     monkeypatch.setattr(panes, "spinner_frame",
                         lambda style=None: Text("⠋", style=style or ""))
-    assert snap_compare(_app(), terminal_size=SIZE, press=["5"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("5"))
 
 
 def test_search_pane(snap_compare):
     """Every object, filtered live. `esxi1` hits VMs, hosts and datastores at once, and
     each row carries the same type marker the tree uses."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=[_view_key("search"), *"esxi1"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing(_view_key("search"), *"esxi1"))
 
 
 def test_search_view_options(snap_compare):
     """Ctrl+F: the three controls, with the rule that ties them stated on the row it
     applies to rather than left to be discovered by pressing enter."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=[_view_key("search"), "f9"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing(_view_key("search"), "f9"))
 
 
 def _seed_release_feeds() -> None:
@@ -954,7 +976,7 @@ def test_log_viewer_at_warning(snap_compare):
 
 def test_help_overlay(snap_compare):
     """The overlay exists because Ctrl+E and 8 were undiscoverable without it."""
-    assert snap_compare(_app(), terminal_size=SIZE, press=["question_mark"])
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=pressing("question_mark"))
 
 
 def test_events_pane_filtered(snap_compare):

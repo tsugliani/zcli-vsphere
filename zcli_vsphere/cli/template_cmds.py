@@ -11,7 +11,7 @@ import typer
 from rich.padding import Padding
 from rich.text import Text
 
-from .. import config, inventory, ovf, render, theme
+from .. import config, importer, ovf, render, theme
 from ..errors import UsageError, ZcliError
 from ..objects import human_bytes, plural
 from .across import report_unreachable
@@ -145,16 +145,33 @@ def template_list(
     # opposite next actions.
     names = state.env_names(everywhere)
     synced: dict[str, set[str] | None] = {}
+    elsewhere: dict[str, dict[str, list[str]]] = {}
     unreachable: list[tuple[str, str]] = []
     for name in names or []:
         try:
             session = state.session(name)
-            synced[session.env.name] = {
-                row.get("name", "") for row in inventory.rows_for(session, "tpl")}
+            # In *that* environment's folder. Asked per environment because it is a
+            # different question per environment: the folder resolves from the
+            # environment's own settings, with `$dc` expanded to its own datacenter.
+            synced[session.env.name], elsewhere[session.env.name] = (
+                importer.synced_names(session, cfg))
         except Exception as exc:  # noqa: BLE001 - one environment must not end the listing
             synced[name] = None
             unreachable.append((name, exc.message if isinstance(exc, ZcliError) else str(exc)))
             continue
+
+    if not synced:
+        # No environment named: the current one, which is what the table has always shown.
+        # Above the JSON rather than below it, where it used to be — `--json template list`
+        # answered `"synced": {}` while the table beside it answered the question, and the
+        # payload is the surface that cannot be read around.
+        try:
+            session = state.session()
+            synced[session.env.name], elsewhere[session.env.name] = (
+                importer.synced_names(session, cfg))
+        except Exception as exc:  # noqa: BLE001 - the catalog still lists fine offline
+            unreachable.append(("the current environment",
+                                exc.message if isinstance(exc, ZcliError) else str(exc)))
 
     if state.as_json:
         render.print_json(
@@ -171,6 +188,11 @@ def template_list(
                     # and the payload never carried at all.
                     "synced": {name: (t.name in found) if found is not None else None
                                for name, found in synced.items()},
+                    # And where the same-named template actually is, when it is not ours.
+                    # "no" and "no, and there is one over there" lead to different next
+                    # actions, and the pane has said which since it learned to.
+                    "elsewhere": {name: paths for name, other in elsewhere.items()
+                                  for paths in [other.get(t.name, [])] if paths},
                 }
                 for t in cfg.templates.values()
             ]
@@ -188,16 +210,6 @@ def template_list(
             )
         )
         return
-
-    if not synced:
-        # No environment named and none resolvable: the catalog still lists.
-        try:
-            session = state.session()
-            synced[session.env.name] = {
-                row.get("name", "") for row in inventory.rows_for(session, "tpl")}
-        except Exception as exc:  # noqa: BLE001 - the catalog still lists fine offline
-            unreachable.append(("the current environment",
-                                exc.message if isinstance(exc, ZcliError) else str(exc)))
 
     grid = render.grid(padding=(0, 1))
     grid.add_column("NAME", width=20)
@@ -232,7 +244,10 @@ def template_list(
             human_bytes(cached.stat().st_size) if cached.exists() else theme.DASH,
             *[Text("?", style="warn") if found is None
               else Text(f"{theme.OK} synced", style="ok") if tpl.name in found
-              else Text(theme.DASH, style="muted") for found in synced.values()],
+              else Text(f"{theme.WARN} elsewhere", style="warn")
+              if elsewhere.get(name, {}).get(tpl.name)
+              else Text(theme.DASH, style="muted")
+              for name, found in synced.items()],
             *([] if synced else [Text(theme.DASH, style="muted")]),
         )
 

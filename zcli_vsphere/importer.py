@@ -672,6 +672,43 @@ def synced_folder(session, cfg=None) -> str:
         return ""
 
 
+def synced_names(session, cfg=None) -> tuple[set[str], dict[str, list[str]]]:
+    """This catalog's copies on one environment, and the same-named strangers beside them.
+
+    The question every surface asks, asked once. "Is it synced" means *this catalog's copy
+    is in this environment's folder* — not that a template of that name exists somewhere on
+    the vCenter. `find_synced` has refused the loose reading since a production vCenter
+    reported `zbox-13.5` as synced when the catalog had never put one there, and `unsync`
+    would have destroyed another team's template; the catalog screen and the deploy picker
+    both filter the same way. The listing did not, and read a stranger as a copy.
+
+    Per environment, because there is no other way to ask it. The folder resolves from that
+    environment's own settings — `$dc` expands to *that* vCenter's datacenter, and an
+    environment may override the path outright — so two environments are two questions,
+    not one answer shown twice.
+
+    Returns the names that are ours, and, for the rest, where the same-named template
+    actually is. A bare "no" and "no, and there is one over there" lead to different next
+    actions, which is why the second half is carried rather than dropped.
+    """
+    from . import inventory
+
+    folder = synced_folder(session, cfg)
+    ours: set[str] = set()
+    strangers: dict[str, list[str]] = {}
+    for row in inventory.rows_for(session, "tpl"):
+        name, path = row.get("name", ""), row.get("path", "")
+        # No folder resolved — no config, or a session that cannot name its datacenter.
+        # Fall back to the name, which is what every one of these did before there was a
+        # folder to check: a tool that stops finding anything because it cannot read a
+        # setting is worse than one that is imprecise.
+        if not folder or path == f"{folder}/{name}":
+            ours.add(name)
+        else:
+            strangers.setdefault(name, []).append(path)
+    return ours, strangers
+
+
 def find_synced(session, name: str, *, folder: str | None = None) -> dict | None:
     """This catalog template's copy on the connected environment — in *our* folder.
 

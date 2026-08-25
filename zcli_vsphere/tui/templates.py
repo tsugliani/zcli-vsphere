@@ -17,7 +17,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Input, Static
 
-from .. import config, importer, inventory, ovf, theme
+from .. import config, importer, ovf, theme
 from ..errors import fault_text
 from ..objects import human_bytes, plural
 from ..vsphere import env_of
@@ -467,13 +467,7 @@ class TemplateScreen(DeployRunner, Screen):
         on_env: set[str] = set()
         self._on_other: dict[str, list[str]] = {}
         with contextlib.suppress(Exception):
-            folder = importer.synced_folder(self.app.session, cfg)
-            for row in inventory.rows_for(self.app.session, "tpl"):
-                name, path = row.get("name", ""), row.get("path", "")
-                if not folder or path == f"{folder}/{name}":
-                    on_env.add(name)
-                else:
-                    self._on_other.setdefault(name, []).append(path)
+            on_env, self._on_other = importer.synced_names(self.app.session, cfg)
         self._on_env = on_env
 
         table = self.query_one("#catalog", DataTable)

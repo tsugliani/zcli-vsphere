@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from zcli_vsphere import lifecycle
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 
@@ -55,6 +57,29 @@ def isolated_config(request, tmp_path, monkeypatch):
             "ZCLI_VSPHERE_TEST_ENV",
         ):
             monkeypatch.delenv(var, raising=False)
+
+    # The two things in this app that go to somewhere other than a vCenter. `ReleaseScreen`
+    # fetches on mount when nothing is cached — and in a test *nothing is ever cached*, the
+    # config directory being new every time — so opening that pane made a real HTTPS call
+    # to virten.net on a worker thread. The suite says it is hermetic in its first line and
+    # was not.
+    #
+    # Worse than the call was where the answer landed. The thread outlives the test that
+    # started it, `lifecycle.save` asks for the config directory when it *writes*, and by
+    # then the variable above points at whichever test is running now. So a later test read
+    # a release feed it had never seeded, its host page said `newest build on its release
+    # line · release data 4s ago` where the picture says `no release data`, and which test
+    # that hit depended on the network and the scheduler. Three different snapshots failed
+    # that way across a morning of runs.
+    #
+    # Tests that want a feed seed one — `_seed_release_feeds` — which is both hermetic and
+    # a truer test, since it fixes the content instead of asking the internet for it.
+    def _no_network(*args, **kwargs):
+        raise RuntimeError(
+            "the unit suite is hermetic: seed a feed rather than fetching one")
+
+    monkeypatch.setattr(lifecycle, "refresh", _no_network)
+    monkeypatch.setattr(lifecycle, "refresh_all", _no_network)
     yield
 
 

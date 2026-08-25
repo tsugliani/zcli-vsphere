@@ -269,7 +269,11 @@ def test_an_unreachable_environment_is_unknown_rather_than_not_synced(monkeypatc
 
     result, _done = run(monkeypatch, ["--json", "template", "list", "--all-envs"],
                         session=answering,
-                        rows=[{"name": "zbox-13.6", "moref": "vm-1", "tag": "tpl"}])
+                        rows=[{"name": "zbox-13.6", "moref": "vm-1", "tag": "tpl",
+                               # In this environment's own folder: "synced" means this
+                               # catalog's copy, and a row with no path is not one.
+                               "path": f"{config.load().template_folder}/zbox-13.6"
+                                       .replace("$dc", "dc")}])
 
     import json
 
@@ -280,6 +284,42 @@ def test_an_unreachable_environment_is_unknown_rather_than_not_synced(monkeypatc
     assert payload[0]["synced"] == {"up": True, "down": None}, (
         "an environment that would not answer is reported as a definite no")
     assert "down" in result.stderr and "unreachable" in result.stderr
+
+
+def test_a_same_named_template_outside_our_folder_is_not_reported_as_synced(monkeypatch):
+    """`synced` is per environment, and it means *this catalog's copy*, not the name.
+
+    Every other surface asks it that way. `find_synced` refuses a same-named template
+    outside the folder — its docstring is the bug report, from a vCenter where `unsync`
+    would have destroyed another team's template — and the TUI's catalog screen and the
+    deploy picker both filter on `importer.synced_folder`. The listing did not: it took
+    every template on the vCenter by name, so a stranger sharing a name read as `✓ synced`.
+
+    It matters most across environments, which is where this listing is used. Each one
+    resolves its own folder — `$dc` expands to *that* vCenter's datacenter, and an
+    environment may override the path outright — so the answer is not one lookup shown in
+    several columns. It is a different question per column.
+    """
+    import json
+
+    from zcli_vsphere import config
+
+    _catalog(monkeypatch, **{"zbox-13.6": {}})
+    # `$dc` expands to the datacenter *this* session reports, which the stub calls `dc`.
+    folder = config.load().template_folder.replace("$dc", "dc")
+
+    # The same name, in somebody else's folder on the same vCenter.
+    result, _done = run(monkeypatch, ["--json", "template", "list"],
+                        rows=[{"name": "zbox-13.6", "moref": "vm-9", "tag": "tpl",
+                               "path": "/dc/vm/somebody-elses/zbox-13.6"}])
+    assert json.loads(result.stdout)[0]["synced"] == {"lab": False}, (
+        "a template of the same name elsewhere on the vCenter is not this catalog's copy")
+
+    # And the real one, in ours, still reads as synced.
+    result, _done = run(monkeypatch, ["--json", "template", "list"],
+                        rows=[{"name": "zbox-13.6", "moref": "vm-1", "tag": "tpl",
+                               "path": f"{folder}/zbox-13.6"}])
+    assert json.loads(result.stdout)[0]["synced"] == {"lab": True}
 
 
 def test_an_unreachable_environment_is_named_beside_the_catalog(monkeypatch):
