@@ -58,6 +58,45 @@ from capture_size import CLI_WIDTH  # noqa: E402
 sys.path.insert(0, str(ROOT))
 from zcli_vsphere import config  # noqa: E402
 
+# ── the one capture that changes an estate ───────────────────────────────────────────
+#
+# `vm hw upgrade` works once per machine. After it the VM is at the newest version and the
+# same command answers "Virtual machine compatibility is already up-to-date" and exits 5 —
+# so a capture pointed at a VM that stays produces a real picture once and a refusal at
+# every refresh after. That is not hypothetical: this shot was pointed at `zbox-03`, went
+# stale the moment `zbox-03` had been upgraded, and the website carried a hardware-upgrade
+# picture from a previous generation until somebody noticed.
+#
+# So the machine is made for the picture. `zbox-13.6` deploys at vmx-14 and lands powered
+# off, which is exactly the state the shot needs; the upgrade in the picture is a real one;
+# and the VM is destroyed before the run ends. Nothing in the lab is left changed, and the
+# next refresh takes the same picture rather than a photograph of a refusal.
+#
+# Deployed first and destroyed last, outside the pool: a `vm rm` racing the capture that
+# needs the machine is the one ordering this must not get wrong.
+STAGED_VM = "zbox-hwshot"
+
+# The other way a capture may name a mutating verb: because the picture *is* the tool
+# refusing it. `vm-hw-refused` upgrades a running VM, which vSphere will not do, and the
+# refusal is the whole content of the shot. Nothing changes, which is why it is safe — and
+# what makes that checkable is the exit code, so a shot listed here must expect a non-zero
+# one. A refusal capture that expects success is a capture that succeeded in changing
+# something.
+REFUSALS = frozenset({"vm-hw-refused"})
+
+STAGED: dict[str, dict[str, list[list[str]]]] = {
+    "vm-hw-upgrade": {
+        # `rm` first, so a run that died before its teardown does not leave a machine that
+        # is already upgraded — which would make this shot fail exactly the way it fails
+        # when it is pointed at a VM that stays.
+        "make": [["vm", "rm", STAGED_VM, "-y"], ["vm", "deploy", "--template", "zbox-13.6",
+                                                 "--name", STAGED_VM]],
+        "drop": [["vm", "rm", STAGED_VM, "-y"]],
+    },
+}
+
+
+
 # (name, [command], expected exit, environment). The terminal width is not part of a shot:
 # it comes from `tools/capture_size.py`, which the TUI snapshots read too, because the two
 # surfaces sit side by side on every page of the website and two widths there is the
@@ -148,16 +187,10 @@ SHOTS: list[tuple] = [
     # first line of each.
     ("ds-mount-plan", ["--dry-run", "datastore", "add", "NFS-06",
                        "--server", "nfs.zcli-qa.zpod.io", "--folder", "/NFS-06"]),
-    # The hardware upgrade, which is a *change* and is captured deliberately: it is
-    # additive, reversible only by editing the VM's files, and taken on `zbox-04` — a box
-    # built for these pictures, parked off, and holding nothing. It is the one guest in the
-    # lab no other capture reads: `zbox-35` and `zbox-36` have to stay running for the Tools
-    # and data-set shots, and the two `zbox-duplicate` rows cannot be named unambiguously,
-    # which is the whole point of them. The rule the list follows is that
-    # a screenshot is not worth changing an estate for; this one is the change the page is
-    # about, on a machine that exists to be changed. Data sets need hardware 20 and the
-    # template deploys at 14, so this is also the step that makes the pages below possible.
-    ("vm-hw-upgrade", ["vm", "hw", "upgrade", "zbox-04", "-y"]),
+    # The hardware upgrade, which is a *change* and is captured deliberately — on a machine
+    # made for the picture and destroyed after it. See `STAGED` below for why it cannot be
+    # pointed at a VM that stays.
+    ("vm-hw-upgrade", ["vm", "hw", "upgrade", STAGED_VM, "-y"]),
     ("vm-hw-refused", ["vm", "hw", "upgrade", "zbox-35", "-y"], 2),
     # Data sets, read rather than written. The access columns are the point of the picture:
     # `GUEST` is what decides whether the feature does anything at all, and the one set to
@@ -197,6 +230,11 @@ REFUSED_VERBS = frozenset({
     "destroy", "delete", "create", "deploy", "clone", "move", "migrate", "sync",
     "maintenance", "evacuate", "revert", "add", "edit", "set", "connect", "disconnect",
     "keys", "acknowledge", "ack", "enter", "exit",
+    # `upgrade` was missing, and the one capture that changes an estate travelled through
+    # this list unnoticed because of it — documented in a comment as an exception while
+    # the guard believed it was an ordinary read. It is refused now, and the exception is
+    # declared in `STAGED` below where a reader will find it.
+    "upgrade",
 })
 
 # Group names, not actions. `net list` and `vm net targets` read; `net` is refused only
@@ -322,7 +360,11 @@ def capture(env: str, name: str, argv: list[str], width: int,
     import tempfile
 
     ok, verb = is_read_only(argv)
-    if not ok:
+    # The exemption is by shot name, never by verb: the refused list stays complete, and a
+    # capture is let through only when `STAGED` says this tool built the machine it changes
+    # and will destroy it in the same run. A new mutating shot is refused until somebody
+    # writes down how it stages itself, which is the question that matters.
+    if not ok and name not in STAGED and name not in REFUSALS:
         return False, (f"  ! {name}: refused — `{verb}` can change an estate, and a "
                        "screenshot is not a reason to")
 
@@ -360,6 +402,22 @@ def capture(env: str, name: str, argv: list[str], width: int,
     return True, f"  ✓ {name}  ({sizes})"
 
 
+def stage(env: str, argv: list[str]) -> tuple[bool, str]:
+    """Run one staging command against the lab.
+
+    Deliberately not `capture`: these are the commands `is_read_only` exists to refuse, and
+    they are allowed here because they are not pictures — they build the machine a picture
+    needs and then remove it. Nothing they do is written to `docs/`.
+    """
+    result = subprocess.run(
+        ["uv", "run", "zcli-vsphere", "-e", env, *argv],
+        cwd=ROOT, capture_output=True, text=True,
+        env={**os.environ, "ZCLI_VSPHERE_CONFIG_DIR": str(CAPTURE_CONFIG),
+             "COLUMNS": str(CLI_WIDTH)},
+    )
+    return result.returncode == 0, (result.stderr or result.stdout).strip()[:110]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("env", help="which registered environment to capture against")
@@ -384,21 +442,49 @@ def main() -> None:
     # one's files, so there is no reason to make them wait for each other. Six at a time
     # takes the same run to 18 s.
     failed = []
-    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        started = []
-        for shot in wanted:
-            name, argv = shot[0], shot[1]
-            expect = shot[2] if len(shot) > 2 else 0
-            env = shot[3] if len(shot) > 3 else args.env
-            started.append((name, pool.submit(capture, env, name, argv, CLI_WIDTH, expect)))
-        # Reported in the order the shots are declared, not the order they finish: this
-        # list is read against `SHOTS` when a picture looks wrong, and a jumbled one is
-        # the same list with the useful part taken out.
-        for name, future in started:
-            ok, line = future.result()
-            print(line)
-            if not ok:
+    # Staging runs before the pool and teardown after it, both outside the concurrency:
+    # a `vm rm` racing the capture that needs the machine is the one ordering here that
+    # must not go wrong. `make` for a shot that is not being taken is work nobody asked
+    # for, so only the wanted shots are staged.
+    staging = {name: STAGED[name] for name, *_ in wanted if name in STAGED}
+    for name, plan in staging.items():
+        for argv in plan["make"]:
+            ok, said = stage(args.env, argv)
+            # `make` starts by removing a machine that is usually not there, and a removal
+            # that finds nothing is the ordinary case rather than a failure.
+            if not ok and argv[:2] != ["vm", "rm"]:
+                print(f"  ! {name}: could not be staged — {' '.join(argv)}: {said}")
                 failed.append(name)
+        if name not in failed:
+            print(f"  · staged {name} on {STAGED_VM}")
+    try:
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            started = []
+            for shot in wanted:
+                name, argv = shot[0], shot[1]
+                if name in failed:
+                    continue
+                expect = shot[2] if len(shot) > 2 else 0
+                env = shot[3] if len(shot) > 3 else args.env
+                started.append(
+                    (name, pool.submit(capture, env, name, argv, CLI_WIDTH, expect)))
+            # Reported in the order the shots are declared, not the order they finish: this
+            # list is read against `SHOTS` when a picture looks wrong, and a jumbled one is
+            # the same list with the useful part taken out.
+            for name, future in started:
+                ok, line = future.result()
+                print(line)
+                if not ok:
+                    failed.append(name)
+    finally:
+        # However the run ended, including a keyboard interrupt: a machine left behind is
+        # both litter in somebody's lab and the thing that makes the next run fail, since
+        # a leftover is already upgraded.
+        for plan in staging.values():
+            for argv in plan["drop"]:
+                ok, said = stage(args.env, argv)
+                print(f"  · removed {STAGED_VM}" if ok
+                      else f"  ! {STAGED_VM} could not be removed: {said}")
     if failed:
         sys.exit(f"{len(failed)} failed: {', '.join(failed)}")
 

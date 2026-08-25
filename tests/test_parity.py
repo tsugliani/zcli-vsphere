@@ -1530,16 +1530,40 @@ def test_no_website_capture_can_change_an_estate():
     from pathlib import Path
 
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-    from cli_shots import SHOTS, is_read_only
+    from cli_shots import REFUSALS, SHOTS, STAGED, STAGED_VM, is_read_only
 
     offenders = [(shot[0], word) for shot in SHOTS
-                 for ok, word in [is_read_only(shot[1])] if not ok]
+                 for ok, word in [is_read_only(shot[1])] if not ok
+                 if shot[0] not in STAGED and shot[0] not in REFUSALS]
     assert not offenders, "captures that can change an estate: " + str(offenders)
 
     # And the check itself has teeth.
     assert is_read_only(["vm", "shutdown", "vcsa", "-y"]) == (False, "shutdown")
     assert is_read_only(["host", "maintenance", "enter", "esxi11"])[0] is False
     assert is_read_only(["vm", "net", "targets", "vcsa"]) == (True, "")
+    # `upgrade` travelled through this list for eight releases because nobody had added
+    # the word, so the one capture that changes an estate was passing as an ordinary read.
+    assert is_read_only(["vm", "hw", "upgrade", "zbox-04", "-y"]) == (False, "upgrade")
+
+    # A shot may change an estate only where `STAGED` says this tool builds the machine and
+    # removes it again — both halves, or a refresh leaves something behind in somebody's
+    # lab, and the leftover is what makes the *next* refresh fail.
+    # A refusal capture is safe because the tool refuses it, and the exit code is what
+    # says so: one that expects success is one that changed something.
+    for shot in SHOTS:
+        if shot[0] in REFUSALS:
+            assert len(shot) > 2 and shot[2] != 0, (
+                f"{shot[0]} is listed as a refusal and expects success")
+
+    for name, plan in STAGED.items():
+        assert name in {shot[0] for shot in SHOTS}, f"{name} stages a shot that is gone"
+        assert plan["make"] and plan["drop"], f"{name} is staged and never cleaned up"
+        assert any(STAGED_VM in argv for argv in plan["drop"]), (
+            f"{name} does not remove {STAGED_VM}")
+        # Whatever it touches has to be the machine it made, never one the lab keeps.
+        for argv in plan["make"] + plan["drop"]:
+            named = [word for word in argv if not word.startswith("-")]
+            assert STAGED_VM in named, f"{name} stages something other than {STAGED_VM}: {argv}"
 
 
 def test_no_json_row_carries_a_drawing():
