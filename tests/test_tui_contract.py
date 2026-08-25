@@ -4927,11 +4927,12 @@ def test_a_pool_shows_what_the_h5_client_shows():
             return screen._sections().plain
 
     workloads = asyncio.run(page("zpod-workloads"))
-    # What a pool shows whatever is in it. `configured`, `demand` and `pressure` are the
-    # other three rows and they need guests: `zpod-workloads` is a real pool on `zcli-qa`
-    # with a real reservation and nothing running in it yet, which is what a pool looks
-    # like the day it is made.
-    for expected in ("shares", "reservation", "limit", "reserved", "in use", "consumed"):
+    # `configured` and `demand` are back, `zpod-workloads` having two guests in it now.
+    # `pressure` is not, and should not be: ballooning and swapping appear when a host has
+    # started taking memory back, and "0 MB ballooned" beside a real swap figure is a row
+    # readers learn to skip.
+    for expected in ("shares", "reservation", "limit", "configured", "reserved",
+                     "in use", "demand", "consumed"):
         assert expected in workloads, f"{expected!r} missing"
     assert "[ ] expandable" in workloads, "this pool is capped, and should say so"
     assert "unreserved" in workloads
