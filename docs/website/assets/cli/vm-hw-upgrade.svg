@@ -19,38 +19,38 @@
         font-weight: 700;
     }
 
-    .terminal-249966347-matrix {
+    .terminal-300232460-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-249966347-title {
+    .terminal-300232460-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-249966347-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-249966347-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-249966347-r3 { fill: #ced6e0 }
-.terminal-249966347-r4 { fill: #61bc8d }
-.terminal-249966347-r5 { fill: #5fb6b6 }
-.terminal-249966347-r6 { fill: #737e8c }
+    .terminal-300232460-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-300232460-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-300232460-r3 { fill: #ced6e0 }
+.terminal-300232460-r4 { fill: #61bc8d }
+.terminal-300232460-r5 { fill: #5fb6b6 }
+.terminal-300232460-r6 { fill: #737e8c }
     </style>
 
     <defs>
-    <clipPath id="terminal-249966347-clip-terminal">
+    <clipPath id="terminal-300232460-clip-terminal">
       <rect x="0" y="0" width="1121.3999999999999" height="96.6" />
     </clipPath>
-    <clipPath id="terminal-249966347-line-0">
+    <clipPath id="terminal-300232460-line-0">
     <rect x="0" y="1.5" width="1122.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-249966347-line-1">
+<clipPath id="terminal-300232460-line-1">
     <rect x="0" y="25.9" width="1122.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-249966347-line-2">
+<clipPath id="terminal-300232460-line-2">
     <rect x="0" y="50.3" width="1122.4" height="24.65"/>
             </clipPath>
     </defs>
@@ -62,13 +62,13 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-249966347-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-300232460-clip-terminal)">
     
-    <g class="terminal-249966347-matrix">
-    <text class="terminal-249966347-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-249966347-line-0)">$&#160;</text><text class="terminal-249966347-r2" x="24.4" y="20" textLength="585.6" clip-path="url(#terminal-249966347-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vm&#160;hw&#160;upgrade&#160;zbox-03&#160;-y</text><text class="terminal-249966347-r3" x="1122.4" y="20" textLength="12.2" clip-path="url(#terminal-249966347-line-0)">
-</text><text class="terminal-249966347-r3" x="1122.4" y="44.4" textLength="12.2" clip-path="url(#terminal-249966347-line-1)">
-</text><text class="terminal-249966347-r4" x="36.6" y="68.8" textLength="12.2" clip-path="url(#terminal-249966347-line-2)">✓</text><text class="terminal-249966347-r5" x="61" y="68.8" textLength="122" clip-path="url(#terminal-249966347-line-2)">hardware&#160;&#160;</text><text class="terminal-249966347-r3" x="183" y="68.8" textLength="463.6" clip-path="url(#terminal-249966347-line-2)">vmx-14&#160;→&#160;vmx-22&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-249966347-r6" x="646.6" y="68.8" textLength="475.8" clip-path="url(#terminal-249966347-line-2)">the&#160;guest&#160;sees&#160;new&#160;devices&#160;at&#160;next&#160;boot</text><text class="terminal-249966347-r3" x="1122.4" y="68.8" textLength="12.2" clip-path="url(#terminal-249966347-line-2)">
-</text><text class="terminal-249966347-r3" x="1122.4" y="93.2" textLength="12.2" clip-path="url(#terminal-249966347-line-3)">
+    <g class="terminal-300232460-matrix">
+    <text class="terminal-300232460-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-300232460-line-0)">$&#160;</text><text class="terminal-300232460-r2" x="24.4" y="20" textLength="585.6" clip-path="url(#terminal-300232460-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;vm&#160;hw&#160;upgrade&#160;zbox-04&#160;-y</text><text class="terminal-300232460-r3" x="1122.4" y="20" textLength="12.2" clip-path="url(#terminal-300232460-line-0)">
+</text><text class="terminal-300232460-r3" x="1122.4" y="44.4" textLength="12.2" clip-path="url(#terminal-300232460-line-1)">
+</text><text class="terminal-300232460-r4" x="36.6" y="68.8" textLength="12.2" clip-path="url(#terminal-300232460-line-2)">✓</text><text class="terminal-300232460-r5" x="61" y="68.8" textLength="122" clip-path="url(#terminal-300232460-line-2)">hardware&#160;&#160;</text><text class="terminal-300232460-r3" x="183" y="68.8" textLength="463.6" clip-path="url(#terminal-300232460-line-2)">vmx-14&#160;→&#160;vmx-22&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-300232460-r6" x="646.6" y="68.8" textLength="475.8" clip-path="url(#terminal-300232460-line-2)">the&#160;guest&#160;sees&#160;new&#160;devices&#160;at&#160;next&#160;boot</text><text class="terminal-300232460-r3" x="1122.4" y="68.8" textLength="12.2" clip-path="url(#terminal-300232460-line-2)">
+</text><text class="terminal-300232460-r3" x="1122.4" y="93.2" textLength="12.2" clip-path="url(#terminal-300232460-line-3)">
 </text>
     </g>
     </g>
