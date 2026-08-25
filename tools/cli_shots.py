@@ -604,36 +604,28 @@ def main() -> None:
     # one's files, so there is no reason to make them wait for each other. Six at a time
     # takes the same run to 18 s.
     failed = []
-    # Staging runs before the pool and teardown after it, both outside the concurrency:
-    # a `vm rm` racing the capture that needs the machine is the one ordering here that
-    # must not go wrong. `make` for a shot that is not being taken is work nobody asked
-    # for, so only the wanted shots are staged.
     staging = {name: STAGED[name] for name, *_ in wanted if name in STAGED}
-    for name, plan in staging.items():
+
+    # Any leftover from a run that died before its teardown, removed before a single
+    # picture is taken. A staged machine is visible to every other command against that
+    # vCenter, so one left lying about turns up in captures that have nothing to do with
+    # it.
+    for plan in staging.values():
         for argv in plan["make"]:
-            ok, said = stage(args.env, argv)
-            # `make` starts by removing a machine that is usually not there, and a removal
-            # that finds nothing is the ordinary case rather than a failure.
-            if not ok and argv[:2] != ["vm", "rm"]:
-                print(f"  ! {name}: could not be staged — {' '.join(argv)}: {said}")
-                failed.append(name)
-        if name not in failed:
-            print(f"  · staged {name} on {STAGED_VM}")
+            if argv[:2] == ["vm", "rm"]:
+                stage(args.env, argv)
+
+    plain = [shot for shot in wanted if shot[0] not in staging]
     try:
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             started = []
-            for shot in wanted:
+            for shot in plain:
                 name, argv = shot[0], shot[1]
-                if name in failed:
-                    continue
                 expect = shot[2] if len(shot) > 2 else 0
                 env = shot[3] if len(shot) > 3 else args.env
-                # Measured for every shot but the ones that change something: a probe runs
-                # the command a second time, and running `vm hw upgrade` twice is one
-                # upgrade too many. Those are narrow anyway — a result, not a table.
                 started.append((name, pool.submit(
                     capture, env, name, argv, expect,
-                    measure=name not in STAGED and name not in REFUSALS)))
+                    measure=name not in REFUSALS)))
             # Reported in the order the shots are declared, not the order they finish: this
             # list is read against `SHOTS` when a picture looks wrong, and a jumbled one is
             # the same list with the useful part taken out.
@@ -642,6 +634,35 @@ def main() -> None:
                 print(line)
                 if not ok:
                     failed.append(name)
+
+        # And the staged ones last, one at a time, with nothing else running.
+        #
+        # The machine a staged shot builds exists on the vCenter while it is being
+        # photographed, and every other capture is a picture *of that vCenter*. Running it
+        # alongside the pool put `zbox-hwshot` into `find zbox`, into `--all-envs find` and
+        # into the VM list of a portgroup — three pictures on the website showing a machine
+        # that exists for four seconds a year. Renaming it would have fixed two of those:
+        # `net-info` lists whatever is attached to the network, whatever it is called.
+        for shot in wanted:
+            name = shot[0]
+            if name not in staging:
+                continue
+            plan, built = staging[name], True
+            for argv in plan["make"]:
+                ok, said = stage(args.env, argv)
+                if not ok and argv[:2] != ["vm", "rm"]:
+                    print(f"  ! {name}: could not be staged — {' '.join(argv)}: {said}")
+                    failed.append(name)
+                    built = False
+            if not built:
+                continue
+            print(f"  · staged {name} on {STAGED_VM}")
+            expect = shot[2] if len(shot) > 2 else 0
+            env = shot[3] if len(shot) > 3 else args.env
+            ok, line = capture(env, name, shot[1], expect, measure=False)
+            print(line)
+            if not ok:
+                failed.append(name)
     finally:
         # However the run ended, including a keyboard interrupt: a machine left behind is
         # both litter in somebody's lab and the thing that makes the next run fail, since

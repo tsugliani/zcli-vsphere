@@ -244,7 +244,11 @@ def test_datastore_list(snap_compare):
 
 
 def test_palette_groups_every_type(snap_compare):
-    keys = ["ctrl+k", *"zpod"]
+    # `zbox`, because the CLI capture beside this one on the website runs `find zbox` and a
+    # page that answers one question twice has to ask it once. It was `zpod`, which matches
+    # the *domain* — so the two halves of `find.html` searched for different things, which
+    # is the one thing those pairs exist not to do.
+    keys = ["ctrl+k", *"zbox"]
     assert snap_compare(_app(), terminal_size=SIZE, press=keys)
 
 
