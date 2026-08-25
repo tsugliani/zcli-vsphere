@@ -1991,7 +1991,11 @@ PCT_CELL = 7
 # the "123G" a memory cell carries. Column width is one of these plus the bar.
 CPU_FIGURES = 6
 MEM_FIGURES = 11
-NET_COL = 9
+# `11.7` and its gutter. The unit is in the line under the table rather than on every row:
+# four cells per host of `MB/s` is what the uptime column is made of.
+NET_COL = 5
+# `5d`, `22h`, `365d`, right-aligned under its own heading.
+UPTIME_COL = 5
 
 
 def _load_pct(part: float, whole: float) -> float:
@@ -2039,8 +2043,8 @@ def host_table_fit(hosts, *, width: int, settings=None) -> tuple[int, int, bool]
     Three bars share a host row, so the space is split three ways before the setting and
     the bounds are applied — otherwise each bar would claim the whole pane.
     """
-    offset = 3 + max([14] + [len(name) for name, *_ in hosts]) + 2
-    fixed = NET_COL + CPU_FIGURES + 2 * MEM_FIGURES
+    offset = 3 + max([14] + [_cells(name) for name, *_ in hosts]) + 2
+    fixed = NET_COL + UPTIME_COL + CPU_FIGURES + 2 * MEM_FIGURES
     share = (width - offset - fixed) // 3
     cells = theme.bar_cells(share, settings)
     needed = offset + fixed + 3 * cells
@@ -2048,10 +2052,17 @@ def host_table_fit(hosts, *, width: int, settings=None) -> tuple[int, int, bool]
 
 
 def _host_rows(hosts, cells: int) -> list:
-    """One row per host: HOST · CPU · MEM CONSUMED · MEM ACTIVE · NET · UP."""
+    """One row per host: HOST · CPU · MEM CONSUMED · MEM ACTIVE · NET · UP.
+
+    Uptime is a column with a heading over it, at the end where the eye lands after the
+    numbers. It rode beside the host's name for one release — untitled, which is how it
+    was reported — because a column costs cells the three bars did not have; the cells came
+    from `MB/s`, said once under the table instead of on every row.
+    """
     cpu_col, mem_col = cells + CPU_FIGURES, cells + MEM_FIGURES
     header = Text(
-        f"{'CPU':<{cpu_col}}{'MEM CONSUMED':<{mem_col}}{'MEM ACTIVE':<{mem_col}}NET",
+        f"{'CPU':<{cpu_col}}{'MEM CONSUMED':<{mem_col}}{'MEM ACTIVE':<{mem_col}}"
+        f"{'NET':>{NET_COL - 1}} {'UP':>{UPTIME_COL}}",
         style=theme.MUTED,
     )
     rows = [("HOST", header, None)]
@@ -2061,9 +2072,15 @@ def _host_rows(hosts, cells: int) -> list:
                              bar_width=cells, pad=mem_col))
         line.append(bar_cell(active_pct, f"{sample.mem_active_gb:.0f}G",
                              bar_width=cells, pad=mem_col))
-        line.append(f"{sample.net_kbps / 1024:>4.1f} MB/s", style=theme.MAC)
-        rows.append((_label(mark, name, uptime), line, None))
+        line.append(f"{sample.net_kbps / 1024:>{NET_COL - 1}.1f} ", style=theme.MAC)
+        line.append(f"{uptime:>{UPTIME_COL}}", style=theme.MUTED)
+        rows.append((_label(mark, name), line, None))
     return rows
+
+
+def _cells(label) -> int:
+    """How wide a label is, whether it was written as text or as a coloured `Text`."""
+    return label.cell_len if isinstance(label, Text) else len(str(label))
 
 
 # The HA marks and what each is drawn in. Amber for the primary, because amber is what
@@ -2075,24 +2092,20 @@ def _host_rows(hosts, cells: int) -> list:
 HA_INK = {"*": "AMBER", "-": "VIOLET", "!": "ORANGE"}
 
 
-def _label(mark: str, name: str, uptime: str) -> Text:
-    """`esxi13(*)  5d` — what the row is about, before the numbers start.
+def _label(mark: str, name: str) -> Text:
+    """`esxi13(*)` — the host, and what HA has it doing.
 
-    Both facts ride in the label column rather than in columns of their own. The HA mark is
-    one cell and belongs to the name — a column headed `HA` holding one character per host
-    is three wasted cells and a header that has to be explained anyway. Uptime is here for
-    a harder reason: a column of its own costs the three usage bars eight cells between
-    them, which on the width a detail pane actually has is the difference between this
-    table and its two-line fallback. The label column is measured from its longest entry
-    and has a floor of fourteen, so on ordinary host names both of these are free.
+    The mark rides in the label column rather than a column of its own: it is one cell and
+    it belongs to the name, and a column headed `HA` holding one character per host is
+    three wasted cells and a heading that has to be explained anyway. The label column is
+    measured from its longest entry and has a floor of fourteen, so on ordinary host names
+    the mark is free.
     """
     out = Text(name, style=theme.MUTED)
     if mark:
         out.append("(", style=theme.MUTED)
         out.append(mark, style=theme.role(HA_INK.get(mark, "MUTED")))
         out.append(")", style=theme.MUTED)
-    if uptime:
-        out.append(f"  {uptime}", style=theme.MUTED)
     return out
 
 
@@ -2107,12 +2120,13 @@ def _host_rows_narrow(hosts) -> list:
     for name, sample, consumed_pct, active_pct, mark, uptime in hosts:
         first = _gauge("cpu", sample.cpu_pct, width=5)
         first.append(f"net {sample.net_kbps / 1024:>5.1f} MB/s", style=theme.MAC)
+        first.append(f"   up {uptime}", style=theme.MUTED)
 
         second = Text("  ")
         second.append(_gauge("cons", consumed_pct, f"{sample.mem_consumed_gb:.0f}G", width=5))
         second.append(_gauge("act", active_pct, f"{sample.mem_active_gb:.0f}G", width=5))
 
-        rows.append((_label(mark, name, uptime), first, None))
+        rows.append((_label(mark, name), first, None))
         rows.append((BLANK, second, None))
     return rows
 
@@ -2196,8 +2210,8 @@ def cluster_load(session, row: dict, *, bar_cells: int, width: int, settings=Non
     cells, _needed, one_line = host_table_fit(hosts, width=width, settings=settings)
     per_host = _host_rows(hosts, cells) if one_line else _host_rows_narrow(hosts)
     per_host.append((BLANK,
-                     Text(f"% of each host's own memory · total {live.total_mem_gb:.0f} GB",
-                          style=theme.MUTED), None))
+                     Text(f"% of each host's own memory · total {live.total_mem_gb:.0f} GB"
+                          " · net in MB/s", style=theme.MUTED), None))
     per_host += _ha_legend(hosts)
     return [("UTILISATION", usage), ("PER HOST", per_host)]
 
@@ -2216,7 +2230,7 @@ def _ha_legend(hosts) -> list:
         if mark in marks]
     if "!" in marks:
         said.append(("!", "not participating — see the host"))
-    if not said and not any(uptime for *_rest, uptime in hosts):
+    if not said:
         return []
 
     line = Text()
@@ -2227,9 +2241,6 @@ def _ha_legend(hosts) -> list:
         # legend rather than a sentence about one.
         line.append(mark, style=theme.role(HA_INK.get(mark, "MUTED")))
         line.append(f" {word}", style=theme.MUTED)
-    if any(uptime for *_rest, uptime in hosts):
-        line.append(" · " if line else "", style=theme.MUTED)
-        line.append("uptime beside the name", style=theme.MUTED)
     return [(BLANK, line, None)]
 
 

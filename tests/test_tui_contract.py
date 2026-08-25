@@ -2482,9 +2482,16 @@ def test_a_cluster_page_says_which_host_ha_elected():
 
     legend = rows[-1][1]
     assert "HA primary" in legend.plain and "secondary" in legend.plain, legend.plain
-    assert "uptime beside the name" in legend.plain, legend.plain
     assert {span.style for span in legend.spans} >= {theme.AMBER, theme.VIOLET}, (
         "the legend's marks are not drawn in the colours the rows use")
+
+    # Uptime is a column with a heading over it, not a figure glued to the host's name:
+    # it was the second, untitled, for one release. The heading is the table's own header
+    # row, which is the first row of the section.
+    header = rows[0][1].plain
+    assert header.rstrip().endswith("UP"), header
+    assert all(label.plain.rstrip().endswith(")") or "(" not in label.plain
+               for label in labels), f"the name column carries something else: {labels}"
 
 
 def test_a_host_says_how_long_it_has_been_up():
