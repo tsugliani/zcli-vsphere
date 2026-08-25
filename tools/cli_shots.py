@@ -19,7 +19,9 @@ the website offers them as two tabs over the same question.
 from __future__ import annotations
 
 import argparse
+import html as html_mod
 import os
+import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -372,14 +374,44 @@ def content_lines(text: str) -> int:
     return len(text.splitlines())
 
 
-def _run(env: str, argv: list[str], width: int) -> str:
+def _run(env: str, argv: list[str], width: int, html: Path | None = None) -> str:
     """The command's output at one terminal width, for measuring rather than for keeping."""
+    extra = ["--html", str(html)] if html is not None else []
     return subprocess.run(
-        ["uv", "run", "zcli-vsphere", "-e", env, *argv],
+        ["uv", "run", "zcli-vsphere", "-e", env, *argv, *extra],
         cwd=ROOT, capture_output=True, text=True,
         env={**os.environ, "ZCLI_VSPHERE_CONFIG_DIR": str(CAPTURE_CONFIG),
              "COLUMNS": str(width)},
     ).stdout
+
+
+def styled_width(markup: str) -> int:
+    """How wide the output is, counting the space a cell's background paints.
+
+    `content_width` reads the plain text and takes trailing spaces off, which is right for
+    padding the terminal adds and wrong for padding a *cell* owns. A tag is drawn as
+    `" vsan "` — a space either side, inside the background — and stripping the line took
+    the closing one off the measurement. The capture then came out one column short, and
+    the widest tag in the column, `vnetworking`, lost the right half of its background
+    while every narrower tag in the same column kept both. Reported from a browser, on a
+    picture that had been through two rounds of getting the width right.
+
+    Rich pads each line out to the terminal with *unstyled* spaces, so what a line actually
+    owns ends where its last span ends. That is what this measures.
+    """
+    body = markup[markup.index("<pre"):]
+    body = body[body.index(">") + 1:]
+    widest = 0
+    for line in body.split("\n"):
+        at, ends = 0, 0
+        for chunk in re.split(r"(<span[^>]*>.*?</span>)", line):
+            if not chunk:
+                continue
+            at += cell_len(html_mod.unescape(re.sub(r"<[^>]+>", "", chunk)))
+            if chunk.startswith("<span"):
+                ends = at
+        widest = max(widest, ends)
+    return widest
 
 
 def fitting_width(env: str, argv: list[str], floor: int) -> tuple[int, int]:
@@ -400,8 +432,16 @@ def fitting_width(env: str, argv: list[str], floor: int) -> tuple[int, int]:
     Almost every capture still comes out at `CLI_WIDTH`: the median row is 95 columns, and a
     command that fits has nothing to search for.
     """
-    whole = _run(env, argv, PROBE_WIDTH)
-    wanted, needed = content_lines(whole), content_width(whole, PROBE_WIDTH)
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="zcli-measure-") as scratch:
+        markup = Path(scratch) / "probe.html"
+        whole = _run(env, argv, PROBE_WIDTH, html=markup)
+        # Both measurements from the one unconstrained run: how many lines the output has
+        # when nothing folds it, and how wide it is counting what the cells paint.
+        needed = styled_width(markup.read_text()) if markup.exists() else 0
+    wanted = content_lines(whole)
+    needed = max(needed, content_width(whole, PROBE_WIDTH))
     if needed <= floor:
         return floor, wanted
     for width in (needed, needed + 2, needed + 4, needed + 8, needed + 16, PROBE_WIDTH):

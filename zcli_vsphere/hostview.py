@@ -125,7 +125,13 @@ def vmknic_line(vmk, widths: list[int], *, full: bool = False) -> Text:
     if full:
         out.append(f"{vmk.prefix or theme.DASH:<{prefix_w}}", style=theme.MUTED)
         out.append(f"{vmk.gateway or theme.DASH:<{gateway_w}}", style=theme.IP)
-        out.append(f"{vmk.vlan or theme.DASH:<{vlan_w}}", style=theme.MUTED)
+        # Violet, and only where there is one. A VLAN id is the fact this long form is read
+        # for — somebody picking the adapter to bind a mount to scans that column — and it
+        # was drawn in the same muted grey as the mask beside it, which is the colour this
+        # palette uses for things you are not looking at. A dash is not a fact, so it keeps
+        # the muted style every other absent value has.
+        out.append(f"{vmk.vlan or theme.DASH:<{vlan_w}}",
+                   style=theme.VIOLET if vmk.vlan else theme.MUTED)
     out.append(f"{vmk.portgroup:<{portgroup_w}}", style=theme.INK)
     out.append(f"mtu {vmk.mtu:<{mtu_w}}", style=theme.MUTED)
     for index, service in enumerate(vmk.services):

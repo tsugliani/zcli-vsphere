@@ -4554,7 +4554,10 @@ def test_a_capture_is_taken_at_a_width_its_output_fits_in(monkeypatch):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
     import cli_shots
 
-    def fake(env, argv, width):
+    def fake(env, argv, width, html=None):
+        # The probe run also writes the styled markup, which is where the width that counts
+        # a cell's own padding is read from. A stand-in has to accept it and can leave the
+        # file alone: `fitting_width` falls back to the plain measurement when there is none.
         if width >= 216:
             return ("x" * 212 + "\n") * 10
         if width >= 122:
@@ -4569,7 +4572,8 @@ def test_a_capture_is_taken_at_a_width_its_output_fits_in(monkeypatch):
     # And a command that fits keeps the standard width rather than being shrunk to its own
     # content: the pictures on a page are compared with each other, and a narrower one
     # renders at a different zoom for no reason.
-    monkeypatch.setattr(cli_shots, "_run", lambda env, argv, width: "short\nrows\n")
+    monkeypatch.setattr(cli_shots, "_run",
+                        lambda env, argv, width, html=None: "short\nrows\n")
     assert cli_shots.fitting_width("zcli-qa", ["vm", "list"], 120) == (120, 2)
 
 
