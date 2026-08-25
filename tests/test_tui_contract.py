@@ -7452,6 +7452,67 @@ def test_watchers_are_stopped_when_the_app_puts_them_down():
     assert tasks == [], "the tree still holds task watchers it stopped"
 
 
+def test_quitting_puts_the_watchers_down_without_being_asked():
+    """Reported: "I seem to be struggling to quit the TUI" — the window closed, the process
+    did not, and `^C` landed in `threading._shutdown` joining a pool thread.
+
+    The test above proves the teardown works. Nothing called it. `@work(thread=True)` runs
+    on asyncio's default executor, whose threads are not daemons, so Python joins them at
+    exit — and the watcher thread was blocked in `WaitForUpdatesEx` with a loop that waits
+    again when the wait times out. Not a hang of sixty seconds: a hang for as long as the
+    vCenter kept answering.
+
+    So this drives the lifecycle rather than the method: run the app, quit it the way the
+    footer says to, and the watchers are down without anybody in the test stopping them.
+    """
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+
+    stopped = []
+
+    class _Watcher:
+        _stopped = False
+
+        def stop(self):
+            self._stopped = True
+            stopped.append(1)
+
+    async def quit_it():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            await settle(pilot)
+            app._watchers = [_Watcher(), _Watcher()]
+            app._watching = {id(app.session)}
+            app.exit()
+            await settle(pilot)
+        return app._watchers
+
+    remaining = asyncio.run(quit_it())
+
+    assert len(stopped) == 2, (
+        "quitting left the inventory watchers running — the process outlives the window")
+    assert remaining == [], "the app still holds watchers it stopped"
+
+
+def test_a_watching_thread_cannot_outlive_the_app():
+    """And the loop itself checks, so a watcher nothing stopped still ends.
+
+    Belt and braces on purpose: the bug was a teardown that existed and was never reached,
+    so the loop no longer relies on being told. `is_running` goes false as the app shuts
+    down, which bounds the thread at one wait even if the stop is missed again.
+    """
+    import inspect
+
+    from zcli_vsphere.tui.app import ZcliApp
+
+    source = inspect.getsource(ZcliApp._follow_inventory)
+    assert "self.is_running" in source, (
+        "the watching loop's only way out is a flag somebody else has to set")
+
+
 def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
     """Reported: the panes need consistent padding, and a popup should not take the whole
     terminal — the migration wizard filled a 200-column screen.

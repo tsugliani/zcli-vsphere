@@ -1747,7 +1747,10 @@ class ZcliApp(App):
     @work(thread=True, group="inventory-watch")
     @guarded
     def _follow_inventory(self, watcher, session) -> None:
-        while not watcher._stopped:
+        # `is_running` as well as the watcher's own flag, so the loop cannot outlive the
+        # app even if nothing stopped it: a `wait` that times out and goes round again is
+        # a thread that never returns, and Python joins this one at exit.
+        while not watcher._stopped and self.is_running:
             change = watcher.wait()
             if change:
                 self.call_from_thread(self._inventory_changed, session, change)
@@ -1770,6 +1773,24 @@ class ZcliApp(App):
         for screen in list(self.screen_stack):
             with contextlib.suppress(Exception):  # a screen on its way out
                 screen.post_message(InventoryChanged(set(change.tags), change.structural))
+
+    def on_unmount(self) -> None:
+        """Unblock every thread the app owns, before the interpreter waits for one.
+
+        Reported as "I seem to be struggling to quit the TUI": the window closed and the
+        process did not, and `^C` landed in `threading._shutdown` joining a pool thread.
+
+        `@work(thread=True)` runs on asyncio's default executor, whose threads are not
+        daemons — Python joins them at exit. One of them was blocked in
+        `WaitForUpdatesEx`, which is the point of it, and its loop re-waits when the wait
+        times out. So the process was not held for the sixty seconds of one wait; it was
+        held for as long as the vCenter kept answering.
+
+        The teardown existed and was never called. The watchers used to be the explorer's
+        and it stopped them when it unmounted; moving them to the app, so a reader on the
+        Networks lens gets updates too, moved the starting and left the stopping behind.
+        """
+        self.stop_watching_inventory()
 
     def on_mount(self) -> None:
         self.theme = "textual-dark"
