@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from zcli_vsphere import lifecycle
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 
@@ -30,6 +32,31 @@ def pytest_addoption(parser):
 # machinery it does not need. The drift plugin is loaded here rather than left to a flag,
 # because a check nobody remembers to pass is a check nobody runs — see AGENTS.md.
 pytest_plugins = ["tests.conftest_live", "tests.svg_drift_plugin"]
+
+
+@pytest.fixture(autouse=True)
+def forget_release_feeds():
+    """`lifecycle` memoises the parsed feed per product, in module state. Clear it.
+
+    The memo is keyed by the file's mtime and size so that one test's feed cannot answer
+    for the next — which works while the feed comes from a file. It does not when a test
+    patches `lifecycle.load`: `tests/test_cli_commands.py` hands back a one-release feed to
+    prove that `lifecycle` renders one, and at that moment the config directory holds no
+    feed at all. So the memo learns `(0.0, 0)` — the stamp meaning *no file* — pointing at
+    real content. The patch is undone when that test ends; the memo entry is not, and every
+    later test in the same worker whose directory is also empty gets a hit.
+
+    What that looked like was a snapshot failing roughly once in eight runs, in a different
+    test each time, never alone and never single-threaded: a host page carrying `update:
+    newest build on its release line` and a `release data 4s ago` line that pushed every
+    section below it down by one. Which test it hit depended on which tests xdist put in
+    the same worker, which is decided per run.
+
+    Cleared before and after, so a test cannot inherit a memo or leave one.
+    """
+    lifecycle.forget()
+    yield
+    lifecycle.forget()
 
 
 @pytest.fixture(autouse=True)

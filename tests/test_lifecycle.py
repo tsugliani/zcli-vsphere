@@ -204,6 +204,38 @@ def test_the_memo_notices_a_rewritten_feed(esxi):
     assert all(r.line == "7.0" for r in lifecycle.cached("esxi").releases.values())
 
 
+def test_a_patched_load_cannot_outlive_its_test_through_the_memo():
+    """The hole the stamp did not close, and the reason the memo is cleared between tests.
+
+    Keying on the file's mtime and size stops one test's *file* answering for the next. It
+    does not stop one test's `load` doing it: patch `load`, call `cached` with no feed on
+    disk, and the memo learns `(0.0, 0)` — the stamp that means *no file* — pointing at
+    whatever the patch returned. The patch is undone when the test ends; the entry is not.
+
+    That cost a day. It read as a snapshot failing about once in eight parallel runs, in a
+    different test each time, never alone and never single-threaded — a host page with a
+    `release data 4s ago` line that pushed every section below it down by one.
+    """
+    from zcli_vsphere import lifecycle as lc
+
+    lc.forget()
+    assert not lc.cached("esxi"), "the fixture directory should hold no feed"
+
+    stand_in = lc.Feed(product="esxi", written=1.0,
+                       releases={1: lc.Release(build=1, line="8.0", name="stand-in",
+                                               version="8.0.3", date="2026-01-01")})
+    patch = pytest.MonkeyPatch()
+    patch.setattr(lc, "load", lambda product: stand_in)
+    lc.cached("esxi")
+    patch.undo()
+
+    assert lc._MEMO.get("esxi", ((), None))[0] == (0.0, 0), (
+        "the memo did not learn a no-file stamp, so this no longer reproduces the hazard")
+    # And the autouse fixture in `conftest.py` is what stops the next test seeing it.
+    lc.forget()
+    assert not lc.cached("esxi"), "a cleared memo still answered with the patched feed"
+
+
 def test_the_memo_does_not_reparse_an_unchanged_file(esxi, monkeypatch):
     """The point of it: the host list asks per row per repaint."""
     lifecycle.forget()
