@@ -41,6 +41,7 @@ from ..objects import (
     TYPES,
     short_host,  # noqa: F401
 )
+from ..vsphere import env_of
 from . import actions as action_table
 from .blocks import PageBlocks
 from .deploy import DeployRunner
@@ -1784,7 +1785,7 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
             from .xvmotion import XvMotionWizard
 
             others = [name for name in config.load().environments
-                      if name != getattr(getattr(self.app.session, "env", None), "name", None)]
+                      if name != env_of(self.app.session)]
             if not others:
                 self._say("no other environment is registered to migrate into", warn=True)
                 return

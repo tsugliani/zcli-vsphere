@@ -102,6 +102,13 @@ if it is stale.
 
 ### Changed
 
+- **The website states its test count in one place instead of eighty-eight.** The nav rail
+  carries it on every page of a static site, so adding a single test rewrote all 88 files
+  — one number, and a diff nobody can read past. It is a rule in the stylesheet now, which
+  is already one shared asset; a count that moves touches `assets/site.css` and nothing
+  else. The build book still states the same figures as text, in one file, for anyone who
+  wants to select or search them.
+
 - **The test count is asked of pytest instead of read off the files.** `tools/testcount.py`
   parsed every test module and counted `def test_` functions, resolving what it could of
   `parametrize` from the source. That works until a parameter list is not in the source —

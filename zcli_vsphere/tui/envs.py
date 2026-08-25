@@ -262,6 +262,9 @@ class EnvScreen(Screen):
         # Which environment this session is actually talking to, as opposed to which one is
         # merely the saved default. In the environment manager that distinction is the
         # whole point, so it gets its own marker rather than sharing one.
+        # Not `env_of`, which always answers something because it is a dict key: the
+        # legend below reads `connected is None` to say "not connected", and this pane is
+        # the one place where having no session at all is the state worth drawing.
         connected = getattr(getattr(self.app.session, "env", None), "name", None)
         # Every environment with a live session, which is a superset of the active one.
         in_tree = set(getattr(self.app, "sessions", {}) or {})
@@ -525,7 +528,7 @@ class EnvScreen(Screen):
         if env is None:
             return
         if env.name in getattr(self.app, "sessions", {}):
-            active = getattr(getattr(self.app.session, "env", None), "name", None)
+            active = env_of(self.app.session)
             if env.name == active:
                 self._show(Text(f"\n {env.name} is the active environment — Enter another "
                                 f"first\n", style=theme.ORANGE))

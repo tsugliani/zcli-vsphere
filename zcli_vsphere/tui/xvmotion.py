@@ -29,6 +29,7 @@ from textual.widgets import Static
 
 from .. import config, inventory, theme, xvmotion
 from ..objects import folder_root
+from ..vsphere import env_of
 from .panes import progress_bar
 from .resilient import guarded
 from .widgets import Choice, PaneBar, pane_hints, pane_title
@@ -345,7 +346,7 @@ class XvMotionWizard(ModalScreen[None]):
     def on_mount(self) -> None:
         self.plan.source = xvmotion.describe(self.session, self.row)
         envs = [name for name in config.load().environments
-                if name != getattr(getattr(self.session, "env", None), "name", None)]
+                if name != env_of(self.session)]
         # Rows, not only options. `Choice` opens the app's picker from `rows` and returns
         # immediately when there are none — so a field with options and no rows looks
         # answerable, takes focus, and does nothing at all when you press Enter on it.
@@ -389,7 +390,7 @@ class XvMotionWizard(ModalScreen[None]):
             content.update(source_lines(self.plan.source))
         elif self.phase == 1:
             content.update(disclosure(
-                getattr(getattr(self.session, "env", None), "name", "?"),
+                env_of(self.session),
                 self.plan.env, self.plan.session is not None))
         elif self.phase == 2:
             content.update(placement_summary())
@@ -634,7 +635,7 @@ class XvMotionWizard(ModalScreen[None]):
                 f"migrate {source.name} → {self.plan.env_name}",
                 f"moves {source.total_gb:.0f} GB and re-registers the VM on "
                 f"{self.plan.env_name}",
-                [("from", getattr(getattr(self.session, "env", None), "name", "?")),
+                [("from", env_of(self.session)),
                  ("to", self.plan.env_name),
                  ("storage", f"{source.total_gb:.0f} GB across {len(source.disks)} disk(s)"),
                  ("networks", ", ".join(

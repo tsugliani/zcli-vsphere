@@ -7,7 +7,7 @@
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>v0.3.1</em></b>
-      <span>1246 unit tests · 35 live</span>
+      <span class="tests"></span>
       <button class="theme-toggle" type="button">◐ light</button></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
 <a class="topic" data-page="index" href="index.html"><span>Overview</span><em>What this is, and what it is for</em></a>
@@ -325,6 +325,14 @@ rebuild.</p>
 </ul>
 <h3>Changed</h3>
 <ul>
+<li>
+<p><strong>The website states its test count in one place instead of eighty-eight.</strong> The nav rail
+carries it on every page of a static site, so adding a single test rewrote all 88 files
+— one number, and a diff nobody can read past. It is a rule in the stylesheet now, which
+is already one shared asset; a count that moves touches <code>assets/site.css</code> and nothing
+else. The build book still states the same figures as text, in one file, for anyone who
+wants to select or search them.</p>
+</li>
 <li>
 <p><strong>The test count is asked of pytest instead of read off the files.</strong> <code>tools/testcount.py</code>
 parsed every test module and counted <code>def test_</code> functions, resolving what it could of

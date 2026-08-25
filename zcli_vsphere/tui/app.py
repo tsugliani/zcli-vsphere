@@ -1313,7 +1313,7 @@ class PaletteScreen(ModalScreen[dict]):
         """
         from .. import index as index_mod
 
-        here = getattr(getattr(self.app.session, "env", None), "name", "")
+        here = env_of(self.app.session)
         hits, unindexed = index_mod.everywhere(
             text, exclude=here, tags=(tag_filter,) if tag_filter else None
         )
@@ -1837,7 +1837,7 @@ class ZcliApp(App):
     def disconnect_env(self, name: str) -> None:
         """Drop one environment from the tree. The active session is never dropped: it is
         what the header names and what everything without a row of its own reads."""
-        active = getattr(getattr(self.session, "env", None), "name", None)
+        active = env_of(self.session)
         if name == active or name not in self.sessions:
             return
         session = self.sessions.pop(name)

@@ -15,6 +15,7 @@ from rich.text import Text
 
 from .. import lifecycle, render, theme
 from ..storage import plural as storage_plural
+from ..vsphere import env_of
 
 
 def version_cmd(
@@ -52,7 +53,7 @@ def version_cmd(
 
     def gather(session):
         """One environment's vCenter and hosts, against the release lines they are on."""
-        here = getattr(getattr(session, "env", None), "name", "")
+        here = env_of(session)
         found = []
         about = lifecycle.about_of(session)
         if about is not None:

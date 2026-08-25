@@ -938,6 +938,22 @@ def capture_colours() -> str:
                           if not is_a_theme_picture(path.stem)])
 
 
+def counts_css() -> str:
+    """The test count, as one rule in the stylesheet rather than a line in 88 pages.
+
+    It is the same sentence on every page of a static site, so writing it into each of
+    them meant that adding a single test rewrote all 88 files — one number, and a diff
+    nobody can read past. The stylesheet is already one shared asset, and this is masthead
+    chrome rather than page content, so it belongs where the rest of the chrome lives.
+    The build book states the same figures as *text*, in one file, for anyone who needs to
+    select or search them.
+    """
+    tests = counts()
+    live = tests["live read-only"] + tests["live mutating"]
+    return (".brand span.tests::after{content:'"
+            f"{tests['unit']} unit tests · {live} live" "';}")
+
+
 def font_face() -> str:
     encoded = base64.b64encode(FONT.read_bytes()).decode()
     return ("@font-face{font-family:'zmono';"
@@ -946,8 +962,8 @@ def font_face() -> str:
 
 def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = "") -> str:
     """One page. `standalone` writes the CSS and JS inline, for the bundle."""
-    head = (f"<style>{font_face()}{CSS}{capture_colours()}</style>" if standalone else
-            '<link rel="stylesheet" href="assets/site.css">')
+    head = (f"<style>{font_face()}{CSS}{capture_colours()}{counts_css()}</style>"
+            if standalone else '<link rel="stylesheet" href="assets/site.css">')
     # The bundle carries the search index inline, because a published artifact is one
     # file and cannot ask for a second. The multi-file site links it instead. It is by far
     # the largest thing on a page and byte-for-byte identical on all of them, so inlining
@@ -960,7 +976,6 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
     tail = boot + (f"<script>{JS}{extra_js}</script>" if standalone else
                    '<script src="assets/search-index.js"></script>'
                    '<script src="assets/site.js"></script>')
-    tests = counts()
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -970,7 +985,7 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>{_version()}</em></b>
-      <span>{tests['unit']} unit tests · {tests['live read-only'] + tests['live mutating']} live</span>
+      <span class="tests"></span>
       <button class="theme-toggle" type="button">◐ light</button></div>
     {nav}
   </nav>
@@ -1006,7 +1021,7 @@ def build() -> None:
     historical = tuple(text for version in ("main", *(r.version for r in _releases))
                        for text in gallery_captures(version))
     colours = variables_css(captured, historical)
-    (assets / "site.css").write_text(font_face() + CSS + colours)
+    (assets / "site.css").write_text(font_face() + CSS + colours + counts_css())
     (assets / "site.js").write_text(JS)
     # One copy for the whole site, rather than one per page. See `shell`.
     (assets / "search-index.js").write_text(f"window.__zcliIndex={search_index()};")

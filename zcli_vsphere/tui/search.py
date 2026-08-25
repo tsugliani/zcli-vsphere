@@ -24,6 +24,7 @@ from textual.widgets import DataTable, Input, Static
 from .. import fields as field_table
 from .. import inventory, objects, theme
 from ..objects import PALETTE_ORDER, TYPES, plural
+from ..vsphere import env_of
 from .resilient import guarded
 from .widgets import (
     VIEW_BAR,
@@ -436,7 +437,7 @@ class SearchScreen(RowActions, Screen):
         read rather than three logins.
         """
         tags = (self.tag_filter,) if self.tag_filter else None
-        here = getattr(getattr(self.app.session, "env", None), "name", "")
+        here = env_of(self.app.session)
         try:
             rows = [{**row, "_env": here} for row in inventory.all_rows(self.app.session, tags)]
         except Exception:  # noqa: BLE001
