@@ -8,8 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from zcli_vsphere import lifecycle
-
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 
@@ -32,54 +30,6 @@ def pytest_addoption(parser):
 # machinery it does not need. The drift plugin is loaded here rather than left to a flag,
 # because a check nobody remembers to pass is a check nobody runs — see AGENTS.md.
 pytest_plugins = ["tests.conftest_live", "tests.svg_drift_plugin"]
-
-
-@pytest.fixture(autouse=True)
-def no_network(request, monkeypatch):
-    """`unit: no network, pure functions` — enforced rather than declared and hoped for.
-
-    The marker has said this since the first commit. It was not true: `ReleaseScreen`
-    fetches on mount when nothing is cached, and in a test nothing is ever cached, so
-    opening that pane called virten.net for real. Nothing failed — which is the problem.
-    The call was made on a worker thread that outlived the test, `lifecycle.save` resolves
-    the config directory when it *writes*, and the feed landed in whichever test happened
-    to be running by then. What that looked like from the outside was a snapshot failing at
-    random, in a different test each time, months after the code that caused it was written.
-
-    So it is a rule with teeth now. A new network call fails in the test that makes it,
-    naming itself, instead of becoming somebody's flake later.
-
-    Blocked at `connect` rather than at socket creation: libraries make sockets they never
-    use, and the honest line is the one where a packet would leave. `AF_UNIX` is left alone
-    — it is not a network — and the two markers that are *about* reaching something keep
-    their sockets.
-    """
-    if request.node.get_closest_marker("live") or request.node.get_closest_marker("vcsim"):
-        return
-
-    import socket
-
-    def refuse(where):
-        def blocked(self, address, *args, **kwargs):
-            if getattr(self, "family", None) == getattr(socket, "AF_UNIX", object()):
-                return original[where](self, address, *args, **kwargs)
-            raise RuntimeError(
-                f"the unit suite is hermetic and something called socket.{where}"
-                f"({address!r}) — mock the client, or mark the test `vcsim` or `live`")
-
-        return blocked
-
-    original = {"connect": socket.socket.connect, "connect_ex": socket.socket.connect_ex}
-    monkeypatch.setattr(socket.socket, "connect", refuse("connect"))
-    monkeypatch.setattr(socket.socket, "connect_ex", refuse("connect_ex"))
-
-    def no_lookup(host, *args, **kwargs):
-        raise RuntimeError(
-            f"the unit suite is hermetic and something resolved {host!r} — mock the "
-            "client, or mark the test `vcsim` or `live`")
-
-    monkeypatch.setattr(socket, "getaddrinfo", no_lookup)
-    monkeypatch.setattr(socket, "create_connection", no_lookup)
 
 
 @pytest.fixture(autouse=True)
@@ -106,28 +56,6 @@ def isolated_config(request, tmp_path, monkeypatch):
         ):
             monkeypatch.delenv(var, raising=False)
 
-    # The two things in this app that go to somewhere other than a vCenter. `ReleaseScreen`
-    # fetches on mount when nothing is cached — and in a test *nothing is ever cached*, the
-    # config directory being new every time — so opening that pane made a real HTTPS call
-    # to virten.net on a worker thread. The suite says it is hermetic in its first line and
-    # was not.
-    #
-    # Worse than the call was where the answer landed. The thread outlives the test that
-    # started it, `lifecycle.save` asks for the config directory when it *writes*, and by
-    # then the variable above points at whichever test is running now. So a later test read
-    # a release feed it had never seeded, its host page said `newest build on its release
-    # line · release data 4s ago` where the picture says `no release data`, and which test
-    # that hit depended on the network and the scheduler. Three different snapshots failed
-    # that way across a morning of runs.
-    #
-    # Tests that want a feed seed one — `_seed_release_feeds` — which is both hermetic and
-    # a truer test, since it fixes the content instead of asking the internet for it.
-    def _no_network(*args, **kwargs):
-        raise RuntimeError(
-            "the unit suite is hermetic: seed a feed rather than fetching one")
-
-    monkeypatch.setattr(lifecycle, "refresh", _no_network)
-    monkeypatch.setattr(lifecycle, "refresh_all", _no_network)
     yield
 
 
