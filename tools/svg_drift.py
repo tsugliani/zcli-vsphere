@@ -120,9 +120,21 @@ def _git_ok(*args: str) -> bool:
 def baseline_ref(explicit: str | None = None) -> str | None:
     """The release to compare against: the one named, or the last tag before HEAD.
 
-    None when there is nothing to compare with — no git, no tags, or a shallow clone that
-    fetched none. That is a reason to say so and stop, not a reason to fail: the check
-    runs on every test run, including in places where the history is not all there.
+    `describe` is asked first, because reachability is the right answer when the history
+    is intact: it names the release this working tree actually descends from, which is
+    what "changed since the last release" means.
+
+    It answers nothing when no tag is an ancestor of HEAD. A history that was re-rooted
+    leaves exactly that state — the tags still point into the commits from before, with no
+    common ancestor to find — and so does a clone that fetched the tags without the
+    history they sit on. Comparing against the newest tag by version is then the honest
+    reading of the same question: those pictures are still what the last release showed a
+    reader, whatever the shape of the graph between here and there. Its objects have to be
+    present, because a tag whose commit was never fetched cannot be read for pictures.
+
+    None when there is nothing to compare with at all — no git, or no tags. That is a
+    reason to say so and stop, not a reason to fail: the check runs on every test run,
+    including in places where the history is not all there.
     """
     if not _git_ok("rev-parse", "--git-dir"):
         return None
@@ -133,9 +145,15 @@ def baseline_ref(explicit: str | None = None) -> str | None:
             raise SystemExit(f"no such ref: {explicit}")
         return ref
     try:
-        return _git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*").strip() or None
+        described = _git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*").strip()
     except subprocess.CalledProcessError:
-        return None
+        described = ""
+    if described:
+        return described
+    for tag in reversed(release_tags()):
+        if _git_ok("rev-parse", "--verify", "--quiet", f"{tag}^{{commit}}"):
+            return tag
+    return None
 
 
 @cache
