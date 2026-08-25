@@ -18,16 +18,6 @@ from the same few modules.
 Whatever you navigate with — ordinary search is fine — say which you used, rather than
 implying an index that was not consulted.
 
-## `gh` needs a workaround on this machine
-
-An invalid `GITHUB_TOKEN` is exported here, and `gh` prefers it over the working credential
-from `gh auth login`. Every call returns `401 Bad credentials` while `gh auth status`
-reports a logged-in account underneath it — which reads like a broken login, so the obvious
-fix is the wrong one.
-
-Run GitHub CLI work as `env -u GITHUB_TOKEN gh …`. `tools/release_notes.py` already detects
-this, retries without the variable, and says that it did.
-
 ## The three release-time rules are not yours to relax
 
 They are described in [AGENTS.md §4](AGENTS.md). Restated here only because the pressure to
