@@ -174,6 +174,9 @@ SHOTS: list[tuple] = [
     ("refused", ["vm", "info", "zbox-35", "--section", "nope"], 2),
     ("related", ["related", "zbox-35"]),
     ("ls", ["ls", "/"]),
+    # The whole path tree in one answer, which is what the explorer draws — the front page
+    # shows the two side by side and `ls /` alone is one level of it.
+    ("ls-tree", ["ls", "/", "--tree"]),
     ("index", ["index", "list"]),
     ("alarms", ["alarm", "list"]),
     ("vapp-list", ["vapp", "list"]),

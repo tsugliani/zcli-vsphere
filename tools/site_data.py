@@ -1038,9 +1038,9 @@ TOPICS: tuple[Page, ...] = (
                 page draws, <code>info</code> prints, and a test compares them rather than
                 anybody remembering.""",
                 tui="explorer_hosts_and_clusters",
-                cli="ls",
+                cli="ls-tree",
                 keys="Enter",
-                command="zcli-vsphere ls /",
+                command="zcli-vsphere ls / --tree",
             ),
         ),
         extra=_gallery() + """
