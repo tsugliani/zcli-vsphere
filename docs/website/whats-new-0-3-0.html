@@ -2382,11 +2382,11 @@ and the shared resolver did not, so which spellings a host answered to depended 
 subcommand you reached for.</p>
 <p>The frame that fixes it is that a name in vCenter is whatever the host was <em>registered</em>
 as, and that is a property of whoever added it rather than of the host: one lab holds
-<code>esxi11.cloud.zpod.io</code> and another holds <code>172.20.244.50</code>. So the rule is now
+<code>esxi11.cloud.zpod.io</code> and another holds <code>192.0.2.50</code>. So the rule is now
 <code>inventory.names_the_same</code>, it is the only one in the tool, and it accepts the registered
 name exactly or — when that name is a dotted hostname — the part before the first dot.
-An address is never shortened, so an IP-registered host answers to <code>172.20.244.50</code> and
-<code>172</code> is still not found; two hosts registered <code>esxi11.a.io</code> and <code>esxi11.b.io</code> both answer
+An address is never shortened, so an IP-registered host answers to <code>192.0.2.50</code> and
+<code>192</code> is still not found; two hosts registered <code>esxi11.a.io</code> and <code>esxi11.b.io</code> both answer
 to <code>esxi11</code> and stay an error naming both, which is the resolver's existing refusal to
 guess. Exact beats short: a host really registered as <code>esxi11</code> is that host.</p>
 <p>It is on the resolver rather than on hosts, so <code>vm</code>, <code>datastore</code>, <code>network</code>, <code>cluster</code>,

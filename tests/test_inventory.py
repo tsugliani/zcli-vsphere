@@ -44,18 +44,18 @@ def test_a_dotted_name_answers_to_its_first_label(demo_session):
 
 
 def test_an_ip_registered_host_answers_to_its_address_and_nothing_shorter(demo_session):
-    """A host added by address is `172.20.244.50` and is not `172`.
+    """A host added by address is `192.0.2.50` and is not `192`.
 
     Splitting on the first dot would hand three characters of an address the authority to
     name a host — and on a /16 lab it would name several. The address itself still
     resolves, which is the only spelling that vCenter was given.
     """
     rows = demo_session.cached("h")
-    rows.append({**rows[0], "moref": "host-99", "name": "172.20.244.50",
-                 "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/172.20.244.50"})
+    rows.append({**rows[0], "moref": "host-99", "name": "192.0.2.50",
+                 "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/192.0.2.50"})
     try:
-        assert inventory.resolve_one(demo_session, "172.20.244.50", "h")["moref"] == "host-99"
-        for prefix in ("172", "172.20", "172.20.244"):
+        assert inventory.resolve_one(demo_session, "192.0.2.50", "h")["moref"] == "host-99"
+        for prefix in ("192", "192.0", "192.0.2"):
             with pytest.raises(NotFound):
                 inventory.resolve(demo_session, prefix, "h")
     finally:
@@ -487,7 +487,7 @@ def test_the_extra_read_only_happens_when_something_is_orphaned():
 @pytest.mark.unit
 def test_a_path_from_another_vcenter_says_which_one(monkeypatch, tmp_path):
     """Reported: a path copied out of one environment, run against the default, and the
-    error said `no object at /lab-…/vm/Discovered virtual machine/zcli-duplicatename` — no
+    error said `no object at /dc-a/vm/Discovered virtual machine/zcli-duplicatename` — no
     mention of *where* it looked. It read as "your path is wrong" when the path was right
     and the vCenter was not, and the name-based error beside it has always said `on <env>`.
 

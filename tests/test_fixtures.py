@@ -10,6 +10,7 @@ out — see tests/fixture_session.py.
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -113,23 +114,84 @@ def test_search_on_a_large_inventory_finds_by_name_only(env):
     assert not inventory.search(env, "/host/").get("h")
 
 
+def _every_field(value, key: str = ""):
+    """Every (key, value) in a nested structure, so a check can read a field by its name."""
+    if isinstance(value, dict):
+        for name, item in value.items():
+            yield from _every_field(item, name)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _every_field(item, key)
+    else:
+        yield key, value
+
+
+def _registered_identifiers() -> set[str]:
+    """Every string that names a real environment on the machine running this.
+
+    Derived, never written down. This check used to hold a list of fragments of one
+    provider's estate — its account prefix, its domain, its address range — spelled out in
+    a committed file so that a committed file could be searched for them. A leak check that
+    is itself the leak: `grep -ri` for the provider found this repository.
+
+    Whatever is registered here is what must not appear in a fixture, which is both wider
+    than any list and current. An environment added tomorrow is covered tomorrow rather
+    than the day somebody remembers to add it here.
+    """
+    try:
+        from zcli_vsphere import config
+
+        environments = config.load().environments.values()
+    except Exception:  # noqa: BLE001 - no config, or one this machine cannot read
+        return set()
+
+    found: set[str] = set()
+    for env in environments:
+        for value in (env.name, env.host, getattr(env, "user", "")):
+            if not value:
+                continue
+            found.add(str(value).lower())
+            # The parts as well as the whole: an account is `administrator@<domain>` and a
+            # host is `<name>.<estate>.<tld>`, and it is the middle label that names the
+            # estate. Short parts are dropped — `com` and `lab` match everything.
+            found.update(part for part in re.split(r"[@.]", str(value).lower())
+                         if len(part) > 3)
+    return found
+
+
 def test_the_captured_fixtures_carry_nothing_real():
     """They are committed, so this is the same check that runs before publishing anything.
 
-    The lab environments keep their zpod.io names deliberately — the user allows it, and
-    those hosts are nested and disposable. The provider vCenter keeps nothing.
+    Three rules, none of which needs a real estate spelled out to check for. The names are
+    anonymised by construction, the addresses are all inside the block the anonymiser
+    invents, and nothing that names an environment registered on this machine appears at
+    all. The last is skipped where there is no readable configuration — CI has none — and
+    the first two hold everywhere.
     """
     provider = json.loads((FIXTURES / "provider.json").read_text())
-    text = json.dumps(provider)
-    # Fragments of the real environment, kept here only so this can look for them. They
-    # are the one place in the repo that names it, which is what a leak check costs.
-    for leak in ("lab-", "lab", "172.20.", "zbox", "esxi1", "zpod"):
-        assert leak not in text, f"{leak!r} survived anonymisation"
+    text = json.dumps(provider).lower()
 
     for row in provider["rows"]["vm"]:
         assert row["name"].split("-", 1)[-1].startswith(("VirtualMachine", "Template")), row
     for row in provider["rows"]["h"]:
         assert row["name"].startswith("HostSystem"), row
+
+    # Every address the anonymiser writes is in one invented private block. A real one
+    # that survived would be outside it, whatever it happened to be. Read by key rather
+    # than by searching the text: `8.0.3.0` is an API version and matches an address
+    # exactly, which is the sort of thing that makes a leak check get switched off.
+    outside = sorted({
+        value for key, value in _every_field(provider)
+        if isinstance(value, str) and "version" not in key.lower()
+        and re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", value)
+        and not value.startswith("10.20.")
+    })
+    assert not outside, f"addresses from outside the anonymised block: {outside}"
+
+    leaked = sorted(token for token in _registered_identifiers() if token in text)
+    assert not leaked, (
+        "the fixture names an environment registered on this machine: "
+        + ", ".join(leaked))
 
 
 def test_the_fixture_session_offers_what_the_real_one_does():

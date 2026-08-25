@@ -186,7 +186,7 @@ the spellings a host answered to depended on which subcommand you typed.
 "the name the host has been added with in vcenter" — which is right and is a different
 rule. The name is a property of whoever registered the host, not of the host: `cloud` was
 built with DNS and holds `esxi11.cloud.zpod.io`, another estate was not and holds
-`172.20.244.50`. A rule phrased as "hosts are FQDNs, strip the domain" is wrong on the
+`192.0.2.50`. A rule phrased as "hosts are FQDNs, strip the domain" is wrong on the
 second lab and wrong for every other type, since a VM or a datastore can be registered with
 a dotted name just as easily.
 
@@ -195,7 +195,7 @@ hosts — which is what puts it in front of all 77 resolving call sites. It acce
 registered name exactly, or the part before the first dot when the registered name is a
 dotted hostname. The trap it must not fall into already had a guard: `objects.short_host`
 refuses to shorten a name whose first label is all digits, because the naive split turns
-`172.20.244.50` into `172` and hands three characters of an address the authority to name a
+`192.0.2.50` into `192` and hands three characters of an address the authority to name a
 host. `_host_rows` is now four lines and resolves like everything else.
 
 Exact beats short, so a host genuinely registered as `esxi11` is that host rather than a
@@ -205,9 +205,9 @@ refusal the resolver already had.
 
 **Six guards**, and the two that matter are the pair the brief asked for: a dotted host
 resolves under both spellings to one row, and an IP-registered host resolves under its
-address while `172`, `172.20` and `172.20.244` are all `NotFound`. Verified by hand against
+address while `192`, `192.0` and `192.0.2` are all `NotFound`. Verified by hand against
 both labs, read-only — `host info esxi11` and `host vmknics esxi11` on `cloud`,
-`host info 172.20.244.50` on that estate, and `host info 172` refused there.
+`host info 192.0.2.50` on that estate, and `host info 172` refused there.
 
 ### Data sets, driven hard against the lab
 

@@ -56,7 +56,7 @@ def names_the_same(name: str, ref: str) -> bool:
 
     An object's ``name`` in vCenter is whatever it was *registered* as, and that is not a
     property of the object — it is a property of whoever added it. The same ESXi host is
-    ``esxi11.cloud.zpod.io`` on one vCenter and ``172.20.244.50`` on another, because one
+    ``esxi11.cloud.zpod.io`` on one vCenter and ``192.0.2.50`` on another, because one
     lab was built with DNS and the other was not. So a rule of the form "hosts are FQDNs,
     strip the domain" is wrong twice over: it is not true of every estate, and it is not
     true of every type — a VM, a datastore or a portgroup can be registered with a dotted
@@ -64,7 +64,7 @@ def names_the_same(name: str, ref: str) -> bool:
 
     Hence: the registered name exactly, or — when the registered name is a dotted
     *hostname* — the part before the first dot. ``short_host`` is what draws that line, and
-    it exists because the naive split turns ``172.20.244.50`` into ``172`` and makes the
+    it exists because the naive split turns ``192.0.2.50`` into ``192`` and makes the
     resolver claim a host by three characters of its address. It refuses to shorten a name
     whose first label is all digits, so an IP-registered host answers to its address and to
     nothing shorter.
@@ -314,7 +314,7 @@ def resolve(session, ref: str, tag: str | None = None, *, many: bool = False) ->
             return hits
         # Which vCenter was actually searched. Reported: a path copied from one
         # environment, run against the default, and the message said "no object at
-        # /lab-…/vm/Discovered virtual machine/thing" without ever saying where it looked —
+        # /dc-a/vm/Discovered virtual machine/thing" without ever saying where it looked —
         # so it read as "your path is wrong" when the path was right and the vCenter was
         # not. The name-based error a few lines down has always said `on <env>`.
         raise NotFound(

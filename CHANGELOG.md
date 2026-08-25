@@ -963,11 +963,11 @@ a payload being piped to `jq`.
 
   The frame that fixes it is that a name in vCenter is whatever the host was *registered*
   as, and that is a property of whoever added it rather than of the host: one lab holds
-  `esxi11.cloud.zpod.io` and another holds `172.20.244.50`. So the rule is now
+  `esxi11.cloud.zpod.io` and another holds `192.0.2.50`. So the rule is now
   `inventory.names_the_same`, it is the only one in the tool, and it accepts the registered
   name exactly or — when that name is a dotted hostname — the part before the first dot.
-  An address is never shortened, so an IP-registered host answers to `172.20.244.50` and
-  `172` is still not found; two hosts registered `esxi11.a.io` and `esxi11.b.io` both answer
+  An address is never shortened, so an IP-registered host answers to `192.0.2.50` and
+  `192` is still not found; two hosts registered `esxi11.a.io` and `esxi11.b.io` both answer
   to `esxi11` and stay an error naming both, which is the resolver's existing refusal to
   guess. Exact beats short: a host really registered as `esxi11` is that host.
 
