@@ -7328,9 +7328,12 @@ def test_a_pushed_inventory_change_rebuilds_the_tree():
             # signature it happens with.
             screen.build = lambda **kw: builds.append(kw)
 
-            # A burst, as a migration emits: several updates in quick succession.
+            # A burst, as a migration emits: several updates in quick succession. Driven
+            # through the app, which is where the watcher lives now — it has to keep
+            # running while the reader is on a list or in search, which is exactly when
+            # this screen is not mounted.
             for _ in range(4):
-                screen._inventory_changed(app.session, Change({"vm", "tpl"}, True))
+                app._inventory_changed(app.session, Change({"vm", "tpl"}, True))
                 await pilot.pause()
             # Nothing yet — the rebuild is coalesced.
             during = len(builds)
@@ -7354,10 +7357,17 @@ def test_a_pushed_inventory_change_rebuilds_the_tree():
         "times and move the cursor under the reader's hands")
 
 
-def test_the_explorer_stops_watching_when_it_goes_away():
+def test_watchers_are_stopped_when_the_app_puts_them_down():
     """A watcher left running holds a thread on a socket, and a lens change makes a new one
     every time — so the leak is not one thread, it is one per lens change for the life of
-    the app."""
+    the app.
+
+    The inventory watchers are the app's now, because they have to keep running while the
+    reader is on a list or in search — the explorer used to own them and stop them on the
+    way out, which is why every view but the tree was a photograph. So the leak this
+    guards against moved with them: the app starts one per session, at most one, and puts
+    them all down together.
+    """
     import asyncio
 
     from tests.pilot import settle
@@ -7376,15 +7386,21 @@ def test_the_explorer_stops_watching_when_it_goes_away():
         app = ZcliApp(DemoSession())
         async with app.run_test(size=(110, 34)) as pilot:
             await settle(pilot)
+            # The tree's own task watchers still stop with the screen.
             screen = app.screen
-            screen._watchers = [_Watcher(), _Watcher()]
+            screen._task_watchers = [_Watcher()]
             screen.on_unmount()
-            return screen._watchers
 
-    remaining = asyncio.run(leave())
+            app._watchers = [_Watcher(), _Watcher()]
+            app._watching = {id(app.session)}
+            app.stop_watching_inventory()
+            return app._watchers, app._watching, screen._task_watchers
 
-    assert len(stopped) == 2, "the watchers were not stopped"
-    assert remaining == [], "the screen still holds watchers it has stopped"
+    remaining, watching, tasks = asyncio.run(leave())
+
+    assert len(stopped) == 3, "the watchers were not stopped"
+    assert remaining == [] and not watching, "the app still holds watchers it stopped"
+    assert tasks == [], "the tree still holds task watchers it stopped"
 
 
 def test_every_popup_uses_the_same_skeleton_and_none_fills_the_screen():
@@ -10951,36 +10967,7 @@ def test_every_pane_s_result_line_is_styled_the_same():
         f"shared `zcli_result` selector in style.tcss: {naked}")
 
 
-def _nfs_row(monkeypatch, *, holding=()):
-    """An NFS datastore mounted on three hosts, with `holding` registered on it.
-
-    The recorded estate's datastores are managed object *references* — a moref and a type,
-    which is what a property collector hands back — and these panes read what only the
-    object itself carries: the NAS details, and what is registered. Built here for the
-    same reason the mount pane's fixture is, and shaped the same way.
-    """
-    from types import SimpleNamespace as NS
-
-    from zcli_vsphere import inventory, mounts
-
-    hosts = [{"name": f"esxi1{index + 1}.zcli-qa.zpod.io", "moref": f"host-{index}",
-              "tag": "h", "obj": NS(name=f"esxi1{index + 1}.zcli-qa.zpod.io")}
-             for index in range(3)]
-    monkeypatch.setattr(inventory, "rows_for",
-                        lambda session, tag: hosts if tag == "h" else [])
-    monkeypatch.setattr(mounts, "vmknics", lambda host: ["vmk0"])
-
-    nas = NS(remoteHost="zcore.zcli-qa.zpod.io", type="NFS",
-             remotePath="/FILER/STORAGE01/NFS-04", accessMode="readWrite")
-    guests = [NS(name=name, config=NS(template=template)) for name, template in holding]
-    row = {"name": "NFS-04", "moref": "datastore-4", "tag": "ds", "summary.type": "NFS",
-           "path": "/mgmt-domain-dc01/datastore/NFS-04",
-           "obj": NS(name="NFS-04", info=NS(nas=nas), vm=guests,
-                     host=[NS(key=NS(_moId=h["moref"])) for h in hosts])}
-    return row, hosts
-
-
-def test_the_removal_pane_refuses_before_it_offers_anything(monkeypatch):
+def test_the_removal_pane_refuses_before_it_offers_anything():
     """A pane that would remove a datastore says why it will not, rather than failing on
     Enter.
 
@@ -10989,6 +10976,9 @@ def test_the_removal_pane_refuses_before_it_offers_anything(monkeypatch):
     a check on open: a share with a VM registered on it offers no hosts and no keys, and
     names what is in the way — a pane that lets you select four hosts and *then* refuses
     has wasted the operator's decision.
+
+    Read straight off the estate. `NFS-02` holds `zbox-41` on `zcli-qa` and `NFS-04` holds
+    nothing, which is a fact about the lab rather than about this test.
     """
     import asyncio
 
@@ -10997,31 +10987,34 @@ def test_the_removal_pane_refuses_before_it_offers_anything(monkeypatch):
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.mount import RemoveScreen
 
-    row, _hosts = _nfs_row(monkeypatch, holding=[("zbox-41", False), ("zbox-13.6", True)])
-
-    async def open_it(target):
-        app = ZcliApp(DemoSession())
+    async def open_on(name: str):
+        session = DemoSession()
+        app = ZcliApp(session)
         async with app.run_test(size=(110, 34)) as pilot:
             await settle(pilot)
-            screen = RemoveScreen(app.session, target)
+            row = next(r for r in session.cached("ds") if r["name"] == name)
+            screen = RemoveScreen(session, row)
             app.push_screen(screen)
             await settle(pilot)
             return screen
 
-    held = asyncio.run(open_it(row))
+    held = asyncio.run(open_on("NFS-02"))
     assert held._problem, "a datastore with a VM on it must refuse when the pane opens"
-    assert "zbox-41" in held._problem and "template" in held._problem, held._problem
+    assert "zbox-41" in held._problem, held._problem
     assert not held.hosts, "no host may be offered while the share is in use"
     held.action_toggle()
     assert not held.chosen, "space must do nothing while the pane is refusing"
 
-    free_row, hosts = _nfs_row(monkeypatch)
-    free = asyncio.run(open_it(free_row))
+    free = asyncio.run(open_on("NFS-04"))
     assert not free._problem, free._problem
-    assert len(free.hosts) == len(hosts), "the hosts that have it are what a removal picks"
+    assert len(free.hosts) == 3, "the three hosts that have it are what a removal picks"
+
+    # And a datastore that is not NFS is refused for a different reason, in its own words.
+    vsan = asyncio.run(open_on("mgmt-domain-cl01-ds-vsan01"))
+    assert "not an NFS datastore" in vsan._problem, vsan._problem
 
 
-def test_the_removal_pane_asks_before_it_removes(monkeypatch):
+def test_the_removal_pane_asks_before_it_removes():
     """One-way from here, so it confirms — and the confirmation names the hosts.
 
     `enter` on this pane does not remove anything: it opens the same confirmation screen
@@ -11036,13 +11029,13 @@ def test_the_removal_pane_asks_before_it_removes(monkeypatch):
     from zcli_vsphere.tui.detail import ConfirmActionScreen
     from zcli_vsphere.tui.mount import RemoveScreen
 
-    row, _hosts = _nfs_row(monkeypatch)
-
     async def press_enter():
-        app = ZcliApp(DemoSession())
+        session = DemoSession()
+        app = ZcliApp(session)
         async with app.run_test(size=(110, 34)) as pilot:
             await settle(pilot)
-            screen = RemoveScreen(app.session, row)
+            row = next(r for r in session.cached("ds") if r["name"] == "NFS-04")
+            screen = RemoveScreen(session, row)
             app.push_screen(screen)
             await settle(pilot)
             screen.action_all()
@@ -11056,3 +11049,77 @@ def test_the_removal_pane_asks_before_it_removes(monkeypatch):
     assert "NFS-04" in top.what
     assert any("esxi" in value for _label, value in top.details), top.details
     assert not pane._removing, "nothing may start before the confirmation is answered"
+
+
+def test_every_view_that_draws_inventory_is_live_not_only_the_tree():
+    """Reported twice in one afternoon: a share removed from a host, and two portgroups
+    created by hand in the client. Neither reached the screen.
+
+    The watcher belonged to the explorer, started on its mount and stopped on its unmount
+    — so on the Networks lens, the storage list or Advanced Search, *nothing was watching*.
+    The one panel with live updates was the one panel not on screen.
+
+    It is the app's now, and every view that draws inventory asks for it and answers the
+    change: a lens reloads when the change is of its own type, and search runs its query
+    again whatever the type, because it reads across all of them.
+    """
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import InventoryChanged, ListScreen, ZcliApp
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            await settle(pilot)
+            # The Networks lens, which is where the portgroups were missing.
+            app.switch_screen(ListScreen("pg"))
+            await settle(pilot)
+            screen = app.screen
+            assert app._watchers or not app.session.supports_updates, (
+                "a list must ask for the watcher: the tree may never have been mounted")
+
+            loads = []
+            screen._load = lambda *a, **kw: loads.append(1)
+
+            # Its own type moves it …
+            screen.post_message(InventoryChanged({"pg"}, True))
+            await settle(pilot)
+            mine = len(loads)
+
+            # … and somebody else's does not, or the cursor is thrown away for a change
+            # the reader cannot see.
+            screen.post_message(InventoryChanged({"ds"}, True))
+            await settle(pilot)
+            return mine, len(loads)
+
+    mine, after_other = asyncio.run(drive())
+    assert mine == 1, "the networks lens did not reload when a portgroup changed"
+    assert after_other == 1, "the lens reloaded for a change of another type"
+
+
+def test_advanced_search_reruns_on_any_change():
+    """Search reads every type, so any change may move a row in it — which is why it does
+    not filter on a tag the way a lens does."""
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import InventoryChanged, ZcliApp
+    from zcli_vsphere.tui.search import SearchScreen
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            await settle(pilot)
+            app.switch_screen(SearchScreen())
+            await settle(pilot)
+            screen = app.screen
+            loads = []
+            screen._load = lambda *a, **kw: loads.append(1)
+            screen.post_message(InventoryChanged({"ds"}, False))
+            await settle(pilot)
+            return len(loads)
+
+    assert asyncio.run(drive()) == 1, "search did not run again when the inventory moved"

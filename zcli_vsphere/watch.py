@@ -46,9 +46,22 @@ WATCHED: dict[type, tuple[str, ...]] = {
     vim.HostSystem: ("name", "parent", "runtime.connectionState",
                      "runtime.inMaintenanceMode"),
     vim.ClusterComputeResource: ("name", "parent"),
-    vim.Datastore: ("name", "parent", "summary.accessible"),
+    # `host` is the mount list, and it is the property that moves when a share is mounted
+    # on another host or removed from one. Without it the tree kept drawing a datastore
+    # on four hosts after it had been removed from one of them — reported from the
+    # removal pane, where the operation completed, said so, and the view behind it did
+    # not move. The other three properties cover the datastore *existing*; this one
+    # covers where it is, which is most of what a datastore row says.
+    vim.Datastore: ("name", "parent", "summary.accessible", "host"),
     vim.Folder: ("name", "parent"),
     vim.ResourcePool: ("name", "parent"),
+    # Networks were not watched at all, which is why the Networks lens was a photograph:
+    # a portgroup added, renamed or removed in the client did not reach the screen, and
+    # neither did a VM moving onto one — `vm` and `host` are the two columns that view is
+    # read for. `vim.Network` is the base type, so this one filter covers standard
+    # portgroups and distributed ones alike.
+    vim.Network: ("name", "parent", "summary.accessible", "host", "vm"),
+    vim.DistributedVirtualSwitch: ("name", "parent", "summary.hostMember"),
 }
 
 
@@ -75,6 +88,11 @@ TAGS: dict[type, tuple[str, ...]] = {
     vim.Datastore: ("ds",),
     vim.Folder: ("f",),
     vim.ResourcePool: ("rp", "va"),
+    # A portgroup is a `pg` whichever kind it is: the base type is what the filter asks
+    # for, and `inventory` splits standard from distributed on the row rather than on the
+    # class. The switch is its own tag because it has its own lens row.
+    vim.Network: ("pg",),
+    vim.DistributedVirtualSwitch: ("dvs",),
 }
 
 

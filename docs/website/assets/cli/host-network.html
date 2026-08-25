@@ -6,9 +6,11 @@
                                                                                                 
   <span style="color: #5fb6b6; font-weight: bold">NETWORK TOPOLOGY</span>                                                                              
     [mgmt-domain-cl01-vds01] distributed · mtu 8000                                             
-      mgmt-domain-cl01-vds01-pg-esx-mgmt  vlan 0  ─┐                                            
-      mgmt-domain-cl01-vds01-pg-vm-mgmt   vlan 0  ─┤──┬ vmnic0  10 Gb                           
-      mgmt-domain-cl01-vds01-pg-vmotion   vlan 10  │  └ vmnic1  10 Gb                           
+      VLAN42                              vlan 42 ─┐                                            
+      VLAN43                              vlan 43  │                                            
+      mgmt-domain-cl01-vds01-pg-esx-mgmt  vlan 0  ─┤──┬ vmnic0  10 Gb                           
+      mgmt-domain-cl01-vds01-pg-vm-mgmt   vlan 0   │  └ vmnic1  10 Gb                           
+      mgmt-domain-cl01-vds01-pg-vmotion   vlan 10  │                                            
       mgmt-domain-cl01-vds01-pg-vsan      vlan 20 ─┘                                            
                                                                                                 
                                                                                                 

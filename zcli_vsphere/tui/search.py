@@ -363,6 +363,16 @@ class SearchScreen(RowActions, Screen):
         self.query_one("#rows", DataTable).loading = True
         self._load()
 
+    def on_show(self) -> None:
+        # Advanced Search reads every type, so every change is potentially its change —
+        # and it can be the screen a reader lands on directly, with no tree ever mounted.
+        self.app.watch_inventory()
+
+    def on_inventory_changed(self, event) -> None:
+        """Run the query again. Search reads across every type, so any change may move a
+        row here — which is why this one does not filter on the tag the way a lens does."""
+        self._load()
+
     @work(thread=True, exclusive=True, group="search")
     @guarded
     def _load(self) -> None:

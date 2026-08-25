@@ -225,6 +225,21 @@ def _row_cells(spec, row) -> list[Text]:
 PANE_FRAME = 6
 
 
+class InventoryChanged(Message):
+    """The vCenter said something changed, in the terms a screen can act on.
+
+    Posted to whichever screen is showing. The watcher used to belong to the explorer, so
+    it stopped the moment you left the tree — which meant the Networks lens, the storage
+    list and Advanced Search were photographs by construction: nothing was watching while
+    they were on screen. Two portgroups created by hand in the client reached none of them.
+    """
+
+    def __init__(self, tags: set[str], structural: bool) -> None:
+        super().__init__()
+        self.tags = tags
+        self.structural = structural
+
+
 class ListScreen(RowActions, Screen):
     """One widget for every flat view; the object type is a parameter, not a subclass."""
 
@@ -441,6 +456,27 @@ class ListScreen(RowActions, Screen):
         self.query_one("#rows", DataTable).loading = True
         self._load()
 
+    def on_mount_watch(self) -> None:  # pragma: no cover - see `on_show`
+        """Kept as a name only; the watching is asked for in `on_show`."""
+
+    def on_show(self) -> None:
+        # Every view that draws inventory asks for the watcher, because any of them can be
+        # the first screen a reader lands on — `zcli-vsphere tui --view networks` opens one
+        # directly — and the tree may never be mounted at all.
+        self.app.watch_inventory()
+
+    def on_inventory_changed(self, event: InventoryChanged) -> None:
+        """Reload when the change was of this view's own type.
+
+        Quietly, and only then: a datastore changing does not move a row on the Networks
+        lens, and reloading anyway would throw the cursor away for something the reader
+        cannot see. The caches were dropped before this arrived.
+        """
+        if self.tag not in event.tags:
+            return
+        log.debug(f"{self.tag} changed — reloading the {self.tag} view")
+        self._load()
+
 
 class FilterScreen(ModalScreen[str]):
     """A one-line filter prompt, opened by ``/``."""
@@ -567,7 +603,10 @@ class ExplorerScreen(RowActions, Screen):
 
     def on_mount(self) -> None:
         self.build()
-        self._watch_inventory()
+        # The inventory watcher belongs to the app: it has to keep running while the
+        # reader is on a list or in search, which is exactly when this screen is not
+        # mounted. Tasks are still watched here — the markers they draw are the tree's.
+        self.app.watch_inventory()
         self._watch_tasks()
         # Only turns anything while something is running, and it repaints the labels of
         # the busy rows rather than the tree: a rebuild at twelve frames a second would
@@ -579,34 +618,11 @@ class ExplorerScreen(RowActions, Screen):
 
     def on_unmount(self) -> None:
         # Unblocks the waiting threads immediately; without it each sits on its socket
-        # until the wait times out, and a lens change makes a new one every time.
-        for watcher in (*self._watchers, *self._task_watchers):
+        # until the wait times out, and a lens change makes a new one every time. The
+        # inventory watchers are the app's and stay running.
+        for watcher in self._task_watchers:
             watcher.stop()
-        self._watchers = []
         self._task_watchers = []
-
-    def _watch_inventory(self) -> None:
-        """One watcher per connected environment, pushing rather than polling.
-
-        The tree was a photograph: migrate a VM to another vCenter and it stayed under the
-        source until something else rebuilt the screen. A timer would have cost nine
-        batched queries per environment per tick and still missed everything between two
-        of them.
-        """
-        from .. import watch
-
-        for name, session in (self.app.sessions or
-                              ({"": self.app.session} if self.app.session else {})).items():
-            if not session.supports_updates:
-                continue
-            watcher = watch.InventoryWatcher(session)
-            try:
-                watcher.start()
-            except Exception as exc:  # noqa: BLE001 - a tree that cannot watch still draws
-                log.warning(f"inventory watcher unavailable on {name or 'this vCenter'}: {exc}")
-                continue
-            self._watchers.append(watcher)
-            self._follow(watcher, session)
 
     def _watch_tasks(self) -> None:
         """What is happening *to* the objects on screen, pushed the same way they are.
@@ -699,23 +715,14 @@ class ExplorerScreen(RowActions, Screen):
                 node.set_label(Text(pad) + indented(self._label(row.get("tag", ""), row),
                                                     leaf=leaf, extra=extra))
 
-    @work(thread=True, group="inventory-watch")
-    @guarded
-    def _follow(self, watcher, session) -> None:
-        while not watcher._stopped:
-            change = watcher.wait()
-            if change:
-                self.app.call_from_thread(self._inventory_changed, session, change)
-
-    def _inventory_changed(self, session, change) -> None:
-        """Drop what changed and redraw, once, however many updates arrived.
+    def on_inventory_changed(self, event: InventoryChanged) -> None:
+        """Redraw once, however many updates arrived.
 
         Coalesced on a timer: a migration emits a burst — the VM leaves one vCenter,
         arrives at the other, changes host, changes power state — and rebuilding on each
         would redraw the tree four times and move the cursor under the reader's hands.
+        The caches were dropped before this was posted; this decides what to do about it.
         """
-        for tag in change.tags:
-            session.invalidate(tag)
         if self._rebuild_timer is not None:
             self._rebuild_timer.stop()
         self._rebuild_timer = self.set_timer(0.4, self._rebuild_from_watch)
@@ -1654,6 +1661,14 @@ class ZcliApp(App):
 
     def __init__(self, session=None, **kw):
         super().__init__(**kw)
+        # The inventory watchers, one per session, owned here so they keep running
+        # whichever screen is showing. `_watching` is what makes `watch_inventory`
+        # idempotent — every screen that wants updates asks, and the second ask must not
+        # start a second collector on the same session. By identity rather than by
+        # environment name: reconnecting builds a *new* session for the same name, and
+        # that one does need its own watcher.
+        self._watchers: list = []
+        self._watching: set = set()
         # None is legitimate: a first run has nothing configured, and the app must offer
         # the environment manager rather than refuse to start.
         self.session = session
@@ -1691,6 +1706,64 @@ class ZcliApp(App):
         if len(event.key) > 1:
             log.debug(f"key {event.key} reached the app unbound "
                       f"(screen {type(self.screen).__name__})")
+
+    # ── the inventory, watched for every screen ──────────────────────────────
+
+    def watch_inventory(self) -> None:
+        """One watcher per connected environment, pushing rather than polling.
+
+        The app's rather than the explorer's, which is the whole fix: it used to start
+        when the tree mounted and stop when it unmounted, so the moment a reader moved to
+        the Networks lens, the storage list or Advanced Search, nothing was watching. Two
+        portgroups created by hand in the client reached none of those views, and the
+        panel that would have shown them was the one panel not on screen.
+
+        Idempotent, because every screen that wants updates asks for them and the second
+        ask must not start a second collector on the same session.
+        """
+        from .. import watch
+
+        for name, session in (self.sessions or
+                              ({"": self.session} if self.session else {})).items():
+            if not session.supports_updates or id(session) in self._watching:
+                continue
+            watcher = watch.InventoryWatcher(session)
+            try:
+                watcher.start()
+            except Exception as exc:  # noqa: BLE001 - a view that cannot watch still draws
+                log.warning(f"inventory watcher unavailable on {name or 'this vCenter'}: {exc}")
+                continue
+            self._watchers.append(watcher)
+            self._watching.add(id(session))
+            self._follow_inventory(watcher, session)
+
+    def stop_watching_inventory(self) -> None:
+        """Unblocks the waiting threads immediately, on the way out."""
+        for watcher in self._watchers:
+            watcher.stop()
+        self._watchers = []
+        self._watching = set()
+
+    @work(thread=True, group="inventory-watch")
+    @guarded
+    def _follow_inventory(self, watcher, session) -> None:
+        while not watcher._stopped:
+            change = watcher.wait()
+            if change:
+                self.call_from_thread(self._inventory_changed, session, change)
+
+    def _inventory_changed(self, session, change) -> None:
+        """Drop what changed, then tell whichever screen is showing.
+
+        The caches are dropped here rather than on the screen because they belong to the
+        session, and a reader moving between views must not carry a stale one with them.
+        What to *redraw* is each screen's own business: the tree coalesces and rebuilds,
+        a list reloads if the change was of its own type, and search runs its query again.
+        """
+        for tag in change.tags:
+            session.invalidate(tag)
+        if self.screen is not None:
+            self.screen.post_message(InventoryChanged(set(change.tags), change.structural))
 
     def on_mount(self) -> None:
         self.theme = "textual-dark"

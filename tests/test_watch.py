@@ -79,8 +79,15 @@ def test_every_watched_type_maps_to_a_tag():
 def test_only_properties_the_tree_draws_are_watched():
     """`summary.quickStats` moves constantly and the explorer shows none of it. Waking the
     app for a property no branch and no label is drawn from is a poll with extra steps."""
+    # What a *view* draws, not only the tree: the watcher feeds the lists too, and the
+    # lists show more than a label. `host` and `vm` are the attachment columns on the
+    # storage and networks lists — where a datastore is mounted and what is on a
+    # portgroup — and a change to either was invisible until something else redrew the
+    # screen. Reported twice from the app: a share removed from one host, and a Networks
+    # lens that never moved.
     drawn = {"name", "parent", "runtime.host", "runtime.powerState", "config.template",
              "runtime.connectionState", "runtime.inMaintenanceMode", "summary.accessible",
+             "host", "vm", "summary.hostMember",
              # A VM being cloned is registered before it is finished and gains its
              # instance uuid at the end. The tree draws a "creating" marker from its
              # absence, so its arrival is exactly when the label has to change.

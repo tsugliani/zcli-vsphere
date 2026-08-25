@@ -130,9 +130,14 @@ def record(env_name: str) -> dict:
     session = vsphere.connect(env)
 
     rows: dict[str, list[dict]] = {}
+    _by_moref: dict[str, object] = {}
     for tag in TYPES:
         found = inventory.rows_for(session, tag)
         rows[tag] = [_scrubbed(row) for row in found]
+        # The live objects, kept by moref: `_scrubbed` turns each row into JSON, and the
+        # passes below read things that only the object itself carries.
+        _by_moref.update({row["moref"]: row.get("obj") for row in found
+                          if row.get("moref") and row.get("obj") is not None})
         print(f"  {tag:<4} {len(found):>4} rows", file=sys.stderr)
 
     # The MAC of each guest's first adapter, and nothing else about its hardware. Disks,
@@ -148,6 +153,44 @@ def record(env_name: str) -> dict:
         if found:
             macs[row["moref"]] = found
     print(f"  macs {len(macs):>4} adapters", file=sys.stderr)
+
+    # What a datastore carries on the object rather than on the row: the NAS details, the
+    # hosts it is mounted on, and what is registered. `mounts` reads all three off the
+    # managed object — `share_of`, `mounted_on`, `registered_on` — so a fixture holding
+    # only a moref makes both storage panes untestable without a hand-built stand-in, which
+    # is what they had.
+    stores: dict[str, dict] = {}
+    for row in rows.get("ds", []):
+        obj = _by_moref.get(row["moref"])
+        if obj is None:
+            continue
+        nas = getattr(getattr(obj, "info", None), "nas", None)
+        stores[row["moref"]] = {
+            "nas": None if nas is None else {
+                "server": getattr(nas, "remoteHost", "") or "",
+                "folder": getattr(nas, "remotePath", "") or "",
+                "type": getattr(nas, "type", "NFS") or "NFS",
+                "access": getattr(nas, "accessMode", "readWrite") or "readWrite",
+            },
+            "hosts": [_moid(mount.key) for mount in getattr(obj, "host", None) or []
+                      if _moid(getattr(mount, "key", None))],
+            "vms": [{"name": vm.name, "template": bool(vm.config.template)}
+                    for vm in getattr(obj, "vm", None) or []],
+        }
+    print(f"  ds    {len(stores):>4} with their NAS details", file=sys.stderr)
+
+    # The VMkernel adapters on each host, by name. `mounts.vmknics` reads them off the
+    # host object to offer "bind this mount to an adapter", and a reference carries no
+    # `config` — so the wizard's adapter step was only ever testable against a stand-in.
+    vmknics: dict[str, list[str]] = {}
+    for row in rows.get("h", []):
+        obj = _by_moref.get(row["moref"])
+        found = [nic.device for nic in
+                 getattr(getattr(getattr(obj, "config", None), "network", None),
+                         "vnic", None) or []]
+        if found:
+            vmknics[row["moref"]] = found
+    print(f"  h     {len(vmknics):>4} with their vmknics", file=sys.stderr)
 
     about = session.content.about
     return {
@@ -165,6 +208,8 @@ def record(env_name: str) -> dict:
         },
         "rows": rows,
         "macs": macs,
+        "datastores": stores,
+        "vmknics": vmknics,
     }
 
 

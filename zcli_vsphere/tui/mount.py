@@ -68,10 +68,16 @@ class Results(Static):
         super().__init__(**kw)
         self.rows: list[dict] = []
         self.share_name = ""
+        # What this pane is doing, in the two tenses the lines need. The removal pane
+        # reported "mounted" against every host it had just unmounted from — the same
+        # widget on both panes, with one pane's word baked into it.
+        self.verb, self.doing = "mounted", "Mounting"
         self._timer = None
 
-    def begin(self, share_name: str, hosts: list[str]) -> None:
+    def begin(self, share_name: str, hosts: list[str], *,
+              verb: str = "mounted", doing: str = "Mounting") -> None:
         self.share_name = share_name
+        self.verb, self.doing = verb, doing
         self.rows = [{"host": name, "state": "busy", "detail": ""} for name in hosts]
         self._paint()
         if self._timer is None:
@@ -108,9 +114,10 @@ class Results(Static):
             out.append_text(_tick(row["state"]))
             out.append(f"{row['host']:<{width + 2}}", style=theme.INK)
             if row["state"] == "busy":
-                out.append(f'Mounting datastore "{self.share_name}" …', style=theme.MUTED)
+                out.append(f'{self.doing} datastore "{self.share_name}" …',
+                           style=theme.MUTED)
             elif row["state"] == "ok":
-                out.append(row["detail"] or "mounted", style=theme.GREEN)
+                out.append(row["detail"] or self.verb, style=theme.GREEN)
             else:
                 # The host's own words. This is the whole reason to run it here rather
                 # than in the client, where the same failure is a red banner and a task id.
@@ -382,7 +389,8 @@ class RemoveScreen(ModalScreen[None]):
         self._removing = True
         self.query_one("#remove-results", Results).begin(
             self.share.name if self.share else "?",
-            [row.get("name", "?") for row in targets])
+            [row.get("name", "?") for row in targets],
+            verb="removed", doing="Removing")
         self._paint()
         self._run(targets)
 

@@ -1037,30 +1037,23 @@ def test_release_pane(snap_compare):
 
 
 def _nfs_fixture(monkeypatch):
-    """A datastore mounted on one host, three hosts with two adapters each.
+    """The share these panes are drawn against, read off the estate.
 
-    The fixture inventory has neither — its datastores are plain objects with no NAS
-    details — and these panes are about the parts vSphere only tells you per host.
+    It used to build its own: three invented hosts, two invented adapters, and a datastore
+    object with hand-written NAS details, because the recording carried datastores as bare
+    managed object *references* — a moref and a type — and everything these panes read
+    lives on the object. Every picture of the storage panes was therefore a picture of a
+    stand-in for the one part of the estate they are entirely about.
+
+    The recording carries all three now: the NAS details, the mount list, and each host's
+    VMkernel adapters. `NFS-05` is mounted on two of `zcli-qa`'s three hosts on purpose —
+    a share that is everywhere gives a mount pane nothing to list.
     """
-    from types import SimpleNamespace
+    from zcli_vsphere.demo import DemoSession
 
-    from zcli_vsphere import inventory, mounts
-
-    hosts = [{"name": f"esxi1{index + 1}.zcli-qa.zpod.io", "moref": f"host-{index}",
-              "tag": "h", "obj": SimpleNamespace(name=f"esxi1{index + 1}.zcli-qa.zpod.io")}
-             for index in range(3)]
-    monkeypatch.setattr(inventory, "rows_for",
-                        lambda session, tag: hosts if tag == "h" else [])
-    monkeypatch.setattr(mounts, "vmknics", lambda host: ["vmk0", "vmk10"])
-
-    nas = SimpleNamespace(remoteHost="zcore.zcli-qa.zpod.io", type="NFS",
-                          remotePath="/FILER/STORAGE01/NFS-03", accessMode="readWrite")
-    row = {"name": "NFS-03", "moref": "datastore-3", "tag": "ds", "summary.type": "NFS",
-           "path": "/Datacenter/datastore/NFS-03",
-           "obj": SimpleNamespace(name="NFS-03", info=SimpleNamespace(nas=nas),
-                                  host=[SimpleNamespace(key=SimpleNamespace(
-                                      _moId="host-0"))])}
-    return row, hosts
+    session = DemoSession()
+    row = next(r for r in session.cached("ds") if r["name"] == "NFS-05")
+    return row, session.cached("h")
 
 
 def test_mount_pane_lists_the_hosts_without_it(snap_compare, monkeypatch):

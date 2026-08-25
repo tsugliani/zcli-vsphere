@@ -423,7 +423,131 @@ def load_estate(name: str) -> tuple[dict, dict]:
                   for row in group]
             for tag, group in recorded["rows"].items()}
     MACS.update(recorded.get("macs") or {})
+    for row in rows.get("ds", []):
+        detail = (recorded.get("datastores") or {}).get(row["moref"])
+        if detail is not None:
+            row["obj"] = _datastore_object(row["moref"], row.get("name", ""), detail)
+    adapters = recorded.get("vmknics") or {}
+    for row in rows.get("h", []):
+        if row["moref"] in adapters:
+            row["obj"] = _HostSystem(row["moref"], row.get("name", ""),
+                                     adapters[row["moref"]])
     return _overlay(rows), recorded["meta"]
+
+
+class _Datastore(vim.Datastore):
+    """A datastore reference that also carries what the recording read off the object.
+
+    `mounts` asks the *object* three questions the property collector never answers into a
+    row: what the NAS share is, which hosts have it mounted, and what is registered on it.
+    A fixture holding only a moref cannot answer any of them, so both storage panes were
+    only testable against a hand-built stand-in — which is a stand-in for the one part of
+    the estate they are entirely about.
+
+    A subclass rather than a duck, because `ops.recent_events` builds a
+    `vim.event.EventFilterSpec.ByEntity` around whatever is on the row and pyVmomi
+    type-checks it. This is a real `vim.Datastore` with the three properties shadowed, so
+    it satisfies the type check and answers the questions.
+    """
+
+    def __init__(self, moid: str, name: str = "", info=None, hosts=(), guests=()):
+        super().__init__(moid)
+        object.__setattr__(self, "_name", name)
+        object.__setattr__(self, "_info", info)
+        object.__setattr__(self, "_hosts", list(hosts))
+        object.__setattr__(self, "_guests", list(guests))
+
+    @property
+    def name(self):
+        # Every refusal in `mounts` names the datastore, and a reference does not know
+        # what it is called: `name` is a property the server answers, and there is no
+        # server here.
+        return self._name
+
+    @property
+    def info(self):
+        return self._info
+
+    @property
+    def host(self):
+        return self._hosts
+
+    @property
+    def vm(self):
+        return self._guests
+
+
+class _HostSystem(vim.HostSystem):
+    """A host reference that also carries its VMkernel adapters.
+
+    `mounts.vmknics` reads `config.network.vnic` off the object to offer "bind this mount
+    to an adapter", and a reference carries no `config` — so the wizard's adapter step was
+    only ever testable against a stand-in for the thing it is about. A subclass for the
+    same reason `_Datastore` is one: this still has to satisfy pyVmomi where a host is
+    handed to a spec.
+    """
+
+    def __init__(self, moid: str, name: str = "", vmknics=()):
+        super().__init__(moid)
+        object.__setattr__(self, "_name", name)
+        object.__setattr__(self, "_config", _HostConfig(vmknics))
+
+    @property
+    def name(self):
+        return self._name
+
+    @property
+    def config(self):
+        return self._config
+
+
+class _HostConfig:
+    def __init__(self, vmknics):
+        self.network = _HostNetwork(vmknics)
+
+
+class _HostNetwork:
+    def __init__(self, vmknics):
+        self.vnic = [_Vnic(device) for device in vmknics]
+
+
+class _Vnic:
+    def __init__(self, device: str):
+        self.device = device
+
+
+class _RegisteredVM:
+    """What `registered_on` reads off a VM: its name, and whether it is a template."""
+
+    def __init__(self, name: str, template: bool):
+        self.name = name
+        self.config = _VMConfig(template)
+
+
+class _VMConfig:
+    def __init__(self, template: bool):
+        self.template = template
+
+
+def _datastore_object(moref: str, name: str, detail: dict):
+    """One recorded datastore, as the object the storage panes read."""
+    nas = detail.get("nas")
+    info = None
+    if nas:
+        info = vim.host.NasDatastoreInfo(
+            name=name,
+            # No `accessMode`: this pyVmomi's `NasVolume` has no such field, which is why
+            # `mounts.share_of` reads it through a `getattr` default and every share this
+            # tool sees is read-write. The recording carries what it found, so the day the
+            # field exists the answer is already here.
+            nas=vim.host.NasVolume(
+                name=name, remoteHost=nas.get("server", ""),
+                remotePath=nas.get("folder", ""), type=nas.get("type", "NFS")))
+    return _Datastore(
+        moref, name=name, info=info,
+        hosts=[_Mount(host) for host in detail.get("hosts") or []],
+        guests=[_RegisteredVM(vm["name"], vm.get("template", False))
+                for vm in detail.get("vms") or []])
 
 
 def _managed(row: dict, tag: str) -> dict:
