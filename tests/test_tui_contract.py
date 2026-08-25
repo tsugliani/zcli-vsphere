@@ -2445,10 +2445,12 @@ def test_a_host_says_how_long_it_has_been_up():
     own `summary.quickStats.uptime` instead: two clocks, and the one on this laptop is not
     the one the host booted by.
     """
+    import re
+
     from tests.pilot import page_text
     from zcli_vsphere import inventory
     from zcli_vsphere.demo import DemoSession
-    from zcli_vsphere.objects import TYPES, uptime_short, uptime_text
+    from zcli_vsphere.objects import TYPES, uptime_clock, uptime_short, uptime_text
 
     assert uptime_text(0) == "—" and uptime_short(None) == "—"
     assert uptime_text(43 * 60) == "43m"
@@ -2465,8 +2467,13 @@ def test_a_host_says_how_long_it_has_been_up():
     page = page_text("h", host["name"])
     assert "uptime" in page, f"the host page does not say how long it has been up: {page}"
 
-    column = next(c for c in TYPES["h"].columns if c.header == "UP")
+    column = next(c for c in TYPES["h"].columns if c.header == "UPTIME")
     assert column.get(host) == uptime_text(host["summary.quickStats.uptime"])
+    # And `--json` gets it exactly, as a clock rather than as a second count: `453765` has
+    # to be divided twice before it means anything, which is what got it reported.
+    assert column.raw(host) == uptime_clock(host["summary.quickStats.uptime"])
+    assert re.fullmatch(r"\d+:[0-5]\d:[0-5]\d", column.raw(host)), column.raw(host)
+    assert uptime_clock(0) == "" and uptime_clock(3661) == "1:01:01"
 
 
 def test_datastore_clusters_have_a_page_of_their_own():

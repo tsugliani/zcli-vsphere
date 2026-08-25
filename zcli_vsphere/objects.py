@@ -690,9 +690,9 @@ HOST = ObjectType(
         # How long since it booted, which is the column a list of hosts is scanned down
         # after a maintenance window — and the one fact about a host that was collected
         # (`runtime.bootTime`, for years) and shown nowhere.
-        Column("UP", 7, lambda r: uptime_text(_g(r, "summary.quickStats.uptime")),
+        Column("UPTIME", 7, lambda r: uptime_text(_g(r, "summary.quickStats.uptime")),
                align="right", label="uptime",
-               raw=lambda r: _g(r, "summary.quickStats.uptime")),
+               raw=lambda r: uptime_clock(_g(r, "summary.quickStats.uptime"))),
     ),
 )
 
@@ -736,6 +736,23 @@ def uptime_short(seconds: float | None) -> str:
     width a detail pane actually has.
     """
     return _uptime(seconds, days="d")
+
+
+def uptime_clock(seconds: float | None) -> str:
+    """`125:56:05` — the same uptime, exactly, for `--json`.
+
+    The raw second count is what a property collector hands back and it is not what anybody
+    reading a listing wants to see: `453765` has to be divided twice before it means
+    anything. Hours rather than days, and unbounded, because a machine reading this wants
+    one unit it can compare and a person reading it wants to recognise the shape of a
+    clock; the column beside it is the one that rounds.
+    """
+    total = int(seconds or 0)
+    if total <= 0:
+        return ""
+    hours, rest = divmod(total, 3600)
+    minutes, secs = divmod(rest, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}"
 
 
 def _uptime(seconds: float | None, *, days: str) -> str:
