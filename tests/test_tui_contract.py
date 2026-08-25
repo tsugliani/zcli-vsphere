@@ -15,6 +15,7 @@ from textual.app import App
 from textual.screen import ModalScreen, Screen
 from textual.widget import Widget
 
+from tests.shapes import shaped
 from zcli_vsphere.tui import app as tui_app
 from zcli_vsphere.tui import envs, templates, widgets
 
@@ -2289,10 +2290,9 @@ def test_related_objects_are_openable():
     none of them: the assertion was about the code, not about what you can get to.
     """
     from zcli_vsphere import related
-    from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
 
-    session = DemoSession()
+    session = shaped(pod=True)
     # What an operator would expect to reach, per type. Not exhaustive — a floor.
     expected = {
         "vm": {"h", "cl", "ds", "pg"},
@@ -4840,7 +4840,8 @@ def test_a_resource_pool_page_shows_what_a_resource_pool_is():
                    "runtime.cpu", "runtime.memory"):
         assert needed in props, needed
 
-    page = page_text("rp", "zpod-workloads", size=(96, 40))
+    page = page_text("rp", "zpod-workloads", size=(96, 40),
+                     session=shaped(child_pool=True))
     for expected in ("CPU", "MEMORY", "shares", "reservation", "limit", "in use"):
         assert expected in page, f"{expected!r} missing from the pool page"
     assert "custom 8000" in page, "a share weight somebody set is worth showing as set"
@@ -4872,13 +4873,12 @@ def test_a_pool_lists_what_sits_inside_it():
 
     from tests.pilot import settle
     from zcli_vsphere import inventory
-    from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def check() -> str:
         from zcli_vsphere.tui.app import ZcliApp
 
-        session = DemoSession()
+        session = shaped(child_pool=True)
         app = ZcliApp(session)
         async with app.run_test(size=(96, 40)) as pilot:
             await pilot.pause()
@@ -4909,13 +4909,12 @@ def test_a_pool_shows_what_the_h5_client_shows():
 
     from tests.pilot import settle
     from zcli_vsphere import inventory
-    from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def page(name: str) -> str:
         from zcli_vsphere.tui.app import ZcliApp
 
-        session = DemoSession()
+        session = shaped(child_pool=True)
         app = ZcliApp(session)
         async with app.run_test(size=(96, 40)) as pilot:
             await pilot.pause()
@@ -5209,9 +5208,8 @@ def test_a_datastore_missing_from_one_host_is_flagged_and_a_local_one_is_not():
     on the fourth. A local disk on one host of four is not — it is a local disk, and a
     check that cries wolf about those is one nobody reads."""
     from zcli_vsphere import pageview
-    from zcli_vsphere.demo import DemoSession
 
-    session = DemoSession()
+    session = shaped(local_datastore=True)
     shared = next(r for r in session.cached("ds")
                   if r.get("summary.multipleHostAccess") and len(r.get("host") or []) < 3)
     whole = next(r for r in session.cached("ds")
@@ -7039,7 +7037,6 @@ def test_the_release_pane_lists_the_line_for_both_things_that_have_one():
     from test_lifecycle import _feed
 
     from zcli_vsphere import lifecycle
-    from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for, vcenter_row
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.releases import ReleaseScreen
@@ -7049,7 +7046,7 @@ def test_the_release_pane_lists_the_line_for_both_things_that_have_one():
         lifecycle.save(product, _feed(product).releases)
 
     async def open_pane(row):
-        app = ZcliApp(DemoSession())
+        app = ZcliApp(shaped(host_behind=True))
         async with app.run_test(size=(110, 40)) as pilot:
             screen = ReleaseScreen(row)
             app.push_screen(screen)
@@ -7062,7 +7059,7 @@ def test_the_release_pane_lists_the_line_for_both_things_that_have_one():
             await settle(pilot)
             return body, screen._body().plain, first, screen.selected.build, screen
 
-    session = DemoSession()
+    session = shaped(host_behind=True)
     for tag in ("h", "vc"):
         row = (next(r for r in rows_for(session, "h") if "esxi11" in r["name"])
                if tag == "h" else vcenter_row(session))
@@ -8875,12 +8872,11 @@ def test_a_host_in_maintenance_carries_one_mark_and_says_what_it_is():
 
     from tests.pilot import settle
     from zcli_vsphere import theme
-    from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui.app import ZcliApp
 
     async def labels():
-        app = ZcliApp(DemoSession())
+        app = ZcliApp(shaped(host_in_maintenance=True))
         async with app.run_test(size=(110, 34)) as pilot:
             await settle(pilot)
             return {row["name"]: app.screen._label("h", row).plain
@@ -8955,7 +8951,6 @@ def test_a_column_shown_on_its_own_line_uses_a_word_rather_than_a_heading():
     from test_lifecycle import _feed
 
     from zcli_vsphere import lifecycle
-    from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.objects import TYPES
     from zcli_vsphere.tui.app import ZcliApp
@@ -8966,7 +8961,7 @@ def test_a_column_shown_on_its_own_line_uses_a_word_rather_than_a_heading():
     lifecycle.save("esxi", _feed("esxi").releases)
 
     async def previews():
-        app = ZcliApp(DemoSession())
+        app = ZcliApp(shaped(host_behind=True, host_in_maintenance=True))
         async with app.run_test(size=(110, 34)) as pilot:
             await settle(pilot)
             hosts = rows_for(app.session, "h")
@@ -9049,14 +9044,13 @@ def test_a_greyed_action_cannot_be_run_at_all():
     import asyncio
 
     from tests.pilot import settle
-    from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
     from zcli_vsphere.tui import actions as action_table
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.detail import ActionScreen
 
     async def press(keys, maintenance: bool):
-        app = ZcliApp(DemoSession())
+        app = ZcliApp(shaped(guest_without_tools=True, host_in_maintenance=True))
         async with app.run_test(size=(110, 34)) as pilot:
             await settle(pilot)
             row = next(h for h in rows_for(app.session, "h")
@@ -9130,7 +9124,6 @@ def test_a_guest_action_needs_tools_and_says_so_only_when_it_is_missing():
     import asyncio
 
     from tests.pilot import settle
-    from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui import actions as action_table
     from zcli_vsphere.tui.app import ZcliApp
     from zcli_vsphere.tui.detail import ActionScreen, _action_note
@@ -9141,7 +9134,7 @@ def test_a_guest_action_needs_tools_and_says_so_only_when_it_is_missing():
                     and r.get("runtime.powerState") == "poweredOn")
 
     async def press(*, tools: bool):
-        app = ZcliApp(DemoSession())
+        app = ZcliApp(shaped(guest_without_tools=True))
         async with app.run_test(size=(110, 34)) as pilot:
             await settle(pilot)
             row = _vm_with(app.session, tools=tools)
@@ -9153,7 +9146,7 @@ def test_a_guest_action_needs_tools_and_says_so_only_when_it_is_missing():
             await settle(pilot)
             return [a.label for a in chosen if a]
 
-    session = DemoSession()
+    session = shaped(guest_without_tools=True)
     without = _vm_with(session, tools=False)
     with_tools = _vm_with(session, tools=True)
     shutdown = next(a for a in action_table.ACTIONS["vm"] if a.label == "shutdown guest")
@@ -10757,7 +10750,11 @@ def test_the_palette_searches_every_vcenter_open_in_the_tree():
             app.sessions = {"zcli-qa": app.session, "timetest": second}
             await pilot.press("ctrl+k")
             await settle(pilot)
-            for key in "esxi1":
+            # One host per vCenter, so both fit: a group shows three rows until it is
+            # expanded, and `esxi1` matches three hosts on each side — the first three
+            # were all the active one's, and the second vCenter was capped out of the
+            # answer rather than missing from it.
+            for key in "esxi13":
                 await pilot.press(key)
             await settle(pilot)
             rows = list(app.screen._flat)

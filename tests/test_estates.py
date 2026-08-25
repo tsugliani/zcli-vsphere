@@ -130,13 +130,22 @@ def test_every_snapshot_names_the_estate_it_is_showing():
         + "\n  ".join(missing))
 
 
-def test_the_overlay_stays_smaller_than_the_literal_it_replaced():
-    """What the lab cannot show, added on purpose and countable.
+def test_the_estate_is_exactly_what_was_recorded():
+    """Nothing is added to a recorded estate. Not one object.
 
-    Each of these is a standing request of `zcli-qa` rather than a permanent invention:
-    when the lab grows a datastore cluster, that entry comes out of `demo._overlay` and
-    the picture starts coming from the recording. The count is asserted so the overlay
-    cannot quietly grow back into the 180-line literal this replaced.
+    There used to be an overlay — a datastore cluster, a local datastore, a child resource
+    pool, a standard portgroup, a host held back a build, a host in maintenance, a guest
+    with its Tools stopped — each added because a pane had nothing to draw without it.
+    Every one was defensible and the set was wrong, because of where these pictures go: a
+    page on the website answers one question on both surfaces, the TUI half from this
+    fixture and the CLI half from the vCenter. An estate holding objects the vCenter does
+    not makes those halves disagree, and the reader who checks is right.
+
+    `storageLocal-esxi11` was on seven pages beside a CLI capture correctly showing the two
+    datastores that exist. That is what this test is for.
+
+    A shape a *test* needs is built by the test — `tests/shapes.py` — where it reaches no
+    capture.
     """
     recorded = json.loads(demo.estate_file(demo.PRIMARY).read_text())["rows"]
     wired = demo.ROWS
@@ -144,10 +153,9 @@ def test_the_overlay_stays_smaller_than_the_literal_it_replaced():
     added = {tag: len(wired.get(tag, [])) - len(recorded.get(tag, []))
              for tag in set(wired) | set(recorded)}
     invented = {tag: count for tag, count in added.items() if count > 0}
-    assert invented == {"pod": 1, "pg": 1, "ds": 1, "rp": 1}, (
-        f"the overlay adds {invented} — every entry needs a reason in `demo._overlay`")
-    assert sum(invented.values()) <= 6, "the overlay is growing back into a fixture"
-
+    assert not invented, (
+        f"the fixture holds {invented} more rows than the lab does — a picture taken of "
+        "it would show objects the CLI capture beside it cannot")
 
 def test_loading_the_second_estate_does_not_rename_the_first_one():
     """A session's datacenter is its own, whatever has been loaded since.

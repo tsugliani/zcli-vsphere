@@ -15,6 +15,7 @@ import pytest
 
 from tests import panes
 from tests.pilot import settle
+from tests.shapes import shaped
 from zcli_vsphere.demo import DemoSession
 from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
 
@@ -38,8 +39,16 @@ def _view_key(target: str) -> str:
     return str([tag for tag, _label in VIEW_BAR].index(target) + 1)
 
 
-def _app(*, icons: bool = True) -> ZcliApp:
-    app = ZcliApp(DemoSession())
+def _app(*, icons: bool = True, session=None) -> ZcliApp:
+    """The app over the recorded estate, or over one carrying a shape the lab lacks.
+
+    `session` is for the two pages whose *subject* is a type `zcli-qa` has none of — a
+    datastore cluster and a child resource pool. Those pictures are regression cover for
+    the pane's layout and appear on no page of the website, which is the line: an invented
+    object may be in a test's picture, never in one a reader is shown beside a capture of
+    the vCenter itself.
+    """
+    app = ZcliApp(session or DemoSession())
     # Snapshots must not depend on whatever is in the developer's own config.
     app.settings = app.settings.model_copy(update={"icons": icons, "hide_agent_vms": True})
     return app
@@ -210,7 +219,10 @@ def test_the_actions_pane_greys_what_the_guest_cannot_answer(snap_compare):
         pilot.app.push_screen(ActionScreen(row, list(action_table.ACTIONS["vm"])))
         await settle(pilot)
 
-    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+    # Every guest in the lab runs open-vm-tools, so the state this picture is *of* has to
+    # be built. It is a picture of a pane's rule, on no page of the website.
+    assert snap_compare(_app(session=shaped(guest_without_tools=True)),
+                        terminal_size=SIZE, run_before=run)
 
 
 def test_settings_screen(snap_compare):
@@ -734,7 +746,8 @@ def test_detail_screen_resource_pool(snap_compare):
         pilot.app.push_screen(DetailScreen(pool))
         await settle(pilot)
 
-    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+    assert snap_compare(_app(session=shaped(child_pool=True)),
+                        terminal_size=SIZE, run_before=run)
 
 
 def test_detail_screen_distributed_switch(snap_compare):
@@ -762,7 +775,8 @@ def test_detail_screen_datastore_cluster(snap_compare):
         pilot.app.push_screen(DetailScreen(pod))
         await settle(pilot)
 
-    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+    assert snap_compare(_app(session=shaped(pod=True)),
+                        terminal_size=SIZE, run_before=run)
 
 
 def test_detail_screen_folder(snap_compare):

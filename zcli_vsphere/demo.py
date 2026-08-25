@@ -473,104 +473,21 @@ def _pressured(stats):
 
 
 def _overlay(rows: dict) -> dict:
-    """The few shapes the lab does not hold, added so their panes have something to draw.
+    """A recorded estate, unchanged. Nothing is added to it.
 
-    Every entry is a standing request of the lab rather than a permanent invention: when
-    `zcli-qa` grows a datastore cluster, that entry comes out of here and the picture
-    starts coming from the recording instead. Kept short on purpose — an overlay that
-    grows back to the size of the old literal has undone the point of recording.
+    There used to be seven additions here — a datastore cluster, a standard-switch
+    portgroup, a local datastore, a child resource pool, a host held a build back, a host
+    in maintenance, a guest with its Tools stopped — each one a shape the lab does not hold
+    and a pane therefore could not draw. Each was defensible on its own and the set was
+    wrong, because of where these pictures end up: the website answers a question on both
+    surfaces at once, the TUI half from this fixture and the CLI half from the vCenter
+    itself. An estate with objects in it that the vCenter does not have makes those two
+    halves disagree, and a reader who checks is right and the page is wrong. `storageLocal-
+    esxi11` was on seven pages beside a CLI capture that correctly showed two datastores.
+
+    What the lab has is what the pictures show. A pane with nothing to draw is telling the
+    truth about this estate, and a shape worth demonstrating is one to build in the lab.
     """
-    # The datacenter this estate calls itself. Local, and passed to whatever needs it:
-    # this used to assign the module's `DC`, so loading the *second* estate renamed the
-    # first one's datacenter under every session already holding it. The template screen
-    # expands `$dc` to decide whether a template is in this environment's folder, so a
-    # picture of it said "synced" or "elsewhere" depending on which tests had run in the
-    # same worker first — which is what an intermittent snapshot failure looks like from
-    # the outside.
-    dc = rows["dc"][0]["name"] if rows.get("dc") else DC
-
-    stores = rows.get("ds") or []
-    if stores and not rows.get("pod"):
-        # A datastore cluster: the lab has none, and `pod` is a type with its own pane,
-        # its own row in the explorer and its own line in `find --type`.
-        rows["pod"] = [_pod("sddc-ds-cluster", "group-p900",
-                            f"/{dc}/datastore/sddc-ds-cluster",
-                            [s["moref"] for s in stores],
-                            sum(s.get("summary.capacity", 0) for s in stores) // 1024**3,
-                            sum(s.get("summary.freeSpace", 0) for s in stores) // 1024**3)]
-    nets = rows.get("pg") or []
-    if nets and not any(n.get("_kind") == "standard" for n in nets):
-        # A standard-switch portgroup beside the distributed ones. The HOSTS column exists
-        # to show that a standard portgroup lives only on the hosts it was defined on, and
-        # an estate with distributed portgroups only cannot show it.
-        standard = _pg("vm-mgmt-standard", "network-901", "standard", "untagged",
-                       "vSwitch0", 32, 0, hosts=2)
-        standard["path"] = f"/{dc}/network/{standard['name']}"
-        rows["pg"] = [*nets, standard]
-    if stores and not any(not d.get("summary.multipleHostAccess") for d in stores):
-        # A datastore on one host only. The lab shares everything, and the check that
-        # flags a *shared* datastore missing from a host has to be able to stay quiet
-        # about a local disk — which it cannot demonstrate without one.
-        first_host = (rows.get("h") or [{}])[0].get("name", "")
-        local = _ds(f"storageLocal-{first_host.split('.')[0]}",
-                    "datastore-900", "VMFS", 894, 611, 0)
-        local["path"] = f"/{dc}/datastore/{local['name']}"
-        rows["ds"] = [*stores, local]
-
-    guests = rows.get("vm") or []
-    if guests and not any(g.get("guest.toolsRunningStatus") != "guestToolsRunning"
-                          and g.get("runtime.powerState") == "poweredOn" for g in guests):
-        # One running VM without Tools. Every guest in the lab runs open-vm-tools, and a
-        # guest action that has to refuse when Tools are missing cannot show its refusal
-        # against an estate where they never are.
-        stopped = max(guests, key=lambda g: g["name"])
-        stopped["guest.toolsRunningStatus"] = "guestToolsNotRunning"
-        stopped["runtime.powerState"] = "poweredOn"
-
-    pools = rows.get("rp") or []
-    if len(pools) == 1:
-        # A child resource pool. The lab runs everything in the cluster root, and a
-        # `POOLS AND VAPPS` block with only a vApp under it cannot show that a pool nests,
-        # which is the whole reason the block indents.
-        root = pools[0]
-        rows["rp"] = [root, {
-            "moref": "resgroup-900", "name": "zpod-workloads", "tag": "rp",
-            "path": f"{root['path']}/zpod-workloads",
-            # Configured rather than left at the defaults: a share weight somebody set by
-            # hand, a reservation and a limit. A pool page exists to show what was chosen
-            # for it, and a pool at `normal`/`none`/`unlimited` shows that nothing was.
-            "config.cpuAllocation": vim.ResourceAllocationInfo(
-                reservation=8000, expandableReservation=True, limit=48000,
-                shares=vim.SharesInfo(level="custom", shares=8000)),
-            # Capped, and the CPU side is not: `[ ] expandable` beside `[✓] expandable`
-            # on one page is how a reader learns the box means something.
-            "config.memoryAllocation": vim.ResourceAllocationInfo(
-                reservation=16384, expandableReservation=False, limit=131072,
-                shares=vim.SharesInfo(level="normal", shares=163840)),
-            "runtime.cpu": root.get("runtime.cpu"),
-            "runtime.memory": root.get("runtime.memory"),
-            "summary.configuredMemoryMB": root.get("summary.configuredMemoryMB"),
-            # Under memory pressure, which the lab never is: the `pressure` line only
-            # appears when a host has started taking memory back, and it is the line an
-            # operator most wants to find when a pool is in trouble.
-            "summary.quickStats": _pressured(root.get("summary.quickStats")),
-            "runtime.overallStatus": root.get("runtime.overallStatus"),
-            "vm": [], "resourcePool": [],
-        }]
-
-    hosts = rows.get("h") or []
-    if hosts and len({h.get("config.product.build") for h in hosts}) == 1:
-        # One host on an older line. The lab was built in one go and runs one build on
-        # every host, and an estate like that cannot show the update check at all — the
-        # states worth seeing, behind and current, only exist side by side. This is also
-        # the only build here any release feed knows: 9.1.0 is newer than the feeds.
-        hosts[0]["config.product.version"] = "8.0.3"
-        hosts[0]["config.product.build"] = "25067014"
-
-    if hosts and not any(h.get("runtime.inMaintenanceMode") for h in hosts):
-        # One host in maintenance. Every host in the lab is healthy, which is the one
-        # state the host list does not need a picture of.
-        hosts[-1]["runtime.inMaintenanceMode"] = True
     return rows
 
 
