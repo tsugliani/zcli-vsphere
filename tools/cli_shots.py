@@ -81,6 +81,11 @@ from zcli_vsphere import config  # noqa: E402
 # needs the machine is the one ordering this must not get wrong.
 STAGED_VM = "zbox-hwshot"
 
+# The address `zbox-35` answers on, as the lab assigned it. Written out rather than looked
+# up so the shot list stays a list of commands somebody could type — and checked against
+# the recorded estate by a test, which is what stops it going stale in silence.
+MAC_OF_ZBOX_35 = "00:50:56:97:7e:af"
+
 # The other way a capture may name a mutating verb: because the picture *is* the tool
 # refusing it. `vm-hw-refused` upgrades a running VM, which vSphere will not do, and the
 # refusal is the whole content of the shot. Nothing changes, which is why it is safe — and
@@ -134,6 +139,11 @@ SHOTS: list[tuple] = [
     # worth changing an estate for, and a console URL is never captured at all because it
     # carries a one-shot ticket.
     ("find-all-envs", ["--all-envs", "find", "zbox"]),
+    # By address, which is the other half of how anybody actually searches: a MAC off a
+    # switch port or a DHCP lease, and no idea what the thing is called. The literal is
+    # `zbox-35`'s, and `test_estates.py` fails if the lab ever hands that VM another one —
+    # a capture of a search that found nothing would say the feature does not work.
+    ("find-mac", ["find", MAC_OF_ZBOX_35]),
     # Two named environments, which is the other half of the same idea and the one the
     # "two vCenters, one question" page is about.
     ("updates-two", ["-e", "zcli-qa, cloud", "env", "version"]),

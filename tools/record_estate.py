@@ -36,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from pyVmomi import vmodl  # noqa: E402
+from pyVmomi import vim, vmodl  # noqa: E402
 
 from zcli_vsphere import config, inventory, vsphere  # noqa: E402
 from zcli_vsphere.objects import TYPES  # noqa: E402
@@ -135,6 +135,20 @@ def record(env_name: str) -> dict:
         rows[tag] = [_scrubbed(row) for row in found]
         print(f"  {tag:<4} {len(found):>4} rows", file=sys.stderr)
 
+    # The MAC of each guest's first adapter, and nothing else about its hardware. Disks,
+    # CD drives and OVF properties stay synthesised — that is what keeps a screenshot
+    # deterministic — but a MAC is the one piece of hardware a *reader* searches for, and
+    # a synthesised one means the website's two halves show the same VM under two different
+    # addresses. Recorded so both say what the lab says.
+    macs: dict[str, str] = {}
+    for row in session.collect(vim.VirtualMachine, ["config.hardware.device"]):
+        found = next((device.macAddress
+                      for device in row.get("config.hardware.device") or []
+                      if getattr(device, "macAddress", "")), "")
+        if found:
+            macs[row["moref"]] = found
+    print(f"  macs {len(macs):>4} adapters", file=sys.stderr)
+
     about = session.content.about
     return {
         "meta": {
@@ -150,6 +164,7 @@ def record(env_name: str) -> dict:
             "recorded_by": "tools/record_estate.py",
         },
         "rows": rows,
+        "macs": macs,
     }
 
 

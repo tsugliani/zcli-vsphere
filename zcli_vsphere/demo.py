@@ -137,16 +137,22 @@ def _disk(store: str, vm_name: str, gb: float, unit: int) -> vim.VirtualDisk:
     )
 
 
-def _nic(index: int, network: str) -> vim.vm.device.VirtualVmxnet3:
-    """A NIC with a MAC in VMware's own OUI range, so a MAC search has something to find.
+def _nic(index: int, network: str, mac: str = "") -> vim.vm.device.VirtualVmxnet3:
+    """A NIC, carrying the address the recording says this guest answers on.
 
-    The last three bytes are mixed rather than sequential: a column of
-    ``00:50:56:00:00:01``, ``:02``, ``:03`` reads as a fixture, and vCenter assigns from a
-    range that looks nothing like that. Deterministic, so a screenshot taken twice is the
-    same screenshot.
+    `mac` is what the estate reported. Without one — an invented environment, or a guest
+    whose adapters were not recorded — the address is derived from the index, in VMware's
+    own OUI range so that a MAC search still has something to find. The last three bytes
+    are mixed rather than sequential: a column of ``00:50:56:00:00:01``, ``:02``, ``:03``
+    reads as a fixture, and vCenter assigns from a range that looks nothing like that.
+    Deterministic either way, so a screenshot taken twice is the same screenshot.
+
+    Recorded rather than always invented because a MAC is the one piece of hardware a
+    *reader* searches for: the website shows the same VM found by address on both surfaces,
+    and a synthesised address made those two pictures disagree about what to type.
     """
     seed = (index * 2654435761) & 0xFFFFFF
-    mac = f"00:50:56:{(seed >> 16) & 0xFF:02x}:{(seed >> 8) & 0xFF:02x}:{seed & 0xFF:02x}"
+    mac = mac or f"00:50:56:{(seed >> 16) & 0xFF:02x}:{(seed >> 8) & 0xFF:02x}:{seed & 0xFF:02x}"
     return vim.vm.device.VirtualVmxnet3(
         key=4000 + index,
         macAddress=mac,
@@ -348,6 +354,11 @@ SECOND = "cloud"
 # Each estate wired once, by name. Filled by `estate_rows` and, for the primary, by the
 # module itself below.
 _LOADED: dict[str, dict] = {}
+
+# The address each guest answers on, by moref, as the estate reported it. Keyed by moref
+# like `DEVICES`, and safe as one table for the same reason: the two estates share host
+# morefs and no VM moref, which `tests/test_estates.py` asserts rather than assumes.
+MACS: dict[str, str] = {}
 ESTATES = Path(__file__).resolve().parent / "estates"
 
 
@@ -411,6 +422,7 @@ def load_estate(name: str) -> tuple[dict, dict]:
     rows = {tag: [_managed({key: _decode(value) for key, value in row.items()}, tag)
                   for row in group]
             for tag, group in recorded["rows"].items()}
+    MACS.update(recorded.get("macs") or {})
     return _overlay(rows), recorded["meta"]
 
 
@@ -736,7 +748,8 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
             elsewhere["vm"].append(_Ref(guest["moref"]))
             total += 100
         cdrom = _cdrom(guest["name"]) if index % 4 == 0 else _cdrom(None)
-        DEVICES[guest["moref"]] = [*disks, _nic(index + 1, net["name"]), cdrom]
+        DEVICES[guest["moref"]] = [
+            *disks, _nic(index + 1, net["name"], MACS.get(guest["moref"], "")), cdrom]
         guest["summary.storage.committed"] = int(total * 1024**3 * 0.62)
         guest["summary.storage.uncommitted"] = int(total * 1024**3 * 0.38)
         # The managed object the detail page's device sections are gated on. Attached here

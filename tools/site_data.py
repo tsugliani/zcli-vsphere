@@ -975,12 +975,12 @@ TOPICS: tuple[Page, ...] = (
                 prose="""A partial MAC works — the last three octets are what a switch port
                 shows you — and so does a partial address.""",
                 tui="palette_finds_a_mac_address",
-                cli="find-all-envs",
+                cli="find-mac",
                 keys="Ctrl+K",
-                command="zcli-vsphere --all-envs find zbox",
-                note="""The command takes a list of environments, and every row says which
-                vCenter it came from. One that will not answer falls back to its cached
-                index, with the age on the row.""",
+                command="zcli-vsphere find 00:50:56:97:7e:af",
+                note="""Both halves search for the same adapter. MACs are not on the rows a
+                collector hands back, so the first MAC-shaped query builds an index of them
+                and the rest are answered from it.""",
             ),
         ),
     ),
