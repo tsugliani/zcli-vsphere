@@ -1047,13 +1047,12 @@ def host_blocks(session, row: dict, *, bar_cells: int, hint=None) -> list:
       answer "should anything else start here", and both belong on a host page.
     """
     from . import lifecycle, theme
-    from .objects import _host_cpu_pct, _host_mem_pct, uptime_text
+    from .objects import uptime_text
 
     feed = lifecycle.cached("esxi")
     connection = row.get("runtime.connectionState")
     maintenance = row.get("runtime.inMaintenanceMode")
-    load = [(label, theme.bar_pct(pct, bar_cells), theme.gradient(pct))
-            for label, pct in (("cpu", _host_cpu_pct(row)), ("memory", _host_mem_pct(row)))]
+    load = _host_load_rows(session, row, bar_cells=bar_cells)
     return [
         ("STATE", [
             ("connection", connection or "?", theme.state_colour(connection)),
@@ -1084,6 +1083,55 @@ def host_blocks(session, row: dict, *, bar_cells: int, hint=None) -> list:
             ("networks", str(len(row.get("network") or [])), None),
         ]),
     ]
+
+
+def _host_load_rows(session, row: dict, *, bar_cells: int) -> list:
+    """What this host is using, as a bar and as the figures behind it.
+
+    The figures were in the cluster's per-host table — `75%  96G`, twice on every row — and
+    a table read by comparing hosts down a column wants the percentage; the gigabytes are
+    what you open *this* page for. So they moved here, and the two pages now say the same
+    two things in the same two words.
+
+    `mem active` is a performance counter rather than a property, so it is one query and it
+    is not made on a page's first paint: the row appears when the second pass fills the
+    page in, which is the same contract every other counter on every other page has.
+    """
+    from . import inventory, metrics, theme
+    from .objects import _host_cpu_pct, _host_mem_pct
+
+    cores = row.get("summary.hardware.numCpuCores", 0) or 0
+    mhz = row.get("summary.hardware.cpuMhz", 0) or 0
+    total_mhz = cores * mhz
+    used_mhz = row.get("summary.quickStats.overallCpuUsage", 0) or 0
+    total_gb = (row.get("summary.hardware.memorySize", 0) or 0) / 1024**3
+    consumed_gb = (row.get("summary.quickStats.overallMemoryUsage", 0) or 0) / 1024
+
+    def line(pct: float, figures: str):
+        return (Text(f"{theme.bar_pct(pct, bar_cells)}  ", style=theme.gradient(pct))
+                + Text(figures, style=theme.MUTED))
+
+    rows = [
+        ("cpu", line(_host_cpu_pct(row),
+                     f"{used_mhz / 1000:.1f} / {total_mhz / 1000:.0f} GHz"), None),
+        ("mem consumed", line(_host_mem_pct(row),
+                              f"{consumed_gb:.0f} / {total_gb:.0f} GB"), None),
+    ]
+
+    obj = row.get("obj")
+    if obj is None or inventory.only_cached():
+        return rows
+    try:
+        sample = metrics.sample_entities(session, [obj]).get(row.get("moref", ""))
+    except Exception as exc:  # noqa: BLE001 - the rest of the page is still worth showing
+        log_absent("host memory counters", exc)
+        return rows
+    if sample is None or not total_gb:
+        return rows
+    active_gb = sample.mem_active_kb / 1024**2
+    rows.append(("mem active", line(active_gb / total_gb * 100,
+                                    f"{active_gb:.0f} / {total_gb:.0f} GB"), None))
+    return rows
 
 
 def _ha_role_rows(row: dict) -> list:
@@ -1990,10 +2038,12 @@ PCT_CELL = 7
 # Everything in a per-host cell that is not the bar: the percentage and its gutter, plus
 # the "123G" a memory cell carries. Column width is one of these plus the bar.
 CPU_FIGURES = 6
-MEM_FIGURES = 11
-# `11.7` and its gutter. The unit is in the line under the table rather than on every row:
-# four cells per host of `MB/s` is what the uptime column is made of.
-NET_COL = 5
+# A memory cell is its bar and its percentage, and nothing else. The gigabytes were here —
+# `75%  96G` per host, twice per row — and they are on the *host's* page now: the question
+# a cluster's table answers is which host is fuller than its neighbours, and that is a
+# percentage. The absolute figure is what you open one host to read.
+MEM_FIGURES = CPU_FIGURES
+NET_COL = 9
 # `5d`, `22h`, `365d`, right-aligned under its own heading.
 UPTIME_COL = 5
 
@@ -2062,17 +2112,15 @@ def _host_rows(hosts, cells: int) -> list:
     cpu_col, mem_col = cells + CPU_FIGURES, cells + MEM_FIGURES
     header = Text(
         f"{'CPU':<{cpu_col}}{'MEM CONSUMED':<{mem_col}}{'MEM ACTIVE':<{mem_col}}"
-        f"{'NET':>{NET_COL - 1}} {'UP':>{UPTIME_COL}}",
+        f"{'NET':<{NET_COL}}{'UP':>{UPTIME_COL}}",
         style=theme.MUTED,
     )
     rows = [("HOST", header, None)]
     for name, sample, consumed_pct, active_pct, mark, uptime in hosts:
         line = bar_cell(sample.cpu_pct, bar_width=cells, pad=cpu_col)
-        line.append(bar_cell(consumed_pct, f"{sample.mem_consumed_gb:.0f}G",
-                             bar_width=cells, pad=mem_col))
-        line.append(bar_cell(active_pct, f"{sample.mem_active_gb:.0f}G",
-                             bar_width=cells, pad=mem_col))
-        line.append(f"{sample.net_kbps / 1024:>{NET_COL - 1}.1f} ", style=theme.MAC)
+        line.append(bar_cell(consumed_pct, bar_width=cells, pad=mem_col))
+        line.append(bar_cell(active_pct, bar_width=cells, pad=mem_col))
+        line.append(f"{f'{sample.net_kbps / 1024:.1f} MB/s':<{NET_COL}}", style=theme.MAC)
         line.append(f"{uptime:>{UPTIME_COL}}", style=theme.MUTED)
         rows.append((_label(mark, name), line, None))
     return rows
@@ -2210,8 +2258,8 @@ def cluster_load(session, row: dict, *, bar_cells: int, width: int, settings=Non
     cells, _needed, one_line = host_table_fit(hosts, width=width, settings=settings)
     per_host = _host_rows(hosts, cells) if one_line else _host_rows_narrow(hosts)
     per_host.append((BLANK,
-                     Text(f"% of each host's own memory · total {live.total_mem_gb:.0f} GB"
-                          " · net in MB/s", style=theme.MUTED), None))
+                     Text(f"% of each host's own memory · total {live.total_mem_gb:.0f} GB",
+                          style=theme.MUTED), None))
     per_host += _ha_legend(hosts)
     return [("UTILISATION", usage), ("PER HOST", per_host)]
 
