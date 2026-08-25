@@ -184,9 +184,12 @@ class Policy:
 # survives. Erasure coding needs one host per stripe member plus the parity, which is what
 # `hosts` is: a factor of 1.5 is RAID-5 (2+1) on a small cluster and RAID-6 (4+2) on a
 # large one, and nothing else about the number tells them apart.
+# The minimums are Broadcom's, not this tool's arithmetic: ESA's RAID-5 (4+1) needs six
+# hosts rather than the five its stripe suggests.
+# https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/vsan-deployment-administration-and-monitoring/administering-vmware-vsan/increasing-space-efficiency-in-a-vsan-cluster/using-raid-5-6-erasure-coding-in-vsan-cluster.html
 RAID_SCHEMES: tuple[tuple[float, str, str, int], ...] = (
     (1.0, "no protection", "survives no host failure", 1),
-    (1.25, "RAID-5 (4+1)", "survives one host failure", 5),
+    (1.25, "RAID-5 (4+1)", "survives one host failure", 6),
     (4 / 3, "RAID-5 (3+1)", "survives one host failure", 4),
     (1.5, "RAID-5 (2+1)", "survives one host failure", 3),
     (1.5, "RAID-6 (4+2)", "survives two host failures", 6),

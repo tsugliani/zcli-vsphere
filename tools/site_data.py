@@ -1528,6 +1528,141 @@ CHAPTER_PAGES: tuple[Page, ...] = (
         is removing one — guarded rather than refused.</p>""",
     ),
     Page(
+        slug="vsan",
+        title="vSAN, decoded",
+        blurb="What a policy does not say, measured — and OSA against ESA",
+        intro="""<p>vSAN is the one datastore where <em>what a VM costs</em> and <em>what a
+        VM is worth</em> are different numbers, and where the policy that decides both may
+        not tell you what it chose. This chapter is what this tool can work out from the
+        API it speaks, and where the line is.</p>""",
+        cases=(
+            Case(
+                slug="vsan-datastore",
+                title="The three questions before touching a vSAN cluster",
+                prose="""Health, membership and resync — and two of them turn out not to
+                need the vSAN Management SDK at all. <code>QueryHostStatus</code> per host
+                gives health, the master/backup/agent role and, the useful part, how many
+                members <em>that host</em> can see; <code>QuerySyncingVsanObjects</code>
+                gives the resync queue. Membership is checked even when it passes: a
+                partition halves your availability while every VM keeps running.""",
+                tui="detail_screen_vsan_datastore",
+                cli="ds-vsan",
+                command="zcli-vsphere datastore info mgmt-domain-cl01-ds-vsan01 -s vsan",
+            ),
+            Case(
+                slug="vsan-cost",
+                title="What a VM's disks actually cost, and what that buys",
+                prose="""A 50 GB thick disk occupying 78.5 GB is not a bug and not a full
+                disk: it is erasure coding, and the ratio between the two numbers is the
+                only place the scheme is written down when the policy is auto-managed. The
+                page divides it back out — so <code>written</code> is the guest's view
+                again — names the scheme it is consistent with, and says what that
+                survives.""",
+                tui="detail_screen_vm",
+                cli="vm-storage",
+                command='zcli-vsphere vm info zbox-35 -s "storage, guest-filesystems"',
+            ),
+        ),
+        extra="""
+        <section class="ref" id="vsan-raid">
+          <h3>RAID on vSAN is across <em>hosts</em>, not disks</h3>
+          <p class="eyebrow">Which is what the (2+1) in RAID-5 (2+1) is counting</p>
+          <div class="prose">
+          <p>Parity rotates exactly as it does in classic RAID-5 — no dedicated parity
+          member, every component carrying a mix. What differs is the members: vSAN stripes
+          an object across <em>fault domains</em>, which on an ordinary cluster means hosts.
+          <code>(2+1)</code> is the stripe width: two data fragments and one parity
+          fragment, on three different hosts. Lose any one of them and the missing fragment
+          is rebuilt from the other two.</p>
+          <p>The capacity cost is just that ratio, and it is the number this tool measures
+          off a thick disk:</p>
+          </div>
+          <div class="cmds"><table><tbody>
+          <tr><td>RAID-1 · 2 copies</td><td><b>2.0×</b> · survives 1 host · needs 3</td></tr>
+          <tr><td>RAID-1 · 3 copies</td><td><b>3.0×</b> · survives 2 hosts · needs 5</td></tr>
+          <tr><td>RAID-5 (2+1)</td><td><b>1.5×</b> · survives 1 host · needs 3 — ESA only</td></tr>
+          <tr><td>RAID-5 (3+1)</td><td><b>1.33×</b> · survives 1 host · needs 4 — the OSA RAID-5</td></tr>
+          <tr><td>RAID-5 (4+1)</td><td><b>1.25×</b> · survives 1 host · needs 6</td></tr>
+          <tr><td>RAID-6 (4+2)</td><td><b>1.5×</b> · survives 2 hosts · needs 6</td></tr>
+          </tbody></table></div>
+          <p class="note">Two schemes cost 1.5×, and no measurement can tell them apart —
+          so the host count does: a cluster of three cannot be running RAID-6. Where the
+          number matches nothing in the table within a tenth, the page says so rather than
+          naming the nearest, because naming the wrong scheme is worse than naming none.</p>
+        </section>
+
+        <section class="ref" id="vsan-osa-esa">
+          <h3>OSA and ESA are two different products wearing one name</h3>
+          <p class="eyebrow">And the difference decides what your data costs</p>
+          <div class="cmds"><table><tbody>
+          <tr><td>devices</td><td><b>OSA</b> disk groups — one cache device in front of up to seven capacity devices, up to five groups per host. <b>ESA</b> one storage pool of NVMe: every device serves reads and writes, and there is no cache tier to lose.</td></tr>
+          <tr><td>a device failing</td><td><b>OSA</b> a dead cache device takes its whole disk group with it. <b>ESA</b> a dead device is a dead device.</td></tr>
+          <tr><td>erasure coding</td><td><b>OSA</b> all-flash only, and it costs write performance — which is why most OSA clusters mirror. <b>ESA</b> RAID-5/6 at close to mirror performance, so it is the default rather than the exception.</td></tr>
+          <tr><td>the small cluster</td><td><b>OSA</b> RAID-5 needs four hosts (3+1). <b>ESA</b> RAID-5 (2+1) works on three, which is the whole reason a three-host lab is at 1.5× rather than 2×. ESA's wider RAID-5 (4+1) needs six hosts, not five.</td></tr>
+          <tr><td>compression</td><td><b>OSA</b> per disk group, and dedup-and-compression is all or nothing across the group. <b>ESA</b> per object, always on, and applied before the data is written rather than after.</td></tr>
+          <tr><td>the write path</td><td><b>OSA</b> write buffer on the cache device, destaged to capacity. <b>ESA</b> a small mirrored <em>performance leg</em> — a durable log — in front of the capacity leg, which is where a little of the overhead beyond the RAID ratio comes from.</td></tr>
+          <tr><td>policy</td><td><b>OSA</b> the policy states FTT and the replica preference, and this tool reads them. <b>ESA</b> may delegate both to the cluster with a single <code>autoManagedRAID</code> rule — the case this chapter exists for.</td></tr>
+          </tbody></table></div>
+          <p class="note">The tool reports which architecture a cluster is on from
+          <code>vsanConfigInfo</code>, on the datastore's own page: <em>ESA (express
+          storage)</em> or <em>OSA (original)</em>. It also decides how capacity is
+          counted — ESA claims every device into one pool and has no cache tier to exclude,
+          which is why the disk-balance table is headed <em>storage pool</em> there and
+          <em>disk group</em> on OSA.</p>
+        </section>
+
+        <section class="ref" id="vsan-measured">
+          <h3>Why it is measured, and where the measurement stops</h3>
+          <p class="eyebrow">The honest version</p>
+          <div class="prose">
+          <p>A thick object is fully allocated, so what it occupies over what it was given
+          <em>is</em> the factor. That is the whole method, and it is why the page can name
+          a scheme that no policy on the cluster states.</p>
+          <p><strong>A thin disk cannot be measured this way.</strong> Its occupancy is the
+          fill and the factor multiplied together, and no arithmetic separates them — so
+          the page says that rather than guessing.</p>
+          <p><strong>The measurement is a little above the ratio.</strong> A 50 GB thick
+          disk under RAID-5 (2+1) measured 1.57× rather than 1.50× on the lab these
+          pictures come from: about 3.5 GB beside the data, which is ESA's mirrored log and
+          per-object metadata. Whether that is a constant or proportional is not settled by
+          two VMs of the same size, and this tool does not speak the vSAN Management API
+          that would say — hence a window rather than a claim.</p>
+          <p><strong>What is not here.</strong> Per-object placement, the health check
+          catalogue, dedup savings and per-object compliance are reported only by the vSAN
+          Management API. The vSphere client shows them; this tool says so rather than
+          approximating them.</p>
+          </div>
+        </section>
+
+        <section class="ref" id="vsan-sources">
+          <h3>Sources</h3>
+          <p class="eyebrow">The numbers above are Broadcom's; the measurements are this lab's</p>
+          <div class="prose"><ul>
+            <li><a rel="noopener" href="https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/vsan-deployment-administration-and-monitoring/administering-vmware-vsan/increasing-space-efficiency-in-a-vsan-cluster/using-raid-5-6-erasure-coding-in-vsan-cluster.html">Selecting
+              the best RAID configuration for a vSAN storage cluster</a> — where the
+              placement schemes, their overheads and their host minimums come from:
+              RAID-5 (2+1) at 1.5× on three hosts, RAID-5 (4+1) at 1.25× on <em>six</em>,
+              RAID-6 (4+2) at 1.5× on six.</li>
+            <li><a rel="noopener" href="https://techdocs.broadcom.com/us/en/vmware-cis/vsan/vsan/8-0/vsan-administration/using-vsan-policies/about-the-vsan-default-storage-policy.html">What
+              are vSAN default storage policies</a> — auto-policy management, and the
+              <code>ClusterName - Optimal Datastore Default Policy</code> name this chapter
+              is about. Note what it does <em>not</em> publish: a table mapping cluster size
+              to the scheme it picks. That is the gap the measurement fills.</li>
+            <li><a rel="noopener" href="https://techdocs.broadcom.com/us/en/vmware-cis/vsan/vsan/8-0/vsan-administration/device-management-in-a-vsan-cluster/managing-storage-devices-in-vsan-cluster/create-a-disk-group-or-storage-pool-in-vsan-cluster.html">Create
+              a disk group or storage pool</a> — one storage pool per host on ESA whatever
+              the device count, against OSA's cache device in front of capacity devices.</li>
+            <li><a rel="noopener" href="https://techdocs.broadcom.com/us/en/vmware-cis/vsan/vsan/8-0/planning-and-deployment/designing-and-sizing-a-virtual-san-cluster/designing-and-sizing-virtual-san-hosts.html">Designing
+              and sizing vSAN hosts</a> — the failure-domain difference: a disk group is
+              lost with its cache device, and ESA's pool has no such single point.</li>
+          </ul>
+          <p>Where a document and this lab disagree, both are stated. Broadcom's own pages
+          differ on whether auto-policy will choose RAID-5 on a three-host cluster; the
+          cluster these pictures come from has three hosts, an auto-managed policy, and a
+          measured 1.57× — which is RAID-5 (2+1) and not mirroring.</p>
+          </div>
+        </section>""",
+    ),
+    Page(
         slug="network",
         title="Networking",
         blurb="Portgroups, VLANs, uplinks and what a VM is actually attached to",
@@ -1765,6 +1900,7 @@ CHAPTERS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("find", ("find",)),
     ("objects", ("read",)),
     ("storage", ("storage",)),
+    ("vsan", ()),
     ("network", ("network",)),
     ("history", ()),
     ("operate", ("operate",)),
