@@ -146,18 +146,67 @@ def test_toggle_state_is_a_glyph_not_a_colour():
     The *mark* is what has to differ, and that is all this asks. It used to also require a
     trailing `yes` / `no`, which was a second answer to a question the box had already
     answered — in a colour that made the redundant half the loudest thing on the row. The
-    rule was never "say it twice"; it was "do not say it in hue alone", and `[✓]` against
+    rule was never "say it twice"; it was "do not say it in hue alone", and `[x]` against
     `[ ]` is a difference in shape.
     """
+    from zcli_vsphere import theme
     from zcli_vsphere.tui.widgets import Toggle
 
-    off = Toggle("x", value=False).render().plain
-    on = Toggle("x", value=True).render().plain
+    off = Toggle("box", value=False).render().plain
+    on = Toggle("box", value=True).render().plain
     assert off != on, "the two states must be distinguishable without colour"
-    assert "[ ]" in off and "[✓]" in on, (off, on)
+    assert "[ ]" in off and f"[{theme.CHECK}]" in on, (off, on)
 
     # And the label is the only other thing on the row.
-    assert off.strip() == "[ ] x" and on.strip() == "[✓] x", (off, on)
+    assert off.strip() == "[ ] box" and on.strip() == f"[{theme.CHECK}] box", (off, on)
+
+
+def test_every_box_in_the_app_is_the_same_box():
+    """One mark, `[x]`, wherever a box is drawn — and the framework's checkbox nowhere.
+
+    Reported against the NFS wizard: its host step draws `[x]` beside every host and its
+    fields step drew Textual's `▐X▌`, two steps apart in one pane. The mark now has a name
+    in `theme` so it is written once, and the framework's `Checkbox` is not imported at
+    all — it cannot be styled to match, having been tried, and a widget reached for
+    mid-task is exactly how the second box got in.
+    """
+    import ast
+    import pathlib
+
+    from zcli_vsphere import theme
+    from zcli_vsphere.tui.widgets import Toggle, checkbox
+
+    assert theme.CHECK == "x"
+    assert theme.CHECK != theme.OK, "the tick reports what happened; a box holds a decision"
+
+    for drawn in (Toggle("a", value=True).render().plain, checkbox("a", True).plain):
+        assert f"[{theme.CHECK}]" in drawn, drawn
+
+    root = pathlib.Path(__file__).resolve().parent.parent / "zcli_vsphere"
+    for path in root.rglob("*.py"):
+        body = path.read_text()
+        assert "import Checkbox" not in body and "Checkbox(" not in body, (
+            f"{path.name} reaches for the framework's checkbox — `Toggle` is the app's")
+        # And nobody spells the mark themselves. The CLI's pool page wrote `[x]` while the
+        # TUI's wrote `theme.OK` through `checkbox()`, so one field printed two different
+        # boxes depending on which surface you asked — for a release, unnoticed.
+        #
+        # Strings that reach a terminal, not prose: a docstring explaining the rule has to
+        # be able to name the mark, and a guard that forbids that is a guard people
+        # delete. `[` and `]` around `theme.CHECK` in an f-string is not a literal box.
+        tree = ast.parse(body)
+        prose = {id(node.body[0].value) for node in ast.walk(tree)
+                 if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                                      ast.AsyncFunctionDef))
+                 and ast.get_docstring(node) is not None}
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Constant) and isinstance(node.value, str)
+                    and id(node) not in prose):
+                assert "[✓]" not in node.value and "[x]" not in node.value, (
+                    f"{path.name}:{node.lineno} spells the box out — "
+                    "it comes from `theme.CHECK`")
+    assert "Checkbox" not in (root / "tui" / "style.tcss").read_text(), (
+        "the stylesheet still carries rules for a widget the app does not use")
 
 
 def test_verify_toggle_maps_to_insecure_inverted():
@@ -1885,7 +1934,7 @@ def test_selection_survives_a_reload():
     while a sync runs, and an index-based selection would drift under the transfer."""
     screen = _template_screen(["a", "b"])
     screen.selected = {"b"}
-    assert screen._gutter("b").plain == "[✓]"
+    assert screen._gutter("b").plain == "[x]"
     assert screen._gutter("a").plain == "[ ]"
 
 
@@ -4901,11 +4950,11 @@ def test_a_pool_lists_what_sits_inside_it():
 
 def test_a_boolean_reads_as_a_box_not_as_a_word():
     """`expandable` is the difference between a guarantee and a preference, so it sits
-    beside the number it changes as a box — the same `[✓]`/`[ ]` the settings screen and the
+    beside the number it changes as a box — the same `[x]`/`[ ]` the settings screen and the
     environment form use, carrying the state in the glyph rather than in colour alone."""
     from zcli_vsphere.tui.widgets import checkbox
 
-    assert checkbox("expandable", True).plain == "[✓] expandable"
+    assert checkbox("expandable", True).plain == "[x] expandable"
     assert checkbox("expandable", False).plain == "[ ] expandable"
 
 
@@ -4950,7 +4999,7 @@ def test_a_pool_shows_what_the_h5_client_shows():
         "an empty pool under no memory pressure should not carry the pressure line")
 
     root = asyncio.run(page("Resources"))
-    assert "[✓] expandable" in root, "the root pool borrows from the cluster"
+    assert "[x] expandable" in root, "the root pool borrows from the cluster"
     assert "pressure" not in root, "a healthy pool says nothing about pressure"
 
 

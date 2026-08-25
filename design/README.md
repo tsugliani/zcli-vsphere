@@ -80,6 +80,14 @@ Restricted, deliberately, to what renders at exactly one cell in a terminal mono
 `● ○ ◐ ✓ ✗ ⚠ ▸ ▾ — ↑ ▶ █ ░`. Anything wider breaks every box in the app. `--no-icons`
 replaces the Nerd Font type markers with three coloured letters; colour is untouched.
 
+**A box is `[x]` or `[ ]`, on both surfaces, from `theme.CHECK`** — a checkbox, a selected
+row, a multi-pick, and the CLI's `expandable` beside a reservation. **`✓` never goes inside
+one**: the tick means *this happened and it went well*, and a mark that means both a result
+and an unanswered question means neither. Round brackets — `(o)` — are one-of-many, and the
+difference between the two shapes is how a reader knows whether picking a second row clears
+the first. The pool page spent a release printing `[x]` from the CLI and `[✓]` in the TUI
+for one field, which is what a mark spelled at the point of use buys you.
+
 ## Keys
 
 - **Global and navigation keys mean one thing everywhere.** `x` actions, `g` related, `r`

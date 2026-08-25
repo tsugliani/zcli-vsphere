@@ -327,39 +327,6 @@ Input > .input--cursor {
     color: $zc-panel;
 }
 
-/* The framework's checkbox, matched to `Toggle` — this app's own — so a form holding both
-   does not read as two forms. The mark is amber because amber is "on" everywhere here. */
-Checkbox {
-    height: 1;
-    border: none;
-    background: $zc-panel;
-    color: $zc-ink;
-    padding: 0;
-}
-
-Checkbox:focus {
-    border: none;
-    background: $zc-active;
-}
-
-Checkbox > .toggle--button {
-    background: $zc-rule;
-    color: $zc-amber;
-}
-
-Checkbox.-on > .toggle--button {
-    background: $zc-rule;
-    color: $zc-amber;
-}
-
-Checkbox > .toggle--label {
-    color: $zc-ink;
-}
-
-Checkbox:focus > .toggle--label {
-    color: $zc-ink;
-}
-
 /* ── scrollbars: one cell, in the border colour, so they read as chrome ─────
    The size lives here rather than on each pane. It was declared nine times, once per
    widget that happened to scroll, so every pane written afterwards got Textual's
@@ -426,7 +393,7 @@ EnvFormScreen, ConfirmScreen {
     background: $zc-active;
 }
 
-/* Our own Toggle draws [✓] / [ ], so no state depends on colour: the two differ in
+/* Our own Toggle draws [x] / [ ], so no state depends on colour: the two differ in
    shape rather than in hue, which is why they need no word beside them. */
 Toggle {
     height: 1;

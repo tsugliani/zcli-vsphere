@@ -81,9 +81,11 @@ def wanted() -> set[int]:
     # And every glyph in every committed capture, which is the only source that cannot
     # be behind the app: a picture is what the app drew. The two above are registries, and
     # a registry only knows the glyphs somebody put in a registry — `⏎` in every pane
-    # footer, `▐X▌` on the toggle, `‹ ›` between wizard steps and `◐` on a host in
-    # maintenance are all literals where they are drawn, so all four were absent for as
-    # long as this tool has existed and fell back to whatever monospace the reader had.
+    # footer, `‹ ›` between wizard steps and `◐` on a host in maintenance are all literals
+    # where they are drawn, so all three were absent for as long as this tool has existed
+    # and fell back to whatever monospace the reader had. (`▐X▌` was a fourth until the
+    # framework's checkbox was removed, which is the shape of the problem: the list of
+    # examples goes stale and the captures do not.)
     # A footer's return symbol in a different face from the words beside it is exactly the
     # invisible cost this tool was written to stop.
     points.update(_glyphs_in_captures())

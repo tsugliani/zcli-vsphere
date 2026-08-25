@@ -187,15 +187,21 @@ light terminal.
     ┌─ Add an NFS datastore ─────────────────────────────┐  zcli_modal
     │  1 protocol › 2 share › 3 hosts › 4 adapters       │  └ zcli_panel_title
     ├────────────────────────────────────────────────────┤     zcli_wizard step bar
-    │  filter portgroups                                 │  zcli_filter
     │                                                    │
     │   Name                                             │
     │    NFS-03                                          │  zcli_field
-    │   ▐X▌ Bind to a VMkernel adapter                   │  zcli_toggle
+    │   Server                                           │
+    │    zcore.zcli-qa.zpod.io                           │
+    │                                                    │
+    │  ▸[x] Bind to a VMkernel adapter                   │  zcli_toggle, focused
+    │   [ ] Mount NFS as read-only                       │  zcli_toggle
     │                                                    │  zcli_panel_body
     ├────────────────────────────────────────────────────┤
-    │   ⏎ connect   c connect   ↑↓ move   q/esc close    │  zcli_panel_hints
+    │   →← step   ↑↓ field   space toggle   esc close    │  zcli_panel_hints
     └────────────────────────────────────────────────────┘
+
+Five rows on that step, not three fields and two other things: `↑↓` walk all five, and
+space answers the one the cursor is on.
 ```
 
 And the same pane once a task is running — the bottom two lines are what gets confused:
@@ -549,6 +555,19 @@ example of the skeleton: if a new pane needs a shape, compare it with this one f
 **Constraints** — `→`/`←` move between steps; the last step is a recap of every decision
 while it is still cheap to notice a typo. Steps are numbered from the bar, not hard-coded.
 
+- **A step is a list of rows, whatever the rows are made of.** `↑↓` walk them and space
+  answers the one under the cursor — and on a step built from real widgets that means
+  moving *focus*, because that is what space acts on. The NFS wizard's fields step had
+  three text fields and two checkboxes and treated them as two different kinds of thing:
+  the arrows moved a cursor it did not draw, tab moved focus, and the only way to reach a
+  checkbox was the key nobody tries second.
+- **A repaint never moves focus.** It is placed on *arriving* at a step. That step
+  re-focused its first field on every paint, so the arrows appeared to do nothing and
+  space typed a space into the name — a pane that looks broken while every widget in it
+  works.
+- **Each step's `zcli_panel_hints` says what that step's keys do**, since they differ:
+  `↑↓ field` where rows are fields, `tab which tab` where the step has two tabs.
+
 **Impact** — The recap step is where a wrong folder gets caught instead of mounted.
 
 **Today** — `AddDatastoreWizard` in `tui/mount.py`.
@@ -618,6 +637,17 @@ shipped.
 **Structure** — A `zcli_field` at the top of a list you type to narrow. Placeholder says
 what it filters.
 
+```
+    ┌─ Choose a portgroup ───────────────────────────────┐
+    │  filter portgroups                                 │  zcli_filter
+    │                                                    │
+    │   ▸ dvpg-vlan42                                    │
+    │     dvpg-vlan43                                    │
+    ├────────────────────────────────────────────────────┤
+    │   ⏎ choose   ↑↓ move   esc close                   │
+    └────────────────────────────────────────────────────┘
+```
+
 **Displayed** — Palette, search, child picker, events pane, the NIC pane's portgroup list.
 Focused the moment the list it filters appears.
 
@@ -632,15 +662,61 @@ printable keys, which is *why* a pane can still bind bare letters.
 
 ### `zcli_toggle`
 
-**Structure** — A one-line checkbox: mark, then label. Amber mark, because amber is "on"
-everywhere here.
+**Structure** — A one-line checkbox: a cursor cell, `[x]` or `[ ]`, then the label. Amber
+mark, because amber is "on" everywhere here.
 
-**Displayed** — In forms, for a boolean.
+**Displayed** — In forms and wizards, for a boolean.
 
-**Constraints** — `Toggle` (this app's) and `Checkbox` (the framework's) must look
-identical — a form holding both must not read as two forms. Use the framework's where a
-text field is on the same step, because an `Input` consumes the space bar.
+**Constraints** —
 
-**Impact** — Two checkbox styles in one wizard.
+- **The mark is `[x]` / `[ ]`, from `theme.CHECK`, and it is the box every list in the app
+  draws** — the NFS wizard's host step, the template gutter, a multi-pick. Written once, in
+  the theme, so the next one cannot be spelled differently.
+- **`✓` never goes in a box.** The tick is this app's word for *something happened and it
+  went well*: task rows, health lines, acknowledged alarms. A checkbox is a decision nobody
+  has acted on yet, and a mark that means both is a mark that means neither.
+- **Textual's `Checkbox` is not used, at all.** It draws `▐X▌` in both states and separates
+  them by the X's colour, which shipped an environment with TLS verification *off* looking
+  ticked. The answer the first time was to style it to match, and that left the NFS wizard
+  drawing `[x]` on one step and `▐X▌` on the next — reported as "this weird Textual
+  layout", correctly. A guard fails the build if it is imported.
+- **The focused one carries the cursor**, the same `▸` every list uses. Space acts on what
+  has focus; a text field on the same step shows a text cursor and a toggle showed nothing,
+  so a form of boolean rows read as a form where space did nothing.
+- **Space toggles; enter does not** — enter belongs to the form it sits in.
 
-**Today** — `Toggle` in `tui/widgets.py`; `Checkbox` styled to match.
+**Impact** — Two checkbox styles in one wizard, which is how this one was found.
+
+**Today** — `Toggle` in `tui/widgets.py`, and the same box from `checkbox()`, `search.py`,
+`templates.py` and `mount.py`.
+
+### `zcli_radio`
+
+```
+    ┌─ Add an NFS datastore ─────────────────────────────┐
+    │  1 protocol › 2 share › 3 hosts › 4 adapters       │
+    ├────────────────────────────────────────────────────┤
+    │   Which protocol does this share speak?            │
+    │  ▸ (o) NFS 3                                       │  zcli_radio
+    │    ( ) NFS 4.1     not implemented                 │
+    ├────────────────────────────────────────────────────┤
+    │   →← step   ↑↓ row   space select   esc close      │
+    └────────────────────────────────────────────────────┘
+```
+
+**Structure** — One of several: the `▸` cursor, `(o)` or `( )`, then the label — one row
+per option. Drawn into the pane's body, not a widget.
+
+**Displayed** — On a step that takes exactly one answer: the NFS wizard's protocol step,
+and its "the same adapter on every host" picker.
+
+**Constraints** — **Round is one-of-many, square is a boolean**, and those are the only two
+shapes. That is how a reader knows, without trying it, whether picking a second row clears
+the first. `↑↓` move the cursor and space chooses the row under it; the chosen row keeps its
+`(o)` after the cursor moves on, because the cursor is where you are and the mark is what
+you picked.
+
+**Impact** — A round box that behaves like a checkbox is a pane that has to be tested to be
+understood.
+
+**Today** — drawn in `mount.py` (`_paint`, `_picker`); there is no widget.

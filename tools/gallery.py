@@ -27,9 +27,9 @@ SCREENS = [
      "Launching with no config lands here rather than erroring out. The header says what "
      "state you are in and the footer says which key fixes it."),
     ("test_env_add_form", "Environment form",
-     "Every field the CLI prompts for. The TLS toggle renders <code>[✓]</code>/<code>[ ]</code> plus the word "
-     "yes or no, because Textual's own checkbox distinguishes its states by colour alone and had been "
-     "displaying an unchecked box as checked — issue 24. <kbd>Enter</kbd> "
+     "Every field the CLI prompts for. The TLS toggle renders <code>[x]</code> or <code>[ ]</code> — the "
+     "same box every list in the app draws, because Textual's own checkbox distinguishes its states by "
+     "colour alone and had been displaying an unchecked box as checked — issue 24. <kbd>Enter</kbd> "
      "tests <em>then</em> saves — there is no way to store an environment that has never "
      "connected. A successful first-run save connects you straight through."),
     ("test_env_add_form_filled", "Environment form · answered",

@@ -228,8 +228,8 @@ ISSUES = [
          "<code>Checkbox</code> draws <code>▐X▌</code> in <em>both</em> states and distinguishes them purely "
          "by the X's colour. My CSS coloured <code>.toggle--button</code> amber unconditionally, so on and off "
          "became pixel-identical.",
-   fix="Replaced it with a <code>Toggle</code> that renders <code>[✓]</code> or <code>[ ]</code> <em>and</em> "
-       "the word yes/no.",
+   fix="Replaced it with a <code>Toggle</code> that renders <code>[x]</code> or <code>[ ]</code> — the same "
+       "box every list in the app draws, and the framework's checkbox is no longer imported anywhere.",
    why="Restoring the colour rule would have fixed this instance and left the design fragile: state carried "
        "by colour alone is unreadable to a colourblind operator, invisible on some terminal themes, and "
        "impossible to verify in a text snapshot — which is precisely why my own tests had not caught it. A "
@@ -1980,7 +1980,7 @@ ISSUES = [
    fix="Shares, floor, ceiling, configured size, reserved against unreserved, usage, demand, consumed by "
        "guests versus by hosts — in the order the client reads them. Ballooning and swapping appear only "
        "when the host has started taking memory back, which is the one time they matter.",
-   why="<code>expandable</code> is now a box — <code>[✓]</code> beside the reservation it changes, the "
+   why="<code>expandable</code> is now a box — <code>[x]</code> beside the reservation it changes, the "
        "same glyph the settings screen and the environment form use. It is the difference between a "
        "guarantee and a preference, and reading it as a word three columns from the number was the "
        "wrong emphasis. The glyph carries the state rather than colour, which is why this app has never "

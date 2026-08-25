@@ -338,6 +338,11 @@ OFF = "○"
 PARTIAL = "◐"
 OK = "✓"
 FAIL = "✗"
+# The mark inside a box you can change: `[x]` / `[ ]`. Deliberately not `✓` — the tick is
+# this app's word for *a thing that happened and went well*, and it is on task rows, health
+# lines and acknowledged alarms. A checkbox is a decision nobody has acted on yet, so it
+# gets a mark of its own and every box in the app draws the same one.
+CHECK = "x"
 WARN = "⚠"
 CURSOR = "▸"
 OPEN = "▾"

@@ -24,12 +24,12 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Checkbox, Input, Static
+from textual.widgets import Input, Static
 
 from .. import mounts, theme
 from ..errors import fault_text
 from .resilient import guarded
-from .widgets import SPIN_INTERVAL, PaneBar, pane_hints, pane_title, spinner_frame
+from .widgets import SPIN_INTERVAL, PaneBar, Toggle, pane_hints, pane_title, spinner_frame
 
 # The wizard's steps, in the order they are asked. The recap is a step of its own because
 # a mount that lands on four hosts is worth reading back before it starts.
@@ -263,7 +263,7 @@ class MountScreen(ModalScreen[None]):
                 out.append(f" {theme.CURSOR if here else ' '} ",
                            style=theme.AMBER)
                 picked = row.get("moref", "") in self.chosen
-                out.append("[x] " if picked else "[ ] ",
+                out.append(f"[{theme.CHECK}] " if picked else "[ ] ",
                            style=theme.AMBER if picked else theme.MUTED)
                 out.append(row.get("name", "?"),
                            style=theme.INK if picked or here else theme.MUTED)
@@ -440,7 +440,7 @@ class RemoveScreen(ModalScreen[None]):
                 here = index == self.cursor and not self._removing
                 out.append(f" {theme.CURSOR if here else ' '} ", style=theme.AMBER)
                 picked = row.get("moref", "") in self.chosen
-                out.append("[x] " if picked else "[ ] ",
+                out.append(f"[{theme.CHECK}] " if picked else "[ ] ",
                            style=theme.AMBER if picked else theme.MUTED)
                 out.append(row.get("name", "?"),
                            style=theme.INK if picked or here else theme.MUTED)
@@ -524,6 +524,12 @@ class AddDatastoreWizard(ModalScreen[None]):
               ("nfs-server", "Server", "zcore.cloud.zpod.io"),
               ("nfs-folder", "Folder", "/FILER/STORAGE01/NFS-02"))
 
+    # Every row on the fields step, in the order `↑↓` and tab walk them. The three text
+    # fields and the two toggles are one list, because to an operator they are one step
+    # with five rows — and a step where the arrows stop working halfway down is a step
+    # where the last two rows look broken.
+    ROWS = ("nfs-name", "nfs-server", "nfs-folder", "nfs-bind", "nfs-readonly")
+
     def compose(self) -> ComposeResult:
         with Vertical(id="add-ds", classes="pane-modal"):
             yield PaneBar(pane_title("Add an NFS datastore"), id="add-ds-title",
@@ -540,14 +546,18 @@ class AddDatastoreWizard(ModalScreen[None]):
                     yield Input(placeholder=placeholder, id=field_id,
                                 classes="add-ds-field")
                 # Real widgets rather than drawn boxes, for the one step that has text
-                # fields on it: an `Input` consumes space to type it, so a checkbox drawn
-                # by this screen could not be toggled while a field had focus. Tab moves
-                # between them and space toggles the one that has focus, which is what
-                # both widgets do by themselves.
-                yield Checkbox("Bind to a VMkernel adapter", id="nfs-bind",
-                               classes="add-ds-field")
-                yield Checkbox("Mount NFS as read-only", id="nfs-readonly",
-                               classes="add-ds-field")
+                # fields on it: an `Input` consumes space to type it, so a box drawn by
+                # this screen could not be toggled while a field held focus. `↑↓` and tab
+                # move between the five rows, and space toggles the row that has focus —
+                # which the widget does by itself.
+                #
+                # This app's `Toggle`, never the framework's checkbox: the step before
+                # this one draws `[x]` against every host, and two steps of one wizard
+                # showing two kinds of box is the whole complaint.
+                yield Toggle("Bind to a VMkernel adapter", id="nfs-bind",
+                             classes="add-ds-field")
+                yield Toggle("Mount NFS as read-only", id="nfs-readonly",
+                             classes="add-ds-field")
                 yield Results(id="add-ds-results")
             yield PaneBar(id="add-ds-hints", classes="pane-hints")
 
@@ -572,7 +582,7 @@ class AddDatastoreWizard(ModalScreen[None]):
 
     def _checked(self, field_id: str) -> bool:
         try:
-            return bool(self.query_one(f"#{field_id}", Checkbox).value)
+            return bool(self.query_one(f"#{field_id}", Toggle).value)
         except Exception:  # noqa: BLE001 - asked before the pane finished mounting
             return False
 
@@ -646,12 +656,39 @@ class AddDatastoreWizard(ModalScreen[None]):
         return []
 
     def action_up(self) -> None:
+        if self.step == 1:
+            self._move_field(-1)
+            return
         self.cursor = max(0, self.cursor - 1)
         self._paint()
 
     def action_down(self) -> None:
+        if self.step == 1:
+            self._move_field(1)
+            return
         self.cursor = min(max(0, len(self._rows_here()) - 1), self.cursor + 1)
         self._paint()
+
+    def _move_field(self, delta: int) -> None:
+        """`↑↓` on the fields step: the row above or below, focus and all.
+
+        The arrows moved a cursor that step 2 draws and this step does not, and every move
+        repainted — which pulled focus back to the name field. So the reflex that reaches
+        a checkbox everywhere else in this wizard was also the one that made space stop
+        working, silently, with a space typed into the name instead.
+        """
+        rows = [widget for widget in
+                (self._widget(field_id) for field_id in self.ROWS) if widget is not None]
+        if not rows:
+            return
+        here = next((index for index, widget in enumerate(rows) if widget.has_focus), 0)
+        rows[min(len(rows) - 1, max(0, here + delta))].focus()
+
+    def _widget(self, field_id: str):
+        try:
+            return self.query_one(f"#{field_id}")
+        except Exception:  # noqa: BLE001 - asked before the pane finished mounting
+            return None
 
     def action_next_tab(self) -> None:
         """Tab: the other tab on the step that has two, the next field everywhere else.
@@ -668,8 +705,20 @@ class AddDatastoreWizard(ModalScreen[None]):
         self._paint()
 
     def action_toggle(self) -> None:
+        if self._mounting:
+            return
+        if self.step == 1:
+            # Belt and braces: the focused `Toggle` binds space itself and answers first.
+            # This is the same key doing the same thing when focus has not landed on one —
+            # after a repaint, say — rather than nothing at all.
+            focused = next((widget for widget in
+                            (self._widget(field_id) for field_id in self.ROWS)
+                            if isinstance(widget, Toggle) and widget.has_focus), None)
+            if focused is not None:
+                focused.action_toggle_value()
+            return
         rows = self._rows_here()
-        if not rows or self._mounting:
+        if not rows:
             return
         if self.step == 0:
             self.nfs41 = self.cursor == 1
@@ -773,7 +822,7 @@ class AddDatastoreWizard(ModalScreen[None]):
             return pane_hints(("→←", "step"), ("tab", "which tab"), ("↑↓", "row"),
                               ("space", "choose"), ("esc", "close"))
         if self.step == 1:
-            return pane_hints(("→←", "step"), ("tab", "field"), ("space", "toggle"),
+            return pane_hints(("→←", "step"), ("↑↓", "field"), ("space", "toggle"),
                               ("esc", "close"))
         return pane_hints(("→←", "step"), ("↑↓", "row"), ("space", "select"),
                           ("esc", "close"))
@@ -791,7 +840,15 @@ class AddDatastoreWizard(ModalScreen[None]):
         return out
 
     def _focus_for_step(self) -> None:
+        """Put focus where this step is answered — without taking it back mid-step.
+
+        The fields step is the only one with focusable widgets on it, and it repaints for
+        reasons that have nothing to do with focus. Focusing unconditionally meant every
+        repaint returned the operator to the first field.
+        """
         if self.step == 1:
+            if any(widget.has_focus for widget in self.query(".add-ds-field")):
+                return
             with suppress(Exception):
                 self.query_one("#nfs-name", Input).focus()
             return
@@ -837,7 +894,7 @@ class AddDatastoreWizard(ModalScreen[None]):
                 here = index == self.cursor
                 picked = row.get("moref", "") in self.chosen
                 out.append(f" {theme.CURSOR if here else ' '} ", style=theme.AMBER)
-                out.append("[x] " if picked else "[ ] ",
+                out.append(f"[{theme.CHECK}] " if picked else "[ ] ",
                            style=theme.AMBER if picked else theme.MUTED)
                 out.append(row.get("name", "?"),
                            style=theme.INK if picked or here else theme.MUTED)

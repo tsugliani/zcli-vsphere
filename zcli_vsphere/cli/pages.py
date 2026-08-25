@@ -1093,7 +1093,10 @@ def _pool_blocks(row: dict, session) -> list:
             render.kv("shares", shares_text(allocation)),
             render.kv("reservation",
                       ("none" if not reservation else shown)
-                      + ("   [x] expandable" if expandable else "")),
+                      # The same box the TUI draws, from the same place. This was a
+                      # literal here and `theme.OK` there, so the two surfaces printed
+                      # different marks for one field and neither test noticed.
+                      + (f"   [{theme.CHECK}] expandable" if expandable else "")),
             render.kv("limit", mhz_limit(allocation) if mhz else mb_limit(allocation)),
         ]
         configured = row.get("summary.configuredMemoryMB")

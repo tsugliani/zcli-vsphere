@@ -492,7 +492,7 @@ class TemplateScreen(DeployRunner, Screen):
         self._show(self._current())
 
     def _gutter(self, name: str) -> Text:
-        mark = theme.OK if name in self.selected else " "
+        mark = theme.CHECK if name in self.selected else " "
         return Text(f"[{mark}]", style=theme.AMBER if name in self.selected else theme.MUTED)
 
     def action_toggle_select(self) -> None:

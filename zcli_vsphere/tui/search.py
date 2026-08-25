@@ -93,7 +93,7 @@ class OptionPicker(ModalScreen[list[str] | None]):
             out.append(f" {theme.CURSOR if here else ' '} ", style=theme.AMBER)
             if self.multi:
                 out.append("[", style=theme.MUTED)
-                out.append(theme.OK if marked else " ",
+                out.append(theme.CHECK if marked else " ",
                            style=theme.AMBER if marked else theme.MUTED)
                 out.append("] ", style=theme.MUTED)
             elif marked:

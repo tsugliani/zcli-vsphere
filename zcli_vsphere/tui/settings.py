@@ -361,7 +361,10 @@ class SettingsScreen(ModalScreen[None]):
             return Text(f"‹{getattr(settings, option.attr):^7}›", style=style)
         if not option.numeric:
             on = option.value_of(settings)
-            return Text(f"{'[✓]' if on else '[ ]':<{self.CELL}}",
+            # `theme.CHECK`, not a literal: this is the fourth place in the app that
+            # draws a box, and the third one to have been spelled differently.
+            box = f"[{theme.CHECK}]" if on else "[ ]"
+            return Text(f"{box:<{self.CELL}}",
                         style=theme.AMBER if on else theme.MUTED)
         return Text(f"{f'‹{getattr(settings, option.attr):>3} ›':<{self.CELL}}", style=style)
 

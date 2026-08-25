@@ -136,12 +136,18 @@ class KeyHints(Static):
 
 
 class Toggle(Static, can_focus=True):
-    """A checkbox whose state is a glyph, not a colour.
+    """A checkbox whose state is a glyph, not a colour: ``[x]`` or ``[ ]``.
 
     Textual's own ``Checkbox`` draws ``▐X▌`` in both states and distinguishes them purely by
     the X's colour. That is ambiguous on a dark terminal, invisible to a colourblind reader,
     and it actively misled during testing: an environment with TLS verification *off* looked
-    checked. ``[✓]`` versus ``[ ]`` cannot be misread, and matches the documented mockups.
+    checked. ``[x]`` versus ``[ ]`` cannot be misread, and it is the box every other list in
+    the app draws — the wizard's host step, the template gutter, a multi-pick. **This is the
+    only checkbox in the app**; a guard fails the build if the framework's is imported.
+
+    The focused one carries the cursor, in the cell the box would otherwise pad with. Space
+    acts on whatever has focus, and a form of boolean rows with no cursor on any of them is
+    a form where space appears to do nothing — which is exactly how it was reported.
     """
 
     BINDINGS = [
@@ -173,18 +179,18 @@ class Toggle(Static, can_focus=True):
 
     def render(self) -> Text:
         focused = self.has_focus
-        out = Text(" ")
+        out = Text(theme.CURSOR if focused else " ", style=theme.AMBER)
         out.append("[", style=theme.MUTED)
-        out.append(theme.OK if self._value else " ",
+        out.append(theme.CHECK if self._value else " ",
                    style=theme.AMBER if self._value else theme.MUTED)
         out.append("] ", style=theme.MUTED)
         out.append(self.label, style=theme.INK if focused else theme.MUTED)
         # No trailing `yes` / `no`. It was here so the state did not depend on colour,
-        # which is a real rule and one the mark already satisfies: `[✓]` and `[ ]` differ
+        # which is a real rule and one the mark already satisfies: `[x]` and `[ ]` differ
         # in shape, not in hue. What the word added was a second answer to a question the
         # box on the left had already answered, in a colour that made the redundant half
-        # the loudest thing on the row — and `zcli_toggle` is specified as a mark and a
-        # label, which is also what the framework's `Checkbox` beside it draws.
+        # the loudest thing on the row — and `zcli_toggle` is specified as a cursor, a
+        # mark and a label, and nothing else.
         return out
 
 
@@ -273,7 +279,10 @@ class Choice(Static, can_focus=True):
 
     def render(self) -> Text:
         focused = self.has_focus
-        out = Text(" ")
+        # The same leading cursor cell `Toggle` draws, because the two are stacked in the
+        # same forms and a column that marks the focused row on some of them is worse than
+        # one that marks none.
+        out = Text(theme.CURSOR if focused else " ", style=theme.AMBER)
         # A form that supplies its own label column passes an empty one here, and sixteen
         # cells of padding for a label that is not there pushed the value out of line with
         # every text field beside it.
@@ -370,14 +379,15 @@ class ViewBar(Static):
 def checkbox(label: str, value: bool) -> Text:
     """A boolean as a box, not as the word "yes".
 
-    The same `[✓]` / `[ ]` the settings screen and the environment form use, so a boolean
+    The same `[x]` / `[ ]` the settings screen and the environment form use, so a boolean
     reads the same wherever it appears. A checked box is scannable down a column of rows in
     a way that a word never is, and it carries the state in the glyph rather than in colour
     alone — which is the whole reason the app does not use Textual's own checkbox.
     """
     out = Text()
     out.append("[", style=theme.MUTED)
-    out.append(theme.OK if value else " ", style=theme.AMBER if value else theme.MUTED)
+    out.append(theme.CHECK if value else " ",
+               style=theme.AMBER if value else theme.MUTED)
     out.append("] ", style=theme.MUTED)
     out.append(label, style=theme.INK if value else theme.MUTED)
     return out

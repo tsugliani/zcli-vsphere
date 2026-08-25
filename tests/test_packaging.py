@@ -139,8 +139,8 @@ def test_every_glyph_the_app_draws_is_in_the_embedded_font():
     )
 
     # And every other glyph any committed capture draws. The registries above only know
-    # what somebody put in a registry: `⏎` in every pane footer, `▐X▌` on the toggle and
-    # `‹ ›` between wizard steps are literals where they are drawn, so all three were
+    # what somebody put in a registry: `⏎` in every pane footer, `‹ ›` between wizard steps
+    # and `◐` on a host in maintenance are literals where they are drawn, so all three were
     # absent from the subset for as long as it has existed and fell back to whatever
     # monospace the reader had — a footer's return symbol in a different face from the
     # words beside it. A picture is what the app drew, so the pictures are the source.
