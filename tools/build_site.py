@@ -980,6 +980,30 @@ def shell(title: str, nav: str, body: str, *, standalone: bool, extra_js: str = 
 </body></html>"""
 
 
+def standalone(svg: str) -> str:
+    """One capture as a file that can be opened on its own, icons and all.
+
+    Inline in a page, a capture borrows two things from the page: the font, and the colour
+    variables. Opened straight from disk it has neither, and Textual's export asks for Fira
+    Code from a CDN — which needs the network to arrive at all and, when it does, is not the
+    patched font. Every icon in the picture is a private-use codepoint that only a Nerd Font
+    carries, so a VM read as an empty box.
+
+    So the font travels with the file. It is the same 9 KB subset the site embeds, under the
+    name the markup already uses, and the CDN faces come out — a file that cannot draw
+    itself without a network is not one you can hand to somebody. Colours are left exactly
+    as captured: there is no stylesheet here to define a variable, so the picture keeps the
+    palette it was taken in.
+    """
+    embedded = ("@font-face{font-family:'zmono';"
+                f"src:url(data:font/woff2;base64,{base64.b64encode(FONT.read_bytes()).decode()})"
+                " format('woff2');font-style:normal;font-weight:400;}")
+    svg = re.sub(r"@font-face\s*\{[^}]*\}", "", svg)
+    svg = svg.replace('font-family: "Fira Code";', "font-family: 'zmono', monospace;")
+    svg = svg.replace("font-family: Fira Code, monospace;", "font-family: 'zmono', monospace;")
+    return svg.replace("<style>", f"<style>{embedded}", 1)
+
+
 def build() -> None:
     gaps = missing()
     if gaps:
@@ -1021,7 +1045,7 @@ def build() -> None:
         # `shots.tui` looks up `test_<name>.svg`; a case names the pane, not the test.
         source = SNAPS / f"test_{stem}.svg"
         if source.exists():
-            (tui_assets / f"{stem}.svg").write_text(source.read_text())
+            (tui_assets / f"{stem}.svg").write_text(standalone(source.read_text()))
     print(f"wrote {len(wanted)} TUI captures to {tui_assets}")
 
     # One file per page, for reading in the repository or serving as a static site.

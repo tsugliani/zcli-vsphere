@@ -1796,3 +1796,36 @@ def test_the_resources_section_says_what_a_vm_has_not_what_it_is_using():
     assert "█" not in resources and "░" not in resources, resources
     for field in ("core/socket", "hot-add"):
         assert field in resources, field
+
+
+def test_a_capture_opened_on_its_own_can_draw_itself():
+    """The `open` link hands somebody a file. It has to work as a file.
+
+    Inline in a page a capture borrows the font and the colour variables from the page.
+    Opened from disk it has neither, and Textual's export asks for Fira Code from a CDN —
+    which needs the network, and is not the patched font even when it arrives. Every icon
+    the TUI draws is a private-use codepoint that only a Nerd Font carries, so a VM in the
+    explorer rendered as an empty box. Reported from a browser, on the link this repository
+    added.
+    """
+    import base64
+    import re
+    from pathlib import Path
+
+    captures = sorted((Path(__file__).resolve().parent.parent
+                       / "docs/website/assets/tui").glob("*.svg"))
+    assert captures, "no standalone captures to check"
+
+    for svg_path in captures:
+        svg = svg_path.read_text()
+        assert "cdnjs" not in svg, (
+            f"{svg_path.name} fetches its font from a CDN, so it cannot draw itself offline")
+
+        icons = {c for text in re.findall(r"<text[^>]*>([^<]*)</text>", svg)
+                 for c in text if ord(c) >= 0xE000}
+        if not icons:
+            continue
+        found = re.search(r"base64,([A-Za-z0-9+/=]+)\)", svg)
+        assert found, f"{svg_path.name} draws icons and embeds no font to draw them with"
+        assert len(base64.b64decode(found.group(1))) > 1000, (
+            f"{svg_path.name} embeds something too small to be a font")
