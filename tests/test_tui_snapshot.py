@@ -746,7 +746,7 @@ def test_detail_screen_resource_pool(snap_compare):
         pilot.app.push_screen(DetailScreen(pool))
         await settle(pilot)
 
-    assert snap_compare(_app(session=shaped(child_pool=True)),
+    assert snap_compare(_app(),
                         terminal_size=SIZE, run_before=run)
 
 
@@ -775,7 +775,7 @@ def test_detail_screen_datastore_cluster(snap_compare):
         pilot.app.push_screen(DetailScreen(pod))
         await settle(pilot)
 
-    assert snap_compare(_app(session=shaped(pod=True)),
+    assert snap_compare(_app(),
                         terminal_size=SIZE, run_before=run)
 
 

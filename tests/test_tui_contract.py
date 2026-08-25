@@ -2290,9 +2290,10 @@ def test_related_objects_are_openable():
     none of them: the assertion was about the code, not about what you can get to.
     """
     from zcli_vsphere import related
+    from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.inventory import rows_for
 
-    session = shaped(pod=True)
+    session = DemoSession()
     # What an operator would expect to reach, per type. Not exhaustive — a floor.
     expected = {
         "vm": {"h", "cl", "ds", "pg"},
@@ -4840,8 +4841,7 @@ def test_a_resource_pool_page_shows_what_a_resource_pool_is():
                    "runtime.cpu", "runtime.memory"):
         assert needed in props, needed
 
-    page = page_text("rp", "zpod-workloads", size=(96, 40),
-                     session=shaped(child_pool=True))
+    page = page_text("rp", "zpod-workloads", size=(96, 40))
     for expected in ("CPU", "MEMORY", "shares", "reservation", "limit", "in use"):
         assert expected in page, f"{expected!r} missing from the pool page"
     assert "custom 8000" in page, "a share weight somebody set is worth showing as set"
@@ -4873,12 +4873,13 @@ def test_a_pool_lists_what_sits_inside_it():
 
     from tests.pilot import settle
     from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def check() -> str:
         from zcli_vsphere.tui.app import ZcliApp
 
-        session = shaped(child_pool=True)
+        session = DemoSession()
         app = ZcliApp(session)
         async with app.run_test(size=(96, 40)) as pilot:
             await pilot.pause()
@@ -4909,12 +4910,13 @@ def test_a_pool_shows_what_the_h5_client_shows():
 
     from tests.pilot import settle
     from zcli_vsphere import inventory
+    from zcli_vsphere.demo import DemoSession
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def page(name: str) -> str:
         from zcli_vsphere.tui.app import ZcliApp
 
-        session = shaped(child_pool=True)
+        session = DemoSession()
         app = ZcliApp(session)
         async with app.run_test(size=(96, 40)) as pilot:
             await pilot.pause()
@@ -4925,14 +4927,21 @@ def test_a_pool_shows_what_the_h5_client_shows():
             return screen._sections().plain
 
     workloads = asyncio.run(page("zpod-workloads"))
-    for expected in ("shares", "reservation", "limit", "configured", "reserved",
-                     "in use", "demand", "consumed"):
+    # What a pool shows whatever is in it. `configured`, `demand` and `pressure` are the
+    # other three rows and they need guests: `zpod-workloads` is a real pool on `zcli-qa`
+    # with a real reservation and nothing running in it yet, which is what a pool looks
+    # like the day it is made.
+    for expected in ("shares", "reservation", "limit", "reserved", "in use", "consumed"):
         assert expected in workloads, f"{expected!r} missing"
     assert "[ ] expandable" in workloads, "this pool is capped, and should say so"
     assert "unreserved" in workloads
 
-    # Ballooning and swapping only appear when the host has started taking memory back.
-    assert "pressure" in workloads and "ballooned" in workloads
+    # Ballooning and swapping only appear when the host has started taking memory back,
+    # which an empty pool on a lab with spare memory never is. The rule is that the line
+    # is *absent* rather than reading zero: "0 MB ballooned" beside a real swap figure is
+    # noise, and a pane that always shows it teaches a reader to skip the row.
+    assert "pressure" not in workloads, (
+        "an empty pool under no memory pressure should not carry the pressure line")
 
     root = asyncio.run(page("Resources"))
     assert "[✓] expandable" in root, "the root pool borrows from the cluster"

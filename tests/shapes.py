@@ -31,16 +31,6 @@ def shaped(**shapes) -> DemoSession:
     rows = {tag: session.cached(tag) for tag in demo.ROWS}
     dc = rows["dc"][0]["name"]
 
-    if shapes.get("pod"):
-        # A datastore cluster: `pod` is a type with its own pane, its own row in the
-        # explorer and its own line in `find --type`.
-        stores = rows["ds"]
-        rows["pod"] = [demo._pod(
-            "sddc-ds-cluster", "group-p900", f"/{dc}/datastore/sddc-ds-cluster",
-            [s["moref"] for s in stores],
-            sum(s.get("summary.capacity", 0) for s in stores) // 1024**3,
-            sum(s.get("summary.freeSpace", 0) for s in stores) // 1024**3)]
-
     if shapes.get("standard_portgroup"):
         # The HOSTS column exists to show that a standard portgroup lives only on the hosts
         # it was defined on, which an estate of distributed portgroups cannot demonstrate.
@@ -64,36 +54,6 @@ def shaped(**shapes) -> DemoSession:
         stopped = max(rows["vm"], key=lambda g: g["name"])
         stopped["guest.toolsRunningStatus"] = "guestToolsNotRunning"
         stopped["runtime.powerState"] = "poweredOn"
-
-    if shapes.get("child_pool"):
-        # A child resource pool, configured rather than left at the defaults: a share
-        # weight somebody set, a reservation, and a limit on the memory side only — `[ ]
-        # expandable` beside `[✓] expandable` is how a reader learns the box means
-        # something. Under memory pressure too, which is the line an operator most wants
-        # to find and the lab never produces.
-        from pyVmomi import vim
-
-        root = rows["rp"][0]
-        rows["rp"] = [root, {
-            "moref": "resgroup-900", "name": "zpod-workloads", "tag": "rp",
-            "path": f"{root['path']}/zpod-workloads",
-            "config.cpuAllocation": vim.ResourceAllocationInfo(
-                reservation=8000, expandableReservation=True, limit=48000,
-                shares=vim.SharesInfo(level="custom", shares=8000)),
-            "config.memoryAllocation": vim.ResourceAllocationInfo(
-                reservation=16384, expandableReservation=False, limit=131072,
-                shares=vim.SharesInfo(level="normal", shares=163840)),
-            "runtime.cpu": root.get("runtime.cpu"),
-            "runtime.memory": root.get("runtime.memory"),
-            "summary.configuredMemoryMB": root.get("summary.configuredMemoryMB"),
-            "summary.quickStats": demo._pressured(root.get("summary.quickStats")),
-            "runtime.overallStatus": root.get("runtime.overallStatus"),
-            # `children_of` reads the *child's* parent, which `_wire` fills in when the
-            # estate is loaded — before this shape exists. Without it the pool draws its
-            # own page and appears on nobody else's.
-            "parent": demo._Ref(root["moref"]),
-            "vm": [], "resourcePool": [],
-        }]
 
     if shapes.get("host_behind"):
         # One host on an older line, and the only build here any release feed knows: the
