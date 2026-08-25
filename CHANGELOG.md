@@ -102,6 +102,15 @@ if it is stale.
 
 ### Changed
 
+- **The test count is asked of pytest instead of read off the files.** `tools/testcount.py`
+  parsed every test module and counted `def test_` functions, resolving what it could of
+  `parametrize` from the source. That works until a parameter list is not in the source —
+  `parametrize("path,command", leaf_commands())` is one function to a reader and 125 tests
+  to pytest, and no amount of reading the file will say which. The badge had drifted 195
+  short, and the guard that checks it was comparing a generated number against the same
+  wrong number, so it caught nothing. One `--collect-only` pass with a plugin that tallies
+  by marker answers exactly, for every tier at once, in under a second.
+
 - **The test suite runs in forty seconds instead of six minutes.** Almost none of that
   time was work. `pilot.pause()` sleeps for however finely Textual samples wall clock
   against process time to decide an app has gone idle — 20 ms by default, whether the app

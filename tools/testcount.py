@@ -1,115 +1,78 @@
 """Counting the tests, so nothing has to be typed twice.
 
-The build book states how many tests there are beside an argument that everything here is
-tested, and that number was hand-written: it went stale on almost every change, and the
-suite failed on the number rather than on the code — which is how a red test becomes
-something people learn to ignore.
+The README badge and the build book state how many tests there are beside an argument that
+everything here is tested, and that number was hand-written: it went stale on almost every
+change, and the suite failed on the number rather than on the code — which is how a red
+test becomes something people learn to ignore.
 
-Counted the way pytest selects: a module-level `pytestmark`, or a marker on the function,
-with parametrised cases and parametrised fixtures multiplied out. Parsed rather than
-imported, because importing a module edited twice inside one second can be served from a
-stale `.pyc`.
+**Asked of pytest, not read off the files.** This used to parse every test module and count
+`def test_` functions, resolving what it could of `parametrize` from the source. That works
+until a parameter list is not in the source: `parametrize("path,command", leaf_commands())`
+is one function to a reader and a hundred and twenty-five tests to pytest, and no amount of
+reading the file will say which. The badge drifted 195 short before anybody noticed, and a
+guard that checks a generated number against the same wrong number catches nothing.
+
+Collection answers exactly, in under a second, and is the only thing that can: `-m ""`
+overrides the `-m unit` in `addopts` so one pass sees every tier, and `count_plugin` tallies
+them by marker so this does not need one pass per tier.
 """
 
 from __future__ import annotations
 
-import ast
+import json
+import os
+import subprocess
+import sys
 from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+TOOLS = ROOT / "tools"
+
+# Every tier the badge and the book can name, so a tier with no tests reads as zero rather
+# than as a missing key at the call site.
+TIERS = ("unit", "live read-only", "live mutating", "vcsim")
 
 
 @cache
 def counts(here: Path | None = None) -> dict[str, int]:
-    """`{"unit": 772, "live read-only": 12, "live mutating": 17}`.
+    """`{"unit": 1246, "live read-only": 15, "live mutating": 20}`.
 
-    Cached, because it parses every test file to get there and the answer cannot change
-    inside one process. The site's page shell asks for it, so an uncached version was
-    re-parsing 26 test modules once per page — 89 times, 20 of the 27 seconds a full site
-    build took. Anything that needs a fresh count in the same process should call
-    `counts.cache_clear()`.
+    Cached: collection is a subprocess, the answer cannot change inside one process, and
+    the site's page shell asks for it once per page. `counts.cache_clear()` for anything
+    that needs it again — a test that edits a test file and re-counts, for instance.
     """
-    here = here or ROOT / "tests"
-    counted: dict[str, int] = {}
-    for path in sorted(here.glob("test_*.py")):
-        tree = ast.parse(path.read_text())
-        known = ("unit", "live", "mutating", "vcsim")
+    target = str(here or ROOT / "tests")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", target, "--collect-only", "-q",
+         # Overrides the `-m unit` that `addopts` applies, so one collection sees every
+         # tier. `-p no:cacheprovider` keeps this from writing a `.pytest_cache` into a
+         # tree that a site build has no business touching.
+         "-m", "", "-p", "count_plugin", "-p", "no:cacheprovider"],
+        cwd=ROOT, capture_output=True, text=True, check=False,
+        env={**os.environ, "PYTHONPATH": str(TOOLS)},
+    )
 
-        # Module-level tuples, so `params=ALL` can be resolved to its length.
-        constants = {
-            target.id: len(node.value.elts)
-            for node in tree.body
-            if isinstance(node, ast.Assign) and isinstance(node.value, (ast.Tuple, ast.List))
-            for target in node.targets
-            if isinstance(target, ast.Name)
-        }
-        # A parametrised fixture multiplies every test that asks for it: four captured
-        # environments turn six functions into twenty-four collected tests.
-        fixture_params: dict[str, int] = {}
-        for node in tree.body:
-            if not isinstance(node, ast.FunctionDef):
-                continue
-            for deco in node.decorator_list:
-                if "fixture" not in ast.dump(deco):
-                    continue
-                for kw in getattr(deco, "keywords", []):
-                    if kw.arg != "params":
-                        continue
-                    if isinstance(kw.value, (ast.Tuple, ast.List)):
-                        fixture_params[node.name] = len(kw.value.elts)
-                    elif isinstance(kw.value, ast.Name):
-                        fixture_params[node.name] = constants.get(kw.value.id, 1)
-        module_marks = {
-            name
-            for node in tree.body
-            if isinstance(node, ast.Assign)
-            and any(getattr(t, "id", "") == "pytestmark" for t in node.targets)
-            for name in ast.dump(node.value).split("'")
-            if name in known
-        }
-        # Markers are also applied through module-level aliases — `mutating =
-        # pytest.mark.mutating`, then `@mutating` — which reach a decorator as a bare Name.
-        aliases = {
-            target.id: name
-            for node in tree.body
-            if isinstance(node, ast.Assign)
-            for target in node.targets
-            if isinstance(target, ast.Name)
-            for name in ast.dump(node.value).split("'")
-            if name in known and "mark" in ast.dump(node.value)
-        }
-        for node in tree.body:
-            if not isinstance(node, ast.FunctionDef) or not node.name.startswith("test_"):
-                continue
-            own = {
-                attr.attr
-                for deco in node.decorator_list
-                for attr in ast.walk(deco)
-                if isinstance(attr, ast.Attribute)
-            } | {
-                aliases[named.id]
-                for deco in node.decorator_list
-                for named in ast.walk(deco)
-                if isinstance(named, ast.Name) and named.id in aliases
-            }
-            marks = module_marks | own
-            tier = ("live mutating" if {"live", "mutating"} <= marks
-                    else "live read-only" if "live" in marks else "unit")
-            # One parametrised function is one test to read and N tests to pytest, and the
-            # book quotes what a run prints.
-            cases = 1
-            for deco in node.decorator_list:
-                if "parametrize" not in ast.dump(deco):
-                    continue
-                values = [a for a in getattr(deco, "args", []) if isinstance(a, ast.List)]
-                if values:
-                    cases = max(cases, len(values[-1].elts))
-            for argument in node.args.args:
-                cases *= fixture_params.get(argument.arg, 1)
-            counted[tier] = counted.get(tier, 0) + cases
+    for line in result.stdout.splitlines():
+        if line.startswith(_MARKER):
+            tallied = json.loads(line[len(_MARKER):])
+            # In the order `TIERS` names them, and only the ones that exist: a tier with
+            # no tests should not be published as "0 vcsim".
+            return {tier: tallied[tier] for tier in TIERS if tier in tallied}
 
-    return counted
+    # No answer is a failure worth stopping on. A count that quietly falls back to a guess
+    # is the drift this module exists to prevent, and it would be published as fact on the
+    # README badge, the build book and every page of the website.
+    raise SystemExit(
+        "could not count the tests: pytest collection printed no tally\n"
+        f"  exit {result.returncode}\n"
+        + "\n".join(f"  {line}" for line in result.stderr.splitlines()[-8:])
+    )
 
 
-__all__ = ["counts"]
+_MARKER = "ZCLI_TEST_COUNTS "
+
+
+if __name__ == "__main__":
+    for tier, total in counts().items():
+        print(f"{total:6d}  {tier}")

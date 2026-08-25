@@ -217,7 +217,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 <div class="layout">
   <nav class="rail">
     <div class="brand"><b>zcli-vsphere <em>v0.3.1</em></b>
-      <span>1051 unit tests · 35 live</span>
+      <span>1246 unit tests · 35 live</span>
       <button class="theme-toggle" type="button">◐ light</button></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
 <a class="topic active" data-page="index" href="#index"><span>Overview</span><em>What this is, and what it is for</em></a>
@@ -1813,6 +1813,16 @@ rebuild.</p>
 </ul>
 <h3>Changed</h3>
 <ul>
+<li>
+<p><strong>The test count is asked of pytest instead of read off the files.</strong> <code>tools/testcount.py</code>
+parsed every test module and counted <code>def test_</code> functions, resolving what it could of
+<code>parametrize</code> from the source. That works until a parameter list is not in the source —
+<code>parametrize(&quot;path,command&quot;, leaf_commands())</code> is one function to a reader and 125 tests
+to pytest, and no amount of reading the file will say which. The badge had drifted 195
+short, and the guard that checks it was comparing a generated number against the same
+wrong number, so it caught nothing. One <code>--collect-only</code> pass with a plugin that tallies
+by marker answers exactly, for every tier at once, in under a second.</p>
+</li>
 <li>
 <p><strong>The test suite runs in forty seconds instead of six minutes.</strong> Almost none of that
 time was work. <code>pilot.pause()</code> sleeps for however finely Textual samples wall clock
@@ -50243,7 +50253,7 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\</sp
         an allow-list file. Everything it creates is named <code>zcli-vsphere-test-&lt;runid&gt;-*</code>,
         and an assertion runs immediately before any destroy — a test reaching for something it
         did not create fails rather than proceeds.</div><div class="cmds"><table><tbody>
-        <tr><td>unit</td><td>1051 tests, including 100 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
+        <tr><td>unit</td><td>1246 tests, including 100 SVG screen snapshots. No network, no config, no vCenter.</td></tr>
         <tr><td>live read-only</td><td>Inventory, batching bounds, descriptor parsing against real hardware.</td></tr>
         <tr><td>live mutating</td><td>Behind a second flag. Creates and destroys only its own prefixed objects.</td></tr>
         <tr><td>the pictures</td><td>Every TUI screenshot on this site is a test's own snapshot, so a screen cannot be shown unless something renders it. Every CLI capture is one live run exported twice — <code>--svg</code> for the picture, <code>--html</code> for the same output as selectable text — and a test fails if the two halves disagree about what was run.</td></tr>
