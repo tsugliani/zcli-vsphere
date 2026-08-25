@@ -244,12 +244,13 @@ def test_resolving_an_environment_says_which_source_won(monkeypatch, tmp_path):
 
     tail = _capture(monkeypatch, tmp_path)
     cfg = config.Config(
-        default_env="cloud",
-        environments={"cloud": config.Environment(
-            name="cloud", host="vcsa.zcli-qa.zpod.io", user="admin@vsphere.local")},
+        default_env="zcli-qa",
+        environments={"zcli-qa": config.Environment(
+            name="zcli-qa", host="vcsa.zcli-qa.zpod.io",
+            user="administrator@zcli-qa.zpod.io")},
     )
     config.resolve_env(cfg, None)
-    config.resolve_env(cfg, "cloud")
+    config.resolve_env(cfg, "zcli-qa")
     logger.remove()
 
     messages = [e.message for e in tail if e.mod == "config"]

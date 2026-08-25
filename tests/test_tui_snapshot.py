@@ -479,15 +479,15 @@ def test_env_manager(snap_compare):
 
     config.save(
         config.Config(
-            default_env="cloud",
+            default_env="zcli-qa",
             environments={
-                "cloud": config.Environment(
-                    name="cloud",
+                "zcli-qa": config.Environment(
+                    name="zcli-qa",
                     host="vcsa.zcli-qa.zpod.io",
-                    user="administrator@cloud.zpod.io",
+                    user="administrator@zcli-qa.zpod.io",
                     password="x",
                     insecure=True,
-                    api_version="8.0.3.0",
+                    api_version="9.1.0.0",
                     # Deliberately unset: "LAST OK" is relative to now(), which would
                     # make this snapshot differ on every run. _ago() is unit-tested.
                     last_ok=None,
@@ -503,7 +503,7 @@ def _two_envs() -> None:
 
     def env(name, host):
         return config.Environment(name=name, host=host, user=f"administrator@{host}",
-                                  password="x", insecure=True, api_version="8.0.3.0",
+                                  password="x", insecure=True, api_version="9.1.0.0",
                                   last_ok=None)
 
     config.save(config.Config(
@@ -602,12 +602,12 @@ def test_env_probe(snap_compare):
 
     config.save(
         config.Config(
-            default_env="cloud",
+            default_env="zcli-qa",
             environments={
-                "cloud": config.Environment(
-                    name="cloud", host="vcsa.zcli-qa.zpod.io",
-                    user="administrator@cloud.zpod.io", password="x",
-                    insecure=True, api_version="8.0.3.0", last_ok=None,
+                "zcli-qa": config.Environment(
+                    name="zcli-qa", host="vcsa.zcli-qa.zpod.io",
+                    user="administrator@zcli-qa.zpod.io", password="x",
+                    insecure=True, api_version="9.1.0.0", last_ok=None,
                 )
             },
         )

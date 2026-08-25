@@ -160,7 +160,8 @@ def test_the_wizard_says_what_it_does_with_the_password():
     from zcli_vsphere.config import Environment
     from zcli_vsphere.tui.xvmotion import disclosure
 
-    env = Environment(name="cloud", host="vcsa.zcli-qa.zpod.io", user="admin", password="x")
+    env = Environment(name="zcli-qa", host="vcsa.zcli-qa.zpod.io",
+                      user="administrator@zcli-qa.zpod.io", password="x")
     text = disclosure("timetest", env, connected=True).plain
 
     assert "username and password" in text

@@ -11,11 +11,14 @@ pytestmark = pytest.mark.unit
 
 
 def _cfg_with_env(**overrides) -> config.Config:
+    # One estate's name, one estate's host. This said `cloud` over `vcsa.zcli-qa.zpod.io`,
+    # which is the exact shape of the bug that put the wrong vCenter in the header of every
+    # picture on the website — in a fixture, where it teaches the pattern.
     env = config.Environment(
-        name="cloud", host="vcsa.zcli-qa.zpod.io", user="admin@vsphere.local",
+        name="zcli-qa", host="vcsa.zcli-qa.zpod.io", user="administrator@zcli-qa.zpod.io",
         password="secret-value", **overrides,
     )
-    return config.Config(default_env="cloud", environments={"cloud": env})
+    return config.Config(default_env="zcli-qa", environments={"zcli-qa": env})
 
 
 def test_round_trip_is_encrypted_on_disk():
@@ -25,7 +28,7 @@ def test_round_trip_is_encrypted_on_disk():
     assert b"vcsa.zcli-qa.zpod.io" not in blob
 
     loaded = config.load()
-    assert loaded.environments["cloud"].password == "secret-value"
+    assert loaded.environments["zcli-qa"].password == "secret-value"
 
 
 def test_keyfile_is_owner_only():
@@ -82,11 +85,11 @@ def test_unknown_environment_names_the_fix():
 
 def test_template_folder_expands_datacenter():
     cfg = _cfg_with_env()
-    folder = config.template_folder_for(cfg, cfg.environments["cloud"], "Datacenter")
+    folder = config.template_folder_for(cfg, cfg.environments["zcli-qa"], "Datacenter")
     assert folder == "/Datacenter/vm/zcli-templates"
 
-    cfg.environments["cloud"].template_folder = "/$dc/vm/gold"
-    assert config.template_folder_for(cfg, cfg.environments["cloud"], "DC2") == "/DC2/vm/gold"
+    cfg.environments["zcli-qa"].template_folder = "/$dc/vm/gold"
+    assert config.template_folder_for(cfg, cfg.environments["zcli-qa"], "DC2") == "/DC2/vm/gold"
 
 
 def test_show_redacts_secrets():

@@ -187,3 +187,53 @@ def test_the_two_estates_do_not_share_a_device_table_entry():
     assert not (ours & theirs), (
         "the estates now share VM morefs, so `demo.DEVICES` gives one estate's hardware "
         "to the other — it has to become per-estate before this recording can be used")
+
+
+def test_no_test_names_one_estate_and_points_at_another():
+    """An environment in a fixture must be one vCenter, the way a recorded one must.
+
+    The bug this repository spent a day on was `name="cloud"` beside
+    `host="vcsa.zcli-qa.zpod.io"`, and a fixture that does the same thing is where the next
+    one comes from — `tests/test_config.py` had exactly that, which is where it was found.
+
+    Only lab-shaped hosts are checked: `vcsa.<estate>.zpod.io` names its estate in the
+    middle label, so the two can be compared. A host like `vcsa.invalid` or `h` names no
+    estate and is what most fixtures should use when the identity is not the point.
+    """
+    import ast
+    import re
+
+    here = Path(__file__).resolve().parent
+    wrong = []
+    for source in sorted(here.glob("*.py")):
+        tree = ast.parse(source.read_text())
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            if getattr(node.func, "attr", getattr(node.func, "id", "")) != "Environment":
+                continue
+            named = {kw.arg: kw.value for kw in node.keywords}
+            name, host = named.get("name"), named.get("host")
+            if not isinstance(name, ast.Constant) or not isinstance(host, ast.Constant):
+                continue
+            found = re.fullmatch(r"[^.]+\.([^.]+)\.zpod\.io", str(host.value))
+            if found and found.group(1) != str(name.value):
+                wrong.append(f"{source.name}:{node.lineno}: "
+                             f"{name.value!r} points at {host.value!r}")
+    assert not wrong, ("an environment named after one estate and pointed at another:\n  "
+                       + "\n  ".join(wrong))
+
+
+def test_no_snapshot_is_taken_a_frame_early():
+    """`snap_compare(press=[...])` pumps one pause per key and reads the frame that key
+    *started*, not the one it finished.
+
+    Twenty-four tests did, and under `-n auto` the difference showed as a pane beside a
+    modal rendering one line further on — an intermittent failure that moves between tests
+    and passes on a rerun, which is the kind nobody reads. `pressing()` presses and then
+    settles. This is what stops the twenty-fifth being written the old way.
+    """
+    source = (Path(__file__).resolve().parent / "test_tui_snapshot.py").read_text()
+    assert "press=[" not in source, (
+        "a snapshot test drives the app with `press=[...]`; use `run_before=pressing(...)`, "
+        "which waits for the app to go quiet after each key")
