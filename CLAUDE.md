@@ -67,7 +67,7 @@ Do not invent a fourth kind of pane.
 ## Before saying something is done
 
 `uv run pytest` and `uv run ruff check zcli_vsphere tests tools`, both green, with the
-generated artifacts rebuilt. The suite takes about four minutes, or seventy seconds with
+generated artifacts rebuilt. The suite takes about three minutes, or forty seconds with
 `-n auto` — six workers on this machine, and the way to run the whole thing while you work.
 It is not in `addopts`: a one-file run pays 1.4s of worker startup and wants none of them.
 Run it rather than reasoning about whether it would pass. Report what actually happened — a

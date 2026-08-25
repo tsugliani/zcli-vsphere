@@ -23,6 +23,8 @@ from types import SimpleNamespace as N
 import pytest
 from typer.testing import CliRunner
 
+from tests.commands import leaf_commands
+
 pytestmark = pytest.mark.unit
 
 
@@ -2248,29 +2250,36 @@ def _without_timestamps(text: str) -> str:
     return re.sub(r"\d{2}:\d{2}:\d{2}\.\d{3}", "--:--:--.---", text)
 
 
-def test_every_section_is_also_a_command(monkeypatch):
+def _section_pairs() -> list[tuple[str, str]]:
+    """Every (type, section) this tool can draw, for the comparison below.
+
+    Built at collection, which is what the old shape achieved by computing every name
+    before the first invocation: `run` stubs `inventory.rows_for` for the length of a
+    test, and a builder that asks what is *inside* an object — a pool's nested pools —
+    names its section only when the answer is not empty. Asked afterwards it would be
+    answering a different question than the registration did.
+    """
+    from zcli_vsphere.cli import pages
+
+    return [(tag, name) for tag in SECTION_GROUPS for name in pages.section_names(tag)]
+
+
+def test_every_section_is_also_a_command():
     """The report: `host info esxi11 -s vmkernel-ports` is the fourth thing you type in a
     row and there is no shorter way to say it.
 
-    So every section a page can draw is a command too, and this is what "too" has to mean:
-    the same command, with `--section` bound. Not a second implementation that prints the
-    same thing today — the output is compared byte for byte, including the refusal when a
-    section is asked for on an object that has not got one.
+    So every section a page can draw is a command too. This is the structural half — that
+    the commands and the sections are the same set, and that none of them is visible;
+    `test_a_section_command_prints_what_info_prints` is the half that runs them.
 
-    The names are not listed here either. They come from `pages.section_names`, which asks
-    the builders; if that ever names fewer sections than the group has commands, or more,
-    this fails before anything is compared.
+    The names are not listed here. They come from `pages.section_names`, which asks the
+    builders; if that ever names fewer sections than the group has commands, or more, this
+    fails before anything is compared.
     """
     from zcli_vsphere.cli import apps, pages
 
-    # Every name up front, before a single command runs: `run` stubs `inventory.rows_for`
-    # for the length of the test, and a builder that asks what is *inside* this object —
-    # a pool's nested pools — names its section only when the answer is not empty. Asking
-    # after the first invocation asks a different question than the registration did.
-    derived = {tag: pages.section_names(tag) for tag in SECTION_GROUPS}
-
     for tag, group in SECTION_GROUPS.items():
-        sections = derived[tag]
+        sections = pages.section_names(tag)
         assert sections, f"{group}: no sections were derived at all"
 
         typer_app = getattr(apps, {"vm": "vm_app", "h": "host_app", "cl": "cluster_app",
@@ -2284,17 +2293,31 @@ def test_every_section_is_also_a_command(monkeypatch):
             assert command.hidden, (
                 f"{group} {name} is visible — ten of these bury `list` and `info`")
 
-        row = _section_probe_row(tag)
-        for name in sections:
-            direct, _ = run(monkeypatch, [group, name, "thing"], rows=[row])
-            through, _ = run(monkeypatch, [group, "info", "thing", "-s", name],
-                             rows=[row])
-            assert direct.exit_code == through.exit_code, (
-                f"{group} {name}: exit {direct.exit_code} against {through.exit_code} "
-                f"for `info -s {name}`")
-            assert _without_timestamps(direct.output) == _without_timestamps(through.output), (
-                f"{group} {name} does not print what `info -s {name}` prints:\n"
-                f"{direct.output}\n---\n{through.output}")
+
+@pytest.mark.parametrize(
+    "tag,section",
+    _section_pairs(),
+    ids=[f"{SECTION_GROUPS[tag]} {name}" for tag, name in _section_pairs()],
+)
+def test_a_section_command_prints_what_info_prints(monkeypatch, tag, section):
+    """And "too" has to mean *the same command*, with `--section` bound.
+
+    Not a second implementation that prints the same thing today — the output is compared
+    byte for byte, including the refusal when a section is asked for on an object that has
+    not got one.
+    """
+    group = SECTION_GROUPS[tag]
+    row = _section_probe_row(tag)
+
+    direct, _ = run(monkeypatch, [group, section, "thing"], rows=[row])
+    through, _ = run(monkeypatch, [group, "info", "thing", "-s", section], rows=[row])
+
+    assert direct.exit_code == through.exit_code, (
+        f"{group} {section}: exit {direct.exit_code} against {through.exit_code} "
+        f"for `info -s {section}`")
+    assert _without_timestamps(direct.output) == _without_timestamps(through.output), (
+        f"{group} {section} does not print what `info -s {section}` prints:\n"
+        f"{direct.output}\n---\n{through.output}")
 
 
 def test_every_section_command_takes_what_info_takes(monkeypatch):
@@ -2491,23 +2514,11 @@ def test_the_cli_lists_the_same_portgroups_the_nic_pane_offers(monkeypatch):
     assert [net["name"] for net in json.loads(payload.output)] == ["VM Network"]
 
 
-def test_no_command_dies_with_an_unhandled_exception(monkeypatch):
-    """Every command in the tree, against a vCenter that fails at everything.
-
-    Reported as `unhandled AttributeError: __typer_developer_exception__` on
-    `events -n 4000`, where the real answer was `A specified parameter was not correct`.
-    That was fixed, and then nothing checked the other hundred commands.
-
-    A pyVmomi fault is not an ordinary exception — it is a `DataObject` that refuses
-    attributes it does not declare — so anything that lets one escape produces a
-    traceback pointing inside Typer. This drives each command with a session whose every
-    property raises one, and requires an exit code from our own family and no traceback.
-    """
+def _angry_cli(monkeypatch):
+    """A vCenter that raises a pyVmomi fault at every attribute and every call."""
     import typer
     from pyVmomi import vmodl
-    from typer.testing import CliRunner
 
-    from tests.commands import argv_for, leaf_commands
     from zcli_vsphere import inventory
     from zcli_vsphere.cli import Ctx
 
@@ -2515,8 +2526,6 @@ def test_no_command_dies_with_an_unhandled_exception(monkeypatch):
         raise vmodl.fault.InvalidArgument(msg="A specified parameter was not correct: x")
 
     class _Angry:
-        """Every attribute read and every call raises the fault vCenter would."""
-
         def __getattr__(self, name):
             if name.startswith("_"):
                 raise AttributeError(name)
@@ -2525,40 +2534,46 @@ def test_no_command_dies_with_an_unhandled_exception(monkeypatch):
         def __call__(self, *_a, **_kw):
             fault()
 
-    angry = _Angry()
-    monkeypatch.setattr(Ctx, "session", lambda self, name=None: angry)
+    monkeypatch.setattr(Ctx, "session", lambda self, name=None: _Angry())
     monkeypatch.setattr(inventory, "rows_for", fault)
     monkeypatch.setattr(inventory, "resolve", fault)
     monkeypatch.setattr(inventory, "resolve_one", fault)
     monkeypatch.setattr(typer, "confirm", lambda *a, **kw: True)
 
-    ours = {0, 2, 3, 4, 5, 6, 7}
-    crashed = []
-    for path, command in leaf_commands():
-        argv = argv_for(path, command)
-        monkeypatch.setattr("sys.argv", ["zcli-vsphere", *argv])
 
-        wrapper = typer.Typer(add_completion=False)
+@pytest.mark.parametrize(
+    "path,command",
+    leaf_commands(),
+    ids=[" ".join(path) for path, _command in leaf_commands()],
+)
+def test_no_command_dies_with_an_unhandled_exception(monkeypatch, path, command):
+    """Every command in the tree, against a vCenter that fails at everything."""
+    import typer
+    from typer.testing import CliRunner
 
-        @wrapper.command()
-        def _entry() -> None:
-            from zcli_vsphere.cli import main
+    from tests.commands import argv_for
 
-            main()
+    _angry_cli(monkeypatch)
 
-        result = CliRunner().invoke(wrapper, [])
-        code = result.exit_code
-        output = result.output
-        if code not in ours:
-            crashed.append(f"`{' '.join(argv)}` exited {code}")
-        elif "Traceback (most recent call last)" in output:
-            crashed.append(f"`{' '.join(argv)}` printed a traceback")
-        elif "unhandled" in output and "AttributeError" in output:
-            crashed.append(f"`{' '.join(argv)}` reported the wrong exception")
+    argv = argv_for(path, command)
+    monkeypatch.setattr("sys.argv", ["zcli-vsphere", *argv])
 
-    assert not crashed, (
-        f"{len(crashed)} of {len(leaf_commands())} commands mishandled a vCenter fault:\n  "
-        + "\n  ".join(crashed[:20]))
+    wrapper = typer.Typer(add_completion=False)
+
+    @wrapper.command()
+    def _entry() -> None:
+        from zcli_vsphere.cli import main
+
+        main()
+
+    result = CliRunner().invoke(wrapper, [])
+    line = " ".join(argv)
+    assert result.exit_code in {0, 2, 3, 4, 5, 6, 7}, (
+        f"`{line}` exited {result.exit_code}")
+    assert "Traceback (most recent call last)" not in result.output, (
+        f"`{line}` printed a traceback")
+    assert not ("unhandled" in result.output and "AttributeError" in result.output), (
+        f"`{line}` reported the wrong exception")
 
 
 def test_a_picture_of_a_run_says_what_was_run(monkeypatch, tmp_path):

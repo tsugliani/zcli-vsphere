@@ -11,6 +11,7 @@ import importlib
 import shlex
 import sys
 from dataclasses import dataclass, field
+from functools import cache
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -468,6 +469,22 @@ GLOBAL_FLAGS = {
 }
 
 
+@cache
+def _command_tree():
+    """The Click tree Typer builds from this app, built once per process.
+
+    `typer.main.get_command` does not look anything up — it walks every command in the
+    tree and rebuilds each one's parameters from its function signature, which for this
+    tree is fifty-four thousand objects and 0.15 s. `hoist_globals` calls it, and
+    `hoist_globals` runs on every invocation before the command does, so that was 0.15 s
+    on the front of `zcli-vsphere --version` and of everything else. The tree cannot
+    change inside a process: the app is built at import.
+    """
+    import typer.main
+
+    return typer.main.get_command(app)
+
+
 def _own_options(argv: list[str]) -> set[str]:
     """The option names the command in `argv` declares for itself.
 
@@ -476,9 +493,7 @@ def _own_options(argv: list[str]) -> set[str]:
     certificate, where the global means "skip verification for this run". Hoisting that
     one would quietly store the wrong environment and turn verification off besides.
     """
-    import typer.main
-
-    command = typer.main.get_command(app)
+    command = _command_tree()
     root = command
     skip = False
     for token in argv:

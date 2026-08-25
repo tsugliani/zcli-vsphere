@@ -102,7 +102,7 @@ if it is stale.
 
 ### Changed
 
-- **The test suite runs in seventy seconds instead of six minutes.** Almost none of that
+- **The test suite runs in forty seconds instead of six minutes.** Almost none of that
   time was work. `pilot.pause()` sleeps for however finely Textual samples wall clock
   against process time to decide an app has gone idle — 20 ms by default, whether the app
   is busy or has been finished for a while — and the suite makes about three thousand of
@@ -112,8 +112,18 @@ if it is stale.
   genuinely needs it; and the 49 surviving `for _ in range(N): await pilot.pause()` loops
   in the snapshot file became `settle(pilot)`, which is what `tests/pilot.py` was written
   for. That is four minutes. `pytest-xdist` is now a dev dependency and CI passes
-  `-n auto`, which is the other three — deliberately *not* in `addopts`, because a
+  `-n auto`, which is most of the rest — deliberately *not* in `addopts`, because a
   one-file run pays 1.4 s of worker startup and wants none of it.
+
+  The last of it was not the suite at all. `hoist_globals` runs before every command to
+  move a global flag in front of its subcommand, and asked Typer for the command tree to
+  do it — and `typer.main.get_command` does not look anything up, it rebuilds every
+  command's parameters from its function signature, fifty-four thousand objects and
+  0.15 s a time. Once per process is nothing; the guard that walks 254 documented command
+  lines paid it 254 times, which was 17 of its 17.5 seconds. Cached, it is 0.18 s. And the
+  three sweeps that drive the whole command tree are parametrized, so a failure names the
+  command that failed instead of listing up to twenty of them in one message, and the six
+  cores have something to divide.
 
 - **Three tests stopped depending on what ran before them.** The log viewer draws
   `log.TAIL`, a process-global buffer that `log.setup()` fills at DEBUG for the life of
