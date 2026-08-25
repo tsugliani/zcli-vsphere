@@ -103,7 +103,7 @@ Never start these — they hold the terminal and wait for a person: `console`, `
 | `host maintenance` | — | `enter` `exit` |
 | `cluster` | `list` `info` | — |
 | `network` | `list` `info` | — |
-| `datastore` | `list` `info` | `mount` `add` |
+| `datastore` | `list` `info` | `mount` `rm` `add` |
 | `vapp` | `list` `info` | `on` `shutdown` `suspend` `restart` `off` `ip` `create` `clone` `rm` `export` |
 | `vapp vm` | — | `add` `rm` |
 | `vapp props` | `list` | `set` |

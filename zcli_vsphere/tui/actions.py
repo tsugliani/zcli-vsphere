@@ -251,6 +251,13 @@ DATASTORE_ACTIONS = (
     Action("plus_sign", "add an NFS datastore", lambda session, row, value=None: "",
            note="new share, on the hosts you pick", opens="add-datastore",
            key_label="+"),
+    # `d` is what taking a thing away is called on every other type here — destroy a VM,
+    # delete a template — and a key that means "remove" in two places and something else
+    # in a third is the drift the keymap rules exist to stop. NFS only, like `m`: removing
+    # a VMFS datastore is an operation on a LUN and this is not it.
+    Action("d", "remove from hosts", lambda session, row, value=None: "",
+           note="NFS · refuses while anything is registered on it", needs="nas",
+           opens="remove"),
 )
 
 ACTIONS: dict[str, tuple[Action, ...]] = {

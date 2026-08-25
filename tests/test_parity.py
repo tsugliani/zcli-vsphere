@@ -264,6 +264,7 @@ ACTION_TO_COMMAND = {
     ("vm", "destroy"): "vm rm",
     ("ds", "mount on other hosts"): "ds mount",
     ("ds", "add an NFS datastore"): "ds add",
+    ("ds", "remove from hosts"): "ds rm",
     ("h", "Available Updates"): "env version",
     ("vc", "Available Updates"): "env version",
     # The pane chooses; `vm net set --nic --to` is the same reconfigure, and

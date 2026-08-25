@@ -5,11 +5,25 @@ exists, or is about to, and some of the hosts in a cluster can see it and some c
 the vSphere client that is a wizard per host or a wizard with a host list; here it is a
 list of the hosts that do *not* have it, and a mount runs against each one.
 
-**There is no unmount.** Not an omission — a refusal, and a test enforces it. Unmounting a
-datastore that has a running VM on it is not recoverable from this side of the API, the
-consequences land on machines nobody was looking at, and the operation reads identically
-to the one that is safe right up until it is not. Adding and mounting are additive; the
-subtraction belongs in the client where the confirmation dialogs are.
+**Removing one is guarded rather than refused.** It used to be refused outright, and the
+reasons were good ones: unmounting a datastore with a running VM on it is not recoverable
+from this side of the API, the consequences land on machines nobody was looking at, and the
+operation reads identically to the one that is safe right up until it is not. What changed
+is that all three are answerable — so they are answered, in `removable`, before anything is
+asked of a host:
+
+* **NFS only.** A VMFS datastore is a LUN and removing it is a different operation with
+  different consequences; refusing here is not a limitation, it is the tool declining to
+  make two things look like one.
+* **Nothing registered on it.** Not "nothing running" — *nothing registered*: a powered-off
+  VM and a template are as unrecoverable as a running one, and the check names what it
+  found rather than saying no.
+* **Both surfaces confirm**, and the confirmation names the datastore and the hosts, since
+  "are you sure" answers a question nobody asked.
+
+What remains one-way is the operation itself, which is why the check runs against the
+datastore rather than the host: a share that is mounted on four hosts and holds a VM is
+unsafe to remove from *any* of them, including the three the VM is not registered on.
 
 Two shapes of the same operation:
 
@@ -193,6 +207,142 @@ def hosts_without(session, datastore, rows: list[dict] | None = None) -> list[di
     return [row for row in rows if row.get("moref") not in already]
 
 
+@dataclass
+class Registered:
+    """What is on a datastore, and therefore why it cannot be removed."""
+
+    vms: list[str] = field(default_factory=list)
+    templates: list[str] = field(default_factory=list)
+
+    def __bool__(self) -> bool:
+        return bool(self.vms or self.templates)
+
+    def sentence(self) -> str:
+        """What is in the way, named. A count is not enough to act on."""
+        parts = []
+        if self.vms:
+            parts.append(f"{len(self.vms)} VM(s): {', '.join(sorted(self.vms)[:4])}"
+                         + (" …" if len(self.vms) > 4 else ""))
+        if self.templates:
+            parts.append(f"{len(self.templates)} template(s): "
+                         + ", ".join(sorted(self.templates)[:4])
+                         + (" …" if len(self.templates) > 4 else ""))
+        return " and ".join(parts)
+
+
+def registered_on(datastore) -> Registered:
+    """Every VM and template registered on this datastore, whatever their power state.
+
+    Powered off is not safe. A registered VM keeps its files here, and a datastore removed
+    from under it leaves an inventory entry pointing at nothing — recoverable only by
+    remounting the share and only if somebody remembers what it was called.
+    """
+    found = Registered()
+    for vm in getattr(datastore, "vm", None) or []:
+        try:
+            name = vm.name
+            template = bool(vm.config.template)
+        except Exception as exc:  # noqa: BLE001 - a VM that will not answer still counts
+            log.debug(f"could not read a VM on {getattr(datastore, 'name', '?')}: {exc}")
+            found.vms.append("(a VM that would not answer)")
+            continue
+        (found.templates if template else found.vms).append(name)
+    return found
+
+
+def removable(datastore) -> Registered:
+    """Raise unless this datastore can be removed from a host. Returns what it found.
+
+    Both surfaces call this before they offer the operation, and again before they run it:
+    a pane that checked when it opened is a pane that checked before somebody went to
+    lunch.
+    """
+    info = getattr(datastore, "info", None)
+    if getattr(info, "nas", None) is None:
+        raise UsageError(
+            f"{datastore.name} is not an NFS datastore",
+            detail="removing a VMFS datastore is a different operation on a LUN, with "
+                   "different consequences, and this is not it",
+            hint="zcli-vsphere datastore info <name> shows the type")
+
+    found = registered_on(datastore)
+    if found:
+        raise UsageError(
+            f"{datastore.name} still has {found.sentence()}",
+            detail="a registered VM or template keeps its files on the datastore, and an "
+                   "inventory entry pointing at a share that is gone is recoverable only "
+                   "by remounting it under the same name",
+            hint="move them off with `vm move --datastore <other>` first")
+    return found
+
+
+def _remove_one(row: dict, name: str) -> Mounted:
+    host = row.get("obj")
+    result = Mounted(host=row.get("name", "?"))
+    if host is None:
+        result.detail = "no host object"
+        return result
+    try:
+        system = host.configManager.datastoreSystem
+        target = next((d for d in system.datastore if d.name == name), None)
+        if target is None:
+            # The outcome asked for is the outcome that already holds, as with a mount
+            # that finds the share already there.
+            result.ok = True
+            result.detail = "not mounted here"
+            return result
+        system.RemoveDatastore(datastore=target)
+    except Exception as exc:  # noqa: BLE001 - every fault here belongs on the screen
+        result.detail = fault_text(exc)
+        log.warning(f"{result.host}: {name} was not removed: {result.detail}")
+        return result
+    result.ok = True
+    log.info(f"{result.host}: removed {name}")
+    return result
+
+
+def remove(datastore, hosts: list[dict],
+           report: Callable[[Mounted], None] | None = None) -> list[Mounted]:
+    """Remove an NFS datastore from these hosts, having checked that it is safe to.
+
+    The check is against the *datastore*, not the hosts named: a share holding a VM is
+    unsafe to remove anywhere, including from the hosts the VM is not registered on, and a
+    caller that has already checked still gets checked here. This is the last place before
+    the API call, and it is the one that runs whichever surface asked.
+    """
+    if not hosts:
+        raise UsageError("no hosts selected",
+                         hint="name the hosts, or none for every host that has it")
+    removable(datastore)
+
+    name = datastore.name
+    results: dict[str, Mounted] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=LANES) as pool:
+        running = {pool.submit(_remove_one, row, name): row for row in hosts}
+        for done in concurrent.futures.as_completed(running):
+            row = running[done]
+            try:
+                outcome = done.result()
+            except Exception as exc:  # noqa: BLE001 - a worker must not take the pane down
+                outcome = Mounted(host=row.get("name", "?"), detail=fault_text(exc))
+            results[row.get("moref", outcome.host)] = outcome
+            if report is not None:
+                report(outcome)
+
+    return [results.get(row.get("moref", ""), Mounted(host=row.get("name", "?")))
+            for row in hosts]
+
+
+def hosts_with(session, datastore, rows: list[dict] | None = None) -> list[dict]:
+    """Every host that has this datastore — the list a removal is chosen from."""
+    from . import inventory
+
+    if rows is None:
+        rows = inventory.rows_for(session, "h")
+    already = mounted_on(datastore)
+    return [row for row in rows if row.get("moref") in already]
+
+
 def _mount_one(row: dict, share: Share) -> Mounted:
     host = row.get("obj")
     name = row.get("name", "?")
@@ -250,5 +400,6 @@ def mount(plan: Plan, report: Callable[[Mounted], None] | None = None) -> list[M
             for row in plan.hosts]
 
 
-__all__ = ["NFS3", "NFS41", "Mounted", "Plan", "Share", "hosts_without",
-           "mount", "share_of", "vmknics"]
+__all__ = ["NFS3", "NFS41", "Mounted", "Plan", "Registered", "Share", "hosts_with",
+           "hosts_without", "mount", "registered_on", "remove", "removable", "share_of",
+           "vmknics"]

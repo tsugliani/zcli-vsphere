@@ -42,7 +42,7 @@
 .terminal-r8 { fill: #6ea9dc }
 .terminal-r9 { fill: #2b333f }
 .terminal-r10 { fill: #5fb6b6;font-weight: bold }
-.terminal-r11 { fill: #62bc8d }
+.terminal-r11 { fill: #62bc8c }
 .terminal-r12 { fill: #e0904f }
     </style>
 

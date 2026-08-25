@@ -1750,6 +1750,10 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
             from .mount import MountScreen
 
             self.app.push_screen(MountScreen(self.app.session, self.row))
+        elif action.opens == "remove":
+            from .mount import RemoveScreen
+
+            self.app.push_screen(RemoveScreen(self.app.session, self.row))
         elif action.opens == "add-datastore":
             from .mount import AddDatastoreWizard
 

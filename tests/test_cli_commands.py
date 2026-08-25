@@ -4451,38 +4451,75 @@ def test_ls_tree_walks_every_container_type(monkeypatch):
     assert [r["name"] for r in printed[0]] == ["zPods"]
 
 
-def test_there_is_no_unmount_anywhere():
-    """A refusal rather than an omission, and the same rule the snapshot commands follow.
+def test_removing_a_datastore_is_guarded_rather_than_absent():
+    """There was no unmount at all, and the reasons were good ones.
 
-    Unmounting a datastore with a running VM on it is not recoverable from this side of
-    the API, the consequences land on machines nobody was looking at, and the operation
-    reads identically to the safe one right up until it does not. Adding and mounting are
-    additive; the subtraction belongs where the confirmation dialogs are.
+    Unmounting a datastore with a VM on it is not recoverable from this side of the API,
+    the consequences land on machines nobody was looking at, and the operation reads
+    identically to the safe one right up until it does not. The answer was to refuse it
+    outright and say so — until the reasons turned out to be answerable, at which point
+    refusing them is just a tool declining to do a job somebody then does by hand in the
+    client with fewer checks.
+
+    So each reason has a guard, and this is what says they are all still there.
     """
     import pathlib
 
     from tests.commands import leaf_commands
     from zcli_vsphere import mounts
 
-    forbidden = ("unmount", "removedatastore", "detach")
-    source = pathlib.Path(mounts.__file__).read_text().lower()
-    for word in forbidden:
-        # In prose, saying why — never as a call.
-        assert f"{word}(" not in source, f"{word} is called in mounts.py"
-
-    # `datastore` is the group; `ds` is its shortcut, and the enumerator walks the real
-    # one. A rule about what a group offers has to read the group, not the alias.
+    # The group offers both directions, and `rm` is what taking a thing away is called
+    # everywhere else in this tool.
     names = {path[-1] for path, _command in leaf_commands()
              if list(path)[:1] == ["datastore"]}
-    assert "mount" in names and "add" in names, names
-    assert not (names & {"unmount", "remove", "rm", "detach", "delete"}), names
+    assert {"mount", "add", "rm"} <= names, names
 
+    # NFS only. A VMFS datastore is a LUN and removing it is an operation on the LUN.
+    source = pathlib.Path(mounts.__file__).read_text()
+    assert "is not an NFS datastore" in source
+
+    # Registered, not running: a powered-off VM and a template are as unrecoverable.
+    assert "registered_on" in source and "template" in source
+
+    # And the pane says what it refuses, on the action rather than after pressing it.
     from zcli_vsphere.tui.actions import ACTIONS
 
-    labels = [action.label.lower() for action in ACTIONS.get("ds", ())]
-    assert labels and not [label for label in labels
-                           if any(word in label for word in ("unmount", "remove",
-                                                             "delete", "detach"))], labels
+    removal = next(a for a in ACTIONS["ds"] if a.label == "remove from hosts")
+    assert removal.needs == "nas", "the action must be offered on NFS datastores only"
+    assert "registered" in removal.note, removal.note
+
+
+def test_a_datastore_with_anything_registered_on_it_is_refused():
+    """The check is against the datastore, not the host, and it names what it found.
+
+    A share mounted on four hosts and holding one VM is unsafe to remove from *any* of
+    them, including the three the VM is not registered on: the files are on the share.
+    """
+    from zcli_vsphere import mounts
+    from zcli_vsphere.errors import UsageError
+
+    class _VM:
+        def __init__(self, name, template=False):
+            self.name = name
+            self.config = N(template=template)
+
+    nas = N(remoteHost="zcore.zcli-qa.zpod.io", remotePath="/FILER/STORAGE01/NFS-02",
+            type="NFS", accessMode="readWrite")
+
+    holding = N(name="NFS-02", info=N(nas=nas), vm=[_VM("zbox-41"), _VM("t", True)])
+    with pytest.raises(UsageError) as caught:
+        mounts.removable(holding)
+    # Named, not counted: "1 VM(s)" is not something anybody can act on.
+    assert "zbox-41" in caught.value.message
+    assert "template" in caught.value.message
+
+    empty = N(name="NFS-05", info=N(nas=nas), vm=[])
+    assert not mounts.removable(empty), "an empty NFS datastore is removable"
+
+    vmfs = N(name="local-01", info=N(nas=None), vm=[])
+    with pytest.raises(UsageError) as caught:
+        mounts.removable(vmfs)
+    assert "not an NFS datastore" in caught.value.message
 
 
 def test_a_failed_mount_says_what_the_host_said():

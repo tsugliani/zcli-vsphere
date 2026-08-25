@@ -76,6 +76,7 @@ FACTORIES = {
     "logs.LogScreen": lambda app: _logs(app),
     "mount.AddDatastoreWizard": lambda app: _add_datastore(app),
     "mount.MountScreen": lambda app: _mount(app),
+    "mount.RemoveScreen": lambda app: _remove_datastore(app),
     # A `Static` that draws the per-host result lines, not a pane an operator opens.
     "mount.Results": None,
     "nics.NicScreen": lambda app: _nics(app),
@@ -257,6 +258,12 @@ def _mount(app):
     from zcli_vsphere.tui.mount import MountScreen
 
     return MountScreen(app.session, _datastore_row(app))
+
+
+def _remove_datastore(app):
+    from zcli_vsphere.tui.mount import RemoveScreen
+
+    return RemoveScreen(app.session, _datastore_row(app))
 
 
 def _add_datastore(app):

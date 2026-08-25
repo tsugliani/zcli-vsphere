@@ -17,7 +17,8 @@ SECTION_HELP = "Only these sections, repeatable. `--section ?` lists them."
 # ── mounting ─────────────────────────────────────────────────────────────────
 
 
-def _host_rows(session, wanted: list[str] | None, *, missing_from=None) -> list[dict]:
+def _host_rows(session, wanted: list[str] | None, *, missing_from=None,
+               mounted_on=None) -> list[dict]:
     """The hosts named, or every host that is missing this datastore.
 
     Named hosts go through `inventory.resolve_one` and nothing else. This used to keep its
@@ -31,6 +32,8 @@ def _host_rows(session, wanted: list[str] | None, *, missing_from=None) -> list[
         return [inventory.resolve_one(session, name.strip(), "h") for name in wanted]
     if missing_from is not None:
         return mounts.hosts_without(session, missing_from)
+    if mounted_on is not None:
+        return mounts.hosts_with(session, mounted_on)
     return inventory.rows_for(session, "h")
 
 
@@ -74,11 +77,18 @@ def _mount_plan(state, out, share, rows: list[dict], per_host: dict | None = Non
         Text(f"{len(rows)} host(s) · nothing was changed", style="muted"), (1, 0, 1, 2)))
 
 
-def _mount_report(out, share, rows: list[dict], results: list) -> int:
-    """One line per host, and the tally. Returns how many failed."""
+def _mount_report(out, share, rows: list[dict], results: list, *,
+                  verb: str = "mounted") -> int:
+    """One line per host, and the tally. Returns how many failed.
+
+    `verb` is what a host that succeeded did. Removing prints the same shape — the share,
+    then a line per host — because it is the same operation read backwards, and a reader
+    who has seen one should not have to learn a second layout to read the other.
+    """
     out.print()
+    heading = "removing " if verb == "removed" else "mounting "
     out.print(Padding(
-        Text("mounting ", style="muted") + Text(share.name, style=f"bold {theme.INK}")
+        Text(heading, style="muted") + Text(share.name, style=f"bold {theme.INK}")
         + Text(f"  {share.server}:{share.folder}", style=theme.MUTED)
         + Text(f"  {share.protocol}", style=theme.VERSION)
         + (Text(f"  via {share.vmknic}", style=theme.MAC) if share.vmknic else Text("")),
@@ -91,7 +101,7 @@ def _mount_report(out, share, rows: list[dict], results: list) -> int:
         line.append(f"{outcome.host:<{width + 2}}", style="ink")
         if outcome.ok:
             line.append(f"{theme.OK} ", style="ok")
-            line.append(outcome.detail or "mounted", style="ok")
+            line.append(outcome.detail or verb, style="ok")
         else:
             failed += 1
             line.append(f"{theme.FAIL} ", style="crit")
@@ -119,9 +129,8 @@ def ds_mount(
     first by construction. With no hosts named it goes to every host in the environment
     that is missing it, which is the question this command exists to answer.
 
-    There is no unmount, here or anywhere in this tool: a datastore with a running VM on it
-    is not recoverable from this side of the API, and the operation reads identically to
-    the safe one right up until it does not.
+    `datastore rm` is the other direction, and it is guarded rather than absent: NFS only,
+    nothing registered on the share, and a confirmation that names both.
     """
     from .. import mounts
     from . import state_of
@@ -175,6 +184,107 @@ def _mount_tail(out, results, failed: int) -> None:
         from ..errors import Partial
 
         raise Partial(f"{failed} of {len(results)} hosts did not mount it")
+
+
+@ds_app.command("rm")
+def ds_rm(
+    ctx: typer.Context,
+    ref: str = typer.Argument(..., help="The datastore to remove."),
+    hosts: list[str] = typer.Argument(None, help="Hosts to remove it from. Every host "
+                                                 "that has it if none are named."),
+    yes: bool = typer.Option(False, "-y", "--yes", help="Skip the confirmation."),
+) -> None:
+    """Remove an NFS datastore from hosts, once nothing is registered on it.
+
+    The opposite of `mount`, and deliberately harder to reach. Three things are true of it
+    that are not true of mounting, and each has a guard:
+
+    * A VMFS datastore is a LUN and removing it is a different operation. NFS only.
+    * A registered VM or template keeps its files on the share, and an inventory entry
+      pointing at a datastore that is gone is recoverable only by remounting it under the
+      same name. Checked against the *datastore*, so a share holding a VM is refused on
+      every host, including the ones the VM is not registered on.
+    * It cannot be undone from here except by mounting the share again, so it asks first —
+      naming the datastore and the hosts, because "are you sure" answers a question nobody
+      asked.
+
+    With no hosts named it removes the datastore from every host that has it, which for a
+    share mounted across a cluster is the whole cluster: that is the operation, and the
+    confirmation lists them.
+    """
+    from .. import mounts
+    from . import state_of
+
+    state = state_of(ctx)
+    out = render.console()
+    session = state.session()
+    row = inventory.resolve_one(session, ref, "ds")
+    datastore = row["obj"]
+
+    # Before the plan, not after: `--dry-run` on something that would be refused should
+    # say so rather than print a tidy plan for an operation that cannot happen.
+    mounts.removable(datastore)
+
+    targets = _host_rows(session, hosts, mounted_on=datastore)
+    name = row.get("name", ref)
+    if not targets:
+        if state.as_json:
+            render.print_json({"datastore": name, "results": []})
+            return
+        out.print()
+        out.print(Padding(Text(f"no host has {name}", style="ok"), (0, 0, 1, 2)))
+        return
+
+    if state.dry_run:
+        _remove_plan(state, out, name, targets)
+        return
+
+    if not (yes or state.yes):
+        from .ops_cmds import _confirm
+
+        _confirm(state, f"remove {name} from {len(targets)} host(s)", targets,
+                 detail="nothing is registered on it — mounting it again is the only way "
+                        "back", yes=False)
+
+    with render.working(f"removing {name} from {len(targets)} hosts",
+                        quiet=state.as_json):
+        results = mounts.remove(datastore, targets)
+
+    if state.as_json:
+        render.print_json({"datastore": name,
+                           "results": [item.as_json() for item in results]})
+        return
+
+    failed = _mount_report(out, mounts.share_of(datastore), targets, results,
+                           verb="removed")
+    _remove_tail(out, results, failed)
+
+
+def _remove_plan(state, out, name: str, rows: list[dict]) -> None:
+    """What a removal *would* do, for `--dry-run`."""
+    if state.as_json:
+        render.print_json({"datastore": name, "would_remove_from":
+                           [row.get("name", "?") for row in rows]})
+        return
+    out.print()
+    out.print(Padding(Text(f"would remove {name}", style="head"), (0, 0, 1, 2)))
+    for row in rows:
+        out.print(Padding(Text(row.get("name", "?"), style="ink"), (0, 0, 0, 4)))
+    out.print(Padding(Text(f"{len(rows)} host(s) · nothing was changed", style="muted"),
+                      (1, 0, 1, 2)))
+
+
+def _remove_tail(out, results, failed: int) -> None:
+    note = Text("  ")
+    ok = len(results) - failed
+    note.append(f"{ok} removed", style="ok" if ok else "muted")
+    if failed:
+        note.append(f" · {failed} failed", style="crit")
+    out.print(Padding(note, (1, 0, 1, 0)))
+    if failed:
+        from ..errors import Partial
+
+        raise Partial(f"{failed} of {len(results)} hosts did not remove it")
 
 
 @ds_app.command("add")

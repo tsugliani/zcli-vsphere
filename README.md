@@ -13,7 +13,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1260%20unit%20%C2%B7%20100%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1265%20unit%20%C2%B7%20101%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -533,7 +533,7 @@ both spellings invites you to wonder how they differ.
 | `host maintenance` | `enter` · `exit` | enter with an evacuation plan, exit when it is done |
 | `cluster` | `list` · `info` | DRS, HA and what the cluster is actually carrying |
 | `network` | `list` · `info` |  |
-| `datastore` | `list` · `info` · `mount` · `add` |  |
+| `datastore` | `list` · `info` · `mount` · `rm` · `add` |  |
 | `vapp` | `list` · `info` · `on` · `shutdown` · `suspend` · `restart` · `off` · `ip` · `create` · `clone` · `rm` · `export` | start order first, because that is what a vApp is for |
 | `vapp vm` | `add` · `rm` |  |
 | `vapp props` | `list` · `set` | the container's own inherited property set |

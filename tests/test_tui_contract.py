@@ -4664,7 +4664,12 @@ def test_no_key_means_two_different_things():
         "run": "forward", "yes": "forward", "submit": "forward", "pick": "forward",
         "choose": "forward", "open": "forward", "edit": "forward", "zoom": "forward",
         "advance": "forward", "confirm": "forward", "go": "forward", "migrate": "forward",
-        "mount": "forward", "open_browser": "forward", "expand": "forward",
+        # `remove` sits here for the same reason `mount` does: on both panes `enter`
+        # commits the operation the pane was opened for. It is guarded by a confirmation
+        # rather than by being hard to press, which is the pane's business and not the
+        # keymap's.
+        "mount": "forward", "remove": "forward", "open_browser": "forward",
+        "expand": "forward",
         "next_section": "forward", "next_tab": "forward", "next_view": "forward",
         # Back: `esc`, `q`, `←` and `<` come back out — out of the pane, out of the step,
         # out of the section, out of the tree node.
@@ -10944,3 +10949,110 @@ def test_every_pane_s_result_line_is_styled_the_same():
     assert not naked, (
         "these result lines have no rule and take Textual's defaults — add them to the "
         f"shared `zcli_result` selector in style.tcss: {naked}")
+
+
+def _nfs_row(monkeypatch, *, holding=()):
+    """An NFS datastore mounted on three hosts, with `holding` registered on it.
+
+    The recorded estate's datastores are managed object *references* — a moref and a type,
+    which is what a property collector hands back — and these panes read what only the
+    object itself carries: the NAS details, and what is registered. Built here for the
+    same reason the mount pane's fixture is, and shaped the same way.
+    """
+    from types import SimpleNamespace as NS
+
+    from zcli_vsphere import inventory, mounts
+
+    hosts = [{"name": f"esxi1{index + 1}.zcli-qa.zpod.io", "moref": f"host-{index}",
+              "tag": "h", "obj": NS(name=f"esxi1{index + 1}.zcli-qa.zpod.io")}
+             for index in range(3)]
+    monkeypatch.setattr(inventory, "rows_for",
+                        lambda session, tag: hosts if tag == "h" else [])
+    monkeypatch.setattr(mounts, "vmknics", lambda host: ["vmk0"])
+
+    nas = NS(remoteHost="zcore.zcli-qa.zpod.io", type="NFS",
+             remotePath="/FILER/STORAGE01/NFS-04", accessMode="readWrite")
+    guests = [NS(name=name, config=NS(template=template)) for name, template in holding]
+    row = {"name": "NFS-04", "moref": "datastore-4", "tag": "ds", "summary.type": "NFS",
+           "path": "/mgmt-domain-dc01/datastore/NFS-04",
+           "obj": NS(name="NFS-04", info=NS(nas=nas), vm=guests,
+                     host=[NS(key=NS(_moId=h["moref"])) for h in hosts])}
+    return row, hosts
+
+
+def test_the_removal_pane_refuses_before_it_offers_anything(monkeypatch):
+    """A pane that would remove a datastore says why it will not, rather than failing on
+    Enter.
+
+    The mount pane lists the hosts that do not have it; this one lists the hosts that do,
+    which is the same pane read backwards and deliberately the same shape. What it adds is
+    a check on open: a share with a VM registered on it offers no hosts and no keys, and
+    names what is in the way — a pane that lets you select four hosts and *then* refuses
+    has wasted the operator's decision.
+    """
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.mount import RemoveScreen
+
+    row, _hosts = _nfs_row(monkeypatch, holding=[("zbox-41", False), ("zbox-13.6", True)])
+
+    async def open_it(target):
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            await settle(pilot)
+            screen = RemoveScreen(app.session, target)
+            app.push_screen(screen)
+            await settle(pilot)
+            return screen
+
+    held = asyncio.run(open_it(row))
+    assert held._problem, "a datastore with a VM on it must refuse when the pane opens"
+    assert "zbox-41" in held._problem and "template" in held._problem, held._problem
+    assert not held.hosts, "no host may be offered while the share is in use"
+    held.action_toggle()
+    assert not held.chosen, "space must do nothing while the pane is refusing"
+
+    free_row, hosts = _nfs_row(monkeypatch)
+    free = asyncio.run(open_it(free_row))
+    assert not free._problem, free._problem
+    assert len(free.hosts) == len(hosts), "the hosts that have it are what a removal picks"
+
+
+def test_the_removal_pane_asks_before_it_removes(monkeypatch):
+    """One-way from here, so it confirms — and the confirmation names the hosts.
+
+    `enter` on this pane does not remove anything: it opens the same confirmation screen
+    every destructive action in this app uses, marked one-way so it cannot be waved
+    through with the eye movement that clears a `restart guest`.
+    """
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.tui.app import ZcliApp
+    from zcli_vsphere.tui.detail import ConfirmActionScreen
+    from zcli_vsphere.tui.mount import RemoveScreen
+
+    row, _hosts = _nfs_row(monkeypatch)
+
+    async def press_enter():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(110, 34)) as pilot:
+            await settle(pilot)
+            screen = RemoveScreen(app.session, row)
+            app.push_screen(screen)
+            await settle(pilot)
+            screen.action_all()
+            screen.action_remove()
+            await settle(pilot)
+            return app.screen, screen
+
+    top, pane = asyncio.run(press_enter())
+    assert isinstance(top, ConfirmActionScreen), "enter must ask rather than remove"
+    assert top.destructive, "a one-way operation confirms like one"
+    assert "NFS-04" in top.what
+    assert any("esxi" in value for _label, value in top.details), top.details
+    assert not pane._removing, "nothing may start before the confirmation is answered"

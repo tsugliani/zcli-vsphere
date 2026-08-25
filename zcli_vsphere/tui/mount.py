@@ -268,6 +268,182 @@ class MountScreen(ModalScreen[None]):
             ("enter", "mount"), ("esc", "close")))
 
 
+class RemoveScreen(ModalScreen[None]):
+    """`This datastore, off the hosts that have it.`
+
+    The mirror of `MountScreen`, deliberately down to the layout: the same title bar, the
+    same host list with the same keys, the same line-per-host result. It is the same
+    operation read backwards and a reader who has used one should not have to learn a
+    second pane to use the other.
+
+    What differs is what it refuses. `mounts.removable` runs when the pane opens and again
+    before anything is asked of a host — a pane that checked when it opened is a pane that
+    checked before somebody went to lunch — and the confirmation names the datastore and
+    every host, because the way back is remounting the share by hand.
+    """
+
+    BINDINGS = [
+        Binding("escape,q", "close", "close", show=False),
+        Binding("up", "up", "up", show=False),
+        Binding("down", "down", "down", show=False),
+        Binding("space", "toggle", "select", show=False),
+        Binding("ctrl+a", "all", "all", show=False),
+        Binding("enter", "remove", "remove", show=False),
+    ]
+
+    def __init__(self, session, row: dict):
+        super().__init__()
+        self.session = session
+        self.row = row
+        self.share: mounts.Share | None = None
+        self.hosts: list[dict] = []
+        self.chosen: set[str] = set()
+        self.cursor = 0
+        self._removing = False
+        self._problem = ""
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="remove", classes="pane-modal"):
+            yield PaneBar(pane_title(f"Remove from hosts · {self.row.get('name', '?')}"),
+                          id="remove-title", classes="pane-title")
+            with VerticalScroll(id="remove-body", classes="pane-body"):
+                yield Static(id="remove-share")
+                yield Static(id="remove-hosts")
+                yield Results(id="remove-results")
+            yield PaneBar(id="remove-hints", classes="pane-hints")
+
+    def on_mount(self) -> None:
+        try:
+            mounts.removable(self.row["obj"])
+            self.share = mounts.share_of(self.row["obj"])
+            self.hosts = mounts.hosts_with(self.session, self.row["obj"])
+        except Exception as exc:  # noqa: BLE001 - a pane that cannot offer this says why
+            self._problem = fault_text(exc)
+        self._paint()
+
+    # ── moving about ─────────────────────────────────────────────────────────
+
+    def action_up(self) -> None:
+        self.cursor = max(0, self.cursor - 1)
+        self._paint()
+
+    def action_down(self) -> None:
+        self.cursor = min(max(0, len(self.hosts) - 1), self.cursor + 1)
+        self._paint()
+
+    def action_toggle(self) -> None:
+        if not self.hosts or self._removing or self._problem:
+            return
+        moref = self.hosts[self.cursor].get("moref", "")
+        self.chosen.symmetric_difference_update({moref})
+        self._paint()
+
+    def action_all(self) -> None:
+        if self._removing or self._problem:
+            return
+        every = {row.get("moref", "") for row in self.hosts}
+        self.chosen = set() if self.chosen == every else every
+        self._paint()
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+    # ── doing it ─────────────────────────────────────────────────────────────
+
+    def action_remove(self) -> None:
+        if self._removing or self._problem or not self.share:
+            return
+        targets = [row for row in self.hosts if row.get("moref", "") in self.chosen]
+        if not targets:
+            self.notify("nothing selected — space picks a host, ^A picks all of them")
+            return
+
+        from .detail import ConfirmActionScreen
+
+        name = self.share.name
+        where = ", ".join(row.get("name", "?") for row in targets)
+        self.app.push_screen(
+            ConfirmActionScreen(
+                f"remove {name} from {len(targets)} host(s)",
+                f"{name} is unmounted from {where}. Nothing is registered on it; "
+                "mounting the share again is the only way back.",
+                [("datastore", name),
+                 ("server", f"{self.share.server}:{self.share.folder}"),
+                 ("hosts", where)],
+                # Not destructive in the sense `destroy` is — no data goes — but it is
+                # one-way from here, and the pane that asks should not be waved through
+                # with the same eye movement as the one for `restart guest`.
+                destructive=True,
+            ),
+            lambda go: self._begin(targets) if go else None,
+        )
+
+    def _begin(self, targets: list[dict]) -> None:
+        self._removing = True
+        self.query_one("#remove-results", Results).begin(
+            self.share.name if self.share else "?",
+            [row.get("name", "?") for row in targets])
+        self._paint()
+        self._run(targets)
+
+    @work(thread=True)
+    @guarded
+    def _run(self, targets: list[dict]) -> None:
+        def landed(outcome) -> None:
+            self.app.call_from_thread(
+                self.query_one("#remove-results", Results).landed, outcome)
+
+        mounts.remove(self.row["obj"], targets, report=landed)
+        self.app.call_from_thread(self._done)
+
+    def _done(self) -> None:
+        self._removing = False
+        self._paint()
+        # The datastore's own page is showing a host list that just changed.
+        self.session.invalidate("ds")
+        self.session.invalidate("h")
+
+    # ── drawing ──────────────────────────────────────────────────────────────
+
+    def _paint(self) -> None:
+        share = self.query_one("#remove-share", Static)
+        if self._problem:
+            share.update(Text(f"\n {self._problem}\n", style=theme.RED))
+        elif self.share:
+            out = Text("\n")
+            out.append(" server    ", style=theme.MUTED)
+            out.append(f"{self.share.server}:{self.share.folder}\n", style=theme.INK)
+            out.append(" protocol  ", style=theme.MUTED)
+            out.append(self.share.protocol, style=theme.VERSION)
+            out.append("   access  ", style=theme.MUTED)
+            out.append("read-only" if self.share.read_only else "read-write",
+                       style=theme.INK)
+            out.append("\n")
+            share.update(out)
+
+        hosts = self.query_one("#remove-hosts", Static)
+        if self._problem:
+            hosts.update(Text(""))
+        elif not self.hosts:
+            hosts.update(Text("\n no host in this vCenter has it\n", style=theme.MUTED))
+        else:
+            out = Text("\n")
+            for index, row in enumerate(self.hosts):
+                here = index == self.cursor and not self._removing
+                out.append(f" {theme.CURSOR if here else ' '} ", style=theme.AMBER)
+                picked = row.get("moref", "") in self.chosen
+                out.append("[x] " if picked else "[ ] ",
+                           style=theme.AMBER if picked else theme.MUTED)
+                out.append(row.get("name", "?"),
+                           style=theme.INK if picked or here else theme.MUTED)
+                out.append("\n")
+            hosts.update(out)
+
+        self.query_one("#remove-hints", PaneBar).update(pane_hints(
+            ("↑↓", "host"), ("space", "select"), ("^A", "all"),
+            ("enter", "remove"), ("esc", "close")))
+
+
 def step_bar(step: int) -> Text:
     """Which step this is, drawn like the wizard the operator has already met.
 
