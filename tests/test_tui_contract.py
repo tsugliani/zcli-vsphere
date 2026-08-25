@@ -8548,6 +8548,14 @@ def test_the_task_spinner_actually_turns():
     Rich's `Spinner` picks its frame from the clock, so the test advances the clock rather
     than waiting on it, and asserts the cell changed. A test that slept would be slow and
     would still pass against a glyph that changed for any other reason.
+
+    The timer that turns it in the app is *paused* for the measurement, and that is the
+    whole reason this test is not flaky any more. It stood in for the clock with a cycle of
+    four frames and then let the app's own timer keep ticking through it: on a runner where
+    a `pause()` takes a quarter of a second, the timer fired three more times, four frames
+    went by, and the fifth was the first one again — so the spinner turned a full circle and
+    the test called that "did not turn". It failed nine CI runs in a day, always with
+    `'⠋' then '⠋'`, and never once on the machine it was written on.
     """
     import asyncio
     import itertools
@@ -8587,10 +8595,19 @@ def test_the_task_spinner_actually_turns():
             driven = [t for t in (getattr(screen, "_timers", None) or [])
                       if getattr(getattr(t, "_callback", None), "__name__", "") == "_spin"]
 
+            # Held still for the measurement, so exactly one frame goes by: the timer is
+            # what the test above is about, and it is also what made this one unreadable.
+            for timer in driven:
+                timer.pause()
+            await pilot.pause()
+
             first = cell()
             screen._spin()
             await pilot.pause()
-            return first, cell(), driven
+            second = cell()
+            for timer in driven:
+                timer.resume()
+            return first, second, driven
 
     monkeypatch = pytest.MonkeyPatch()
     try:
