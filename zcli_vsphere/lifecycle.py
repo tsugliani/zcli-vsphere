@@ -551,7 +551,11 @@ def lines(update: Update | None, feed: Feed) -> list[tuple[str, str]]:
     """
     age = feed.age_text() + ("  (stale)" if feed.written and not feed.fresh() else "")
     if update is None and not feed:
-        return [("update", "no release data — U fetches it from virten.net")]
+        # Both keys, because neither does the job alone: `u` opens the pane and `r` in it
+        # does the fetching. It read `U fetches it from virten.net`, which named a key that
+        # is lowercase and an action it does not perform — the pane used to fetch as it
+        # opened, and the sentence outlived that.
+        return [("update", "no release data — u opens updates, r fetches")]
     if update is None:
         return [("update", "newest build on its release line"), ("release data", age)]
 

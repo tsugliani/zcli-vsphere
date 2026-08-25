@@ -268,7 +268,11 @@ def test_the_host_detail_says_it_has_no_data_rather_than_nothing(esxi, demo_sess
     row = {"config.product.version": "8.0.3", "config.product.build": "24022515"}
     lifecycle.forget()
     (label, value, _style), = _update_row(row)
-    assert label == "update" and "no release data" in value and "U" in value
+    # Both keys, and the case they are actually bound in: `u` opens the pane, `r` in it
+    # fetches. This asserted `"U" in value`, which passed on a sentence naming a key that
+    # does not exist — the pane fetched as it opened back then, so nothing noticed.
+    assert label == "update" and "no release data" in value
+    assert "u opens" in value and "r fetches" in value
 
     lifecycle.save("esxi", esxi.releases)
     # `str()` because the update row is a Text now — it carries the arrow in the accent
