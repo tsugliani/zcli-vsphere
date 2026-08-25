@@ -147,3 +147,43 @@ def test_the_overlay_stays_smaller_than_the_literal_it_replaced():
     assert invented == {"pod": 1, "pg": 1, "ds": 1, "rp": 1}, (
         f"the overlay adds {invented} — every entry needs a reason in `demo._overlay`")
     assert sum(invented.values()) <= 6, "the overlay is growing back into a fixture"
+
+
+def test_loading_the_second_estate_does_not_rename_the_first_one():
+    """A session's datacenter is its own, whatever has been loaded since.
+
+    The bug this is for was a global. `_overlay` assigned the module's `DC` as it wired an
+    estate, so the *second* estate to load renamed the first one's datacenter under every
+    session already holding it. Nothing failed directly: the template screen expands `$dc`
+    to work out whether a template sits in this environment's folder, so a capture of it
+    said `synced` or `elsewhere` depending on which tests had happened to run in the same
+    xdist worker first. Three different snapshots failed on three different runs, and each
+    one passed when run on its own.
+    """
+    session = demo.DemoSession()
+    before = session.datacenter_name()
+    assert before, "the primary estate has no datacenter"
+
+    demo.estate_rows(demo.SECOND)          # what any two-vCenter test does
+    assert session.datacenter_name() == before, (
+        "loading the second estate renamed the first one's datacenter")
+
+    second = demo.DemoSession(env=demo.environment_for(demo.SECOND))
+    assert second.datacenter_name() != before, (
+        "both estates report the same datacenter, so this proves nothing")
+
+
+def test_the_two_estates_do_not_share_a_device_table_entry():
+    """`_wire` fills one module-level table of virtual hardware, keyed by moref.
+
+    The estates share host morefs on purpose — that is the hard case — and they happen not
+    to share a *VM* moref, which is the only reason one table is safe. This says so out
+    loud: a future recording that collides would hand one estate's disks and NICs to the
+    other, silently, and the pictures would be of hardware that is not there.
+    """
+    ours = {r["moref"] for r in demo.ROWS["vm"]}
+    theirs = {r["moref"] for r in demo.estate_rows(demo.SECOND)["vm"]}
+    assert ours and theirs
+    assert not (ours & theirs), (
+        "the estates now share VM morefs, so `demo.DEVICES` gives one estate's hardware "
+        "to the other — it has to become per-estate before this recording can be used")

@@ -342,6 +342,10 @@ def _vapp(name, moref, members, state="poweredOn"):
 
 PRIMARY = "zcli-qa"
 SECOND = "cloud"
+
+# Each estate wired once, by name. Filled by `estate_rows` and, for the primary, by the
+# module itself below.
+_LOADED: dict[str, dict] = {}
 ESTATES = Path(__file__).resolve().parent / "estates"
 
 
@@ -435,21 +439,21 @@ def _overlay(rows: dict) -> dict:
     starts coming from the recording instead. Kept short on purpose — an overlay that
     grows back to the size of the old literal has undone the point of recording.
     """
-    # The datacenter and cluster this estate calls itself, so anything still building a
-    # path from them builds the recording's own rather than the one that was true of the
-    # lab on the day the literal was written.
-    global DC, CLUSTER  # noqa: PLW0603
-    if rows.get("dc"):
-        DC = rows["dc"][0]["name"]
-    if rows.get("cl"):
-        CLUSTER = rows["cl"][0]["name"]
+    # The datacenter this estate calls itself. Local, and passed to whatever needs it:
+    # this used to assign the module's `DC`, so loading the *second* estate renamed the
+    # first one's datacenter under every session already holding it. The template screen
+    # expands `$dc` to decide whether a template is in this environment's folder, so a
+    # picture of it said "synced" or "elsewhere" depending on which tests had run in the
+    # same worker first — which is what an intermittent snapshot failure looks like from
+    # the outside.
+    dc = rows["dc"][0]["name"] if rows.get("dc") else DC
 
     stores = rows.get("ds") or []
     if stores and not rows.get("pod"):
         # A datastore cluster: the lab has none, and `pod` is a type with its own pane,
         # its own row in the explorer and its own line in `find --type`.
         rows["pod"] = [_pod("sddc-ds-cluster", "group-p900",
-                            f"/{rows['dc'][0]['name']}/datastore/sddc-ds-cluster",
+                            f"/{dc}/datastore/sddc-ds-cluster",
                             [s["moref"] for s in stores],
                             sum(s.get("summary.capacity", 0) for s in stores) // 1024**3,
                             sum(s.get("summary.freeSpace", 0) for s in stores) // 1024**3)]
@@ -458,15 +462,19 @@ def _overlay(rows: dict) -> dict:
         # A standard-switch portgroup beside the distributed ones. The HOSTS column exists
         # to show that a standard portgroup lives only on the hosts it was defined on, and
         # an estate with distributed portgroups only cannot show it.
-        rows["pg"] = [*nets, _pg("vm-mgmt-standard", "network-901", "standard", "untagged",
-                                 "vSwitch0", 32, 0, hosts=2)]
+        standard = _pg("vm-mgmt-standard", "network-901", "standard", "untagged",
+                       "vSwitch0", 32, 0, hosts=2)
+        standard["path"] = f"/{dc}/network/{standard['name']}"
+        rows["pg"] = [*nets, standard]
     if stores and not any(not d.get("summary.multipleHostAccess") for d in stores):
         # A datastore on one host only. The lab shares everything, and the check that
         # flags a *shared* datastore missing from a host has to be able to stay quiet
         # about a local disk — which it cannot demonstrate without one.
         first_host = (rows.get("h") or [{}])[0].get("name", "")
-        rows["ds"] = [*stores, _ds(f"storageLocal-{first_host.split('.')[0]}",
-                                   "datastore-900", "VMFS", 894, 611, 0)]
+        local = _ds(f"storageLocal-{first_host.split('.')[0]}",
+                    "datastore-900", "VMFS", 894, 611, 0)
+        local["path"] = f"/{dc}/datastore/{local['name']}"
+        rows["ds"] = [*stores, local]
 
     guests = rows.get("vm") or []
     if guests and not any(g.get("guest.toolsRunningStatus") != "guestToolsRunning"
@@ -780,6 +788,10 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
 
 ROWS, ESTATE = load_estate(PRIMARY)
 ROWS = _wire(ROWS)
+DC, CLUSTER = ROWS["dc"][0]["name"], ROWS["cl"][0]["name"]
+# The primary's rows, under the name a session asks for them by, so `estate_rows` hands
+# back this table rather than wiring a second copy of the same estate.
+_LOADED[PRIMARY] = ROWS
 
 
 
@@ -943,9 +955,6 @@ def _shift(moref: str, offset: int) -> str:
     letters = "".join(c for c in tail if c.isalpha())
     digits = "".join(c for c in tail if c.isdigit())
     return f"{head}-{letters}{int(digits) + offset}" if digits else moref
-
-
-_LOADED: dict[str, dict] = {}
 
 
 def estate_rows(name: str) -> dict | None:
@@ -1163,7 +1172,18 @@ class DemoSession:
         return []
 
     def datacenter_name(self) -> str:
-        return DC
+        """This session's own datacenter, never whichever estate was loaded most recently.
+
+        Read from the rows rather than from a module-level name. The name *was* module
+        level, and the second estate to load renamed the first one's under every session
+        that already held it.
+        """
+        recorded = estate_rows(self.env.name)
+        if recorded and recorded.get("dc"):
+            return recorded["dc"][0]["name"]
+        # An environment with no recording gets a renumbered copy of the primary, and
+        # `_rows_for` renames its datacenter to match. Same rule, same answer.
+        return f"{self.env.name}-dc01" if self._offset else DC
 
     def alarms(self) -> list:
         return list(ALARMS)
