@@ -111,6 +111,55 @@ def storage_for(**kw):
     return VmStorage(**kw)
 
 
+def test_an_auto_managed_policy_is_measured_rather_than_shrugged_at():
+    """Reported against vSAN ESA: a 50 GB thick disk reading `78.5 GB of 50.0 GB · 100%`,
+    a maximum with 28.4 GB of "other objects" in it, and a policy line that was a name and
+    nothing else — on the question *is my data safe*.
+
+    ESA's auto-policy carries one rule: that the cluster decides. So the protection is not
+    readable from the policy at all. It is *measurable* where every disk is thick — the
+    object is fully allocated, so what it occupies over what it was given is the factor —
+    and a factor names a scheme.
+    """
+    from zcli_vsphere.storage import Policy, VmStorage, schemes_for
+
+    GB = 1024 ** 3
+    auto = Policy(name="cl01 - Optimal Datastore Default Policy - AutoRAID",
+                  rules={"autoManagedRAID": "True"})
+    assert auto.auto_managed
+    assert auto.ftt is None and auto.factor == 1.0, "it states nothing, and says so"
+    assert ("auto-managed RAID", "plain") in auto.tags(), (
+        "a policy that delegates the decision must still say that it did")
+
+    thick = VmStorage(configured=50 * GB, committed=int(78.5 * GB), disk_bytes=int(78.5 * GB),
+                      all_thick=True, disks=1, policy=auto, layout_read=True)
+    assert round(thick.measured_factor, 2) == 1.57
+    # Which is what the page divides by, so the guest-side figure is the allocation again.
+    assert round(thick.written / GB, 1) == 50.0
+    assert thick.written_pct == 100.0, "a thick disk is fully allocated, and that is 100%"
+
+    # Named, and narrowed by the cluster: 1.5× is RAID-5 (2+1) on three hosts and
+    # RAID-6 (4+2) on six, and three hosts cannot be running the second.
+    assert thick.schemes(hosts=3) == [("RAID-5 (2+1)", "survives one host failure")]
+    assert len(thick.schemes(hosts=8)) == 2, "at eight hosts the number cannot tell them apart"
+
+    # And the overhead is named in the maximum rather than falling into "other objects".
+    labels = [what for what, _amount, _part in thick.ceiling_terms()]
+    assert labels[0] == "disks (50.0 GB × 1.57)", labels
+    assert "other objects" not in labels, labels
+
+    # A thin disk cannot be measured this way — its occupancy is the fill and the factor
+    # multiplied together — and the answer is to say so rather than to guess.
+    thin = VmStorage(configured=50 * GB, committed=5 * GB, disk_bytes=5 * GB,
+                     all_thick=False, disks=1, policy=auto, layout_read=True)
+    assert thin.measured_factor == 0.0 and thin.schemes(hosts=3) == []
+
+    # The table is a closed set with a window, not a lookup: naming the wrong scheme is
+    # worse than naming none.
+    assert schemes_for(2.0, hosts=3) == [("RAID-1 · 2 copies", "survives one host failure")]
+    assert schemes_for(1.75, hosts=3) == [], "nothing costs 1.75×"
+
+
 def test_the_maximum_is_explained_rather_than_asserted():
     """The real case that prompted this: three thin disks totalling 28 GB on a VM with
     48 GB of memory, reporting a 104.4 GB maximum. Two thirds of that figure is not disk
@@ -127,6 +176,8 @@ def test_the_maximum_is_explained_rather_than_asserted():
     labels = [what for what, _amount, _part in info.ceiling_terms()]
     amounts = {what: amount for what, amount, _part in info.ceiling_terms()}
 
+    # "copies" only where the factor *is* copies: a mirror keeps two, and erasure coding
+    # at 1.33 keeps no whole second copy of anything.
     assert labels[0] == "disks (28.0 GB × 2 copies)"
     assert amounts["disks (28.0 GB × 2 copies)"] == 56 * GB
     assert amounts["swap"] == 48 * GB

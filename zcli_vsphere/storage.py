@@ -78,6 +78,17 @@ class Policy:
         return None
 
     @property
+    def auto_managed(self) -> bool:
+        """vSAN ESA's auto-policy: the cluster picks the RAID level and FTT per object.
+
+        The only rule such a policy carries is `autoManagedRAID`, which is why a page that
+        reads FTT and the replica preference showed the policy's *name* and nothing else —
+        on the estate where the question "is my data safe" is hardest to answer, because
+        the answer is not written down anywhere a client can read it.
+        """
+        return str(self.rules.get("autoManagedRAID", "")).lower() == "true"
+
+    @property
     def mirrored(self) -> bool:
         """Mirroring is vSAN's default, so an unstated preference is mirroring."""
         return self.raid not in ("RAID-5", "RAID-6")
@@ -122,6 +133,10 @@ class Policy:
         a page read to answer "why is this VM taking that much space".
         """
         out: list[tuple[str, str]] = []
+        if self.auto_managed:
+            # Not a gap in this tool: the policy genuinely does not say. What it costs is
+            # measurable, and `VmStorage.scheme` measures it.
+            out.append(("auto-managed RAID", "plain"))
         if self.ftt is not None:
             out.append((f"FTT={self.ftt}", "ftt"))
             out.append((self.protection(), "raid"))
@@ -163,6 +178,43 @@ class Policy:
 
     def summary(self) -> str:
         return "  ·  ".join([self.name] + [text for text, _kind in self.tags()])
+
+
+# What a gigabyte of guest disk costs on vSAN under each scheme, and what that scheme
+# survives. Erasure coding needs one host per stripe member plus the parity, which is what
+# `hosts` is: a factor of 1.5 is RAID-5 (2+1) on a small cluster and RAID-6 (4+2) on a
+# large one, and nothing else about the number tells them apart.
+RAID_SCHEMES: tuple[tuple[float, str, str, int], ...] = (
+    (1.0, "no protection", "survives no host failure", 1),
+    (1.25, "RAID-5 (4+1)", "survives one host failure", 5),
+    (4 / 3, "RAID-5 (3+1)", "survives one host failure", 4),
+    (1.5, "RAID-5 (2+1)", "survives one host failure", 3),
+    (1.5, "RAID-6 (4+2)", "survives two host failures", 6),
+    (2.0, "RAID-1 · 2 copies", "survives one host failure", 3),
+    (3.0, "RAID-1 · 3 copies", "survives two host failures", 5),
+)
+
+# How far a measured factor may sit from a scheme's and still be that scheme. vSAN keeps a
+# little metadata per object beside the data — measured at about 7% on an ESA lab — so the
+# window is one-sided in practice and generous on purpose: naming the wrong scheme is worse
+# than naming none.
+SCHEME_TOLERANCE = 0.12
+
+
+def schemes_for(factor: float, hosts: int = 0) -> list[tuple[str, str]]:
+    """`(scheme, what it survives)` for every scheme a measured factor could be.
+
+    Several, where the number cannot tell them apart, and the host count narrows it: a
+    cluster of three cannot be running RAID-6, which needs six.
+    """
+    out = []
+    for cost, scheme, survives, needs in RAID_SCHEMES:
+        if abs(factor - cost) > SCHEME_TOLERANCE * cost:
+            continue
+        if hosts and hosts < needs:
+            continue
+        out.append((scheme, survives))
+    return out
 
 
 @dataclass
@@ -209,6 +261,12 @@ class VmStorage:
     swap_bytes: int = 0
     other_bytes: int = 0
     layout_read: bool = False  # whether the figures above are measured or modelled
+    # Every disk thick, and how many there are: a thick disk is fully allocated on the
+    # datastore, so what it *occupies* divided by what it was *given* is the policy's
+    # factor, measured. A thin disk's occupancy is the fill and the factor multiplied
+    # together, and no arithmetic here can separate them.
+    all_thick: bool = False
+    disks: int = 0
     snapshot_bytes: int = 0  # the delta disks and state files a snapshot chain holds
     snapshots: list = field(default_factory=list)
 
@@ -227,8 +285,39 @@ class VmStorage:
         return max(self.committed + self.uncommitted, self.configured)
 
     @property
+    def measured_factor(self) -> float:
+        """What a gigabyte of this VM's disk actually costs the datastore, or 0.
+
+        Only where every disk is thick, and only from the disk *files* — the swap object
+        and the namespace are not replicated the same way and are not disk usage by any
+        reading an operator means.
+        """
+        if not (self.all_thick and self.configured and self.disk_bytes):
+            return 0.0
+        return self.disk_bytes / self.configured
+
+    @property
     def replica_factor(self) -> float:
-        return self.policy.factor if self.policy else 1.0
+        """What to divide the datastore-side figures by to get guest-side ones.
+
+        The policy first, because a policy that states FTT and a replica preference is
+        telling you exactly this. Then the measurement, for the policies that state
+        nothing: vSAN ESA's auto-policy carries one rule — that the cluster decides — and
+        under it a 50 GB thick disk reported 78.5 GB of usage against a 50 GB allocation,
+        drawn as a bar at 100% because the number was clamped rather than explained.
+        """
+        if self.policy is not None and self.policy.factor > 1.0:
+            return self.policy.factor
+        measured = self.measured_factor
+        return measured if measured > 1.05 else (
+            self.policy.factor if self.policy else 1.0)
+
+    def schemes(self, hosts: int = 0) -> list[tuple[str, str]]:
+        """The RAID schemes this VM's measured cost is consistent with."""
+        factor = self.measured_factor
+        if not factor:
+            return []
+        return schemes_for(factor, hosts)
 
     @property
     def on_datastore(self) -> int:
@@ -303,12 +392,23 @@ class VmStorage:
         # have to be formatted the same way as the figures they sit beside.
         from .objects import human_bytes
 
-        factor = self.policy.factor if self.policy else 1.0
+        # The same factor the rest of the page divides by — the policy's where it states
+        # one, the measured cost where it does not. It read the policy alone, so under
+        # vSAN ESA's auto-policy the whole replication overhead fell into "other objects":
+        # a 50 GB VM whose disks cost 78.5 GB reported 50 GB of disks and 28.4 GB of
+        # something unnamed, which is the one term this block exists to avoid.
+        factor = self.replica_factor
         replicated = int(self.configured * factor)
         # The term is the product, so the parenthetical says what it is a product of —
         # "56.0 GB disks × 2 copies" reads as though it should be multiplied again.
-        copies = f"{factor:.2f}".rstrip("0").rstrip(".")
-        label = (f"disks ({human_bytes(self.configured)} × {copies} copies)"
+        # "× 2 copies" where the factor *is* copies, and a bare multiplier where it is
+        # not: erasure coding at 1.33 keeps no whole second copy, and "1.33 copies" is a
+        # sentence that has to be unlearned.
+        shown = f"{factor:.2f}".rstrip("0").rstrip(".")
+        whole = abs(factor - round(factor)) < 0.01
+        mirrored = self.policy is None or self.policy.mirrored
+        label = (f"disks ({human_bytes(self.configured)} × {shown}"
+                 f"{' copies' if whole and mirrored else ''})"
                  if factor > 1.05 else "disks")
         terms = [(label, replicated, "disks")]
         left = self.ceiling - replicated
@@ -367,9 +467,13 @@ def vm_storage(session, vm) -> VmStorage:
 
     out.snapshots = _snapshots(vm, layout)
 
+    thick = 0
     for device in vm.config.hardware.device:
         if isinstance(device, vim.VirtualDisk):
             out.configured += (device.capacityInKB or 0) * 1024
+            out.disks += 1
+            thick += 0 if getattr(device.backing, "thinProvisioned", False) else 1
+    out.all_thick = bool(out.disks) and thick == out.disks
 
     guest = vm.guest
     out.tools_running = guest.toolsRunningStatus == "guestToolsRunning"

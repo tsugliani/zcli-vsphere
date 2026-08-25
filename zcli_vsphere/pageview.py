@@ -1315,7 +1315,7 @@ def vm_nic_rows(session, vm) -> list:
 
 
 # `  100 GB  thin  ` — the fixed head of a disk row, before the datastore and the file.
-DISK_HEAD = 7 + len(" GB  ") + 6
+DISK_HEAD = 7 + len(" GB  ") + 7
 
 
 def vm_disk_rows(vm, row_width: int = 0) -> list:
@@ -1355,7 +1355,7 @@ def vm_disk_rows(vm, row_width: int = 0) -> list:
     for device, (store, path) in zip(disks, named, strict=True):
         thin = getattr(device.backing, "thinProvisioned", False)
         line = Text(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ", style=theme.DISK)
-        line.append(f"{'thin' if thin else 'thick':<6}", style=theme.MUTED)
+        line.append(f"{'thin' if thin else 'thick':<7}", style=theme.MUTED)
         line.append(f"{theme.elide(store, store_col - 2):<{store_col}}", style=theme.CYAN)
         line.append(theme.elide_left(path, path_col), style=theme.MUTED)
         out.append((ops.disk_label(device), line, None))
@@ -1641,7 +1641,8 @@ def vm_blocks(session, row: dict, *, vm, read, layout: VmLayout) -> list:
         # different readings, and running them together invites reading a per-disk size as
         # if it were one of the figures above.
         ("STORAGE",
-         vm_storage_rows(row, vm=vm, read=read, cells_for=layout.storage_bar)
+         vm_storage_rows(session, row, vm=vm, read=read,
+                         cells_for=layout.storage_bar)
          + ([(BLANK, Text(""), None)] if disks else []) + disks + vm_cdrom_rows(vm)),
         ("GUEST FILESYSTEMS", vm_mount_rows(read, layout.mounts, layout.row_width)),
         ("OVF PROPERTIES", vm_property_rows(vm)),
@@ -1721,7 +1722,76 @@ def vm_snapshot_rows(info) -> list:
     return rows
 
 
-def vm_storage_rows(row: dict, *, vm, read, cells_for) -> list:
+def _vm_raid_rows(session, row: dict, info) -> list:
+    """What the disks cost the datastore, and what that buys.
+
+    The question this answers is "is my data safe", and on vSAN it was answerable from
+    this page only when the storage policy spelled the answer out. ESA's auto-policy does
+    not: its single rule says the cluster decides, so the page showed a policy name and no
+    protection at all.
+
+    What the cluster decided is *measurable* where every disk is thick — the object is
+    fully allocated, so what it occupies over what it was given is the factor — and a
+    factor names a scheme. The cluster's host count settles the one ambiguity in the
+    table: 1.5× is RAID-5 (2+1) on three hosts and RAID-6 (4+2) on six, and a cluster of
+    three cannot be running the second.
+    """
+    from . import theme
+
+    factor = info.measured_factor
+    if factor <= 1.02:
+        # Nothing to measure. Say what the policy delegated rather than leaving a name
+        # with no protection beside it — this is the case an operator is *most* likely to
+        # be asking about, because the policy that says least is the one that reads worst.
+        policy = getattr(info, "policy", None)
+        if policy is not None and policy.auto_managed:
+            return [(CONTINUED,
+                     Text("vSAN chooses the level and FTT per object; what it chose is "
+                          "measurable here only on thick disks", style=theme.MUTED), None)]
+        return []
+
+    hosts = _vm_cluster_hosts(session, row)
+    line = Text(human_bytes(info.disk_bytes), style=theme.DISK)
+    line.append(f"   {factor:.2f}× the allocation", style=theme.MUTED)
+    rows = [("on the datastore", line, None)]
+
+    schemes = info.schemes(hosts)
+    if schemes:
+        answer = Text(" or ".join(scheme for scheme, _survives in schemes), style=theme.INK)
+        # What it survives is the half of this an operator is actually asking for, and it
+        # is the same for every scheme a factor can be.
+        answer.append(f"   {schemes[0][1]}", style=theme.GREEN)
+        if len(schemes) == 1:
+            answer.append("   measured, not stated by the policy", style=theme.MUTED)
+        rows.append((CONTINUED, answer, None))
+    else:
+        rows.append((CONTINUED,
+                     Text("no scheme in this tool's table costs that — "
+                          "read the object's placement in the vSphere client",
+                          style=theme.MUTED), None))
+    return rows
+
+
+def _vm_cluster_hosts(session, row: dict) -> int:
+    """How many hosts the VM's cluster has, or 0. Cached like everything else here."""
+    from . import inventory
+
+    try:
+        host_ref = row.get("runtime.host")
+        if host_ref is None:
+            return 0
+        hosts = inventory.rows_for(session, "h")
+        here = next((h for h in hosts if h["moref"] == getattr(host_ref, "_moId", "")), None)
+        if here is None:
+            return 0
+        cluster_path = here.get("path", "").rsplit("/", 1)[0] + "/"
+        return sum(1 for h in hosts if h.get("path", "").startswith(cluster_path))
+    except Exception as exc:  # noqa: BLE001 - the count only narrows a list of schemes
+        log_absent("vm cluster hosts", exc)
+        return 0
+
+
+def vm_storage_rows(session, row: dict, *, vm, read, cells_for) -> list:
     """What the VM occupies, on one axis, with each number named for what it is.
 
     The page used to show ``committed / (committed + uncommitted)`` as a percentage bar.
@@ -1767,6 +1837,7 @@ def vm_storage_rows(row: dict, *, vm, read, cells_for) -> list:
     if note:
         allocated.append(f"   {note}", style=theme.MUTED)
     rows = [("allocated", allocated, None)]
+    rows += _vm_raid_rows(session, row, info)
 
     # The disks and nothing else. The swap object is not disk usage by any reading an
     # operator means, and on a VM with more memory than disk it is the majority of every

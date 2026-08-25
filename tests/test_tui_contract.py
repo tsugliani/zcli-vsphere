@@ -5373,7 +5373,7 @@ def test_a_thin_disk_reads_as_written_against_allocated():
             await settle(pilot)
             screen._storage_cache = thin
             rows = pageview.vm_storage_rows(
-                row, vm=row.get("obj"), read=lambda: thin,
+                app.session, row, vm=row.get("obj"), read=lambda: thin,
                 cells_for=lambda figures: screen.bar_cells_for(16, [figures]))
             return "\n".join(line.plain for _label, line, _style in rows
                               if hasattr(line, "plain"))

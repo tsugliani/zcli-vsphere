@@ -1236,7 +1236,7 @@ def _vm_storage_rows(session, row) -> list:
     from .. import storage as storage_info
 
     return _as_kv([("", pageview.vm_storage_rows(
-        row, vm=row.get("obj"),
+        session, row, vm=row.get("obj"),
         read=lambda: storage_info.vm_storage(session, row["obj"]),
         cells_for=lambda figures: _cli_bar_cells(len(figures) + 8)))])[0][1]
 
