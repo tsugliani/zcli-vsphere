@@ -13,7 +13,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1257%20unit%20%C2%B7%20100%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1259%20unit%20%C2%B7%20100%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh

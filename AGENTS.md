@@ -98,6 +98,14 @@ Two things stop it now, and neither is yours to relax:
   a state any correct run is in. It is what a test helper imported into a standalone script
   looks like, which is exactly how it happened.
   `ZCLI_VSPHERE_ALLOW_REAL_CONFIG=1` is the deliberate way out.
+
+- **The unit suite cannot open a connection.** `tests/conftest.py` refuses `connect`,
+  `connect_ex`, `getaddrinfo` and `create_connection` for anything not marked `vcsim` or
+  `live`, and refuses `lifecycle.refresh` by name beside it. "Hermetic" was a claim in a
+  marker for a long time while `ReleaseScreen` fetched from virten.net on mount — and the
+  way that showed up was a snapshot failing at random in a different test each time, because
+  the fetch ran on a thread that outlived its test and wrote a feed into whichever config
+  directory was current by then. Mock the client, or mark the test.
 - **`save()` keeps the generation it replaced**, as `config.enc.prev`, printed by
   `config path`. One copy is the difference between restoring a config and reconstructing
   one.

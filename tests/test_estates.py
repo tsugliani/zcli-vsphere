@@ -1,4 +1,4 @@
-"""The recorded estates, and the rule about which one a picture may be taken of.
+"""The recorded estates, which one a picture may be taken of, and what a test may talk to.
 
 `zcli-qa` is the estate. `cloud` is the second one, and exists so that having two vCenters
 can be shown — `--all-envs`, `-e cloud`, a second root in the tree. Everything else uses
@@ -237,3 +237,38 @@ def test_no_snapshot_is_taken_a_frame_early():
     assert "press=[" not in source, (
         "a snapshot test drives the app with `press=[...]`; use `run_before=pressing(...)`, "
         "which waits for the app to go quiet after each key")
+
+
+# ── what a unit test is allowed to reach ─────────────────────────────────────────────
+
+
+def test_the_unit_suite_cannot_open_a_connection():
+    """The marker says `unit: no network, pure functions`. This is what makes it true.
+
+    It was not true for as long as `ReleaseScreen` has fetched on mount, and the way that
+    surfaced was a snapshot failing at random in a different test each time. A guard is only
+    worth having if it is known to fire, so it is exercised here rather than trusted.
+    """
+    import socket
+
+    with pytest.raises(RuntimeError, match="hermetic"):
+        socket.create_connection(("example.invalid", 443), timeout=1)
+
+    with pytest.raises(RuntimeError, match="hermetic"):
+        socket.getaddrinfo("example.invalid", 443)
+
+    with pytest.raises(RuntimeError, match="hermetic"):
+        socket.socket(socket.AF_INET, socket.SOCK_STREAM).connect(("example.invalid", 443))
+
+
+def test_the_release_feed_is_never_fetched_in_a_unit_test():
+    """The specific call that got out, kept refused by name as well as by socket.
+
+    Two guards for one hole is deliberate: the socket block says what a test may *reach*,
+    and this says what the app may *do* — a fetch that is mocked at the HTTP layer would
+    slip the first and still write a feed into somebody else's directory.
+    """
+    from zcli_vsphere import lifecycle
+
+    with pytest.raises(RuntimeError, match="hermetic"):
+        lifecycle.refresh("esxi")

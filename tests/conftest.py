@@ -35,6 +35,54 @@ pytest_plugins = ["tests.conftest_live", "tests.svg_drift_plugin"]
 
 
 @pytest.fixture(autouse=True)
+def no_network(request, monkeypatch):
+    """`unit: no network, pure functions` — enforced rather than declared and hoped for.
+
+    The marker has said this since the first commit. It was not true: `ReleaseScreen`
+    fetches on mount when nothing is cached, and in a test nothing is ever cached, so
+    opening that pane called virten.net for real. Nothing failed — which is the problem.
+    The call was made on a worker thread that outlived the test, `lifecycle.save` resolves
+    the config directory when it *writes*, and the feed landed in whichever test happened
+    to be running by then. What that looked like from the outside was a snapshot failing at
+    random, in a different test each time, months after the code that caused it was written.
+
+    So it is a rule with teeth now. A new network call fails in the test that makes it,
+    naming itself, instead of becoming somebody's flake later.
+
+    Blocked at `connect` rather than at socket creation: libraries make sockets they never
+    use, and the honest line is the one where a packet would leave. `AF_UNIX` is left alone
+    — it is not a network — and the two markers that are *about* reaching something keep
+    their sockets.
+    """
+    if request.node.get_closest_marker("live") or request.node.get_closest_marker("vcsim"):
+        return
+
+    import socket
+
+    def refuse(where):
+        def blocked(self, address, *args, **kwargs):
+            if getattr(self, "family", None) == getattr(socket, "AF_UNIX", object()):
+                return original[where](self, address, *args, **kwargs)
+            raise RuntimeError(
+                f"the unit suite is hermetic and something called socket.{where}"
+                f"({address!r}) — mock the client, or mark the test `vcsim` or `live`")
+
+        return blocked
+
+    original = {"connect": socket.socket.connect, "connect_ex": socket.socket.connect_ex}
+    monkeypatch.setattr(socket.socket, "connect", refuse("connect"))
+    monkeypatch.setattr(socket.socket, "connect_ex", refuse("connect_ex"))
+
+    def no_lookup(host, *args, **kwargs):
+        raise RuntimeError(
+            f"the unit suite is hermetic and something resolved {host!r} — mock the "
+            "client, or mark the test `vcsim` or `live`")
+
+    monkeypatch.setattr(socket, "getaddrinfo", no_lookup)
+    monkeypatch.setattr(socket, "create_connection", no_lookup)
+
+
+@pytest.fixture(autouse=True)
 def isolated_config(request, tmp_path, monkeypatch):
     """Never touch the operator's real config, even by accident.
 

@@ -2142,6 +2142,17 @@ def test_every_reading_command_answers_for_every_environment_named():
                                                                "build": "1"})())
             monkeypatch.setattr(lifecycle, "for_session", lambda feed, session: None)
             monkeypatch.setattr(lifecycle, "for_host", lambda feed, host: None)
+            # `env test` opens a TCP connection, which is the one thing it is for. Stubbed
+            # rather than left to fail on its own: it used to reach real DNS for
+            # `a.invalid`, which made a unit test's speed and answer depend on the resolver
+            # in front of it. The steps it yields are what the listing labels, so each
+            # environment still gets its own row and the command still exits non-zero.
+            from zcli_vsphere import probe as probe_module
+
+            monkeypatch.setattr(
+                probe_module, "probe",
+                lambda env: iter([probe_module.Step("tcp", False, env.host,
+                                                    "connection refused")]))
 
             for argv in ([*path, "-e", "a,b"], ["--all-envs", *path]):
                 result = _multi(monkeypatch, argv, envs=["a", "b"],
