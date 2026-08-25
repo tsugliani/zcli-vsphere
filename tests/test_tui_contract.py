@@ -9640,6 +9640,61 @@ def test_two_vms_with_one_name_do_not_share_a_marker():
         "a task with no entity moref should still mark by name")
 
 
+def test_the_fixture_itself_reproduces_the_two_same_named_rows():
+    """The demo estate carries the case, so it cannot quietly stop being covered.
+
+    `zbox-13.6` is a template *and* a VM in this fixture, and the clone task runs on the
+    template — which is where vCenter puts it, since the source is what a clone reads. The
+    other tests here build a `RunningTask` by hand to reach the moref path; this one uses
+    the fixture's own tasks, so a change that stopped threading `entity` through would fail
+    here rather than passing everything and silently going back to matching on names.
+    """
+    import asyncio
+
+    from tests.pilot import settle
+    from zcli_vsphere.demo import DemoSession
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp, env_of
+
+    async def drive():
+        app = ZcliApp(DemoSession())
+        async with app.run_test(size=(120, 40)) as pilot:
+            await settle(pilot)
+            # Templates are drawn in the VMs lens and not in Hosts & Clusters, and both
+            # objects have to be on screen for this to prove anything.
+            app.switch_screen(ExplorerScreen(lens="vms"))
+            await settle(pilot)
+            screen = app.screen
+
+            copy = next(r for r in rows_for(app.session, "vm") if r["name"] == "zbox-13.6")
+            source = next(r for r in rows_for(app.session, "tpl") if r["name"] == "zbox-13.6")
+            assert copy["moref"] != source["moref"], "the fixture stopped carrying the pair"
+
+            screen._tasks_changed(env_of(app.session), app.session.tasks())
+            await settle(pilot)
+            return (screen._node_by_ref[screen._key(source)][0].label.plain,
+                    screen._node_by_ref[screen._key(copy)][0].label.plain)
+
+    marked, other = asyncio.run(drive())
+
+    assert "cloneVM" in marked, f"the object the task runs on lost its marker: {marked!r}"
+    assert "cloneVM" not in other, (
+        f"the other object of the same name is marked too: {other!r}")
+
+
+def test_every_fixture_task_names_the_object_it_runs_on():
+    """A task with no moref falls back to matching by name, which is the bug.
+
+    The fixture used to name objects that did not exist — invented targets read fine in the
+    Tasks pane, because that column is text — so nothing in demo mode ever exercised the
+    identity this all turns on.
+    """
+    from zcli_vsphere.demo import TASKS
+
+    missing = [task.name for task in TASKS if not task.entity]
+    assert not missing, f"fixture tasks with no entity moref: {missing}"
+
+
 def test_a_task_on_one_vcenter_does_not_mark_another():
     """Two connected environments, two watchers, one map — and the last one wrote it.
 

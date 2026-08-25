@@ -1182,7 +1182,22 @@ ALARMS = [
 ]
 
 
-def _task(name, target, state, progress, minutes, user="CLOUD\\Administrator", error=""):
+def _entity_of(tag: str, target: str) -> str:
+    """The moref of the fixture object a task is running on.
+
+    Looked up rather than written down, so a task cannot name an object this fixture does
+    not have. It used to: every task here named something invented, which read fine in the
+    Tasks pane — that column is text — and meant the explorer's marker had nothing to match
+    on but the name. The tag matters because `zbox-13.6` is deliberately two objects here.
+    """
+    for row in ROWS.get(tag, []):
+        if row["name"] == target:
+            return row["moref"]
+    raise AssertionError(f"the fixture has no {tag} called {target!r} for a task to run on")
+
+
+def _task(name, target, state, progress, minutes, user="CLOUD\\Administrator", error="",
+          tag="vm"):
     started = _NOW - timedelta(minutes=minutes)
     # A task that has not finished is measured against now, and this fixture's now is
     # frozen — the same reason every other timestamp here is. Without it the duration of a
@@ -1190,6 +1205,7 @@ def _task(name, target, state, progress, minutes, user="CLOUD\\Administrator", e
     live = state in ("running", "queued")
     return RunningTask(
         name=name, target=target, state=state, progress=progress, user=user,
+        entity=_entity_of(tag, target),
         queued=started, started=started,
         completed=None if live else started + timedelta(seconds=40),
         error=error,
@@ -1197,11 +1213,17 @@ def _task(name, target, state, progress, minutes, user="CLOUD\\Administrator", e
     )
 
 
+# Every task runs on something this fixture actually has, and carries that object's moref.
+# The first two are the pair worth having: `zbox-13.6` is a template *and* a VM here, and a
+# clone's task belongs to the source it is reading. Matched on the name, both rows would
+# carry the spinner — which is the fault `RunningTask.entity` exists to prevent, now
+# reproducible from the fixture rather than only from a hand-built test.
 TASKS = [
-    _task("cloneVM", "zbox-01", "running", 62, 2),
-    _task("importVApp", "zbox-13.6", "running", 8, 14),
-    _task("createSnapshot", "vcd", "queued", 0, 1),
-    _task("powerOn", "zbox-02", "success", 100, 3),
-    _task("relocateVM", "nsx", "error", 0, 9, error="insufficient disk space"),
-    _task("reconfigVM", "vcsa", "success", 100, 14, user="system"),
+    _task("cloneVM", "zbox-13.6", "running", 62, 2, tag="tpl"),
+    _task("importVApp", "zbox-lab", "running", 8, 14, tag="va"),
+    _task("createSnapshot", "paris-prd-web-01", "queued", 0, 1),
+    _task("powerOn", "paris-prd-web-02", "success", 100, 3),
+    _task("relocateVM", "paris-prd-api-01", "error", 0, 9,
+          error="insufficient disk space"),
+    _task("reconfigVM", "zcore.cloud.zpod.io", "success", 100, 14, user="system"),
 ]
