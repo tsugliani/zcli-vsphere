@@ -1201,6 +1201,11 @@ class VmLayout:
     utilisation: object
     storage_bar: object
     mounts: object
+    # What a full-width row has to draw in, after the indent and the label column. The
+    # three callbacks above measure a bar against its figures; this is for the two blocks
+    # that lay out *columns of text* — the disks and the guest's filesystems — where the
+    # thing that gives way is a path, and where it gives way from is the decision.
+    row_width: int = 0
 
 
 def _vm_host_name(session, row: dict) -> str:
@@ -1305,11 +1310,23 @@ def vm_nic_rows(session, vm) -> list:
     return out
 
 
-def vm_disk_rows(vm) -> list:
+# `  100 GB  thin  ` — the fixed head of a disk row, before the datastore and the file.
+DISK_HEAD = 7 + len(" GB  ") + 6
+
+
+def vm_disk_rows(vm, row_width: int = 0) -> list:
     """One row per virtual disk: how big, how provisioned, and where it lives.
 
     The datastore matters because one VM's disks can live on several, and that is
     invisible from a single "committed" figure — which is all the command line had.
+
+    Both text columns are measured and both give way, because neither is bounded: a
+    datastore name is whatever somebody typed and a vSAN path is a 36-character object
+    uuid and a filename. `{store:<18}` pads to eighteen and does nothing at twenty-six, so
+    a VM on `mgmt-domain-cl01-ds-vsan01` printed the store and the path as one word — and
+    the row was then long enough to wrap, which put the join at the start of a line where
+    it read as a second column. The path gives way from the *left*: the file at the end is
+    what tells nine disks in one vSAN directory apart.
     """
     if vm is None:
         return []
@@ -1318,17 +1335,25 @@ def vm_disk_rows(vm) -> list:
     except Exception as exc:  # noqa: BLE001
         log_absent("vm disk rows", exc)
         return []
-    out = []
-    for device in disks:
-        backing = device.backing
-        thin = getattr(backing, "thinProvisioned", False)
-        filename = getattr(backing, "fileName", "") or ""
+
+    def parts(device) -> tuple[str, str]:
+        filename = getattr(device.backing, "fileName", "") or ""
         # "[NFS-01] vm/vm.vmdk"
         store = filename.split("]")[0].lstrip("[") if "]" in filename else theme.DASH
+        return store, (filename.split("] ")[-1] if "] " in filename else "")
+
+    room = row_width or 96
+    named = [parts(device) for device in disks]
+    store_col = min(max((len(store) for store, _path in named), default=0), 26) + 2
+    path_col = max(20, room - DISK_HEAD - store_col)
+
+    out = []
+    for device, (store, path) in zip(disks, named, strict=True):
+        thin = getattr(device.backing, "thinProvisioned", False)
         line = Text(f"{device.capacityInKB * 1024 / GB:>7.0f} GB  ", style=theme.DISK)
         line.append(f"{'thin' if thin else 'thick':<6}", style=theme.MUTED)
-        line.append(f"{store:<18}", style=theme.CYAN)
-        line.append(filename.split("] ")[-1] if "] " in filename else "", style=theme.MUTED)
+        line.append(f"{theme.elide(store, store_col - 2):<{store_col}}", style=theme.CYAN)
+        line.append(theme.elide_left(path, path_col), style=theme.MUTED)
         out.append((ops.disk_label(device), line, None))
     return out
 
@@ -1478,7 +1503,7 @@ def _one_line(value: str, width: int) -> str:
     return flat[: max(1, width - 1)].rstrip() + "…"
 
 
-def vm_mount_rows(read, layout) -> list:
+def vm_mount_rows(read, layout, row_width: int = 0) -> list:
     """The only storage percentage on a VM page that means anything: what the guest reports.
 
     Everything else there is an allocation figure. This is usage.
@@ -1502,7 +1527,14 @@ def vm_mount_rows(read, layout) -> list:
                                  style=theme.MUTED), None)]
         return [(BLANK, Text("needs VMware Tools", style=theme.MUTED), None)]
 
-    width = min(max(len(m.path) for m in info.mounts) + 1, 24)
+    # Wider than it was, and cut from the left. Twenty-four was chosen against `/`,
+    # `/boot` and `/var/log`; a modern appliance mounts a dozen paths under
+    # `/var/lib/kubelet/plugins/kubernetes.io/csi/…`, and cutting those from the right
+    # drew eleven rows all reading `/var/lib/kubelet/plugin` — a column of one value where
+    # the reader needed eleven. The end of a mount path is what tells them apart.
+    room = row_width or 96
+    cap = max(24, min(40, room // 3))
+    width = min(max(len(m.path) for m in info.mounts) + 1, cap)
     figures, cells = layout(
         width,
         {m.path: f"{human_bytes(m.used)} used of {human_bytes(m.capacity)}"
@@ -1512,7 +1544,7 @@ def vm_mount_rows(read, layout) -> list:
     )
     rows = []
     for mount in sorted(info.mounts, key=lambda m: m.path):
-        line = Text(f"{mount.path[:width - 1]:<{width}}", style=theme.INK)
+        line = Text(f"{theme.elide_left(mount.path, width - 1):<{width}}", style=theme.INK)
         line.append(f"{theme.bar_pct(mount.pct, cells)}  ", style=theme.gradient(mount.pct))
         line.append(figures[mount.path], style=theme.MUTED)
         rows.append((BLANK, line, None))
@@ -1571,7 +1603,7 @@ def vm_blocks(session, row: dict, *, vm, read, layout: VmLayout) -> list:
         ("annotation", (row.get("config.annotation") or "").split("\n")[0], None),
     ]
 
-    disks = vm_disk_rows(vm)
+    disks = vm_disk_rows(vm, layout.row_width)
     (_utilisation, utilisation), = vm_utilisation(session, row, vm=vm,
                                                   layout=layout.utilisation)
     return [
@@ -1602,7 +1634,7 @@ def vm_blocks(session, row: dict, *, vm, read, layout: VmLayout) -> list:
         ("STORAGE",
          vm_storage_rows(row, vm=vm, read=read, cells_for=layout.storage_bar)
          + ([(BLANK, Text(""), None)] if disks else []) + disks + vm_cdrom_rows(vm)),
-        ("GUEST FILESYSTEMS", vm_mount_rows(read, layout.mounts)),
+        ("GUEST FILESYSTEMS", vm_mount_rows(read, layout.mounts, layout.row_width)),
         ("OVF PROPERTIES", vm_property_rows(vm)),
         ("DATA SETS", vm_dataset_rows(session, row, vm)),
     ]

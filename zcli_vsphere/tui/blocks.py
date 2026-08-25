@@ -194,6 +194,9 @@ class PageBlocks:
                 utilisation=utilisation,
                 storage_bar=lambda figures: self.bar_cells_for(LABEL, [figures]),
                 mounts=mounts,
+                # The pane, less the indent and the label column: what a row that draws
+                # its own columns — the disks, the guest's filesystems — has to spend.
+                row_width=max(40, self.content_width() - SECTION_INDENT - LABEL),
             ),
         )
     def _host_blocks(self):

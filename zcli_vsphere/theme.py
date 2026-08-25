@@ -379,6 +379,18 @@ def human_duration(seconds: float | None) -> str:
     return f"{seconds // 86400}d {(seconds % 86400) // 3600:02d}h"
 
 
+def elide_left(text: str, width: int) -> str:
+    """Cut from the *front* with a marker: `…/kubelet/plugins/kubernetes.io/csi`.
+
+    For values whose end is the part that identifies them — a mount path, a datastore file,
+    an inventory path. Eleven Kubernetes mounts cut from the right are eleven rows reading
+    `/var/lib/kubelet/plugin`, which is a column of one repeated value where the reader
+    needed eleven different ones.
+    """
+    text = str(text)
+    return text if len(text) <= width else "…" + text[-(max(1, width - 1)):]
+
+
 def elide(text: str, width: int) -> str:
     """Cut to ``width`` with a marker, for the hand-drawn columns only.
 

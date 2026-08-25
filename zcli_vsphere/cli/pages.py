@@ -107,7 +107,10 @@ def _vm_blocks(row: dict, session) -> list:
     layout = pageview.VmLayout(
         utilisation=lambda long, _short: (long, _cli_bar_cells(30)),
         storage_bar=lambda figures: _cli_bar_cells(len(figures) + 8),
-        mounts=lambda _width, long, _short: (long, _cli_bar_cells(34)),
+        mounts=lambda width, long, _short: (long, _cli_bar_cells(width + 10)),
+        # What a full-width row has after the indent and the label column, which is what
+        # `_cli_spare` already measures.
+        row_width=_cli_spare(0),
     )
     return [
         *_as_kv(pageview.vm_blocks(session, row, vm=vm, read=read, layout=layout)),

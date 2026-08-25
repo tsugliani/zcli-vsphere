@@ -3761,10 +3761,31 @@ def test_no_command_line_column_pads_to_the_width_it_cuts_at():
 
     # `theme.elide` says so in its own docstring: it is for the panes that draw several
     # columns inside one `Static`. Anything printing to a terminal has the terminal.
+    #
+    # `pageview.py` is the exception, and it is the only file that can be one: it draws the
+    # same row for both surfaces, and two of its blocks — a VM's disks and its guest
+    # filesystems — put three or four text columns on one line where two of them are
+    # unbounded. A vSAN path is a 36-character object uuid and a filename; nine of them do
+    # not fit a 120-column terminal at any column width, and what "has the terminal" bought
+    # was a line that wrapped, with the join landing at the start of the next line where it
+    # read as a second column. It cuts to a width the *surface* passed in — never a
+    # constant — and from the end that is not the identifying one.
+    allowed = {"pageview.py"}
     callers = sorted(path.relative_to(root) for path in root.rglob("*.py")
                      if path.parent.name != "tui" and path.name != "theme.py"
-                     and "elide(" in path.read_text())
+                     and path.name not in allowed and "elide(" in path.read_text())
     assert not callers, f"theme.elide is for panes, not for the command line: {callers}"
+
+    # And the exception is held to the reason it was given: a width that was measured, not
+    # a number somebody typed beside a column.
+    import inspect
+
+    from zcli_vsphere import pageview
+
+    for name in ("vm_disk_rows", "vm_mount_rows"):
+        source = inspect.getsource(getattr(pageview, name))
+        assert "row_width" in source, (
+            f"{name} cuts to a width of its own rather than the surface's")
 
 
 def test_a_chosen_set_of_fields_comes_back_as_values():
