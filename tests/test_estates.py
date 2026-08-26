@@ -221,15 +221,52 @@ def test_no_test_names_one_estate_and_points_at_another():
             if getattr(node.func, "attr", getattr(node.func, "id", "")) != "Environment":
                 continue
             named = {kw.arg: kw.value for kw in node.keywords}
-            name, host = named.get("name"), named.get("host")
-            if not isinstance(name, ast.Constant) or not isinstance(host, ast.Constant):
+            name, host, user = (named.get("name"), named.get("host"), named.get("user"))
+            if not isinstance(host, ast.Constant):
                 continue
-            found = re.fullmatch(r"[^.]+\.([^.]+)\.zpod\.io", str(host.value))
-            if found and found.group(1) != str(name.value):
+            estate = re.fullmatch(r"[^.]+\.([^.]+)\.zpod\.io", str(host.value))
+            if not estate:
+                continue
+            if isinstance(name, ast.Constant) and estate.group(1) != str(name.value):
                 wrong.append(f"{source.name}:{node.lineno}: "
                              f"{name.value!r} points at {host.value!r}")
+            # The account too. `administrator@cloud.zpod.io` beside a host on `zcli-qa` is
+            # the same fault in the field a reader is most likely to copy — it was in the
+            # picture that teaches somebody how to register a vCenter, and it named an
+            # estate the form was not pointed at.
+            if isinstance(user, ast.Constant):
+                domain = str(user.value).rsplit("@", 1)[-1]
+                theirs = re.fullmatch(r"(?:[^.]+\.)?([^.]+)\.zpod\.io", domain)
+                if theirs and theirs.group(1) != estate.group(1):
+                    wrong.append(f"{source.name}:{node.lineno}: "
+                                 f"{user.value!r} logs into {host.value!r}")
     assert not wrong, ("an environment named after one estate and pointed at another:\n  "
                        + "\n  ".join(wrong))
+
+
+def test_no_published_picture_types_an_identity_by_hand():
+    """The snapshot suite draws what the website publishes, and every environment in it is
+    the one that was recorded.
+
+    The guard above catches an `Environment(...)` naming one estate and pointing at
+    another. This catches the shape it cannot see: an identity *typed* — as keystrokes into
+    the environment form, as a line of a written-down probe, as a row of a log viewer. The
+    quickstart's first picture had `cloud`, `vcsa.zcli-qa.zpod.io` and
+    `administrator@cloud.zpod.io` in three consecutive fields, and no guard could see it
+    because none of them was an argument to anything.
+
+    `demo.ESTATE` and `demo.ACCOUNT` are what a picture uses instead: one copy of the
+    identity, the one the recording carries.
+    """
+    import re
+
+    source = (Path(__file__).resolve().parent / "test_tui_snapshot.py").read_text()
+    code = "\n".join(line for line in source.splitlines()
+                     if not line.lstrip().startswith("#"))
+    typed = sorted(set(re.findall(r"administrator@[\w.-]*zpod\.io", code)))
+    assert not typed, (
+        "a published picture types an account rather than reading it from the recording — "
+        f"use `demo.ACCOUNT`: {typed}")
 
 
 def test_no_snapshot_is_taken_a_frame_early():

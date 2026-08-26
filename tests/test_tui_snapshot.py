@@ -16,7 +16,7 @@ import pytest
 from tests import panes
 from tests.pilot import settle
 from tests.shapes import shaped
-from zcli_vsphere.demo import DemoSession
+from zcli_vsphere.demo import ACCOUNT, ESTATE, DemoSession, environment_for
 from zcli_vsphere.tui.app import ExplorerScreen, ZcliApp
 
 pytestmark = [pytest.mark.unit, pytest.mark.snapshot]
@@ -367,7 +367,7 @@ def _template(version: str, *, answered: bool):
             prop("guestinfo.netprefix", "Prefix", "26"),
             prop("guestinfo.gateway", "Gateway", "10.60.60.1"),
             prop("guestinfo.dns", "DNS", "10.60.60.2"),
-            prop("guestinfo.domain", "Domain", "cloud.zpod.io"),
+            prop("guestinfo.domain", "Domain", ESTATE["host"].split(".", 1)[1]),
             prop("guestinfo.password", "Root Password", "secret"),
             config.OvfProperty(key="guestinfo.sshkey", label="SSH Public Key"),
             # A boolean and an enumeration, so the sheet has one of each kind of control
@@ -496,18 +496,14 @@ def test_env_manager(snap_compare):
     config.save(
         config.Config(
             default_env="zcli-qa",
+            # From the recording, like the header and the events and everything else that
+            # names this vCenter: an identity written out beside a recording is a second
+            # copy of it, and the two disagreed for eight releases.
             environments={
-                "zcli-qa": config.Environment(
-                    name="zcli-qa",
-                    host="vcsa.zcli-qa.zpod.io",
-                    user="administrator@zcli-qa.zpod.io",
-                    password="x",
-                    insecure=True,
-                    api_version="9.1.0.0",
-                    # Deliberately unset: "LAST OK" is relative to now(), which would
+                ESTATE["env"]: environment_for(ESTATE["env"]).model_copy(
+                    # `last_ok` deliberately unset: it is relative to now(), which would
                     # make this snapshot differ on every run. _ago() is unit-tested.
-                    last_ok=None,
-                )
+                    update={"password": "x", "last_ok": None})
             },
         )
     )
@@ -515,19 +511,28 @@ def test_env_manager(snap_compare):
 
 
 def _two_envs() -> None:
-    from zcli_vsphere import config
+    """The two estates this repository records, and one more that is only a name.
 
-    def env(name, host):
-        return config.Environment(name=name, host=host, user=f"administrator@{host}",
-                                  password="x", insecure=True, api_version="9.1.0.0",
-                                  last_ok=None)
+    It used to invent all three, and the first of them was `name="cloud"` over
+    `host="vcsa.zcli-qa.zpod.io"` — one environment naming one vCenter and pointing at
+    another, in the pictures that exist to show two vCenters at once. The two real ones
+    come from their recordings; `edge` is a third row in a list and never connects, so it
+    names no estate at all.
+    """
+    from zcli_vsphere import config
+    from zcli_vsphere.demo import SECOND, environment_for
+
+    def recorded(name):
+        return environment_for(name).model_copy(update={"password": "x", "last_ok": None})
 
     config.save(config.Config(
-        default_env="cloud",
+        default_env=ESTATE["env"],
         environments={
-            "cloud": env("cloud", "vcsa.zcli-qa.zpod.io"),
-            "lab": env("lab", "vcsa.lab.zpod.io"),
-            "edge": env("edge", "vcsa.edge.zpod.io"),
+            ESTATE["env"]: recorded(ESTATE["env"]),
+            SECOND: recorded(SECOND),
+            "edge": config.Environment(name="edge", host="vcsa.invalid", password="x",
+                                       user="administrator@vcsa.invalid", insecure=True,
+                                       api_version="9.1.0.0", last_ok=None),
         },
     ))
 
@@ -589,10 +594,18 @@ def test_env_add_form_filled(snap_compare):
     including that the password is masked as you type it, which is the question anyone
     typing a vCenter administrator password into a terminal actually has.
     """
+    from zcli_vsphere.demo import ACCOUNT, ESTATE
     from zcli_vsphere.tui.app import ZcliApp
 
-    keys = ["a", *"cloud", "tab", *"vcsa.zcli-qa.zpod.io", "tab",
-            *"administrator@cloud.zpod.io", "tab", *"correct-horse", "tab"]
+    # Typed from the recording rather than by hand. It said environment `cloud`, hostname
+    # `vcsa.zcli-qa.zpod.io` and `administrator@cloud.zpod.io` — three fields naming two
+    # different vCenters, on the picture that teaches somebody how to register one. The
+    # same copy-and-paste `demo.ACCOUNT` exists to stop.
+    keys = ["a", *ESTATE["env"], "tab", *ESTATE["host"], "tab", *ACCOUNT,
+            "tab", *"correct-horse", "tab", "tab", "tab",
+            # And the certificate box unticked, because this lab's is self-signed — which
+            # is what the probe two pictures down says when it reaches it.
+            "space"]
     assert snap_compare(ZcliApp(None), terminal_size=SIZE, press=keys)
 
 
@@ -602,7 +615,7 @@ def test_env_add_form_filled(snap_compare):
 PROBE_STEPS = [
     ("tcp", True, "vcsa.zcli-qa.zpod.io:443", "21 ms"),
     ("tls", None, "verification disabled", "self-signed accepted"),
-    ("login", True, "administrator@cloud.zpod.io", "session acquired"),
+    ("login", True, ACCOUNT, "session acquired"),
     ("api", True, "VMware vCenter Server 8.0.3", "build 24022515"),
     ("scope", True, "1 datacenter · 1 cluster · 4 hosts · 77 VMs", ""),
     ("privs", True, "provisioning privileges present", "import + clone ok"),
@@ -620,11 +633,8 @@ def test_env_probe(snap_compare):
         config.Config(
             default_env="zcli-qa",
             environments={
-                "zcli-qa": config.Environment(
-                    name="zcli-qa", host="vcsa.zcli-qa.zpod.io",
-                    user="administrator@zcli-qa.zpod.io", password="x",
-                    insecure=True, api_version="9.1.0.0", last_ok=None,
-                )
+                ESTATE["env"]: environment_for(ESTATE["env"]).model_copy(
+                    update={"password": "x", "last_ok": None}),
             },
         )
     )
