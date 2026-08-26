@@ -1,0 +1,380 @@
+[
+  {
+    "depth": 0,
+    "moref": "datacenter-3",
+    "name": "mgmt-domain-dc01",
+    "path": "/mgmt-domain-dc01",
+    "type": "dc"
+  },
+  {
+    "depth": 1,
+    "moref": "group-s6",
+    "name": "datastore",
+    "path": "/mgmt-domain-dc01/datastore",
+    "type": "f"
+  },
+  {
+    "depth": 2,
+    "moref": "group-p69",
+    "name": "sddc-ds-cluster",
+    "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster",
+    "type": "pod"
+  },
+  {
+    "depth": 3,
+    "moref": "datastore-64",
+    "name": "NFS-02",
+    "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-02",
+    "type": "ds"
+  },
+  {
+    "depth": 3,
+    "moref": "datastore-65",
+    "name": "NFS-03",
+    "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-03",
+    "type": "ds"
+  },
+  {
+    "depth": 2,
+    "moref": "datastore-16",
+    "name": "mgmt-domain-cl01-ds-vsan01",
+    "path": "/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01",
+    "type": "ds"
+  },
+  {
+    "depth": 2,
+    "moref": "datastore-15",
+    "name": "NFS-01",
+    "path": "/mgmt-domain-dc01/datastore/NFS-01",
+    "type": "ds"
+  },
+  {
+    "depth": 2,
+    "moref": "datastore-86",
+    "name": "NFS-04",
+    "path": "/mgmt-domain-dc01/datastore/NFS-04",
+    "type": "ds"
+  },
+  {
+    "depth": 2,
+    "moref": "datastore-84",
+    "name": "NFS-05",
+    "path": "/mgmt-domain-dc01/datastore/NFS-05",
+    "type": "ds"
+  },
+  {
+    "depth": 1,
+    "moref": "group-h5",
+    "name": "host",
+    "path": "/mgmt-domain-dc01/host",
+    "type": "f"
+  },
+  {
+    "depth": 2,
+    "moref": "domain-c9",
+    "name": "mgmt-domain-cl01",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01",
+    "type": "cl"
+  },
+  {
+    "depth": 3,
+    "moref": "host-12",
+    "name": "esxi11.zcli-qa.zpod.io",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io",
+    "type": "h"
+  },
+  {
+    "depth": 3,
+    "moref": "host-26",
+    "name": "esxi12.zcli-qa.zpod.io",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi12.zcli-qa.zpod.io",
+    "type": "h"
+  },
+  {
+    "depth": 3,
+    "moref": "host-27",
+    "name": "esxi13.zcli-qa.zpod.io",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi13.zcli-qa.zpod.io",
+    "type": "h"
+  },
+  {
+    "depth": 3,
+    "moref": "resgroup-10",
+    "name": "Resources",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources",
+    "type": "rp"
+  },
+  {
+    "depth": 4,
+    "moref": "resgroup-v48",
+    "name": "zbox-lab",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab",
+    "type": "va"
+  },
+  {
+    "depth": 5,
+    "moref": "vm-46",
+    "name": "zbox-03",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-03",
+    "type": "vm"
+  },
+  {
+    "depth": 5,
+    "moref": "vm-47",
+    "name": "zbox-04",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-04",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "resgroup-70",
+    "name": "zpod-workloads",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zpod-workloads",
+    "type": "rp"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-39",
+    "name": "cloudproxy",
+    "path": "/mgmt-domain-dc01/vm/cloudproxy",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-29",
+    "name": "nsx21",
+    "path": "/mgmt-domain-dc01/vm/nsx21",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-19",
+    "name": "sddcmgr",
+    "path": "/mgmt-domain-dc01/vm/sddcmgr",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-40",
+    "name": "vcflicense",
+    "path": "/mgmt-domain-dc01/vm/vcflicense",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-38",
+    "name": "vcfops",
+    "path": "/mgmt-domain-dc01/vm/vcfops",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-36",
+    "name": "vcfservicesruntime-7pghv",
+    "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-7pghv",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-35",
+    "name": "vcfservicesruntime-ghzbc",
+    "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-ghzbc",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-34",
+    "name": "vcfservicesruntime-z8fkp",
+    "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-z8fkp",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-37",
+    "name": "vcfservicesruntime-zjlgb",
+    "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcfservicesruntime-zjlgb",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-18",
+    "name": "vcsa",
+    "path": "/mgmt-domain-dc01/vm/Discovered virtual machine/vcsa",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-44",
+    "name": "zbox-35",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-45",
+    "name": "zbox-36",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-36",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-72",
+    "name": "zbox-41",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-41",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-73",
+    "name": "zbox-42",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-42",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-51",
+    "name": "zbox-duplicate",
+    "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
+    "type": "vm"
+  },
+  {
+    "depth": 4,
+    "moref": "vm-52",
+    "name": "zbox-duplicate",
+    "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
+    "type": "vm"
+  },
+  {
+    "depth": 1,
+    "moref": "group-n7",
+    "name": "network",
+    "path": "/mgmt-domain-dc01/network",
+    "type": "f"
+  },
+  {
+    "depth": 2,
+    "moref": "dvs-20",
+    "name": "mgmt-domain-cl01-vds01",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01",
+    "type": "dvs"
+  },
+  {
+    "depth": 2,
+    "moref": "group-n8",
+    "name": "Virtual Private Clouds",
+    "path": "/mgmt-domain-dc01/network/Virtual Private Clouds",
+    "type": "f"
+  },
+  {
+    "depth": 2,
+    "moref": "dvportgroup-21",
+    "name": "mgmt-domain-cl01-DVUplinks-20",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-DVUplinks-20",
+    "type": "pg"
+  },
+  {
+    "depth": 2,
+    "moref": "dvportgroup-22",
+    "name": "mgmt-domain-cl01-vds01-pg-esx-mgmt",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-esx-mgmt",
+    "type": "pg"
+  },
+  {
+    "depth": 2,
+    "moref": "dvportgroup-23",
+    "name": "mgmt-domain-cl01-vds01-pg-vm-mgmt",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vm-mgmt",
+    "type": "pg"
+  },
+  {
+    "depth": 2,
+    "moref": "dvportgroup-24",
+    "name": "mgmt-domain-cl01-vds01-pg-vmotion",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vmotion",
+    "type": "pg"
+  },
+  {
+    "depth": 2,
+    "moref": "dvportgroup-25",
+    "name": "mgmt-domain-cl01-vds01-pg-vsan",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vsan",
+    "type": "pg"
+  },
+  {
+    "depth": 2,
+    "moref": "dvportgroup-76",
+    "name": "VLAN42",
+    "path": "/mgmt-domain-dc01/network/VLAN42",
+    "type": "pg"
+  },
+  {
+    "depth": 2,
+    "moref": "dvportgroup-77",
+    "name": "VLAN43",
+    "path": "/mgmt-domain-dc01/network/VLAN43",
+    "type": "pg"
+  },
+  {
+    "depth": 2,
+    "moref": "dvportgroup-80",
+    "name": "VLAN44",
+    "path": "/mgmt-domain-dc01/network/VLAN44",
+    "type": "pg"
+  },
+  {
+    "depth": 1,
+    "moref": "group-v4",
+    "name": "vm",
+    "path": "/mgmt-domain-dc01/vm",
+    "type": "f"
+  },
+  {
+    "depth": 2,
+    "moref": "group-v11",
+    "name": "Discovered virtual machine",
+    "path": "/mgmt-domain-dc01/vm/Discovered virtual machine",
+    "type": "f"
+  },
+  {
+    "depth": 2,
+    "moref": "group-v49",
+    "name": "dup-a",
+    "path": "/mgmt-domain-dc01/vm/dup-a",
+    "type": "f"
+  },
+  {
+    "depth": 2,
+    "moref": "group-v50",
+    "name": "dup-b",
+    "path": "/mgmt-domain-dc01/vm/dup-b",
+    "type": "f"
+  },
+  {
+    "depth": 2,
+    "moref": "group-v31",
+    "name": "vcf-management-services",
+    "path": "/mgmt-domain-dc01/vm/vcf-management-services",
+    "type": "f"
+  },
+  {
+    "depth": 3,
+    "moref": "vm-32",
+    "name": "vcf-services-runtime-template-9.1.0.0200.25555874",
+    "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcf-services-runtime-template-9.1.0.0200.25555874",
+    "type": "tpl"
+  },
+  {
+    "depth": 2,
+    "moref": "group-v41",
+    "name": "zcli-templates",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates",
+    "type": "f"
+  },
+  {
+    "depth": 3,
+    "moref": "vm-101",
+    "name": "zbox-13.6",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.6",
+    "type": "tpl"
+  }
+]

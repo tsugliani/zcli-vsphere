@@ -1,0 +1,11 @@
+[
+  {
+    "moref": "resgroup-v48",
+    "name": "zbox-lab",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab",
+    "props": 0,
+    "state": "poweredOn",
+    "type": "va",
+    "vms": 2
+  }
+]

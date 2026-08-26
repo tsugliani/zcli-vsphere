@@ -1,0 +1,34 @@
+{
+  "capacity": 2162198159360,
+  "datastores": 2,
+  "free": 2145457537024,
+  "moref": "group-p69",
+  "name": "sddc-ds-cluster",
+  "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster",
+  "sections": {
+    "capacity": {
+      "capacity": "2.0 TB",
+      "datastores": "2",
+      "free": "2.0 TB",
+      "used": "█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 1%"
+    },
+    "datastores": {
+      "lines": [
+        "NFS-02      █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   1%  999.1 GB free of 1006.9 GB",
+        "NFS-03      █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   1%  999.1 GB free of 1006.9 GB"
+      ]
+    },
+    "ids": {
+      "moref": "group-p69",
+      "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster"
+    },
+    "storage-drs": {
+      "automation": "manual",
+      "enabled": "yes",
+      "io load balancing": "no",
+      "keep vmdks together": "yes"
+    }
+  },
+  "type": "pod",
+  "used": 0.8
+}

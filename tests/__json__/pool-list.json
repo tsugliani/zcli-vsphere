@@ -1,0 +1,27 @@
+[
+  {
+    "cpu_limit": 126654,
+    "mem_limit": 249270,
+    "moref": "resgroup-10",
+    "name": "Resources",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources",
+    "shares": {
+      "level": "normal"
+    },
+    "type": "rp",
+    "vms": 16
+  },
+  {
+    "cpu_limit": 48000,
+    "mem_limit": 131072,
+    "moref": "resgroup-70",
+    "name": "zpod-workloads",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zpod-workloads",
+    "shares": {
+      "level": "custom",
+      "shares": 8000
+    },
+    "type": "rp",
+    "vms": 2
+  }
+]

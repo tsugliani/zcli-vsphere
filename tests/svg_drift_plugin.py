@@ -1,4 +1,11 @@
-"""After every run: what the screenshots look like compared with the last release.
+"""After every run: what the tool's output looks like compared with the last release.
+
+Two artifacts, one report. The screenshots are what a *reader* sees; the `--json` payloads
+are what a *script* sees, and a script notices a change at three in the morning one release
+later. Both are committed, both are compared against the last tag here, and neither fails a
+run — the suite already fails when a picture or a payload stops matching its recording,
+which is the check that belongs in the edit loop.
+
 
 Not a test, and deliberately not one. The snapshot suite already fails when a picture
 stops matching the committed one — that is the check that belongs in the edit loop. This
@@ -38,6 +45,7 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config) -> None:
     lines = svg_drift.summary_lines(drift)
     if not drift.moved:
         write(lines[0], green=True)
+        _payload_drift(write, terminalreporter)
         return
 
     terminalreporter.section("screenshot drift", sep="─")
@@ -46,3 +54,26 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config) -> None:
         write(line)
     where = svg_drift.write_report(drift)
     write(f"  side by side → {where.relative_to(ROOT)}", cyan=True)
+
+    _payload_drift(write, terminalreporter)
+
+
+def _payload_drift(write, terminalreporter) -> None:
+    """And the same question about `--json`, which is the other committed artifact.
+
+    Quieter than the pictures on purpose: a payload whose *values* moved is the estate
+    being re-recorded, and only a key that vanished or changed type is worth a line — the
+    suite fails on those, so this is the sentence that says why before the failure does.
+    """
+    try:
+        import json_drift
+
+        drift = json_drift.compare()
+    except Exception as failure:                     # noqa: BLE001 — never break a run
+        write(f"json payloads: drift check skipped ({failure.__class__.__name__})",
+              yellow=True)
+        return
+    lines = json_drift.summary_lines(drift)
+    write(lines[0], red=bool(drift.breaking), yellow=not drift.breaking)
+    for line in lines[1:]:
+        write(line)

@@ -1,0 +1,52 @@
+[
+  {
+    "acknowledged": false,
+    "acknowledged_by": "",
+    "key": "alarm-Certificate Status-vcsa.zpod-dc01.example",
+    "name": "Certificate Status",
+    "object": "vcsa.zpod-dc01.example",
+    "severity": "critical",
+    "time": "2026-07-28T10:48:25",
+    "type": "Folder"
+  },
+  {
+    "acknowledged": false,
+    "acknowledged_by": "",
+    "key": "alarm-Host connection and power state-esxi13.zcli-qa.zpod.io",
+    "name": "Host connection and power state",
+    "object": "esxi13.zcli-qa.zpod.io",
+    "severity": "critical",
+    "time": "2026-07-28T11:02:25",
+    "type": "HostSystem"
+  },
+  {
+    "acknowledged": false,
+    "acknowledged_by": "",
+    "key": "alarm-Datastore usage on disk-NFS-01",
+    "name": "Datastore usage on disk",
+    "object": "NFS-01",
+    "severity": "warning",
+    "time": "2026-07-28T10:29:25",
+    "type": "Datastore"
+  },
+  {
+    "acknowledged": true,
+    "acknowledged_by": "administrator@zcli-qa.zpod.io",
+    "key": "alarm-Virtual machine memory usage-vcfops",
+    "name": "Virtual machine memory usage",
+    "object": "vcfops",
+    "severity": "warning",
+    "time": "2026-07-28T09:30:25",
+    "type": "VirtualMachine"
+  },
+  {
+    "acknowledged": false,
+    "acknowledged_by": "",
+    "key": "alarm-Host hardware sensor state-esxi12.zcli-qa.zpod.io",
+    "name": "Host hardware sensor state",
+    "object": "esxi12.zcli-qa.zpod.io",
+    "severity": "unknown",
+    "time": "2026-07-28T07:36:25",
+    "type": "HostSystem"
+  }
+]

@@ -1,0 +1,139 @@
+"""Every command's `--json`, recorded against the estate in the repository.
+
+The pictures have had this since 0.3.0: a committed copy of what the tool draws, compared
+against the last release on every run, so a change to the output is something a reviewer
+sees rather than something a reader discovers. `--json` had nothing of the kind — and it is
+the surface most likely to be depended on and least likely to be looked at, because the
+person relying on it is a script.
+
+What holds the payloads today asserts *shape*: that the CLI and the pane emit the same
+thing for one object, that every field the website documents exists, that keys come from
+the columns rather than being typed. None of that notices a key that was renamed, a field
+that stopped being emitted, a number that became a string, or a list that became an object.
+Those reach a pipeline one release later.
+
+So: run every read-only command that takes `--json` against `DemoSession` — the recorded
+estate, no vCenter, deterministic — and write each payload to `tests/__json__/`. The files
+are committed. `tests/test_json_contract.py` regenerates them and fails when they are stale,
+which is what makes the diff appear in a review; `tools/json_drift.py` reads them at the
+last release and says what changed.
+
+    uv run python tools/json_shots.py            # rewrite the payloads
+    uv run python tools/json_shots.py --check     # say what is stale, write nothing
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "tests" / "__json__"
+
+# Reads only, and every one of them takes `--json`. A command that *acts* is not here for
+# the reason it is not in the captures either: recording it would mean running it.
+#
+# `env`, `doctor` and `config show` are absent for a different reason — they answer about
+# the machine the recorder runs on rather than about the estate, so their payload is not
+# reproducible anywhere else.
+SHOTS: tuple[tuple[str, list[str]], ...] = (
+    ("vm-list", ["vm", "list"]),
+    ("vm-info", ["vm", "info", "zbox-35"]),
+    ("vm-template-list", ["vm", "template", "list"]),
+    ("host-list", ["host", "list"]),
+    ("host-info", ["host", "info", "esxi11.zcli-qa.zpod.io"]),
+    ("cluster-list", ["cluster", "list"]),
+    ("cluster-info", ["cluster", "info", "mgmt-domain-cl01"]),
+    ("datastore-list", ["datastore", "list"]),
+    ("datastore-info", ["datastore", "info", "NFS-01"]),
+    ("datastore-cluster-list", ["datastore", "cluster", "list"]),
+    ("datastore-cluster-info", ["datastore", "cluster", "info", "sddc-ds-cluster"]),
+    ("network-list", ["network", "list"]),
+    ("network-info", ["network", "info", "mgmt-domain-cl01-vds01-pg-vm-mgmt"]),
+    ("pool-list", ["pool", "list"]),
+    ("pool-info", ["pool", "info", "Resources"]),
+    ("vapp-list", ["vapp", "list"]),
+    ("vapp-info", ["vapp", "info", "zbox-lab"]),
+    ("alarm-list", ["alarm", "list"]),
+    ("find", ["find", "zbox"]),
+    ("ls", ["ls", "/"]),
+    ("ls-tree", ["ls", "/", "--tree"]),
+    ("related", ["related", "zbox-35"]),
+    # `task` is absent: the fixture has no task manager to page through — the demo's
+    # running tasks are drawn from a recorded list, not from vCenter's history — so the
+    # command exits 5 here rather than printing an empty payload. It is covered live.
+    ("event", ["event", "esxi11.zcli-qa.zpod.io", "-n", "8"]),
+)
+
+
+def payload(argv: list[str]) -> object:
+    """One command's `--json`, run in this process against the recorded estate."""
+    import typer
+    from typer.testing import CliRunner
+
+    from zcli_vsphere import inventory
+    from zcli_vsphere.cli import Ctx, main
+    from zcli_vsphere.demo import DemoSession
+
+    session = DemoSession()
+    saved = Ctx.session
+    Ctx.session = lambda self, name=None: session          # type: ignore[assignment]
+    inventory.forget(session) if hasattr(inventory, "forget") else None
+
+    wrapper = typer.Typer(add_completion=False)
+
+    @wrapper.command()
+    def _entry() -> None:
+        main()
+
+    try:
+        argv_saved = sys.argv
+        sys.argv = ["zcli-vsphere", "--json", *argv]
+        buffer = StringIO()
+        with redirect_stdout(buffer):
+            result = CliRunner().invoke(wrapper, [])
+        text = buffer.getvalue() or result.stdout
+    finally:
+        Ctx.session = saved                                 # type: ignore[assignment]
+        sys.argv = argv_saved
+
+    if result.exit_code != 0 and not text.strip().startswith(("{", "[")):
+        raise SystemExit(f"{' '.join(argv)} exited {result.exit_code}: {text[:400]}")
+    return json.loads(text)
+
+
+def written(name: str, data: object) -> str:
+    """The file's text. Sorted and indented, because the diff is the point."""
+    return json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def record(check: bool = False) -> int:
+    OUT.mkdir(parents=True, exist_ok=True)
+    stale, wrote = [], 0
+    for name, argv in SHOTS:
+        text = written(name, payload(argv))
+        path = OUT / f"{name}.json"
+        if path.exists() and path.read_text() == text:
+            continue
+        stale.append(name)
+        if not check:
+            path.write_text(text)
+            wrote += 1
+    current = {f"{name}.json" for name, _argv in SHOTS}
+    for extra in sorted(OUT.glob("*.json")):
+        if extra.name not in current:
+            stale.append(f"{extra.stem} (no longer recorded)")
+            if not check:
+                extra.unlink()
+    if check:
+        print(f"{len(stale)} payload(s) stale: {', '.join(stale) or 'none'}")
+    else:
+        print(f"wrote {wrote} of {len(SHOTS)} payloads to {OUT.relative_to(ROOT)}")
+    return len(stale)
+
+
+if __name__ == "__main__":
+    raise SystemExit(1 if record("--check" in sys.argv) and "--check" in sys.argv else 0)

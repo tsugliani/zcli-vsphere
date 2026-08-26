@@ -1,0 +1,90 @@
+[
+  {
+    "hosts": 3,
+    "moref": "dvportgroup-21",
+    "name": "mgmt-domain-cl01-DVUplinks-20",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-DVUplinks-20",
+    "ports": 6,
+    "switch": "mgmt-domain-cl01-vds01",
+    "type": "pg",
+    "vlan": "0-4094",
+    "vms": 0
+  },
+  {
+    "hosts": 3,
+    "moref": "dvportgroup-22",
+    "name": "mgmt-domain-cl01-vds01-pg-esx-mgmt",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-esx-mgmt",
+    "ports": 3,
+    "switch": "mgmt-domain-cl01-vds01",
+    "type": "pg",
+    "vlan": null,
+    "vms": 0
+  },
+  {
+    "hosts": 3,
+    "moref": "dvportgroup-23",
+    "name": "mgmt-domain-cl01-vds01-pg-vm-mgmt",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vm-mgmt",
+    "ports": 15,
+    "switch": "mgmt-domain-cl01-vds01",
+    "type": "pg",
+    "vlan": null,
+    "vms": 20
+  },
+  {
+    "hosts": 3,
+    "moref": "dvportgroup-24",
+    "name": "mgmt-domain-cl01-vds01-pg-vmotion",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vmotion",
+    "ports": 8,
+    "switch": "mgmt-domain-cl01-vds01",
+    "type": "pg",
+    "vlan": 10,
+    "vms": 0
+  },
+  {
+    "hosts": 3,
+    "moref": "dvportgroup-25",
+    "name": "mgmt-domain-cl01-vds01-pg-vsan",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vsan",
+    "ports": 8,
+    "switch": "mgmt-domain-cl01-vds01",
+    "type": "pg",
+    "vlan": 20,
+    "vms": 0
+  },
+  {
+    "hosts": 3,
+    "moref": "dvportgroup-76",
+    "name": "VLAN42",
+    "path": "/mgmt-domain-dc01/network/VLAN42",
+    "ports": 8,
+    "switch": "mgmt-domain-cl01-vds01",
+    "type": "pg",
+    "vlan": 42,
+    "vms": 0
+  },
+  {
+    "hosts": 3,
+    "moref": "dvportgroup-77",
+    "name": "VLAN43",
+    "path": "/mgmt-domain-dc01/network/VLAN43",
+    "ports": 8,
+    "switch": "mgmt-domain-cl01-vds01",
+    "type": "pg",
+    "vlan": 43,
+    "vms": 0
+  },
+  {
+    "hosts": 3,
+    "moref": "dvportgroup-80",
+    "name": "VLAN44",
+    "path": "/mgmt-domain-dc01/network/VLAN44",
+    "ports": 8,
+    "switch": "mgmt-domain-cl01-vds01",
+    "type": "pg",
+    "vlan": 44,
+    "vms": 0
+  }
+]

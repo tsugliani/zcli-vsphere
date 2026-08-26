@@ -1,0 +1,38 @@
+[
+  {
+    "message": "User administrator@zcli-qa.zpod.io@10.60.10.44 logged in as VMware vim-java 1.0; session 52a1c0de-9f3b-4a7c-8e21-6d5f0b2c9a11 established over the vSphere API",
+    "time": "2026-07-28 11:03:25",
+    "type": "UserLoginSessionEvent",
+    "user": "administrator@zcli-qa.zpod.io"
+  },
+  {
+    "message": "zbox-03 on esxi11.zcli-qa.zpod.io in mgmt-domain-dc01 is powered on",
+    "time": "2026-07-28 10:57:25",
+    "type": "VmPoweredOnEvent",
+    "user": "administrator@zcli-qa.zpod.io"
+  },
+  {
+    "message": "Alarm 'Certificate Status' on vcsa.zcli-qa.zpod.io changed from Green to Red",
+    "time": "2026-07-28 10:48:25",
+    "type": "AlarmStatusChangedEvent",
+    "user": "system"
+  },
+  {
+    "message": "DRS migrated zbox-03 from esxi12.zcli-qa.zpod.io to esxi11.zcli-qa.zpod.io in cluster mgmt-domain-cl01 in mgmt-domain-dc01",
+    "time": "2026-07-28 10:32:25",
+    "type": "DrsVmMigratedEvent",
+    "user": "system"
+  },
+  {
+    "message": "Task: Deploy OVF template",
+    "time": "2026-07-28 10:15:25",
+    "type": "TaskEvent",
+    "user": "administrator@zcli-qa.zpod.io"
+  },
+  {
+    "message": "Reconfigured zbox-04 on esxi13.zcli-qa.zpod.io in mgmt-domain-dc01. Modified: config.hardware.memoryMB: 4096 -> 8192",
+    "time": "2026-07-28 09:59:25",
+    "type": "VmReconfiguredEvent",
+    "user": "administrator@zcli-qa.zpod.io"
+  }
+]

@@ -1,0 +1,62 @@
+[
+  {
+    "moref": "vm-46",
+    "name": "zbox-03",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-03",
+    "type": "vm"
+  },
+  {
+    "moref": "vm-47",
+    "name": "zbox-04",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab/zbox-04",
+    "type": "vm"
+  },
+  {
+    "moref": "vm-44",
+    "name": "zbox-35",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-35",
+    "type": "vm"
+  },
+  {
+    "moref": "vm-45",
+    "name": "zbox-36",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-36",
+    "type": "vm"
+  },
+  {
+    "moref": "vm-72",
+    "name": "zbox-41",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-41",
+    "type": "vm"
+  },
+  {
+    "moref": "vm-73",
+    "name": "zbox-42",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-42",
+    "type": "vm"
+  },
+  {
+    "moref": "vm-51",
+    "name": "zbox-duplicate",
+    "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
+    "type": "vm"
+  },
+  {
+    "moref": "vm-52",
+    "name": "zbox-duplicate",
+    "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
+    "type": "vm"
+  },
+  {
+    "moref": "vm-101",
+    "name": "zbox-13.6",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.6",
+    "type": "tpl"
+  },
+  {
+    "moref": "resgroup-v48",
+    "name": "zbox-lab",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources/zbox-lab",
+    "type": "va"
+  }
+]

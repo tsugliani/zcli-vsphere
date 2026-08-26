@@ -1,0 +1,8 @@
+[
+  {
+    "moref": "datacenter-3",
+    "name": "mgmt-domain-dc01",
+    "path": "/mgmt-domain-dc01",
+    "type": "dc"
+  }
+]

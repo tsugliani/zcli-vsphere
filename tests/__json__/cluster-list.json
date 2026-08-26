@@ -1,0 +1,14 @@
+[
+  {
+    "cpu": 148464,
+    "drs": "fullyAutomated",
+    "evc": null,
+    "ha": true,
+    "hosts": 3,
+    "mem": 412300935168,
+    "moref": "domain-c9",
+    "name": "mgmt-domain-cl01",
+    "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01",
+    "type": "cl"
+  }
+]

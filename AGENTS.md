@@ -35,6 +35,7 @@ often invalidates three files you did not touch.**
 | a TUI screen | `pytest -m snapshot --snapshot-update`, then `tools/readme_shots.py` |
 | the lab estate itself | `tools/record_estate.py <env>`, then everything for a TUI screen |
 | a CLI capture (needs a live vCenter) | `tools/cli_shots.py <env>`, then `tools/readme_shots.py` |
+| anything a command *prints as JSON* | `tools/json_shots.py` — no vCenter; it reads the recorded estate |
 | `zcli_vsphere/__init__.py` (the version) | all of the above |
 
 All of them take `uv run python tools/<name>.py`. `readme_commands.py` and
@@ -70,7 +71,7 @@ So read what a failure is telling you before changing anything:
   here almost always mean a generator needs re-running, and the message names which one.
 - **`test_packaging.py`** — `pyproject.toml` and the PEP 723 block in `zcli-vsphere.py`
   declare the same dependencies; the wheel installs and runs.
-- **`test_release.py`** — the three release-time rules in section 4.
+- **`test_release.py`** — the four release-time rules in section 4.
 - **`test_tui_snapshot.py`** — 86 SVG exports of real screens. A diff is a layout change;
   look at `snapshot_report.html` before accepting one.
 
@@ -106,7 +107,7 @@ Two things stop it now, and neither is yours to relax:
 If you need a config to exist for something you are running by hand, point
 `ZCLI_VSPHERE_CONFIG_DIR` at a temporary directory. Never at the real one.
 
-## 4 · The three release-time rules
+## 4 · The four release-time rules
 
 Each was added because the thing it checks had already gone wrong silently. Do not weaken
 any of them; if your change makes one fail, the change is what needs looking at.
@@ -128,7 +129,13 @@ any of them; if your change makes one fail, the change is what needs looking at.
    `tools/release_notes.py`, run from `.github/workflows/release.yml` when a `v*` tag is
    pushed. The notes are *read from* `CHANGELOG.md`, never written twice. Publishing can
    never create a tag it cannot find.
-3. **The agent skill is generated from the command tree.** `tools/agent_skill.py`. A person
+3. **`--json` is recorded and compared against the last release.** `tools/json_shots.py`
+   writes what every read-only command prints for the estate in this repository, and
+   `tools/json_drift.py` — reported beside the screenshots on every run — says what changed
+   since the last tag. A key that *vanished* or *changed type* fails the suite, because a
+   script reading it breaks on upgrade and nothing else here was looking; a value that
+   moved does not, because the estate is re-recorded from a lab that moves.
+4. **The agent skill is generated from the command tree.** `tools/agent_skill.py`. A person
    who types a renamed command gets an error and moves on; an agent that reads `net list`
    from a stale file picks something else that runs, and the wrong thing running is a worse
    ending.
