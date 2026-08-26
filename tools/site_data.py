@@ -1821,6 +1821,40 @@ CHAPTER_PAGES: tuple[Page, ...] = (
           </div>
         </section>
 
+        <section class="ref" id="vsan-files">
+          <h3>Putting a file on a vSAN datastore</h3>
+          <p class="eyebrow">The root holds objects; a file needs a folder</p>
+          <div class="prose">
+          <p>Uploading to the root of a vSAN datastore does not work, and it fails in the
+          most expensive way: vCenter accepts the request, takes the whole transfer, and
+          then answers <code>HTTP 500</code> with an empty body. Broadcom&#x27;s own
+          procedure starts by selecting a folder — <em>&quot;You must upload a vmdk file to
+          virtual machine home folder&quot;</em> — because every folder on vSAN is its own
+          object, and a file beside them belongs to none of them. It also inherits the
+          datastore&#x27;s default storage policy rather than any policy it had
+          before.</p>
+          <p>So the sequence is a directory first, then the file into it. Both spellings of
+          the target work, and the file keeps its own name when the target is a
+          folder:</p>
+          <pre class="term">$ zcli-vsphere datastore files mkdir mgmt-domain-cl01-ds-vsan01:/ISOS
+   <span class="g">✓</span> created     mgmt-domain-cl01-ds-vsan01:/ISOS
+
+$ zcli-vsphere datastore files upload ./zbox-13.6.ova mgmt-domain-cl01-ds-vsan01:/ISOS/
+   upload     <span class="g">━━━━━━━━━━━━━━━━━━━━━━━━━━━━</span> 100%  zbox-13.6.ova  1003 MB
+   <span class="g">✓</span> wrote       mgmt-domain-cl01-ds-vsan01:/ISOS/zbox-13.6.ova   1003 MB
+
+$ zcli-vsphere datastore files upload ./zbox-13.6.ova mgmt-domain-cl01-ds-vsan01:/plop
+   <span class="r">✗ usage</span>  mgmt-domain-cl01-ds-vsan01 does not allow uploading to the root directory
+           <span class="m">You must upload a vmdk file to virtual machine home folder on a vSAN datastore,
+           it will also inherit the default storage policy.</span>
+           fix: zcli-vsphere datastore files mkdir mgmt-domain-cl01-ds-vsan01:/ISOS</pre>
+          <p class="aside">The refusal happens before a byte leaves, because the
+          datastore&#x27;s type is on its row and the target&#x27;s parent is either the root
+          or it is not. The dry run refuses the same thing rather than printing a plan for a
+          transfer that cannot work.</p>
+          </div>
+        </section>
+
         <section class="ref" id="vsan-sources">
           <h3>Sources</h3>
           <p class="eyebrow">The numbers above are Broadcom's; the measurements are this lab's</p>
@@ -1838,6 +1872,11 @@ CHAPTER_PAGES: tuple[Page, ...] = (
             <li><a rel="noopener" href="https://techdocs.broadcom.com/us/en/vmware-cis/vsan/vsan/8-0/vsan-administration/device-management-in-a-vsan-cluster/managing-storage-devices-in-vsan-cluster/create-a-disk-group-or-storage-pool-in-vsan-cluster.html">Create
               a disk group or storage pool</a> — one storage pool per host on ESA whatever
               the device count, against OSA's cache device in front of capacity devices.</li>
+            <li><a rel="noopener" href="https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-0/vsan-deployment-administration-and-monitoring/administering-vmware-vsan/configuring-and-managing-a-vsan-cluster/upload-files-or-folders-to-vsan-datastores.html">Upload
+              files or folders to vSAN datastores</a> — the procedure that selects a folder
+              first, the sentence this tool quotes when it refuses an upload to the root,
+              and the note that an uploaded vmdk inherits the datastore&#x27;s default
+              policy rather than the one it came with.</li>
             <li><a rel="noopener" href="https://techdocs.broadcom.com/us/en/vmware-cis/vsan/vsan/8-0/planning-and-deployment/designing-and-sizing-a-virtual-san-cluster/designing-and-sizing-virtual-san-hosts.html">Designing
               and sizing vSAN hosts</a> — the failure-domain difference: a disk group is
               lost with its cache device, and ESA's pool has no such single point.</li>

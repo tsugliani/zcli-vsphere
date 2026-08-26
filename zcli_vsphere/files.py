@@ -414,24 +414,26 @@ def upload(session, datastore, local: Path, path: DsPath, *,
 
 
 def refuse_a_file_at_a_vsan_root(store_type: str, target: DsPath) -> None:
-    """vSAN keeps files inside a namespace object, never loose at the root.
+    """vSAN keeps files inside a folder, never loose at the root.
 
-    A vSAN datastore's root holds *objects* — one namespace directory per VM, plus the ones
-    vSphere makes for itself — and a file written beside them belongs to no object. vCenter
-    accepts the request, transfers what it is given and then answers **HTTP 500 with an
-    empty body**, so the upload fails a gigabyte in with nothing that says why.
+    Every folder on a vSAN datastore is its own object — a VM's home namespace, or one made
+    for the purpose — and a file written beside them belongs to none of them. vCenter takes
+    the whole upload before it decides that, and answers **HTTP 500 with an empty body**, so
+    a gigabyte of ISO fails a minute in with nothing that says why.
 
     Knowable in advance, so it is answered in advance: the type is on the datastore's row
-    and the target's parent is either the root or it is not.
+    and the target's parent is either the root or it is not. The wording of the detail is
+    Broadcom's own, from their page on uploading to a vSAN datastore — which the website's
+    vSAN reference links, so the sentence is here and the citation is where somebody
+    reading about vSAN will meet it.
     """
     if str(store_type).lower() != "vsan" or target.parent.path:
         return
     raise UsageError(
-        f"{target.store} is a vSAN datastore, and its root holds objects rather than files",
-        detail="every file on vSAN lives inside a namespace directory — one per VM, plus "
-               "the ones vSphere keeps for itself. vCenter answers a file written beside "
-               "them with HTTP 500, after transferring it",
-        hint=f"zcli-vsphere datastore files mkdir {target.store}:/ISOS, then upload into it",
+        f"{target.store} does not allow uploading to the root directory",
+        detail="You must upload a vmdk file to virtual machine home folder on a vSAN "
+               "datastore, it will also inherit the default storage policy.",
+        hint=f"zcli-vsphere datastore files mkdir {target.store}:/ISOS",
     )
 
 

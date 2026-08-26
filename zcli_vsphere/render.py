@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import json
 import pathlib
+import textwrap
 from typing import Any
 
 from rich.console import Console
@@ -807,8 +808,13 @@ def print_error(exc, *, verbose: bool = False) -> None:
 
     pad = " " * (len(exc.label) + 6)
     if exc.detail:
+        # Wrapped to the terminal *inside* the pad. Rich wraps a long line at the console
+        # width and starts the continuation in column zero, which put half a sentence
+        # against the left edge under a message indented eleven cells.
+        room = max(24, console().width - len(pad) - 1)
         for line in str(exc.detail).splitlines():
-            out.print(Text(pad + line.strip(), style="crit" if not verbose else "muted"))
+            for piece in textwrap.wrap(line.strip(), width=room) or [""]:
+                out.print(Text(pad + piece, style="crit" if not verbose else "muted"))
 
     near = getattr(exc, "near", None)
     if near:

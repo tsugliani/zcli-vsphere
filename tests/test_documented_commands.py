@@ -74,6 +74,9 @@ FIXTURE_CANNOT: dict[str, str] = {
 DOCUMENTED_FAILURES: dict[str, int] = {
     "find vcsa --type vm --fields name,nope": 2,     # unknown field, with the list of real ones
     "vm info zbox-35 --section nope": 2,             # unknown section, with the list of real ones
+    # The vSAN reference shows the refusal itself: an upload to the root of a vSAN
+    # datastore, which vCenter would answer with HTTP 500 after taking the whole transfer.
+    "datastore files upload ./zbox-13.6.ova mgmt-domain-cl01-ds-vsan01:/plop": 2,
 }
 
 # 0 did it · 4 no such object in *this* estate · 1 a confirmation nobody answered.

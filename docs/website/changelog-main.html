@@ -973,10 +973,13 @@
 <li><strong><code>datastore files upload</code> to the root of a vSAN datastore transferred the file and then
 failed.</strong> <code>upload x.ova vsan01:/plop</code> and <code>…:/test.iso</code> both answered <em>HTTP 500 Internal
 Server Error</em> with an empty body — a minute of upload for a message that says nothing.
-vSAN's root holds <em>objects</em>, one namespace directory per VM, and a file written beside
-them belongs to none of them. The datastore's type is on its row, so it is refused before
-the first byte now, with the <code>mkdir</code> that makes a place for it; the dry run refuses it
-too, rather than printing a plan for a transfer that cannot work.</li>
+vSAN's root holds <em>objects</em>, one folder per VM, and a file written beside them belongs to
+none of them. The datastore's type is on its row, so it is refused before the first byte
+now — <em>&quot;You must upload a vmdk file to virtual machine home folder on a vSAN datastore,
+it will also inherit the default storage policy&quot;</em>, Broadcom's own sentence — with the
+<code>mkdir</code> that makes a place for it. The dry run refuses it too, rather than printing a
+plan for a transfer that cannot work, and the website's vSAN reference gained a section
+on it with the link to their page.</li>
 <li><strong><code>datastore files upload</code> into a directory failed on vSAN.</strong> <code>upload x.ova vsan01:/SPECIAL/</code> answered <em>HTTP 405 Method Not Allowed</em> while the same command against
 NFS worked, and naming the file explicitly worked on both. On vSAN a directory <em>is</em> an
 object UUID and the name anybody uses is a symlink beside it, so asking &quot;is there an

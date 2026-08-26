@@ -14,6 +14,7 @@ class ZcliError(Exception):
 
     ``hint`` is the next command to run, printed under the message. ``detail`` holds
     the underlying fault text — usually the most useful part when vSphere refuses.
+
     """
 
     exit_code = 1

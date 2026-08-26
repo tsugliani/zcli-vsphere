@@ -547,6 +547,11 @@ def test_only_vsan_refuses_a_file_at_its_root():
     with pytest.raises(UsageError) as raised:
         files_mod.refuse_a_file_at_a_vsan_root("vsan", files_mod.DsPath("vsan01", "x.iso"))
     assert "mkdir" in (raised.value.hint or ""), "the refusal has to say the way through"
+    # Broadcom's own sentence, quoted rather than paraphrased: their page is what the
+    # website's vSAN reference links, and a rule enforced on somebody else's behalf should
+    # be recognisable to somebody who has read theirs.
+    assert "virtual machine home folder" in (raised.value.detail or "")
+    assert "storage policy" in (raised.value.detail or "")
 
     # Deeper than the root is fine on vSAN too.
     files_mod.refuse_a_file_at_a_vsan_root("vsan", files_mod.DsPath("vsan01", "ISOS/x.iso"))
