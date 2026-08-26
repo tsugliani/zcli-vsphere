@@ -1853,6 +1853,69 @@ def test_a_global_option_works_on_either_side_of_the_command(monkeypatch):
     assert '"moref": "vm-1"' in result.output
 
 
+def test_every_spelling_of_the_verbosity_flag_works_from_every_position():
+    """Reported: `zcli-vsphere ls -vv` answered *No such option: -vv* while `ls -v` worked.
+
+    Both are the same flag. `-v` was in the hoisting table and `-vv` was not — the table
+    matches exact tokens — so one was moved in front of the subcommand and the other was
+    left for `ls` to refuse. A flag whose position rules change with how many times you
+    press the key is a flag nobody can hold in their head, so the count is read out of
+    argv before Click sees it, from anywhere, in any spelling.
+    """
+    from zcli_vsphere.cli import strip_verbosity
+
+    # Repeated v's add up, wherever they are written.
+    assert strip_verbosity(["ls"]) == (["ls"], 0)
+    assert strip_verbosity(["ls", "-v"]) == (["ls"], 1)
+    assert strip_verbosity(["ls", "-vv"]) == (["ls"], 2)
+    assert strip_verbosity(["-vv", "ls"]) == (["ls"], 2)
+    assert strip_verbosity(["ls", "-vvvv"]) == (["ls"], 4)
+    assert strip_verbosity(["-v", "vm", "list", "-v"]) == (["vm", "list"], 2)
+    assert strip_verbosity(["--verbose", "ls"]) == (["ls"], 1)
+
+    # A number names a rung instead of counting to it — which is the only way to ask for
+    # silence back from something that has already asked for noise.
+    assert strip_verbosity(["vm", "list", "-v", "3"]) == (["vm", "list"], 3)
+    assert strip_verbosity(["-v3", "vm", "list"]) == (["vm", "list"], 3)
+    assert strip_verbosity(["-v=3", "vm", "list"]) == (["vm", "list"], 3)
+    assert strip_verbosity(["--verbose=2", "ls"]) == (["ls"], 2)
+    assert strip_verbosity(["vm", "list", "--verbose", "4"]) == (["vm", "list"], 4)
+    assert strip_verbosity(["-v", "0", "ls"]) == (["ls"], 0)
+
+    # Only a single digit is taken, so a flag at the end of a line cannot swallow an
+    # argument that happens to be a number. `folder create /dc/vm/lab/2026` is a real
+    # command in this suite.
+    assert strip_verbosity(["folder", "create", "/dc/vm/2026", "-v", "2026"]) == (
+        ["folder", "create", "/dc/vm/2026", "2026"], 1)
+
+    # Past `--`, a token is an argument even when it looks like a flag.
+    assert strip_verbosity(["vm", "keys", "--", "-vv"]) == (
+        ["vm", "keys", "--", "-vv"], 0)
+
+
+def test_the_verbosity_reaching_click_is_one_canonical_token(monkeypatch):
+    """What `main()` hands on: the count, in front of the subcommand, spelled the one way
+    a counting option can read. Everything else about `-v` is decided before Click runs,
+    and this is the seam where the two meet."""
+    import sys
+
+    from zcli_vsphere import cli as cli_mod
+
+    seen: list[list[str]] = []
+    monkeypatch.setattr(cli_mod, "_run", lambda: seen.append(list(sys.argv)))
+    monkeypatch.setattr(cli_mod, "_write_svg", lambda: None)
+
+    monkeypatch.setattr(sys, "argv", ["zcli-vsphere", "vm", "list", "-vv", "--json"])
+    cli_mod.main()
+    assert seen[-1] == ["zcli-vsphere", "-vv", "--json", "vm", "list"]
+    assert cli_mod.VERBOSITY == 2, "the handlers that run after Click read this"
+
+    monkeypatch.setattr(sys, "argv", ["zcli-vsphere", "ls"])
+    cli_mod.main()
+    assert seen[-1] == ["zcli-vsphere", "ls"], "no flag typed, none invented"
+    assert cli_mod.VERBOSITY == 0
+
+
 def test_a_command_keeps_an_option_it_declares_itself(monkeypatch):
     """The risk the hoisting creates, tested rather than assumed.
 
@@ -5781,3 +5844,86 @@ def test_ssh_says_why_when_there_is_nothing_to_connect_to(monkeypatch):
     off = dict(VM_ROW, **{"runtime.powerState": "poweredOff"})
     stopped = _ssh_run(monkeypatch, ["vm", "ssh", "zbox-01"], row=off)
     assert stopped.execed == [] and "not running" in stopped.output, stopped.output
+
+
+def test_vapp_rm_takes_the_vms_with_it(monkeypatch):
+    """Reported: `vapp rm` printed **⚠ DESTRUCTIVE**, listed its members as `relocate`, and
+    left them running — only the container went.
+
+    vCenter's `destroyWithParent` is what `Destroy_Task` reads, and it is *false* for a VM
+    moved into a vApp after the fact, which is how every vApp this tool builds is built. So
+    the command and the outcome disagreed, and the one worth keeping is the one the
+    operator asked for: `rm` removes the vApp and what is in it. `--keep-vms` is how to keep
+    them, which is what it is for.
+    """
+    from types import SimpleNamespace as N
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import vapps
+
+    updated: list = []
+    destroyed: list = []
+
+    class _Vapp:
+        name = "app1"
+        # Real references: pyVmomi type-checks `EntityConfigInfo.key` against
+        # `vim.ManagedEntity`, which is the same reason the fixture's vApp is built the way
+        # it is.
+        vm = [vim.VirtualMachine("vm-1"), vim.VirtualMachine("vm-2")]
+
+        def UpdateVAppConfig(self, spec):  # noqa: N802 - vSphere's own spelling
+            updated.append(spec)
+
+        def Destroy_Task(self):  # noqa: N802
+            destroyed.append(True)
+            return N()
+
+    monkeypatch.setattr(vapps, "task", lambda handle, **kw: None)
+    monkeypatch.setattr(vapps, "members", lambda session, vapp: [
+        N(name="a", moref="vm-1", destroy_with_parent=False, power_state="poweredOn"),
+        N(name="b", moref="vm-2", destroy_with_parent=False, power_state="poweredOff"),
+    ])
+
+    result = vapps.destroy(None, _Vapp())
+
+    assert destroyed == [True]
+    assert result["destroyed"] == ["a", "b"], "the members are reported as going"
+    assert result["kept"] == []
+    assert len(updated) == 1, "the flag is set once, for the whole container"
+    assert {entry.key._moId for entry in updated[0].entityConfig} == {"vm-1", "vm-2"}
+    assert all(entry.destroyWithParent for entry in updated[0].entityConfig)
+
+
+def test_vapp_rm_with_keep_vms_still_moves_them_out_and_touches_no_flag(monkeypatch):
+    """The other half: `--keep-vms` is the escape hatch, and it must not have become the
+    thing that quietly destroys them."""
+    from types import SimpleNamespace as N
+
+    from pyVmomi import vim
+
+    from zcli_vsphere import vapps
+
+    moved: list = []
+    updated: list = []
+
+    class _Vapp:
+        name = "app1"
+        vm = [vim.VirtualMachine("vm-1")]
+
+        def UpdateVAppConfig(self, spec):  # noqa: N802
+            updated.append(spec)
+
+        def Destroy_Task(self):  # noqa: N802
+            return N()
+
+    pool = N(MoveIntoResourcePool=lambda objs: moved.extend(objs))
+    monkeypatch.setattr(vapps, "task", lambda handle, **kw: None)
+    monkeypatch.setattr(vapps, "members", lambda session, vapp: [
+        N(name="a", moref="vm-1", destroy_with_parent=False, power_state="poweredOn")])
+
+    result = vapps.destroy(None, _Vapp(), keep_vms=True, relocate_pool=pool)
+
+    assert [vm._moId for vm in moved] == ["vm-1"]
+    assert result["kept"] == ["a"] and result["destroyed"] == []
+    assert updated == [], "nothing was marked to go with the container"

@@ -988,7 +988,7 @@ def register(vm_app: typer.Typer) -> None:
                 f"{row['name']}: {human_bytes(committed)} of disk"
                 + (f", {plural(count, 'snapshot')}" if count else "")
             )
-        _confirm(state, "DESTROY — disks and snapshots are lost", rows,
+        _confirm(state, "DESTROY — Virtual Machine and related files will be DELETED !", rows,
                  "\n    ".join(detail_lines), yes=yes)
         _report(state, _bulk(state, rows, lambda r: ops.destroy(r["obj"])), "destroy")
 

@@ -66,7 +66,7 @@
       "cpu": {
         "cores_per_socket": 2,
         "hot_add": false,
-        "usage_mhz": 61,
+        "usage_mhz": 30,
         "vcpu": 2
       },
       "memory": {
@@ -89,8 +89,8 @@
     "utilisation": {
       "cpu": {
         "max_mhz": 6186,
-        "mhz": 61,
-        "percent": 1.0
+        "mhz": 30,
+        "percent": 0.5
       },
       "memory": {
         "active_mb": 40,

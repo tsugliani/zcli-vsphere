@@ -423,16 +423,62 @@ def test_non_interactive_implies_yes():
     assert ctx.obj.yes is True, "--non-interactive has to imply --yes, or it still prompts"
 
 
-def test_the_second_v_reaches_trace():
-    """`-v` is debug and `-vv` is the protocol tier. There is no third level, and the
-    ladder is what says so: truncating it would leave `-vv` silently equal to `-v`, which
-    is what it *was* for as long as nothing was logged at TRACE."""
+def test_the_ladder_is_one_rung_per_v_and_silent_without_one():
+    """The whole contract of `-v`, in the one place that decides it.
+
+    Nothing on the console by default is the rung that matters: the console sink used to
+    start at WARNING, which let ERROR through, so every failed command printed itself twice
+    — once as `ERROR cli exit 4 · not found: ...` and once as the `✗ not found` the
+    renderer draws. The second one is the answer; the first one was a log record standing
+    in the middle of it.
+    """
     from zcli_vsphere import log as log_mod
 
-    assert log_mod.LEVELS[1] == "DEBUG"
-    assert log_mod.LEVELS[2] == "TRACE"
-    assert log_mod.LEVELS[min(9, len(log_mod.LEVELS) - 1)] == "TRACE", (
-        "-vvv and beyond must clamp to the top of the ladder, not fall off it")
+    assert log_mod.console_level(0) is None, (
+        "a run nobody asked for logging from prints the command's output and nothing else")
+    assert log_mod.console_level(1) == "ERROR"
+    assert log_mod.console_level(2) == "INFO"
+    assert log_mod.console_level(3) == "DEBUG"
+    assert log_mod.console_level(4) == "TRACE"
+    assert log_mod.console_level(9) == "TRACE", (
+        "-vvvvvvvvv and beyond must clamp to the top of the ladder, not fall off it")
+    assert log_mod.console_level(-1) is None, "a negative count is not a level"
+
+
+def test_the_traceback_needs_more_than_the_error_rung():
+    """`-v` is a level, not a debugger. It turns the error line on; the traceback under it
+    belongs to DEBUG, where somebody has already said they are reading the log."""
+    from zcli_vsphere import log as log_mod
+
+    assert log_mod.TRACEBACK_AT == 3
+    assert log_mod.LEVELS[log_mod.TRACEBACK_AT - 1] == "DEBUG"
+
+
+def test_no_console_sink_is_added_without_a_v(tmp_path, monkeypatch):
+    """Asserted at the sink and not only at the ladder, because the two have disagreed:
+    the level was computed correctly and the sink was added anyway."""
+    import sys
+
+    from loguru import logger
+
+    from zcli_vsphere import log as log_mod
+
+    monkeypatch.setenv("ZCLI_VSPHERE_STATE_DIR", str(tmp_path))
+    added: list[object] = []
+    real_add = logger.add
+
+    def watch(sink, **kwargs):
+        added.append(sink)
+        return real_add(sink, **kwargs)
+
+    monkeypatch.setattr(logger, "add", watch)
+
+    log_mod.setup(verbose=0)
+    assert sys.stderr not in added, "a default run must not open a console sink"
+
+    added.clear()
+    log_mod.setup(verbose=1)
+    assert sys.stderr in added, "-v must open one"
 
 
 def test_a_property_read_the_prefetch_missed_says_so(tmp_path, monkeypatch):
@@ -467,3 +513,117 @@ def test_a_property_read_the_prefetch_missed_says_so(tmp_path, monkeypatch):
         "as one")
     assert any("annotation" in line and "Fake" in line for line in lines), (
         f"the lazy read was not named at TRACE: {lines}")
+
+
+def test_the_run_clock_starts_at_the_entry_point_and_is_reported_at_the_end():
+    """What a run cost, from before the arguments were read to after the wire went quiet.
+
+    Asked for while reading a `-vvvv` run: every line has a timestamp and none of them
+    says how long the whole thing took, so the reader is left subtracting the first from
+    the last — and the last line was a `Logout` two round trips *after* the answer.
+    """
+    from loguru import logger
+
+    from zcli_vsphere import telemetry
+
+    said: list[str] = []
+    logger.remove()
+    logger.add(said.append, level="TRACE", format="{level}|{message}")
+    try:
+        telemetry.start_run()
+        telemetry.finish_run()
+    finally:
+        logger.remove()
+
+    total = [line for line in said if "|total " in line]
+    assert total, f"no total was reported: {said}"
+    assert total[0].startswith("DEBUG"), (
+        "the total belongs beside the spans it summarises, not two rungs above them")
+    # Both numbers or neither: the elapsed time alone sends people to profile the tool
+    # when most of it was vCenter answering.
+    assert "round trips" in total[0] or "nothing measured" in total[0]
+
+    began = telemetry.run_began()
+    assert began != "-" and len(began.split(".")[-1]) == 6, (
+        f"the start is written to the microsecond, and it said {began!r}")
+    assert telemetry.run_elapsed() >= 0
+
+
+def test_the_span_table_is_one_rung_above_the_total_and_one_record_per_row():
+    """Thirty rows is a report, not a log line — so it waits for the rung that means
+    everything, and the one-line summary stands in for it below that.
+
+    One record per row, because the sink writes its time, level and module in front of a
+    *record*: a table sent as one record with newlines in it arrives with a single prefix
+    and every row after the first starting in column zero, under a stream where nothing
+    else does. A table is the one thing that has to line up to be readable at all.
+    """
+    from loguru import logger
+
+    from zcli_vsphere import telemetry
+
+    telemetry.reset()
+    with telemetry.span("soap.Fake.Call"):
+        pass
+
+    said: list[str] = []
+    logger.remove()
+    logger.add(said.append, level="TRACE", format="{level}|{message}")
+    try:
+        telemetry.start_run()
+        telemetry.finish_run()
+    finally:
+        logger.remove()
+        telemetry.reset()
+
+    heading = [line for line in said if "where the time went" in line]
+    assert heading and heading[0].startswith("TRACE"), f"not at TRACE: {said}"
+
+    rows = [line for line in said if "soap.Fake.Call" in line]
+    assert rows, f"the span is not in the table: {said}"
+    assert rows[0].startswith("TRACE|"), "every row is its own record, at the same level"
+    # Each record ends in one newline of the sink's own; none may contain another.
+    assert not any("\n" in line.rstrip("\n") for line in said), (
+        "a record with a newline in it is a table the sink cannot indent")
+
+
+def test_a_session_is_logged_out_once():
+    """`Disconnect` reads `si.content`, which is a call — so against a session that has
+    already gone, the reconnect wrapper logs back *in* to answer it, and the second
+    teardown opens a session in order to close it. Two round trips, after the run had
+    finished and after the total that was supposed to be the last word."""
+    from zcli_vsphere import vsphere
+
+    class Si:
+        pass
+
+    si = Si()
+    calls: list[object] = []
+    original = vsphere.Disconnect
+    vsphere.Disconnect = calls.append
+    try:
+        vsphere.close(si)
+        vsphere.close(si)
+        vsphere._disconnect(si)          # the atexit backstop, firing later
+    finally:
+        vsphere.Disconnect = original
+        vsphere._CLOSED.discard(id(si))
+
+    assert calls == [si], f"logged out {len(calls)} times"
+
+
+def test_the_cli_closes_only_the_sessions_it_opened():
+    """The registry is on the CLI rather than on `connect` on purpose.
+
+    A live test run holds *one* session for the whole file and hands it to each command by
+    replacing `Ctx.session`. A teardown that closed every session this process had opened
+    would log that one out on the way out of the first command, and the nineteen tests
+    after it would each silently reconnect.
+    """
+    from zcli_vsphere import cli as cli_mod
+
+    assert cli_mod.OPENED == [], (
+        "nothing connected in this test, so the entry point has nothing to close")
+    source = __import__("inspect").getsource(cli_mod.Ctx.session)
+    assert "OPENED.append" in source, (
+        "a session the command line opens has to be registered, or it is never closed")

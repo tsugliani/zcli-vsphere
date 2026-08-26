@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1608%20unit%20%C2%B7%20103%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1632%20unit%20%C2%B7%20103%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -567,7 +567,7 @@ both spellings invites you to wonder how they differ.
 | `network vss` | `list` · `info` |  |
 | `datastore` | `list` · `info` · `mount` · `rm` · `add` |  |
 | `datastore cluster` | `list` · `info` |  |
-| `datastore files` | `list` · `mkdir` · `upload` |  |
+| `datastore files` | `list` · `mkdir` · `upload` · `rm` |  |
 | `vapp` | `list` · `info` · `on` · `shutdown` · `suspend` · `restart` · `off` · `ip` · `create` · `clone` · `rm` · `export` | start order first, because that is what a vApp is for |
 | `vapp vm` | `add` · `rm` |  |
 | `vapp props` | `list` · `set` | the container's own inherited property set |
@@ -590,7 +590,7 @@ Full flags, output samples and TUI screens: **[docs/index.html](docs/index.html)
 | --- | --- |
 | `-e, --env NAME` | Which registered vCenter to talk to |
 | `--json` | Machine-readable output on every list/info command |
-| `-v` / `-vv` | DEBUG / full protocol payloads |
+| `-v` … `-vvvv` | Log to the screen, one level per `v`: errors, info, debug, every call and its arguments. Off with none. Also `-v 3`, and it works before or after the subcommand |
 | `-q, --quiet` | Errors only |
 | `-y, --yes` | Skip confirmations (required for destructive ops in scripts) |
 | `--non-interactive` | Never prompt — fail instead of asking. Implies `-y`. For cron and CI, where a prompt is a hang |
@@ -657,7 +657,7 @@ beside the config, which people sync:
 | macOS | `~/Library/Application Support/zcli-vsphere/zcli-vsphere.log` |
 | Windows | `%LOCALAPPDATA%\zcli-vsphere\zcli-vsphere.log` |
 
-It records at **DEBUG whatever the console flags say** — `-v`/`-vv` raise the *console* level and `-q` silences the
+It records at **DEBUG whatever the console flags say** — `-v` raises the *console* level and `-q` silences the
 console entirely, but neither touches the file. Someone who has already hit a problem does not have to reproduce it
 under `-v` to have something to send. It rotates at 10 MB and keeps 5.
 
@@ -710,7 +710,7 @@ aloud by a screen reader, and re-wrapped on a phone. It is a quarter of the byte
 one tab.
 
 Passwords, session tokens and NFC lease tickets are redacted in **every** log sink — at the sink, not the call site,
-because call sites forget — so `-vv` output and the log file are both safe to paste into an issue.
+because call sites forget — so verbose output and the log file are both safe to paste into an issue.
 
 ### Reporting something
 

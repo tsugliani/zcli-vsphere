@@ -57,6 +57,10 @@ below exist.
   ✗ esxi13: no vmkernel adapter on that subnet    ← zcli_error  (stderr, exit 5)
 ```
 
+```
+  21:15:11.423 INFO  vsphere        connect cloud vcsa…   ← zcli_log  (stderr, -v only)
+```
+
 ---
 
 ## `zcli_env_head`
@@ -276,6 +280,46 @@ note. A payload with a bar in it is a payload somebody parses with a regular exp
 
 **Today** — `render.print_list`, `pages.SECTION_DATA`, the `--json` paths in `cli/`; held by
 `tests/test_json_contract.py` and `tests/test_parity.py::test_no_info_section_carries_a_drawing`.
+
+## `zcli_log`
+
+**Structure** — Time, level, module, message, on **stderr**, in the level's colour.
+
+**Displayed** — Only when `-v` asks for it. One rung per `v`: `-v` errors, `-vv` info,
+`-vvv` debug, `-vvvv` every call and its arguments; `-v 3` names a rung instead of counting
+to it, and every spelling works before or after the subcommand. `-q` silences all of them.
+
+**Constraints** —
+
+- **Nothing without a `-v`.** The console sink started at `WARNING`, which let `ERROR`
+  through, so a failed command printed itself twice: `ERROR cli exit 4 · not found: …` and
+  then the `zcli_error` the renderer draws. The second one is the answer. The log is a
+  diagnostic channel, and a channel that speaks when nobody opened it is noise sitting in
+  the middle of the output somebody did ask for.
+- **A default-level failure is `zcli_error`'s job, never this one's.** Anything an operator
+  must act on is already drawn by the command — a host that did not mount is a red line in
+  the mount report before it is a `WARNING`. That is what lets this default to silence, and
+  it is the rule to check before adding a `log.warning` that is somebody's only clue.
+- **The file sink is unaffected.** It always records `DEBUG`, so the run that has already
+  failed does not have to be reproduced under `-v` to be reportable.
+- The traceback belongs to `-vvv` and above. `-v` is a level, not a debugger.
+- **A run says when it started and what it cost.** `started 2026-08-26 21:39:29.831742` to
+  the microsecond among the opening lines, and `total 1.148s · 73 round trips, 911ms on the
+  wire · slowest RetrievePropertiesEx 60ms` as the **last** line written — after the
+  sessions have been logged out, so it measures a run that has finished. Both halves or
+  neither: a wall-clock figure on its own sends people to profile the tool when most of it
+  was vCenter answering. `-vvvv` adds the whole span table under it, because thirty rows is
+  a report and not a log line — and it goes one record per row, because the prefix belongs
+  to a record and a table that starts in column zero under a stream that does not is a
+  table nobody reads.
+
+**Impact** — This is the difference between output and exhaust. The ladder is also the
+only thing that makes `-v` predictable enough to type without thinking: two spellings of
+one flag that disagree about where they may be written — `ls -v` worked, `ls -vv` was
+"No such option" — is a flag nobody trusts.
+
+**Today** — `log.LEVELS`, `log.console_level`, `cli.strip_verbosity`,
+`telemetry.start_run` / `finish_run`.
 
 ---
 

@@ -107,7 +107,7 @@ Never start these — they hold the terminal and wait for a person: `console`, `
 | `network vss` | `list` `info` | — |
 | `datastore` | `list` `info` | `mount` `rm` `add` |
 | `datastore cluster` | `list` `info` | — |
-| `datastore files` | `list` | `mkdir` `upload` |
+| `datastore files` | `list` | `mkdir` `upload` `rm` |
 | `vapp` | `list` `info` | `on` `shutdown` `suspend` `restart` `off` `ip` `create` `clone` `rm` `export` |
 | `vapp vm` | — | `add` `rm` |
 | `vapp props` | `list` | `set` |
@@ -129,8 +129,8 @@ Aliases exist and are deliberately not listed: `ls` is `list` under a second nam
 | --- | --- |
 | `-e`, `--env` | Which registered vCenter to use. The list views also take a comma-separated set: -e cloud,timetest. |
 | `--json`, `-j` | Machine-readable output. |
-| `-v`, `--verbose` | Repeatable: once for debug, twice for every call and its arguments. |
-| `-q`, `--quiet` | Errors only. |
+| `-v`, `--verbose` | Log to the screen, one level per v: -v errors, -vv info, -vvv debug, -vvvv every call and its arguments. Also -v 3. Off by default. |
+| `-q`, `--quiet` | The answer and nothing around it: no environment heading, no progress line, and no log however many -v are given. Errors still print. |
 | `-y`, `--yes` | Skip confirmations. |
 | `--non-interactive` | Never prompt: fail instead of asking. Implies -y. |
 | `-l`, `--long` | Add the inventory path column, and expand collapsed detail fields. |

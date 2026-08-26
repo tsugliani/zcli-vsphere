@@ -5,9 +5,10 @@ Three commands under one noun, spelled the way the rest of the tree is: a group 
 it. `browse` is a hidden alias of the group, because the vSphere name for this is the
 datastore *browser* and that is what an operator will reach for first.
 
-There is no `rm`, and `zcli_vsphere/files.py` says why at length. The short version: a
-datastore holds the disks of running VMs, and a delete here would look exactly like the
-delete that is safe.
+`rm` is guarded rather than absent — `zcli_vsphere/files.py` sets out the three guards. The
+short version: never a datastore's root or a directory vSphere owns, never a registered
+VM's home directory, and everything that would go is drawn as a tree above a confirmation
+that has to be answered.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from rich.padding import Padding
 from rich.progress import BarColumn, Progress, TextColumn
 from rich.text import Text
 
-from .. import files, inventory, render, theme
+from .. import files, inventory, objects, render, theme
 from ..objects import file_size, human_bytes
 from .apps import ds_app
 
@@ -325,3 +326,110 @@ def register() -> None:
             other.hidden = True
             ds_app.registered_groups.append(other)
             break
+
+
+def _doomed_tree(out, doomed: files.Doomed) -> None:
+    """What is about to be deleted, as the tree it is.
+
+    A single file is one line, because a tree of one thing is a decoration. A directory is
+    itself and everything under it — `DeleteDatastoreFile_Task` takes a directory whole, so
+    what is in it is exactly what the operator has to have read before answering.
+    """
+    out.print(Padding(Text("Files to be deleted:", style="bold"), (0, 0, 1, 2)))
+    # The *full* path, because this is the thing being named: a bare `testfolder/` is what
+    # it is called, and `NFS-05:/testfolder` is what is about to go.
+    head = Text(doomed.target.display, style=_kind_style("folder" if doomed.is_dir else "file"))
+    if doomed.is_dir:
+        head.append("/")
+    out.print(Padding(head, (0, 0, 0, 4)))
+    if not doomed.rows:
+        return
+
+    stems = render.tree_prefixes([depth for depth, _entry in doomed.rows], indent="")
+    names = [entry.label + ("/" if entry.is_dir else "") for _depth, entry in doomed.rows]
+    width = render.tree_column(stems, names, minimum=len("NAME"),
+                               maximum=max(18, render.console().width - 40))
+    grid = render.grid(padding=(0, 1), show_header=False)
+    grid.add_column("", width=width, no_wrap=True, overflow="ellipsis")
+    grid.add_column("", width=len("folder"))
+    grid.add_column("", width=len("1006.9 GB"), justify="right")
+    for stem, (_depth, entry) in zip(stems, doomed.rows, strict=True):
+        grid.add_row(_name_text(entry, prefix=stem),
+                     Text(entry.kind, style="muted"),
+                     Text(_size(entry), style="muted"))
+    out.print(Padding(grid, (0, 0, 0, 6)))
+
+
+def _doomed_summary(doomed: files.Doomed) -> str:
+    parts = [objects.plural(doomed.files, "file")]
+    if doomed.folders:
+        parts.append(objects.plural(doomed.folders, "folder"))
+    return " · ".join(parts) + f" · {file_size(doomed.size)}"
+
+
+@files_app.command("rm")
+def files_rm(
+    ctx: typer.Context,
+    # Not `PATH_HELP`: that one opens with `NFS-05`, a datastore's root, which this command
+    # refuses three lines further down. Help that contradicts the paragraph under it is
+    # worse than no example.
+    path: str = typer.Argument(
+        ..., help="A file or a directory: NFS-05:/ISOS/debian.iso, NFS-05:/ISOS, "
+                  "\"[NFS-05] ISOS\". Never a datastore's root."),
+    yes: bool = typer.Option(False, "-y", "--yes", help="Skip the confirmation."),
+) -> None:
+    """Delete a file, or a directory and everything in it.
+
+    Guarded before it asks anything of vCenter: never a datastore's root, never one of the
+    dotted directories vSphere keeps there, and never a registered VM's home directory —
+    that one is refused by the VM's name, because deleting it destroys the disks and leaves
+    the inventory entry pointing at nothing.
+
+    What would go is drawn as a tree first. A directory is removed whole, in one task, so
+    the tree is the thing to read before answering.
+    """
+    from ..errors import Aborted
+    from . import state_of
+
+    state = state_of(ctx)
+    where = files.DsPath.parse(path)
+    row = _datastore(state, where)
+    session = state.session()
+
+    doomed = files.refuse_unless_removable(session, row["obj"], where)
+
+    if state.as_json and state.dry_run:
+        render.print_json({"dry_run": True, "action": "delete", "path": where.display,
+                           "datastore_path": where.vsphere, "folder": doomed.is_dir,
+                           "files": doomed.files, "folders": doomed.folders,
+                           "bytes": doomed.size,
+                           "contents": [entry.as_json() for _d, entry in doomed.rows]})
+        return
+
+    out = render.console()
+    out.print()
+    _doomed_tree(out, doomed)
+    out.print(Padding(Text(_doomed_summary(doomed), style="muted"), (1, 0, 1, 2)))
+
+    if state.dry_run:
+        out.print(Padding(Text("nothing was deleted", style="muted"), (0, 0, 1, 2)))
+        return
+
+    if not (yes or state.yes):
+        # Red, and it says what cannot be undone rather than "are you sure": a datastore
+        # delete is not recoverable from this side of the API, and the tree above is the
+        # whole of what goes.
+        out.print(Padding(
+            Text(f"{theme.WARN} DELETE — {doomed.total} item(s) on {where.store}, "
+                 f"and there is no undo from here", style="crit"), (0, 0, 1, 2)))
+        if not typer.confirm(f"  Delete {where.display}?", default=False):
+            raise Aborted("cancelled by the operator")
+
+    files.remove(session, row["obj"], where)
+    if state.as_json:
+        render.print_json({"deleted": where.display, "datastore_path": where.vsphere,
+                           "files": doomed.files, "folders": doomed.folders,
+                           "bytes": doomed.size})
+        return
+    render.step(out, "deleted", where.display, _doomed_summary(doomed))
+    out.print()

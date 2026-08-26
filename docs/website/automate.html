@@ -1845,9 +1845,19 @@ $ zcli-vsphere -e cloud find --type ds --fields name,capacity,free -j | jq .
              recorded. Someone who has already hit a problem does not have to reproduce it
              under <code>-v</code> to have something to send. It rotates at 10 MB and keeps
              five.<br><br>
+             The console shows <em>nothing</em> from that stream unless asked: one level per
+             <code>v</code> — <code>-v</code> errors, <code>-vv</code> info,
+             <code>-vvv</code> debug, <code>-vvvv</code> every call and its arguments — and
+             <code>-v 3</code> names a rung instead of counting to it. Any of them may be
+             written before or after the subcommand. Nothing by default is the rung that
+             matters: a failure is already drawn by the command that failed, and a log line
+             beside it was the same event printed twice. A verbose run opens with the
+             instant it began, to the microsecond, and closes with what it cost —
+             <code>total 1.148s · 73 round trips, 911ms on the wire</code> — as the last
+             line written, after the sessions have been logged out.<br><br>
              Passwords, session tokens and NFC lease tickets are redacted <em>at the sink</em>
              rather than at the call site — call sites forget, a sink cannot — which is what
-             makes both the file and <code>-vv</code> output safe to paste into an issue. The
+             makes both the file and verbose output safe to paste into an issue. The
              TUI has no sink of its own: <kbd>F12</kbd> opens a viewer over the same
              redacted stream, with <kbd>+</kbd> and <kbd>-</kbd> moving the display
              threshold and <kbd>y</kbd> copying the file's path.<pre class="term">$ zcli-vsphere config path
@@ -2122,8 +2132,8 @@ $ zcli-vsphere -e cloud find --type ds --fields name,capacity,free -j | jq .
       <h3>Exit codes that mean something</h3>
       <div class="prose">Not-found, ambiguous and refused are three different things, and a script
              should be able to branch on which. Nothing prints a traceback unless
-             <code>-v</code>; passwords, session tokens and NFC tickets are redacted at every
-             log sink.<div class="cmds"><table><tbody>
+             <code>-vvv</code>; passwords, session tokens and NFC tickets are redacted at
+             every log sink.<div class="cmds"><table><tbody>
              <tr><td>0</td><td>Success.</td></tr>
              <tr><td>2</td><td>Usage: a flag, a value or a precondition the command can see is wrong.</td></tr>
              <tr><td>3</td><td>Not found — with the nearest names offered.</td></tr>

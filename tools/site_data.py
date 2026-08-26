@@ -2150,6 +2150,21 @@ USE_CASE_PAGES: tuple[Page, ...] = (
                 note="Sorted by the name, not the UUID — sorting by hex is sorting by nothing.",
             ),
             Case(
+                slug="rm",
+                title="And taking it away again",
+                prose="""<code>datastore files rm</code> takes a file or a directory and all
+                of it. It was deliberately absent at first — a datastore holds the disks of
+                running VMs and <code>DeleteDatastoreFile_Task</code> takes a path and asks
+                nothing — so it arrived guarded: never a datastore&#x27;s root, never one of
+                the dotted directories vSphere keeps there, and never a registered VM&#x27;s
+                home directory, which is refused <em>by the VM&#x27;s name</em>. Everything
+                that would go is drawn as a tree above a confirmation that has to be
+                answered.""",
+                cli="ds-files-rm-plan",
+                command="zcli-vsphere --dry-run datastore files rm NFS-05:/ISOS",
+                note="A directory goes whole, in one task, so the tree is the thing to read.",
+            ),
+            Case(
                 slug="attach",
                 title="Into the drive",
                 prose="""<code>zcli-vsphere vm hw iso zbox-iso-demo --iso
@@ -2187,11 +2202,31 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
         <p><strong>What it saved.</strong> The file browser, the drag, the wizard, and the
         console window somebody has to keep open — replaced by four commands a script can
         run, and a fifth that reads the result back.</p>
-        <p><strong>What it will not do.</strong> There is no command that deletes a file
-        from a datastore, and that is deliberate: a datastore holds the disks of running
-        VMs, a delete takes a path and asks nothing, and the safe version looks exactly like
-        the one that is not. Removing a file is rare, deliberate work and it can be done in
-        the client, where whoever does it has had to look at the tree first.</p>
+        <p><strong>And taking it away again.</strong> <code>datastore files rm</code> was
+        deliberately absent at first — a datastore holds the disks of running VMs and
+        <code>DeleteDatastoreFile_Task</code> takes a path and asks nothing — so when it
+        arrived it arrived guarded, the way <code>datastore rm</code> is. Never a
+        datastore&#x27;s root. Never one of the dotted directories vSphere keeps there: HA&#x27;s
+        heartbeats, the distributed switch&#x27;s port state, vSAN&#x27;s statistics. Never a
+        registered VM&#x27;s home directory — refused <em>by the VM&#x27;s name</em>, because
+        deleting it destroys the disks and leaves the inventory entry pointing at
+        nothing.</p>
+        <p>What is left is shown before it goes. A directory is removed whole, in one task,
+        so the tree is the thing to read:</p>
+        <pre class="term">$ zcli-vsphere datastore files rm NFS-05:/testfolder
+  Files to be deleted:
+
+    NFS-05:/testfolder/
+      ├─ nested/   folder
+      │  └─ b.txt  file          6 B
+      └─ a.iso     iso        900 KB
+
+  2 files · 2 folders · 900 KB
+
+  <span class="r">⚠ DELETE — 4 item(s) on NFS-05, and there is no undo from here</span>
+  Delete NFS-05:/testfolder? [y/N]:</pre>
+        <p class="aside">A single file is one line rather than a tree of one thing.
+        <code>--dry-run</code> prints the same tree and stops.</p>
         </div>""",
     ),
     Page(

@@ -344,6 +344,54 @@ def test_a_vapp_is_created_filled_and_removed_from_the_command_line(monkeypatch,
 
 
 @mutating
+def test_a_vapp_removed_takes_the_vms_in_it(monkeypatch, live_session, live_config):
+    """Reported: `vapp rm` printed DESTRUCTIVE, listed its members as `relocate`, and left
+    them running — because `destroyWithParent` is false for a VM moved into a vApp, which
+    is how every vApp this tool builds is built.
+
+    Proved against a vCenter rather than a stub, on a vApp and a VM this run creates: the
+    flag is vCenter's, and so is the destroy that reads it.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import inventory, ops
+
+    name = named("vapp-rm")
+    cluster = live_config["target"]["cluster"]
+    result, out = cli(monkeypatch, live_session,
+                      ["vapp", "create", name, "--cluster", cluster])
+    assert result.exit_code == 0, out[-400:]
+    live_session.invalidate()
+    vapp = next(row for row in inventory.rows_for(live_session, "va") if row["name"] == name)
+    track("vapp", vapp["obj"])
+
+    member = named("vapp-member")
+    spec = vim.vm.ConfigSpec(
+        name=member, memoryMB=128, numCPUs=1, guestId="otherGuest",
+        files=vim.vm.FileInfo(vmPathName=f"[{live_config['target']['datastore']}]"))
+    # Created in the cluster's own pool and then moved in, because `CreateVM_Task` refuses
+    # a vApp as its `pool` — and because that is how a vApp acquires members in practice,
+    # which is exactly why their `destroyWithParent` is false.
+    compute = inventory.resolve_one(live_session, live_config["target"]["cluster"], "cl")
+    folder = compute["obj"].parent.parent.vmFolder
+    made = ops.task(folder.CreateVM_Task(config=spec, pool=compute["obj"].resourcePool))
+    track("vm", made)
+    result, out = cli(monkeypatch, live_session, ["vapp", "vm", "add", name, member])
+    assert result.exit_code == 0, out[-400:]
+    live_session.invalidate()
+
+    result, out = cli(monkeypatch, live_session, ["vapp", "rm", name, "-y"])
+    assert result.exit_code == 0, out[-400:]
+    assert member in out, "the member is named among what went"
+
+    live_session.invalidate()
+    assert not [row for row in inventory.rows_for(live_session, "vm")
+                if row["name"] == member], "the VM in the vApp survived its destruction"
+    assert not [row for row in inventory.rows_for(live_session, "va")
+                if row["name"] == name]
+
+
+@mutating
 def test_tags_attach_and_detach_from_the_command_line(monkeypatch, live_session, scratch_vm):
     """`tag add`, `vm tag add`, `tag vms`, `vm tag rm`, `tag rm` — the REST half of the tool.
 
@@ -636,6 +684,86 @@ def test_a_directory_is_made_a_file_uploaded_and_an_iso_attached(monkeypatch, li
         assert result.exit_code == 0, out[-400:]
     finally:
         sweep()
+
+
+@mutating
+def test_files_and_a_directory_this_run_made_are_deleted_by_the_command(monkeypatch,
+                                                                        live_session,
+                                                                        live_config,
+                                                                        tmp_path):
+    """`datastore files rm`, on a tree this run builds and then removes.
+
+    The guards are what makes the command safe and they are checked against the lab too:
+    the datastore's root, one of the dotted directories vSphere keeps there, and a
+    registered VM's home directory — that last one is the reason the command took so long
+    to exist, so it is proved against a real VM rather than a fixture.
+    """
+    from zcli_vsphere import files, inventory
+
+    store = live_config["target"]["files_datastore"]
+    row = inventory.resolve_one(live_session, store, "ds")
+    base = files.DsPath(store, f"{run_prefix()}/rm")
+    source = tmp_path / "one.iso"
+    source.write_bytes(b"zcli-vsphere delete me\n" * 64)
+
+    # Trailing slashes: both are directories to put the file *in*, and without one the
+    # first upload would create a file called `rm` — which is the rule working, and the
+    # test asking for the wrong thing.
+    for target in (f"{base.display}/", f"{base.display}/nested/"):
+        result, out = cli(monkeypatch, live_session,
+                          ["datastore", "files", "upload", str(source), target])
+        assert result.exit_code == 0, out[-400:]
+
+    # A single file first: one line, no tree, and it is gone afterwards.
+    result, out = cli(monkeypatch, live_session,
+                      ["datastore", "files", "rm", f"{base.display}/one.iso", "-y"])
+    assert result.exit_code == 0, out[-400:]
+    assert not files.exists(live_session, row["obj"], base.child("one.iso"))
+
+    # Then the directory, whole, with what is under it drawn first.
+    result, out = cli(monkeypatch, live_session,
+                      ["--dry-run", "datastore", "files", "rm", base.display])
+    assert result.exit_code == 0, out[-400:]
+    assert "nested" in out and "one.iso" in out, out[-400:]
+    assert files.exists(live_session, row["obj"], base), "a dry run deleted something"
+
+    result, out = cli(monkeypatch, live_session,
+                      ["datastore", "files", "rm",
+                       files.DsPath(store, run_prefix()).display, "-y"])
+    assert result.exit_code == 0, out[-400:]
+    assert not files.exists(live_session, row["obj"], files.DsPath(store, run_prefix()))
+
+
+@mutating
+def test_the_delete_refuses_the_three_things_it_must(monkeypatch, live_session,
+                                                     live_config, scratch_vm):
+    """Against the lab, because two of the three are facts about a real vCenter: which
+    directories vSphere keeps at a datastore's root, and where a registered VM's files are.
+    """
+    from zcli_vsphere import files, inventory
+
+    store = live_config["target"]["files_datastore"]
+
+    result, _out = cli(monkeypatch, live_session,
+                       ["datastore", "files", "rm", f"{store}:/", "-y"])
+    assert result.exit_code == 2, "a datastore's root was not refused"
+
+    row = inventory.resolve_one(live_session, store, "ds")
+    dotted = next((entry for entry in files.browse(live_session, row["obj"],
+                                                   files.DsPath(store))
+                   if entry.is_dir and entry.name.startswith(".")), None)
+    if dotted is not None:
+        result, _out = cli(monkeypatch, live_session,
+                           ["datastore", "files", "rm", dotted.path.display, "-y"])
+        assert result.exit_code == 2, f"{dotted.name} was not refused"
+
+    # And this run's own VM, which is registered: its folder is exactly what the guard is
+    # for, and the refusal has to name it.
+    assert_ours(scratch_vm.name)
+    home = files.DsPath.parse(str(scratch_vm.config.files.vmPathName)).parent
+    result, out = cli(monkeypatch, live_session,
+                      ["datastore", "files", "rm", home.display, "-y"])
+    assert result.exit_code == 2, "a registered VM's home directory was not refused"
 
 
 # ── switches, both kinds, created by this run ────────────────────────────────

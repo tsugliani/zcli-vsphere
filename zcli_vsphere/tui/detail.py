@@ -1388,7 +1388,7 @@ class DetailScreen(PageBlocks, DeployRunner, Screen):
         # took two seconds in twelve calls and one that took two seconds in one call need
         # different fixes, and the count is the only thing that distinguishes them.
         log.info(f"page {self.row['tag']} · {telemetry.summary()}")
-        log.debug(f"page {self.row['tag']} spans:\n{telemetry.report()}")
+        telemetry.log_report(f"page {self.row['tag']} spans:", level="DEBUG", to=log)
         self.app.call_from_thread(self._paint, sections)
 
     def _rerender(self) -> None:

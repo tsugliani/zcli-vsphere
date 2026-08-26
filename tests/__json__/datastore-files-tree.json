@@ -14,7 +14,7 @@
     "folder": false,
     "friendly_name": null,
     "kind": "iso",
-    "modified": "2026-08-26T12:38:41+00:00",
+    "modified": "2026-08-26T18:09:58+00:00",
     "name": "zcli-demo.iso",
     "path": "NFS-05:/ISOS/zcli-demo.iso",
     "size": 921600
@@ -47,16 +47,6 @@
     "modified": "2026-08-26T17:49:35+00:00",
     "name": "zbox-13.6.ova",
     "path": "NFS-05:/SPECIAL2/zbox-13.6.ova",
-    "size": 1051427840
-  },
-  {
-    "datastore_path": "[NFS-05] SPECIAL",
-    "folder": false,
-    "friendly_name": null,
-    "kind": "file",
-    "modified": "2026-08-26T17:47:51+00:00",
-    "name": "SPECIAL",
-    "path": "NFS-05:/SPECIAL",
     "size": 1051427840
   }
 ]

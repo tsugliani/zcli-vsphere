@@ -171,6 +171,17 @@ def record(env_name: str) -> dict:
             macs[row["moref"]] = found
     print(f"  macs {len(macs):>4} adapters", file=sys.stderr)
 
+    # Where each VM's files live, which is the one thing that makes a datastore delete
+    # refusable: `datastore files rm` will not touch a registered VM's home directory, and
+    # `config.files.vmPathName` is what says which directory that is. One line per VM, and
+    # on vSAN it is the object UUID — which is exactly the half nobody could guess.
+    homes: dict[str, str] = {}
+    for row in session.collect(vim.VirtualMachine, ["name", "config.files"]):
+        where = getattr(row.get("config.files"), "vmPathName", "") or ""
+        if where:
+            homes[row["moref"]] = where
+    print(f"  homes {len(homes):>3} virtual machines", file=sys.stderr)
+
     # What a datastore carries on the object rather than on the row: the NAS details, the
     # hosts it is mounted on, and what is registered. `mounts` reads all three off the
     # managed object — `share_of`, `mounted_on`, `registered_on` — so a fixture holding
@@ -299,6 +310,7 @@ def record(env_name: str) -> dict:
         },
         "rows": rows,
         "macs": macs,
+        "homes": homes,
         "datastores": stores,
         "files": trees,
         "vmknics": vmknics,

@@ -35,7 +35,70 @@ if it is stale.
 
 ## [Unreleased]
 
+### Added
+
+- **`datastore files rm` — a file, or a directory and everything in it.** It was
+  deliberately absent, and the reasoning that kept it out is what shapes it: a datastore
+  holds the disks of running VMs and `DeleteDatastoreFile_Task` takes a path and asks
+  nothing. So it is guarded the way `datastore rm` is, before anything is asked of vCenter:
+  never a datastore's **root**; never one of the **dotted directories vSphere keeps there**
+  — HA's heartbeats, the distributed switch's port state, vSAN's statistics; and never a
+  **registered VM's home directory**, refused *by the VM's name*, because deleting it
+  destroys the disks and leaves the inventory entry pointing at nothing. Everything that
+  would go is drawn as a tree with its count and size, then a red confirmation that says
+  what cannot be undone. A single file is one line rather than a tree of one thing;
+  `--dry-run` prints the same tree and stops.
+
+### Changed
+
+- **`vapp rm` destroys the VMs in the vApp, which is what it said it did.** It printed
+  `⚠ DESTRUCTIVE`, listed every member as `relocate`, moved them out and removed an empty
+  container. vCenter's `destroyWithParent` flag is what `Destroy_Task` reads, and it is
+  *false* for a VM moved into a vApp after the fact — which is how every vApp this tool
+  builds is built, so the command and the outcome disagreed. `rm` now sets the flag on
+  every member and destroys the container whole; `--keep-vms` moves them out and keeps
+  them, which is what it is for. The confirmation names every VM that is going.
+- The destroy confirmation says what happens rather than what is lost: **`⚠ DESTROY —
+  Virtual Machine and related files will be DELETED !`**, on both surfaces. The TUI's
+  action had its own wording; two surfaces describing one destroy in two ways is two
+  levels of alarm for one operation.
+- **`-v` is a ladder now, and it starts at silence.** One level per `v` — `-v` errors,
+  `-vv` info, `-vvv` debug, `-vvvv` every call and its arguments — and `-v 3` names a rung
+  instead of counting to it. The console showed `WARNING` and above with no flag at all, so
+  every failed command printed itself twice: `ERROR cli exit 4 · not found: no object
+  named "yasdfsdf"` and then the `✗ not found` the renderer draws. The second one is the
+  answer, and the first was a log record standing in the middle of it. Nothing from that
+  stream reaches the screen unless asked for; the file sink still records `DEBUG` on every
+  run, so a failure is still reportable without reproducing it. The traceback moved with
+  it: `-v` is a level, not a debugger, and `-vvv` is where the frames start.
+- **A verbose run says when it started and what it cost.** Every line already carried a
+  timestamp and none of them said how long the command took, which left the reader
+  subtracting the first from the last — over a log whose last line was a `Logout` two round
+  trips *after* the answer. There is now a `started` line among the opening ones, to the
+  microsecond, and a closing `total 1.148s · 73 round trips, 911ms on the wire · slowest
+  RetrievePropertiesEx 60ms`. Both halves, because a wall-clock figure on its own sends
+  people to profile the tool when two thirds of it was vCenter answering, and the
+  round-trip count is what separates *one slow call* from *many that were not*. `-vvvv`
+  prints the full span table under it — **one record per row**, because a sink writes its
+  time, level and module in front of a record and not in front of a line, so a table sent
+  as one record arrived with a single prefix and every row after the first starting in
+  column zero. The TUI's log viewer had the same table as one entry fourteen lines tall.
+
 ### Fixed
+
+- **A run logged out twice, after it had finished.** Sessions were closed by an `atexit`
+  hook, so the two teardown round trips landed after everything the command printed — and
+  `Disconnect` reads `si.content`, which is a *call*, so the reconnect wrapper answered the
+  resulting `NotAuthenticated` by logging back in and the second teardown opened a session
+  in order to close it. The command line closes what it opened, in its own `finally`, and
+  the hook is the backstop it always claimed to be. Two round trips saved per run, and the
+  shutdown reads in the order it happened.
+- **`ls -vv` answered *No such option: -vv* while `ls -v` worked.** One flag, two
+  spellings, disagreeing about where on the line they were allowed to be written: the table
+  that moves a global option in front of the subcommand matched exact tokens, so `-v` was
+  moved and `-vv` was left for `ls` to refuse. The count is read out of the arguments before
+  Click sees them now — any position, any spelling, `-vv` and `-v -v` and `-v3` and
+  `--verbose=3` and `-v 3` all the same request.
 
 - **`datastore files upload` to the root of a vSAN datastore transferred the file and then
   failed.** `upload x.ova vsan01:/plop` and `…:/test.iso` both answered *HTTP 500 Internal

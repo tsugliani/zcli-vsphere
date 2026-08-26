@@ -402,6 +402,10 @@ _LOADED: dict[str, dict] = {}
 # morefs and no VM moref, which `tests/test_estates.py` asserts rather than assumes.
 MACS: dict[str, str] = {}
 
+# Each VM's `config.files.vmPathName`, as recorded: where its files actually are, which is
+# what `datastore files rm` refuses to delete. Filled by `load_estate`.
+HOMES: dict[str, str] = {}
+
 # Each host's network config, as recorded: the only place a standard vSwitch is described,
 # since vCenter has no managed object for one. Filled by `load_estate`.
 HOST_NETWORKS: dict[str, object] = {}
@@ -469,6 +473,7 @@ def load_estate(name: str) -> tuple[dict, dict]:
                   for row in group]
             for tag, group in recorded["rows"].items()}
     MACS.update(recorded.get("macs") or {})
+    HOMES.update(recorded.get("homes") or {})
     HOST_NETWORKS.update({moref: _decode(config)
                           for moref, config in (recorded.get("networks") or {}).items()})
     for row in rows.get("ds", []):
@@ -1397,6 +1402,16 @@ class DemoSession:
         view that should be going through ``ROWS``, and returning empty rows for it would
         hide that rather than show it.
         """
+        if tuple(props) == ("name", "config.files"):
+            # What `files.vm_homes` asks of every VM, so the delete guard can be proved
+            # against the recording rather than only against a lab.
+            return [
+                {"moref": row["moref"], "obj": _Ref(row["moref"]),
+                 "name": row.get("name", ""),
+                 "config.files": _Duck({"vmPathName": HOMES[row["moref"]]})}
+                for row in self._rows_for("vm") + self._rows_for("tpl")
+                if row["moref"] in HOMES
+            ]
         if tuple(props) == ("name", "config.network"):
             # What `switches.standard_switches` asks of every host. Served from the
             # recording rather than synthesised: a standard vSwitch is a stanza in a host's

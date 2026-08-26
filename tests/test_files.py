@@ -210,20 +210,30 @@ def test_an_upload_that_would_overwrite_is_refused_before_a_byte_leaves(monkeypa
 # ── the guardrail ────────────────────────────────────────────────────────────
 
 
-def test_there_is_no_command_that_deletes_a_datastore_file():
-    """Asked for, and asserted rather than remembered.
+def test_the_delete_is_one_command_and_it_is_guarded():
+    """There used to be no delete at all, and the test asserted its absence.
 
-    A delete here takes a path and asks nothing, and the path it takes could be a running
-    VM's disk. The decision was that this tool does not offer one at all — not behind a
-    flag, not behind a confirmation — so the test is that no such command exists anywhere
-    under `datastore`, including under a name somebody might reach for later.
+    It exists now, asked for, and the reasoning that kept it out is what shapes it: a
+    datastore holds the disks of running VMs, and `DeleteDatastoreFile_Task` takes a path
+    and asks nothing. So the guards are what this asserts — and that there is exactly one
+    verb, rather than a `delete` and a `purge` and an `unlink` that behave differently.
     """
-    from tests.commands import leaf_commands
+    import inspect
 
-    banned = {"rm", "delete", "del", "remove", "unlink", "purge"}
-    offenders = [" ".join(path) for path, _cmd in leaf_commands(aliases=True)
-                 if path[:2] == ["datastore", "files"] and path[-1] in banned]
-    assert not offenders, f"a datastore file delete was added: {offenders}"
+    from tests.commands import leaf_commands
+    from zcli_vsphere import files as files_mod
+
+    verbs = [path[-1] for path, _cmd in leaf_commands()
+             if path[:2] == ["datastore", "files"]]
+    assert verbs.count("rm") == 1
+    assert not ({"delete", "del", "remove", "unlink", "purge"} & set(verbs)), verbs
+
+    guards = inspect.getsource(files_mod.refuse_unless_removable)
+    assert "is a datastore, not a file" in guards, "the root is refused"
+    assert "belongs to vSphere" in guards, "vSphere's own directories are refused"
+    assert "belongs to" in guards, "a registered VM's home is refused"
+    assert "refuse_unless_removable" in inspect.getsource(files_mod.remove), (
+        "the removal itself must run the guards, not only the command")
 
 
 def test_the_iso_flag_takes_the_spelling_the_upload_prints(monkeypatch):
@@ -611,3 +621,122 @@ def test_a_search_that_finds_nothing_is_an_answer_not_an_incident():
     assert "quiet" in inspect.signature(ops.task).parameters
     source = inspect.getsource(files_mod.browse)
     assert source.count("quiet=True") == 2, "both searches ask for the quiet form"
+
+
+# ── deleting, which is all guard and one confirmation ────────────────────────
+
+
+def test_a_datastore_root_is_not_a_thing_to_delete(monkeypatch):
+    result, out = cli(monkeypatch, ["datastore", "files", "rm", "NFS-05:/", "-y"])
+    assert result.exit_code == 2, out
+
+
+def test_a_directory_vsphere_owns_is_refused_by_name(monkeypatch):
+    """The dotted directories at a datastore's root are HA's heartbeats, the distributed
+    switch's port state and vSAN's own statistics. None of them is anybody's to remove."""
+    from zcli_vsphere import files as files_mod
+    from zcli_vsphere import inventory
+
+    session = demo_session()
+    datastore = inventory.resolve_one(session, "NFS-02", "ds")["obj"]
+
+    with pytest.raises(UsageError) as raised:
+        files_mod.refuse_unless_removable(session, datastore,
+                                          files_mod.DsPath("NFS-02", ".vSphere-HA"))
+    assert "vSphere" in str(raised.value)
+
+    with pytest.raises(UsageError):
+        files_mod.refuse_unless_removable(session, datastore,
+                                          files_mod.DsPath("NFS-02", ".dvsData/some-uuid"))
+
+
+def test_a_registered_vms_home_directory_is_refused_by_the_vms_name(monkeypatch):
+    """The guard that matters most: deleting a VM's folder destroys its disks and leaves
+    vCenter holding an inventory entry that points at nothing.
+
+    Keyed on the *path* and reported by the *name*, because on vSAN the folder is an object
+    UUID and the name is the only half anybody recognises.
+    """
+    from zcli_vsphere import files as files_mod
+    from zcli_vsphere import inventory
+
+    session = demo_session()
+    homes = files_mod.vm_homes(session, "mgmt-domain-cl01-ds-vsan01")
+    assert homes, "the fixture has VMs on its vSAN datastore"
+    folder, vm_name = next(iter(homes.items()))
+
+    datastore = inventory.resolve_one(session, "mgmt-domain-cl01-ds-vsan01", "ds")["obj"]
+    for path in (folder, f"{folder}/vmware.log"):
+        with pytest.raises(UsageError) as raised:
+            files_mod.refuse_unless_removable(
+                session, datastore, files_mod.DsPath("mgmt-domain-cl01-ds-vsan01", path))
+        assert vm_name in str(raised.value), path
+        assert "vm rm" in (raised.value.hint or "")
+
+
+def test_what_would_go_is_drawn_before_anything_goes(monkeypatch):
+    """A directory is deleted whole, in one task, so the tree is what has to be read."""
+    result, out = cli(monkeypatch, ["--dry-run", "datastore", "files", "rm",
+                                    "NFS-05:/ISOS"])
+
+    assert result.exit_code == 0, out
+    assert "Files to be deleted:" in out
+    assert "NFS-05:/ISOS/" in out, "the target is named in full"
+    assert "zcli-demo.iso" in out, "and everything under it"
+    assert "nothing was deleted" in out
+
+
+def test_a_single_file_is_one_line_rather_than_a_tree_of_one_thing(monkeypatch):
+    _result, out = cli(monkeypatch, ["--dry-run", "datastore", "files", "rm",
+                                     "NFS-05:/ISOS/zcli-demo.iso"])
+    assert "NFS-05:/ISOS/zcli-demo.iso" in out
+    assert "├─" not in out and "└─" not in out
+    assert "1 file" in out
+
+
+def test_the_confirmation_is_red_says_what_cannot_be_undone_and_can_be_declined(monkeypatch):
+    """The last guard, and the only one an operator overrules."""
+    from zcli_vsphere import files as files_mod
+
+    removed: list[str] = []
+    monkeypatch.setattr(files_mod, "remove",
+                        lambda session, datastore, path: removed.append(path.display))
+
+    result, out = invoke(monkeypatch, ["datastore", "files", "rm", "NFS-05:/ISOS"],
+                         session=demo_session(), answers=[False])
+
+    assert removed == [], "it deleted after the operator said no"
+    assert result.exit_code != 0
+    assert "DELETE" in out and "no undo" in out
+
+
+def test_answering_yes_removes_exactly_what_was_shown(monkeypatch):
+    from zcli_vsphere import files as files_mod
+
+    removed: list[str] = []
+    monkeypatch.setattr(files_mod, "remove",
+                        lambda session, datastore, path: removed.append(path.display))
+
+    result, out = invoke(monkeypatch, ["datastore", "files", "rm", "NFS-05:/ISOS"],
+                         session=demo_session(), answers=[True])
+
+    assert result.exit_code == 0, out
+    assert removed == ["NFS-05:/ISOS"]
+
+
+def test_the_plan_of_a_delete_says_what_it_would_take_in_json(monkeypatch):
+    result, out = cli(monkeypatch, ["--dry-run", "--json", "datastore", "files", "rm",
+                                    "NFS-05:/ISOS"])
+
+    assert result.exit_code == 0, out
+    payload = json.loads(out)
+    assert payload["dry_run"] is True
+    assert payload["path"] == "NFS-05:/ISOS"
+    assert payload["folder"] is True
+    assert payload["files"] >= 1
+    assert [row["name"] for row in payload["contents"]] == ["zcli-demo.iso"]
+
+
+def test_deleting_something_that_is_not_there_says_so(monkeypatch):
+    result, _out = cli(monkeypatch, ["datastore", "files", "rm", "NFS-05:/nope", "-y"])
+    assert result.exit_code == 4

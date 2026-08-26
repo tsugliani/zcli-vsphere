@@ -37,6 +37,10 @@ log = mod("vsphere")
 # as a fault and the socket dying as whatever the transport raised, so recovery has to
 # recognise both — and a stack trace containing `RemoteDisconnected` is the tool telling
 # an operator about its own plumbing.
+# Sessions already logged out, by id. `atexit` holds a reference to every one it was
+# registered with, so an id here cannot be reused by something else while it matters.
+_CLOSED: set[int] = set()
+
 TRANSIENT = (
     http.client.RemoteDisconnected,
     http.client.BadStatusLine,
@@ -593,6 +597,27 @@ class Cached:
 
 
 def _disconnect(si) -> None:
+    # Once only. `Disconnect` reads `si.content`, which is a *call* — so against a session
+    # that has already been logged out, the reconnect wrapper answers the resulting
+    # `NotAuthenticated` by logging back in, and the second teardown opens a session in
+    # order to close it. Two round trips, after the run had finished.
+    if id(si) in _CLOSED:
+        return
+    _CLOSED.add(id(si))
     # A torn-down session is not worth a traceback at interpreter exit.
     with contextlib.suppress(Exception):
         Disconnect(si)
+
+
+def close(session) -> None:
+    """Log one session out now, rather than whenever the interpreter gets to it.
+
+    The `atexit` backstop was the only teardown, which put the two `Logout` round trips
+    after everything else a run prints — including the line saying how long the run took,
+    which was therefore a measurement of a run that had not finished. Closing deliberately
+    makes shutdown ordered rather than incidental: the wire goes quiet, the total is
+    written, the process ends.
+
+    Takes a `Session` or a raw service instance, because both are what callers hold.
+    """
+    _disconnect(getattr(session, "si", session))

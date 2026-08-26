@@ -48,6 +48,7 @@ PLANS: dict[str, list[str]] = {
     "folder rm":        ["folder", "rm", "/mgmt-domain-dc01/vm/lab-staging"],
     "datastore files mkdir":  ["datastore", "files", "mkdir", "NFS-05:/ISOS/linux"],
     "datastore files upload": ["datastore", "files", "upload", "{iso}", "NFS-05:/ISOS"],
+    "datastore files rm":     ["datastore", "files", "rm", "NFS-05:/ISOS"],
     "datastore mount":  ["datastore", "mount", "NFS-01"],
     # NFS-04 rather than NFS-01: the fixture's NFS-01 holds a VM now, and `datastore rm`
     # refuses a datastore with anything registered on it — which is the guard working, and

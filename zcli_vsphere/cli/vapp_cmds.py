@@ -347,13 +347,16 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
             for entity in entities:
                 _line(out, "relocate", entity.name, "kept, powered state unchanged")
         else:
-            out.print(Padding(Text(f"{theme.WARN} DESTRUCTIVE", style="crit"), (0, 0, 1, 2)))
+            out.print(Padding(
+                Text(f"{theme.WARN} DESTROY — the vApp and the Virtual Machines in it "
+                     f"will be DELETED !", style="crit"), (0, 0, 1, 2)))
+            # Every member, and every one of them going: `destroyWithParent` is false on a
+            # VM moved into a vApp after the fact — which is all of them — and the destroy
+            # sets it rather than leaving half the container behind. It said `relocate` here
+            # and relocated them, under a heading that said DESTRUCTIVE.
             for entity in entities:
-                if entity.destroy_with_parent:
-                    _line(out, "destroy", entity.name, f"{entity.power_state} · disks lost",
-                          style="crit")
-                else:
-                    _line(out, "relocate", entity.name, "destroyWithParent=false")
+                _line(out, "destroy", entity.name, f"{entity.power_state} · disks lost",
+                      style="crit")
         out.print()
 
         # A y/N is too easy to answer by reflex for the one command that can destroy

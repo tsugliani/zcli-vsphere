@@ -178,7 +178,10 @@ VM_ACTIONS = (
            note="portgroup per adapter", opens="nics"),
     Action(
         "d", "destroy", _vm(ops.destroy),
-        confirm="destroys the VM, its disks and all its snapshots",
+        # The same sentence the command line's confirmation uses, because it is the same
+        # decision: two surfaces describing one destroy in two ways is two levels of
+        # alarm for one operation.
+        confirm="the Virtual Machine and related files will be DELETED",
         destructive=True,
     ),
 )

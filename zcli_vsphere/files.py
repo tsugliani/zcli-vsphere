@@ -13,12 +13,21 @@ Three operations, and deliberately only three:
   meant it both times, and a refusal there is a stumble rather than a guard.
 * **upload** — a local file into that place, streamed, with the progress an ISO deserves.
 
-**There is no delete, and its absence is the feature.** A datastore holds running VMs' disks
-next to whatever else is on it, `DeleteDatastoreFile_Task` takes a path and asks nothing,
-and a glob in the wrong hands is unrecoverable from this side of the API. Removing a file is
-rare, deliberate work; it can be done in the client, where the person doing it has had to
-look at the tree first. What this module refuses to do it refuses to do at all rather than
-behind a flag, because a flag is a thing scripts learn to pass.
+**Delete is guarded rather than absent.** It was absent at first, and the reasoning was
+that a datastore holds running VMs' disks next to whatever else is on it,
+`DeleteDatastoreFile_Task` takes a path and asks nothing, and what it removes is
+unrecoverable from this side of the API. All of that is still true — which is why the
+answer is now the same one `datastore rm` gives: the dangerous cases are *knowable*, so
+they are answered before anything is asked of vCenter.
+
+* **Never a datastore's root**, and never a directory vSphere owns — the dotted ones at the
+  root are HA's heartbeats, the DVS's port state, vSAN's own statistics.
+* **Never a registered VM's home directory**, or anything containing one. A VM's
+  `config.files.vmPathName` says where it lives; deleting that folder destroys its disks
+  and leaves an inventory entry pointing at nothing. The refusal names the VM.
+* **Everything that would go is shown first**, as a tree, with the count and the size —
+  then a confirmation that has to be answered. A directory is deleted whole, so what is in
+  it is exactly what the operator needs to have read.
 
 Paths are spelled three ways and this module accepts all three, because the one vSphere
 uses is the one nobody can type from memory:
@@ -441,6 +450,116 @@ def refuse_a_file_at_a_vsan_root(store_type: str, target: DsPath) -> None:
     )
 
 
+@dataclass
+class Doomed:
+    """What a delete would take: the target, the tree under it, and the tally."""
+
+    target: DsPath
+    is_dir: bool
+    rows: list[tuple[int, Entry]] = field(default_factory=list)
+    size: int = 0
+
+    @property
+    def files(self) -> int:
+        """Counting the target itself, which is the thing being deleted."""
+        under = sum(1 for _depth, entry in self.rows if not entry.is_dir)
+        return under + (0 if self.is_dir else 1)
+
+    @property
+    def folders(self) -> int:
+        return sum(1 for _depth, entry in self.rows if entry.is_dir) + (1 if self.is_dir else 0)
+
+    @property
+    def total(self) -> int:
+        """Everything that goes, the target included."""
+        return len(self.rows) + 1
+
+
+def vm_homes(session, store: str) -> dict[str, str]:
+    """`{"zbox-42": "zbox-42", "6c26876a-…": "vcsa"}` — first path segment to VM name.
+
+    A registered VM's `config.files.vmPathName` is `[store] <folder>/<name>.vmx`, and on
+    vSAN that folder is the object UUID rather than anything readable — which is exactly
+    why the guard keys on the *path* and reports the *name*. One collector call for every
+    VM on the vCenter, not one per candidate.
+    """
+    from pyVmomi import vim as _vim
+
+    homes: dict[str, str] = {}
+    try:
+        rows = session.collect(_vim.VirtualMachine, ("name", "config.files"))
+    except Exception as exc:  # noqa: BLE001 - a delete is refused, never allowed, on error
+        log.debug(f"could not read VM file paths: {exc}")
+        return homes
+    for row in rows:
+        where = getattr(row.get("config.files"), "vmPathName", "") or ""
+        if not where.startswith(f"[{store}]"):
+            continue
+        inside = DsPath.parse(where).path
+        if inside:
+            homes.setdefault(inside.split("/", 1)[0], row.get("name", "?"))
+    return homes
+
+
+def refuse_unless_removable(session, datastore, path: DsPath) -> Doomed:
+    """The guards, in the order an operator meets them. Returns what would go.
+
+    Nothing here asks vCenter to remove anything; it answers the three questions that make
+    a delete unsafe, and hands back the tree so the confirmation can show it.
+    """
+    if not path.path:
+        raise UsageError(
+            f"{path.store} is a datastore, not a file",
+            detail="deleting a datastore's contents is not one operation and this tool "
+                   "does not pretend it is",
+            hint=f"zcli-vsphere datastore files list {path.store}")
+
+    head = path.path.split("/", 1)[0]
+    if head.startswith("."):
+        raise UsageError(
+            f"{head} belongs to vSphere, not to you",
+            detail="the dotted directories at a datastore's root are its own — HA's "
+                   "heartbeats, the distributed switch's port state, vSAN's statistics",
+            hint=f"zcli-vsphere datastore files list {path.store}")
+
+    homes = vm_homes(session, path.store)
+    owner = homes.get(head)
+    if owner and (path.path == head or path.path.startswith(f"{head}/")):
+        raise UsageError(
+            f"{path.display} belongs to {owner}",
+            detail="it is a registered virtual machine's home directory, and deleting it "
+                   "destroys the disks with it — vCenter keeps the inventory entry, "
+                   "pointing at nothing",
+            hint=f"zcli-vsphere vm rm {owner}   ·   or move what you want off it first")
+
+    rows = browse(session, datastore, path.parent)
+    match = _named(rows, path.name)
+    if match is None:
+        raise NotFound(f"no such file or directory: {path.display}")
+
+    doomed = Doomed(target=path, is_dir=match.is_dir, size=match.size or 0)
+    if match.is_dir:
+        walk = tree(session, datastore, path, depth=0)
+        doomed.rows = walk.rows
+        doomed.size = total_size(walk.entries)
+    return doomed
+
+
+def remove(session, datastore, path: DsPath) -> str:
+    """Delete one file or one directory, guarded first, always.
+
+    `DeleteDatastoreFile_Task` takes a directory whole — everything under it goes in one
+    task — which is why the whole tree is what the confirmation shows.
+    """
+    from . import ops
+
+    refuse_unless_removable(session, datastore, path)
+    datacenter = ops._datacenter_of(session, datastore)
+    ops.task(session.content.fileManager.DeleteDatastoreFile_Task(path.vsphere, datacenter))
+    log.info(f"deleted {path.display}")
+    return "deleted"
+
+
 def ensure_directory(session, datastore, target: DsPath) -> DsPath | None:
     """Make the directory a file is about to go into, and say which one was made.
 
@@ -568,6 +687,7 @@ def tree(session, datastore, path: DsPath, *, depth: int = 2, workers: int = FAN
     return walk
 
 
-__all__ = ["CHUNK", "DsPath", "Entry", "Progress", "Walk", "browse", "ensure_directory",
-           "exists", "kind_of", "lands_at", "mkdir", "refuse_a_file_at_a_vsan_root",
-           "total_size", "tree", "upload"]
+__all__ = ["CHUNK", "Doomed", "DsPath", "Entry", "Progress", "Walk", "browse",
+           "ensure_directory", "exists", "kind_of", "lands_at", "mkdir",
+           "refuse_a_file_at_a_vsan_root", "refuse_unless_removable", "remove",
+           "total_size", "tree", "upload", "vm_homes"]

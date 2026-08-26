@@ -299,7 +299,7 @@
         <tr><td>inspect <span class="df">REF</span></td><td>The raw managed object: VMODL type, properties with live values, <code>--methods</code> for signatures and privileges, <code>--path</code> to descend. <kbd>i</kbd> in the TUI's actions pane.</td></tr>
         <tr><td>--all-envs</td><td>On the list views: every registered environment, live, with an <code>ENV</code> column. Accepted on either side of the command. One that will not answer is a warning, not a failure.</td></tr>
         <tr><td>--json</td><td>Machine values, never display text: <code>poweredOn</code>, not a glyph.</td></tr>
-        <tr><td>-v · -q</td><td>Console log level only — the file sink records DEBUG either way.</td></tr>
+        <tr><td>-v · -q</td><td>Console log level only, one level per <code>v</code> and nothing without one — the file sink records DEBUG either way.</td></tr>
         <tr><td>--log-file <span class="df">PATH</span></td><td>An <em>additional</em> copy of this run. The always-on log keeps its own.</td></tr>
         <tr><td>--svg <span class="df">PATH</span></td><td>This run's output as a picture, drawn at the width the output needs rather than the terminal's. Written whether it worked or failed; not with <code>--json</code>.</td></tr>
         <tr><td>-y · --yes</td><td>Skip confirmations. Never skips the linked-clone refusal.</td></tr>
@@ -403,7 +403,7 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s s
         <div><span class="keys-note">+ and - change the level; the file always records everything</span></div>
         <div><kbd>?</kbd><span>this help</span></div>
         <div><kbd>q</kbd><span>back — or quit, when already at the top</span></div>
-        </div></section><section class="ref" id="errors"><h3>When it goes wrong</h3><p class="eyebrow">Exit codes a script can branch on</p><div class="prose">No tracebacks unless <code>-v</code>. Every error names what failed, what it knows,
+        </div></section><section class="ref" id="errors"><h3>When it goes wrong</h3><p class="eyebrow">Exit codes a script can branch on</p><div class="prose">No tracebacks unless <code>-vvv</code>. Every error names what failed, what it knows,
         and the command that would fix it — and passwords, session tokens and NFC tickets are
         redacted at every log sink.</div><div class="cmds"><table><tbody>
         <tr><td>0</td><td>Success, or a dry run that resolved cleanly.</td></tr>

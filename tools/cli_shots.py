@@ -243,6 +243,11 @@ SHOTS: list[tuple] = [
                              "NFS-05:/ISOS/linux"]),
     ("ds-files-upload-plan", ["--dry-run", "datastore", "files", "upload",
                               "pyproject.toml", "NFS-05:/ISOS"]),
+    # And the delete, as the plan: what would go, drawn as the tree it is. `rm` is refused
+    # by verb like every other estate change, so the picture is the dry run — which is the
+    # half worth showing anyway, since the guards run above it and the tree is the thing an
+    # operator is meant to read before answering.
+    ("ds-files-rm-plan", ["--dry-run", "datastore", "files", "rm", "NFS-05:/ISOS"]),
     # The other end of the story: a VM with that ISO in its drive. `flags` is the loud row
     # — a connected CD is why the VM will not vMotion — and `iso` is the same fact in the
     # payload, which is what a script reads back after attaching one.

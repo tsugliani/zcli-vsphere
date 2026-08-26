@@ -25,7 +25,8 @@ CRASHED = 5
 # estate was not touched — and a command that says none of them has printed a plan the
 # reader has to *assume* was only a plan.
 PROMISE = ("would", "already", "nothing sent", "nothing was changed",
-           "nothing was transferred", "nothing was written", "nothing was created")
+           "nothing was transferred", "nothing was written", "nothing was created",
+           "nothing was deleted")
 
 
 def promises_nothing_happened(text: str) -> bool:

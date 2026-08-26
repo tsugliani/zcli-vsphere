@@ -166,6 +166,78 @@ def instrument_stub(stub) -> bool:
     return True
 
 
+# The run's own clock, set by the entry point at its first statement. Separate from the
+# span registry on purpose: a span measures a named piece of work, and this measures the
+# thing an operator actually waited for — from the command line being read to the last
+# byte of the answer, including the parts nobody thought to instrument.
+_run_started: float | None = None
+_run_wall: float | None = None
+
+
+def start_run() -> None:
+    """Start the clock. Called once, as early in the process as there is code to call it."""
+    global _run_started, _run_wall
+
+    _run_started = time.monotonic()
+    _run_wall = time.time()
+
+
+def run_began() -> str:
+    """The instant the run started, to the microsecond, or `-` if nothing started one.
+
+    Microseconds rather than the sink's milliseconds because this is the number the total
+    at the end is measured from, and a reader checking one against the other should not
+    have to wonder which way the millisecond was rounded.
+    """
+    if _run_wall is None:
+        return "-"
+    from datetime import datetime
+
+    return datetime.fromtimestamp(_run_wall).strftime("%Y-%m-%d %H:%M:%S.%f")
+
+
+def run_elapsed() -> float | None:
+    """Seconds since `start_run`, or `None` if it was never called.
+
+    Monotonic, so a clock adjustment in the middle of a long import does not produce a
+    command that took minus four seconds.
+    """
+    return None if _run_started is None else time.monotonic() - _run_started
+
+
+def finish_run() -> None:
+    """The last line of a run: what the whole thing cost, and how much of it was the wire.
+
+    Both numbers or neither. "1.04s" alone sends people to profile the tool when 0.6s of
+    it was vCenter answering thirty-four questions, and the round-trip count is the thing
+    that says which of the two shapes of slow this was — one slow call, or many that were
+    not. At DEBUG, beside the spans it summarises; the full table is one rung further up,
+    because thirty rows is a report and not a log line.
+    """
+    elapsed = run_elapsed()
+    if elapsed is None:
+        return
+    log.debug(f"total {elapsed:.3f}s · {summary()}")
+    if snapshot():
+        log_report("where the time went:")
+
+
+def log_report(heading: str, *, level: str = "TRACE", to=None) -> None:
+    """The span table in the log, **one record per row**.
+
+    Not one record with newlines in it. A sink puts its time, level and module in front of
+    a *record*, not in front of a line, so a fourteen-row table arrived with one prefix and
+    thirteen rows starting in column zero — under a stream where every other line is
+    indented past a prefix, which is the one place a table has to line up to be read at
+    all. The TUI's viewer has the same problem from the other side: it is a list of
+    records, and that table was one entry fourteen lines tall.
+    """
+    out = to or log
+    out.log(level, heading)
+    for line in report().splitlines():
+        out.log(level, line)
+
+
 def reset() -> None:
     """Forget everything measured so far.
 

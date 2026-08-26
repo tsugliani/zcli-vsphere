@@ -153,7 +153,7 @@ REFERENCE: list[tuple] = [
         <tr><td>inspect <span class="df">REF</span></td><td>The raw managed object: VMODL type, properties with live values, <code>--methods</code> for signatures and privileges, <code>--path</code> to descend. <kbd>i</kbd> in the TUI's actions pane.</td></tr>
         <tr><td>--all-envs</td><td>On the list views: every registered environment, live, with an <code>ENV</code> column. Accepted on either side of the command. One that will not answer is a warning, not a failure.</td></tr>
         <tr><td>--json</td><td>Machine values, never display text: <code>poweredOn</code>, not a glyph.</td></tr>
-        <tr><td>-v · -q</td><td>Console log level only — the file sink records DEBUG either way.</td></tr>
+        <tr><td>-v · -q</td><td>Console log level only, one level per <code>v</code> and nothing without one — the file sink records DEBUG either way.</td></tr>
         <tr><td>--log-file <span class="df">PATH</span></td><td>An <em>additional</em> copy of this run. The always-on log keeps its own.</td></tr>
         <tr><td>--svg <span class="df">PATH</span></td><td>This run's output as a picture, drawn at the width the output needs rather than the terminal's. Written whether it worked or failed; not with <code>--json</code>.</td></tr>
         <tr><td>-y · --yes</td><td>Skip confirmations. Never skips the linked-clone refusal.</td></tr>
@@ -270,7 +270,7 @@ $ zcli-vsphere <span class="y">--json</span> host info esxi11.cloud.zpod.io -s s
     ),
     (
         "errors", "When it goes wrong", "Exit codes a script can branch on",
-        """No tracebacks unless <code>-v</code>. Every error names what failed, what it knows,
+        """No tracebacks unless <code>-vvv</code>. Every error names what failed, what it knows,
         and the command that would fix it — and passwords, session tokens and NFC tickets are
         redacted at every log sink.""",
         """<div class="cmds"><table><tbody>

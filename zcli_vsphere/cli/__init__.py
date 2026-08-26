@@ -8,6 +8,7 @@ carrying its own exit code — tracebacks only appear under ``-v``.
 from __future__ import annotations
 
 import importlib
+import re
 import shlex
 import sys
 from dataclasses import dataclass, field
@@ -17,7 +18,7 @@ from pathlib import Path
 
 import typer
 
-from .. import __version__, config, log, render
+from .. import __version__, config, log, render, telemetry, vsphere
 from ..errors import UsageError, ZcliError
 from ..vsphere import Session, connect
 
@@ -111,6 +112,7 @@ class Ctx:
             # `vm snapshot list --all-envs` announced `cloud` above a listing of four.
             self._announce(env, named=bool(name))
             self._sessions[key] = connect(env)
+            OPENED.append(self._sessions[key])
         # `--long` rides on the session so a page builder can honour it without every
         # builder between here and there taking a parameter it does not use. One flag, one
         # place, read by whoever draws something that has a longer form.
@@ -212,8 +214,14 @@ def main_callback(
              "set: -e cloud,timetest."),
     as_json: bool = typer.Option(False, "--json", "-j",
                                  help="Machine-readable output."),
-    verbose: int = typer.Option(0, "-v", "--verbose", count=True, help="Repeatable: once for debug, twice for every call and its arguments."),
-    quiet: bool = typer.Option(False, "-q", "--quiet", help="Errors only."),
+    verbose: int = typer.Option(
+        0, "-v", "--verbose", count=True,
+        help="Log to the screen, one level per v: -v errors, -vv info, -vvv debug, "
+             "-vvvv every call and its arguments. Also -v 3. Off by default."),
+    quiet: bool = typer.Option(
+        False, "-q", "--quiet",
+        help="The answer and nothing around it: no environment heading, no progress line, "
+             "and no log however many -v are given. Errors still print."),
     yes: bool = typer.Option(False, "-y", "--yes", help="Skip confirmations."),
     non_interactive: bool = typer.Option(
         False, "--non-interactive",
@@ -289,6 +297,10 @@ def main_callback(
     cli = log.mod("cli")
     cli.info(f"zcli-vsphere {_version()} · {' '.join(sys.argv[1:]) or '(tui)'}")
     cli.debug(f"python {sys.version.split()[0]} on {sys.platform} · log {log.log_path()}")
+    # Recorded at the top of `main`, printed here, because nothing may be logged before the
+    # sinks exist. It is what the `total` on the last line is measured from, and it is
+    # written to the microsecond so the two can be checked against each other.
+    cli.debug(f"started {telemetry.run_began()}")
 
     state = Ctx(
         env_name=env,
@@ -561,6 +573,72 @@ def hoist_globals(argv: list[str]) -> list[str]:
     return head + rest
 
 
+# Every spelling of the verbosity flag. Click understands `-vvv` for a counting option, and
+# `hoist_globals` moves a global written after the subcommand to the front — but it matched
+# on the exact token, so `-v` was hoisted and `-vv` was not. `ls -v` worked and `ls -vv`
+# answered "No such option: -vv": one flag, two spellings, disagreeing about where they may
+# be written. Nobody can hold a rule like that, so the count is taken out of argv here,
+# from any position and any spelling, and Click is handed one canonical token.
+_V_COUNTED = re.compile(r"^-(v+)$")                # -v   -vv   -vvvv
+_V_NUMBERED = re.compile(r"^-v=?(\d)$")            # -v3  -v=3
+_V_LONG = re.compile(r"^--verbose(?:=(\d))?$")     # --verbose   --verbose=3
+
+# What the last `main()` read out of argv, for the handlers that run after Click has given
+# up and have no context left to ask.
+VERBOSITY = 0
+
+# The sessions this command line opened, which are the only ones it may close. A test
+# harness hands its own connected session in by replacing `Ctx.session` — one session,
+# shared by every live test in the run — and closing that on the way out of the first
+# command would log the next twenty tests out.
+OPENED: list = []
+
+
+def strip_verbosity(argv: list[str]) -> tuple[list[str], int]:
+    """`(argv with every verbosity flag removed, the level they asked for)`.
+
+    Repeated `v`s add up, so `-v -v` and `-vv` are the same request. A number *sets* the
+    level — `-v3`, `-v=3`, `--verbose=3`, `-v 3` — because that spelling is somebody naming
+    a rung rather than counting to it, and `-v 0` has to be able to mean silence.
+
+    A separated number is only taken when it is a single digit. `-v 3` is a level;
+    `folder create /dc/vm/2026 -v 2026` is not, and the tree has no command that takes a
+    bare integer for anything, so a single digit is the whole ambiguity and it is spent on
+    the reading that was typed on purpose.
+
+    Everything after a literal `--` is left alone, and so is a `-v` belonging to a command
+    that declares one itself — the rule `--insecure` established, applied here before it is
+    needed rather than after.
+    """
+    local = _own_options(argv)
+    if "-v" in local or "--verbose" in local:
+        return list(argv), 0
+
+    kept: list[str] = []
+    tokens = list(argv)
+    level = 0
+    while tokens:
+        token = tokens.pop(0)
+        if token == "--":
+            kept += [token, *tokens]
+            break
+        counted = _V_COUNTED.match(token)
+        numbered = _V_NUMBERED.match(token) or _V_LONG.match(token)
+        if not counted and not numbered:
+            kept.append(token)
+            continue
+        if numbered and numbered.group(1) is not None:
+            level = int(numbered.group(1))
+            continue
+        # `-v` or `--verbose` on its own: a single digit after it names the level, and
+        # anything else is the next token and none of this function's business.
+        if tokens and len(tokens[0]) == 1 and tokens[0].isdigit():
+            level = int(tokens.pop(0))
+            continue
+        level += len(counted.group(1)) if counted else 1
+    return kept, level
+
+
 def main() -> None:
     """Console-script entry point.
 
@@ -568,10 +646,28 @@ def main() -> None:
     written after `app()` would ever run — and because the runs worth exporting are as
     often the ones that failed as the ones that worked.
     """
-    sys.argv[1:] = hoist_globals(sys.argv[1:])
+    global VERBOSITY
+
+    # First, before the arguments are even read: the clock has to cover the run an
+    # operator waited through, not the part of it that happened after the setup they
+    # cannot see.
+    telemetry.start_run()
+    argv, VERBOSITY = strip_verbosity(sys.argv[1:])
+    argv = hoist_globals(argv)
+    # In front of everything, including the hoisted globals: a counting option Click can
+    # read is one written before the subcommand, and this is the only spelling of it that
+    # reaches Click now.
+    sys.argv[1:] = ([f"-{'v' * VERBOSITY}"] if VERBOSITY else []) + argv
     try:
         _run()
     finally:
+        # Ordered, rather than left to the interpreter: log the sessions out, then say how
+        # long the whole thing took, then write whatever was being captured. The two
+        # `Logout` round trips used to land after the total, which made the total a
+        # measurement of a run that was still going.
+        while OPENED:
+            vsphere.close(OPENED.pop())
+        telemetry.finish_run()
         _write_svg()
 
 
@@ -608,7 +704,7 @@ def _run() -> None:
     try:
         app()
     except ZcliError as exc:
-        verbose = "-v" in sys.argv or "-vv" in sys.argv
+        verbose = VERBOSITY >= log.TRACEBACK_AT
         # The log has to record how the command ended, not just what it attempted. A file
         # that stops mid-operation with no last line reads as a crash, and this is the
         # difference between "it refused, with a reason" and "it died".
@@ -640,7 +736,7 @@ def _run() -> None:
         cli = log.mod("cli")
         cli.error(f"exit 5 · unhandled {type(exc).__name__}: {exc}")
         cli.opt(exception=True).debug("the traceback for the line above")
-        if "-v" in sys.argv or "-vv" in sys.argv:
+        if VERBOSITY >= log.TRACEBACK_AT:
             raise
         render.print_error(
             TaskFailed(type(exc).__name__, detail=getattr(exc, "msg", str(exc)) or None)

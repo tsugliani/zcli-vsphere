@@ -18,15 +18,5 @@
     "name": "SPECIAL2",
     "path": "NFS-05:/SPECIAL2",
     "size": 4096
-  },
-  {
-    "datastore_path": "[NFS-05] SPECIAL",
-    "folder": false,
-    "friendly_name": null,
-    "kind": "file",
-    "modified": "2026-08-26T17:47:51+00:00",
-    "name": "SPECIAL",
-    "path": "NFS-05:/SPECIAL",
-    "size": 1051427840
   }
 ]

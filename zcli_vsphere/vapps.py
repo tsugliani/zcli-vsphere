@@ -218,12 +218,22 @@ def clone(vapp, name: str, target_pool, folder, *, datastore=None, host=None) ->
 
 
 def destroy(session, vapp, *, keep_vms: bool = False, relocate_pool=None) -> dict:
-    """Destroy a vApp, or only its container.
+    """Destroy a vApp and the VMs in it, or only its container.
 
-    ``Destroy_Task`` takes every child with it, which is why the caller must confirm by
-    name. Members flagged ``destroyWithParent=False`` are relocated out first — that is
-    what the vSphere client does, and silently destroying them would be a surprise.
+    ``Destroy_Task`` takes a member with it only where vCenter's own
+    ``destroyWithParent`` flag says so — and that flag is **false** for a VM moved into a
+    vApp after the fact, which is how every vApp this tool builds is built. So `vapp rm`
+    used to relocate the members out and remove an empty container, while its confirmation
+    said *this can destroy several running VMs*. The command and the outcome have to agree,
+    and the one worth keeping is the one the operator asked for: `rm` removes the vApp and
+    what is in it.
+
+    The flag is set rather than the VMs destroyed one by one, so the destroy is still
+    vCenter's single task over the whole container — and `--keep-vms` is the way to keep
+    them, which is what it is for.
     """
+    from pyVmomi import vim
+
     entities = members(session, vapp)
     kept: list[str] = []
 
@@ -237,14 +247,20 @@ def destroy(session, vapp, *, keep_vms: bool = False, relocate_pool=None) -> dic
         task(vapp.Destroy_Task())
         return {"destroyed": [], "kept": kept, "container": True}
 
-    survivors = [e for e in entities if not e.destroy_with_parent]
-    if survivors and relocate_pool is not None:
-        objects = [vm for vm in vapp.vm if vm._moId in {e.moref for e in survivors}]
-        if objects:
-            relocate_pool.MoveIntoResourcePool(objects)
-        kept = [e.name for e in survivors]
+    surviving = [entity for entity in entities if not entity.destroy_with_parent]
+    if surviving:
+        # Say so to vCenter rather than working around it: the flag is what `Destroy_Task`
+        # reads, and a VM destroyed by hand first would leave the vApp half empty if the
+        # destroy then failed.
+        wanted = {entity.moref for entity in surviving}
+        spec = vim.vApp.VAppConfigSpec(entityConfig=[
+            vim.vApp.EntityConfigInfo(key=vm, destroyWithParent=True)
+            for vm in vapp.vm if vm._moId in wanted
+        ])
+        log.info(f"{vapp.name}: {len(spec.entityConfig)} member(s) marked to go with it")
+        vapp.UpdateVAppConfig(spec=spec)
 
-    doomed = [e.name for e in entities if e.destroy_with_parent]
+    doomed = [entity.name for entity in entities]
     task(vapp.Destroy_Task())
     return {"destroyed": doomed, "kept": kept, "container": True}
 

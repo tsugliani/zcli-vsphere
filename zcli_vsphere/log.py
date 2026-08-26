@@ -1,7 +1,7 @@
 """loguru wiring: console sink, always-on rotating file sink, and redaction.
 
 Redaction is applied at the sink rather than the call site. Call sites forget; a sink
-cannot. That is what makes `-vv` output and the log file safe to paste into an issue.
+cannot. That is what makes verbose output and the log file safe to paste into an issue.
 """
 
 from __future__ import annotations
@@ -30,9 +30,23 @@ _PATTERNS = [
     re.compile(r"(?i)(authorization:\s*\S+\s+)(\S+)"),
 ]
 
-# Default console level is WARNING: normal output is the command's own, not a log.
-# -v turns on DEBUG, -vv adds protocol detail. The file sink always records DEBUG.
-LEVELS = ["WARNING", "DEBUG", "TRACE"]
+# The console ladder, one rung per `-v`. Index 0 is the *first* `-v`, because with none
+# there is no console sink at all: the command's own output is the answer, and a log line
+# beside it is the same event printed twice. `zcli-vsphere vapp rm nosuchthing` said
+# `ERROR cli exit 4 · not found: ...` and then `✗ not found  ...` — one failure, two lines,
+# and the first one in a format nobody reading a failed command asked for.
+#
+# WARNING is not a rung of its own. Every warning this tool raises is either already in the
+# command's own output — a host that did not mount is a red line in the mount report before
+# it is a log record — or it is diagnostic, which is what INFO is for. A rung whose only job
+# is to sit between two others is a rung people have to memorise.
+LEVELS = ["ERROR", "INFO", "DEBUG", "TRACE"]
+
+# From this rung up, a failure re-raises and Python prints its traceback. Below it, `-v` is
+# a level and not a debugger: somebody who asked to see the error line did not ask for
+# forty frames of pyVmomi underneath it.
+TRACEBACK_AT = LEVELS.index("DEBUG") + 1
+
 
 @dataclass(frozen=True)
 class Entry:
@@ -102,6 +116,19 @@ def log_path() -> Path:
 FILE_FORMAT = "{time:YYYY-MM-DD HH:mm:ss.SSS} {level: <5} {extra[mod]: <14} {message}"
 
 
+def console_level(verbose: int) -> str | None:
+    """The console sink's floor for a `-v` count — or `None` for no console sink at all.
+
+    One function, so the ladder is read the same way by the sink, by the `--help` text that
+    describes it and by the tests that pin it. A count past the top clamps to `TRACE`
+    rather than falling off it: `-vvvvvv` is somebody leaning on a key and meaning
+    "everything", not asking for an IndexError.
+    """
+    if verbose <= 0:
+        return None
+    return LEVELS[min(verbose - 1, len(LEVELS) - 1)]
+
+
 def setup(verbose: int = 0, quiet: bool = False, log_file: Path | None = None) -> Path:
     """Configure sinks. Returns the path of the always-on rotating log file."""
     logger.remove()
@@ -112,15 +139,15 @@ def setup(verbose: int = 0, quiet: bool = False, log_file: Path | None = None) -
     )
     logger.configure(extra={"mod": "-"})
 
-    if not quiet:
-        level = LEVELS[min(verbose, len(LEVELS) - 1)]
+    level = console_level(verbose)
+    if not quiet and level is not None:
         logger.add(
             sys.stderr,
             level=level,
             format=fmt,
             colorize=True,
             filter=_scrub,
-            backtrace=verbose > 0,
+            backtrace=verbose >= TRACEBACK_AT,
             diagnose=False,
         )
 
