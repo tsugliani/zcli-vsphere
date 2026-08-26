@@ -2311,6 +2311,127 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
         </div>""",
     ),
     Page(
+        slug="uc-memory",
+        title="Nested lab memory optimisations",
+        blurb="Two settings, every host, and the RAM you get back",
+        intro="""<p>RAM is the expensive part. A nested lab is a rack of near-identical
+        machines — the same ESXi build, the same appliance, the same base image cloned
+        eleven times — and identical machines hold identical pages. ESXi can collapse those
+        to one copy each, and by default it mostly does not.</p>
+        <p>Two settings turn it back on. They are worth applying <strong>at both
+        layers</strong>: on the <em>physical</em> hosts, where the nested ESXi VMs are the
+        near-identical guests sharing with each other, and inside the <em>nested</em> hosts,
+        where the workload VMs are. The saving compounds — the same page shared between two
+        nested hosts on the physical layer, and between two VMs inside each of them.</p>""",
+        cases=(
+            Case(
+                slug="largepage",
+                title="What large pages have to do with it",
+                prose="""ESXi backs guest memory with 2&nbsp;MB pages by default, because
+                large pages mean fewer TLB misses and it is the right call on a busy
+                production host. Page sharing works on 4&nbsp;KB pages, so a host that backs
+                everything with large pages has almost nothing to share until it is under
+                memory pressure and breaks them down — which is to say, until it is already
+                in trouble.<br><br><code>Mem.AllocGuestLargePage 0</code> gives up the TLB
+                win and lets the sharing scanner do its work continuously instead. On a lab
+                that is trading a few percent of CPU for a large fraction of its RAM,
+                and on an over-committed nested lab that is not a close call.""",
+                cli="host-settings-largepage",
+                command="zcli-vsphere host settings get esxi11.zcli-qa.zpod.io Mem.AllocGuestLargePage",
+                note="`get` carries vSphere&#x27;s own sentence about the setting, the range "
+                     "it accepts, and the default it is being moved off.",
+            ),
+            Case(
+                slug="salting",
+                title="And why sharing stopped happening at all",
+                prose="""Since ESXi 5.5 U2, transparent page sharing between <em>different</em>
+                VMs is off by default. A CVE showed that a VM could infer another VM&#x27;s
+                memory contents through the sharing table, so VMware salted the hashes per
+                VM: a page in one VM and the identical page in another no longer hash the
+                same, and only a VM&#x27;s own duplicate pages get collapsed.<br><br>That is
+                the right default on a multi-tenant host and the wrong one on a lab whose
+                tenants are all you. <code>Mem.ShareForceSalting 0</code> removes the salt
+                and lets pages be shared across VMs again — which on eleven clones of one
+                image is where nearly all of the saving is.""",
+                cli="host-settings-salting",
+                command="zcli-vsphere host settings get esxi11.zcli-qa.zpod.io Mem.ShareForceSalting",
+                note="Three states, and the tool prints the range: 0 shares across VMs, "
+                     "1 shares between VMs given the same salt, 2 is per-VM only.",
+            ),
+            Case(
+                slug="applied",
+                title="Both settings, every host, verified after",
+                prose="""One command per host per setting, and the confirmation carries the
+                old value because that is what you type to put it back. The value is typed
+                from the key&#x27;s declared type before it is sent — <code>Mem.*</code> are
+                <code>long</code> options, and vCenter refuses the string
+                <code>&quot;0&quot;</code> with a fault that names nothing — and a number
+                outside the declared range is refused locally, with the
+                range.<br><br>Afterwards, <code>--changed</code> is the verification: it
+                reads back from the host and lists what is no longer the default. Both
+                settings are in it, each beside the value ESXi ships with.""",
+                cli="host-settings-mem-after",
+                tui="detail_screen_host_maintenance",
+                command="zcli-vsphere host settings list esxi11.zcli-qa.zpod.io --filter Mem. --changed",
+                note="The host page carries the same rows in its ADVANCED SETTINGS section, "
+                     "each beside what it was.",
+            ),
+        ),
+        extra="""<div class="prose">
+        <h3>Applying it to a whole lab</h3>
+        <p>Six hosts across two vCenters, twelve writes, and nothing to click. <code>-y</code>
+        is the <code>-confirm:$false</code> of the PowerCLI one-liner this replaces:</p>
+        <pre class="term">$ for env in zcli-qa cloud; do
+    for h in esxi11 esxi12 esxi13; do
+      for k in Mem.AllocGuestLargePage Mem.ShareForceSalting; do
+        zcli-vsphere -e $env -y host settings set $h $k 0
+      done
+    done
+  done
+
+  <span class="g">✓</span> Mem.AllocGuestLargePage 1 → 0
+  <span class="g">✓</span> Mem.ShareForceSalting 2 → 0
+  <span class="g">✓</span> Mem.AllocGuestLargePage 1 → 0
+  <span class="g">✓</span> Mem.ShareForceSalting 2 → 0
+  <span class="m">… twelve in all, six hosts across two vCenters</span></pre>
+        <p>Setting a value a host already has is <em>said</em> rather than sent — running
+        the loop twice writes nothing the second time and exits 0, which is what makes it
+        safe to put in the script that builds the lab.</p>
+        <h3>Reading it back</h3>
+        <p>The verification is a payload rather than a screenshot, because what you want to
+        know is whether six hosts agree:</p>
+        <pre class="term">$ for h in esxi11 esxi12 esxi13; do
+    zcli-vsphere -e zcli-qa --json host settings get $h Mem.ShareForceSalting
+  done | jq -r '"\\(.host)  \\(.key)=\\(.value)  changed=\\(.changed)"'
+
+  esxi11.zcli-qa.zpod.io  Mem.ShareForceSalting=0  changed=true
+  esxi12.zcli-qa.zpod.io  Mem.ShareForceSalting=0  changed=true
+  esxi13.zcli-qa.zpod.io  Mem.ShareForceSalting=0  changed=true</pre>
+        <p class="aside">A number stays a number in the payload and <code>changed</code> is a
+        boolean, so this is a <code>jq</code> filter rather than a regular expression over a
+        drawn table. <code>changed</code> is the tool comparing the value against the default
+        the <em>host itself</em> declares — not against a list this tool carries, which would
+        be wrong the next time the build changes one.</p>
+        <h3>What to expect, and what it costs</h3>
+        <p>Page sharing is a background scan, not a switch: <code>Mem.ShareScanTime</code>
+        is the period over which each VM&#x27;s memory is walked, 60 minutes by default, so
+        the reclaim builds over hours rather than appearing at once. The cost is the TLB
+        pressure of 4&nbsp;KB pages and the CPU the scanner uses —
+        <code>Mem.ShareScanGHz</code> caps that, at 4&nbsp;MB/s per GHz by
+        default.</p>
+        <p><strong>The security note is real and it is about who your tenants are.</strong>
+        Salting exists because of a published inference attack between VMs on one host.
+        Turning it off on a lab whose VMs are all yours is a reasonable trade; turning it off
+        on a host running somebody else&#x27;s workload is not. That is the whole decision,
+        and it is why the setting has three states rather than two.</p>
+        <p><strong>And putting it back</strong> is the same command with the default in it —
+        <code>host settings set esxi11 Mem.ShareForceSalting 2</code>. There is no
+        <code>rm</code> for an advanced setting: the catalogue is fixed by the ESXi build,
+        so a setting is read or it is written, and the confirmation prints the old value for
+        exactly this reason.</p>
+        </div>""",
+    ),
+    Page(
         slug="uc-maintenance",
         title="Taking a host out on a Friday",
         blurb="What entering maintenance mode would involve, before you ask for it",

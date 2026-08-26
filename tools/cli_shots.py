@@ -130,6 +130,14 @@ SHOTS: list[tuple] = [
                            "--filter", "Mem.Share"]),
     ("host-settings-changed", ["host", "settings", "list", "esxi11.zcli-qa.zpod.io",
                                "--changed"]),
+    # The two the nested-lab page is about, each through `get`, because the summary is the
+    # half of the story a value cannot tell.
+    ("host-settings-largepage", ["host", "settings", "get", "esxi11.zcli-qa.zpod.io",
+                                 "Mem.AllocGuestLargePage"]),
+    ("host-settings-salting", ["host", "settings", "get", "esxi11.zcli-qa.zpod.io",
+                               "Mem.ShareForceSalting"]),
+    ("host-settings-mem-after", ["host", "settings", "list", "esxi11.zcli-qa.zpod.io",
+                                 "--filter", "Mem.", "--changed"]),
     ("host-network", ["host", "info", "esxi11.zcli-qa.zpod.io",
                       "-s", "network-topology, vmkernel-ports"]),
     ("ds-info", ["datastore", "info", "NFS-01"]),

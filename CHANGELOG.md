@@ -62,6 +62,17 @@ if it is stale.
     `--changed`, each setting beside what it was. Both surfaces read one list: it is inside
     the `host.config` the page already fetches, so it costs no round trip.
 
+- **A use case for the nested lab: two settings, every host, and the RAM they give back.**
+  `Mem.AllocGuestLargePage 0` stops guest memory being backed by 2 MB pages, which is what
+  page sharing needs — sharing works on 4 KB pages, so a host backing everything large has
+  almost nothing to share until it is already under pressure. `Mem.ShareForceSalting 0`
+  removes the per-VM hash salt that has made sharing *between* VMs off-by-default since
+  5.5 U2, which on eleven clones of one image is where nearly all of the saving is. The
+  page says what each does, why the default is the right one on a multi-tenant host and the
+  wrong one on a lab, and that both are worth applying at **both layers** — the physical
+  hosts, whose near-identical guests are the nested ESXi VMs, and the nested hosts
+  themselves.
+
 ### Fixed
 
 - **The test count differed between a laptop and CI, and the README badge went red on a
