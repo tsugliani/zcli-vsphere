@@ -66,18 +66,26 @@ class DsPath:
 
     store: str
     path: str = ""
+    # `NFS-05:/ISOS/` — the trailing slash an operator writes when they mean *into this
+    # directory*. Kept because it is the one answer that needs no round trip and holds even
+    # where the browser cannot answer: on vSAN a directory is an object UUID with the name
+    # you know hanging off it as a symlink, and asking "is there an entry called ISOS" gets
+    # `no`.
+    directory: bool = False
 
     @classmethod
     def parse(cls, text: str) -> DsPath:
         """Any of the three spellings, or a `UsageError` that shows all three."""
         raw = (text or "").strip()
+        said_directory = raw.endswith("/")
         if not raw:
             raise UsageError("no datastore path given",
                              hint="NFS-05:/ISOS   ·   NFS-05/ISOS   ·   \"[NFS-05] ISOS\"")
 
         bracketed = _BRACKETED.match(raw)
         if bracketed:
-            return cls(bracketed["store"].strip(), _tidy(bracketed["path"]))
+            return cls(bracketed["store"].strip(), _tidy(bracketed["path"]),
+                       directory=said_directory)
 
         # `NFS-05:/ISOS` and `NFS-05:ISOS` — the colon is unambiguous, so it wins over the
         # slash rule below and a datastore whose name contains a slash still works.
@@ -85,10 +93,10 @@ class DsPath:
             store, _, rest = raw.partition(":")
             if not store.strip():
                 raise UsageError(f"no datastore in {text!r}", hint="NFS-05:/ISOS")
-            return cls(store.strip(), _tidy(rest))
+            return cls(store.strip(), _tidy(rest), directory=said_directory)
 
         store, _, rest = raw.lstrip("/").partition("/")
-        return cls(store.strip(), _tidy(rest))
+        return cls(store.strip(), _tidy(rest), directory=said_directory)
 
     @property
     def vsphere(self) -> str:
@@ -272,6 +280,18 @@ def browse(session, datastore, path: DsPath, *, recursive: bool = False) -> list
         raise
 
 
+def _named(rows: list[Entry], name: str) -> Entry | None:
+    """The entry called `name` — by the name it is stored under *or* the one it is known by.
+
+    On vSAN they differ: a directory is an object UUID and the name anybody uses is a
+    symlink beside it, which the browser returns as `friendlyName`. Matching on the stored
+    name alone made `upload … vsan01:/SPECIAL/` decide `SPECIAL` was a filename and PUT a
+    file over a directory — vCenter answered *405 Method Not Allowed* — while the same
+    command against NFS worked.
+    """
+    return next((row for row in rows if name in (row.name, row.friendly)), None)
+
+
 def exists(session, datastore, path: DsPath) -> bool:
     """Whether one file or directory is there.
 
@@ -282,7 +302,7 @@ def exists(session, datastore, path: DsPath) -> bool:
     if not path.path:
         return True                      # the root of a mounted datastore always exists
     try:
-        return any(row.name == path.name for row in browse(session, datastore, path.parent))
+        return _named(browse(session, datastore, path.parent), path.name) is not None
     except NotFound:
         return False
 
@@ -350,7 +370,7 @@ def upload(session, datastore, local: Path, path: DsPath, *,
     if not local.is_file():
         raise UsageError(f"no such file: {local}")
 
-    target = path.child(local.name) if _looks_like_a_directory(session, datastore, path) else path
+    target = lands_at(session, datastore, local, path)
     if not force and exists(session, datastore, target):
         raise UsageError(
             f"{target.display} is already there",
@@ -392,19 +412,31 @@ def upload(session, datastore, local: Path, path: DsPath, *,
     return progress
 
 
+def lands_at(session, datastore, local: Path, path: DsPath) -> DsPath:
+    """Where a file being uploaded to `path` actually ends up.
+
+    Public, and asked by the dry run as well as by the upload: they had a rule each — the
+    dry run guessed from whether the local name ended with the last segment — so the plan
+    and the transfer could name different files.
+    """
+    return (path.child(Path(local).name)
+            if _looks_like_a_directory(session, datastore, path) else path)
+
+
 def _looks_like_a_directory(session, datastore, path: DsPath) -> bool:
     """Whether `NFS-05:/ISOS` names the folder to put the file in or the file itself.
 
-    Both spellings are what people type, and guessing from the presence of a dot in the
-    last segment gets `.../v1.2` wrong. This asks the datastore instead.
+    Three answers, in order of how much they cost: a trailing slash says so outright, the
+    root always is one, and anything else is asked of the datastore — because guessing from
+    the presence of a dot in the last segment gets `.../v1.2` wrong.
     """
-    if not path.path:
+    if path.directory or not path.path:
         return True
     try:
         rows = browse(session, datastore, path.parent)
     except NotFound:
         return False
-    match = next((row for row in rows if row.name == path.name), None)
+    match = _named(rows, path.name)
     return match.is_dir if match else False
 
 
@@ -489,4 +521,4 @@ def tree(session, datastore, path: DsPath, *, depth: int = 2, workers: int = FAN
 
 
 __all__ = ["CHUNK", "DsPath", "Entry", "Progress", "Walk", "browse", "exists", "kind_of",
-           "mkdir", "total_size", "tree", "upload"]
+           "lands_at", "mkdir", "total_size", "tree", "upload"]

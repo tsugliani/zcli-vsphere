@@ -241,7 +241,9 @@ def files_upload(
         raise UsageError(f"no such file: {source}")
 
     if state.dry_run:
-        target = where.child(source.name) if not source.name.endswith(where.name) else where
+        # The same function the upload uses to decide where the bytes go, so the plan and
+        # the transfer cannot name different files.
+        target = files.lands_at(session, row["obj"], source, where)
         plan = {"dry_run": True, "action": "upload", "file": str(source),
                 "bytes": source.stat().st_size, "path": target.display,
                 "datastore_path": target.vsphere, "datastore": target.store}

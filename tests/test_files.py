@@ -408,3 +408,84 @@ def test_a_walk_with_no_depth_limit_opens_everything(monkeypatch):
     walk = files_mod.tree(session, row["obj"], files_mod.DsPath("NFS-02"), depth=0)
 
     assert not walk.unopened, "depth 0 means everything, so nothing is left unopened"
+
+
+# ── where a file lands, on a datastore whose names are not its paths ─────────
+
+
+def _vsan(session):
+    from zcli_vsphere import inventory
+
+    return inventory.resolve_one(session, "mgmt-domain-cl01-ds-vsan01", "ds")
+
+
+def test_a_vsan_directory_is_recognised_by_the_name_it_is_known_by(monkeypatch):
+    """Reported: `upload x.ova vsan01:/SPECIAL/` failed and `…/SPECIAL/filename` worked,
+    while both spellings worked on NFS.
+
+    On vSAN a directory is an object UUID and the name anybody uses is a symlink beside it.
+    Asking "is there an entry called SPECIAL" matched nothing, so the upload decided
+    `SPECIAL` was the *filename* and PUT a file over a directory — HTTP 405.
+    """
+    from zcli_vsphere import files as files_mod
+
+    session = demo_session()
+    datastore = _vsan(session)["obj"]
+    folder = next(entry for entry in files_mod.browse(
+        session, datastore, files_mod.DsPath("mgmt-domain-cl01-ds-vsan01"))
+        if entry.is_dir and entry.friendly and entry.friendly != entry.name)
+
+    by_friendly = files_mod.DsPath("mgmt-domain-cl01-ds-vsan01", folder.friendly)
+    assert files_mod._looks_like_a_directory(session, datastore, by_friendly)
+    assert files_mod.exists(session, datastore, by_friendly), (
+        "the overwrite guard could not see it either")
+
+    by_uuid = files_mod.DsPath("mgmt-domain-cl01-ds-vsan01", folder.name)
+    assert files_mod._looks_like_a_directory(session, datastore, by_uuid)
+
+
+def test_a_trailing_slash_says_directory_without_asking_the_datastore():
+    """The one answer that needs no round trip, and the one that holds where the browser
+    cannot answer — a directory that was just created, or one on a datastore this account
+    can write to and not list."""
+    from zcli_vsphere import files as files_mod
+
+    assert files_mod.DsPath.parse("NFS-05:/ISOS/").directory
+    assert files_mod.DsPath.parse("[NFS-05] ISOS/").directory
+    assert not files_mod.DsPath.parse("NFS-05:/ISOS").directory
+    assert files_mod.DsPath.parse("NFS-05:/ISOS/").path == "ISOS", "the slash is not a segment"
+
+    assert files_mod._looks_like_a_directory(None, None,
+                                             files_mod.DsPath.parse("NFS-05:/nope/"))
+
+
+def test_the_file_keeps_its_name_when_the_target_is_a_directory():
+    """`lands_at` is the one rule, asked by the dry run and by the upload alike: they had a
+    rule each, so the plan and the transfer could name different files."""
+    from pathlib import Path
+
+    from zcli_vsphere import files as files_mod
+
+    session = demo_session()
+    datastore = _vsan(session)["obj"]
+    folder = next(entry for entry in files_mod.browse(
+        session, datastore, files_mod.DsPath("mgmt-domain-cl01-ds-vsan01"))
+        if entry.is_dir and entry.friendly)
+
+    into = files_mod.DsPath("mgmt-domain-cl01-ds-vsan01", folder.friendly)
+    assert files_mod.lands_at(session, datastore, Path("/tmp/zbox-13.6.ova"), into) == \
+        into.child("zbox-13.6.ova")
+
+    named = into.child("renamed.ova")
+    assert files_mod.lands_at(session, datastore, Path("/tmp/zbox-13.6.ova"), named) == named
+
+
+def test_the_plan_names_the_file_the_upload_would_write(monkeypatch, tmp_path):
+    source = tmp_path / "zbox-13.6.ova"
+    source.write_bytes(b"x" * 32)
+
+    result, out = cli(monkeypatch, ["--dry-run", "datastore", "files", "upload",
+                                    str(source), "NFS-05:/ISOS/"])
+
+    assert result.exit_code == 0, out
+    assert "NFS-05:/ISOS/zbox-13.6.ova" in out

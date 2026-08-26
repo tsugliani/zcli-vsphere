@@ -1,7 +1,7 @@
 {
   "capacity": 2162198159360,
   "datastores": 2,
-  "free": 2140126224384,
+  "free": 2140125593600,
   "moref": "group-p69",
   "name": "sddc-ds-cluster",
   "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster",
@@ -9,14 +9,14 @@
     "capacity": {
       "capacity_bytes": 2162198159360,
       "datastores": 2,
-      "free_bytes": 2140126224384,
-      "used_bytes": 22071934976,
+      "free_bytes": 2140125593600,
+      "used_bytes": 22072565760,
       "used_percent": 1.0
     },
     "datastores": [
       {
         "capacity_bytes": 1081099079680,
-        "free_bytes": 1070063112192,
+        "free_bytes": 1070062796800,
         "moref": "datastore-64",
         "name": "NFS-02",
         "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-02",
@@ -25,7 +25,7 @@
       },
       {
         "capacity_bytes": 1081099079680,
-        "free_bytes": 1070063112192,
+        "free_bytes": 1070062796800,
         "moref": "datastore-65",
         "name": "NFS-03",
         "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-03",

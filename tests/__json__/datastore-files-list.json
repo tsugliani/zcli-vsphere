@@ -4,9 +4,29 @@
     "folder": true,
     "friendly_name": null,
     "kind": "folder",
-    "modified": "2026-08-26T12:41:01+00:00",
+    "modified": "2026-08-26T18:00:58+00:00",
     "name": "ISOS",
     "path": "NFS-05:/ISOS",
     "size": 4096
+  },
+  {
+    "datastore_path": "[NFS-05] SPECIAL2",
+    "folder": true,
+    "friendly_name": null,
+    "kind": "folder",
+    "modified": "2026-08-26T17:51:22+00:00",
+    "name": "SPECIAL2",
+    "path": "NFS-05:/SPECIAL2",
+    "size": 4096
+  },
+  {
+    "datastore_path": "[NFS-05] SPECIAL",
+    "folder": false,
+    "friendly_name": null,
+    "kind": "file",
+    "modified": "2026-08-26T17:47:51+00:00",
+    "name": "SPECIAL",
+    "path": "NFS-05:/SPECIAL",
+    "size": 1051427840
   }
 ]

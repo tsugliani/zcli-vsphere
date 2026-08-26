@@ -35,6 +35,18 @@ if it is stale.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`datastore files upload` into a directory failed on vSAN.** `upload x.ova
+  vsan01:/SPECIAL/` answered *HTTP 405 Method Not Allowed* while the same command against
+  NFS worked, and naming the file explicitly worked on both. On vSAN a directory *is* an
+  object UUID and the name anybody uses is a symlink beside it, so asking "is there an
+  entry called SPECIAL" matched nothing and the upload decided `SPECIAL` was the filename —
+  and PUT a file over a directory. Both names are matched now, which also fixes the
+  overwrite guard, which could not see a vSAN file either. A trailing slash says *into this
+  directory* on its own, without a round trip, and the dry run and the upload now ask one
+  function where the bytes land instead of guessing separately.
+
 ## [0.3.3] — 2026-08-26
 
 ### Breaking
