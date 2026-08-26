@@ -2,13 +2,25 @@ name: ci
 
 # Every push and every pull request. The suite needs no vCenter and no network — the
 # fixture session is the whole point — so there is nothing to gate it behind.
+# PAUSED — this account is over its Actions minutes, 2026-08-26.
+#
+# This workflow is where the minutes go: four jobs of five to six minutes on every push,
+# against thirty-four seconds for the whole of release.yml on a tag. So this one is paused
+# and that one is left armed — a tag has to keep publishing its notes from CHANGELOG.md,
+# which is a rule with a test behind it (`test_a_pushed_tag_publishes_its_notes`), and
+# disarming it would mean the next release quietly publishes nothing.
+#
+# Every automatic trigger is commented out rather than deleted, so turning it back on is
+# uncommenting four lines and not remembering what they said. `workflow_dispatch` stays:
+# the suite can still be run from the Actions tab, or locally, which is where it is run
+# anyway — `uv run pytest` is forty seconds against five minutes here.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  # push:
+  #   branches: [main]
+  # pull_request:
   # The macOS half of the matrix runs here rather than on every push — see below.
-  schedule:
-    - cron: "17 6 * * 1"
+  # schedule:
+  #   - cron: "17 6 * * 1"
   workflow_dispatch:
 
 jobs:

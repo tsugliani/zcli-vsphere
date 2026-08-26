@@ -90,6 +90,16 @@ if it is stale.
   hosts, whose near-identical guests are the nested ESXi VMs, and the nested hosts
   themselves.
 
+### Changed
+
+- **CI no longer runs on every push** — this account is over its Actions minutes. The four
+  automatic triggers in `.github/workflows/ci.yml` are commented out rather than deleted,
+  so turning it back on is uncommenting them; `workflow_dispatch` stays, so the suite can
+  still be run from the Actions tab. `release.yml` is left armed: it is thirty-four seconds
+  on a tag against five to six minutes per job on every push, and a tag has to keep
+  publishing its notes from this file. The suite runs locally in forty seconds either way,
+  which is where it was being run anyway.
+
 ### Fixed
 
 - **The test count differed between a laptop and CI, and the README badge went red on a
