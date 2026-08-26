@@ -1830,3 +1830,76 @@ def test_a_capture_opened_on_its_own_can_draw_itself():
         assert found, f"{svg_path.name} draws icons and embeds no font to draw them with"
         assert len(base64.b64decode(found.group(1))) > 1000, (
             f"{svg_path.name} embeds something too small to be a font")
+
+
+def test_every_command_group_is_documented_on_exactly_one_reference_page():
+    """The reference is one page per part of the command tree, and the table saying which
+    is written by hand.
+
+    So the two ways it goes wrong are both worth failing on: a new top-level group — `folder`
+    was one this week — documented nowhere, and a group claimed by two pages, which makes
+    the same commands appear twice under different headings and the search index ambiguous
+    about which page owns them.
+    """
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
+    from command_ref import top_level_names
+    from site_data import CHAPTERS
+
+    claimed: dict[str, list[str]] = {}
+    for page, _anchors, namespaces in CHAPTERS:
+        for name in namespaces:
+            claimed.setdefault(name, []).append(page)
+
+    available = set(top_level_names())
+    missing = sorted(available - set(claimed))
+    assert not missing, (
+        "these command groups are on no reference page — add them to CHAPTERS in "
+        f"tools/site_data.py: {missing}")
+
+    twice = {name: pages for name, pages in claimed.items() if len(pages) > 1}
+    assert not twice, f"these are claimed by more than one page: {twice}"
+
+    unknown = sorted(set(claimed) - available)
+    assert not unknown, f"these are documented and no longer exist: {unknown}"
+
+
+def test_every_command_says_what_it_does():
+    """A command with no help is a blank line in `--help` and a blank line on the website.
+
+    Nine of them arrived at once — every `list`, all built by one factory that had nothing
+    type-specific to say and therefore said nothing. The reference page is generated from
+    these strings, so a missing one is now visible rather than merely unhelpful.
+    """
+    from tests.commands import leaf_commands
+
+    silent = [" ".join(path) for path, command in leaf_commands()
+              if not (getattr(command, "help", "") or "").strip()]
+    assert not silent, f"these commands have no help text: {silent}"
+
+
+def test_no_page_links_to_a_page_the_site_does_not_have():
+    """Renaming the reference pages left three gallery tiles pointing at `find.html`,
+    `history.html` and `lifecycle.html` — pages the build had just pruned.
+
+    The rail and the section indexes are generated from `PAGES`, so they cannot go stale;
+    the links written by hand in prose and in the gallery can, and did.
+    """
+    import re
+    from pathlib import Path
+
+    site = Path(__file__).resolve().parent.parent / "docs" / "website"
+    if not site.exists():                       # a checkout that has not built the site
+        return
+    have = {path.name for path in site.glob("*.html")}
+    link = re.compile(r'href="([a-z0-9-]+\.html)(?:#[^"]*)?"')
+
+    broken = []
+    for page in sorted(site.glob("*.html")):
+        for target in set(link.findall(page.read_text())):
+            if target not in have:
+                broken.append(f"{page.name} → {target}")
+    assert not broken, "these links point at pages that do not exist: " + repr(sorted(broken))

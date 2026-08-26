@@ -95,6 +95,12 @@ def _list_for(spec_tag: str):
         )
         _report_unreachable(unreachable)
 
+    # The one thing that *is* type-specific, and it was missing: nine `list` commands came
+    # out of this factory with no help at all, so `--help` and the website's generated
+    # reference both had a blank line where the sentence goes. Written from the descriptor
+    # rather than passed in, so a type added to the table cannot arrive without one.
+    spec = TYPES[spec_tag]
+    command.__doc__ = f"List {spec.plural.lower()}, one row each."
     return command
 
 

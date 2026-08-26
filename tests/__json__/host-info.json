@@ -1,6 +1,6 @@
 {
-  "cpu": 10.9,
-  "mem": 75.7,
+  "cpu": 12.9,
+  "mem": 75.6,
   "moref": "host-12",
   "name": "esxi11.zcli-qa.zpod.io",
   "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io",
@@ -13,7 +13,7 @@
         }
       ],
       "fits": false,
-      "memory_free_mb": 64220,
+      "memory_free_mb": 64177,
       "memory_needed_mb": 66560,
       "peer_hosts": 2,
       "vms_off": 0,
@@ -33,9 +33,9 @@
       "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io"
     },
     "load": {
-      "cpu_usage_mhz": 5373,
+      "cpu_usage_mhz": 6384,
       "datastores": 6,
-      "memory_usage_mb": 99163,
+      "memory_usage_mb": 99126,
       "networks": 8,
       "vms": 5
     },
@@ -49,7 +49,7 @@
   },
   "status": "connected",
   "type": "h",
-  "uptime": "143:08:45",
+  "uptime": "144:03:45",
   "ver": "9.1.0",
   "vms": 5
 }

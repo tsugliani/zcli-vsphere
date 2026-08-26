@@ -143,6 +143,15 @@ def live_session(request):
 
     session = connect(env)
 
+    # Anything an earlier run lost track of, before this one adds to it. Printed rather
+    # than silent: a sweep that quietly removes objects is indistinguishable from a lab
+    # nobody left anything in.
+    stale = sweep_stale(session)
+    if stale:
+        print(f"\nswept {len(stale)} object(s) left by an earlier run: "
+              f"{', '.join(sorted(stale)[:8])}"
+              + (" …" if len(stale) > 8 else ""))
+
     def sweep() -> None:
         _teardown(session, keep=request.config.getoption("--live-keep"))
 
@@ -155,35 +164,63 @@ def live_session(request):
 
 
 def sweep_stale(session, *, older_than_this_run: bool = True) -> list[str]:
-    """Remove ``zcli-vsphere-test-*`` objects left by a previous killed run.
+    """Remove ``zcli-vsphere-test-*`` objects left by an earlier run.
 
-    Exposed as a fixture-free helper so it can be invoked deliberately; it never touches
-    objects outside the prefix, and never the current run's.
+    Called from the ``live_session`` fixture, before anything else runs. It used to exist
+    only as a helper nothing invoked, which is how twenty orphan folders and four orphan
+    vApps accumulated in the lab: teardown covers what a run *tracked*, and the ones that
+    leak are precisely the ones a failure lost track of — a folder created inside
+    ``build_plan`` before it raised, a vApp whose name collided with another module's.
+
+    It never touches anything outside the prefix, and never the current run's own objects.
+    The order is the order vCenter allows: VMs and templates first, then the vApps that
+    might have held them, then the folders that held those.
     """
+    from zcli_vsphere import folders as folders_mod
     from zcli_vsphere import inventory, ops
 
     removed: list[str] = []
+
+    def ours(name: str) -> bool:
+        return (name.startswith(PREFIX_ROOT)
+                and not (older_than_this_run and name.startswith(run_prefix())))
+
     for tag in ("vm", "tpl"):
         for row in list(inventory.rows_for(session, tag)):
-            name = row.get("name", "")
-            if not name.startswith(PREFIX_ROOT):
-                continue
-            if older_than_this_run and name.startswith(run_prefix()):
+            if not ours(row.get("name", "")):
                 continue
             try:
                 ops.destroy(row["obj"]) if tag == "vm" else ops.task(row["obj"].Destroy_Task())
-                removed.append(name)
-            except Exception:  # noqa: BLE001
+                removed.append(row["name"])
+            except Exception:  # noqa: BLE001 - a sweep reports rather than fails
                 continue
     session.invalidate()
-    for row in list(inventory.rows_for(session, "f")):
-        name = row.get("name", "")
-        if name.startswith(PREFIX_ROOT) and not name.startswith(run_prefix()):
-            try:
-                ops.task(row["obj"].Destroy_Task())
-                removed.append(name)
-            except Exception:  # noqa: BLE001
-                continue
+
+    # vApps before folders: a vApp lives in a resource pool but appears in the VM tree, and
+    # a folder holding one is not empty until it has gone.
+    for row in list(inventory.rows_for(session, "va")):
+        if not ours(row.get("name", "")):
+            continue
+        try:
+            ops.task(row["obj"].Destroy_Task())
+            removed.append(row["name"])
+        except Exception:  # noqa: BLE001
+            continue
+    session.invalidate()
+
+    for row in sorted(inventory.rows_for(session, "f"),
+                      key=lambda item: -(item.get("path") or "").count("/")):
+        if not ours(row.get("name", "")):
+            continue
+        try:
+            # Through the same guard the command uses: an orphan folder with something in
+            # it is a folder somebody's workload ended up in, and destroying it would take
+            # that with it. Left behind and reported instead.
+            folders_mod.destroy(session, row)
+            removed.append(row["name"])
+        except Exception:  # noqa: BLE001
+            continue
+    session.invalidate()
     return removed
 
 

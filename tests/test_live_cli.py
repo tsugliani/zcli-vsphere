@@ -396,6 +396,96 @@ def test_the_dry_runs_the_recorded_estate_cannot_reach(monkeypatch, live_session
     assert promises_nothing_happened(out), out[-300:]
 
 
+@mutating
+def test_a_folder_is_created_filled_refused_and_then_removed(monkeypatch, live_session,
+                                                             live_config, scratch_vm):
+    """The command that closed the mess this test suite made.
+
+    `vm deploy` and `template sync` create a folder when the path does not exist, nothing
+    could remove one, and a lab collected twenty `zcli-vsphere-test-…-folder` entries. So
+    the sequence here is the whole feature: create one, put this run's own VM in it, watch
+    `folder rm` refuse *because* the VM is in it, take the VM out, and remove it.
+
+    The refusal is the half worth proving live: vCenter's own destroy on a folder takes
+    everything underneath it — VMs, disks, templates — and asks nothing.
+    """
+    from zcli_vsphere import folders, inventory
+
+    path = f"/{live_config['target']['datacenter']}/vm/{named('dir')}"
+
+    result, out = cli(monkeypatch, live_session, ["folder", "create", path])
+    assert result.exit_code == 0, out[-400:]
+    live_session.invalidate("f")
+    row = inventory.resolve_one(live_session, path, "f")
+    track("folder", row["obj"])
+
+    # Doing it twice is documented as harmless, which is exactly the kind of promise that
+    # quietly stops being true.
+    result, out = cli(monkeypatch, live_session, ["folder", "create", path])
+    assert result.exit_code == 0 and "already there" in out.lower(), out[-300:]
+
+    assert_ours(scratch_vm.name)
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "move", scratch_vm.name, "--folder", path])
+    assert result.exit_code == 0, out[-400:]
+    live_session.invalidate("vm")
+    live_session.invalidate("f")
+
+    result, out = cli(monkeypatch, live_session, ["folder", "rm", path, "-y"])
+    assert result.exit_code == 2, "a folder with a VM in it was not refused"
+    assert inventory.resolve_one(live_session, path, "f"), "the folder was removed anyway"
+
+    # Out again, to where it was: the datacenter's own vm folder.
+    home = f"/{live_config['target']['datacenter']}/vm"
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "move", scratch_vm.name, "--folder", home])
+    assert result.exit_code == 0, out[-400:]
+    live_session.invalidate("vm")
+    live_session.invalidate("f")
+
+    result, out = cli(monkeypatch, live_session, ["folder", "rm", path, "-y"])
+    assert result.exit_code == 0, out[-400:]
+
+    live_session.invalidate("f")
+    remaining = [item for item in folders.under(live_session) if item["path"] == path]
+    assert not remaining, "folder rm exited 0 and the folder is still there"
+
+
+@mutating
+def test_a_vapp_and_a_folder_left_by_an_earlier_run_are_swept(monkeypatch, live_session,
+                                                              live_config):
+    """`sweep_stale` is what stops this suite littering the lab, so it is tested rather than
+    trusted.
+
+    Both objects are created here with this run's own prefix and then handed to the sweeper
+    as though they belonged to an older one — which is the only way to test it without
+    waiting for a run to be killed.
+    """
+    from tests.conftest_live import PREFIX_ROOT, sweep_stale
+    from zcli_vsphere import inventory
+
+    datacenter = live_config["target"]["datacenter"]
+    folder_path = f"/{datacenter}/vm/{PREFIX_ROOT}-older-dir"
+    vapp_name = f"{PREFIX_ROOT}-older-vapp"
+
+    result, out = cli(monkeypatch, live_session, ["folder", "create", folder_path])
+    assert result.exit_code == 0, out[-400:]
+    result, out = cli(monkeypatch, live_session,
+                      ["vapp", "create", vapp_name, "--cluster",
+                       live_config["target"]["cluster"]])
+    assert result.exit_code == 0, out[-400:]
+    live_session.invalidate()
+
+    swept = sweep_stale(live_session)
+
+    assert vapp_name in swept and f"{PREFIX_ROOT}-older-dir" in swept, swept
+    live_session.invalidate()
+    assert not [row for row in inventory.rows_for(live_session, "va")
+                if row["name"] == vapp_name]
+    assert not [row for row in inventory.rows_for(live_session, "f")
+                if row["path"] == folder_path]
+
+
 # ── what this tier deliberately does not cover ───────────────────────────────
 #
 # Each of these acts on something the run cannot create, so there is no version of the test

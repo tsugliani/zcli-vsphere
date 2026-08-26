@@ -232,16 +232,16 @@
   },
   {
     "depth": 4,
-    "moref": "vm-51",
+    "moref": "vm-52",
     "name": "zbox-duplicate",
-    "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
+    "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
     "type": "vm"
   },
   {
     "depth": 4,
-    "moref": "vm-52",
+    "moref": "vm-51",
     "name": "zbox-duplicate",
-    "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
+    "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
     "type": "vm"
   },
   {
@@ -354,6 +354,13 @@
     "moref": "group-v50",
     "name": "dup-b",
     "path": "/mgmt-domain-dc01/vm/dup-b",
+    "type": "f"
+  },
+  {
+    "depth": 2,
+    "moref": "group-v213",
+    "name": "lab-staging",
+    "path": "/mgmt-domain-dc01/vm/lab-staging",
     "type": "f"
   },
   {

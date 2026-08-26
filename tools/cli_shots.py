@@ -235,6 +235,11 @@ SHOTS: list[tuple] = [
     # — a connected CD is why the VM will not vMotion — and `iso` is the same fact in the
     # payload, which is what a script reads back after attaching one.
     ("vm-iso-attached", ["vm", "info", "zbox-iso-demo", "-s", "identity"]),
+    # Folders: the listing, and the removal as a plan. `rm` is refused by verb like every
+    # other estate change, so the picture is the dry run — which is also the half worth
+    # showing, since the emptiness check runs before the plan is printed.
+    ("folder-list", ["folder", "list"]),
+    ("folder-rm-plan", ["--dry-run", "folder", "rm", "/mgmt-domain-dc01/vm/lab-staging"]),
     # The hardware upgrade, which is a *change* and is captured deliberately — on a machine
     # made for the picture and destroyed after it. See `STAGED` below for why it cannot be
     # pointed at a VM that stays.

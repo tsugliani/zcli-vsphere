@@ -44,6 +44,8 @@ PLANS: dict[str, list[str]] = {
     "vapp suspend":     ["vapp", "suspend", "zbox-lab"],
     "datastore add":    ["datastore", "add", "NFS-06", "--server", "10.60.59.2",
                          "--folder", "/export/nfs06"],
+    "folder create":    ["folder", "create", "/mgmt-domain-dc01/vm/lab-staging/2026"],
+    "folder rm":        ["folder", "rm", "/mgmt-domain-dc01/vm/lab-staging"],
     "datastore files mkdir":  ["datastore", "files", "mkdir", "NFS-05:/ISOS/linux"],
     "datastore files upload": ["datastore", "files", "upload", "{iso}", "NFS-05:/ISOS"],
     "datastore mount":  ["datastore", "mount", "NFS-01"],

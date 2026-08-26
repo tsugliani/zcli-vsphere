@@ -196,9 +196,9 @@
     "guest": "Debian GNU/Linux 10 (64-bit)",
     "ip_address": null,
     "mem": 4096,
-    "moref": "vm-51",
+    "moref": "vm-52",
     "name": "zbox-duplicate",
-    "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
+    "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
     "pwr": "poweredOff",
     "tools": "guestToolsNotRunning",
     "type": "vm"
@@ -208,9 +208,9 @@
     "guest": "Debian GNU/Linux 10 (64-bit)",
     "ip_address": null,
     "mem": 4096,
-    "moref": "vm-52",
+    "moref": "vm-51",
     "name": "zbox-duplicate",
-    "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
+    "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
     "pwr": "poweredOff",
     "tools": "guestToolsNotRunning",
     "type": "vm"

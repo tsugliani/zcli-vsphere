@@ -36,15 +36,15 @@
     "type": "vm"
   },
   {
-    "moref": "vm-51",
-    "name": "zbox-duplicate",
-    "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
-    "type": "vm"
-  },
-  {
     "moref": "vm-52",
     "name": "zbox-duplicate",
     "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
+    "type": "vm"
+  },
+  {
+    "moref": "vm-51",
+    "name": "zbox-duplicate",
+    "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
     "type": "vm"
   },
   {

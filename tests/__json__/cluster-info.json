@@ -39,34 +39,34 @@
     "per-host": [
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 5373,
+        "cpu_usage_mhz": 6384,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 99163,
+        "memory_usage_mb": 99126,
         "moref": "host-12",
         "name": "esxi11.zcli-qa.zpod.io"
       },
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 10285,
+        "cpu_usage_mhz": 8838,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 101019,
+        "memory_usage_mb": 101059,
         "moref": "host-26",
         "name": "esxi12.zcli-qa.zpod.io"
       },
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 9457,
+        "cpu_usage_mhz": 10725,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 96893,
+        "memory_usage_mb": 96896,
         "moref": "host-27",
         "name": "esxi13.zcli-qa.zpod.io"
       }
     ],
     "utilisation": {
       "cpu": {
-        "percent": 16.9,
+        "percent": 17.5,
         "total_mhz": 148464,
-        "used_mhz": 25115
+        "used_mhz": 25947
       },
       "memory": {
         "active_gb": 0.0,
@@ -226,18 +226,18 @@
         "cpu": 2,
         "ip": null,
         "memory_mb": 4096,
-        "moref": "vm-51",
+        "moref": "vm-52",
         "name": "zbox-duplicate",
-        "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
+        "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
         "power": "poweredOff"
       },
       {
         "cpu": 2,
         "ip": null,
         "memory_mb": 4096,
-        "moref": "vm-52",
+        "moref": "vm-51",
         "name": "zbox-duplicate",
-        "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
+        "path": "/mgmt-domain-dc01/vm/dup-a/zbox-duplicate",
         "power": "poweredOff"
       },
       {

@@ -962,13 +962,13 @@ def _gallery() -> str:
          "Datastore clusters, the shares in them, and what is on each"),
         ("detail_screen_vm", "Everything about one VM", "objects",
          "Identity, utilisation, storage, network, tools, snapshots"),
-        ("palette_groups_every_type", "One search, every type", "find",
+        ("palette_groups_every_type", "One search, every type", "search",
          "Names, addresses, MACs and guest hostnames at once"),
-        ("task_pane", "What is happening right now", "history",
+        ("task_pane", "What is happening right now", "activity",
          "Running tasks and recent events, pushed rather than polled"),
         ("detail_screen_cluster", "A cluster, in the order you ask", "objects",
          "Capacity, utilisation, DRS, HA, per host, virtual machines"),
-        ("deploy_wizard", "Deploy with the answers filled in", "lifecycle",
+        ("deploy_wizard", "Deploy with the answers filled in", "templates",
          "An OVA from the catalogue, its properties pre-answered"),
     )
     tiles = "".join(
@@ -1264,9 +1264,9 @@ TOPICS: tuple[Page, ...] = (
 # a rail nobody could hold in their head. A chapter is what a reference is read in.
 CHAPTER_PAGES: tuple[Page, ...] = (
     Page(
-        slug="find",
-        title="Finding",
-        blurb="By name, address, MAC or guest hostname — across every vCenter",
+        slug="search",
+        title="Finding things",
+        blurb="ls · find · related · inspect · index — by name, address, MAC or guest hostname",
         intro="""<p>The lookup an incident starts with. What you have in your hand is an
         address off a firewall log or a MAC off a switch port, and neither is the name of
         anything — so both are searched, along with the name and the guest hostname. The
@@ -1300,8 +1300,8 @@ CHAPTER_PAGES: tuple[Page, ...] = (
     ),
     Page(
         slug="objects",
-        title="Reading an object",
-        blurb="Everything the page shows, one section at a time",
+        title="Objects and their pages",
+        blurb="info — every section it shows, for every type of object",
         intro="""<p>A detail page and <code>info</code> carry the same sections. On the
         command line they are filterable — <code>--section ?</code> lists what an object
         has, <code>-s "a, b"</code> picks — and <code>--json</code> carries the same
@@ -1374,9 +1374,9 @@ CHAPTER_PAGES: tuple[Page, ...] = (
         ),
     ),
     Page(
-        slug="history",
-        title="What happened",
-        blurb="Events and tasks, on the object or on the whole vCenter",
+        slug="activity",
+        title="Tasks, events and alarms",
+        blurb="task · event · alarm — what happened, on one object or on the whole vCenter",
         intro="""<p>The question after <em>why is it like that</em>. Both surfaces read the
         newest end of vCenter's history — which sounds obvious and was wrong for months,
         until a live test read the dates.</p>""",
@@ -1408,9 +1408,9 @@ CHAPTER_PAGES: tuple[Page, ...] = (
         ),
     ),
     Page(
-        slug="operate",
-        title="Operating",
-        blurb="Power, maintenance, migration and network changes",
+        slug="vm",
+        title="Virtual machines",
+        blurb="vm — power, devices, migration, the guest, and everything else under one noun",
         intro="""<p>Every action in the TUI has a command behind it, and a test fails the
         build if one appears without. The reverse is not a rule: the CLI goes deeper in
         places, because an operation that wants a form and a confirmation is a different
@@ -1455,9 +1455,9 @@ CHAPTER_PAGES: tuple[Page, ...] = (
         ),
     ),
     Page(
-        slug="lifecycle",
+        slug="templates",
         title="Templates and deployment",
-        blurb="A catalogue of OVAs, synced and deployed with the answers filled in",
+        blurb="template — a catalogue of OVAs, synced and deployed with the answers filled in",
         intro="""<p>Your own list of OVA URLs with the property values you always use, so a
         deployment is a name and a placement rather than a form.</p>""",
         cases=(
@@ -1484,7 +1484,7 @@ CHAPTER_PAGES: tuple[Page, ...] = (
     ),
     Page(
         slug="automate",
-        title="Automating",
+        title="Scripting it",
         blurb="--json everywhere, exit codes that mean something, and the log",
         intro="""<p>Everything the TUI does has a command behind it, and everything a
         command prints has a machine-readable form. What follows is how to shape it, how
@@ -1516,9 +1516,9 @@ CHAPTER_PAGES: tuple[Page, ...] = (
         ),
     ),
     Page(
-        slug="connect",
-        title="Connecting",
-        blurb="Several vCenters, one at a time or all at once",
+        slug="env",
+        title="Environments and config",
+        blurb="env · config · doctor — several vCenters, one at a time or all at once",
         intro="""<p>An environment is a host, an account and where the password lives. It is
         tested before it is saved, kept in the keyring rather than the config file, and
         every command takes <code>-e</code> to pick one or <code>--all-envs</code> to ask
@@ -1527,10 +1527,116 @@ CHAPTER_PAGES: tuple[Page, ...] = (
     Page(
         slug="storage",
         title="Storage",
-        blurb="Datastores, clusters, what is on them and where the space went",
+        blurb="datastore — clusters, files, what is on them and where the space went",
         intro="""<p>Where a VM&#x27;s disks are, how full the datastore is, which hosts can
         see it, and what would happen if you moved it. Mounting a share is here too, and so
         is removing one — guarded rather than refused.</p>""",
+    ),
+    Page(
+        slug="hosts",
+        title="Hosts, clusters and pools",
+        blurb="host · cluster · pool — what is running where, and how much room is left",
+        intro="""<p>Three nouns and one question. A host is where a VM actually runs, a
+        cluster is the set of hosts DRS and HA move things between, and a resource pool is
+        how that capacity is divided up — and the reason to look at any of them is usually
+        the same one: something is slow, or something needs somewhere to go.</p>
+        <p>Every listing here is measured rather than nominal. A host&#x27;s memory column is
+        what is <em>consumed</em>, not what is configured; a cluster&#x27;s capacity is what
+        is left after HA has reserved what it needs; and a pool&#x27;s shares are shown
+        beside the limits that make them matter. <code>host maintenance enter</code> is the
+        one command here that moves other people&#x27;s workloads, and it says what it would
+        move before it moves anything.</p>""",
+        cases=(
+            Case(
+                slug="cluster",
+                title="A cluster, and what is left in it",
+                prose="""Capacity, utilisation, DRS, HA, then a line per host — in that
+                order, because the question that brings anybody here is whether one more
+                workload fits and what happens when a host goes. The HA marks in the per-host
+                table say which host is the primary; the uptime column is the other figure
+                worth reading before a Friday evening.""",
+                tui="detail_screen_cluster",
+                cli="cluster-info",
+                keys="Enter on a cluster",
+                command="zcli-vsphere cluster info mgmt-domain-cl01",
+            ),
+            Case(
+                slug="hostlist",
+                title="Hosts, with what is behind them",
+                prose="""Status as a glyph and a colour — connected, in maintenance, not
+                responding — then CPU and memory as bars over the figures, the VM count, the
+                build, and how long it has been up. A host that is behind on patches is
+                marked in the version column rather than in a report nobody runs.""",
+                tui="host_list_marks_what_is_behind",
+                cli="host-list",
+                keys="2",
+                command="zcli-vsphere host list",
+            ),
+            Case(
+                slug="pool",
+                title="Resource pools",
+                prose="""Shares, reservations and limits, beside what the pool is actually
+                using. A pool with a limit it is pressed against is the answer to a question
+                that usually gets asked about the host instead.""",
+                tui="detail_screen_resource_pool",
+                cli="pool-info",
+                keys="Enter on a pool",
+                command="zcli-vsphere pool info Resources",
+            ),
+        ),
+    ),
+    Page(
+        slug="organise",
+        title="Folders, vApps and tags",
+        blurb="folder · vapp · tag — how an estate is arranged, and the guards on removing it",
+        intro="""<p>None of these run anything. They are how an estate is arranged so that
+        the things that <em>do</em> run can be found: a folder is where a VM sits in the
+        inventory, a vApp is a set of VMs with a start order, and a tag is a label that
+        crosses all of it — the only one of the three a VM can have several of.</p>
+        <p>All three can be removed, and all three are guarded, because the damage each does
+        is different. A folder is removed only when it is empty — vCenter&#x27;s own destroy
+        takes everything underneath it and asks nothing. A vApp asks you to type its name,
+        because destroying one destroys the VMs in it. A tag is the harmless one, and the
+        confirmation says how many objects it is attached to.</p>""",
+        cases=(
+            Case(
+                slug="folders",
+                title="Folders, and what is in them",
+                prose="""The children column is the whole guard: <code>folder rm</code>
+                refuses anything with a VM, a template, a vApp or another folder in it, and
+                names what it found. This tool creates folders — <code>vm deploy</code> and
+                <code>template sync</code> both do, when the path does not exist — so it had
+                better be able to remove the ones it left behind.""",
+                cli="folder-list",
+                command="zcli-vsphere folder list",
+                tui="explorer_vms_and_folders",
+                keys="1",
+            ),
+            Case(
+                slug="folder-rm",
+                title="Removing one, as a plan",
+                prose="""A glob is checked in full before anything is asked of vCenter: one
+                folder in the match with something in it refuses the whole run rather than
+                removing the empty ones and stopping half way. There is no
+                <code>--force</code> and no <code>--recursive</code>, and a test asserts
+                that neither has appeared.""",
+                cli="folder-rm-plan",
+                command="zcli-vsphere --dry-run folder rm /mgmt-domain-dc01/vm/lab-staging",
+            ),
+            Case(
+                slug="vapps",
+                title="vApps",
+                prose="""A container with a start order, which is why powering one on is not
+                the same as powering on the VMs in it. The page reads the entity config
+                vCenter keeps — order, start action, the Tools wait — and
+                <code>vapp rm</code> asks you to type the name, because destroying the
+                container destroys what is in it.""",
+                tui="detail_screen_vapp",
+                cli="vapp-info",
+                keys="Enter on a vApp",
+                command="zcli-vsphere vapp info zbox-lab",
+            ),
+        ),
     ),
     Page(
         slug="vsan",
@@ -1670,15 +1776,15 @@ CHAPTER_PAGES: tuple[Page, ...] = (
     Page(
         slug="network",
         title="Networking",
-        blurb="Portgroups, VLANs, uplinks and what a VM is actually attached to",
+        blurb="network — portgroups, VLANs, uplinks and what a VM is actually attached to",
         intro="""<p>Type comes from the object&#x27;s class, never its name: a real estate
         has a distributed portgroup called <code>VM Network</code>, and any check keying off
         that name is wrong on the first vCenter it meets.</p>""",
     ),
     Page(
-        slug="appearance",
-        title="Making it yours",
-        blurb="Icons, bar widths, themes and the keymap",
+        slug="tui",
+        title="The TUI, and making it yours",
+        blurb="tui — icons, bar widths, themes and the keymap",
         intro="""<p>The defaults are one person&#x27;s taste, and the handful of things that
         differ by terminal rather than by opinion are settings: Nerd Font icons, how wide a
         usage bar is, and which theme the two surfaces draw in.</p>""",
@@ -1994,18 +2100,30 @@ def release_pages() -> tuple[Page, ...]:
 # whose whole content is its own cases — `history` is the one, and it is a chapter rather
 # than a topic because "what happened to this object" is a question about the object rather
 # than a fifth thing the tool does.
-CHAPTERS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("connect", ("connect",)),
-    ("find", ("find",)),
-    ("objects", ("read",)),
-    ("storage", ("storage",)),
-    ("vsan", ()),
-    ("network", ("network",)),
-    ("history", ()),
-    ("operate", ("operate",)),
-    ("lifecycle", ("deploy", "lifecycle")),
-    ("automate", ("automate",)),
-    ("appearance", ("appearance",)),
+# The reference, one page per part of the command tree — which is the shape a reader
+# arrives with: they have `zcli-vsphere vapp` in their hand and want the page about vApps,
+# not the page about "lifecycle". Each entry is the page, the chapters of written prose it
+# carries, and the command namespaces it documents; the commands themselves are generated
+# from the tree by `tools/command_ref.py` and appended to the page.
+#
+# Ordered the way the work goes: find something, read it, act on it, then the containers,
+# the catalogue, the history, and the two pages about the tool rather than the estate.
+# Every top-level name belongs to exactly one page, and a test says so — a command group
+# documented nowhere is the failure this table exists to prevent.
+CHAPTERS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
+    ("search", ("find",), ("ls", "find", "related", "inspect", "index")),
+    ("objects", ("read",), ()),
+    ("vm", ("operate",), ("vm",)),
+    ("hosts", (), ("host", "cluster", "pool")),
+    ("storage", ("storage",), ("datastore",)),
+    ("vsan", (), ()),
+    ("network", ("network",), ("network",)),
+    ("organise", (), ("folder", "vapp", "tag")),
+    ("templates", ("deploy", "lifecycle"), ("template",)),
+    ("activity", (), ("task", "event", "alarm")),
+    ("env", ("connect",), ("env", "config", "doctor")),
+    ("automate", ("automate",), ()),
+    ("tui", ("appearance",), ("tui",)),
 )
 
 
@@ -2030,8 +2148,10 @@ def reference_chapters() -> tuple[Page, ...]:
                 for slug, title, blurb, prose, subs in SECTIONS}
     written = {page.slug: page for page in CHAPTER_PAGES}
 
+    from command_ref import commands_html
+
     pages = []
-    for chapter, anchors in CHAPTERS:
+    for chapter, anchors, namespaces in CHAPTERS:
         base = written.get(chapter)
         if base is None:
             title, blurb, prose, _subs = sections[anchors[0]]
@@ -2056,7 +2176,11 @@ def reference_chapters() -> tuple[Page, ...]:
                 cases.append(Case(slug=sub_id, title=sub_title,
                                   prose=f"{sub_prose}{extra}{pictures}",
                                   tui=tui, cli=cli, command=command))
-        pages.append(replace(base, cases=tuple(cases), parent="reference"))
+        # The written half first, the generated half under it: a reader scanning for a flag
+        # wants the table, and a reader learning the feature wants the prose that was
+        # written against a real screen.
+        pages.append(replace(base, cases=tuple(cases), parent="reference",
+                             extra=base.extra + commands_html(namespaces)))
     return tuple(pages)
 
 

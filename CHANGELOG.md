@@ -37,6 +37,18 @@ if it is stale.
 
 ### Added
 
+- **`folder list`, `folder create`, `folder rm`.** The tool created inventory folders — `vm
+  deploy` and `template sync` both make one when the path does not exist — and could not
+  remove them, so a lab collected twenty orphans and the only way to clear them was the
+  client. `rm` is guarded rather than absent: an **empty** folder only, never one of the
+  four a datacenter owns, every match of a glob checked before anything is asked of
+  vCenter, and a confirmation that lists them. There is no `--force` and no `--recursive`,
+  and a test asserts neither has appeared — vCenter's own destroy on a folder takes
+  everything underneath it, disks included, and asks nothing.
+- The live suite sweeps what an earlier run left behind, before it starts, and prints what
+  it swept. `sweep_stale()` existed and nothing called it; it now covers vApps and folders
+  as well as VMs and templates, and removes folders through the same guard the command
+  uses — an orphan folder with somebody's workload in it is reported, not destroyed.
 - **`datastore files` — list a datastore, make a directory, upload a file.** The gap was
   found by a coverage sweep rather than a report: `vm hw iso` could mount an ISO from a
   datastore and nothing in the tool could put one there. `datastore files list NFS-05`
@@ -64,12 +76,22 @@ if it is stale.
   *Invalid value 'false'*. The import path has spelled booleans `True`/`False` since that
   was found; the deploy path had the same bug one command along, and now reads the declared
   type off the template the way the importer reads it off the descriptor.
+- Nine `list` commands had no help text at all — every one of them came out of the same
+  factory, which had nothing type-specific to say and therefore said nothing. `zcli-vsphere
+  vm list --help` says what it lists now, and a test fails for any command that does not.
 - A datastore search that finds nothing now says *no such directory* rather than exiting 5
   with a failed task: `SearchDatastore_Task` reports a missing folder as a task error, not
   as a raised fault, which made `mkdir` on a new path die while checking whether it existed.
 
 ### Changed
 
+- **The reference is one page per part of the command tree** — Finding things, Virtual
+  machines, Hosts, Storage, Networking, Folders and vApps, Templates, Activity,
+  Environments, Scripting, the TUI — instead of eleven pages named after themes. Each one
+  carries the writing that was already there and, underneath it, **every command in its
+  namespace generated from the tree**: arguments, options, defaults and help, so a renamed
+  flag renames itself on the website. A test fails if a command group is documented on no
+  page or on two.
 - The recorded estate carries each datastore's files (capped per datastore, and the cap is
   printed when it bites), so the fixture can draw a datastore's contents and the file
   commands have unit tests rather than only live ones.

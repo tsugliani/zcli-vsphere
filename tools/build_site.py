@@ -787,6 +787,25 @@ pre.term .b{color:var(--blue);} pre.term .v{color:var(--violet);}
   font-size:.78rem;cursor:pointer;}
 .theme-toggle:hover{color:var(--ink);border-color:var(--muted);}
 .aside{color:var(--muted);border-left:2px solid var(--line);padding-left:14px;}
+/* The generated command reference: one block per command, one section per namespace.
+   Quiet on purpose — this is the half of a page somebody scans for a flag, so the type is
+   small, the rules are hairlines, and the only colour is on what you type. */
+.commands{margin-top:34px;}
+.cmdhead{margin:0 0 6px;}
+.commands .ns{margin:26px 0 0;}
+.commands .ns h3{display:flex;align-items:baseline;gap:12px;margin:0 0 10px;
+  padding-bottom:6px;border-bottom:1px solid var(--line);font-size:1rem;}
+.commands .ns h3 code{color:var(--accent);font-size:1rem;}
+.commands .ns .tally{color:var(--muted);font-size:.78rem;font-family:'zmono',monospace;}
+.commands .cmd{margin:0 0 14px;padding:0 0 0 14px;border-left:2px solid var(--line);}
+.commands .cmd h4{margin:0 0 2px;font-weight:500;font-size:.92rem;}
+.commands .cmd h4 code{color:var(--ink);font-size:.92rem;}
+.commands .cmd p{margin:0 0 6px;color:var(--muted);font-size:.88rem;}
+table.params{width:100%;border-collapse:collapse;margin:0 0 4px;font-size:.82rem;}
+table.params td{border:0;padding:2px 10px 2px 0;vertical-align:top;}
+table.params td:first-child{color:var(--accent);white-space:nowrap;width:1%;}
+table.params td.meta{color:var(--muted);font-family:'zmono',monospace;font-size:.76rem;
+  white-space:nowrap;width:1%;}
 /* A photograph of a terminal, rather than a capture of one: the guest console comes back
    from `vm screenshot` as a PNG, and there is no text in it to inline. Dark on both
    themes, because a VM's console is. */

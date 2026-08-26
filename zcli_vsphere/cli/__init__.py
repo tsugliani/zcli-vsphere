@@ -343,6 +343,7 @@ from . import (  # noqa: E402
     env_cmds,
     files_cmds,
     find_cmds,
+    folder_cmds,
     index_cmds,
     inspect_cmds,
     inv_cmds,
@@ -366,6 +367,8 @@ app.add_typer(apps.net_app, name="network", help="Networks.")
 app.add_typer(apps.ds_app, name="datastore", help="Datastores.")
 app.add_typer(apps.vapp_app, name="vapp", help="vApps (VirtualApp containers).")
 app.add_typer(apps.pool_app, name="pool", help="Resource pools.")
+app.add_typer(folder_cmds.app, name="folder",
+              help="Inventory folders: what is in one, making one, removing an empty one.")
 app.add_typer(apps.alarm_app, name="alarm", help="Triggered alarms.")
 
 # Mutating commands are attached after the read-only ones so `vm list` stays first in help.
