@@ -75,6 +75,82 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.3",
+        date="2026-08-26",
+        headline="Files go onto a datastore and an ISO into a VM, folders can be removed "
+                 "again, switches are objects with the portgroups under them — and the "
+                 "test suite runs the commands rather than the functions behind them.",
+        highlights=(
+            Case(
+                slug="rel-033-files",
+                title="An ISO onto a datastore, and into a VM",
+                prose="""<code>vm hw iso</code> could mount an ISO from a datastore and
+                nothing here could put one there — a gap a coverage sweep found rather than
+                a report. <code>datastore files list · mkdir · upload</code> closes it: the
+                listing reads the datastore browser, so the kind of each file is what
+                vCenter calls it rather than a guess from the extension, and on vSAN the
+                name you know is shown beside the object UUID the path is made
+                of.<br><br><strong>There is no delete, deliberately.</strong> A datastore
+                holds the disks of running VMs, and the safe version of that command looks
+                exactly like the one that is not.""",
+                cli="ds-files-vsan",
+                tui="detail_screen_datastore",
+                command="zcli-vsphere datastore files list mgmt-domain-cl01-ds-vsan01",
+                note="""`--tree` walks a level at a time, eight folders at once: the version
+                that asked vCenter for the whole subtree took minutes on a vSAN datastore
+                and printed nothing while it did.""",
+            ),
+            Case(
+                slug="rel-033-switches",
+                title="A portgroup hangs off a switch",
+                prose="""Both kinds are objects now, and both are parents. A
+                <strong>vDS</strong> has a version, an upgrade when vCenter offers a newer
+                one, an MTU and a discovery protocol that apply everywhere; a
+                <strong>vSS</strong> is one host&#x27;s own — vCenter has no managed object
+                for one — so it exists once per host and carries the security and teaming
+                policy <em>that host</em> applies. Two pages, not one page with half its
+                rows blank, and <code>network list --tree</code> puts every portgroup under
+                the switch it is on.""",
+                cli="net-tree",
+                tui="the_network_view_groups_portgroups_under_their_switch",
+                keys="2",
+                command="zcli-vsphere network list --tree",
+            ),
+            Case(
+                slug="rel-033-folders",
+                title="A folder can be removed, guarded",
+                prose="""<code>vm deploy</code> and <code>template sync</code> create a
+                folder when the path does not exist, and nothing could remove one — so a lab
+                collects them and the only way out is the client. <code>folder rm</code> is
+                guarded rather than absent: an empty folder only, and the refusal names what
+                it found; never one of the four a datacenter owns; every match of a glob
+                checked before anything is asked of vCenter. No <code>--force</code>, no
+                <code>--recursive</code>, and a test asserts neither has appeared.""",
+                cli="folder-rm-plan",
+                command="zcli-vsphere --dry-run folder rm /mgmt-domain-dc01/vm/lab-staging",
+                note="""vCenter&#x27;s own destroy on a folder takes everything underneath
+                it, disks included, and does not ask.""",
+            ),
+            Case(
+                slug="rel-033-tests",
+                title="The tests run the commands now",
+                prose="""The suite proved the library and never ran a command line. It runs
+                46 of them against a real vCenter, 70 more harvested from the README and
+                this website — which caught <code>find --fields name,ST,VER</code> still
+                printed a week after <code>ST</code> became <code>STATUS</code> — and every
+                command that offers <code>--dry-run</code>, which caught
+                <code>vm export</code> accepting the flag and exporting anyway.""",
+                cli="doctor",
+                tui="help_overlay",
+                keys="?",
+                command="uv run pytest",
+                note="""1,591 unit · 56 live read-only · 33 live mutating. The live half
+                runs against the two labs described in `tests/lab.toml`, and everything it
+                creates it removes.""",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.2",
         date="2026-08-25",
         headline="A datastore can be removed from a host again — guarded rather than "

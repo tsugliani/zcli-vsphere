@@ -35,6 +35,16 @@ if it is stale.
 
 ## [Unreleased]
 
+## [0.3.3] — 2026-08-26
+
+### Breaking
+
+- **Two object-type tags were renamed to the names the products have.** A distributed
+  switch is `vds` (was `dvs`) and a standard vSwitch — new in this release — is `vss`. The
+  tags appear in `--type`, in `find --type`, in the `type` field of every `--json` row and
+  in the tree's own vocabulary, so a script filtering on `dvs` filters on nothing now.
+  `network vds` and `network vss` are the command groups; there is no `network switch`.
+
 ### Added
 
 - **Switches are objects, and they are the parent of a portgroup.** A portgroup used to

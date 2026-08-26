@@ -6,7 +6,7 @@
 </head><body>
 <div class="layout">
   <nav class="rail">
-    <div class="brand"><b>zcli-vsphere <em>v0.3.2</em></b>
+    <div class="brand"><b>zcli-vsphere <em>v0.3.3</em></b>
       <span class="tests"></span>
       <button class="theme-toggle" type="button">◐ light</button></div>
     <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
@@ -17,7 +17,7 @@
 <a class="topic" data-page="reference" href="reference.html"><span>Reference</span><em>Conventions, the keymap, exit codes and the object model</em></a>
 <div class="kids" data-of="reference" hidden><a class="child" data-page="search" href="search.html">Finding things</a><a class="child" data-page="objects" href="objects.html">Objects and their pages</a><a class="child" data-page="vm" href="vm.html">Virtual machines</a><a class="child" data-page="hosts" href="hosts.html">Hosts, clusters and pools</a><a class="child" data-page="storage" href="storage.html">Storage</a><a class="child" data-page="vsan" href="vsan.html">vSAN, decoded</a><a class="child" data-page="network" href="network.html">Networking</a><a class="child" data-page="organise" href="organise.html">Folders, vApps and tags</a><a class="child" data-page="templates" href="templates.html">Templates and deployment</a><a class="child" data-page="activity" href="activity.html">Tasks, events and alarms</a><a class="child" data-page="env" href="env.html">Environments and config</a><a class="child" data-page="automate" href="automate.html">Scripting it</a><a class="child" data-page="tui" href="tui.html">The TUI, and making it yours</a></div>
 <a class="topic" data-page="changelog" href="changelog.html"><span>Changelog</span><em>Every release, and what it looks like</em></a>
-<div class="kids" data-of="changelog"><a class="child active" data-page="changelog-main" href="changelog-main.html">Current main branch</a><a class="child" data-page="changelog-0-3-2" href="changelog-0-3-2.html">v0.3.2</a><a class="child" data-page="changelog-0-3-1" href="changelog-0-3-1.html">v0.3.1</a><a class="child" data-page="changelog-0-3-0" href="changelog-0-3-0.html">v0.3.0</a><a class="child" data-page="changelog-0-2-5" href="changelog-0-2-5.html">v0.2.5</a><a class="child" data-page="changelog-0-2-4" href="changelog-0-2-4.html">v0.2.4</a><a class="child" data-page="changelog-0-2-3" href="changelog-0-2-3.html">v0.2.3</a><a class="child" data-page="changelog-0-2-2" href="changelog-0-2-2.html">v0.2.2</a><a class="child" data-page="changelog-0-2-1" href="changelog-0-2-1.html">v0.2.1</a><a class="child" data-page="changelog-0-2-0" href="changelog-0-2-0.html">v0.2.0</a></div>
+<div class="kids" data-of="changelog"><a class="child active" data-page="changelog-main" href="changelog-main.html">Current main branch</a><a class="child" data-page="changelog-0-3-3" href="changelog-0-3-3.html">v0.3.3</a><a class="child" data-page="changelog-0-3-2" href="changelog-0-3-2.html">v0.3.2</a><a class="child" data-page="changelog-0-3-1" href="changelog-0-3-1.html">v0.3.1</a><a class="child" data-page="changelog-0-3-0" href="changelog-0-3-0.html">v0.3.0</a><a class="child" data-page="changelog-0-2-5" href="changelog-0-2-5.html">v0.2.5</a><a class="child" data-page="changelog-0-2-4" href="changelog-0-2-4.html">v0.2.4</a><a class="child" data-page="changelog-0-2-3" href="changelog-0-2-3.html">v0.2.3</a><a class="child" data-page="changelog-0-2-2" href="changelog-0-2-2.html">v0.2.2</a><a class="child" data-page="changelog-0-2-1" href="changelog-0-2-1.html">v0.2.1</a><a class="child" data-page="changelog-0-2-0" href="changelog-0-2-0.html">v0.2.0</a></div>
 <a class="topic" data-page="about" href="about.html"><span>About</span><em>What it is, how it was built, and what it does not promise</em></a>
 <div class="kids" data-of="about" hidden><a class="child" data-page="compare" href="compare.html">How it compares</a><a class="child" data-page="verification" href="verification.html">Verification</a></div>
   </nav>
@@ -953,157 +953,7 @@
     </section>
     <details class="relrest" open>
       <summary>Everything in Current main branch</summary>
-      <div class="relbody"><h3>Added</h3>
-<ul>
-<li>
-<p><strong>Switches are objects, and they are the parent of a portgroup.</strong> A portgroup used to
-hang off a <em>string</em> in a column. Now <code>network list --tree</code> draws every portgroup under
-the switch it is on, both kinds of switch are types the explorer and the palette know,
-and each has a page:</p>
-<ul>
-<li><strong><code>network vds list | info</code></strong> — distributed switches. Version first, with an <code>↑</code> and
-the version number when vCenter offers a newer one; then MTU, ports, uplink names,
-discovery protocol, Network I/O Control and its version, the health checks, every host
-with the physical NICs it contributes, and the portgroups. <em>Is an upgrade available</em> is
-answered by <code>QueryAvailableDvsSpec</code> — the list the client's own wizard offers — rather
-than by a table of versions written into this tool.</li>
-<li><strong><code>network vss list | info</code></strong> — standard switches, one row per host, because that is
-what a standard vSwitch is: vCenter has no managed object for one, it is a stanza in
-each host's network config, and two hosts running <code>vSwitch0</code> are running two switches.
-Its page is deliberately not the distributed page with rows removed: no version and no
-upgrade, and instead the security policy, the teaming policy and the uplinks — which is
-where two hosts that were meant to match stop matching. A switch with no physical
-uplinks says so in words.</li>
-</ul>
-</li>
-<li>
-<p><strong><code>folder list</code>, <code>folder create</code>, <code>folder rm</code>.</strong> The tool created inventory folders — <code>vm deploy</code> and <code>template sync</code> both make one when the path does not exist — and could not
-remove them, so a lab collected twenty orphans and the only way to clear them was the
-client. <code>rm</code> is guarded rather than absent: an <strong>empty</strong> folder only, never one of the
-four a datacenter owns, every match of a glob checked before anything is asked of
-vCenter, and a confirmation that lists them. There is no <code>--force</code> and no <code>--recursive</code>,
-and a test asserts neither has appeared — vCenter's own destroy on a folder takes
-everything underneath it, disks included, and asks nothing.</p>
-</li>
-<li>
-<p>The live suite sweeps what an earlier run left behind, before it starts, and prints what
-it swept. <code>sweep_stale()</code> existed and nothing called it; it now covers vApps and folders
-as well as VMs and templates, and removes folders through the same guard the command
-uses — an orphan folder with somebody's workload in it is reported, not destroyed.</p>
-</li>
-<li>
-<p><strong><code>datastore files</code> — list a datastore, make a directory, upload a file.</strong> The gap was
-found by a coverage sweep rather than a report: <code>vm hw iso</code> could mount an ISO from a
-datastore and nothing in the tool could put one there. <code>datastore files list NFS-05</code>
-reads the datastore browser, so the kind of each file — <code>iso</code>, <code>disk</code>, <code>vmx</code> — is what
-vCenter says it is rather than a guess from the extension; <code>--tree</code> walks the whole
-share. <code>datastore files mkdir</code> creates parents and is idempotent. <code>datastore files upload</code> streams a local file to vCenter's file endpoint with a progress bar, and refuses
-to overwrite without <code>--force</code>. <strong>There is no delete, deliberately</strong> — a datastore holds
-the disks of running VMs, and the safe version of that command looks exactly like the one
-that is not. A path may be written <code>NFS-05:/ISOS</code>, <code>NFS-05/ISOS</code> or <code>[NFS-05] ISOS</code>, and
-<code>vm hw iso --iso</code> takes all three too.</p>
-</li>
-<li>
-<p><strong><code>vm hw iso</code> adds a CD drive when the VM has none.</strong> Its docstring said it did; the code
-said <em>add one in the vSphere client first</em>, which is the sentence this tool exists not to
-print. It also refuses, by name, when the ISO's datastore is not mounted on the host the
-VM runs on — vCenter's own answer to that is <em>Provided backing file is not accessible
-from host</em>, which names neither the datastore nor the host nor the way out.</p>
-</li>
-<li>
-<p><code>vm info --json</code> carries <code>identity.iso</code>: the datastore path of the ISO in the drive, or
-null. The page has drawn it as a chip for a year and the payload said nothing, so a
-script that had just attached one could not read it back.</p>
-</li>
-<li>
-<p><code>--dry-run</code> on <code>vm hw iso</code>, and on both new writing commands.</p>
-</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>
-<p><strong><code>--json</code> never answers with a drawing, and now there is a rule saying so.</strong> Three pages
-built their payload from the rows they print: <code>datastore cluster info --json</code> reported
-<code>&quot;used&quot;: &quot;█░░░ 1%&quot;</code> and its members as a list of drawn lines, and both new switch pages
-did the same — <code>&quot;ports&quot;: &quot;6400   6380 free&quot;</code>, an uplink section of sentences, an em dash
-where <code>null</code> belongs. All four types (<code>pod</code>, <code>tpl</code>, <code>vds</code>, <code>vss</code>) build from values now,
-and three tests hold the line: no payload may contain a bar, a glyph, an em dash or two
-spaces in a value; no page may fall back to its printed rows; and every type with an
-<code>info</code> must have a builder. The rule itself is written down in
-<a href="design/cli.md"><code>design/cli.md</code></a> under <code>zcli_json</code>.</p>
-</li>
-<li>
-<p><strong>VLAN and MTU are drawn in the colours this tool has always drawn them in.</strong> The new
-switch listings and pages printed both as ordinary text: an MTU is amber wherever one
-appears (<code>hostview.mtu_text</code> has said so since the host page), and a VLAN is violet for
-an id, blue for a trunk and muted for none, spelled by the same <code>pg_vlan</code> that spells it
-in the network listing — which also fixes a standard portgroup reporting <code>&quot;untagged&quot;</code> in
-<code>--json</code> where a distributed one in the same state reported <code>null</code>.</p>
-</li>
-<li>
-<p><code>ls</code> on either kind of switch listed nothing: a portgroup's inventory path is the network
-folder's, and a standard vSwitch has no path at all. Both now list the portgroups on
-them, the same way <code>ls</code> of a resource pool lists the VMs it holds.</p>
-</li>
-<li>
-<p><code>inspect</code> on a standard vSwitch said only <em>no managed object to inspect</em>, which reads as
-a defect. It says why — vCenter has none for a vSwitch — and points at
-<code>network vss info</code>.</p>
-</li>
-<li>
-<p><code>network list --tree --json</code> answered with the flat listing. It carries the tree now:
-every row, in the order it is drawn, with the <code>depth</code> that says what it hangs off.</p>
-</li>
-<li>
-<p><code>3 standard switchs</code> — every listing's summary added an <code>s</code>. Nouns ending in a sibilant
-get <code>es</code> now, wherever a count is printed.</p>
-</li>
-<li>
-<p><strong><code>datastore files list</code> on vSAN showed twenty-one rows of hex.</strong> A vSAN datastore is not
-a filesystem pretending to be one: every VM's directory is named after an object UUID and
-the name you know exists only as a symlink beside it. The browser API returns that as a
-friendly name and this was not asking for it. Both are shown now — the name first, sorted
-by it, with the UUID in its own <code>OBJECT</code> column, and both in <code>--json</code> as <code>name</code> and
-<code>friendly_name</code>.</p>
-</li>
-<li>
-<p><strong><code>--tree</code> looked like it had hung</strong>, because it asked vCenter for the whole subtree in
-one <code>SearchDatastoreSubFolders_Task</code> — 4.6 s for a single VM's folder against the lab, so
-minutes for a vSAN datastore, with nothing on screen. It walks a level at a time now,
-eight folders at once, behind a spinner that counts them: the same datastore takes 6
-seconds. <code>--depth</code> bounds it (2 by default, <code>0</code> for everything) and the folders it did
-not open are counted at the bottom rather than silently dropped.</p>
-</li>
-<li>
-<p><strong><code>vm deploy --props key=false</code> on a boolean OVF property</strong> was refused by vCenter with
-<em>Invalid value 'false'</em>. The import path has spelled booleans <code>True</code>/<code>False</code> since that
-was found; the deploy path had the same bug one command along, and now reads the declared
-type off the template the way the importer reads it off the descriptor.</p>
-</li>
-<li>
-<p>Nine <code>list</code> commands had no help text at all — every one of them came out of the same
-factory, which had nothing type-specific to say and therefore said nothing. <code>zcli-vsphere vm list --help</code> says what it lists now, and a test fails for any command that does not.</p>
-</li>
-<li>
-<p>A datastore search that finds nothing now says <em>no such directory</em> rather than exiting 5
-with a failed task: <code>SearchDatastore_Task</code> reports a missing folder as a task error, not
-as a raised fault, which made <code>mkdir</code> on a new path die while checking whether it existed.</p>
-</li>
-</ul>
-<h3>Changed</h3>
-<ul>
-<li><strong>The reference is one page per part of the command tree</strong> — Finding things, Virtual
-machines, Hosts, Storage, Networking, Folders and vApps, Templates, Activity,
-Environments, Scripting, the TUI — instead of eleven pages named after themes. Each one
-carries the writing that was already there and, underneath it, <strong>every command in its
-namespace generated from the tree</strong>: arguments, options, defaults and help, so a renamed
-flag renames itself on the website. A test fails if a command group is documented on no
-page or on two.</li>
-<li>The recorded estate carries each datastore's files (capped per datastore, and the cap is
-printed when it bites), so the fixture can draw a datastore's contents and the file
-commands have unit tests rather than only live ones.</li>
-</ul>
-</div>
+      <div class="relbody"><p>Nothing yet.</p></div>
     </details></div></main>
 </div>
 <script>window.__zcliBundle=false;</script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>
