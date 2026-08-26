@@ -2,6 +2,7 @@
   {
     "datastore_path": "[NFS-05] ISOS",
     "folder": true,
+    "friendly_name": null,
     "kind": "folder",
     "modified": "2026-08-26T12:41:01+00:00",
     "name": "ISOS",
@@ -11,6 +12,7 @@
   {
     "datastore_path": "[NFS-05] ISOS/zcli-demo.iso",
     "folder": false,
+    "friendly_name": null,
     "kind": "iso",
     "modified": "2026-08-26T12:38:41+00:00",
     "name": "zcli-demo.iso",

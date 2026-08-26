@@ -29,6 +29,10 @@ ds_app.add_typer(files_app, name="files",
 
 PATH_HELP = "NFS-05, NFS-05:/ISOS, or \"[NFS-05] ISOS\" — all three are accepted."
 
+# KIND, SIZE and MODIFIED at their widest, plus the gaps and the indent. What is left is
+# what the name column may have.
+OTHER_COLUMNS = len("folder") + len("1006.9 GB") + len("2026-08-26 14:20") + 10
+
 # The kinds worth colouring, and nothing else. A listing of a VM's folder is mostly `disk`,
 # `vmx` and `log`, and colouring all three makes the one ISO in it harder to find rather
 # than easier. Roles rather than colours: `theme.AMBER` read at import time is the dark
@@ -54,9 +58,14 @@ def _size(entry: files.Entry) -> str:
 
 
 def _name_text(entry: files.Entry, *, prefix: str = "") -> Text:
-    """The name, with a trailing slash on a directory — the one convention every shell has."""
+    """The name, with a trailing slash on a directory — the one convention every shell has.
+
+    The *friendly* name where vSAN gives one, because that is the name the VM is called
+    everywhere else in this tool. The UUID is not dropped, it moves to its own column, and
+    the column this returns into is the one that gives way when the row will not fit.
+    """
     line = Text(prefix, style="muted") if prefix else Text()
-    line.append(entry.name + ("/" if entry.is_dir else ""), style=_kind_style(entry.kind))
+    line.append(entry.label + ("/" if entry.is_dir else ""), style=_kind_style(entry.kind))
     return line
 
 
@@ -65,12 +74,18 @@ def files_list(
     ctx: typer.Context,
     path: str = typer.Argument(..., help=PATH_HELP),
     tree: bool = typer.Option(False, "--tree", help="Everything underneath, as a tree."),
+    depth: int = typer.Option(2, "--depth",
+                              help="How far --tree goes. 0 is no limit, and can be slow."),
 ) -> None:
     """What is on a datastore, or in one directory of it.
 
-    `datastore files list NFS-05` is the root; `NFS-05:/ISOS` is a directory. `--tree` walks
-    the whole thing, which on a datastore holding VMs is long — that is what the directory
-    argument is for.
+    `datastore files list NFS-05` is the root; `NFS-05:/ISOS` is a directory. On vSAN a VM's
+    folder is named after an object UUID and the name you know is a symlink beside it — both
+    are shown, the name first.
+
+    `--tree` walks a level at a time, two deep by default: a datastore holding twenty VMs is
+    thousands of files, and the version of this that asked vCenter for the whole subtree in
+    one call took minutes and printed nothing while it did.
     """
     from . import state_of
 
@@ -79,11 +94,19 @@ def files_list(
     row = _datastore(state, where)
     session = state.session()
 
+    unopened: list[files.Entry] = []
     if tree:
-        walked = files.tree(session, row["obj"], where)
-        rows = [entry for _depth, entry in walked]
+        with render.working(f"reading {where.display}", quiet=state.as_json) as say:
+            walk = files.tree(session, row["obj"], where, depth=depth,
+                              on_progress=lambda folders, found:
+                              say(f"reading {where.display} · {folders} folder(s), "
+                                  f"{found} entries"))
+        walked = walk.rows
+        rows = walk.entries
+        unopened = walk.unopened
     else:
-        rows = files.browse(session, row["obj"], where)
+        with render.working(f"reading {where.display}", quiet=state.as_json):
+            rows = files.browse(session, row["obj"], where)
         walked = [(0, entry) for entry in rows]
 
     if state.as_json:
@@ -100,19 +123,38 @@ def files_list(
 
     prefixes = render.tree_prefixes([depth for depth, _entry in walked]) if tree else \
         [""] * len(walked)
-    names = [entry.name + ("/" if entry.is_dir else "") for _depth, entry in walked]
-    first = render.tree_column(prefixes, names, minimum=len("NAME"))
+    names = [entry.label + ("/" if entry.is_dir else "") for _depth, entry in walked]
+    # Only where there is something to put in it: a VMFS or NFS listing has no friendly
+    # names, and an empty column of hyphens is worse than no column.
+    renamed = any(entry.friendly and entry.friendly != entry.name for _d, entry in walked)
+    # The name column is capped against the terminal rather than sized on the longest name,
+    # because on vSAN both are long: a 49-character template name beside a 36-character
+    # object UUID is wider than any terminal, and the column that lost the argument was
+    # SIZE, which printed as `SI…`.
+    room = render.console().width - (OTHER_COLUMNS + (len("OBJECT") + 32 if renamed else 0))
+    first = render.tree_column(prefixes, names, minimum=len("NAME"),
+                               maximum=max(18, room))
 
     grid = render.grid()
-    grid.add_column("NAME", width=first)
+    # The cap is a measurement, never a constant, and Rich does the cutting: a name longer
+    # than the room left ends in an ellipsis rather than wrapping onto a line that reads as
+    # a second column.
+    grid.add_column("NAME", width=first, no_wrap=True, overflow="ellipsis")
     grid.add_column("KIND", width=len("KIND"))
     grid.add_column("SIZE", width=len("SIZE"), justify="right")
     grid.add_column("MODIFIED", width=len("MODIFIED"))
+    if renamed:
+        grid.add_column("OBJECT", width=len("OBJECT"))
     for prefix, (_depth, entry) in zip(prefixes, walked, strict=True):
-        grid.add_row(_name_text(entry, prefix=prefix),
-                     Text(entry.kind, style="muted"),
-                     Text(_size(entry)),
-                     Text(_when(entry), style="muted"))
+        cells = [_name_text(entry, prefix=prefix),
+                 Text(entry.kind, style="muted"),
+                 Text(_size(entry)),
+                 Text(_when(entry), style="muted")]
+        if renamed:
+            # The UUID, which is what the path is actually made of — and what an operator
+            # over SSH is looking at.
+            cells.append(Text(entry.name if entry.friendly else "", style="muted"))
+        grid.add_row(*cells)
     out.print(Padding(grid, (0, 0, 0, 2)))
 
     folders = sum(1 for entry in rows if entry.is_dir)
@@ -122,6 +164,11 @@ def files_list(
     if folders:
         summary.append(f" · {folders} folder(s)", style="muted")
     summary.append(f" · {file_size(files.total_size(rows))}", style="muted")
+    if unopened:
+        # Never a silent truncation: the reader is told how much of the datastore this did
+        # not look at, and the flag that would.
+        summary.append(f" · {len(unopened)} folder(s) not opened at --depth {depth}",
+                       style="warn")
     out.print(Padding(summary, (1, 0, 1, 2)))
 
 

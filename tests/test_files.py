@@ -329,3 +329,82 @@ def test_the_payload_says_which_iso_is_attached(monkeypatch):
     assert _attached_iso(_stub_vm(cdroms=[drive])) == "[NFS-05] ISOS/x.iso"
     assert _attached_iso(_stub_vm()) is None
     assert _attached_iso(None) is None
+
+
+# ── vSAN, which is not a filesystem ──────────────────────────────────────────
+
+
+def test_a_vsan_folder_is_shown_by_the_name_a_person_knows(monkeypatch):
+    """A vSAN datastore names every VM's folder after an object UUID; the names an operator
+    knows exist as symlinks beside them, which `ls -al` shows over SSH and the browser API
+    returns as `friendlyName`.
+
+    Printing only the UUID — which is what this did — makes the root of a vSAN datastore
+    twenty-one rows of hex with nothing to tell them apart.
+    """
+    result, out = cli(monkeypatch, ["datastore", "files", "list",
+                                    "mgmt-domain-cl01-ds-vsan01"])
+
+    assert result.exit_code == 0, out
+    assert "vcsa/" in out, "the friendly name is what the row is called"
+    assert "OBJECT" in out, "and the UUID keeps a column, because the path is made of it"
+    assert "340b876a" in out
+
+
+def test_the_object_column_only_appears_where_there_are_object_names(monkeypatch):
+    """An NFS datastore has no friendly names, and a column of blanks is worse than none."""
+    _result, out = cli(monkeypatch, ["datastore", "files", "list", "NFS-05:/ISOS"])
+    assert "OBJECT" not in out
+
+
+def test_both_names_reach_a_script(monkeypatch):
+    result, out = cli(monkeypatch, ["--json", "datastore", "files", "list",
+                                    "mgmt-domain-cl01-ds-vsan01"])
+
+    assert result.exit_code == 0, out
+    rows = json.loads(out)
+    vcsa = next(row for row in rows if row["friendly_name"] == "vcsa")
+    assert vcsa["name"].count("-") == 4, "the path is still made of the UUID"
+    assert vcsa["path"].endswith(vcsa["name"]), "and the path is the one that resolves"
+
+
+def test_a_tree_stops_at_the_depth_it_was_given_and_says_so(monkeypatch):
+    """The report was `--tree` locking up: one `SearchDatastoreSubFolders_Task` over a vSAN
+    datastore is minutes of silence. It walks a level at a time now, and what it did not
+    open is counted rather than dropped."""
+    result, out = cli(monkeypatch, ["datastore", "files", "list",
+                                    "mgmt-domain-cl01-ds-vsan01", "--tree", "--depth", "1"])
+
+    assert result.exit_code == 0, out
+    assert "not opened at --depth 1" in out
+
+
+def test_a_walk_reports_after_every_folder_it_reads(monkeypatch):
+    """Whatever draws the spinner has to be told something, or a slow datastore is
+    indistinguishable from a hung command — which is the report this came from."""
+    from zcli_vsphere import files as files_mod
+    from zcli_vsphere import inventory
+
+    session = demo_session()
+    row = inventory.resolve_one(session, "mgmt-domain-cl01-ds-vsan01", "ds")
+
+    seen: list[tuple[int, int]] = []
+    walk = files_mod.tree(session, row["obj"],
+                          files_mod.DsPath("mgmt-domain-cl01-ds-vsan01"),
+                          depth=2, on_progress=lambda folders, found: seen.append(
+                              (folders, found)))
+
+    assert seen, "nothing reported progress"
+    assert seen[-1][0] == walk.searched
+    assert walk.rows and walk.unopened, "a depth of 2 leaves the deeper folders unopened"
+
+
+def test_a_walk_with_no_depth_limit_opens_everything(monkeypatch):
+    from zcli_vsphere import files as files_mod
+    from zcli_vsphere import inventory
+
+    session = demo_session()
+    row = inventory.resolve_one(session, "NFS-02", "ds")
+    walk = files_mod.tree(session, row["obj"], files_mod.DsPath("NFS-02"), depth=0)
+
+    assert not walk.unopened, "depth 0 means everything, so nothing is left unopened"

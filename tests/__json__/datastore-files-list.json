@@ -2,6 +2,7 @@
   {
     "datastore_path": "[NFS-05] ISOS",
     "folder": true,
+    "friendly_name": null,
     "kind": "folder",
     "modified": "2026-08-26T12:41:01+00:00",
     "name": "ISOS",

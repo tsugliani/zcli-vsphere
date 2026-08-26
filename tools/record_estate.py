@@ -198,17 +198,27 @@ def record(env_name: str) -> dict:
         if obj is None:
             continue
         try:
-            walked = ds_files.tree(session, obj, ds_files.DsPath(row["name"]))
+            walked = ds_files.tree(session, obj, ds_files.DsPath(row["name"]),
+                                   depth=2).rows
         except Exception as exc:  # noqa: BLE001 - a datastore nobody can browse is a row
             print(f"  files  {row['name']}: {exc}", file=sys.stderr)
             continue
-        kept = walked[:FILE_CAP]
-        if len(walked) > FILE_CAP:
-            print(f"  files  {row['name']}: kept {FILE_CAP} of {len(walked)} entries",
-                  file=sys.stderr)
+        # Breadth before depth when the cap bites: the *root* of a datastore is what a
+        # listing shows first, and a depth-first cut kept four of a vSAN datastore's
+        # twenty-one VM folders and then went deep into the first of them.
+        top = [item for item in walked if item[0] == 0]
+        deeper = [item for item in walked if item[0] > 0]
+        kept = top + deeper[:max(0, FILE_CAP - len(top))]
+        if len(walked) > len(kept):
+            print(f"  files  {row['name']}: kept {len(kept)} of {len(walked)} entries "
+                  f"({len(top)} at the root)", file=sys.stderr)
         trees[row["moref"]] = [
             {"path": entry.path.path, "kind": entry.kind, "size": entry.size,
              "modified": entry.modified.isoformat() if entry.modified else None,
+             # vSAN's own name for the folder — the symlink beside the object UUID. Without
+             # it the fixture's vSAN datastore is twenty-one rows of hex, which is what the
+             # command looked like before it read this.
+             "friendly": entry.friendly or None,
              "depth": depth}
             for depth, entry in kept
         ]

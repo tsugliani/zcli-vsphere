@@ -225,6 +225,9 @@ SHOTS: list[tuple] = [
     ("ds-files-list", ["datastore", "files", "list", "NFS-05"]),
     ("ds-files-iso", ["datastore", "files", "list", "NFS-05:/ISOS"]),
     ("ds-files-tree", ["datastore", "files", "list", "NFS-02", "--tree"]),
+    # vSAN, which is not a filesystem: every VM's folder is named after an object UUID and
+    # the name anybody knows is a symlink beside it. Both columns are the picture.
+    ("ds-files-vsan", ["datastore", "files", "list", "mgmt-domain-cl01-ds-vsan01"]),
     # And the write half, as plans: an upload that would land beside the ISO already there,
     # and the directory it would land in.
     ("ds-files-mkdir-plan", ["--dry-run", "datastore", "files", "mkdir",

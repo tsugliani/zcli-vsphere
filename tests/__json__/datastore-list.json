@@ -1,7 +1,7 @@
 [
   {
     "capacity": 2705395286016,
-    "free": 1556100485490,
+    "free": 1556048832557,
     "moref": "datastore-16",
     "name": "mgmt-domain-cl01-ds-vsan01",
     "path": "/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01",
@@ -11,7 +11,7 @@
   },
   {
     "capacity": 1081099079680,
-    "free": 1070065516544,
+    "free": 1070065713152,
     "moref": "datastore-15",
     "name": "NFS-01",
     "path": "/mgmt-domain-dc01/datastore/NFS-01",
@@ -21,7 +21,7 @@
   },
   {
     "capacity": 1081099079680,
-    "free": 1070065516544,
+    "free": 1070065713152,
     "moref": "datastore-64",
     "name": "NFS-02",
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-02",
@@ -31,7 +31,7 @@
   },
   {
     "capacity": 1081099079680,
-    "free": 1070065516544,
+    "free": 1070065713152,
     "moref": "datastore-65",
     "name": "NFS-03",
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-03",
@@ -41,17 +41,17 @@
   },
   {
     "capacity": 1081099079680,
-    "free": 1061750992896,
+    "free": 1056938258432,
     "moref": "datastore-86",
     "name": "NFS-04",
     "path": "/mgmt-domain-dc01/datastore/NFS-04",
     "type": "ds",
-    "used": 1.8,
+    "used": 2.2,
     "vms": 2
   },
   {
     "capacity": 1081099079680,
-    "free": 1070065516544,
+    "free": 1070065713152,
     "moref": "datastore-84",
     "name": "NFS-05",
     "path": "/mgmt-domain-dc01/datastore/NFS-05",

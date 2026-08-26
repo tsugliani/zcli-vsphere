@@ -598,6 +598,8 @@ class _Browser:
             info = _FILE_INFO.get(entry["kind"], vim.host.DatastoreBrowser.FileInfo)()
             info.path = entry["path"].rsplit("/", 1)[-1]
             info.fileSize = entry["size"]
+            if entry.get("friendly"):
+                info.friendlyName = entry["friendly"]
             if entry.get("modified"):
                 info.modification = datetime.fromisoformat(entry["modified"])
             rows.append(info)

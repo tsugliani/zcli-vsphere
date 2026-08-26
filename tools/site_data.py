@@ -1963,10 +1963,24 @@ USE_CASE_PAGES: tuple[Page, ...] = (
                 title="See what is on the share",
                 prose="""The kind in the second column is read off the datastore browser
                 rather than guessed from the extension, which is what makes one ISO findable
-                in a folder of forty VM files. <code>--tree</code> walks the whole datastore
-                the way <code>ls --tree</code> walks the inventory.""",
+                in a folder of forty VM files. <code>--tree</code> walks the datastore a
+                level at a time — two deep by default, eight folders at once — and says how
+                much it did not open rather than going quiet for minutes.""",
                 cli="ds-files-iso",
                 command="zcli-vsphere datastore files list NFS-05:/ISOS",
+            ),
+            Case(
+                slug="vsan",
+                title="And on vSAN, where a folder is an object",
+                prose="""A vSAN datastore is not a filesystem pretending to be one: every
+                VM's directory is named after an object UUID, and the name you know exists
+                only as a symlink beside it — which is what <code>ls -al</code> shows over
+                SSH and what the browser API returns as a friendly name. Both are here, the
+                name first and the object second, because the name is what you are looking
+                for and the UUID is what the path is made of.""",
+                cli="ds-files-vsan",
+                command="zcli-vsphere datastore files list mgmt-domain-cl01-ds-vsan01",
+                note="Sorted by the name, not the UUID — sorting by hex is sorting by nothing.",
             ),
             Case(
                 slug="attach",

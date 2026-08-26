@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -146,16 +146,29 @@ def kind_of(info) -> str:
 
 @dataclass(frozen=True)
 class Entry:
-    """One row of a listing."""
+    """One row of a listing.
+
+    `friendly` is the name vSAN gives a folder. A vSAN datastore is not a filesystem
+    pretending to be one — every VM is a directory named after an object UUID, and the names
+    an operator knows exist only as symlinks beside them. Over SSH `ls -al` shows both; the
+    browser API returns the UUID as `path` and the symlink as `friendlyName`, and a listing
+    that prints only the first is twenty-one rows of hex.
+    """
 
     path: DsPath
     kind: str
     size: int | None = None
     modified: datetime | None = None
+    friendly: str = ""
 
     @property
     def name(self) -> str:
         return self.path.name
+
+    @property
+    def label(self) -> str:
+        """What to call it on screen: the friendly name where there is one."""
+        return self.friendly or self.name
 
     @property
     def is_dir(self) -> bool:
@@ -164,6 +177,10 @@ class Entry:
     def as_json(self) -> dict:
         return {
             "name": self.name,
+            # Both, always, and never merged: `name` is what the path is made of and what
+            # every other command takes, `friendly_name` is what a person calls it. A
+            # payload that carried only one of them would be wrong on one datastore type.
+            "friendly_name": self.friendly or None,
             "path": self.path.display,
             "datastore_path": self.path.vsphere,
             "kind": self.kind,
@@ -211,10 +228,13 @@ def _entries(store: str, result) -> list[Entry]:
             kind=kind_of(info),
             size=getattr(info, "fileSize", None),
             modified=getattr(info, "modification", None),
+            friendly=str(getattr(info, "friendlyName", "") or ""),
         ))
     # Folders first, then by name: a directory of forty VM folders and one ISO should not
     # bury the ISO, and `sortFoldersFirst` only orders what one search returned.
-    return sorted(rows, key=lambda row: (not row.is_dir, row.name.lower()))
+    # Sorted by the label rather than by the path: on vSAN the paths are UUIDs, and sorting
+    # by them puts `vcsa` between two machines nobody has heard of.
+    return sorted(rows, key=lambda row: (not row.is_dir, row.label.lower()))
 
 
 def browse(session, datastore, path: DsPath, *, recursive: bool = False) -> list[Entry]:
@@ -398,26 +418,75 @@ def total_size(rows: list[Entry]) -> int:
     return sum(row.size or 0 for row in rows if not row.is_dir)
 
 
-def tree(session, datastore, path: DsPath) -> list[tuple[int, Entry]]:
-    """`(depth, entry)` for everything under `path`, depth first, folders before files.
+@dataclass
+class Walk:
+    """The result of walking a datastore: the rows, and what was left unopened."""
 
-    `SearchDatastoreSubFolders_Task` answers with one result per folder and no relationship
-    between them, which is a listing rather than a tree. The order is rebuilt here from the
-    paths themselves so `render.tree_prefixes` can draw the stems the rest of the tool
-    draws — `ls --tree`, `vm snapshot tree` and this one are the same picture.
+    rows: list[tuple[int, Entry]] = field(default_factory=list)
+    unopened: list[Entry] = field(default_factory=list)
+    searched: int = 0
+
+    @property
+    def entries(self) -> list[Entry]:
+        return [entry for _depth, entry in self.rows]
+
+
+# How many folders are read at once. A search is a round trip that waits — the same shape
+# as mounting a share on four hosts, which `mounts` has run in parallel since it was
+# written. Eight takes a vSAN datastore's 92 folders from 48 seconds to about 8.
+FAN_OUT = 8
+
+
+def tree(session, datastore, path: DsPath, *, depth: int = 2, workers: int = FAN_OUT,
+         on_progress: Callable[[int, int], None] | None = None) -> Walk:
+    """`Walk` of everything under `path`, a level at a time, to a depth.
+
+    Not `SearchDatastoreSubFolders_Task`, which is the obvious call and the wrong one on
+    anything large: it walks the whole subtree in a single task with no depth argument and
+    no progress, so against a vSAN datastore holding twenty-one VMs it is one call that
+    takes minutes and prints nothing — measured at 4.6 s for *one* VM's folder. A reader
+    cannot tell that from a hang, and the report was exactly that.
+
+    So: one search per folder, a level at a time, `workers` of them at once, reporting after
+    each. `depth=0` means no limit, and it is the caller's job to have said so. A folder the
+    depth stops at is not silently dropped — it comes back in `unopened`, so the command can
+    say how much of the datastore it did not look at.
     """
-    rows = browse(session, datastore, path, recursive=True)
-    children: dict[str, list[Entry]] = {}
-    for row in rows:
-        children.setdefault(row.path.parent.path, []).append(row)
+    import concurrent.futures
 
-    out: list[tuple[int, Entry]] = []
+    found: dict[str, list[Entry]] = {}
+    walk = Walk()
+    level = [path]
+    at = 0
 
-    def walk(under: str, depth: int) -> None:
-        for row in children.get(under, []):
-            out.append((depth, row))
-            if row.is_dir:
-                walk(row.path.path, depth + 1)
+    while level and (not depth or at < depth):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+            answers = list(pool.map(
+                lambda where: (where, browse(session, datastore, where)), level))
+        following: list[DsPath] = []
+        for where, rows in answers:
+            found[where.path] = rows
+            walk.searched += 1
+            following.extend(entry.path for entry in rows if entry.is_dir)
+            if on_progress:
+                on_progress(walk.searched, sum(len(item) for item in found.values()))
+        level = following
+        at += 1
 
-    walk(path.path, 0)
-    return out
+    # Depth-first from what the levels collected, so the rows read as the tree they are.
+    def order(where: DsPath, level_at: int) -> None:
+        for entry in found.get(where.path, []):
+            walk.rows.append((level_at, entry))
+            if not entry.is_dir:
+                continue
+            if entry.path.path in found:
+                order(entry.path, level_at + 1)
+            else:
+                walk.unopened.append(entry)
+
+    order(path, 0)
+    return walk
+
+
+__all__ = ["CHUNK", "DsPath", "Entry", "Progress", "Walk", "browse", "exists", "kind_of",
+           "mkdir", "total_size", "tree", "upload"]

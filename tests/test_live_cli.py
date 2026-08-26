@@ -176,6 +176,48 @@ def test_the_host_service_and_adapter_reads_answer(monkeypatch, live_session, li
         assert result.exit_code == 0, f"{argv} exited {result.exit_code}: {out[-300:]}"
 
 
+def test_a_vsan_datastore_lists_by_the_names_a_person_knows(monkeypatch, live_session):
+    """vSAN's root is object UUIDs and symlinks, and only a real vSAN datastore has one.
+
+    The fixture carries a recording of this now, so the unit tier checks the *rendering* —
+    but that the browser answers `friendlyName` at all, on the build the lab runs, is a fact
+    about vCenter and belongs here.
+    """
+    from zcli_vsphere import files, inventory
+
+    vsan = next((row for row in inventory.rows_for(live_session, "ds")
+                 if (row.get("summary.type") or "").lower() == "vsan"), None)
+    if vsan is None:
+        pytest.skip("this lab has no vSAN datastore")
+
+    rows = files.browse(live_session, vsan["obj"], files.DsPath(vsan["name"]))
+    named_folders = [row for row in rows if row.is_dir and row.friendly]
+    assert named_folders, "no folder came back with a friendly name"
+    for row in named_folders:
+        assert row.friendly != row.name, "the friendly name is the symlink, not the UUID"
+        assert row.name.count("-") == 4, f"{row.name} is not an object UUID"
+
+
+def test_a_walk_of_a_real_datastore_is_bounded_and_reports_progress(monkeypatch,
+                                                                    live_session,
+                                                                    live_config):
+    """One `SearchDatastoreSubFolders_Task` over this lab's vSAN datastore takes minutes and
+    says nothing while it does. The walk that replaced it is measured here rather than
+    described: two levels, in parallel, reporting after each folder."""
+    from zcli_vsphere import files, inventory
+
+    store = live_config["target"]["files_datastore"]
+    row = inventory.resolve_one(live_session, store, "ds")
+
+    seen: list[tuple[int, int]] = []
+    walk = files.tree(live_session, row["obj"], files.DsPath(store), depth=2,
+                      on_progress=lambda folders, found: seen.append((folders, found)))
+
+    assert seen, "the walk reported nothing while it ran"
+    assert walk.searched == seen[-1][0]
+    assert all(depth < 2 for depth, _entry in walk.rows), "a depth of 2 went deeper"
+
+
 # ── writes, on objects this run made ─────────────────────────────────────────
 
 

@@ -72,6 +72,19 @@ if it is stale.
 
 ### Fixed
 
+- **`datastore files list` on vSAN showed twenty-one rows of hex.** A vSAN datastore is not
+  a filesystem pretending to be one: every VM's directory is named after an object UUID and
+  the name you know exists only as a symlink beside it. The browser API returns that as a
+  friendly name and this was not asking for it. Both are shown now — the name first, sorted
+  by it, with the UUID in its own `OBJECT` column, and both in `--json` as `name` and
+  `friendly_name`.
+- **`--tree` looked like it had hung**, because it asked vCenter for the whole subtree in
+  one `SearchDatastoreSubFolders_Task` — 4.6 s for a single VM's folder against the lab, so
+  minutes for a vSAN datastore, with nothing on screen. It walks a level at a time now,
+  eight folders at once, behind a spinner that counts them: the same datastore takes 6
+  seconds. `--depth` bounds it (2 by default, `0` for everything) and the folders it did
+  not open are counted at the bottom rather than silently dropped.
+
 - **`vm deploy --props key=false` on a boolean OVF property** was refused by vCenter with
   *Invalid value 'false'*. The import path has spelled booleans `True`/`False` since that
   was found; the deploy path had the same bug one command along, and now reads the declared
