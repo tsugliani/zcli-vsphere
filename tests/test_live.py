@@ -334,6 +334,60 @@ def test_template_sync_and_deploy(live_session, live_config, target, tmp_path):
 
 
 @mutating
+def test_the_catalog_sequence_the_website_prints_actually_runs(live_session, live_config,
+                                                               target, tmp_path):
+    """`template add` → `cache` → `sync` → `unsync`, driven as the commands, not the API.
+
+    The library path is covered above. This is the *documented* one: the four commands the
+    connect chapter prints, in order, against a real vCenter — and running it by hand is
+    what found the boolean bug, because nothing in this suite had ever sent an OVA's own
+    default through `CreateImportSpec`.
+
+    A catalog of its own under `tmp_path`, so a test never touches the operator's.
+    """
+    from zcli_vsphere import config, importer, ovf
+
+    spec = live_config["template"]
+    name = named("cat")
+
+    descriptor = ovf.fetch(spec["url"])
+    template = config.Template(name=name, url=spec["url"],
+                               networks=list(descriptor.networks),
+                               properties=list(descriptor.properties))
+    # Every property left as the OVA declares it — which is the case that failed: a
+    # boolean with an `ova_default` of `false`, refused by vCenter as an invalid value.
+    assert any(p.is_boolean and p.ova_default for p in template.properties), (
+        "this OVA no longer carries a boolean default, so this test no longer covers "
+        "the case it was written for")
+
+    plan = importer.build_plan(
+        live_session, template,
+        cluster=target["cluster"]["name"],
+        datastore=target["datastore"]["name"],
+        folder_path=f"/{live_session.datacenter_name()}/vm/{named('cat-folder')}",
+        method="stream",
+    )
+    track("folder", plan.folder)
+    for prop in template.properties:
+        if prop.is_boolean:
+            assert plan.properties[prop.key][0] in ("True", "False"), (
+                "a boolean reached the import spec in the OVF's own spelling, which "
+                "vCenter refuses: " + repr(plan.properties[prop.key]))
+
+    entity = importer.import_ova(live_session, plan)
+    track("template", entity)
+    live_session.invalidate("tpl")
+    row = inventory.resolve_one(live_session, name, "tpl")
+    assert row["config.template"] is True, "sync leaves a template, not a VM"
+
+    # And the value vCenter kept is the one that was sent.
+    kept = dict((key, value) for key, value, _label in ops.vapp_properties(row["obj"]))
+    for prop in template.properties:
+        if prop.is_boolean and prop.ova_default is not None:
+            assert kept[prop.key] in ("True", "False"), kept[prop.key]
+
+
+@mutating
 def test_tag_lifecycle_and_single_cardinality(live_session, live_config, scratch_vm):
     client = rest.client_for(live_session)
 

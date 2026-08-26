@@ -160,3 +160,30 @@ def test_saving_keeps_the_generation_it_replaced(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "config_path", lambda: kept)
     assert list(config.load().environments) == list(first.environments), (
         "the kept copy is not the config that was replaced")
+
+
+def test_a_boolean_ovf_property_is_written_the_way_vcenter_spells_it():
+    """Found by running the sequence the website prints, against a real vCenter.
+
+    `template sync` refused with *Invalid value 'false' specified for property
+    guestinfo.zboxtui* and took the whole import down with it. The value was the OVA's own
+    default, in the OVF spec's spelling, which is lowercase — and `CreateImportSpec` wants
+    `True`/`False`. Both surfaces had it: the command line passed the descriptor's default
+    through untouched, and the TUI's toggle wrote `"true"`/`"false"` under a comment
+    asserting that vSphere wanted exactly that.
+
+    One answer for both, on the property, because only the property knows its type: a
+    string whose value happens to be the word `true` must not be capitalised.
+    """
+    from zcli_vsphere.config import OvfProperty
+
+    flag = OvfProperty(key="guestinfo.zboxtui", label="Enable TUI", type="boolean")
+    assert flag.as_vsphere("false") == "False"
+    assert flag.as_vsphere("true") == "True"
+    # Whatever a person or an OVA might have written it as.
+    assert [flag.as_vsphere(v) for v in ("True", "FALSE", "1", "yes", "on", "", None)] == [
+        "True", "False", "True", "True", "True", "False", "False"]
+
+    text = OvfProperty(key="guestinfo.hostname", label="Hostname", type="string")
+    assert text.as_vsphere("true") == "true", "a string is not a boolean"
+    assert text.as_vsphere(None) == "" and text.as_vsphere("zbox-01") == "zbox-01"

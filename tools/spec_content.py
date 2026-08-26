@@ -152,9 +152,15 @@ $ zcli-vsphere template cache zbox-13.6
 
 <span class="m"># A command that *acts* takes one -e — several would be the wrong vCenter changed</span>
 <span class="m"># quietly — so the fan-out is the shell&#x27;s job, and the cache is what makes it cheap.</span>
-$ for e in timetest vcf910400 zcli-qa; do
+<span class="m"># Where a vCenter has more than one datastore or more than one network, sync will not</span>
+<span class="m"># choose for you: it lists them and exits 2. Name them per environment, or let a</span>
+<span class="m"># single-datastore vCenter answer for itself.</span>
+$ for e in timetest vcf910400; do
       zcli-vsphere -e $e template sync zbox-13.6 -y
   done
+$ zcli-vsphere -e zcli-qa template sync zbox-13.6 -y \
+      --datastore mgmt-domain-cl01-ds-vsan01 \
+      --network &quot;VM Network=mgmt-domain-cl01-vds01-pg-vm-mgmt&quot;
 
 <span class="m"># A vCenter across the internet on a link that drops — never restart from zero</span>
 $ zcli-vsphere env add cloud --host vcsa.cloud.zpod.io <span class="m">\\</span>

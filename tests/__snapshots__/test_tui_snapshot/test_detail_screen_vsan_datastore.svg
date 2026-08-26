@@ -43,7 +43,7 @@
 .terminal-r9 { fill: #2b333f }
 .terminal-r10 { fill: #171c24 }
 .terminal-r11 { fill: #5fb6b6;font-weight: bold }
-.terminal-r12 { fill: #c6c05f }
+.terminal-r12 { fill: #c6c05e }
 .terminal-r13 { fill: #8fa3c4 }
 .terminal-r14 { fill: #737e8c;font-weight: bold }
 .terminal-r15 { fill: #f0c24b;font-weight: bold }

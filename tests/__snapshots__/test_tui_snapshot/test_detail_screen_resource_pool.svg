@@ -41,7 +41,7 @@
 .terminal-r7 { fill: #39424e }
 .terminal-r8 { fill: #2b333f }
 .terminal-r9 { fill: #5fb6b6;font-weight: bold }
-.terminal-r10 { fill: #62bc8c }
+.terminal-r10 { fill: #63bc8c }
     </style>
 
     <defs>

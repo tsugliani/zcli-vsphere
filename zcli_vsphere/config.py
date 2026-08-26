@@ -45,6 +45,21 @@ class OvfProperty(BaseModel):
     def is_boolean(self) -> bool:
         return self.type.strip().lower() == "boolean"
 
+    def as_vsphere(self, value: str | None) -> str:
+        """One property's value in the spelling vCenter accepts.
+
+        Booleans are the only type that needs saying. The OVF spec writes them
+        `true`/`false` and that is what an OVA's own default reads as — and
+        `CreateImportSpec` answers a lowercase one with *Invalid value 'false' specified
+        for property guestinfo.zboxtui* and refuses the whole import. vCenter wants
+        `True`/`False`. Found by running the sequence the website prints, on a template
+        whose only boolean had an OVA default.
+        """
+        text = "" if value is None else str(value)
+        if not self.is_boolean:
+            return text
+        return "True" if text.strip().lower() in ("true", "1", "yes", "on") else "False"
+
     @property
     def short_key(self) -> str:
         """``guestinfo.ipaddress`` -> ``ipaddress``. Appliance OVAs prefix everything,

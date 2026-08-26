@@ -334,8 +334,10 @@ class PropertyForm(ModalScreen[dict | None]):
         for index, prop in enumerate(self.editable):
             widget = self.query_one(f"#prop-{index}")
             if prop.is_boolean:
-                # vSphere wants the OVF spelling, which is the lowercase word.
-                values[prop.key] = "true" if widget.value else "false"
+                # `True`/`False`, which is what vCenter accepts — not the OVF spec's
+                # lowercase spelling, which `CreateImportSpec` refuses outright. One
+                # answer for both surfaces, in `OvfProperty.as_vsphere`.
+                values[prop.key] = prop.as_vsphere("true" if widget.value else "false")
                 continue
             text = str(widget.value or "").strip()
             values[prop.key] = text or None

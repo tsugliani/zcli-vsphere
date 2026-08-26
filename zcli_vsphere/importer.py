@@ -211,20 +211,22 @@ def build_plan(
                     hint=f'--network "{declared}=NAME"',
                 )
 
-    # Property provenance: flag beats catalog beats the OVA's own default.
+    # Property provenance: flag beats catalog beats the OVA's own default. Each value is
+    # written in the spelling vCenter accepts for that property's *type* — see
+    # `OvfProperty.as_vsphere`, which exists because an OVA's own `false` is refused.
     values: dict[str, tuple[str, str]] = {}
     for prop in template.properties:
         if not prop.user_configurable:
             continue
         override = (props or {}).get(prop.key)
         if override is not None:
-            values[prop.key] = (override, "flag")
+            values[prop.key] = (prop.as_vsphere(override), "flag")
         elif prop.value is not None:
-            values[prop.key] = (prop.value, "catalog")
+            values[prop.key] = (prop.as_vsphere(prop.value), "catalog")
         elif prop.ova_default is not None:
-            values[prop.key] = (prop.ova_default, "ova")
+            values[prop.key] = (prop.as_vsphere(prop.ova_default), "ova")
         else:
-            values[prop.key] = ("", "empty")
+            values[prop.key] = ("" if not prop.is_boolean else "False", "empty")
 
     # What this sync would replace: a template of this name *in the folder being written
     # to*, which is the only thing an import can collide with. Matching the name across

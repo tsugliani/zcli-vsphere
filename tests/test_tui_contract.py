@@ -6718,9 +6718,19 @@ def test_a_property_is_drawn_as_whatever_it_is():
     assert kinds == ["Input", "Toggle", "Choice", "Input"]
 
 
-def test_a_boolean_property_is_saved_in_the_ovf_spelling():
-    """vSphere wants the lowercase word, not Python's `True` — and a form that hands back
-    a bool would have been stringified into exactly that on the way to the descriptor."""
+def test_a_boolean_property_is_saved_the_way_vcenter_spells_it():
+    """`True`/`False`, which is what `CreateImportSpec` accepts.
+
+    This asserted the opposite for as long as it has existed — the OVF spec's lowercase
+    word — and the belief was written in a comment beside the code it was testing. A real
+    vCenter refused it: *Invalid value \'false\' specified for property
+    guestinfo.zboxtui*, and the whole import failed with it. Found by running the sequence
+    the website prints, which nothing had done end to end.
+
+    The conversion is on the property rather than in the form, because only the property
+    knows its type — a *string* whose value happens to be the word `true` must not be
+    capitalised on its way to vCenter.
+    """
     from zcli_vsphere import config
 
     props = [config.OvfProperty(key="guestinfo.ssh", type="boolean", ova_default="false"),
@@ -6735,7 +6745,8 @@ def test_a_boolean_property_is_saved_in_the_ovf_spelling():
         return saved
 
     _kinds, values = _property_form(props, submit)
-    assert values["guestinfo.ssh"] == "true", "a boolean must round-trip as OVF spells it"
+    assert values["guestinfo.ssh"] == "True", (
+        "a boolean must reach vCenter in the spelling vCenter accepts")
     assert values["disk.mode"] == "thick", "an enumeration keeps the value that was chosen"
 
 
