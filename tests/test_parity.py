@@ -1147,7 +1147,7 @@ ONE_SURFACE_ONLY = {
 # it: `use-cases` and `about` say what is behind them and link to it, and a picture on
 # either would be a picture borrowed from a page that owns it.
 MAY_BE_PICTURELESS = {
-    "whats-new-main": "the working tree right after a release has changed no captures yet",
+    "changelog-main": "the working tree right after a release has changed no captures yet",
     "use-cases": "a section's door — every page under it carries both surfaces",
     "about": "prose about the tool rather than a picture of it",
 }
@@ -1476,7 +1476,7 @@ def test_every_released_version_has_a_section_on_the_website():
     shown = {release.version for release in _site_releases()}
     missing = [version for version in versions if version not in shown]
     assert not missing, (
-        "released, but nothing on the What's new page shows what changed: "
+        "released, but nothing on the Changelog page shows what changed: "
         + ", ".join(missing) + " — add a Release to tools/site_data.py")
 
 

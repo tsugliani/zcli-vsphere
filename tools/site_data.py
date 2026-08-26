@@ -1122,20 +1122,10 @@ TOPICS: tuple[Page, ...] = (
               answering a real question, start to finish.</li>
             <li><a data-page="reference" href="reference.html">Reference</a> — every
               feature, with both surfaces pictured.</li>
-            <li><a data-page="changelog" href="changelog.html">What&#x27;s new</a> — what
+            <li><a data-page="changelog" href="changelog.html">Changelog</a> — what
               changed in the last release, with pictures of it.</li>
           </ul></div>
         </section>""",
-    ),
-    Page(
-        slug="changelog",
-        title="What's new",
-        blurb="Every release, and what it looks like",
-        intro="""<div class="prose wide-prose">Each release, newest first: the handful of
-        changes worth looking at, shown on both surfaces, followed by everything else that
-        went into it. The list is read from <code>CHANGELOG.md</code> — the file in the
-        repository is the changelog, and this page is that file with the pictures
-        attached.</div>""",
     ),
     Page(
         slug="use-cases",
@@ -1174,6 +1164,16 @@ TOPICS: tuple[Page, ...] = (
         extra=("".join(_reference(name) for name in
                        ("conventions", "identity", "sections", "keymap",
                         "errors", "objects", "colours"))),
+    ),
+    Page(
+        slug="changelog",
+        title="Changelog",
+        blurb="Every release, and what it looks like",
+        intro="""<div class="prose wide-prose">Each release, newest first: the handful of
+        changes worth looking at, shown on both surfaces, followed by everything else that
+        went into it. The list is read from <code>CHANGELOG.md</code> — the file in the
+        repository is the changelog, and this page is that file with the pictures
+        attached.</div>""",
     ),
     Page(
         slug="about",
@@ -1863,11 +1863,11 @@ USE_CASE_PAGES: tuple[Page, ...] = (
 )
 
 
-MAIN_SLUG = "whats-new-main"
+MAIN_SLUG = "changelog-main"
 
 
 def release_slug(version: str) -> str:
-    return "whats-new-" + version.replace(".", "-")
+    return "changelog-" + version.replace(".", "-")
 
 
 def release_pages() -> tuple[Page, ...]:

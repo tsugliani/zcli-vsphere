@@ -376,7 +376,7 @@ def test_every_release_has_its_own_page():
 
     children = {page.slug for page in PAGES if page.parent == "changelog"}
     assert children == {MAIN_SLUG} | {release_slug(r.version) for r in RELEASES}, (
-        "the What's new rail and the release list disagree")
+        "the Changelog rail and the release list disagree")
 
 
 def test_the_release_gallery_shows_what_that_release_changed():

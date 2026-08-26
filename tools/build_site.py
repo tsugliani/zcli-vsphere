@@ -283,7 +283,7 @@ def gallery_html(version: str, prefix: str) -> str:
     return "\n".join(blocks)
 
 
-def whats_new_index(page: Page) -> str:
+def changelog_index(page: Page) -> str:
     """The way in: the newest release in full, then a card per version.
 
     `[Unreleased]` is skipped here rather than filtered at the source: it is a real section
@@ -399,7 +399,7 @@ def page_html(page: Page) -> str:
       <h1>{html_mod.escape(page.title)}</h1>
       {page.intro}
     </header>
-    {whats_new_index(page)}"""
+    {changelog_index(page)}"""
     if page.parent == "changelog":
         return release_page_html(page)
 
