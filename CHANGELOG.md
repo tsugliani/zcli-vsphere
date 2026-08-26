@@ -41,13 +41,13 @@ if it is stale.
   hang off a *string* in a column. Now `network list --tree` draws every portgroup under
   the switch it is on, both kinds of switch are types the explorer and the palette know,
   and each has a page:
-  - **`network switch list | info`** — distributed switches. Version first, with an `↑` and
+  - **`network vds list | info`** — distributed switches. Version first, with an `↑` and
     the version number when vCenter offers a newer one; then MTU, ports, uplink names,
     discovery protocol, Network I/O Control and its version, the health checks, every host
     with the physical NICs it contributes, and the portgroups. *Is an upgrade available* is
     answered by `QueryAvailableDvsSpec` — the list the client's own wizard offers — rather
     than by a table of versions written into this tool.
-  - **`network vswitch list | info`** — standard switches, one row per host, because that is
+  - **`network vss list | info`** — standard switches, one row per host, because that is
     what a standard vSwitch is: vCenter has no managed object for one, it is a stanza in
     each host's network config, and two hosts running `vSwitch0` are running two switches.
     Its page is deliberately not the distributed page with rows removed: no version and no
@@ -90,6 +90,29 @@ if it is stale.
 
 ### Fixed
 
+- **`--json` never answers with a drawing, and now there is a rule saying so.** Three pages
+  built their payload from the rows they print: `datastore cluster info --json` reported
+  `"used": "█░░░ 1%"` and its members as a list of drawn lines, and both new switch pages
+  did the same — `"ports": "6400   6380 free"`, an uplink section of sentences, an em dash
+  where `null` belongs. All four types (`pod`, `tpl`, `vds`, `vss`) build from values now,
+  and three tests hold the line: no payload may contain a bar, a glyph, an em dash or two
+  spaces in a value; no page may fall back to its printed rows; and every type with an
+  `info` must have a builder. The rule itself is written down in
+  [`design/cli.md`](design/cli.md) under `zcli_json`.
+- **VLAN and MTU are drawn in the colours this tool has always drawn them in.** The new
+  switch listings and pages printed both as ordinary text: an MTU is amber wherever one
+  appears (`hostview.mtu_text` has said so since the host page), and a VLAN is violet for
+  an id, blue for a trunk and muted for none, spelled by the same `pg_vlan` that spells it
+  in the network listing — which also fixes a standard portgroup reporting `"untagged"` in
+  `--json` where a distributed one in the same state reported `null`.
+- `ls` on either kind of switch listed nothing: a portgroup's inventory path is the network
+  folder's, and a standard vSwitch has no path at all. Both now list the portgroups on
+  them, the same way `ls` of a resource pool lists the VMs it holds.
+- `inspect` on a standard vSwitch said only *no managed object to inspect*, which reads as
+  a defect. It says why — vCenter has none for a vSwitch — and points at
+  `network vss info`.
+- `network list --tree --json` answered with the flat listing. It carries the tree now:
+  every row, in the order it is drawn, with the `depth` that says what it hangs off.
 - `3 standard switchs` — every listing's summary added an `s`. Nouns ending in a sibilant
   get `es` now, wherever a count is printed.
 

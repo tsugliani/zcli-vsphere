@@ -1113,7 +1113,7 @@ def _switch_ports(row) -> str:
 
 
 DVSWITCH = ObjectType(
-    tag="dvs",
+    tag="vds",
     colour="MAC",
     icon="\uf0ec",  # exchange
     label="Distributed switch",
@@ -1130,8 +1130,11 @@ DVSWITCH = ObjectType(
         Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True),
         Column("VERSION", 9, dvs_version, style=dvs_version_style,
                raw=lambda r: _g(r, "_version")),
+        # Amber, which is what an MTU is drawn in everywhere else in this tool — see
+        # `hostview.mtu_text`, which has said so since the host page gained its topology.
         Column("MTU", 5, lambda r: str(_g(r, "_mtu", "") or theme.DASH),
-               align="right", raw=lambda r: _g(r, "_mtu")),
+               align="right", style=lambda r: theme.AMBER if _g(r, "_mtu") else theme.MUTED,
+               raw=lambda r: _g(r, "_mtu")),
         Column("PORTS", 6, _switch_ports, align="right",
                raw=lambda r: _g(r, "summary.numPorts", 0)),
         Column("UPLINKS", 8, lambda r: str(len(_g(r, "_uplinks", []) or [])),
@@ -1150,7 +1153,7 @@ DVSWITCH = ObjectType(
 # what a standard portgroup hangs off, and a portgroup with no parent is a portgroup whose
 # uplinks, MTU and teaming policy nothing in this tool could show.
 VSWITCH = ObjectType(
-    tag="vsw",
+    tag="vss",
     colour="MAC",
     icon="\uf1e6",  # plug: the switch that is this host's own
     label="Standard switch",
@@ -1164,6 +1167,7 @@ VSWITCH = ObjectType(
         Column("HOST", 24, lambda r: _g(r, "_host", "?"), fit=True,
                raw=lambda r: _g(r, "_host")),
         Column("MTU", 5, lambda r: str(_g(r, "_mtu", "") or theme.DASH), align="right",
+               style=lambda r: theme.AMBER if _g(r, "_mtu") else theme.MUTED,
                raw=lambda r: _g(r, "_mtu")),
         Column("PORTS", 6, lambda r: str(_g(r, "_ports", 0) or 0), align="right",
                raw=lambda r: _g(r, "_ports", 0)),
@@ -1411,7 +1415,7 @@ HIERARCHIES: dict[str, dict[str, tuple[str, ...]]] = {
     # A host holds its own standard switches, and only its own: that is what a standard
     # vSwitch is, and the hosts lens is the only place the per-host copies belong.
     "hosts": {"vc": ("dc",), "dc": ("cl", "h", "vm"), "cl": ("h", "rp", "va", "vm"),
-              "h": ("vsw",), "rp": ("rp", "va", "vm"), "va": ("vm",)},
+              "h": ("vss",), "rp": ("rp", "va", "vm"), "va": ("vm",)},
     "vms": {"vc": ("dc",), "dc": ("f", "vm", "tpl", "va"),
             "f": ("f", "vm", "tpl", "va"), "va": ("vm",)},
     # Folders nest inside folders, in every lens. Leaving that edge out is why a vCenter
@@ -1421,8 +1425,8 @@ HIERARCHIES: dict[str, dict[str, tuple[str, ...]]] = {
     # Switches are the parent of the portgroups on them — both kinds. A standard vSwitch
     # has no place in the network folder tree (it is a host's), so it hangs off the
     # datacenter here, named after the host it is on.
-    "networks": {"vc": ("dc",), "dc": ("f", "dvs", "vsw", "pg"),
-                 "f": ("f", "dvs", "pg"), "dvs": ("pg",), "vsw": ("pg",)},
+    "networks": {"vc": ("dc",), "dc": ("f", "vds", "vss", "pg"),
+                 "f": ("f", "vds", "pg"), "vds": ("pg",), "vss": ("pg",)},
 }
 
 # The types from the top of the inventory down, for a listing that has one of each rather
@@ -1615,6 +1619,10 @@ def enrich_switches(session, rows: list[dict]) -> list[dict]:
         policy = getattr(config, "uplinkPortPolicy", None)
         row["_uplinks"] = sorted(getattr(policy, "uplinkPortName", None) or [])
         row["_pgs"] = counts.get(row["moref"], 0)
+        # Same reason the standard switch rows carry one: the network view draws switches
+        # through the portgroup's columns, and TYPE asked a switch what kind of portgroup
+        # it was.
+        row["_kind"] = "vds"
     return rows
 
 
@@ -1678,22 +1686,16 @@ def _standard_portgroups(session) -> dict[str, tuple[str, str]]:
             vlans.add(spec.vlanId)
             switches.add(spec.vswitchName)
 
-    def one(values: set, mixed: str, *, vlan: bool = False) -> str:
+    def one(values: set, mixed: str) -> str:
         if len(values) > 1:
             return mixed
-        if not values:
-            return theme.DASH
-        found = next(iter(values))
-        # Through the same speller the switch pages use, so `0` reads as `untagged` and
-        # `4095` as `trunk` wherever a VLAN is printed. The listing said one and the page
-        # said the other for the same portgroup.
-        if vlan:
-            from . import switches as switch_info
+        return str(next(iter(values))) if values else theme.DASH
 
-            return switch_info._vlan_text(found)
-        return str(found)
-
-    return {name: (one(vlans, "mixed", vlan=True), one(switches, "mixed"))
+    # The raw value, not the word: `pg_vlan` spells `0` as `untagged` for the screen and
+    # `pg_vlan_raw` reports it as `null` for a script, and both need the number. Putting
+    # the word on the row made the payload say `"untagged"` for a standard portgroup and
+    # `null` for a distributed one that is in exactly the same state.
+    return {name: (one(vlans, "mixed"), one(switches, "mixed"))
             for name, (vlans, switches) in seen.items()}
 
 

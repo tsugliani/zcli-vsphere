@@ -20,10 +20,10 @@ from .apps import (  # noqa: E402 - the groups, not a second set of them
     host_app,
     net_app,
     pool_app,
-    std_switch_app,
-    switch_app,
     vapp_app,
+    vds_app,
     vm_app,
+    vss_app,
 )
 
 
@@ -93,7 +93,7 @@ def _list_for(spec_tag: str, *, tree_of: tuple[str, ...] = ()):
         if limit:
             rows = rows[:limit]
 
-        if tree and tree_of and not state.as_json:
+        if tree and tree_of:
             _print_grouped(state, spec, rows, tree_of,
                            summary=_summary(spec_tag, rows, total, filter_, pattern, tag,
                                             envs=names if len(names) > 1 else None))
@@ -229,11 +229,11 @@ def _as_a_network_row(switch: dict) -> dict:
     datastore cluster through the datastore's columns for the same reason. What a switch
     does not have — a VLAN, a switch of its own — the column says it does not have.
     """
-    if switch.get("tag") == "vsw":
-        return {"_kind": "vsw", "_vlan": "", "_switch": switch.get("_host", ""),
+    if switch.get("tag") == "vss":
+        return {"_kind": "vss", "_vlan": "", "_switch": switch.get("_host", ""),
                 "_ports": str(switch.get("_ports") or ""),
                 "host": [switch.get("_host_moref")], "vm": []}
-    return {"_kind": "dvs", "_vlan": "", "_switch": "",
+    return {"_kind": "vds", "_vlan": "", "_switch": "",
             "_ports": str(switch.get("summary.numPorts") or ""),
             "host": list(switch.get("summary.hostMember") or []), "vm": []}
 
@@ -265,6 +265,16 @@ def _print_grouped(state, spec, rows: list[dict], parents: tuple[str, ...],
         ordered.extend((1, child) for child in children)
         claimed.update(child["moref"] for child in children)
     ordered.extend((0, row) for row in rows if row["moref"] not in claimed)
+
+    if state.as_json:
+        # The same shape `ls --tree --json` uses: every row it drew, in the order it drew
+        # them, with the depth that says what it hung off. A `--tree` that answered with
+        # the flat listing was a flag a script could pass and not notice.
+        render.print_json([
+            {**render.json_row(TYPES[row["tag"]], row), "depth": level}
+            for level, row in ordered
+        ])
+        return
 
     out = render.console()
     out.print()
@@ -316,15 +326,15 @@ def _summary(spec_tag: str, rows, total: int, filters, pattern, tags=None,
 vm_app.command("list")(_list_for("vm"))
 host_app.command("list")(_list_for("h"))
 cluster_app.command("list")(_list_for("cl"))
-net_app.command("list")(_list_for("pg", tree_of=("dvs", "vsw")))
+net_app.command("list")(_list_for("pg", tree_of=("vds", "vss")))
 ds_app.command("list")(_list_for("ds"))
 # `datastore cluster list`, from the same factory as every other listing: the filters, the
 # `--fields` selection and the JSON shape come with it rather than being written again for
 # the one type that had no list at all. Reported as "the storage view does not show
 # datastore clusters, nor the CLI" — the tree was the only place either surface drew them.
 ds_cluster_app.command("list")(_list_for("pod"))
-switch_app.command("list")(_list_for("dvs"))
-std_switch_app.command("list")(_list_for("vsw"))
+vds_app.command("list")(_list_for("vds"))
+vss_app.command("list")(_list_for("vss"))
 vapp_app.command("list")(_list_for("va"))
 pool_app.command("list")(_list_for("rp"))
 # `vm template list`, not `vm templates`: the tree was swept singular and this was the

@@ -354,7 +354,7 @@ def _pod(name, moref, path, children, cap_gb, free_gb):
 
 
 def _dvs(name, moref, path):
-    return {"moref": moref, "name": name, "path": path, "tag": "dvs",
+    return {"moref": moref, "name": name, "path": path, "tag": "vds",
             "summary.numPorts": 128, "config.maxMtu": 9000,
             # The name the collector uses. A switch has no `host` property; its members are
             # on the summary, and the HOSTS column reads them from there.
@@ -890,7 +890,7 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
     because a count that comes from the same list the page lists cannot contradict it, which
     is exactly how "hosts attached: 4" ended up above an empty list on a real vCenter.
     """
-    containers = _by_path(rows, ("f", "pod", "dvs", "cl", "dc", "va", "rp"))
+    containers = _by_path(rows, ("f", "pod", "vds", "cl", "dc", "va", "rp"))
     datacenter = rows["dc"][0]
 
     for tag, group in rows.items():
@@ -1040,7 +1040,7 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
         # it was defined on, which is the case the HOSTS column is there to expose.
         count = len(net.get("host") or every_host)
         net["host"] = list(every_host) if net["_kind"] == "dvpg" else every_host[:count]
-    for switch in rows["dvs"]:
+    for switch in rows["vds"]:
         switch["summary.hostMember"] = list(every_host)
 
     # A vApp's members, from the paths its guests already carry. The recording states a

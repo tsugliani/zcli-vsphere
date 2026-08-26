@@ -20,7 +20,7 @@ from textual.message import Message
 from textual.screen import ModalScreen, Screen
 from textual.widgets import DataTable, Input, Static, Tree
 
-from .. import inventory, objects, telemetry, theme
+from .. import inventory, objects, render, telemetry, theme
 from ..log import mod
 from ..objects import (
     HIERARCHIES,
@@ -213,15 +213,22 @@ def indented(label: Text, *, leaf: bool, extra: bool = False) -> Text:
     return out
 
 
-def _row_cells(spec, row) -> list[Text]:
-    return [
-        Text(
-            column.get(row),
-            style=theme.hexed(column.style(row) if column.style else None),
-            justify="right" if column.align == "right" else "left",
-        )
-        for column in spec.columns
-    ]
+def _row_cells(spec, row, *, prefix: str = "") -> list[Text]:
+    """The row's cells, with the tree stem — where there is one — in front of the first.
+
+    In the *cell* rather than in a column of its own, because the stem and the name share a
+    column everywhere else in this tool: `ls --tree`, `vm snapshot tree` and the network
+    listing all put them together so that everything after them lines up.
+    """
+    cells = []
+    for index, column in enumerate(spec.columns):
+        text = Text(justify="right" if column.align == "right" else "left")
+        if index == 0 and prefix:
+            text.append(prefix, style=theme.hexed(theme.LINE))
+        text.append(column.get(row),
+                    style=theme.hexed(column.style(row) if column.style else None))
+        cells.append(text)
+    return cells
 
 
 # Border, padding and the cursor gutter around a list view's columns. Measured once here
@@ -416,6 +423,11 @@ class ListScreen(RowActions, Screen):
                 # because a standard vSwitch called `vSwitch0` exists once per host.
                 wanted = container.get("name") if key == "_cluster" else container["moref"]
                 members = [r for r in rows if r.get(key) == wanted]
+                # Marked rather than inferred at draw time: the row is a child *of the row
+                # above it*, and a redraw that worked that out again from the reference
+                # would be a second place that decides what the grouping is.
+                self._children = getattr(self, "_children", set())
+                self._children.update(r["moref"] for r in members)
                 ordered += members
                 claimed.update(r["moref"] for r in members)
         return ordered + [r for r in rows if r["moref"] not in claimed]
@@ -431,9 +443,19 @@ class ListScreen(RowActions, Screen):
             rows = [r for r in rows if inventory.matches(self.app.session, r, needle)]
         self._rows = rows
         icons = self.app.settings.icons
-        for row in rows:
+        children = getattr(self, "_children", set())
+        # `├─` on every child but the last of its parent, which is what makes the list read
+        # as the tree it is rather than as a list that happens to be sorted. The stems are
+        # the ones `ls --tree` and `network list --tree` draw, from the same helper.
+        depths = [1 if row["moref"] in children else 0 for row in rows]
+        stems = render.tree_prefixes(depths, indent="") if children else [""] * len(rows)
+        # Only the children carry one. `tree_prefixes` draws the whole list as one tree, so
+        # the parents came out with a stem of their own — under nothing.
+        stems = [stem if depth else "" for stem, depth in zip(stems, depths, strict=True)]
+        for row, stem in zip(rows, stems, strict=True):
             gutter = type_marker(row["tag"], icons) if self.also else Text("")
-            table.add_row(gutter, *_row_cells(self.spec, row), key=row["moref"])
+            table.add_row(gutter, *_row_cells(self.spec, row, prefix=stem),
+                          key=row["moref"])
 
         self.query_one("#summary", Static).update(
             Text(self._counted(rows, total), style=theme.MUTED))

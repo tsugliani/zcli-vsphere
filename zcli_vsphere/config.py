@@ -163,7 +163,7 @@ class Settings(BaseModel):
     # A list rather than a set because this is serialised to JSON, and sorted on the way in
     # so a hand-edited config cannot make the settings pane draw its rows in a new order
     # every time it is opened.
-    tree_expanded: list[str] = Field(default_factory=lambda: ["cl", "dc", "dvs", "f", "pod"])
+    tree_expanded: list[str] = Field(default_factory=lambda: ["cl", "dc", "vds", "f", "pod"])
 
     @field_validator("tree_expanded")
     @classmethod

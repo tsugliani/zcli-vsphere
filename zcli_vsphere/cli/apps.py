@@ -36,11 +36,13 @@ ds_app.add_typer(ds_cluster_app, name="cluster",
 # a standard vSwitch is one host's own and has neither. Their pages answer different
 # questions, so a single `switch info` would be a page with half its rows blank depending
 # on what you named.
-switch_app = typer.Typer(no_args_is_help=True)
-std_switch_app = typer.Typer(no_args_is_help=True)
-net_app.add_typer(switch_app, name="switch",
+vds_app = typer.Typer(no_args_is_help=True)
+vss_app = typer.Typer(no_args_is_help=True)
+# Named the way the products are: a vSphere Distributed Switch is a VDS and a standard
+# one is a vSS, which is what anybody who administers them writes.
+net_app.add_typer(vds_app, name="vds",
                   help="Distributed switches: version, uplinks, policies, portgroups.")
-net_app.add_typer(std_switch_app, name="vswitch",
+net_app.add_typer(vss_app, name="vss",
                   help="Standard switches, per host: uplinks, security, teaming.")
 
 vm_app.add_typer(snap_app, name="snapshot",

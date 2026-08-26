@@ -106,7 +106,7 @@ TAGS: dict[type, tuple[str, ...]] = {
     # for, and `inventory` splits standard from distributed on the row rather than on the
     # class. The switch is its own tag because it has its own lens row.
     vim.Network: ("pg",),
-    vim.DistributedVirtualSwitch: ("dvs",),
+    vim.DistributedVirtualSwitch: ("vds",),
 }
 
 

@@ -337,7 +337,7 @@
     ]
    }
   ],
-  "dvs": [
+  "vds": [
    {
     "moref": "dvs-11712",
     "name": "DistributedVirtualSwitch01",
@@ -352,7 +352,7 @@
      "host-16741"
     ],
     "summary.numPorts": 912,
-    "tag": "dvs"
+    "tag": "vds"
    },
    {
     "moref": "dvs-11717",
@@ -368,7 +368,7 @@
      "host-14701"
     ],
     "summary.numPorts": 3108,
-    "tag": "dvs"
+    "tag": "vds"
    }
   ],
   "f": [

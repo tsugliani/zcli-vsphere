@@ -1683,7 +1683,7 @@ def test_vms_hang_off_the_cluster_not_the_host():
     movable = {"vm", "tpl", "va", "rp"}
     assert not set(HIERARCHIES["hosts"]["h"]) & movable, (
         "a host holds nothing that DRS or an operator can move off it")
-    assert HIERARCHIES["hosts"]["h"] == ("vsw",)
+    assert HIERARCHIES["hosts"]["h"] == ("vss",)
 
 
 def test_agent_vms_are_recognised_through_the_api():
@@ -2342,7 +2342,14 @@ def test_the_storage_view_lists_the_clusters_with_the_datastores_in_them():
     assert pod["name"] in names, f"the datastore cluster is not on the Storage view: {names}"
     assert tags[0] == "pod", f"the cluster does not come first: {tags}"
     where = names.index(pod["name"])
-    assert names[where + 1:where + 1 + len(members)] == sorted(members, key=str.lower), (
+    under = names[where + 1:where + 1 + len(members)]
+    # Each member carries the tree stem the rest of the tool draws — `ls --tree`, the
+    # network listing, `vm snapshot tree` — which is what makes the grouping visible rather
+    # than merely present in the order.
+    assert all(name.startswith(("│", "├", "└")) for name in under), (
+        f"the members are not drawn as children: {under}")
+    stripped = [name.lstrip("│├└─ ") for name in under]
+    assert stripped == sorted(members, key=str.lower), (
         f"the cluster's own datastores are not under it: {names}")
 
     # It is drawn through the datastore columns, because one table has one header row —
@@ -2596,14 +2603,14 @@ def test_related_objects_are_openable():
     expected = {
         "vm": {"h", "cl", "ds", "pg"},
         "tpl": {"ds", "pg"},
-        "h": {"vm", "cl", "ds", "pg", "dvs"},
+        "h": {"vm", "cl", "ds", "pg", "vds"},
         "cl": {"h", "vm", "rp"},
         "ds": {"vm", "h"},
-        "pg": {"h", "dvs"},
+        "pg": {"h", "vds"},
         "va": {"vm"},
         "rp": {"vm", "cl"},
         "pod": {"ds"},
-        "dvs": {"pg", "h"},
+        "vds": {"pg", "h"},
         "f": {"vm"},
         "dc": {"cl"},
     }
@@ -6422,7 +6429,7 @@ def test_toggling_expansion_changes_the_tree():
             walk(app.screen.query_one("#tree").root)
             return shut
 
-    assert "cl" not in asyncio.run(closed_tags(["cl", "dc", "f", "pod", "dvs"]))
+    assert "cl" not in asyncio.run(closed_tags(["cl", "dc", "f", "pod", "vds"]))
     assert "cl" in asyncio.run(closed_tags(["dc"])), "unticking a type must close it"
 
 

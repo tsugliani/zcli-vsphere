@@ -5189,7 +5189,7 @@ def test_the_index_says_what_it_holds_and_can_do_every_environment(monkeypatch):
     ))
 
     rows = [{"tag": "vm", "name": "a"}, {"tag": "vm", "name": "b"},
-            {"tag": "h", "name": "esxi11"}, {"tag": "dvs", "name": "sw"}]
+            {"tag": "h", "name": "esxi11"}, {"tag": "vds", "name": "sw"}]
     monkeypatch.setattr(index_mod, "build", lambda session: rows)
 
     written: list[str] = []

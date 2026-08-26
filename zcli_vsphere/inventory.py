@@ -40,14 +40,14 @@ log = mod("inventory")
 # Types with no collector call behind them: the vCenter is built from the session, and a
 # standard vSwitch from every host's network config. `rows_for` builds each one and `prime`
 # leaves both alone.
-SYNTHETIC = ("vc", "vsw")
+SYNTHETIC = ("vc", "vss")
 
 # vSphere issues morefs with a fixed set of type prefixes. Matching on shape alone is
 # not enough: a pattern like ``[a-z]+-\d+`` also matches ordinary names such as
 # "zbox-01", which would then never resolve. Only these prefixes count.
 MOREF_PREFIXES = (
     "vm", "host", "group", "domain", "resgroup", "datastore", "network",
-    "dvportgroup", "dvs", "datacenter", "storagepod", "folder", "session", "task",
+    "dvportgroup", "vds", "datacenter", "storagepod", "folder", "session", "task",
 )
 MOREF_RE = re.compile(r"^(?:" + "|".join(MOREF_PREFIXES) + r")-[a-z]?\d+$")
 
@@ -145,7 +145,7 @@ def rows_for(session, tag: str) -> list[dict]:
     # managed object for one — it is a stanza in each host's network config — so the rows
     # are built from the hosts. Cached like every other type, because the network view asks
     # for them every time it draws and a per-host read is what makes that slow.
-    if tag == "vsw":
+    if tag == "vss":
         def switch_rows() -> list[dict]:
             from . import switches
 
@@ -187,7 +187,7 @@ def _finish(session, tag: str, rows: list[dict]) -> list[dict]:
             rows = [r for r in rows if r.get("config.template")]
         elif tag == "pg":
             rows = enrich_networks(session, rows)
-        elif tag == "dvs":
+        elif tag == "vds":
             rows = enrich_switches(session, rows)
         elif tag == "ds":
             rows = enrich_datastores(session, rows)
@@ -467,6 +467,7 @@ def ls(session, path: str) -> list[dict]:
     ]
     out += _held_by(session, by_path.get(wanted), {r["moref"] for r in out})
     out += _vapps_in(session, by_path.get(wanted), {r["moref"] for r in out})
+    out += _on_switch(session, by_path.get(wanted), {r["moref"] for r in out})
     out.sort(key=lambda r: (not TYPES[r["tag"]].container, r.get("name", "").lower()))
     return out
 
@@ -496,6 +497,28 @@ def _vapps_in(session, row: dict | None, already: set[str]) -> list[dict]:
     return [r for r in vapps
             if r["moref"] not in already
             and getattr(r.get("parentFolder"), "_moId", None) == here]
+
+
+def _on_switch(session, row: dict | None, already: set[str]) -> list[dict]:
+    """The portgroups on a switch, which no path walk can find either.
+
+    A portgroup's inventory path is the network folder's — `/dc/network/…` — whichever
+    switch it is on, and a standard vSwitch has no inventory path at all: its row is
+    synthesised under the host that runs it. So `ls` of either switch listed nothing, on a
+    switch carrying eight portgroups.
+
+    The same relationship the network tree and the explorer draw, from the same reference:
+    `_switch_ref`, which `enrich_networks` puts on every portgroup row.
+    """
+    if row is None or row.get("tag") not in ("vds", "vss"):
+        return []
+    moref = row.get("moref")
+    try:
+        rows = rows_for(session, "pg")
+    except Exception:  # noqa: BLE001 - a listing must survive one type failing
+        return []
+    return [item for item in rows
+            if item.get("_switch_ref") == moref and item["moref"] not in already]
 
 
 def _held_by(session, row: dict | None, already: set[str]) -> list[dict]:

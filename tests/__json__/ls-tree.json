@@ -85,10 +85,17 @@
   },
   {
     "depth": 4,
-    "moref": "vsw-host-12-vSwitch-lab",
+    "moref": "vss-host-12-vSwitch-lab",
     "name": "vSwitch-lab",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io/vSwitch-lab",
-    "type": "vsw"
+    "type": "vss"
+  },
+  {
+    "depth": 5,
+    "moref": "network-258",
+    "name": "lab-isolated",
+    "path": "/mgmt-domain-dc01/network/lab-isolated",
+    "type": "pg"
   },
   {
     "depth": 3,
@@ -99,10 +106,10 @@
   },
   {
     "depth": 4,
-    "moref": "vsw-host-26-vSwitch-lab",
+    "moref": "vss-host-26-vSwitch-lab",
     "name": "vSwitch-lab",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi12.zcli-qa.zpod.io/vSwitch-lab",
-    "type": "vsw"
+    "type": "vss"
   },
   {
     "depth": 3,
@@ -113,10 +120,10 @@
   },
   {
     "depth": 4,
-    "moref": "vsw-host-27-vSwitch-lab",
+    "moref": "vss-host-27-vSwitch-lab",
     "name": "vSwitch-lab",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi13.zcli-qa.zpod.io/vSwitch-lab",
-    "type": "vsw"
+    "type": "vss"
   },
   {
     "depth": 3,
@@ -284,7 +291,63 @@
     "moref": "dvs-20",
     "name": "mgmt-domain-cl01-vds01",
     "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01",
-    "type": "dvs"
+    "type": "vds"
+  },
+  {
+    "depth": 3,
+    "moref": "dvportgroup-21",
+    "name": "mgmt-domain-cl01-DVUplinks-20",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-DVUplinks-20",
+    "type": "pg"
+  },
+  {
+    "depth": 3,
+    "moref": "dvportgroup-22",
+    "name": "mgmt-domain-cl01-vds01-pg-esx-mgmt",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-esx-mgmt",
+    "type": "pg"
+  },
+  {
+    "depth": 3,
+    "moref": "dvportgroup-23",
+    "name": "mgmt-domain-cl01-vds01-pg-vm-mgmt",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vm-mgmt",
+    "type": "pg"
+  },
+  {
+    "depth": 3,
+    "moref": "dvportgroup-24",
+    "name": "mgmt-domain-cl01-vds01-pg-vmotion",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vmotion",
+    "type": "pg"
+  },
+  {
+    "depth": 3,
+    "moref": "dvportgroup-25",
+    "name": "mgmt-domain-cl01-vds01-pg-vsan",
+    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vsan",
+    "type": "pg"
+  },
+  {
+    "depth": 3,
+    "moref": "dvportgroup-76",
+    "name": "VLAN42",
+    "path": "/mgmt-domain-dc01/network/VLAN42",
+    "type": "pg"
+  },
+  {
+    "depth": 3,
+    "moref": "dvportgroup-77",
+    "name": "VLAN43",
+    "path": "/mgmt-domain-dc01/network/VLAN43",
+    "type": "pg"
+  },
+  {
+    "depth": 3,
+    "moref": "dvportgroup-80",
+    "name": "VLAN44",
+    "path": "/mgmt-domain-dc01/network/VLAN44",
+    "type": "pg"
   },
   {
     "depth": 2,
@@ -292,69 +355,6 @@
     "name": "Virtual Private Clouds",
     "path": "/mgmt-domain-dc01/network/Virtual Private Clouds",
     "type": "f"
-  },
-  {
-    "depth": 2,
-    "moref": "network-258",
-    "name": "lab-isolated",
-    "path": "/mgmt-domain-dc01/network/lab-isolated",
-    "type": "pg"
-  },
-  {
-    "depth": 2,
-    "moref": "dvportgroup-21",
-    "name": "mgmt-domain-cl01-DVUplinks-20",
-    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-DVUplinks-20",
-    "type": "pg"
-  },
-  {
-    "depth": 2,
-    "moref": "dvportgroup-22",
-    "name": "mgmt-domain-cl01-vds01-pg-esx-mgmt",
-    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-esx-mgmt",
-    "type": "pg"
-  },
-  {
-    "depth": 2,
-    "moref": "dvportgroup-23",
-    "name": "mgmt-domain-cl01-vds01-pg-vm-mgmt",
-    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vm-mgmt",
-    "type": "pg"
-  },
-  {
-    "depth": 2,
-    "moref": "dvportgroup-24",
-    "name": "mgmt-domain-cl01-vds01-pg-vmotion",
-    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vmotion",
-    "type": "pg"
-  },
-  {
-    "depth": 2,
-    "moref": "dvportgroup-25",
-    "name": "mgmt-domain-cl01-vds01-pg-vsan",
-    "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vsan",
-    "type": "pg"
-  },
-  {
-    "depth": 2,
-    "moref": "dvportgroup-76",
-    "name": "VLAN42",
-    "path": "/mgmt-domain-dc01/network/VLAN42",
-    "type": "pg"
-  },
-  {
-    "depth": 2,
-    "moref": "dvportgroup-77",
-    "name": "VLAN43",
-    "path": "/mgmt-domain-dc01/network/VLAN43",
-    "type": "pg"
-  },
-  {
-    "depth": 2,
-    "moref": "dvportgroup-80",
-    "name": "VLAN44",
-    "path": "/mgmt-domain-dc01/network/VLAN44",
-    "type": "pg"
   },
   {
     "depth": 1,

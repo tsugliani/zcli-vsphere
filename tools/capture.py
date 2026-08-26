@@ -52,7 +52,7 @@ TYPE_NAME = {
     "vm": "VirtualMachine", "tpl": "Template", "h": "HostSystem",
     "cl": "ClusterComputeResource", "rp": "ResourcePool", "va": "VirtualApp",
     "f": "Folder", "ds": "Datastore", "pod": "StoragePod", "pg": "Network",
-    "dvs": "DistributedVirtualSwitch", "dc": "Datacenter",
+    "vds": "DistributedVirtualSwitch", "dc": "Datacenter",
 }
 
 # Sites, for the handful of names that read like places. Enough of them that a big

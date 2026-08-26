@@ -432,8 +432,8 @@ def test_the_cli_shows_every_section_the_tui_does():
         # Both switches, which are two pages on purpose: a distributed switch has a version
         # and an upgrade, a standard one has a per-host security and teaming policy, and
         # neither page is the other with rows removed.
-        "dvs": pages._dvs_blocks,
-        "vsw": pages._vsw_blocks,
+        "vds": pages._vds_blocks,
+        "vss": pages._vss_blocks,
     }
 
     session = DemoSession()

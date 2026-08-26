@@ -95,7 +95,7 @@
     "ports": null,
     "switch": "vSwitch-lab",
     "type": "pg",
-    "vlan": "untagged",
+    "vlan": null,
     "vms": 0
   }
 ]

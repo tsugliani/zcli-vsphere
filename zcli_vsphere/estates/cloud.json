@@ -499,7 +499,7 @@
     }
    }
   ],
-  "dvs": [
+  "vds": [
    {
     "config.uuid": "50 18 4d fd a3 f9 37 de-a0 91 bf 6c 37 30 69 10",
     "moref": "dvs-20",
@@ -515,7 +515,7 @@
      "$count": 3
     },
     "summary.numPorts": 140,
-    "tag": "dvs"
+    "tag": "vds"
    }
   ],
   "f": [

@@ -113,8 +113,8 @@ class PageBlocks:
             "h": self._host_blocks,
             "ds": self._ds_blocks,
             "pg": self._net_blocks,
-            "dvs": self._dvs_blocks,
-            "vsw": self._vsw_blocks,
+            "vds": self._vds_blocks,
+            "vss": self._vss_blocks,
             "cl": self._cluster_blocks,
             "va": self._vapp_blocks,
             "rp": self._pool_blocks,
@@ -280,13 +280,13 @@ class PageBlocks:
                 self._datastore_vms(),
             ),
         ]
-    def _dvs_blocks(self):
+    def _vds_blocks(self):
         """A distributed switch. Sections from `pageview`, as the command line gets them."""
-        return list(pageview.dvs_blocks(self.app.session, self.row))
+        return list(pageview.vds_blocks(self.app.session, self.row))
 
-    def _vsw_blocks(self):
-        """A standard switch — a different page, on purpose: see `pageview.vsw_blocks`."""
-        return list(pageview.vsw_blocks(self.app.session, self.row))
+    def _vss_blocks(self):
+        """A standard switch — a different page, on purpose: see `pageview.vss_blocks`."""
+        return list(pageview.vss_blocks(self.app.session, self.row))
 
     def _net_blocks(self):
         row = self.row

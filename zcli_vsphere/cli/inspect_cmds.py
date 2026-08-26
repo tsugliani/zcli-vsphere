@@ -41,7 +41,20 @@ def inspect_cmd(
     if obj is None:
         from ..errors import UsageError
 
-        raise UsageError(f"{row.get('name', ref)} has no managed object to inspect")
+        # Two types have no managed object *by nature* rather than by accident — the
+        # vCenter itself and a standard vSwitch, whose rows this tool builds — so the
+        # refusal says which it is and where the same information does live. It read as a
+        # defect otherwise.
+        synthetic = {
+            "vss": ("a standard vSwitch is a stanza in one host's network config, not an "
+                    "object vCenter holds",
+                    f"zcli-vsphere network vss info {row.get('path', ref)}"),
+            "vc": ("the vCenter itself has no managed object — everything about it comes "
+                   "from the session", "zcli-vsphere env info"),
+        }
+        detail, hint = synthetic.get(row.get("tag", ""), ("", ""))
+        raise UsageError(f"{row.get('name', ref)} has no managed object to inspect",
+                         detail=detail, hint=hint)
     info = inspection.describe(obj)
 
     if methods:

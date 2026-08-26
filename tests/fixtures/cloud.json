@@ -64,7 +64,7 @@
     ]
    }
   ],
-  "dvs": [
+  "vds": [
    {
     "moref": "dvs-20",
     "name": "DistributedVirtualSwitch01",
@@ -78,7 +78,7 @@
      "host-18"
     ],
     "summary.numPorts": 140,
-    "tag": "dvs"
+    "tag": "vds"
    }
   ],
   "f": [

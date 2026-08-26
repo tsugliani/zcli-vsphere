@@ -92,11 +92,18 @@ first three columns are the same three on every listing of a type, so `vm list` 
 - Sorting, filtering and limiting happen in the query, not by drawing everything.
 - `--json` replaces the whole table, not decorates it: `--svg` is refused alongside `--json`
   because machine output has no picture.
+- **A listing may group under a parent, and then it is a tree.** Where one type contains
+  another — a datastore cluster over its shares, a switch over its portgroups — the parent
+  is a row of the same table and its children carry `├─` / `└─` in the *name* column, the
+  stems `ls --tree` draws, from `render.tree_prefixes`. One header row, so what the parent
+  does not have the column says it does not have. `--tree` turns it on and `--json` answers
+  with the same rows in the same order, each carrying its `depth`.
 
 **Impact** — A constant width truncates the strings people paste into tickets. A first
-column that differs per command makes two listings of the same objects unmergeable.
+column that differs per command makes two listings of the same objects unmergeable. A
+grouping that shows only in the *order* of the rows is a grouping nobody sees.
 
-**Today** — `render.table`, `render.print_list`.
+**Today** — `render.table`, `render.print_list`, `inv_cmds._print_grouped`.
 
 ## `zcli_count`
 
@@ -242,10 +249,29 @@ row whenever a run spans more than one vCenter. **Nothing else on stdout** — n
 count, no spinner, no warning. Renaming a field is a breaking change and belongs in the
 changelog's Breaking section.
 
-**Impact** — This is the API. Three fields changed in 0.3.0 and each needed a migration
-note.
+**A payload is built from values, never from what was printed.** This is the rule the
+others follow from, and every one of them has been broken at least once:
 
-**Today** — `render.print_list`, the `--json` paths in `cli/`.
+- **No drawing.** No bar (`█░`), no glyph (`● ○ ✓ ✗ ↑`), no box-drawing, no `—` standing in
+  for nothing — `null` is what a program reads. A percentage is a number, not a bar with a
+  number after it.
+- **One fact per field.** `"ports": "6400   6380 free"` is two numbers in a sentence;
+  `{"ports": 6400, "ports_free": 6380}` is the same answer. Two spaces in a value means a
+  column gap, which means a row that was drawn rather than built.
+- **No `lines`.** A section whose rows carry their own identifier on screen becomes an
+  *array of objects* in the payload — a portgroup, an uplink, a member datastore each with
+  their fields — not a list of the strings that were about to be printed.
+- **One type per field.** A build number that is `12448` from one object and `"12448"` from
+  another is a field a script has to guess about; the payload picks one.
+- **Every page has a builder.** `pages.SECTION_DATA` maps a type to the function that
+  builds its `sections` from collected values. A type missing from it falls back to the
+  drawn rows, which is how three pages shipped with pictures in their payloads.
+
+**Impact** — This is the API. Three fields changed in 0.3.0 and each needed a migration
+note. A payload with a bar in it is a payload somebody parses with a regular expression.
+
+**Today** — `render.print_list`, `pages.SECTION_DATA`, the `--json` paths in `cli/`; held by
+`tests/test_json_contract.py` and `tests/test_parity.py::test_no_info_section_carries_a_drawing`.
 
 ---
 
@@ -259,3 +285,19 @@ can do, and what its font has.
 **Colour is never the only carrier of meaning.** Power state is a glyph and a colour. An
 available update is `↑`, not a coloured dot. Everything above still reads correctly through
 `| cat`.
+
+**A value's colour belongs to the value, not to the command that prints it.** The palette
+carries a role per kind of thing and every surface reads it from there:
+
+| value | role | where it is decided |
+|---|---|---|
+| MAC address | `MAC` | `hostview` |
+| IP address | `IP` | `hostview` |
+| MTU | `AMBER`, with the word `mtu` muted beside it | `hostview.mtu_text` |
+| VLAN id | `VIOLET` — a trunk range `BLUE`, none muted, `mixed` orange | `objects.pg_vlan_style` |
+| version / build | `VERSION` | `lifecycle`, `objects` |
+| power, health, connection state | `theme.state_colour` | `theme` |
+
+A new page that prints one of these calls the same function. Two of them — the switch pages
+— printed an MTU and a VLAN as ordinary text, which is how the rule came to be written down
+rather than merely followed.

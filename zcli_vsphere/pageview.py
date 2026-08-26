@@ -576,7 +576,7 @@ def _yes_no(value) -> tuple[str, str | None]:
     return ("yes", theme.GREEN) if value else ("no", theme.MUTED)
 
 
-def dvs_blocks(session, row: dict) -> list:
+def vds_blocks(session, row: dict) -> list:
     """The distributed switch page, for both surfaces.
 
     A switch had three facts on its page — name, port count, host count — which are the
@@ -589,7 +589,7 @@ def dvs_blocks(session, row: dict) -> list:
     """
     from . import switches
 
-    detail = switches.dvs_detail(session, row)
+    detail = switches.vds_detail(session, row)
     product = " ".join(part for part in (detail.product, detail.vendor) if part)
 
     version = Text(detail.version or theme.DASH, style=theme.INK)
@@ -619,7 +619,8 @@ def dvs_blocks(session, row: dict) -> list:
     if detail.nioc and detail.nioc_version:
         nioc = f"{nioc} · {detail.nioc_version}"
     settings = [
-        ("mtu", str(detail.mtu or theme.DASH), None),
+        # Amber, as an MTU is everywhere else in this tool — see `hostview.mtu_text`.
+        ("mtu", str(detail.mtu or theme.DASH), theme.AMBER if detail.mtu else None),
         ("ports", str(detail.ports), None),
         ("uplinks", ", ".join(detail.uplinks) or theme.DASH, None),
         ("discovery", (f"{detail.discovery} · {detail.discovery_operation}"
@@ -647,7 +648,7 @@ def dvs_blocks(session, row: dict) -> list:
     ]
 
 
-def vsw_blocks(session, row: dict) -> list:
+def vss_blocks(session, row: dict) -> list:
     """The standard switch page: one host's switch, and what that host does with it.
 
     Deliberately not the distributed page with fields removed. A standard vSwitch has no
@@ -666,7 +667,7 @@ def vsw_blocks(session, row: dict) -> list:
 
     switch = [
         ("host", short_host(detail.host), None),
-        ("mtu", str(detail.mtu or theme.DASH), None),
+        ("mtu", str(detail.mtu or theme.DASH), theme.AMBER if detail.mtu else None),
         ("ports", ports, None),
     ]
 
@@ -722,18 +723,26 @@ def switch_portgroup_block(session, row: dict) -> list:
     called `mgmt-domain-cl01-vds01-pg-vm-mgmt` is thirty-three cells and the label column
     stops at twenty-six, so the name ran straight into the kind beside it. Measured over
     the names this switch actually has, which is the rule the rest of the tool follows.
+
+    The VLAN is spelled and coloured by the same two functions the network listing uses —
+    `untagged` for zero, blue for a trunk, violet for an id — because a VLAN that reads one
+    way in a list and another on a page is two answers to one question.
     """
     from . import render, switches
+    from .objects import pg_vlan, pg_vlan_style
 
     found = switches.portgroups_of(session, row)
-    width = render.pad_column([name for name, _kind, _vlan, _vms in found], minimum=12)
+    width = render.pad_column([item.get("name", "?") for item in found], minimum=12)
     rows = []
-    for name, kind, vlan, vms in found:
-        line = Text(f"{name:<{width}}", style=theme.INK)
+    for portgroup in found:
+        kind = "uplink" if portgroup.get("_uplink") else portgroup.get("_kind", "std")
+        vms = len(portgroup.get("vm") or [])
+        line = Text(f"{portgroup.get('name', '?'):<{width}}", style=theme.INK)
         line.append(f"{kind:<8}", style=theme.MUTED)
-        line.append(f"vlan {vlan}", style=theme.MUTED)
+        line.append("vlan ", style=theme.MUTED)
+        line.append(f"{pg_vlan(portgroup):<10}", style=pg_vlan_style(portgroup))
         if vms:
-            line.append(f"   {plural(vms, 'vm')}", style=theme.MUTED)
+            line.append(f"  {plural(vms, 'vm')}", style=theme.MUTED)
         rows.append(("", line, None))
     return [(f"PORTGROUPS ({len(found)})", rows or [("", theme.DASH, None)])]
 

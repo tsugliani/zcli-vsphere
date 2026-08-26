@@ -103,8 +103,8 @@ Never start these — they hold the terminal and wait for a person: `console`, `
 | `host maintenance` | — | `enter` `exit` |
 | `cluster` | `list` `info` | — |
 | `network` | `list` `info` | — |
-| `network switch` | `list` `info` | — |
-| `network vswitch` | `list` `info` | — |
+| `network vds` | `list` `info` | — |
+| `network vss` | `list` `info` | — |
 | `datastore` | `list` `info` | `mount` `rm` `add` |
 | `datastore cluster` | `list` `info` | — |
 | `datastore files` | `list` | `mkdir` `upload` |

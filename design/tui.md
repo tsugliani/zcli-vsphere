@@ -316,10 +316,18 @@ measured from the data; the first three are the same three on every listing of t
 **Constraints** — Column widths are **never constants**. State is a glyph *and* a colour.
 Sorting and filtering happen in the tool, not by drawing everything and hiding rows.
 
+**A list may hold two types, and then it is a tree.** Storage lists datastore clusters with
+the shares in them; Networks lists both kinds of switch with the portgroups on them. The
+parent is an ordinary row, drawn through the same columns — one header row — with the type
+marker in the gutter saying which it is, and its children carry `├─` / `└─` in the name
+column, the same stems the explorer and `ls --tree` draw. The pairs are declared in
+`widgets.COMPANIONS`, and what makes a row a child in `widgets.GROUPED_BY`; a view that
+grouped only in the *order* of its rows is a grouping nobody can see.
+
 **Impact** — A fixed width truncates exactly the strings people paste into tickets — LUN
 device names, portgroup names.
 
-**Today** — `DataTable`, `#rows`.
+**Today** — `DataTable`, `#rows`, `ListScreen._all_rows`.
 
 ### `zcli_summary`
 

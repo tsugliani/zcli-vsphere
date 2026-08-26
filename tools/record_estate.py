@@ -54,7 +54,7 @@ FILE_CAP = 60
 # Types with no managed object behind them: the vCenter itself, and a standard vSwitch,
 # which is a stanza in a host's network config rather than an object vCenter holds. Both
 # are rebuilt by the fixture from what *is* recorded.
-SYNTHETIC = ("vc", "vsw")
+SYNTHETIC = ("vc", "vss")
 
 OUT_DIR = ROOT / "zcli_vsphere" / "estates"
 

@@ -329,7 +329,7 @@ def _teardown(session, *, keep: bool, quiet: bool = False) -> None:
                 # with a portgroup on it is refused by the host.
                 host, switch_name = obj
                 host.configManager.networkSystem.RemoveVirtualSwitch(switch_name)
-            elif kind == "dvs":
+            elif kind == "vds":
                 ops.task(obj.Destroy_Task())
             elif kind == "tag":
                 client, tag_id = obj

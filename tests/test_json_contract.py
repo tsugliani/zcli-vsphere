@@ -107,3 +107,102 @@ def test_a_payload_carries_both_identifiers_and_machine_values():
                     continue
                 assert "●" not in str(value) and "░" not in str(value), (
                     f"{name}.{key} carries a drawing rather than a value: {value!r}")
+
+
+DRAWINGS = set("█░▁▂▃▄▅▆▇●○✓✗↑↓—│├└┤┬─╭╮╰╯…")
+
+
+def _values(node, path=""):
+    """Every leaf in a payload, with the path that reaches it."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield from _values(value, f"{path}.{key}" if path else str(key))
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            yield from _values(value, f"{path}[{index}]")
+    else:
+        yield path, node
+
+
+def test_no_payload_carries_a_drawing_or_a_joined_column():
+    """`--json` is read by a program, and a program cannot use `"used": "█░░░ 1%"`.
+
+    The rule is older than this test — `pages.SECTION_DATA` exists precisely so a page's
+    payload is built from values rather than from the rows it prints — and the switch pages
+    arrived without one: `"ports": "6400   6380 free"` was two numbers in a sentence, an
+    uplink section was a list of drawn lines under `lines`, and an em dash stood in for
+    `null`. This walks every recorded payload rather than trusting the convention.
+    """
+    import json
+    from pathlib import Path
+
+    here = Path(__file__).resolve().parent / "__json__"
+    offenders: list[str] = []
+    for path in sorted(here.glob("*.json")):
+        payload = json.loads(path.read_text())
+        for where, value in _values(payload):
+            if not isinstance(value, str):
+                continue
+            if set(value) & DRAWINGS:
+                offenders.append(f"{path.stem}:{where} = {value[:40]!r}")
+            elif "  " in value.strip():
+                # Two spaces in a row is a column gap, which means two facts in one string.
+                offenders.append(f"{path.stem}:{where} = {value[:40]!r} (joined columns)")
+    assert not offenders, "payloads carrying a drawing: " + repr(offenders[:8])
+
+
+def test_no_page_answers_with_the_rows_it_printed():
+    """Every type with an `info` builds its payload from values.
+
+    A type that falls through to the printed rows gets a `lines` list of drawn strings —
+    which is what `datastore cluster info --json` answered with for a year, and what both
+    switch pages answered with on the day they were written.
+    """
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from zcli_vsphere.cli.pages import PAGES, SECTION_DATA
+
+    missing = sorted(set(PAGES) - set(SECTION_DATA))
+    assert not missing, (
+        "these pages answer --json with their printed rows — give them a builder in "
+        f"pages.SECTION_DATA: {missing}")
+
+
+def test_every_page_of_every_type_answers_in_values():
+    """The same rule, exercised rather than asserted about a table: every page the fixture
+    can draw, in JSON, with nothing drawn in it."""
+    import json
+
+    from _pytest.monkeypatch import MonkeyPatch
+
+    from tests.clirun import demo_session, invoke
+    from zcli_vsphere import inventory
+    from zcli_vsphere.cli.pages import PAGES
+
+    commands = {
+        "vm": ["vm", "info"], "h": ["host", "info"], "ds": ["datastore", "info"],
+        "pod": ["datastore", "cluster", "info"], "cl": ["cluster", "info"],
+        "pg": ["network", "info"], "rp": ["pool", "info"], "va": ["vapp", "info"],
+        "vds": ["network", "vds", "info"], "vss": ["network", "vss", "info"],
+    }
+    assert set(commands) == set(PAGES), "a page with no command in this sweep"
+
+    session = demo_session()
+    offenders: list[str] = []
+    for tag, argv in commands.items():
+        rows = inventory.rows_for(session, tag)
+        if not rows:
+            continue
+        patch = MonkeyPatch()
+        result, out = invoke(patch, ["--json", *argv, rows[0]["path"]], session=session)
+        patch.undo()
+        assert result.exit_code == 0, f"{argv} exited {result.exit_code}: {out[-300:]}"
+        payload = json.loads(out)
+        for where, value in _values(payload.get("sections", {})):
+            if isinstance(value, str) and (set(value) & DRAWINGS or "  " in value.strip()):
+                offenders.append(f"{tag}:{where} = {value[:40]!r}")
+            if where.endswith("lines") or ".lines[" in where:
+                offenders.append(f"{tag}:{where} is a drawn line")
+    assert not offenders, "pages answering with drawings: " + repr(offenders[:8])

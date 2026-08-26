@@ -230,7 +230,7 @@ def test_the_host_page_reads_no_portgroup_one_at_a_time():
             return
 
     rows = [{"moref": f"dvportgroup-{n}", "name": f"pg-{n}", "_kind": "dvpg",
-             "_key": f"dvportgroup-{n}", "_uplink": n == 0, "_vlan": "0", "_switch": "dvs",
+             "_key": f"dvportgroup-{n}", "_uplink": n == 0, "_vlan": "0", "_switch": "vds",
              "obj": _Watched(f"pg-{n}", f"dvportgroup-{n}", f"dvportgroup-{n}")}
             for n in range(33)]
 

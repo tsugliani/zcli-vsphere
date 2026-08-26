@@ -1803,7 +1803,7 @@ CHAPTER_PAGES: tuple[Page, ...] = (
                 command="zcli-vsphere network list --tree",
             ),
             Case(
-                slug="dvs",
+                slug="vds",
                 title="A distributed switch, and whether it is current",
                 prose="""Version first, because it is the first thing anybody asks a switch,
                 and an <code>↑</code> beside it when vCenter offers a newer one — the same
@@ -1811,10 +1811,10 @@ CHAPTER_PAGES: tuple[Page, ...] = (
                 <code>QueryAvailableDvsSpec</code>, which is the list the client&#x27;s own
                 <em>New Distributed Switch</em> wizard offers, so it cannot go stale the way
                 a table of versions written into a tool does.""",
-                cli="switch-info",
+                cli="vds-info",
                 tui="detail_screen_distributed_switch",
                 keys="Enter on a switch",
-                command="zcli-vsphere network switch info mgmt-domain-cl01-vds01",
+                command="zcli-vsphere network vds info mgmt-domain-cl01-vds01",
                 note="MTU, uplinks, LLDP, NIOC and the health checks — all set once, for every host.",
             ),
             Case(
@@ -1826,10 +1826,10 @@ CHAPTER_PAGES: tuple[Page, ...] = (
                 uplinks, so that is what the page shows. A switch with no physical uplinks
                 says so in words: an isolated vSwitch is how a lab network with no physical
                 path is built on purpose, and a dash reads as missing data.""",
-                cli="vswitch-info",
+                cli="vss-info",
                 tui="detail_screen_standard_switch",
                 keys="Enter on a vSwitch",
-                command=("zcli-vsphere network vswitch info "
+                command=("zcli-vsphere network vss info "
                          "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io/vSwitch-lab"),
             ),
         ),

@@ -18,7 +18,7 @@ So both are objects here, and they are deliberately not the same object:
 
 The rows for the standard ones are synthesised, the way `inventory.vcenter_row` synthesises
 the vCenter: one collector call for every host's network config, and a row per host and
-switch. Their moref is `vsw-<host moref>-<name>`, which is not a managed object reference
+switch. Their moref is `vss-<host moref>-<name>`, which is not a managed object reference
 and never reaches vCenter — it is an identifier for the row, so a page can be opened and a
 portgroup can point at its parent.
 """
@@ -35,15 +35,15 @@ log = mod("switches")
 
 # What a synthetic switch row's moref starts with. Anything reading a moref off a row and
 # handing it to vCenter must not meet one of these, which is what the prefix is for.
-VSW = "vsw-"
+VSS = "vss-"
 
 
 def vswitch_moref(host_moref: str, name: str) -> str:
-    return f"{VSW}{host_moref}-{name}"
+    return f"{VSS}{host_moref}-{name}"
 
 
 def is_synthetic(moref: str) -> bool:
-    return str(moref).startswith(VSW)
+    return str(moref).startswith(VSS)
 
 
 # ── standard switches ────────────────────────────────────────────────────────
@@ -180,7 +180,7 @@ def standard_switches(session) -> list[StandardSwitch]:
 
 
 def rows(session) -> list[dict]:
-    """The synthetic rows the `vsw` object type lists.
+    """The synthetic rows the `vss` object type lists.
 
     A row per host and switch, because that is what a standard vSwitch *is*. The two hosts
     running `vSwitch0` are running two switches that happen to share a name, and a view
@@ -195,8 +195,12 @@ def rows(session) -> list[dict]:
             # inventory path of its own — this says where it is in the only terms vSphere
             # has for it, and it is what `ls` and the explorer show.
             "path": f"{session.path(switch.host_moref)}/{switch.name}",
-            "tag": "vsw",
+            "tag": "vss",
             "obj": None,
+            # The network view lists switches beside the portgroups on them, through the
+            # portgroup's own columns: without this the TYPE column asked a switch what
+            # kind of portgroup it was and answered `std`.
+            "_kind": "vss",
             "_host": switch.host,
             "_host_moref": switch.host_moref,
             "_mtu": switch.mtu,
@@ -213,7 +217,7 @@ def rows(session) -> list[dict]:
 
 
 @dataclass
-class DvsDetail:
+class VdsDetail:
     """Everything a distributed switch's page shows, read in one fetch of `config`."""
 
     name: str
@@ -288,14 +292,14 @@ def _health(config) -> list[tuple[str, bool, int]]:
     return out
 
 
-def dvs_detail(session, row: dict) -> DvsDetail:
+def vds_detail(session, row: dict) -> VdsDetail:
     """One distributed switch, read off the object rather than the row.
 
     Everything here is on `config`, which is a single fetch — so a page costs one round
     trip and a listing costs none, which is why the *list* columns come from the row's
     collected properties and this does not.
     """
-    detail = DvsDetail(name=row.get("name", "?"))
+    detail = VdsDetail(name=row.get("name", "?"))
     switch = row.get("obj")
     # The row's own `config`, because the listing collects it: the page costs no fetch at
     # all where the row came from a collector, and the fixture — whose rows carry a
@@ -339,12 +343,16 @@ def dvs_detail(session, row: dict) -> DvsDetail:
     return detail
 
 
-def portgroups_of(session, row: dict) -> list[tuple[str, str, str, int]]:
-    """`(name, kind, vlan, ports)` for the portgroups on a switch, from the rows.
+def portgroups_of(session, row: dict) -> list[dict]:
+    """The portgroup *rows* on a switch, sorted by name.
 
-    Read from the inventory rather than off the switch: the rows are already collected, the
-    VLAN text is already worked out there, and an uplink portgroup is already marked. Works
-    for both kinds of switch — a standard one matches on the name it carries.
+    Rows rather than tuples, because what a page draws for a VLAN — the word `untagged`,
+    the colour a trunk gets — is decided by `objects.pg_vlan` and `objects.pg_vlan_style`,
+    and a tuple of strings would be a second place that decides it differently.
+
+    Read from the inventory rather than off the switch: the rows are already collected and
+    an uplink portgroup is already marked. Works for both kinds of switch — a standard one
+    matches on the name it carries, since its switch is one host's.
     """
     from . import inventory
 
@@ -352,17 +360,14 @@ def portgroups_of(session, row: dict) -> list[tuple[str, str, str, int]]:
     name = row.get("name", "")
     found = []
     for portgroup in inventory.rows_for(session, "pg"):
-        if row.get("tag") == "dvs":
+        if row.get("tag") == "vds":
             if portgroup.get("_switch_ref") != moref:
                 continue
         elif portgroup.get("_switch") != name or portgroup.get("_kind") != "std":
             continue
-        found.append((portgroup.get("name", "?"),
-                      "uplink" if portgroup.get("_uplink") else portgroup.get("_kind", "std"),
-                      str(portgroup.get("_vlan", "") or ""),
-                      len(portgroup.get("vm") or [])))
-    return sorted(found)
+        found.append(portgroup)
+    return sorted(found, key=lambda item: item.get("name", "").lower())
 
 
-__all__ = ["DvsDetail", "StandardSwitch", "Uplink", "VSW", "dvs_detail", "is_synthetic",
+__all__ = ["VdsDetail", "StandardSwitch", "Uplink", "VSS", "vds_detail", "is_synthetic",
            "newest_version", "portgroups_of", "rows", "standard_switches", "vswitch_moref"]

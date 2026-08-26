@@ -23,10 +23,10 @@ from .apps import (
     host_app,
     net_app,
     pool_app,
-    std_switch_app,
-    switch_app,
     vapp_app,
+    vds_app,
     vm_app,
+    vss_app,
 )
 from .inv_cmds import listed
 
@@ -254,6 +254,17 @@ def _pick_sections(blocks, wanted: list[str] | None):
 # than losing their sections; `SECTION_DATA` is the list of the ones that have.
 
 
+def _as_number(value):
+    """A digits-only string as an int, anything else untouched.
+
+    vSphere is inconsistent about this — a tools build comes back as `12448` from one type
+    and `"12448"` from another, and a switch's build is the string `"00000"` — and a
+    payload that reports the same fact as two types is one a script has to guess about.
+    """
+    text = str(value) if value is not None else ""
+    return int(text) if text.strip().lstrip("-").isdigit() else value
+
+
 def _vm_list_data(vms: list[dict]) -> list[dict]:
     """The VMs attached to something, as records rather than as a drawn column."""
     return [
@@ -371,7 +382,10 @@ def _vm_data(session, row: dict) -> dict:
             # script testing for `guestToolsNeedUpgrade` should not have to match on the
             # English for it.
             "status": row.get("guest.toolsRunningStatus"),
-            "version": row.get("guest.toolsVersion"),
+            # vCenter answers with the build number as a string on a template and as an
+            # int on a running VM — the same field, two types, which is exactly what a
+            # payload must not hand a script.
+            "version": _as_number(row.get("guest.toolsVersion")),
             "version_status": row.get("guest.toolsVersionStatus2"),
             "family": getattr(getattr(vm, "guest", None), "guestFamily", None),
             "guest_operations": row.get("guest.toolsRunningStatus") == "guestToolsRunning",
@@ -765,16 +779,157 @@ def _vapp_data(session, row: dict) -> dict:
         ],
     }
 
+def _pod_data(session, row: dict) -> dict:
+    """A datastore cluster's sections, in values.
+
+    The last type whose payload was the drawing: `"used": "█░░░ 1%"` and a `lines` list of
+    members with their bars in them.
+    """
+    from .. import inventory
+
+    capacity = row.get("summary.capacity", 0) or 0
+    free = row.get("summary.freeSpace", 0) or 0
+    config = row.get("podStorageDrsEntry.storageDrsConfig.podConfig")
+    members = [item for item in inventory.rows_for(session, "ds")
+               if item.get("_cluster") == row.get("name")]
+    return {
+        "capacity": {
+            "datastores": len(members),
+            "capacity_bytes": capacity,
+            "free_bytes": free,
+            "used_bytes": capacity - free,
+            "used_percent": round((capacity - free) / capacity * 100, 1) if capacity else 0,
+        },
+        "storage-drs": {
+            "enabled": bool(getattr(config, "enabled", False)) if config else None,
+            "automation": str(getattr(config, "defaultVmBehavior", "") or "") or None,
+            "keep_vmdks_together": (bool(getattr(config, "defaultIntraVmAffinity", False))
+                                    if config else None),
+            "io_load_balancing": (bool(getattr(getattr(config, "ioLoadBalanceConfig", None),
+                                               "enabled", False)) if config else None),
+        },
+        "datastores": [
+            {
+                "name": item.get("name"),
+                "moref": item.get("moref"),
+                "path": item.get("path"),
+                "type": item.get("summary.type"),
+                "capacity_bytes": item.get("summary.capacity"),
+                "free_bytes": item.get("summary.freeSpace"),
+                "vms": len(item.get("vm") or []),
+            }
+            for item in members
+        ],
+    }
+
+
+def _switch_portgroups_data(session, row: dict) -> list[dict]:
+    """The portgroups on either kind of switch, as records."""
+    from .. import switches
+    from ..objects import pg_vlan_raw
+
+    return [
+        {
+            "name": item.get("name"),
+            "moref": item.get("moref"),
+            "path": item.get("path"),
+            "kind": "uplink" if item.get("_uplink") else item.get("_kind"),
+            "vlan": pg_vlan_raw(item),
+            "ports": (int(item["_ports"]) if str(item.get("_ports", "")).isdigit()
+                      else None),
+            "hosts": len(item.get("host") or []),
+            "vms": len(item.get("vm") or []),
+        }
+        for item in switches.portgroups_of(session, row)
+    ]
+
+
+def _vds_data(session, row: dict) -> dict:
+    """A distributed switch's sections, in values.
+
+    Every one of these was a rendered string a moment ago — the version carried the `↑` and
+    the sentence beside it, the health checks were `no · every 0 min`, and the hosts were a
+    column of names joined to their pnics. A script reading that has to parse a drawing.
+    """
+    from .. import switches
+
+    detail = switches.vds_detail(session, row)
+    return {
+        "switch": {
+            "version": detail.version or None,
+            "newest_version": detail.newest or None,
+            "upgrade_available": detail.upgradable,
+            "product": detail.product or None,
+            "vendor": detail.vendor or None,
+            "build": _as_number(detail.build) or None,
+            "uuid": detail.uuid or None,
+            "status": detail.status or None,
+            "created": detail.created.isoformat() if detail.created else None,
+            "description": detail.description or None,
+            "contact": detail.contact or None,
+        },
+        "settings": {
+            "mtu": detail.mtu,
+            "ports": detail.ports,
+            "uplinks": list(detail.uplinks),
+            "discovery": {"protocol": detail.discovery or None,
+                          "operation": detail.discovery_operation or None},
+            "network_io_control": {"enabled": detail.nioc,
+                                   "version": detail.nioc_version or None},
+            "health_checks": [
+                {"check": name, "enabled": enabled, "interval_minutes": interval or None}
+                for name, enabled, interval in detail.health
+            ],
+        },
+        "hosts": [
+            {"name": name, "status": status, "pnics": list(pnics)}
+            for name, status, pnics in detail.hosts
+        ],
+        "portgroups": _switch_portgroups_data(session, row),
+    }
+
+
+def _vss_data(session, row: dict) -> dict:
+    """A standard switch's sections, in values. `"ports": "6400   6380 free"` was two
+    numbers in one string, which is exactly the shape a payload must not have."""
+    detail = row.get("_detail")
+    if detail is None:
+        return {"switch": {"host": row.get("_host")}}
+    return {
+        "switch": {
+            "host": detail.host,
+            "host_moref": detail.host_moref,
+            "mtu": detail.mtu,
+            "ports": detail.ports,
+            "ports_free": detail.ports_free,
+        },
+        "uplinks": [
+            {"device": uplink.device, "speed_mb": uplink.speed_mb, "mac": uplink.mac or None}
+            for uplink in detail.uplinks
+        ],
+        "security": dict(detail.security),
+        "teaming": dict(detail.teaming),
+        "traffic-shaping": dict(detail.shaping),
+        "portgroups": _switch_portgroups_data(session, row),
+    }
+
+
 # Types whose `--json` sections are built from values. The rest still come from the
 # printed rows, which is what this is replacing, one type at a time.
 SECTION_DATA = {
     "ds": _ds_data,
     "vm": _vm_data,
+    # A template draws the VM's page and so drew the VM's payload — from the *text*, since
+    # nothing claimed the tag.
+    "tpl": _vm_data,
     "h": _host_data,
     "cl": _cluster_data,
     "pg": _net_data,
     "rp": _pool_data,
     "va": _vapp_data,
+    "pod": _pod_data,
+    "vds": _vds_data,
+    "vss": _vss_data,
 }
 
 
@@ -1301,29 +1456,29 @@ def _vm_mount_rows(session, row) -> list:
     ]
 
 
-def _dvs_blocks(row: dict, session):
+def _vds_blocks(row: dict, session):
     """The distributed switch page. Sections from `pageview`, so the pane draws the same."""
     from .. import pageview
 
-    return _as_kv(pageview.dvs_blocks(session, row))
+    return _as_kv(pageview.vds_blocks(session, row))
 
 
-def _vsw_blocks(row: dict, session):
+def _vss_blocks(row: dict, session):
     """The standard switch page — a different set of sections, on purpose: see
-    `pageview.vsw_blocks`."""
+    `pageview.vss_blocks`."""
     from .. import pageview
 
-    return _as_kv(pageview.vsw_blocks(session, row))
+    return _as_kv(pageview.vss_blocks(session, row))
 
 
 _net_info = _info_for("pg", _net_blocks)
-_dvs_info = _info_for("dvs", _dvs_blocks)
-_vsw_info = _info_for("vsw", _vsw_blocks)
+_vds_info = _info_for("vds", _vds_blocks)
+_vss_info = _info_for("vss", _vss_blocks)
 _cluster_info = _info_for("cl", _cluster_blocks)
 _vapp_info = _info_for("va", _vapp_blocks)
 net_app.command("info")(_net_info)
-switch_app.command("info")(_dvs_info)
-std_switch_app.command("info")(_vsw_info)
+vds_app.command("info")(_vds_info)
+vss_app.command("info")(_vss_info)
 cluster_app.command("info")(_cluster_info)
 vapp_app.command("info")(_vapp_info)
 
@@ -1445,8 +1600,8 @@ PAGES = {
     "pod": (ds_cluster_app, _pod_info, _pod_blocks),
     "cl": (cluster_app, _cluster_info, _cluster_blocks),
     "pg": (net_app, _net_info, _net_blocks),
-    "dvs": (switch_app, _dvs_info, _dvs_blocks),
-    "vsw": (std_switch_app, _vsw_info, _vsw_blocks),
+    "vds": (vds_app, _vds_info, _vds_blocks),
+    "vss": (vss_app, _vss_info, _vss_blocks),
     "rp": (pool_app, _pool_info, _pool_blocks),
     "va": (vapp_app, _vapp_info, _vapp_blocks),
 }

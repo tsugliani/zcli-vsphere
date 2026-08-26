@@ -110,7 +110,7 @@
       "family": "linuxGuest",
       "guest_operations": true,
       "status": "guestToolsRunning",
-      "version": "12448",
+      "version": 12448,
       "version_status": "guestToolsUnmanaged"
     }
   },

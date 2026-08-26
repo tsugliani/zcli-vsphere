@@ -38,7 +38,7 @@ def test_a_standard_switch_is_one_row_per_host():
     them could not show it.
     """
     session = demo_session()
-    rows = inventory.rows_for(session, "vsw")
+    rows = inventory.rows_for(session, "vss")
 
     assert rows, "the fixture's hosts have a standard switch"
     assert len({row["moref"] for row in rows}) == len(rows), "morefs must be unique"
@@ -46,7 +46,7 @@ def test_a_standard_switch_is_one_row_per_host():
     for row in rows:
         assert switches.is_synthetic(row["moref"]), row["moref"]
         assert row["path"].endswith("/" + row["name"]), "the path says which host it is on"
-        assert row["tag"] == "vsw"
+        assert row["tag"] == "vss"
 
 
 def test_a_synthetic_moref_is_recognisable_as_one():
@@ -63,18 +63,18 @@ def test_the_synthetic_types_are_never_primed():
     have one — and finished the hosts as switches: rows tagged `vsw` carrying a host's name
     and moref, which the search pane then refused as duplicate keys.
     """
-    assert set(inventory.SYNTHETIC) == {"vc", "vsw"}
+    assert set(inventory.SYNTHETIC) == {"vc", "vss"}
     session = demo_session()
-    inventory.prime(session, ["vsw", "vc", "h"])
-    assert session.cached("vsw") == [] or all(
-        row["tag"] == "vsw" for row in session.cached("vsw"))
+    inventory.prime(session, ["vss", "vc", "h"])
+    assert session.cached("vss") == [] or all(
+        row["tag"] == "vss" for row in session.cached("vss"))
 
 
 # ── the listings ─────────────────────────────────────────────────────────────
 
 
 def test_a_distributed_switch_lists_the_facts_it_is_opened_for(monkeypatch):
-    result, out = cli(monkeypatch, ["network", "switch", "list"])
+    result, out = cli(monkeypatch, ["network", "vds", "list"])
 
     assert result.exit_code == 0, out
     for column in ("VERSION", "MTU", "PORTS", "UPLINKS", "HOSTS", "PGS"):
@@ -83,7 +83,7 @@ def test_a_distributed_switch_lists_the_facts_it_is_opened_for(monkeypatch):
 
 
 def test_a_standard_switch_listing_says_which_host_each_is_on(monkeypatch):
-    result, out = cli(monkeypatch, ["network", "vswitch", "list"])
+    result, out = cli(monkeypatch, ["network", "vss", "list"])
 
     assert result.exit_code == 0, out
     assert "HOST" in out
@@ -102,10 +102,10 @@ def test_the_network_tree_puts_every_portgroup_under_its_switch(monkeypatch):
     assert result.exit_code == 0, out
     lines = [line for line in out.splitlines() if line.strip()]
     switch_line = next(i for i, line in enumerate(lines)
-                       if "mgmt-domain-cl01-vds01 " in line and "dvs" in line)
+                       if "mgmt-domain-cl01-vds01 " in line and "vds" in line)
     assert "├─" in lines[switch_line + 1] or "└─" in lines[switch_line + 1], (
         "the portgroups are drawn under the switch")
-    assert any("vsw" in line and "vSwitch-lab" in line for line in lines), (
+    assert any("vss" in line and "vSwitch-lab" in line for line in lines), (
         "and a standard switch is a parent too")
 
 
@@ -139,7 +139,7 @@ def test_the_tree_flag_exists_only_where_something_contains_the_type():
 
 
 def test_the_distributed_switch_page_answers_what_a_switch_is_opened_for(monkeypatch):
-    result, out = cli(monkeypatch, ["network", "switch", "info",
+    result, out = cli(monkeypatch, ["network", "vds", "info",
                                     "mgmt-domain-cl01-vds01"])
 
     assert result.exit_code == 0, out
@@ -153,9 +153,9 @@ def test_the_standard_switch_page_is_not_the_other_page_with_gaps(monkeypatch):
     """No version, no upgrade, no discovery protocol — and a security and teaming policy
     the distributed page does not show per host."""
     session = demo_session()
-    row = inventory.rows_for(session, "vsw")[0]
+    row = inventory.rows_for(session, "vss")[0]
 
-    result, out = cli(monkeypatch, ["network", "vswitch", "info", row["path"]])
+    result, out = cli(monkeypatch, ["network", "vss", "info", row["path"]])
 
     assert result.exit_code == 0, out
     assert "SECURITY" in out and "TEAMING" in out
@@ -167,9 +167,9 @@ def test_a_switch_with_no_uplinks_says_so_rather_than_drawing_a_dash(monkeypatch
     """An isolated vSwitch is how a lab network with no physical path is built on purpose,
     and `—` reads as missing data."""
     session = demo_session()
-    row = inventory.rows_for(session, "vsw")[0]
+    row = inventory.rows_for(session, "vss")[0]
 
-    _result, out = cli(monkeypatch, ["network", "vswitch", "info", row["path"]])
+    _result, out = cli(monkeypatch, ["network", "vss", "info", row["path"]])
     assert "no physical uplinks" in out
 
 
@@ -178,10 +178,10 @@ def test_the_page_reads_the_config_the_listing_already_collected(monkeypatch):
     row is carrying — and the fixture, whose `obj` is a bare reference, could not draw it
     at all."""
     session = demo_session()
-    row = inventory.rows_for(session, "dvs")[0]
+    row = inventory.rows_for(session, "vds")[0]
     assert row.get("config") is not None
 
-    detail = switches.dvs_detail(session, row)
+    detail = switches.vds_detail(session, row)
     assert detail.version and detail.mtu and detail.uplinks
 
 
@@ -196,7 +196,7 @@ def test_the_page_reads_the_config_the_listing_already_collected(monkeypatch):
 def test_an_upgrade_is_offered_only_when_something_newer_exists(current, newest, expected):
     """Version comparison by number, not by string: `9.1.0` is newer than `10.0` only if you
     compare them as text, which is the bug this avoids."""
-    detail = switches.DvsDetail(name="x", version=current, newest=newest)
+    detail = switches.VdsDetail(name="x", version=current, newest=newest)
     assert detail.upgradable is expected
 
 
@@ -214,7 +214,7 @@ def test_a_switch_reaches_its_host_and_its_portgroups():
     from zcli_vsphere import related
 
     session = demo_session()
-    switch = inventory.rows_for(session, "vsw")[0]
+    switch = inventory.rows_for(session, "vss")[0]
     found = {tag: [row.get("name") for row in rows]
              for tag, rows in related.related(session, switch)}
 
@@ -229,7 +229,7 @@ def test_a_portgroup_reaches_the_switch_it_is_defined_on():
     portgroup = next(row for row in inventory.rows_for(session, "pg")
                      if row.get("_kind") == "dvpg")
     found = {tag for tag, _rows in related.related(session, portgroup)}
-    assert "dvs" in found
+    assert "vds" in found
 
 
 def test_every_portgroup_row_names_the_switch_it_hangs_off():
@@ -241,18 +241,133 @@ def test_every_portgroup_row_names_the_switch_it_hangs_off():
     assert standard, "the fixture has a standard portgroup"
     for row in standard:
         assert row.get("_switch"), row.get("name")
-        assert row.get("_switch_ref", "").startswith("vsw-"), row.get("name")
+        assert row.get("_switch_ref", "").startswith("vss-"), row.get("name")
 
 
 # ── machine output ───────────────────────────────────────────────────────────
 
 
 def test_both_switch_listings_answer_in_json(monkeypatch):
-    for argv, wanted in ((["network", "switch", "list"], "PORTS"),
-                         (["network", "vswitch", "list"], "HOST")):
+    for argv, wanted in ((["network", "vds", "list"], "PORTS"),
+                         (["network", "vss", "list"], "HOST")):
         result, out = cli(monkeypatch, ["--json", *argv])
         assert result.exit_code == 0, out
         rows = json.loads(out)
         assert rows, argv
         assert {"name", "path", "moref"} <= set(rows[0]), argv
         assert wanted.lower() in {key.lower() for key in rows[0]}, (argv, rows[0].keys())
+
+
+# ── the house colours, which are not per-command decisions ───────────────────
+
+
+def test_an_mtu_is_amber_wherever_a_switch_draws_one():
+    """The rule is older than these pages: `hostview.mtu_text` draws the word muted and the
+    number amber, and the new listings printed both as ordinary text."""
+    from zcli_vsphere import pageview, theme
+    from zcli_vsphere.objects import TYPES
+
+    session = demo_session()
+    for tag in ("vds", "vss"):
+        column = next(c for c in TYPES[tag].columns if c.header == "MTU")
+        row = inventory.rows_for(session, tag)[0]
+        assert column.style(row) == theme.AMBER, tag
+
+    blocks = dict((title, rows) for title, rows in
+                  pageview.vds_blocks(session, inventory.rows_for(session, "vds")[0]))
+    mtu = next(item for item in blocks["SETTINGS"] if item[0] == "mtu")
+    assert mtu[2] == theme.AMBER
+
+    blocks = dict((title, rows) for title, rows in
+                  pageview.vss_blocks(session, inventory.rows_for(session, "vss")[0]))
+    mtu = next(item for item in blocks["SWITCH"] if item[0] == "mtu")
+    assert mtu[2] == theme.AMBER
+
+
+def test_a_vlan_on_a_switch_page_is_spelled_and_coloured_like_every_other_vlan():
+    """`untagged` for zero, violet for an id, blue for a trunk — decided by `pg_vlan` and
+    `pg_vlan_style`, which the network listing has always used. The page had its own
+    formatting and said `vlan 0`."""
+    from zcli_vsphere import pageview, theme
+    from zcli_vsphere import switches as switch_info
+
+    session = demo_session()
+    row = inventory.rows_for(session, "vds")[0]
+    block = pageview.switch_portgroup_block(session, row)[0]
+    text = "\n".join(str(value) for _label, value, _style in block[1])
+
+    assert "untagged" in text, "vlan 0 is not a VLAN and is not printed as one"
+    uplink = next(item for item in switch_info.portgroups_of(session, row)
+                  if item.get("_uplink"))
+    from zcli_vsphere.objects import pg_vlan_style
+
+    assert pg_vlan_style(uplink) == theme.BLUE, "a trunk keeps its own colour"
+
+
+def test_an_untagged_portgroup_reports_the_same_thing_on_both_kinds_of_switch():
+    """A standard portgroup carried the *word* on the row, so `--json` said `"untagged"`
+    for it and `null` for a distributed portgroup in exactly the same state."""
+    from zcli_vsphere.objects import pg_vlan, pg_vlan_raw
+
+    session = demo_session()
+    untagged = [row for row in inventory.rows_for(session, "pg")
+                if pg_vlan(row) == "untagged"]
+    assert len(untagged) >= 2, "the fixture has untagged portgroups of both kinds"
+    assert {row.get("_kind") for row in untagged} >= {"std", "dvpg"}
+    assert all(pg_vlan_raw(row) is None for row in untagged)
+
+
+# ── navigating to and from a switch ──────────────────────────────────────────
+
+
+def test_ls_of_a_switch_lists_the_portgroups_on_it(monkeypatch):
+    """A portgroup's inventory path is the network folder's whichever switch it is on, and
+    a standard vSwitch has no path at all — so `ls` of either listed nothing."""
+    session = demo_session()
+    for tag in ("vds", "vss"):
+        row = inventory.rows_for(session, tag)[0]
+        children = inventory.ls(session, row["path"])
+        assert children, f"{tag}: nothing under {row['path']}"
+        assert all(child["tag"] == "pg" for child in children)
+
+
+def test_inspect_says_why_a_standard_switch_has_no_managed_object(monkeypatch):
+    """It said only *no managed object to inspect*, which reads as a defect rather than as
+    a fact about vSphere."""
+    session = demo_session()
+    row = inventory.rows_for(session, "vss")[0]
+
+    result, out = cli(monkeypatch, ["inspect", row["path"]])
+
+    assert result.exit_code == 2, out
+    from zcli_vsphere import inspection
+    assert inspection.object_of(session, row) is None
+
+    from zcli_vsphere.cli import inspect_cmds
+    source = __import__("inspect").getsource(inspect_cmds)
+    assert "network vss info" in source, "the refusal has to say where to look instead"
+
+
+def test_the_tree_carries_the_tree_in_json(monkeypatch):
+    """`--tree --json` answered with the flat listing: a flag a script could pass and not
+    notice."""
+    result, out = cli(monkeypatch, ["--json", "network", "list", "--tree"])
+
+    assert result.exit_code == 0, out
+    rows = json.loads(out)
+    assert {row["type"] for row in rows} >= {"pg", "vds", "vss"}
+    parents = [row for row in rows if row["depth"] == 0]
+    assert any(row["type"] == "vds" for row in parents)
+    first = rows.index(next(row for row in rows if row["type"] == "vds"))
+    assert rows[first + 1]["depth"] == 1, "the portgroups follow their switch"
+
+
+def test_the_groups_are_named_after_the_products():
+    """`vds` and `vss` are what anybody who administers them writes."""
+    import typer.main
+
+    from zcli_vsphere.cli import app as cli_app
+
+    network = typer.main.get_command(cli_app).commands["network"].commands
+    assert {"vds", "vss"} <= set(network)
+    assert "switch" not in network and "vswitch" not in network

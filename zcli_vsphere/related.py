@@ -26,7 +26,7 @@ FORWARD: dict[str, tuple[str, ...]] = {
     "datastore": ("ds",),
     "network": ("pg",),
     "resourcePool": ("rp", "va"),
-    "childEntity": ("ds", "pod", "f", "vm", "tpl", "pg", "dvs", "cl", "h"),
+    "childEntity": ("ds", "pod", "f", "vm", "tpl", "pg", "vds", "cl", "h"),
     # A switch records its members on the summary rather than in a `host` property, so the
     # forward direction needs the real name too — otherwise a switch page reaches its
     # portgroups but not the hosts it spans.
@@ -41,9 +41,9 @@ SINGLE: dict[str, tuple[str, ...]] = {
     # Either kind of switch: a standard portgroup's parent is one host's vSwitch, and that
     # row is synthesised — without this a standard portgroup could reach its host and its
     # VMs and not the switch it is defined on.
-    "_switch_ref": ("dvs", "vsw"),
+    "_switch_ref": ("vds", "vss"),
     "_host_moref": ("h",),
-    "parent": ("dc", "f", "cl", "pod", "dvs", "rp", "va", "h"),
+    "parent": ("dc", "f", "cl", "pod", "vds", "rp", "va", "h"),
 }
 
 # The direction an object does not record, as (container type, the property it records its
@@ -56,7 +56,7 @@ SINGLE: dict[str, tuple[str, ...]] = {
 MEMBER_OF: dict[str, tuple[tuple[str, str], ...]] = {
     "vm": (("ds", "vm"), ("pg", "vm"), ("va", "vm"), ("rp", "vm")),
     "tpl": (("ds", "vm"), ("pg", "vm"), ("rp", "vm")),
-    "h": (("cl", "host"), ("ds", "host"), ("pg", "host"), ("dvs", "summary.hostMember")),
+    "h": (("cl", "host"), ("ds", "host"), ("pg", "host"), ("vds", "summary.hostMember")),
 }
 
 

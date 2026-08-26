@@ -678,19 +678,19 @@ def test_a_standard_switch_this_run_creates_is_listed_and_read(monkeypatch, live
         time.sleep(1)
         live_session.invalidate("pg")
 
-    rows = [row for row in inventory.rows_for(live_session, "vsw")
+    rows = [row for row in inventory.rows_for(live_session, "vss")
             if row["name"] == switch_name]
     assert len(rows) == 1, "one row per host and switch"
     row = rows[0]
     assert row["_host"] == target["hosts"][0]["name"]
     assert row["_mtu"] == 1500
 
-    result, out = cli(monkeypatch, live_session, ["network", "vswitch", "info", row["path"]])
+    result, out = cli(monkeypatch, live_session, ["network", "vss", "info", row["path"]])
     assert result.exit_code == 0, out[-400:]
     assert "SECURITY" in out and "TEAMING" in out
     assert group_name in out, "the portgroup on it is on its page"
 
-    listed = payload(monkeypatch, live_session, ["network", "vswitch", "list"])
+    listed = payload(monkeypatch, live_session, ["network", "vss", "list"])
     assert any(item["name"] == switch_name for item in listed)
 
     # And the portgroup points back at it, which is what the network tree is built on.
@@ -725,29 +725,29 @@ def test_a_switch_behind_on_versions_says_an_upgrade_is_available(monkeypatch,
 
     datacenter = inventory.resolve_one(live_session, live_config["target"]["datacenter"],
                                        "dc")["obj"]
-    name = named("dvs")[:79]
+    name = named("vds")[:79]
     created = ops.task(datacenter.networkFolder.CreateDVS_Task(
         spec=vim.DistributedVirtualSwitch.CreateSpec(
             configSpec=vim.dvs.VmwareDistributedVirtualSwitch.ConfigSpec(name=name),
             productInfo=vim.dvs.ProductSpec(version=older))))
-    track("dvs", created)
+    track("vds", created)
     live_session.invalidate()
 
-    row = next(item for item in inventory.rows_for(live_session, "dvs")
+    row = next(item for item in inventory.rows_for(live_session, "vds")
                if item["name"] == name)
     assert row["_version"] == older
     assert row["_upgradable"] is True, f"{older} against {newest} is an upgrade"
 
-    result, out = cli(monkeypatch, live_session, ["network", "switch", "info", name])
+    result, out = cli(monkeypatch, live_session, ["network", "vds", "info", name])
     assert result.exit_code == 0, out[-400:]
     assert newest in out and "available" in out, out[-400:]
 
-    listed = payload(monkeypatch, live_session, ["network", "switch", "list"])
+    listed = payload(monkeypatch, live_session, ["network", "vds", "list"])
     ours = next(item for item in listed if item["name"] == name)
     assert ours["version"] == older
 
     # The lab's own switch is current, and must say nothing of the kind.
-    current = next((item for item in inventory.rows_for(live_session, "dvs")
+    current = next((item for item in inventory.rows_for(live_session, "vds")
                     if item["name"] != name), None)
     if current is not None:
         assert current["_upgradable"] is False, current["_version"]

@@ -190,10 +190,10 @@ SHOTS: list[tuple] = [
     # distributed switch's page — version, uplinks, policies, hosts — and the standard
     # one's, which is a different page because a vSwitch is one host's own.
     ("net-tree", ["network", "list", "--tree"]),
-    ("switch-list", ["network", "switch", "list"]),
-    ("switch-info", ["network", "switch", "info", "mgmt-domain-cl01-vds01"]),
-    ("vswitch-list", ["network", "vswitch", "list"]),
-    ("vswitch-info", ["network", "vswitch", "info",
+    ("vds-list", ["network", "vds", "list"]),
+    ("vds-info", ["network", "vds", "info", "mgmt-domain-cl01-vds01"]),
+    ("vss-list", ["network", "vss", "list"]),
+    ("vss-info", ["network", "vss", "info",
                       "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io/vSwitch-lab"]),
     ("pool-list", ["pool", "list"]),
     ("pool-info", ["pool", "info", "Resources"]),

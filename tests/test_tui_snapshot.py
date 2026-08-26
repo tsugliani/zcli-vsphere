@@ -769,7 +769,7 @@ def test_detail_screen_distributed_switch(snap_compare):
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def run(pilot):
-        switch = _named(pilot.app, "dvs", "mgmt-domain-cl01-vds01")
+        switch = _named(pilot.app, "vds", "mgmt-domain-cl01-vds01")
         pilot.app.push_screen(DetailScreen(switch))
         await settle(pilot)
 
@@ -787,7 +787,7 @@ def test_detail_screen_standard_switch(snap_compare):
     from zcli_vsphere.tui.detail import DetailScreen
 
     async def run(pilot):
-        switch = rows_for(pilot.app.session, "vsw")[0]
+        switch = rows_for(pilot.app.session, "vss")[0]
         pilot.app.push_screen(DetailScreen(switch))
         await settle(pilot)
 
