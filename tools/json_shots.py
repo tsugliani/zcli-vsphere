@@ -51,6 +51,8 @@ SHOTS: tuple[tuple[str, list[str]], ...] = (
     ("datastore-info", ["datastore", "info", "NFS-01"]),
     ("datastore-cluster-list", ["datastore", "cluster", "list"]),
     ("datastore-cluster-info", ["datastore", "cluster", "info", "sddc-ds-cluster"]),
+    ("datastore-files-list", ["datastore", "files", "list", "NFS-05"]),
+    ("datastore-files-tree", ["datastore", "files", "list", "NFS-05", "--tree"]),
     ("network-list", ["network", "list"]),
     ("network-info", ["network", "info", "mgmt-domain-cl01-vds01-pg-vm-mgmt"]),
     ("pool-list", ["pool", "list"]),

@@ -48,6 +48,12 @@
     "type": "vm"
   },
   {
+    "moref": "vm-127",
+    "name": "zbox-iso-demo",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
+    "type": "vm"
+  },
+  {
     "moref": "vm-101",
     "name": "zbox-13.6",
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.6",

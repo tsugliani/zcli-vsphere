@@ -663,14 +663,90 @@ def upgrade_hardware(vm, *, version: str | None = None) -> str:
     return f"{was} → {now}"
 
 
+def _free_ide_slot(vm):
+    """An IDE controller with a slot free, and the unit number of that slot.
+
+    IDE is what a CD drive hangs off on every VM this tool will meet, and each controller
+    takes two devices. Returns `(None, None)` when both controllers are full, which is a
+    real VM with two CD drives already and not a case worth inventing a SATA controller for.
+    """
+    controllers = devices(vm, vim.vm.device.VirtualIDEController)
+    for controller in controllers:
+        used = {getattr(device, "unitNumber", None)
+                for device in vm.config.hardware.device
+                if getattr(device, "controllerKey", None) == controller.key}
+        for unit in (0, 1):
+            if unit not in used:
+                return controller, unit
+    return None, None
+
+
+def _add_cdrom(vm, path: str) -> str:
+    """Give a VM a CD drive with the ISO already in it.
+
+    The docstring of `mount_iso` promised this for a year and the code refused instead —
+    *add one in the vSphere client first*, which is the sentence this tool exists to avoid
+    printing. A VM created from a minimal spec has no CD drive, and so does every appliance
+    somebody wants to hand a driver ISO to.
+    """
+    controller, unit = _free_ide_slot(vm)
+    if controller is None:
+        raise UsageError(f"{vm.name} has no free IDE slot for a CD drive",
+                         detail="both IDE controllers are full")
+    if vm.runtime.powerState == POWER_ON:
+        # Adding an IDE device to a running VM is refused by the host rather than by us,
+        # and the refusal names an error code. Say the actionable thing instead.
+        raise UsageError(f"{vm.name} has no CD drive and is powered on",
+                         detail="a CD drive can only be added while the VM is off",
+                         hint=f"zcli-vsphere vm off {vm.name} -y")
+    cdrom = vim.vm.device.VirtualCdrom(
+        key=-1,
+        controllerKey=controller.key,
+        unitNumber=unit,
+        backing=vim.vm.device.VirtualCdrom.IsoBackingInfo(fileName=path),
+        connectable=vim.vm.device.VirtualDevice.ConnectInfo(
+            connected=True, startConnected=True, allowGuestControl=True),
+    )
+    change = vim.vm.device.VirtualDeviceSpec(
+        operation=vim.vm.device.VirtualDeviceSpec.Operation.add, device=cdrom)
+    _reconfigure(vm, vim.vm.ConfigSpec(deviceChange=[change]))
+    return f"added a CD drive and mounted {path}"
+
+
+def _refuse_unreachable_iso(vm, path: str) -> None:
+    """Check the host running this VM can see the ISO's datastore, and say so if not.
+
+    vCenter's own answer is *Invalid configuration for device '0'. Provided backing file is
+    not accessible from host* — which names neither the file, nor the datastore, nor the
+    host, and reads like a corrupt ISO rather than a datastore that is mounted on two hosts
+    out of three. This is the case an operator meets the first time they upload to a share
+    the cluster is not fully mounted on, and the fix is one command away.
+    """
+    if not path.startswith("["):
+        return
+    store = path[1:].partition("]")[0].strip()
+    host = getattr(getattr(vm, "runtime", None), "host", None)
+    if host is None or not store:
+        return
+    try:
+        mounted = {ds.name for ds in host.datastore or []}
+    except Exception:  # noqa: BLE001 - a host that will not answer is not a refusal
+        return
+    if store in mounted:
+        return
+    raise UsageError(
+        f"{store} is not mounted on {host.name}",
+        detail=f"{vm.name} runs there, and a CD drive is backed by a file the *host* opens",
+        hint=f"zcli-vsphere datastore mount {store} {host.name}",
+    )
+
+
 def mount_iso(vm, path: str) -> str:
     """Mount a datastore ISO on the first CD device, adding one if absent."""
+    _refuse_unreachable_iso(vm, path)
     cdroms = devices(vm, vim.vm.device.VirtualCdrom)
     if not cdroms:
-        raise UsageError(
-            f"{vm.name} has no CD/DVD device",
-            hint="add one in the vSphere client first",
-        )
+        return _add_cdrom(vm, path)
     cdrom = cdroms[0]
     cdrom.backing = vim.vm.device.VirtualCdrom.IsoBackingInfo(fileName=path)
     cdrom.connectable = vim.vm.device.VirtualDevice.ConnectInfo(

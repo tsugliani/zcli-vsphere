@@ -605,7 +605,8 @@ def register(vm_app: typer.Typer) -> None:
     def hw_iso(
         ctx: typer.Context,
         ref: str,
-        iso: str = typer.Option(None, "--iso", help='e.g. "[nfs-iso] linux/photon.iso"'),
+        iso: str = typer.Option(None, "--iso",
+                                help="NFS-05:/ISOS/photon.iso, or \"[NFS-05] ISOS/photon.iso\""),
         eject: bool = typer.Option(False, "--eject"),
     ) -> None:
         """Mount or eject a datastore ISO."""
@@ -614,11 +615,25 @@ def register(vm_app: typer.Typer) -> None:
         state = state_of(ctx)
         row = inventory.resolve_one(state.session(), ref, "vm")
         if eject:
+            if state.dry_run:
+                _dry_run(state, "eject the CD", [row])
+                return
             _report(state, _bulk(state, [row], lambda r: ops.eject_iso(r["obj"])), "iso eject")
             return
         if not iso:
             raise UsageError("give --iso or --eject")
-        _report(state, _bulk(state, [row], lambda r: ops.mount_iso(r["obj"], iso)), "iso mount")
+        # Through `DsPath`, so this takes the spelling `datastore files upload` prints —
+        # the two commands are used one after the other, and copying the path out of the
+        # first one used to produce "[NFS-05] ISOS/x.iso" only if you knew to rewrite it.
+        from .. import files
+
+        path = files.DsPath.parse(iso).vsphere
+        if state.dry_run:
+            # After the path is resolved, so a dry run of a spelling the command cannot
+            # read fails here rather than at 2am.
+            _dry_run(state, f"mount {files.DsPath.parse(iso).display}", [row])
+            return
+        _report(state, _bulk(state, [row], lambda r: ops.mount_iso(r["obj"], path)), "iso mount")
 
     # ── vApp properties on a live VM ─────────────────────────────────────────
     props_app = typer.Typer(no_args_is_help=True)

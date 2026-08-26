@@ -39,12 +39,17 @@ sys.path.insert(0, str(ROOT))
 from pyVmomi import vim, vmodl  # noqa: E402
 
 from zcli_vsphere import config, inventory, vsphere  # noqa: E402
+from zcli_vsphere import files as ds_files  # noqa: E402
 from zcli_vsphere.objects import TYPES  # noqa: E402
 
 # The estates a picture may be taken of. Same list `cli_shots.py` guards its captures
 # with, and for the same reason: these are nested, disposable labs built to validate this
 # tool, and anything else is somebody's actual infrastructure.
 LAB_DOMAINS = (".zpod.io", ".zpod.lab", ".cloud.lab")
+
+# Entries kept per datastore. Enough for the root of a busy one and the whole of a
+# quiet one; anything past it is printed as dropped rather than left to be inferred.
+FILE_CAP = 60
 
 OUT_DIR = ROOT / "zcli_vsphere" / "estates"
 
@@ -179,6 +184,37 @@ def record(env_name: str) -> dict:
         }
     print(f"  ds    {len(stores):>4} with their NAS details", file=sys.stderr)
 
+    # What is *on* each datastore. `datastore files list` reads the host datastore browser,
+    # which no property collector answers for, so without this the fixture can draw a
+    # datastore's capacity and nothing about its contents — and the one command a reader
+    # follows an upload with would have no picture at all.
+    #
+    # Capped, and the cap is printed rather than silent: a vSAN datastore holding seventeen
+    # VMs is several hundred files, and a fixture that carries all of them is a 200 KB diff
+    # every time somebody powers a VM on in the lab.
+    trees: dict[str, list[dict]] = {}
+    for row in rows.get("ds", []):
+        obj = _by_moref.get(row["moref"])
+        if obj is None:
+            continue
+        try:
+            walked = ds_files.tree(session, obj, ds_files.DsPath(row["name"]))
+        except Exception as exc:  # noqa: BLE001 - a datastore nobody can browse is a row
+            print(f"  files  {row['name']}: {exc}", file=sys.stderr)
+            continue
+        kept = walked[:FILE_CAP]
+        if len(walked) > FILE_CAP:
+            print(f"  files  {row['name']}: kept {FILE_CAP} of {len(walked)} entries",
+                  file=sys.stderr)
+        trees[row["moref"]] = [
+            {"path": entry.path.path, "kind": entry.kind, "size": entry.size,
+             "modified": entry.modified.isoformat() if entry.modified else None,
+             "depth": depth}
+            for depth, entry in kept
+        ]
+    print(f"  files {sum(len(v) for v in trees.values()):>4} entries across "
+          f"{len(trees)} datastores", file=sys.stderr)
+
     # The VMkernel adapters on each host, by name. `mounts.vmknics` reads them off the
     # host object to offer "bind this mount to an adapter", and a reference carries no
     # `config` — so the wizard's adapter step was only ever testable against a stand-in.
@@ -224,6 +260,7 @@ def record(env_name: str) -> dict:
         "rows": rows,
         "macs": macs,
         "datastores": stores,
+        "files": trees,
         "vmknics": vmknics,
         "clusters": clusters,
     }

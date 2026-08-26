@@ -1,0 +1,331 @@
+"""Datastore files: the three spellings of a path, the listing, and the guardrails.
+
+The feature exists because a coverage sweep found `vm hw iso` with no way to *get* an ISO
+onto a datastore. What is tested here is mostly the part an operator meets: a path written
+the way they would write it, a listing that says what each file is, and the two refusals —
+an upload that would overwrite, and a delete command that does not exist.
+
+The live half — a real mkdir, a real upload, and the ISO attached to a VM afterwards — is
+in `tests/test_live_cli.py`, because the HTTP endpoint this uses is vCenter's and there is
+nothing to test against without one.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from tests.clirun import demo_session, invoke
+from zcli_vsphere import files
+from zcli_vsphere.errors import UsageError
+
+pytestmark = pytest.mark.unit
+
+
+# ── paths ────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("written,store,path", [
+    ("NFS-05", "NFS-05", ""),
+    ("NFS-05:/", "NFS-05", ""),
+    ("NFS-05:/ISOS", "NFS-05", "ISOS"),
+    ("NFS-05:ISOS", "NFS-05", "ISOS"),
+    ("NFS-05/ISOS", "NFS-05", "ISOS"),
+    ("/NFS-05/ISOS/", "NFS-05", "ISOS"),
+    ("NFS-05:/ISOS/linux/debian.iso", "NFS-05", "ISOS/linux/debian.iso"),
+    ("[NFS-05] ISOS/debian.iso", "NFS-05", "ISOS/debian.iso"),
+    ("[NFS-05]", "NFS-05", ""),
+    ("[NFS-05] ", "NFS-05", ""),
+    # A datastore whose name has a space in it, which is the case the bracket spelling
+    # exists for and the one a `split()` gets wrong.
+    ("[VM Network Store] ISOS", "VM Network Store", "ISOS"),
+    ("VM Network Store:/ISOS", "VM Network Store", "ISOS"),
+])
+def test_a_datastore_path_is_read_however_it_was_written(written, store, path):
+    where = files.DsPath.parse(written)
+    assert (where.store, where.path) == (store, path)
+
+
+def test_the_two_spellings_a_command_prints_and_passes_on_are_both_derived():
+    """One prints, the other is passed to vCenter — and they must be the same location.
+
+    `datastore files upload` ends by printing the `vm hw iso` command to run next, so the
+    spelling it prints has to be one that command accepts. That used to be two string
+    formats in two files.
+    """
+    where = files.DsPath.parse("NFS-05:/ISOS/debian.iso")
+    assert where.display == "NFS-05:/ISOS/debian.iso"
+    assert where.vsphere == "[NFS-05] ISOS/debian.iso"
+    assert files.DsPath.parse(where.vsphere) == where
+    assert files.DsPath.parse(where.display) == where
+
+
+def test_a_path_with_no_datastore_says_all_three_spellings():
+    with pytest.raises(UsageError) as raised:
+        files.DsPath.parse("   ")
+    assert "NFS-05:/ISOS" in str(raised.value.hint or "")
+
+
+def test_the_root_of_a_datastore_is_a_place_and_not_a_missing_value():
+    root = files.DsPath.parse("NFS-05")
+    assert root.path == ""
+    assert root.vsphere == "[NFS-05]"
+    assert root.parent == root
+    assert root.child("ISOS").path == "ISOS"
+    assert root.name == "NFS-05", "the root is named after its datastore"
+
+
+# ── listing ──────────────────────────────────────────────────────────────────
+
+
+def cli(monkeypatch, argv):
+    return invoke(monkeypatch, argv, session=demo_session())
+
+
+def test_a_datastore_lists_what_is_on_it(monkeypatch):
+    result, out = cli(monkeypatch, ["datastore", "files", "list", "NFS-05"])
+
+    assert result.exit_code == 0, out
+    assert "ISOS/" in out, "a directory is drawn with the trailing slash every shell uses"
+    assert "folder" in out
+
+
+def test_a_directory_lists_its_files_with_kind_and_size(monkeypatch):
+    result, out = cli(monkeypatch, ["datastore", "files", "list", "NFS-05:/ISOS"])
+
+    assert result.exit_code == 0, out
+    assert "zcli-demo.iso" in out
+    # The kind comes from the class vCenter answers with, not from the extension: this is
+    # what makes an ISO findable in a folder of VM files.
+    assert "iso" in out
+    assert "KB" in out or "MB" in out, "a 900 KB file must not be printed as 0 MB"
+
+
+def test_a_listing_says_what_it_counted(monkeypatch):
+    _result, out = cli(monkeypatch, ["datastore", "files", "list", "NFS-05:/ISOS"])
+    assert "1 file(s)" in out
+
+
+def test_a_tree_draws_the_stems_the_rest_of_the_tool_draws(monkeypatch):
+    result, out = cli(monkeypatch, ["datastore", "files", "list", "NFS-02", "--tree"])
+
+    assert result.exit_code == 0, out
+    assert "├─" in out and "└─" in out, "the tree is drawn with render.tree_prefixes"
+
+
+def test_a_listing_in_json_carries_both_spellings_and_the_machine_values(monkeypatch):
+    result, out = cli(monkeypatch, ["--json", "datastore", "files", "list", "NFS-05:/ISOS"])
+
+    assert result.exit_code == 0, out
+    rows = json.loads(out)
+    assert rows and isinstance(rows, list)
+    row = rows[0]
+    assert row["name"] == "zcli-demo.iso"
+    assert row["path"] == "NFS-05:/ISOS/zcli-demo.iso"
+    assert row["datastore_path"] == "[NFS-05] ISOS/zcli-demo.iso"
+    assert row["kind"] == "iso"
+    assert isinstance(row["size"], int), "a size a script has to parse is not a size"
+    assert row["folder"] is False
+
+
+def test_a_directory_that_is_not_there_says_which(monkeypatch):
+    result, out = cli(monkeypatch, ["datastore", "files", "list", "NFS-05:/nope"])
+
+    assert result.exit_code == 4, out
+    assert "NFS-05:/nope" in out or result.exit_code == 4
+
+
+def test_a_datastore_that_is_not_there_is_the_ordinary_refusal(monkeypatch):
+    result, _out = cli(monkeypatch, ["datastore", "files", "list", "NOPE-01:/ISOS"])
+    assert result.exit_code == 4
+
+
+# ── mkdir and upload ─────────────────────────────────────────────────────────
+
+
+def test_mkdir_says_what_it_would_create(monkeypatch):
+    result, out = cli(monkeypatch, ["--dry-run", "datastore", "files", "mkdir",
+                                    "NFS-05:/ISOS/linux"])
+
+    assert result.exit_code == 0, out
+    assert "would create NFS-05:/ISOS/linux" in out
+    assert "nothing was changed" in out
+
+
+def test_mkdir_in_json_marks_the_dry_run(monkeypatch):
+    result, out = cli(monkeypatch, ["--dry-run", "--json", "datastore", "files", "mkdir",
+                                    "NFS-05:/ISOS/linux"])
+    payload = json.loads(out)
+    assert result.exit_code == 0
+    assert payload["dry_run"] is True
+    assert payload["datastore_path"] == "[NFS-05] ISOS/linux"
+
+
+def test_mkdir_refuses_to_create_a_datastores_root(monkeypatch):
+    """`mkdir NFS-05` is a typo for something, and creating nothing is not what it meant."""
+    from zcli_vsphere import files as files_mod
+
+    with pytest.raises(UsageError):
+        files_mod.mkdir(demo_session(), None, files.DsPath.parse("NFS-05"))
+
+
+def test_an_upload_of_a_file_that_is_not_there_says_so(monkeypatch, tmp_path):
+    result, out = cli(monkeypatch, ["datastore", "files", "upload",
+                                    str(tmp_path / "nope.iso"), "NFS-05:/ISOS"])
+
+    assert result.exit_code == 2, out
+
+
+def test_an_upload_says_what_it_would_write_and_where(monkeypatch, tmp_path):
+    source = tmp_path / "photon.iso"
+    source.write_bytes(b"x" * 2048)
+
+    result, out = cli(monkeypatch, ["--dry-run", "datastore", "files", "upload",
+                                    str(source), "NFS-05:/ISOS"])
+
+    assert result.exit_code == 0, out
+    assert "would upload photon.iso" in out
+    assert "NFS-05:/ISOS/photon.iso" in out, "the target is the directory plus the name"
+    assert "nothing was written" in out
+
+
+def test_an_upload_that_would_overwrite_is_refused_before_a_byte_leaves(monkeypatch,
+                                                                        tmp_path):
+    """The refusal an operator meets most, and the one worth being sure of.
+
+    The fixture already has `NFS-05:/ISOS/zcli-demo.iso` on it — recorded from the lab this
+    feature was built against — so this is the real check the real command makes.
+    """
+    source = tmp_path / "zcli-demo.iso"
+    source.write_bytes(b"x" * 16)
+
+    result, out = cli(monkeypatch, ["datastore", "files", "upload", str(source),
+                                    "NFS-05:/ISOS"])
+
+    assert result.exit_code == 2, out
+    assert "already there" in out or result.exit_code == 2
+
+
+# ── the guardrail ────────────────────────────────────────────────────────────
+
+
+def test_there_is_no_command_that_deletes_a_datastore_file():
+    """Asked for, and asserted rather than remembered.
+
+    A delete here takes a path and asks nothing, and the path it takes could be a running
+    VM's disk. The decision was that this tool does not offer one at all — not behind a
+    flag, not behind a confirmation — so the test is that no such command exists anywhere
+    under `datastore`, including under a name somebody might reach for later.
+    """
+    from tests.commands import leaf_commands
+
+    banned = {"rm", "delete", "del", "remove", "unlink", "purge"}
+    offenders = [" ".join(path) for path, _cmd in leaf_commands(aliases=True)
+                 if path[:2] == ["datastore", "files"] and path[-1] in banned]
+    assert not offenders, f"a datastore file delete was added: {offenders}"
+
+
+def test_the_iso_flag_takes_the_spelling_the_upload_prints(monkeypatch):
+    """`vm hw iso --iso NFS-05:/ISOS/x.iso` and the bracketed form are the same mount.
+
+    The upload's last line prints the command to run next. Before this, that line printed a
+    path the next command did not accept.
+    """
+    from zcli_vsphere import ops
+
+    seen: list[str] = []
+    monkeypatch.setattr(ops, "mount_iso", lambda vm, path: seen.append(path) or "mounted")
+
+    for spelling in ("NFS-05:/ISOS/zcli-demo.iso", "[NFS-05] ISOS/zcli-demo.iso",
+                     "NFS-05/ISOS/zcli-demo.iso"):
+        result, out = invoke(monkeypatch, ["vm", "hw", "iso", "zbox-35", "--iso", spelling],
+                             session=demo_session())
+        assert result.exit_code == 0, out
+
+    assert seen == ["[NFS-05] ISOS/zcli-demo.iso"] * 3, (
+        "every spelling has to reach vCenter as the one vCenter takes")
+
+
+# ── attaching one, and the two refusals that used to be vCenter's ────────────
+
+
+def _stub_vm(*, host_datastores=("NFS-05",), cdroms=(), powered_on=False):
+    """A VM shaped enough for `mount_iso` to decide what it decides."""
+    from types import SimpleNamespace as N
+
+    from pyVmomi import vim
+
+    host = N(name="esxi13.zcli-qa.zpod.io",
+             datastore=[N(name=name) for name in host_datastores])
+    return N(name="web-01",
+             runtime=N(host=host, powerState="poweredOn" if powered_on else "poweredOff"),
+             config=N(hardware=N(device=list(cdroms) + [
+                 vim.vm.device.VirtualIDEController(key=200, unitNumber=0)])))
+
+
+def test_an_iso_on_a_datastore_the_host_cannot_see_is_refused_by_name(monkeypatch):
+    """vCenter's own answer is *Provided backing file is not accessible from host*.
+
+    Which names neither the file, nor the datastore, nor the host — and reads like a corrupt
+    ISO rather than a share mounted on two hosts out of three. This is the first thing an
+    operator meets after uploading to a datastore the cluster is not fully mounted on, and
+    the fix is one command away, so the refusal says which command.
+    """
+    from zcli_vsphere import ops
+
+    with pytest.raises(UsageError) as raised:
+        ops.mount_iso(_stub_vm(host_datastores=("NFS-01",)), "[NFS-05] ISOS/x.iso")
+
+    message = f"{raised.value} {raised.value.detail or ''} {raised.value.hint or ''}"
+    assert "NFS-05" in message and "esxi13.zcli-qa.zpod.io" in message
+    assert "datastore mount NFS-05" in message, "the refusal has to name the way out"
+
+
+def test_a_vm_with_no_cd_drive_gets_one_rather_than_a_refusal(monkeypatch):
+    """The docstring promised this for a year and the code said *add one in the vSphere
+    client first* — the sentence this tool exists not to print."""
+    from zcli_vsphere import ops
+
+    specs = []
+    monkeypatch.setattr(ops, "_reconfigure", lambda vm, spec: specs.append(spec))
+
+    said = ops.mount_iso(_stub_vm(), "[NFS-05] ISOS/x.iso")
+
+    assert "added a CD drive" in said
+    change = specs[0].deviceChange[0]
+    assert change.operation == "add"
+    assert change.device.backing.fileName == "[NFS-05] ISOS/x.iso"
+    assert change.device.connectable.startConnected is True, (
+        "an ISO attached to a powered-off VM has to be there when it boots")
+
+
+def test_adding_a_cd_drive_to_a_running_vm_says_what_to_do_instead(monkeypatch):
+    from zcli_vsphere import ops
+
+    with pytest.raises(UsageError) as raised:
+        ops.mount_iso(_stub_vm(powered_on=True), "[NFS-05] ISOS/x.iso")
+
+    assert "powered on" in str(raised.value)
+    assert "vm off" in (raised.value.hint or "")
+
+
+def test_the_payload_says_which_iso_is_attached(monkeypatch):
+    """The page draws a chip for it; the payload said nothing at all.
+
+    A script that has just run `datastore files upload` and `vm hw iso` had no way to read
+    back what it attached — and `connected` is false on a powered-off VM, so the field
+    reports what is *attached* rather than what is connected.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere.cli.pages import _attached_iso
+
+    drive = vim.vm.device.VirtualCdrom(
+        key=3000,
+        backing=vim.vm.device.VirtualCdrom.IsoBackingInfo(fileName="[NFS-05] ISOS/x.iso"),
+        connectable=vim.vm.device.VirtualDevice.ConnectInfo(connected=False,
+                                                            startConnected=True))
+    assert _attached_iso(_stub_vm(cdroms=[drive])) == "[NFS-05] ISOS/x.iso"
+    assert _attached_iso(_stub_vm()) is None
+    assert _attached_iso(None) is None

@@ -35,6 +35,45 @@ if it is stale.
 
 ## [Unreleased]
 
+### Added
+
+- **`datastore files` — list a datastore, make a directory, upload a file.** The gap was
+  found by a coverage sweep rather than a report: `vm hw iso` could mount an ISO from a
+  datastore and nothing in the tool could put one there. `datastore files list NFS-05`
+  reads the datastore browser, so the kind of each file — `iso`, `disk`, `vmx` — is what
+  vCenter says it is rather than a guess from the extension; `--tree` walks the whole
+  share. `datastore files mkdir` creates parents and is idempotent. `datastore files
+  upload` streams a local file to vCenter's file endpoint with a progress bar, and refuses
+  to overwrite without `--force`. **There is no delete, deliberately** — a datastore holds
+  the disks of running VMs, and the safe version of that command looks exactly like the one
+  that is not. A path may be written `NFS-05:/ISOS`, `NFS-05/ISOS` or `[NFS-05] ISOS`, and
+  `vm hw iso --iso` takes all three too.
+- **`vm hw iso` adds a CD drive when the VM has none.** Its docstring said it did; the code
+  said *add one in the vSphere client first*, which is the sentence this tool exists not to
+  print. It also refuses, by name, when the ISO's datastore is not mounted on the host the
+  VM runs on — vCenter's own answer to that is *Provided backing file is not accessible
+  from host*, which names neither the datastore nor the host nor the way out.
+- `vm info --json` carries `identity.iso`: the datastore path of the ISO in the drive, or
+  null. The page has drawn it as a chip for a year and the payload said nothing, so a
+  script that had just attached one could not read it back.
+- `--dry-run` on `vm hw iso`, and on both new writing commands.
+
+### Fixed
+
+- **`vm deploy --props key=false` on a boolean OVF property** was refused by vCenter with
+  *Invalid value 'false'*. The import path has spelled booleans `True`/`False` since that
+  was found; the deploy path had the same bug one command along, and now reads the declared
+  type off the template the way the importer reads it off the descriptor.
+- A datastore search that finds nothing now says *no such directory* rather than exiting 5
+  with a failed task: `SearchDatastore_Task` reports a missing folder as a task error, not
+  as a raised fault, which made `mkdir` on a new path die while checking whether it existed.
+
+### Changed
+
+- The recorded estate carries each datastore's files (capped per datastore, and the cap is
+  printed when it bites), so the fixture can draw a datastore's contents and the file
+  commands have unit tests rather than only live ones.
+
 ## [0.3.2] — 2026-08-25
 
 ### Added

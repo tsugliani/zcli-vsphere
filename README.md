@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1402%20unit%20%C2%B7%20101%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1515%20unit%20%C2%B7%20101%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -468,6 +468,24 @@ The vmknic binding is real and was checked on a live host: the same share bound 
 mounts, and bound to one on the wrong subnet answers *unable to connect to NFS server*. **There is no unmount, and a
 test enforces it** — a datastore with a running VM on it is not recoverable from this side of the API.
 
+**And what is *on* a datastore.** `vm hw iso` could mount an ISO from a datastore and nothing here could put one
+there, which is the kind of gap a coverage sweep finds and a report does not:
+
+```sh
+zcli-vsphere datastore files list NFS-05             # what is on it — the kind read off the browser
+zcli-vsphere datastore files list NFS-02 --tree      # the whole share, stems and all
+zcli-vsphere datastore files mkdir NFS-05:/ISOS      # parents included, twice is not an error
+zcli-vsphere datastore files upload ./debian.iso NFS-05:/ISOS
+zcli-vsphere vm hw iso web-01 --iso NFS-05:/ISOS/debian.iso
+```
+
+A path may be written `NFS-05:/ISOS`, `NFS-05/ISOS` or vSphere's own `[NFS-05] ISOS`, and every one of those
+commands takes all three. Uploading over an existing file is refused without `--force`; a VM with no CD drive gets
+one; and an ISO on a datastore the VM's host cannot see is refused by name, with the `datastore mount` that fixes
+it, rather than by vCenter's *Provided backing file is not accessible from host*. **There is no command that
+deletes a file** — a datastore holds the disks of running VMs, and the safe version of that command looks exactly
+like the one that is not.
+
 **Moving things.** A host vMotion (`x` then `V`) with vCenter's own pre-flight per candidate, a storage vMotion
 (`x` then `S`) that
 shows what each datastore would be at *once this VM lands on it* rather than leaving you to work it out from two
@@ -547,6 +565,7 @@ both spellings invites you to wonder how they differ.
 | `network` | `list` · `info` |  |
 | `datastore` | `list` · `info` · `mount` · `rm` · `add` |  |
 | `datastore cluster` | `list` · `info` |  |
+| `datastore files` | `list` · `mkdir` · `upload` |  |
 | `vapp` | `list` · `info` · `on` · `shutdown` · `suspend` · `restart` · `off` · `ip` · `create` · `clone` · `rm` · `export` | start order first, because that is what a vApp is for |
 | `vapp vm` | `add` · `rm` |  |
 | `vapp props` | `list` · `set` | the container's own inherited property set |

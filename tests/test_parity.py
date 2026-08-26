@@ -1111,6 +1111,11 @@ ONE_SURFACE_ONLY = {
     # that is not a person — a pipeline, a boot script, a Terraform output — and a form to
     # fill in is the wrong shape for that.
     "uc-datasets": "a CLI-driven automation feature by decision — no pane is owed",
+    # Datastore files have no pane yet, and the page says so rather than borrowing one. A
+    # file browser is a fourth kind of pane and `design/tui.md` describes three; adding one
+    # is a design decision to take deliberately rather than a side effect of shipping the
+    # commands. Until then this page is CLI only and honest about it.
+    "uc-iso": "the datastore file commands have no TUI pane yet — see design/tui.md",
 }
 
 

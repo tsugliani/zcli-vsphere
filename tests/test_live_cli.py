@@ -23,7 +23,7 @@ import json
 import pytest
 
 from tests.clirun import invoke
-from tests.conftest_live import assert_ours, named, track
+from tests.conftest_live import assert_ours, named, run_prefix, track
 
 pytestmark = pytest.mark.live
 
@@ -271,7 +271,10 @@ def test_a_vapp_is_created_filled_and_removed_from_the_command_line(monkeypatch,
     """
     from zcli_vsphere import inventory
 
-    name = named("vapp")
+    # `vapp-cli`, not `vapp`: the library tier creates one called `…-vapp` in the same run,
+    # and two objects with one name is a resolution that refuses — which is the tool being
+    # right and the test being wrong, the same collision the scratch VM had.
+    name = named("vapp-cli")
     cluster = live_config["target"]["cluster"]
 
     result, out = cli(monkeypatch, live_session,
@@ -408,3 +411,95 @@ def test_the_dry_runs_the_recorded_estate_cannot_reach(monkeypatch, live_session
 #
 # They are reached by unit tests against the recorded estate, and by their `--dry-run` where
 # they have one. Anything better needs a lab that exists only for the suite.
+
+
+# ── datastore files, which only exist on a real datastore ────────────────────
+
+
+@mutating
+def test_a_directory_is_made_a_file_uploaded_and_an_iso_attached(monkeypatch, live_session,
+                                                                 live_config, scratch_vm,
+                                                                 tmp_path):
+    """The whole reason `datastore files` exists, end to end.
+
+    A coverage sweep found `vm hw iso` with nothing able to put an ISO on a datastore, so
+    this is the sequence that closed it: make a directory, upload into it, see the file in
+    the listing with its kind read off the datastore browser, and attach it to a VM. The
+    fixture can serve the listing — the estate recording carries a datastore's files now —
+    but the mkdir and the upload talk to vCenter's file endpoint, which nothing stands in
+    for.
+
+    Everything happens under this run's own directory, and the teardown removes it through
+    `FileManager` rather than through a command: there is deliberately no delete in the
+    tool, and a test that needed one would be an argument for adding it.
+    """
+    from zcli_vsphere import files, inventory, ops
+
+    store = live_config["target"]["files_datastore"]
+    directory = files.DsPath(store, f"{run_prefix()}/iso")
+    source = tmp_path / "zcli-test.iso"
+    # Not a real ISO image: the datastore browser reads the type off the file's *name* for
+    # `.iso`, and what is being tested is the transfer and the listing, not mkisofs.
+    source.write_bytes(b"zcli-vsphere test payload\n" * 512)
+
+    row = inventory.resolve_one(live_session, store, "ds")
+    datastore = row["obj"]
+
+    def sweep() -> None:
+        try:
+            ops.task(live_session.content.fileManager.DeleteDatastoreFile_Task(
+                files.DsPath(store, run_prefix()).vsphere,
+                ops._datacenter_of(live_session, datastore)))
+        except Exception as exc:  # noqa: BLE001 - teardown must not mask the real result
+            print(f"teardown: could not remove {run_prefix()} from {store}: {exc}")
+
+    try:
+        result, out = cli(monkeypatch, live_session,
+                          ["datastore", "files", "mkdir", directory.display])
+        assert result.exit_code == 0, out[-400:]
+
+        # Twice, because it is documented as idempotent and that is exactly the kind of
+        # promise that quietly stops being true.
+        result, out = cli(monkeypatch, live_session,
+                          ["datastore", "files", "mkdir", directory.display])
+        assert result.exit_code == 0, out[-400:]
+        assert "already there" in out.lower(), out[-200:]
+
+        result, out = cli(monkeypatch, live_session,
+                          ["datastore", "files", "upload", str(source), directory.display])
+        assert result.exit_code == 0, out[-400:]
+        assert directory.child(source.name).display in out
+
+        listed = payload(monkeypatch, live_session,
+                         ["datastore", "files", "list", directory.display])
+        assert [row["name"] for row in listed] == [source.name]
+        assert listed[0]["kind"] == "iso", "the browser reads the type, and this is an .iso"
+        assert listed[0]["size"] == source.stat().st_size
+
+        # The refusal, against a real file this time: the unit tier proves the check, and
+        # only here can it be proved against a file that is genuinely on a datastore.
+        result, out = cli(monkeypatch, live_session,
+                          ["datastore", "files", "upload", str(source), directory.display])
+        assert result.exit_code == 2, "an upload overwrote without --force"
+
+        result, out = cli(monkeypatch, live_session,
+                          ["datastore", "files", "upload", str(source), directory.display,
+                           "--force"])
+        assert result.exit_code == 0, out[-400:]
+
+        # And the command the whole feature was built to feed.
+        assert_ours(scratch_vm.name)
+        result, out = cli(monkeypatch, live_session,
+                          ["vm", "hw", "iso", scratch_vm.name,
+                           "--iso", directory.child(source.name).display])
+        assert result.exit_code == 0, out[-400:]
+
+        info = payload(monkeypatch, live_session, ["vm", "info", scratch_vm.name])
+        assert info["sections"]["identity"]["iso"] == directory.child(source.name).vsphere, (
+            "the ISO this test attached is not on the VM's page")
+
+        result, out = cli(monkeypatch, live_session,
+                          ["vm", "hw", "iso", scratch_vm.name, "--eject"])
+        assert result.exit_code == 0, out[-400:]
+    finally:
+        sweep()

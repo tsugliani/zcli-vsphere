@@ -1,7 +1,7 @@
 {
   "capacity": 2162198159360,
   "datastores": 2,
-  "free": 2145457537024,
+  "free": 2140132179968,
   "moref": "group-p69",
   "name": "sddc-ds-cluster",
   "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster",
@@ -9,13 +9,13 @@
     "capacity": {
       "capacity": "2.0 TB",
       "datastores": "2",
-      "free": "2.0 TB",
+      "free": "1.9 TB",
       "used": "█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 1%"
     },
     "datastores": {
       "lines": [
-        "NFS-02      █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   1%  999.1 GB free of 1006.9 GB",
-        "NFS-03      █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   1%  999.1 GB free of 1006.9 GB"
+        "NFS-02      █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   1%  996.6 GB free of 1006.9 GB",
+        "NFS-03      █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   1%  996.6 GB free of 1006.9 GB"
       ]
     },
     "ids": {
@@ -30,5 +30,5 @@
     }
   },
   "type": "pod",
-  "used": 0.8
+  "used": 1.0
 }

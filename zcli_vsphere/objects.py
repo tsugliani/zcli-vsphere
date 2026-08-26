@@ -263,6 +263,24 @@ def human_bytes(value: int | float | None) -> str:
     return f"{float(value) / MB:.0f} MB"
 
 
+def file_size(value: int | float | None) -> str:
+    """The same ladder as `human_bytes`, two rungs lower.
+
+    `human_bytes` floors at megabytes because everything it was written for — a datastore,
+    a disk, a VM's committed storage — is measured in them, and `0 MB` beside a VM is a
+    truthful rounding. A datastore's *files* are not: the heartbeat files vSphere HA writes
+    are 315 bytes, a `.vmx` is a couple of kilobytes, and a listing that calls all of them
+    `0 MB` has answered a question nobody asked.
+    """
+    if not value:
+        return "0 B"
+    if value < 1024:
+        return f"{int(value)} B"
+    if value < MB:
+        return f"{float(value) / 1024:.0f} KB"
+    return human_bytes(value)
+
+
 def plural(count: int, noun: str, many: str = "") -> str:
     """`1 host`, `3 hosts`. Defined twice byte-for-byte — in `storage` and in the detail
     screen — while its siblings above it lived here, and written inline eighteen more

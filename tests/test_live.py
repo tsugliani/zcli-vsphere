@@ -111,6 +111,18 @@ def test_tags_reachable_over_rest(live_session):
 mutating = pytest.mark.mutating
 
 
+def _net_map(live_config, descriptor) -> dict[str, str]:
+    """Every network the OVA declares, onto the portgroup this lab actually has.
+
+    The OVA calls its network `VM Network`, and one of the two labs has a portgroup with
+    that name — so these tests passed against `cloud` while against `zcli-qa` the import
+    refused with *no network chosen for 'VM Network'*. A mapping built from the lab file
+    works on both, and the refusal it avoids is the tool behaving correctly.
+    """
+    target = live_config["network"]["dvportgroup"]
+    return {name: target for name in (descriptor.networks or ["VM Network"])}
+
+
 @mutating
 def test_prefix_guard_refuses_foreign_objects(live_session):
     """Guard 2 itself: the guard must reject anything this run did not create."""
@@ -184,6 +196,9 @@ def test_portgroup_backing_switch_both_ways(live_session, live_config, scratch_v
     gap recorded in live.toml.
     """
     network = live_config["network"]
+    if not network.get("std_portgroup_switch"):
+        pytest.skip(f"{live_config['env']['name']} has no standard switch — every uplink is "
+                    "on the distributed one, and lab.toml says so")
     host = target["hosts"][0]["obj"]
 
     std_name = named("std")
@@ -282,6 +297,7 @@ def test_template_sync_and_deploy(live_session, live_config, target, tmp_path):
         cluster=target["cluster"]["name"],
         datastore=target["datastore"]["name"],
         folder_path=folder_path,
+        network_map=_net_map(live_config, descriptor),
         method="stream",
     )
     assert plan.folder_exists is False, "the folder should be created by the plan"
@@ -347,6 +363,7 @@ def test_the_catalog_sequence_the_website_prints_actually_runs(live_session, liv
         cluster=target["cluster"]["name"],
         datastore=target["datastore"]["name"],
         folder_path=f"/{live_session.datacenter_name()}/vm/{named('cat-folder')}",
+        network_map=_net_map(live_config, descriptor),
         method="stream",
     )
     track("folder", plan.folder)
@@ -396,7 +413,8 @@ def test_tag_lifecycle_and_single_cardinality(live_session, live_config, scratch
 
 
 @mutating
-def test_vapp_order_round_trips(live_session, target, scratch_vm):
+def test_a_vapp_membership_round_trips(live_session, target, scratch_vm):
+    """A VM put into a vApp is read back out of its entity config."""
     pool = target["cluster"]["obj"].resourcePool
     folder = target["cluster"]["obj"].parent.parent.vmFolder
 
@@ -405,15 +423,16 @@ def test_vapp_order_round_trips(live_session, target, scratch_vm):
     live_session.invalidate("va")
 
     vapps.add_members(vapp, [scratch_vm])
-    vapps.set_order(
-        vapp, scratch_vm._moId, order=3, stop_action="guestShutdown", stop_delay=30
-    )
 
+    # What vCenter wrote into the entity config when the VM joined, read back. Setting the
+    # start order is no longer something this tool does — the command was removed, and this
+    # test kept calling `vapps.set_order` for a release after it went. What is still worth
+    # asserting is the round trip that remains: a member added here is a member read back
+    # there, with the start-order fields vCenter fills in on its own.
     members = vapps.members(live_session, vapp)
-    assert len(members) == 1
-    assert members[0].order == 3
-    assert members[0].stop_action == "guestShutdown"
-    assert members[0].stop_delay == 30
+    assert [member.name for member in members] == [scratch_vm.name]
+    assert members[0].order >= 0
+    assert members[0].moref == scratch_vm._moId
 
     # Move it back out so the vApp teardown does not take the scratch VM with it.
     vapps.remove_members(pool, [scratch_vm])
@@ -474,6 +493,7 @@ def zbox_template(live_session, live_config, target):
         cluster=target["cluster"]["name"],
         datastore=target["datastore"]["name"],
         folder_path=f"/{live_session.datacenter_name()}/vm/{named('zboxfolder')}",
+        network_map=_net_map(live_config, descriptor),
         method="auto",
     )
     track("folder", plan.folder)

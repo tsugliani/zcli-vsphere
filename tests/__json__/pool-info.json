@@ -1,12 +1,12 @@
 {
   "cpu_limit": 126654,
-  "mem_limit": 249270,
+  "mem_limit": 249892,
   "moref": "resgroup-10",
   "name": "Resources",
   "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources",
   "sections": {
     "cpu": {
-      "demand_mhz": 22012,
+      "demand_mhz": 20371,
       "expandable": true,
       "limit": 126654,
       "max_usage_mhz": 126654,
@@ -17,7 +17,7 @@
         "shares": 4000
       },
       "unreserved_mhz": 70436,
-      "usage_mhz": 21177
+      "usage_mhz": 19628
     },
     "ids": {
       "moref": "resgroup-10",
@@ -25,20 +25,20 @@
     },
     "memory": {
       "ballooned_mb": 0,
-      "configured_mb": 211968,
+      "configured_mb": 216064,
       "expandable": true,
-      "guest_usage_mb": 35881,
-      "host_usage_mb": 189427,
-      "limit": 249270,
-      "max_usage_bytes": 261378539520,
-      "reservation": 249270,
-      "reserved_bytes": 143234433024,
+      "guest_usage_mb": 39167,
+      "host_usage_mb": 190681,
+      "limit": 249892,
+      "max_usage_bytes": 262016073728,
+      "reservation": 249892,
+      "reserved_bytes": 143309930496,
       "shares": {
         "level": "normal",
         "shares": 163840
       },
       "swapped_mb": 0,
-      "unreserved_bytes": 118144106496
+      "unreserved_bytes": 118706143232
     },
     "pools-and-vapps": [
       {
@@ -198,6 +198,15 @@
         "name": "zbox-duplicate",
         "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
         "power": "poweredOff"
+      },
+      {
+        "cpu": 2,
+        "ip": "10.60.59.60",
+        "memory_mb": 4096,
+        "moref": "vm-127",
+        "name": "zbox-iso-demo",
+        "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
+        "power": "poweredOn"
       }
     ]
   },
@@ -205,5 +214,5 @@
     "level": "normal"
   },
   "type": "rp",
-  "vms": 16
+  "vms": 17
 }

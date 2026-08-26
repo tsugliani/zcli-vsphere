@@ -787,6 +787,11 @@ pre.term .b{color:var(--blue);} pre.term .v{color:var(--violet);}
   font-size:.78rem;cursor:pointer;}
 .theme-toggle:hover{color:var(--ink);border-color:var(--muted);}
 .aside{color:var(--muted);border-left:2px solid var(--line);padding-left:14px;}
+/* A photograph of a terminal, rather than a capture of one: the guest console comes back
+   from `vm screenshot` as a PNG, and there is no text in it to inline. Dark on both
+   themes, because a VM's console is. */
+img.console{display:block;width:100%;max-width:100%;margin:18px 0;border:1px solid var(--line);
+  border-radius:8px;background:#000;}
 table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.9rem;}
 td,th{border-top:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;}
 td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85rem;}

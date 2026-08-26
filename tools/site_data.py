@@ -101,7 +101,7 @@ RELEASES: tuple[Release, ...] = (
                 tui="every_pane_has_a_picture[mount.RemoveScreen]",
                 cli="ds-rm-plan",
                 keys="x, then d",
-                command="zcli-vsphere --dry-run datastore rm NFS-05",
+                command="zcli-vsphere --dry-run datastore rm NFS-04",
                 note="""`--dry-run` is the only form of it a screenshot may be taken of, as
                 with the mount beside it: the verb is refused by the capture tool. The plan
                 is printed after the guards run, so a share with anything registered on it
@@ -1806,12 +1806,106 @@ USE_CASE_PAGES: tuple[Page, ...] = (
                 tui="every_pane_has_a_picture[mount.RemoveScreen]",
                 cli="ds-rm-plan",
                 keys="x, then d",
-                command="zcli-vsphere --dry-run datastore rm NFS-05",
+                command="zcli-vsphere --dry-run datastore rm NFS-04",
             ),
         ),
         extra="""<div class="prose"><p><strong>What it saved.</strong> Four
         wizards, and the twenty minutes that go into working out which of the three
         identical error messages meant the export was denied.</p></div>""",
+    ),
+    Page(
+        slug="uc-iso",
+        title="An ISO onto a datastore, and into a VM",
+        blurb="Upload it, attach it, and read it from inside the guest",
+        intro="""<p>A driver disk, a rescue image, an installer. The file is on your laptop
+        and it needs to be in a VM&#x27;s CD drive, and between those two facts the vSphere
+        client puts a file browser, a drag, a wizard and a reload — none of which can be
+        scripted and all of which need the client open.</p>
+        <p>This was the gap a coverage sweep found rather than a report: <code>vm hw
+        iso</code> could mount an ISO from a datastore, and nothing in the tool could put
+        one there. Four commands close it, and the last one reads the disk from inside the
+        guest without an SSH key or a network to reach it on.</p>""",
+        cases=(
+            Case(
+                slug="mkdir",
+                title="Somewhere to put it",
+                prose="""Parents are created with it, so <code>NFS-05:/ISOS/linux</code> is
+                one command rather than two, and running it twice is not an error — an
+                operator who typed it again meant it. A datastore path may be written three
+                ways and all three are accepted: <code>NFS-05:/ISOS</code>,
+                <code>NFS-05/ISOS</code>, and vSphere&#x27;s own
+                <code>[NFS-05] ISOS</code>.""",
+                cli="ds-files-mkdir-plan",
+                command="zcli-vsphere --dry-run datastore files mkdir NFS-05:/ISOS/linux",
+                note="A dry run, because a capture that makes a directory leaves one behind.",
+            ),
+            Case(
+                slug="upload",
+                title="Send the file",
+                prose="""Streamed to vCenter&#x27;s own file endpoint with a progress bar, so
+                a gigabyte of ISO is a bar rather than a wait. The target may be a directory
+                — the file keeps its name — or the full path to write, which is how it gets
+                renamed on the way. Overwriting is refused without <code>--force</code>: the
+                file being replaced could be the ISO a running VM booted from.""",
+                cli="ds-files-upload-plan",
+                command="zcli-vsphere --dry-run datastore files upload pyproject.toml NFS-05:/ISOS",
+                note=("A dry run again — and the real one ends by printing the `vm hw iso` "
+                      "command to run next, in a spelling that command accepts."),
+            ),
+            Case(
+                slug="list",
+                title="See what is on the share",
+                prose="""The kind in the second column is read off the datastore browser
+                rather than guessed from the extension, which is what makes one ISO findable
+                in a folder of forty VM files. <code>--tree</code> walks the whole datastore
+                the way <code>ls --tree</code> walks the inventory.""",
+                cli="ds-files-iso",
+                command="zcli-vsphere datastore files list NFS-05:/ISOS",
+            ),
+            Case(
+                slug="attach",
+                title="Into the drive",
+                prose="""<code>zcli-vsphere vm hw iso zbox-iso-demo --iso
+                NFS-05:/ISOS/zcli-demo.iso</code> takes the path the upload just printed —
+                the picture below is that VM afterwards. If
+                the VM has no CD drive it gets one — that used to be a refusal telling you to
+                open the client — and if the ISO&#x27;s datastore is not mounted on the host
+                the VM is running on, the refusal says which host and which command fixes it,
+                rather than vCenter&#x27;s <em>Provided backing file is not accessible from
+                host</em>.""",
+                cli="vm-iso-attached",
+                command="zcli-vsphere vm info zbox-iso-demo -s identity",
+                note="The flags row is loud on purpose: a connected CD is why the VM will not vMotion.",
+            ),
+        ),
+        extra="""<div class="prose">
+        <h3>And read it, without a network</h3>
+        <p>The VM has just booted, has no SSH key on it and may have no address yet.
+        <code>vm keys</code> types at the console through
+        <code>PutUsbScanCodes</code>, which is the same path the client&#x27;s console uses
+        and needs nothing inside the guest; <code>vm screenshot</code> takes the picture
+        back.</p>
+        <pre class="term">$ zcli-vsphere vm keys zbox-iso-demo "root" @enter @wait:2s "$ROOT_PW" @enter \
+      @wait:3s "mount /dev/cdrom /mnt &amp;&amp; ls -al /mnt" @enter -y
+   <span class="g">✓</span> zbox-iso-demo             51 key events at 40 ms
+
+$ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
+   <span class="g">✓</span> wrote       /tmp/mounted.png                      12 KB
+   <span class="g">✓</span> cleanup     datastore copy removed</pre>
+        <p class="aside">The picture below is that PNG, taken from the lab this page is
+        captured against. The ISO was built locally, uploaded with the command above, and
+        mounted by a guest that has never been logged into any other way.</p>
+        <img class="console" src="../img/console-iso-mounted.png"
+             alt="The VM's console: root logged in, the ISO mounted at /mnt, and its three files listed">
+        <p><strong>What it saved.</strong> The file browser, the drag, the wizard, and the
+        console window somebody has to keep open — replaced by four commands a script can
+        run, and a fifth that reads the result back.</p>
+        <p><strong>What it will not do.</strong> There is no command that deletes a file
+        from a datastore, and that is deliberate: a datastore holds the disks of running
+        VMs, a delete takes a path and asks nothing, and the safe version looks exactly like
+        the one that is not. Removing a file is rare, deliberate work and it can be done in
+        the client, where whoever does it has had to look at the tree first.</p>
+        </div>""",
     ),
     Page(
         slug="uc-maintenance",

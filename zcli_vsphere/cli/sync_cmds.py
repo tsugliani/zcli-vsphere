@@ -601,20 +601,34 @@ def _deploy_props(source: dict, catalog, overrides: dict[str, str]) -> dict[str,
     from ..config import OvfProperty
 
     present = ops.vapp_properties(source["obj"])
-    keys = [OvfProperty(key=k) for k, _, _ in present]
+    # The declared type comes off the template, not out of the descriptor: a value's
+    # *spelling* depends on it. `guestinfo.zboxtui=false` is what an operator types and
+    # what the OVA itself carries, and vCenter refuses the clone with "Invalid value
+    # 'false'" — the import path has spelled booleans through `as_vsphere` since that was
+    # found, and this path had the same bug one command along.
+    types = ops.vapp_property_types(source["obj"])
+    keys = [OvfProperty(key=k, type=types.get(k, "string")) for k, _, _ in present]
+    by_key = {prop.key: prop for prop in keys}
     resolved = {ovf.resolve_key(keys, k): v for k, v in overrides.items()} if keys else {}
 
     catalog_values = {}
     if catalog is not None:
         catalog_values = {p.key: p.value for p in catalog.properties if p.value is not None}
 
+    def spelled(key: str, value: str | None) -> str:
+        prop = by_key.get(key) or OvfProperty(key=key, type=types.get(key, "string"))
+        return prop.as_vsphere(value)
+
     out: dict[str, tuple[str, str]] = {}
     for key, current, _label in present:
         if key in resolved:
-            out[key] = (resolved[key], "--props")
+            out[key] = (spelled(key, resolved[key]), "--props")
         elif key in catalog_values:
-            out[key] = (catalog_values[key], "catalog")
+            out[key] = (spelled(key, catalog_values[key]), "catalog")
         else:
+            # What the template already carries is already in vCenter's own spelling —
+            # passing it back through would be harmless, and reading it as "the operator
+            # said this" would not be.
             out[key] = (current or "", "template")
     return out
 

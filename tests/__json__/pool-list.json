@@ -1,7 +1,7 @@
 [
   {
     "cpu_limit": 126654,
-    "mem_limit": 249270,
+    "mem_limit": 249892,
     "moref": "resgroup-10",
     "name": "Resources",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources",
@@ -9,7 +9,7 @@
       "level": "normal"
     },
     "type": "rp",
-    "vms": 16
+    "vms": 17
   },
   {
     "cpu_limit": 48000,

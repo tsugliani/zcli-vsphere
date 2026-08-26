@@ -332,7 +332,8 @@ def state_of(ctx: typer.Context) -> Ctx:
 # keep it: `ds_cmds` sorts before `inv_cmds`, so `ds mount` came out in front of `ds list`
 # the first time this file was split. Written out, in the order a reader meets them.
 for _module in ("inv_cmds", "pages", "find_cmds", "activity_cmds", "host_cmds",
-                "ds_cmds", "alarm_cmds", "snapshot_cmds", "index_cmds", "inspect_cmds"):
+                "ds_cmds", "files_cmds", "alarm_cmds", "snapshot_cmds", "index_cmds",
+                "inspect_cmds"):
     importlib.import_module(f".{_module}", __name__)
 
 from . import (  # noqa: E402
@@ -340,6 +341,7 @@ from . import (  # noqa: E402
     apps,
     doctor_cmds,
     env_cmds,
+    files_cmds,
     find_cmds,
     index_cmds,
     inspect_cmds,
@@ -391,6 +393,7 @@ apps.host_app.command("ssh")(inv_cmds._ssh_cmd("h"))
 lifecycle_cmds.register(env_cmds.app)
 doctor_cmds.register(app)
 app.command("tui")(tui_cmds.tui_cmd)
+files_cmds.register()
 
 
 def _alias(command, name: str, *, hidden: bool = True):

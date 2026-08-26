@@ -214,5 +214,17 @@
     "pwr": "poweredOff",
     "tools": "guestToolsNotRunning",
     "type": "vm"
+  },
+  {
+    "cpu": 2,
+    "guest": "Debian GNU/Linux 10 (64-bit)",
+    "ip_address": "10.60.59.60",
+    "mem": 4096,
+    "moref": "vm-127",
+    "name": "zbox-iso-demo",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
+    "pwr": "poweredOn",
+    "tools": "guestToolsRunning",
+    "type": "vm"
   }
 ]

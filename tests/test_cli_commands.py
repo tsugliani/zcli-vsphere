@@ -4679,10 +4679,12 @@ def test_removing_a_datastore_is_guarded_rather_than_absent():
     from zcli_vsphere import mounts
 
     # The group offers both directions, and `rm` is what taking a thing away is called
-    # everywhere else in this tool.
+    # everywhere else in this tool. `mkdir` and `upload` are the file half — and there is
+    # deliberately no verb beside them for removing a file, which `tests/test_files.py`
+    # asserts rather than leaves to be remembered.
     names = {path[-1] for path, _command in leaf_commands()
              if list(path)[:1] == ["datastore"]}
-    assert {"mount", "add", "rm"} <= names, names
+    assert {"mount", "add", "rm", "mkdir", "upload"} <= names, names
 
     # NFS only. A VMFS datastore is a LUN and removing it is an operation on the LUN.
     source = pathlib.Path(mounts.__file__).read_text()
@@ -4869,13 +4871,15 @@ def test_a_mount_can_be_read_back_before_it_runs(monkeypatch):
     sys.path.insert(0, "tools")
     from cli_shots import DRY_RUN_SAFE, REFUSED_VERBS, is_read_only
 
-    assert {"mount", "add", "rm"} <= REFUSED_VERBS, "a mount is an estate change"
-    # The closed list, named here so a fourth verb cannot join it without this test being
-    # part of the change. `rm` earned its place the way the other two did — `ds_rm` prints
+    assert {"mount", "add", "rm", "mkdir", "upload"} <= REFUSED_VERBS, "a mount is an estate change"
+    # The closed list, named here so a sixth verb cannot join it without this test being
+    # part of the change. `rm` earned its place the way the first two did — `ds_rm` prints
     # the plan and returns above the confirmation and well above the first removal — and
     # the guard runs *before* the plan, so a dry run of something that would be refused
     # says so rather than printing a tidy plan for an operation that cannot happen.
-    assert {"mount", "add", "rm"} == DRY_RUN_SAFE, DRY_RUN_SAFE
+    # `mkdir` and `upload` joined on the same terms and were read the same way: both print
+    # their plan above the call that would act, and `upload` never builds its HTTP client.
+    assert {"mount", "add", "rm", "mkdir", "upload"} == DRY_RUN_SAFE, DRY_RUN_SAFE
     assert is_read_only(["ds", "add", "NFS-06"])[0] is False
     assert is_read_only(["--dry-run", "ds", "add", "NFS-06"])[0] is True
     assert is_read_only(["ds", "rm", "NFS-05"])[0] is False

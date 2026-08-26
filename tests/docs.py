@@ -75,6 +75,15 @@ def documented_commands() -> list[tuple[str, str]]:
             for word in words[1:]:
                 if word in ENDS or word.startswith("#"):
                     break
+                # The last argument of a command written inside a Python string ends the
+                # string: `... NFS-05:/ISOS",`. Closing punctuation is source, not command
+                # — and dropping the whole word instead cut the argument that made the line
+                # valid, so the sweep ran `upload pyproject.toml` with nowhere to put it.
+                trimmed = word.rstrip('",\')')
+                closes = trimmed != word and TOKEN.match(trimmed)
+                if closes:
+                    command.append(trimmed)
+                    break
                 if not TOKEN.match(word):
                     break
                 command.append(word)

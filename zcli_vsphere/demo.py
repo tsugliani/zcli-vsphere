@@ -468,7 +468,8 @@ def load_estate(name: str) -> tuple[dict, dict]:
     for row in rows.get("ds", []):
         detail = (recorded.get("datastores") or {}).get(row["moref"])
         if detail is not None:
-            row["obj"] = _datastore_object(row["moref"], row.get("name", ""), detail)
+            row["obj"] = _datastore_object(row["moref"], row.get("name", ""), detail,
+                                           (recorded.get("files") or {}).get(row["moref"], []))
     adapters = recorded.get("vmknics") or {}
     for row in rows.get("h", []):
         if row["moref"] in adapters:
@@ -498,12 +499,14 @@ class _Datastore(vim.Datastore):
     it satisfies the type check and answers the questions.
     """
 
-    def __init__(self, moid: str, name: str = "", info=None, hosts=(), guests=()):
+    def __init__(self, moid: str, name: str = "", info=None, hosts=(), guests=(),
+                 entries=()):
         super().__init__(moid)
         object.__setattr__(self, "_name", name)
         object.__setattr__(self, "_info", info)
         object.__setattr__(self, "_hosts", list(hosts))
         object.__setattr__(self, "_guests", list(guests))
+        object.__setattr__(self, "_browser", _Browser(name, list(entries)))
 
     @property
     def name(self):
@@ -523,6 +526,102 @@ class _Datastore(vim.Datastore):
     @property
     def vm(self):
         return self._guests
+
+    @property
+    def browser(self):
+        return self._browser
+
+
+# The class vCenter answers with per kind, which is what makes `files.kind_of` work against
+# the fixture as it does against a vCenter — the fixture must be wrong in the same way or
+# it proves nothing.
+_FILE_INFO = {
+    "folder": vim.host.DatastoreBrowser.FolderInfo,
+    "iso": vim.host.DatastoreBrowser.IsoImageInfo,
+    "floppy": vim.host.DatastoreBrowser.FloppyImageInfo,
+    "disk": vim.host.DatastoreBrowser.VmDiskInfo,
+    "vmx": vim.host.DatastoreBrowser.VmConfigInfo,
+    "snapshot": vim.host.DatastoreBrowser.VmSnapshotInfo,
+    "nvram": vim.host.DatastoreBrowser.VmNvramInfo,
+    "log": vim.host.DatastoreBrowser.VmLogInfo,
+}
+
+
+class _FinishedTask:
+    """A task that was already done when it was handed over.
+
+    `ops.task` polls `handle.info.state` and returns `handle.info.result`, which is exactly
+    two attributes — so a fixture that has the answer already can hand one of these back
+    and every caller behaves as it does against a vCenter. The datastore browser is the
+    first thing here to need it: `SearchDatastore_Task` is a task, and the fixture's answer
+    is a recording.
+    """
+
+    def __init__(self, result, subject: str):
+        self.info = _Duck({
+            "state": vim.TaskInfo.State.success,
+            "result": result,
+            "error": None,
+            "descriptionId": "host.DatastoreBrowser.search",
+            "entityName": subject,
+            "name": "SearchDatastore_Task",
+            "progress": 100,
+        })
+
+
+class _Browser:
+    """The recorded contents of one datastore, answering the searches the browser answers.
+
+    `datastore files list` reads `HostDatastoreBrowser`, which no property collector
+    answers for — so without this the fixture could draw a datastore's capacity and nothing
+    about what is on it, and the command a reader runs straight after an upload would have
+    no picture at all. The entries come from `tools/record_estate.py`, capped per datastore
+    and reported when they are capped.
+    """
+
+    def __init__(self, store: str, entries: list[dict]):
+        self._store = store
+        self._entries = entries
+
+    def _rows(self, path: str) -> list[dict]:
+        """Everything directly inside `path` — one level, the way one search answers."""
+        depth = path.count("/") + 1 if path else 0
+        return [entry for entry in self._entries
+                if entry["path"].startswith(f"{path}/" if path else "")
+                and entry["path"].count("/") == depth]
+
+    def _result(self, path: str):
+        from . import files
+
+        rows = []
+        for entry in self._rows(path):
+            info = _FILE_INFO.get(entry["kind"], vim.host.DatastoreBrowser.FileInfo)()
+            info.path = entry["path"].rsplit("/", 1)[-1]
+            info.fileSize = entry["size"]
+            if entry.get("modified"):
+                info.modification = datetime.fromisoformat(entry["modified"])
+            rows.append(info)
+        return vim.host.DatastoreBrowser.SearchResults(
+            folderPath=files.DsPath(self._store, path).vsphere, file=rows)
+
+    def SearchDatastore_Task(self, datastorePath: str, searchSpec=None):  # noqa: N802
+        from . import files
+
+        where = files.DsPath.parse(datastorePath)
+        if where.path and not any(entry["path"] == where.path for entry in self._entries):
+            raise vim.fault.FileNotFound(file=datastorePath)
+        return _FinishedTask(self._result(where.path), self._store)
+
+    def SearchDatastoreSubFolders_Task(self, datastorePath: str, searchSpec=None):  # noqa: N802
+        from . import files
+
+        where = files.DsPath.parse(datastorePath)
+        under = [entry for entry in self._entries
+                 if not where.path or entry["path"].startswith(f"{where.path}/")
+                 or entry["path"] == where.path]
+        folders = [where.path] + [entry["path"] for entry in under
+                                  if entry["kind"] == "folder"]
+        return _FinishedTask([self._result(folder) for folder in folders], self._store)
 
 
 class _HostSystem(vim.HostSystem):
@@ -601,7 +700,7 @@ class _VMConfig:
         self.template = template
 
 
-def _datastore_object(moref: str, name: str, detail: dict):
+def _datastore_object(moref: str, name: str, detail: dict, entries: list[dict] | None = None):
     """One recorded datastore, as the object the storage panes read."""
     nas = detail.get("nas")
     info = None
@@ -619,7 +718,8 @@ def _datastore_object(moref: str, name: str, detail: dict):
         moref, name=name, info=info,
         hosts=[_Mount(host) for host in detail.get("hosts") or []],
         guests=[_RegisteredVM(vm["name"], vm.get("template", False))
-                for vm in detail.get("vms") or []])
+                for vm in detail.get("vms") or []],
+        entries=entries or [])
 
 
 def _managed(row: dict, tag: str) -> dict:

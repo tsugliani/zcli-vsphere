@@ -6,7 +6,7 @@
     "moref": "vm-32",
     "name": "vcf-services-runtime-template-9.1.0.0200.25555874",
     "path": "/mgmt-domain-dc01/vm/vcf-management-services/vcf-services-runtime-template-9.1.0.0200.25555874",
-    "size": 109178068664,
+    "size": 175750061752,
     "type": "tpl"
   },
   {
@@ -16,7 +16,7 @@
     "moref": "vm-101",
     "name": "zbox-13.6",
     "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-13.6",
-    "size": 95863670046,
+    "size": 29291676958,
     "type": "tpl"
   }
 ]

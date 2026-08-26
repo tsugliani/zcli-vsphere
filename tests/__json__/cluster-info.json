@@ -39,40 +39,40 @@
     "per-host": [
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 9633,
+        "cpu_usage_mhz": 5373,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 98262,
+        "memory_usage_mb": 99163,
         "moref": "host-12",
         "name": "esxi11.zcli-qa.zpod.io"
       },
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 13485,
+        "cpu_usage_mhz": 10285,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 100745,
+        "memory_usage_mb": 101019,
         "moref": "host-26",
         "name": "esxi12.zcli-qa.zpod.io"
       },
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 9094,
+        "cpu_usage_mhz": 9457,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 96829,
+        "memory_usage_mb": 96893,
         "moref": "host-27",
         "name": "esxi13.zcli-qa.zpod.io"
       }
     ],
     "utilisation": {
       "cpu": {
-        "percent": 21.7,
+        "percent": 16.9,
         "total_mhz": 148464,
-        "used_mhz": 32212
+        "used_mhz": 25115
       },
       "memory": {
         "active_gb": 0.0,
         "active_percent": 0.0,
-        "consumed_gb": 288.9,
-        "consumed_percent": 75.2,
+        "consumed_gb": 290.1,
+        "consumed_percent": 75.6,
         "total_gb": 384.0
       },
       "network_kbps": 0.0
@@ -239,6 +239,15 @@
         "name": "zbox-duplicate",
         "path": "/mgmt-domain-dc01/vm/dup-b/zbox-duplicate",
         "power": "poweredOff"
+      },
+      {
+        "cpu": 2,
+        "ip": "10.60.59.60",
+        "memory_mb": 4096,
+        "moref": "vm-127",
+        "name": "zbox-iso-demo",
+        "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
+        "power": "poweredOn"
       }
     ]
   },

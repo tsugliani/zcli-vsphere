@@ -53,7 +53,20 @@ def forbid_mutation(monkeypatch) -> None:
             raise Mutated(f"this run called {name}")
         return stop
 
-    for module, name in ((ops, "task"), (ops, "progress"), (ops, "_reconfigure"),
+    # Not every task is a change. Searching a datastore is a *read* that vCenter answers
+    # with a task, so `datastore files list` funnels through `ops.task` exactly as a power
+    # on does — and a trap on the funnel alone made a listing look like a mutation.
+    real_task = ops.task
+
+    def guarded_task(handle, **kwargs):
+        description = str(getattr(getattr(handle, "info", None), "descriptionId", "") or "")
+        if description.startswith("host.DatastoreBrowser"):
+            return real_task(handle, **kwargs)
+        raise Mutated(f"this run ran the task {description or 'unnamed'}")
+
+    monkeypatch.setattr(ops, "task", guarded_task)
+
+    for module, name in ((ops, "progress"), (ops, "_reconfigure"),
                          (ops, "clone"), (ops, "destroy"),
                          (mounts, "mount"), (mounts, "remove"),
                          (vapps, "add_members"), (vapps, "remove_members"),

@@ -26,11 +26,11 @@
     "moref": "dvportgroup-23",
     "name": "mgmt-domain-cl01-vds01-pg-vm-mgmt",
     "path": "/mgmt-domain-dc01/network/mgmt-domain-cl01-vds01-pg-vm-mgmt",
-    "ports": 15,
+    "ports": 16,
     "switch": "mgmt-domain-cl01-vds01",
     "type": "pg",
     "vlan": null,
-    "vms": 20
+    "vms": 21
   },
   {
     "hosts": 3,

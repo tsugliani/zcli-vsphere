@@ -245,6 +245,13 @@
     "type": "vm"
   },
   {
+    "depth": 4,
+    "moref": "vm-127",
+    "name": "zbox-iso-demo",
+    "path": "/mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo",
+    "type": "vm"
+  },
+  {
     "depth": 1,
     "moref": "group-n7",
     "name": "network",

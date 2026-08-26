@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>An ISO onto a datastore, and into a VM · zcli-vsphere</title>
+<link rel="stylesheet" href="assets/site.css">
+</head><body>
+<div class="layout">
+  <nav class="rail">
+    <div class="brand"><b>zcli-vsphere <em>v0.3.2</em></b>
+      <span class="tests"></span>
+      <button class="theme-toggle" type="button">◐ light</button></div>
+    <div class="search"><input id="q" type="search" placeholder="Search  /" autocomplete="off" spellcheck="false"><div id="results" hidden></div></div>
+<a class="topic" data-page="index" href="index.html"><span>Overview</span><em>What this is, and what it is for</em></a>
+<a class="topic" data-page="quickstart" href="quickstart.html"><span>Quickstart</span><em>Installed, connected and looking at your estate in two minutes</em></a>
+<a class="topic" data-page="use-cases" href="use-cases.html"><span>Use cases</span><em>A real question, answered end to end, on both surfaces</em></a>
+<div class="kids" data-of="use-cases"><a class="child" data-page="uc-address" href="uc-address.html">An address off a firewall log</a><a class="child" data-page="uc-nfs" href="uc-nfs.html">A new NFS share, on the hosts that are missing it</a><a class="child active" data-page="uc-iso" href="uc-iso.html">An ISO onto a datastore, and into a VM</a><a class="child" data-page="uc-maintenance" href="uc-maintenance.html">Taking a host out on a Friday</a><a class="child" data-page="uc-datasets" href="uc-datasets.html">Configuring an appliance you have no route to</a></div>
+<a class="topic" data-page="reference" href="reference.html"><span>Reference</span><em>Conventions, the keymap, exit codes and the object model</em></a>
+<div class="kids" data-of="reference" hidden><a class="child" data-page="connect" href="connect.html">Connecting</a><a class="child" data-page="find" href="find.html">Finding</a><a class="child" data-page="objects" href="objects.html">Reading an object</a><a class="child" data-page="storage" href="storage.html">Storage</a><a class="child" data-page="vsan" href="vsan.html">vSAN, decoded</a><a class="child" data-page="network" href="network.html">Networking</a><a class="child" data-page="history" href="history.html">What happened</a><a class="child" data-page="operate" href="operate.html">Operating</a><a class="child" data-page="lifecycle" href="lifecycle.html">Templates and deployment</a><a class="child" data-page="automate" href="automate.html">Automating</a><a class="child" data-page="appearance" href="appearance.html">Making it yours</a></div>
+<a class="topic" data-page="changelog" href="changelog.html"><span>Changelog</span><em>Every release, and what it looks like</em></a>
+<div class="kids" data-of="changelog" hidden><a class="child" data-page="changelog-main" href="changelog-main.html">Current main branch</a><a class="child" data-page="changelog-0-3-2" href="changelog-0-3-2.html">v0.3.2</a><a class="child" data-page="changelog-0-3-1" href="changelog-0-3-1.html">v0.3.1</a><a class="child" data-page="changelog-0-3-0" href="changelog-0-3-0.html">v0.3.0</a><a class="child" data-page="changelog-0-2-5" href="changelog-0-2-5.html">v0.2.5</a><a class="child" data-page="changelog-0-2-4" href="changelog-0-2-4.html">v0.2.4</a><a class="child" data-page="changelog-0-2-3" href="changelog-0-2-3.html">v0.2.3</a><a class="child" data-page="changelog-0-2-2" href="changelog-0-2-2.html">v0.2.2</a><a class="child" data-page="changelog-0-2-1" href="changelog-0-2-1.html">v0.2.1</a><a class="child" data-page="changelog-0-2-0" href="changelog-0-2-0.html">v0.2.0</a></div>
+<a class="topic" data-page="about" href="about.html"><span>About</span><em>What it is, how it was built, and what it does not promise</em></a>
+<div class="kids" data-of="about" hidden><a class="child" data-page="compare" href="compare.html">How it compares</a><a class="child" data-page="verification" href="verification.html">Verification</a></div>
+  </nav>
+  <main><div class="wrap"><header class="page-head">
+      <p class="eyebrow">Upload it, attach it, and read it from inside the guest</p>
+      <h1>An ISO onto a datastore, and into a VM</h1>
+      <p>A driver disk, a rescue image, an installer. The file is on your laptop
+        and it needs to be in a VM&#x27;s CD drive, and between those two facts the vSphere
+        client puts a file browser, a drag, a wizard and a reload — none of which can be
+        scripted and all of which need the client open.</p>
+        <p>This was the gap a coverage sweep found rather than a report: <code>vm hw
+        iso</code> could mount an ISO from a datastore, and nothing in the tool could put
+        one there. Four commands close it, and the last one reads the disk from inside the
+        guest without an SSH key or a network to reach it on.</p>
+    </header>
+    
+    <article class="case" id="mkdir" data-surface="cli">
+      <h3>Somewhere to put it</h3>
+      <div class="prose">Parents are created with it, so <code>NFS-05:/ISOS/linux</code> is
+                one command rather than two, and running it twice is not an error — an
+                operator who typed it again meant it. A datastore path may be written three
+                ways and all three are accepted: <code>NFS-05:/ISOS</code>,
+                <code>NFS-05/ISOS</code>, and vSphere&#x27;s own
+                <code>[NFS-05] ISOS</code>.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa --dry-run datastore files mkdir NFS-05:/ISOS/linux</span>
+
+  <span style="font-weight: bold">would create NFS-05:/ISOS/linux</span>                                           
+                                                                            
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">with any parent directories · nothing was changed</span>                         
+                                                                            
+</pre></div></div>
+      <p class="note">A dry run, because a capture that makes a directory leaves one behind.</p>
+    </article>
+<article class="case" id="upload" data-surface="cli">
+      <h3>Send the file</h3>
+      <div class="prose">Streamed to vCenter&#x27;s own file endpoint with a progress bar, so
+                a gigabyte of ISO is a bar rather than a wait. The target may be a directory
+                — the file keeps its name — or the full path to write, which is how it gets
+                renamed on the way. Overwriting is refused without <code>--force</code>: the
+                file being replaced could be the ISO a running VM booted from.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa --dry-run datastore files upload pyproject.toml NFS-05:/ISOS</span>
+
+  <span style="font-weight: bold">would upload pyproject.toml</span>                                                         
+                                                                                      
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">from  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">pyproject.toml</span>
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">to    </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">NFS-05:/ISOS/pyproject.toml</span>
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">size  </span><span style="color: var(--c-ced6e0); text-decoration-color: var(--c-ced6e0)">0 MB</span>
+                                                                                      
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">nothing was written</span>                                                                 
+                                                                                      
+</pre></div></div>
+      <p class="note">A dry run again — and the real one ends by printing the `vm hw iso` command to run next, in a spelling that command accepts.</p>
+    </article>
+<article class="case" id="list" data-surface="cli">
+      <h3>See what is on the share</h3>
+      <div class="prose">The kind in the second column is read off the datastore browser
+                rather than guessed from the extension, which is what makes one ISO findable
+                in a folder of forty VM files. <code>--tree</code> walks the whole datastore
+                the way <code>ls --tree</code> walks the inventory.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa datastore files list NFS-05:/ISOS</span>
+
+  <span style="color: var(--c-5fb6b6); text-decoration-color: var(--c-5fb6b6)">NFS-05:/ISOS</span>                                             
+                                                           
+  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">NAME           KIND    SIZE  MODIFIED        </span>            
+  <span style="color: var(--c-f0c24b); text-decoration-color: var(--c-f0c24b)">zcli-demo.iso</span>  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">iso </span>  900 KB  <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">2026-08-26 12:38</span>            
+                                                           
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">1 file(s) · 900 KB</span>                                     
+                                                           
+</pre></div></div>
+      
+    </article>
+<article class="case" id="attach" data-surface="cli">
+      <h3>Into the drive</h3>
+      <div class="prose"><code>zcli-vsphere vm hw iso zbox-iso-demo --iso
+                NFS-05:/ISOS/zcli-demo.iso</code> takes the path the upload just printed —
+                the picture below is that VM afterwards. If
+                the VM has no CD drive it gets one — that used to be a refusal telling you to
+                open the client — and if the ISO&#x27;s datastore is not mounted on the host
+                the VM is running on, the refusal says which host and which command fixes it,
+                rather than vCenter&#x27;s <em>Provided backing file is not accessible from
+                host</em>.</div>
+      
+      <div class="surfaces" role="tablist"><button class="tab" data-surface="cli" aria-selected="true">CLI</button><span class="grow"></span><button class="wide" aria-pressed="false" title="Wider view">⤢</button></div>
+      <div class="shots"><div class="shot" data-surface="cli"><pre class="term"><span style="color: var(--c-61bc8d); font-weight: bold">$ </span><span style="color: var(--c-ced6e0); font-weight: bold">zcli-vsphere -e zcli-qa vm info zbox-iso-demo -s identity</span>
+
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╭─</span><span style="color: var(--c-2b333f); font-weight: bold"> zbox-iso-demo </span><span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">───────────────────────────────────────────────────────╮</span>
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span> <span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">● powered on</span><span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">        /mgmt-domain-dc01/vm/zcli-templates/zbox-iso-demo</span> <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">│</span>
+  <span style="color: var(--c-2b333f); text-decoration-color: var(--c-2b333f)">╰───────────────────────────────────────────────────────────────────────╯</span>
+                                                                           
+  <span style="color: var(--c-5fb6b6); font-weight: bold">IDENTITY</span>                                                                 
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">flags         </span><span style="color: var(--c-f0c24b); background-color: var(--c-2b333f)"> CDROM · zcli-demo.iso </span>                                  
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">state         </span><span style="color: var(--c-61bc8d); text-decoration-color: var(--c-61bc8d)">● poweredOn (esxi11)</span>                                     
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">guest os      Debian GNU/Linux 10 (64-bit)</span>                             
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">hostname      zbox-iso-demo</span>                                            
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">ip            </span><span style="color: var(--c-7fc6e8); text-decoration-color: var(--c-7fc6e8)">10.60.59.60</span>                                              
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">hardware      vmx-14 · bios</span>                                            
+    <span style="color: var(--c-737e8c); text-decoration-color: var(--c-737e8c)">annotation    </span>                                                         
+
+</pre></div></div>
+      <p class="note">The flags row is loud on purpose: a connected CD is why the VM will not vMotion.</p>
+    </article>
+    <div class="prose">
+        <h3>And read it, without a network</h3>
+        <p>The VM has just booted, has no SSH key on it and may have no address yet.
+        <code>vm keys</code> types at the console through
+        <code>PutUsbScanCodes</code>, which is the same path the client&#x27;s console uses
+        and needs nothing inside the guest; <code>vm screenshot</code> takes the picture
+        back.</p>
+        <pre class="term">$ zcli-vsphere vm keys zbox-iso-demo "root" @enter @wait:2s "$ROOT_PW" @enter       @wait:3s "mount /dev/cdrom /mnt &amp;&amp; ls -al /mnt" @enter -y
+   <span class="g">✓</span> zbox-iso-demo             51 key events at 40 ms
+
+$ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
+   <span class="g">✓</span> wrote       /tmp/mounted.png                      12 KB
+   <span class="g">✓</span> cleanup     datastore copy removed</pre>
+        <p class="aside">The picture below is that PNG, taken from the lab this page is
+        captured against. The ISO was built locally, uploaded with the command above, and
+        mounted by a guest that has never been logged into any other way.</p>
+        <img class="console" src="../img/console-iso-mounted.png"
+             alt="The VM's console: root logged in, the ISO mounted at /mnt, and its three files listed">
+        <p><strong>What it saved.</strong> The file browser, the drag, the wizard, and the
+        console window somebody has to keep open — replaced by four commands a script can
+        run, and a fifth that reads the result back.</p>
+        <p><strong>What it will not do.</strong> There is no command that deletes a file
+        from a datastore, and that is deliberate: a datastore holds the disks of running
+        VMs, a delete takes a path and asks nothing, and the safe version looks exactly like
+        the one that is not. Removing a file is rare, deliberate work and it can be done in
+        the client, where whoever does it has had to look at the tree first.</p>
+        </div></div></main>
+</div>
+<script>window.__zcliBundle=false;</script><script src="assets/search-index.js"></script><script src="assets/site.js"></script>
+</body></html>

@@ -35,6 +35,7 @@ PLANS: dict[str, list[str]] = {
     "vm net set":       ["vm", "net", "set", "zbox-35", "--network", "VLAN42"],
     "vm disk grow":     ["vm", "disk", "grow", "zbox-35", "--size", "200G"],
     "vm keys":          ["vm", "keys", "zbox-35", "root", "@enter"],
+    "vm hw iso":        ["vm", "hw", "iso", "zbox-35", "--iso", "NFS-05:/ISOS/zcli-demo.iso"],
     "vm export":        ["vm", "export", "zbox-42", "-o", "zbox-42.ova"],
     "vapp on":          ["vapp", "on", "zbox-lab"],
     "vapp off":         ["vapp", "off", "zbox-lab"],
@@ -43,8 +44,13 @@ PLANS: dict[str, list[str]] = {
     "vapp suspend":     ["vapp", "suspend", "zbox-lab"],
     "datastore add":    ["datastore", "add", "NFS-06", "--server", "10.60.59.2",
                          "--folder", "/export/nfs06"],
+    "datastore files mkdir":  ["datastore", "files", "mkdir", "NFS-05:/ISOS/linux"],
+    "datastore files upload": ["datastore", "files", "upload", "{iso}", "NFS-05:/ISOS"],
     "datastore mount":  ["datastore", "mount", "NFS-01"],
-    "datastore rm":     ["datastore", "rm", "NFS-01"],
+    # NFS-04 rather than NFS-01: the fixture's NFS-01 holds a VM now, and `datastore rm`
+    # refuses a datastore with anything registered on it — which is the guard working, and
+    # a dry run that never reaches the flag.
+    "datastore rm":     ["datastore", "rm", "NFS-04"],
     "vm guest set":     ["vm", "guest", "set", "zbox-35", "k", "v"],
     "vm guest set-all": ["vm", "guest", "set-all", "zbox-35", "--set", "k=v"],
 }
@@ -98,15 +104,25 @@ def test_every_command_that_offers_a_dry_run_is_swept_or_says_why_not():
         "these are swept and no longer read the flag: " + repr(sorted(swept - offered)))
 
 
+def argv_for(command: str, tmp_path) -> list[str]:
+    """`{iso}` stands for a local file the sweep has to make: an upload resolves its source
+    before it resolves anything on the vCenter, and a dry run that stops at "no such file"
+    would be a passing test of nothing."""
+    source = tmp_path / "photon.iso"
+    if not source.exists():
+        source.write_bytes(b"x" * 4096)
+    return [token.replace("{iso}", str(source)) for token in PLANS[command]]
+
+
 @pytest.mark.parametrize("command", sorted(PLANS))
-def test_a_dry_run_changes_nothing_and_says_what_it_would_do(monkeypatch, command):
+def test_a_dry_run_changes_nothing_and_says_what_it_would_do(monkeypatch, command, tmp_path):
     """Both halves, on every command: it printed a plan, and it acted on nothing.
 
     The trap is what makes this worth running — without it the test would pass for a
     command that did the work and then printed the plan, which is the failure mode that
     matters and the one a human reading output cannot see.
     """
-    result, out = dry_run(monkeypatch, PLANS[command])
+    result, out = dry_run(monkeypatch, argv_for(command, tmp_path))
 
     assert result.exit_code == 0, f"{command} exited {result.exit_code}: {out[-400:]}"
     assert out.strip(), f"{command} printed nothing at all"
@@ -117,7 +133,7 @@ def test_a_dry_run_changes_nothing_and_says_what_it_would_do(monkeypatch, comman
 
 
 @pytest.mark.parametrize("command", sorted(set(PLANS) - NO_JSON))
-def test_a_dry_run_says_so_in_json(monkeypatch, command):
+def test_a_dry_run_says_so_in_json(monkeypatch, command, tmp_path):
     """`dry_run: true` in the payload, because a script cannot read "would".
 
     The flag reaching the output is the part that matters: a pipeline that runs the tool
@@ -126,7 +142,7 @@ def test_a_dry_run_says_so_in_json(monkeypatch, command):
     """
     import json
 
-    result, out = dry_run(monkeypatch, PLANS[command], as_json=True)
+    result, out = dry_run(monkeypatch, argv_for(command, tmp_path), as_json=True)
 
     assert result.exit_code == 0, f"{command} exited {result.exit_code}: {out[-400:]}"
     payload = json.loads(out)

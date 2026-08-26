@@ -36,6 +36,9 @@ hosts      = ["esxi11.zcli-qa.zpod.io", "esxi12.zcli-qa.zpod.io", "esxi13.zcli-q
 # NFS-01 is empty and stays that way: the vSAN datastore holds the running estate and
 # NFS-02/03 hold VMs, so a test that fills a datastore fills the one nothing depends on.
 datastore  = "NFS-01"
+# Where the file tests put things. Separate from `datastore` above so an upload test and a
+# deploy test cannot fill the same share, and empty of VMs so a stray directory is visible.
+files_datastore = "NFS-05"
 
 [env.zcli-qa.network]
 dvportgroup = "mgmt-domain-cl01-vds01-pg-vm-mgmt"
@@ -94,6 +97,7 @@ datacenter = "Datacenter"             # yes, literally named that
 cluster    = "Cluster"                # 3 hosts, DRS on, HA on
 hosts      = ["esxi11.cloud.zpod.io", "esxi12.cloud.zpod.io", "esxi13.cloud.zpod.io"]
 datastore  = "NFS-01"                 # the only one: 1006.9 GB total
+files_datastore = "NFS-01"            # the only one, so the file tests share it
 
 [env.cloud.network]
 # Named "VM Network" even though it is a DVPG, which is exactly the sort of thing that

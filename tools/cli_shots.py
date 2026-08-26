@@ -218,7 +218,23 @@ SHOTS: list[tuple] = [
     # And the other direction, on the same terms: `rm` is a refused verb, so this is the
     # plan it would carry out — which is also the half worth showing, since the guards run
     # before the plan is printed and a share with anything registered on it never gets one.
-    ("ds-rm-plan", ["--dry-run", "datastore", "rm", "NFS-05"]),
+    ("ds-rm-plan", ["--dry-run", "datastore", "rm", "NFS-04"]),
+    # The datastore browser: what is on a share, and the same thing as a tree. `NFS-05` is
+    # the share the ISO story uses, and `zbox-42`'s folder is what a VM's files look like —
+    # a `.vmdk` beside a `.vmx` beside the log nobody reads until they need it.
+    ("ds-files-list", ["datastore", "files", "list", "NFS-05"]),
+    ("ds-files-iso", ["datastore", "files", "list", "NFS-05:/ISOS"]),
+    ("ds-files-tree", ["datastore", "files", "list", "NFS-02", "--tree"]),
+    # And the write half, as plans: an upload that would land beside the ISO already there,
+    # and the directory it would land in.
+    ("ds-files-mkdir-plan", ["--dry-run", "datastore", "files", "mkdir",
+                             "NFS-05:/ISOS/linux"]),
+    ("ds-files-upload-plan", ["--dry-run", "datastore", "files", "upload",
+                              "pyproject.toml", "NFS-05:/ISOS"]),
+    # The other end of the story: a VM with that ISO in its drive. `flags` is the loud row
+    # — a connected CD is why the VM will not vMotion — and `iso` is the same fact in the
+    # payload, which is what a script reads back after attaching one.
+    ("vm-iso-attached", ["vm", "info", "zbox-iso-demo", "-s", "identity"]),
     # The hardware upgrade, which is a *change* and is captured deliberately — on a machine
     # made for the picture and destroyed after it. See `STAGED` below for why it cannot be
     # pointed at a VM that stays.
@@ -262,6 +278,10 @@ REFUSED_VERBS = frozenset({
     "destroy", "delete", "create", "deploy", "clone", "move", "migrate", "sync",
     "maintenance", "evacuate", "revert", "add", "edit", "set", "connect", "disconnect",
     "keys", "acknowledge", "ack", "enter", "exit",
+    # `datastore files` puts things *on* a datastore. Refused by verb like the rest, and
+    # the website shows the plans instead — a capture that uploads is a capture that can
+    # only be taken once, and one that makes a directory leaves it behind.
+    "mkdir", "upload",
     # `upgrade` was missing, and the one capture that changes an estate travelled through
     # this list unnoticed because of it — documented in a comment as an exception while
     # the guard believed it was an ordinary read. It is refused now, and the exception is
@@ -292,7 +312,12 @@ GROUPS = frozenset({"vm", "host", "cluster", "datastore", "network", "ds", "net"
 # above the first `RemoveDatastore`. The guard runs *before* the plan on purpose, so a dry
 # run of something that would be refused says so rather than printing a tidy plan for an
 # operation that cannot happen; that is also what makes this the half worth a picture.
-DRY_RUN_SAFE = frozenset({"mount", "add", "rm"})
+# `mkdir` and `upload` join them, and both were read before they did: `files_mkdir`
+# resolves the datastore and prints the plan above `files.mkdir`; `files_upload` resolves
+# the datastore, stats the local file and prints the plan above `files.upload`, so the
+# HTTP client is never constructed. The refusals both commands make — no such file, a file
+# already there — happen either side of that line and are pictured by their own shots.
+DRY_RUN_SAFE = frozenset({"mount", "add", "rm", "mkdir", "upload"})
 
 
 def is_read_only(argv: list[str]) -> tuple[bool, str]:

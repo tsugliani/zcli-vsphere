@@ -20,6 +20,7 @@ Two things make it honest rather than decorative:
 
 from __future__ import annotations
 
+import pathlib
 import shlex
 
 import pytest
@@ -37,14 +38,12 @@ pytestmark = pytest.mark.unit
 NOT_RUN: dict[str, str] = {
     "tui": "launches the full-screen app",
     "doctor": "probes the local machine and the network",
-    "env": "the environment commands read and write the real config",
     "env add": "prompts for every value",
     "env list": "reads the operator's own registered environments",
     "env version": "fetches release feeds over the network",
     "config path": "prints a path on the machine it runs on",
     "host ssh": "execs ssh",
     "vm ssh": "execs ssh",
-    "index": "writes the local search index",
     "template add": "fetches the OVF descriptor over the network",
     "template cache": "downloads an OVA",
     "vm screenshot": "writes a PNG the fixture cannot render",
@@ -60,14 +59,21 @@ NOT_RUN: dict[str, str] = {
 FIXTURE_CANNOT: dict[str, str] = {
     "-s physical-nics": "a host's configuration sections need a real host — covered live",
     "-s storage-devices": "a host's configuration sections need a real host — covered live",
-    "--from-json": "reads a file the documentation invents",
-    "--from-file": "reads a file the documentation invents",
+    # Data sets are REST-only, and the fixture refuses REST on purpose (`demo._RefusedRest`)
+    # so that a screenshot cannot depend on a network. tests/test_datasets.py drives them
+    # against a stub that answers, and the live tier against a real vCenter.
+    "vm guest list": "data sets are REST-only; the fixture refuses REST by design",
+    "vm guest get-all": "data sets are REST-only; the fixture refuses REST by design",
+    # `inspect` reads a host's configuration through the object rather than through any
+    # collected property — the same reason `host info -s storage-devices` is live-only.
+    "inspect esxi": "a host's configuration needs a real host — covered live",
 }
 
 # Lines that document a *failure*: the page shows the error on purpose, so the error is
 # what this asserts. Each is the exit code the page prints underneath it.
 DOCUMENTED_FAILURES: dict[str, int] = {
     "find vcsa --type vm --fields name,nope": 2,     # unknown field, with the list of real ones
+    "vm info zbox-35 --section nope": 2,             # unknown section, with the list of real ones
 }
 
 # 0 did it · 4 no such object in *this* estate · 1 a confirmation nobody answered.
@@ -131,6 +137,46 @@ def _needs_an_argument(command) -> bool:
                for param in getattr(command, "params", []))
 
 
+def _names_a_local_file_that_is_not_here(command, path: str, argv: list[str]) -> bool:
+    """A documented line whose *local* file argument the reader supplies.
+
+    `datastore files upload ./debian.iso NFS-05:/ISOS` is a real command line and
+    `./debian.iso` is the reader's ISO, not one in this repository — so running it here
+    exits 2 on the file rather than on anything the tool got wrong. Read off the parameter's
+    declared type rather than guessed from the string: Click knows which arguments are paths
+    and this scanner should not have to.
+    """
+    def is_a_path(param) -> bool:
+        # By the type's *name* rather than its class: Typer wraps Click's `Path` in its own
+        # `TyperPath`, and the name is what both agree on.
+        return getattr(getattr(param, "type", None), "name", "") in ("path", "file",
+                                                                     "filename")
+
+    rest = argv[len(path.split()):]
+    positional = [token for token in rest if not token.startswith("-")]
+    arguments = [param for param in getattr(command, "params", [])
+                 if getattr(param, "param_type_name", "") == "argument"]
+    for param, value in zip(arguments, positional, strict=False):
+        if is_a_path(param) and not pathlib.Path(value).expanduser().exists():
+            return True
+    for index, token in enumerate(rest):
+        if not token.startswith("-"):
+            continue
+        param = next((item for item in getattr(command, "params", [])
+                      if token.split("=", 1)[0] in getattr(item, "opts", [])), None)
+        if param is None or not is_a_path(param):
+            continue
+        value = token.split("=", 1)[1] if "=" in token else (
+            rest[index + 1] if index + 1 < len(rest) else "")
+        # `-` is stdin, which this sweep has none of: the documented line is `--from-json -`
+        # piped from something, and running it here reads an empty stream.
+        if value == "-":
+            return True
+        if value and not pathlib.Path(value).expanduser().exists():
+            return True
+    return False
+
+
 def _missing_a_required_option(command, argv: list[str]) -> bool:
     """`datastore add NFS-06` — the rest of the example is behind an HTML span.
 
@@ -175,6 +221,8 @@ def _runnable() -> list[tuple[str, str, list[str]]]:
             continue                     # `vm info` in a sentence about `vm info`
         if _missing_a_required_option(command, argv):
             continue                     # an example cut before the options that make it valid
+        if _names_a_local_file_that_is_not_here(command, path, argv):
+            continue                     # the reader's own ISO, JSON or key file
         if any(marker in line for marker in FIXTURE_CANNOT):
             continue
         out.append((source, line, argv))

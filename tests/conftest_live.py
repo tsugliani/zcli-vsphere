@@ -225,7 +225,7 @@ def target(live_config, live_session):
 
 
 @pytest.fixture(scope="module")
-def scratch_vm(live_session, target, mutating):
+def scratch_vm(request, live_session, target, mutating):
     """A tiny VM this run owns, for exercising device, power and command paths.
 
     Here rather than in one test file because two of them want it now: the library tier
@@ -237,7 +237,11 @@ def scratch_vm(live_session, target, mutating):
 
     from zcli_vsphere import ops
 
-    name = named("vm")
+    # Named after the module that asked for it. One name per run was fine while one file
+    # used this; the moment a second did, both modules created `…-vm` in the same folder,
+    # vCenter allowed the duplicate, and every command that resolved the name afterwards
+    # found two objects and refused.
+    name = named(f"vm-{request.module.__name__.rsplit('.', 1)[-1].removeprefix('test_')}")
     spec = vim.vm.ConfigSpec(
         name=name,
         memoryMB=128,

@@ -87,6 +87,28 @@ def vm_info(
     render.sections(blocks)
 
 
+def _attached_iso(vm) -> str | None:
+    """The datastore path of the ISO in the first CD drive that has one.
+
+    Attached, not *connected* — the two differ and the answer here is the first. The page's
+    `flags` chip asks the other question, because a connected ISO is why a VM will not
+    vMotion; a powered-off VM's `connectable.connected` is false and its ISO is still
+    attached, which is exactly the state a machine reading this back after
+    `vm hw iso` finds itself in.
+    """
+    from pyVmomi import vim as _vim
+
+    from .. import ops
+
+    if vm is None:
+        return None
+    for device in ops.cdroms(vm):
+        backing = getattr(device, "backing", None)
+        if isinstance(backing, _vim.vm.device.VirtualCdrom.IsoBackingInfo):
+            return backing.fileName or None
+    return None
+
+
 def _vm_blocks(row: dict, session) -> list:
     """The VM page, from `pageview`, plus `IDS` — which is the page's `^Y` pane, printed
     inline because a terminal has no pane to open.
@@ -318,6 +340,11 @@ def _vm_data(session, row: dict) -> dict:
             "power": row.get("runtime.powerState"),
             "annotation": row.get("config.annotation") or None,
             "template": bool(row.get("config.template")),
+            # The page draws this as a chip — `CDROM · debian.iso`, loudly, because it is
+            # why the VM will not vMotion — and the payload said nothing at all. A script
+            # that has just run `datastore files upload` and `vm hw iso` has no other way
+            # to read back what it attached.
+            "iso": _attached_iso(vm),
         },
         "placement": {
             "host": session.path(host._moId).rsplit("/", 1)[-1] if host else None,
