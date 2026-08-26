@@ -1831,8 +1831,9 @@ CHAPTER_PAGES: tuple[Page, ...] = (
           procedure starts by selecting a folder — <em>&quot;You must upload a vmdk file to
           virtual machine home folder&quot;</em> — because every folder on vSAN is its own
           object, and a file beside them belongs to none of them. It also inherits the
-          datastore&#x27;s default storage policy rather than any policy it had
-          before.</p>
+          datastore&#x27;s default storage policy rather than any policy it had before —
+          which is the sentence the tool&#x27;s refusal used to carry and this page carries
+          instead, because a refusal is read in a hurry.</p>
           <p>So the sequence is a directory first, then the file into it. Both spellings of
           the target work, and the file keeps its own name when the target is a
           folder:</p>
@@ -1844,9 +1845,7 @@ $ zcli-vsphere datastore files upload ./zbox-13.6.ova mgmt-domain-cl01-ds-vsan01
    <span class="g">✓</span> wrote       mgmt-domain-cl01-ds-vsan01:/ISOS/zbox-13.6.ova   1003 MB
 
 $ zcli-vsphere datastore files upload ./zbox-13.6.ova mgmt-domain-cl01-ds-vsan01:/plop
-   <span class="r">✗ usage</span>  mgmt-domain-cl01-ds-vsan01 does not allow uploading to the root directory
-           <span class="m">You must upload a vmdk file to virtual machine home folder on a vSAN datastore,
-           it will also inherit the default storage policy.</span>
+   <span class="r">✗ usage</span>  vSAN does not allow uploading to the root directory
            fix: zcli-vsphere datastore files mkdir mgmt-domain-cl01-ds-vsan01:/ISOS</pre>
           <p class="aside">The refusal happens before a byte leaves, because the
           datastore&#x27;s type is on its row and the target&#x27;s parent is either the root

@@ -800,10 +800,14 @@ def print_error(exc, *, verbose: bool = False) -> None:
     """
     out = err_console()
     out.print()
+    # The whole first line is red, glyph, label and message alike. It used to stop at the
+    # label — the message was `ink`, the colour of ordinary text — on the reasoning that the
+    # glyph and the label already carry the state. They do, and the line still did not read
+    # as a failure: what somebody scans for is the *sentence*, and it looked like output.
     head = Text("  ✗ ", style="crit")
     head.append(exc.label, style="crit")
     head.append("  ")
-    head.append(exc.message, style="ink")
+    head.append(exc.message, style="crit")
     out.print(head)
 
     pad = " " * (len(exc.label) + 6)

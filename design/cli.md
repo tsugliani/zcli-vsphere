@@ -231,6 +231,10 @@ not found, `5` the vSphere task failed, `6` aborted, `7` partial.
 - A bulk operation that partly succeeded exits `7` and says what landed — not `0`, and not
   `1` for the whole batch.
 - Never `--verbose`-only. A failure explains itself at the default level.
+- **The first line is red in full** — glyph, label and message. What is scanned for is the
+  sentence, not the mark in front of it; a message in the colour of ordinary text reads as
+  output. What follows it does not compete: the detail is quieter, the `fix:` line is the
+  one thing lit in the accent, because that is what to do next.
 
 **Impact** — Everything scripted against this tool branches on these. They are the most
 load-bearing thing on this page.

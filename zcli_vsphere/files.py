@@ -422,17 +422,15 @@ def refuse_a_file_at_a_vsan_root(store_type: str, target: DsPath) -> None:
     a gigabyte of ISO fails a minute in with nothing that says why.
 
     Knowable in advance, so it is answered in advance: the type is on the datastore's row
-    and the target's parent is either the root or it is not. The wording of the detail is
-    Broadcom's own, from their page on uploading to a vSAN datastore — which the website's
-    vSAN reference links, so the sentence is here and the citation is where somebody
-    reading about vSAN will meet it.
+    and the target's parent is either the root or it is not.
     """
     if str(store_type).lower() != "vsan" or target.parent.path:
         return
+    # One line, and the fix under it. The explanation — Broadcom's own sentence about the
+    # VM home folder and the policy an uploaded vmdk inherits — is on the website's vSAN
+    # reference, where somebody reading about vSAN meets it. A refusal is read in a hurry.
     raise UsageError(
-        f"{target.store} does not allow uploading to the root directory",
-        detail="You must upload a vmdk file to virtual machine home folder on a vSAN "
-               "datastore, it will also inherit the default storage policy.",
+        "vSAN does not allow uploading to the root directory",
         hint=f"zcli-vsphere datastore files mkdir {target.store}:/ISOS",
     )
 
