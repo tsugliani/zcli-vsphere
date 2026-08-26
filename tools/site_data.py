@@ -1169,7 +1169,7 @@ TOPICS: tuple[Page, ...] = (
         slug="changelog",
         title="Changelog",
         blurb="Every release, and what it looks like",
-        intro="""<div class="prose wide-prose">Each release, newest first: the handful of
+        intro="""<div class="prose">Each release, newest first: the handful of
         changes worth looking at, shown on both surfaces, followed by everything else that
         went into it. The list is read from <code>CHANGELOG.md</code> — the file in the
         repository is the changelog, and this page is that file with the pictures
@@ -1762,7 +1762,7 @@ USE_CASE_PAGES: tuple[Page, ...] = (
                 command="zcli-vsphere --all-envs find zbox",
             ),
         ),
-        extra="""<div class="prose wide-prose"><p><strong>What it saved.</strong> Four
+        extra="""<div class="prose"><p><strong>What it saved.</strong> Four
         client logins, a search that cannot take an address, and the tab-juggling that goes
         with them. The answer is a path you can paste into the next command.</p></div>""",
     ),
@@ -1804,7 +1804,7 @@ USE_CASE_PAGES: tuple[Page, ...] = (
                 command="zcli-vsphere --dry-run datastore rm NFS-05",
             ),
         ),
-        extra="""<div class="prose wide-prose"><p><strong>What it saved.</strong> Four
+        extra="""<div class="prose"><p><strong>What it saved.</strong> Four
         wizards, and the twenty minutes that go into working out which of the three
         identical error messages meant the export was denied.</p></div>""",
     ),
@@ -1829,7 +1829,7 @@ USE_CASE_PAGES: tuple[Page, ...] = (
                 command="zcli-vsphere host info esxi11.zcli-qa.zpod.io -s evacuation",
             ),
         ),
-        extra="""<div class="prose wide-prose"><p><strong>What it saved.</strong> The
+        extra="""<div class="prose"><p><strong>What it saved.</strong> The
         Friday evening where the host sits at 60% evacuated and the last four VMs will not
         move.</p></div>""",
     ),
@@ -1856,7 +1856,7 @@ USE_CASE_PAGES: tuple[Page, ...] = (
                 command="zcli-vsphere vm guest get-all zbox-36 -d com.zpod.fw",
             ),
         ),
-        extra="""<div class="prose wide-prose"><p><strong>What it saved.</strong> A console
+        extra="""<div class="prose"><p><strong>What it saved.</strong> A console
         session typed one character at a time through a browser, or a maintenance window
         spent moving a cable.</p></div>""",
     ),
@@ -1937,7 +1937,7 @@ def reference_chapters() -> tuple[Page, ...]:
         if base is None:
             title, blurb, prose, _subs = sections[anchors[0]]
             base = Page(slug=chapter, title=title, blurb=blurb,
-                        intro=f'<div class="prose wide-prose">{prose}</div>')
+                        intro=f'<div class="prose">{prose}</div>')
         # A chapter with sections of its own takes them and drops the topic page's old
         # summary cases: they were written *because* the detail was three clicks away, and
         # the detail is now the paragraph below them — `op-actions` and `actions` were the

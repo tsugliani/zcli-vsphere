@@ -373,7 +373,7 @@ def release_page_html(page: Page) -> str:
     return f"""<header class="page-head">
       <p class="eyebrow">{html_mod.escape(label)}</p>
       <h1>{html_mod.escape(title)}</h1>
-      <div class="prose wide-prose">{headline}</div>
+      <div class="prose">{headline}</div>
     </header>
     {shown}
     {gallery_html(version, page.slug)}
@@ -583,11 +583,15 @@ body.wide{--width:100%;}
 h1{font-size:1.9rem;margin:.2em 0 .4em;}
 h3{font-size:1.15rem;margin:0 0 .3em;}
 .page-head{margin-bottom:34px;padding-bottom:22px;border-bottom:1px solid var(--line);}
-.page-head p{color:var(--muted);max-width:70ch;}
-.prose{color:var(--muted);max-width:80ch;margin-bottom:14px;}
+.page-head p{color:var(--muted);}
+/* No measure cap. Every one of these had one — 70ch, 80ch, 88ch, 66ch, 62ch — and
+   the page's own column is 1180px, so a paragraph stopped two hundred pixels short of the
+   card it was inside and the site read as though the text had been cut. The column is the
+   measure; there is one of it, in `--width`, and it is the only place to change it. */
+.prose{color:var(--muted);margin-bottom:14px;}
 .prose em{color:var(--ink);font-style:normal;}
 .note{color:var(--muted);font-size:.9rem;border-left:2px solid var(--line);
-  padding-left:12px;margin-top:14px;max-width:80ch;}
+  padding-left:12px;margin-top:14px;}
 
 /* ── the front page ─────────────────────────────────────────────────────────
    A hero, a gallery of real captures, three columns and one call to action. Everything
@@ -595,7 +599,7 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
    and a command, and the rest of the site is written for somebody who has. */
 .hero{padding:46px 0 34px;border-bottom:1px solid var(--line);margin-bottom:34px;}
 .hero h1{font-size:2.1rem;line-height:1.22;margin:10px 0 16px;max-width:22ch;}
-.hero .lede{color:var(--muted);max-width:66ch;font-size:1.03rem;margin:0 0 24px;}
+.hero .lede{color:var(--muted);max-width:78ch;font-size:1.03rem;margin:0 0 24px;}
 .hero .lede em{color:var(--ink);font-style:normal;}
 .hero-cmd{display:inline-flex;align-items:center;gap:10px;background:var(--term-bg);
   border:1px solid var(--line);border-radius:10px;padding:11px 16px;font-family:'zmono',ui-monospace,monospace;
@@ -603,7 +607,7 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .hero-cmd span{color:var(--green);}
 .hero-cmd code{color:var(--ink);background:none;padding:0;}
 .hero-cmd em{color:var(--muted);font-style:normal;font-size:.82rem;font-family:inherit;}
-.hero-note{color:var(--muted);max-width:62ch;font-size:.88rem;margin:-12px 0 20px;}
+.hero-note{color:var(--muted);font-size:.88rem;margin:-12px 0 20px;}
 .hero-note a{color:var(--accent);}
 .btns{display:flex;flex-wrap:wrap;gap:10px;}
 .btn{display:inline-block;padding:10px 18px;border-radius:9px;border:1px solid var(--line);
@@ -702,13 +706,13 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
   padding-bottom:8px;margin-bottom:6px;}
 .relhead h2{margin:0;font-size:1.5rem;color:var(--accent);}
 .reldate{color:var(--muted);font-size:.84rem;}
-.relhead-line{color:var(--ink);font-size:1.02rem;margin:0 0 22px;max-width:80ch;}
+.relhead-line{color:var(--ink);font-size:1.02rem;margin:0 0 22px;}
 .relrest{border:1px solid var(--line);border-radius:12px;background:var(--panel);
   padding:0 22px;margin:8px 0 0;}
 .relrest summary{cursor:pointer;padding:14px 0;color:var(--muted);font-size:.9rem;}
 .relrest summary:hover{color:var(--accent);}
 .relrest[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px;}
-.relbody{padding:0 0 18px;max-width:88ch;}
+.relbody{padding:0 0 18px;}
 .relbody h3{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;
   color:var(--accent);margin:20px 0 6px;}
 .relbody ul{margin:0;padding-left:20px;}
@@ -775,7 +779,7 @@ pre.term .b{color:var(--blue);} pre.term .v{color:var(--violet);}
   border:1px solid var(--line);border-radius:6px;padding:.25em .6em;font:inherit;
   font-size:.78rem;cursor:pointer;}
 .theme-toggle:hover{color:var(--ink);border-color:var(--muted);}
-.aside{color:var(--muted);border-left:2px solid var(--line);padding-left:14px;max-width:80ch;}
+.aside{color:var(--muted);border-left:2px solid var(--line);padding-left:14px;}
 table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.9rem;}
 td,th{border-top:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;}
 td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85rem;}

@@ -57,11 +57,15 @@ body.wide{--width:100%;}
 h1{font-size:1.9rem;margin:.2em 0 .4em;}
 h3{font-size:1.15rem;margin:0 0 .3em;}
 .page-head{margin-bottom:34px;padding-bottom:22px;border-bottom:1px solid var(--line);}
-.page-head p{color:var(--muted);max-width:70ch;}
-.prose{color:var(--muted);max-width:80ch;margin-bottom:14px;}
+.page-head p{color:var(--muted);}
+/* No measure cap. Every one of these had one — 70ch, 80ch, 88ch, 66ch, 62ch — and
+   the page's own column is 1180px, so a paragraph stopped two hundred pixels short of the
+   card it was inside and the site read as though the text had been cut. The column is the
+   measure; there is one of it, in `--width`, and it is the only place to change it. */
+.prose{color:var(--muted);margin-bottom:14px;}
 .prose em{color:var(--ink);font-style:normal;}
 .note{color:var(--muted);font-size:.9rem;border-left:2px solid var(--line);
-  padding-left:12px;margin-top:14px;max-width:80ch;}
+  padding-left:12px;margin-top:14px;}
 
 /* ── the front page ─────────────────────────────────────────────────────────
    A hero, a gallery of real captures, three columns and one call to action. Everything
@@ -69,7 +73,7 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
    and a command, and the rest of the site is written for somebody who has. */
 .hero{padding:46px 0 34px;border-bottom:1px solid var(--line);margin-bottom:34px;}
 .hero h1{font-size:2.1rem;line-height:1.22;margin:10px 0 16px;max-width:22ch;}
-.hero .lede{color:var(--muted);max-width:66ch;font-size:1.03rem;margin:0 0 24px;}
+.hero .lede{color:var(--muted);max-width:78ch;font-size:1.03rem;margin:0 0 24px;}
 .hero .lede em{color:var(--ink);font-style:normal;}
 .hero-cmd{display:inline-flex;align-items:center;gap:10px;background:var(--term-bg);
   border:1px solid var(--line);border-radius:10px;padding:11px 16px;font-family:'zmono',ui-monospace,monospace;
@@ -77,7 +81,7 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .hero-cmd span{color:var(--green);}
 .hero-cmd code{color:var(--ink);background:none;padding:0;}
 .hero-cmd em{color:var(--muted);font-style:normal;font-size:.82rem;font-family:inherit;}
-.hero-note{color:var(--muted);max-width:62ch;font-size:.88rem;margin:-12px 0 20px;}
+.hero-note{color:var(--muted);font-size:.88rem;margin:-12px 0 20px;}
 .hero-note a{color:var(--accent);}
 .btns{display:flex;flex-wrap:wrap;gap:10px;}
 .btn{display:inline-block;padding:10px 18px;border-radius:9px;border:1px solid var(--line);
@@ -176,13 +180,13 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
   padding-bottom:8px;margin-bottom:6px;}
 .relhead h2{margin:0;font-size:1.5rem;color:var(--accent);}
 .reldate{color:var(--muted);font-size:.84rem;}
-.relhead-line{color:var(--ink);font-size:1.02rem;margin:0 0 22px;max-width:80ch;}
+.relhead-line{color:var(--ink);font-size:1.02rem;margin:0 0 22px;}
 .relrest{border:1px solid var(--line);border-radius:12px;background:var(--panel);
   padding:0 22px;margin:8px 0 0;}
 .relrest summary{cursor:pointer;padding:14px 0;color:var(--muted);font-size:.9rem;}
 .relrest summary:hover{color:var(--accent);}
 .relrest[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px;}
-.relbody{padding:0 0 18px;max-width:88ch;}
+.relbody{padding:0 0 18px;}
 .relbody h3{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;
   color:var(--accent);margin:20px 0 6px;}
 .relbody ul{margin:0;padding-left:20px;}
@@ -249,7 +253,7 @@ pre.term .b{color:var(--blue);} pre.term .v{color:var(--violet);}
   border:1px solid var(--line);border-radius:6px;padding:.25em .6em;font:inherit;
   font-size:.78rem;cursor:pointer;}
 .theme-toggle:hover{color:var(--ink);border-color:var(--muted);}
-.aside{color:var(--muted);border-left:2px solid var(--line);padding-left:14px;max-width:80ch;}
+.aside{color:var(--muted);border-left:2px solid var(--line);padding-left:14px;}
 table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.9rem;}
 td,th{border-top:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;}
 td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85rem;}
@@ -2925,7 +2929,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 </pre></div></div>
       
     </article>
-    <div class="prose wide-prose"><p><strong>What it saved.</strong> Four
+    <div class="prose"><p><strong>What it saved.</strong> Four
         client logins, a search that cannot take an address, and the tab-juggling that goes
         with them. The answer is a path you can paste into the next command.</p></div></section>
 <section data-page="uc-nfs" hidden><header class="page-head">
@@ -3409,7 +3413,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 </pre></div></div>
       
     </article>
-    <div class="prose wide-prose"><p><strong>What it saved.</strong> Four
+    <div class="prose"><p><strong>What it saved.</strong> Four
         wizards, and the twenty minutes that go into working out which of the three
         identical error messages meant the export was denied.</p></div></section>
 <section data-page="uc-maintenance" hidden><header class="page-head">
@@ -3651,7 +3655,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 </pre></div></div>
       
     </article>
-    <div class="prose wide-prose"><p><strong>What it saved.</strong> The
+    <div class="prose"><p><strong>What it saved.</strong> The
         Friday evening where the host sits at 60% evacuated and the last four VMs will not
         move.</p></div></section>
 <section data-page="uc-datasets" hidden><header class="page-head">
@@ -3684,7 +3688,7 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
 </pre></div></div>
       
     </article>
-    <div class="prose wide-prose"><p><strong>What it saved.</strong> A console
+    <div class="prose"><p><strong>What it saved.</strong> A console
         session typed one character at a time through a browser, or a maintenance window
         spent moving a cable.</p></div></section>
 <section data-page="reference" hidden><header class="page-head">
@@ -25562,7 +25566,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
 <section data-page="changelog" hidden><header class="page-head">
       <p class="eyebrow">Every release, and what it looks like</p>
       <h1>Changelog</h1>
-      <div class="prose wide-prose">Each release, newest first: the handful of
+      <div class="prose">Each release, newest first: the handful of
         changes worth looking at, shown on both surfaces, followed by everything else that
         went into it. The list is read from <code>CHANGELOG.md</code> — the file in the
         repository is the changelog, and this page is that file with the pictures
@@ -26573,7 +26577,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
 <section data-page="changelog-main" hidden><header class="page-head">
       <p class="eyebrow">Unreleased</p>
       <h1>Current main branch</h1>
-      <div class="prose wide-prose">What has landed on <code>main</code> since the last release. When one is cut this becomes that version's page, unchanged.</div>
+      <div class="prose">What has landed on <code>main</code> since the last release. When one is cut this becomes that version's page, unchanged.</div>
     </header>
     
     <section class="gallery">
@@ -27818,7 +27822,7 @@ $ zcli-vsphere -e cloud host info esxi11.cloud.zpod.io | sed -n '/EVACUATION/,/^
 <section data-page="changelog-0-3-2" hidden><header class="page-head">
       <p class="eyebrow">Released 2026-08-25</p>
       <h1>v0.3.2</h1>
-      <div class="prose wide-prose">A datastore can be removed from a host again — guarded rather than refused — datastore clusters are a type the tool lists and reads, and every view redraws itself when the vCenter changes rather than only the tree.</div>
+      <div class="prose">A datastore can be removed from a host again — guarded rather than refused — datastore clusters are a type the tool lists and reads, and every view redraws itself when the vCenter changes rather than only the tree.</div>
     </header>
     <article class="case" id="rel-032-remove" data-surface="tui">
       <h3>Removing an NFS datastore, guarded rather than refused</h3>
@@ -30122,7 +30126,7 @@ because a cache that changes the output is not a cache.</p>
 <section data-page="changelog-0-3-1" hidden><header class="page-head">
       <p class="eyebrow">Released 2026-08-24</p>
       <h1>v0.3.1</h1>
-      <div class="prose wide-prose">Every picture on this site is now one estate: the pane and the command beside it are the same object, in the same vCenter. Plus the hardware upgrade the tool could report and not perform.</div>
+      <div class="prose">Every picture on this site is now one estate: the pane and the command beside it are the same object, in the same vCenter. Plus the hardware upgrade the tool could report and not perform.</div>
     </header>
     <article class="case" id="rel-031-parity" data-surface="tui">
       <h3>The same object on both sides of the page</h3>
@@ -32140,7 +32144,7 @@ be a level nobody could describe.</p>
 <section data-page="changelog-0-3-0" hidden><header class="page-head">
       <p class="eyebrow">Released 2026-08-23</p>
       <h1>v0.3.0</h1>
-      <div class="prose wide-prose">Configure a machine that has no network path to it — and let it answer back. Plus a command tree swept for names that meant two things.</div>
+      <div class="prose">Configure a machine that has no network path to it — and let it answer back. Plus a command tree swept for names that meant two things.</div>
     </header>
     <article class="case" id="rel-030-datasets" data-surface="cli">
       <h3>A firewall you cannot reach, configured anyway</h3>
@@ -33895,7 +33899,7 @@ the payload now, with the environment named on stderr.</p>
 <section data-page="changelog-0-2-5" hidden><header class="page-head">
       <p class="eyebrow">Released 2026-08-21</p>
       <h1>v0.2.5</h1>
-      <div class="prose wide-prose">Storage vMotion, NFS datastores mounted where they are missing, and a command tree that reads the same way everywhere.</div>
+      <div class="prose">Storage vMotion, NFS datastores mounted where they are missing, and a command tree that reads the same way everywhere.</div>
     </header>
     <article class="case" id="rel-025-svmotion" data-surface="tui">
       <h3>Storage vMotion, with the number that decides it</h3>
@@ -36302,7 +36306,7 @@ the rest of the tool now reads.</p>
 <section data-page="changelog-0-2-4" hidden><header class="page-head">
       <p class="eyebrow">Released 2026-08-21</p>
       <h1>v0.2.4</h1>
-      <div class="prose wide-prose">A light theme on both surfaces and on this site, NFS datastores mounted on the hosts that are missing them, and faults that say what the host actually said.</div>
+      <div class="prose">A light theme on both surfaces and on this site, NFS datastores mounted on the hosts that are missing them, and faults that say what the host actually said.</div>
     </header>
     <article class="case" id="rel-024-light" data-surface="tui">
       <h3>A light theme — this tool&#x27;s own, not somebody else&#x27;s</h3>
@@ -38253,7 +38257,7 @@ draw; a test walks every module in the package and fails on the next one.</p>
 <section data-page="changelog-0-2-3" hidden><header class="page-head">
       <p class="eyebrow">Released 2026-08-20</p>
       <h1>v0.2.3</h1>
-      <div class="prose wide-prose">Two days of using the tool in anger, and the list of everything it got wrong: snapshots came back read-only, --json returns data rather than pictures of it, and every reading command answers for every vCenter you name.</div>
+      <div class="prose">Two days of using the tool in anger, and the list of everything it got wrong: snapshots came back read-only, --json returns data rather than pictures of it, and every reading command answers for every vCenter you name.</div>
     </header>
     <article class="case" id="rel-023-snapshots" data-surface="tui">
       <h3>Snapshots, reading and only reading</h3>
@@ -40934,7 +40938,7 @@ exactly the value most likely to be longer than that. The padding is a minimum n
 <section data-page="changelog-0-2-2" hidden><header class="page-head">
       <p class="eyebrow">Released 2026-08-19</p>
       <h1>v0.2.2</h1>
-      <div class="prose wide-prose">Activity reads like a log — the newest at the bottom, with the day it happened — and every command on this site comes with its output as text.</div>
+      <div class="prose">Activity reads like a log — the newest at the bottom, with the day it happened — and every command on this site comes with its output as text.</div>
     </header>
     <article class="case" id="rel-022-tasks" data-surface="tui">
       <h3>Tasks: the recent ones, and which day they happened</h3>
@@ -42553,7 +42557,7 @@ per-object listing is exactly where the count is one.</p>
 <section data-page="changelog-0-2-1" hidden><header class="page-head">
       <p class="eyebrow">Released 2026-08-19</p>
       <h1>v0.2.1</h1>
-      <div class="prose wide-prose">Panels open before their data does, and a captured command is text you can select.</div>
+      <div class="prose">Panels open before their data does, and a captured command is text you can select.</div>
     </header>
     <article class="case" id="rel-021-instant" data-surface="tui">
       <h3>Every panel switch is instant</h3>
@@ -44280,7 +44284,7 @@ bytes. Refused alongside <code>--json</code>, for the same reason <code>--svg</c
 <section data-page="changelog-0-2-0" hidden><header class="page-head">
       <p class="eyebrow">Released 2026-08-15</p>
       <h1>v0.2.0</h1>
-      <div class="prose wide-prose">The release where the two surfaces became one tool.</div>
+      <div class="prose">The release where the two surfaces became one tool.</div>
     </header>
     <article class="case" id="rel-020-sections" data-surface="tui">
       <h3>The CLI shows everything the detail page does</h3>
