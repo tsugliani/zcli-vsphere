@@ -256,15 +256,18 @@ def browse(session, datastore, path: DsPath, *, recursive: bool = False) -> list
     browser = datastore.browser
     spec = _search_spec()
     try:
+        # `quiet`: a search that finds nothing is this function's *answer* — it becomes a
+        # `NotFound` the callers handle — and logging it at ERROR printed three red lines
+        # through the middle of an upload that then succeeded.
         if recursive:
             results = ops.task(browser.SearchDatastoreSubFolders_Task(
-                datastorePath=path.vsphere, searchSpec=spec))
+                datastorePath=path.vsphere, searchSpec=spec), quiet=True)
             rows: list[Entry] = []
             for result in results or []:
                 rows.extend(_entries(path.store, result))
             return rows
         return _entries(path.store, ops.task(browser.SearchDatastore_Task(
-            datastorePath=path.vsphere, searchSpec=spec)))
+            datastorePath=path.vsphere, searchSpec=spec), quiet=True))
     except vim.fault.FileNotFound as exc:
         raise NotFound(f"no such directory: {path.display}") from exc
     except vim.fault.InvalidDatastore as exc:
@@ -372,6 +375,9 @@ def upload(session, datastore, local: Path, path: DsPath, *,
 
     target = lands_at(session, datastore, local, path)
     refuse_a_file_at_a_vsan_root(store_type, target)
+    # Belt and braces: a caller that did not create the directory itself still gets one,
+    # rather than relying on the endpoint's own silent `mkdir -p`.
+    ensure_directory(session, datastore, target)
     if not force and exists(session, datastore, target):
         raise UsageError(
             f"{target.display} is already there",
@@ -433,6 +439,25 @@ def refuse_a_file_at_a_vsan_root(store_type: str, target: DsPath) -> None:
         "vSAN does not allow uploading to the root directory",
         hint=f"zcli-vsphere datastore files mkdir {target.store}:/ISOS",
     )
+
+
+def ensure_directory(session, datastore, target: DsPath) -> DsPath | None:
+    """Make the directory a file is about to go into, and say which one was made.
+
+    vCenter's file endpoint creates missing directories on its own, which is convenient and
+    silent: `upload x.ova NFS-02:/nonexistent/file.ova` worked, said nothing about the
+    directory, and printed three "was not found" errors from the probes on the way. Doing
+    it deliberately means the operator is told — a folder appearing on a shared datastore
+    is a change worth one line — and it is the same `mkdir` the command offers, parents
+    included.
+
+    Returns the directory it created, or `None` when there was nothing to do.
+    """
+    parent = target.parent
+    if not parent.path or exists(session, datastore, parent):
+        return None
+    mkdir(session, datastore, parent)
+    return parent
 
 
 def lands_at(session, datastore, local: Path, path: DsPath) -> DsPath:
@@ -543,6 +568,6 @@ def tree(session, datastore, path: DsPath, *, depth: int = 2, workers: int = FAN
     return walk
 
 
-__all__ = ["CHUNK", "DsPath", "Entry", "Progress", "Walk", "browse", "exists", "kind_of",
-           "lands_at", "mkdir", "refuse_a_file_at_a_vsan_root", "total_size", "tree",
-           "upload"]
+__all__ = ["CHUNK", "DsPath", "Entry", "Progress", "Walk", "browse", "ensure_directory",
+           "exists", "kind_of", "lands_at", "mkdir", "refuse_a_file_at_a_vsan_root",
+           "total_size", "tree", "upload"]

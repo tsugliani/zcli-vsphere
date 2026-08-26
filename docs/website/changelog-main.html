@@ -1064,6 +1064,14 @@ now — <em>&quot;vSAN does not allow uploading to the root directory&quot;</em>
 makes a place for it under it and nothing else in red. The dry run refuses it too, rather
 than printing a plan for a transfer that cannot work, and the website's vSAN reference
 gained a section on why, with Broadcom's own page linked.</li>
+<li><strong>An upload into a directory that does not exist yet said nothing about creating it, and
+printed three errors on the way.</strong> vCenter's file endpoint makes missing directories
+itself, silently, so <code>upload x.ova NFS-02:/nonexistent/file.ova</code> worked — while three red
+<em>File [NFS-02] nonexistent was not found</em> lines from the probes ran through the middle of
+the progress bar. The directory is created deliberately now, with a line saying so before
+the transfer (<code>✓ created  NFS-02:/nonexistent  it was not there</code>), the dry run names it
+as <code>creating</code> and the payload as <code>creates</code>, and a datastore search that finds nothing logs
+at DEBUG rather than ERROR — it is the question <code>browse</code> is asking, not an incident.</li>
 <li><strong><code>datastore files upload</code> into a directory failed on vSAN.</strong> <code>upload x.ova vsan01:/SPECIAL/</code> answered <em>HTTP 405 Method Not Allowed</em> while the same command against
 NFS worked, and naming the file explicitly worked on both. On vSAN a directory <em>is</em> an
 object UUID and the name anybody uses is a symlink beside it, so asking &quot;is there an

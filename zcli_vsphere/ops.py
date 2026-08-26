@@ -46,13 +46,19 @@ def _task_subject(handle) -> str:
         return "task"
 
 
-def task(handle, *, timeout: int = 1800, poll: float = 0.4) -> object:
+def task(handle, *, timeout: int = 1800, poll: float = 0.4, quiet: bool = False) -> object:
     """Wait for a vSphere task, translating the outcome into our error family.
 
     Every mutation in this module funnels through here, which is why the logging lives
     here and not at forty call sites: one line before and one after covers powering on a
     VM, growing a disk, moving a NIC and entering maintenance mode alike, and cannot fall
     out of step with an operation somebody adds later.
+
+    `quiet` is for the tasks whose failure is an *answer*. Searching a datastore for a
+    directory that is not there is a question, not an incident — and it printed three red
+    ERROR lines through the middle of an upload's progress bar, one per probe, for a
+    command that then worked. The exception is raised either way; only the log line drops
+    to DEBUG.
     """
     subject = _task_subject(handle)
     started = time.monotonic()
@@ -71,7 +77,8 @@ def task(handle, *, timeout: int = 1800, poll: float = 0.4) -> object:
         if state == vim.TaskInfo.State.error:
             fault = handle.info.error
             detail = fault_text(fault)
-            log.error(f"task {subject} failed after {time.monotonic() - started:.1f}s: {detail}")
+            say = log.debug if quiet else log.error
+            say(f"task {subject} failed after {time.monotonic() - started:.1f}s: {detail}")
             raise TaskFailed(
                 handle.info.descriptionId or "task failed",
                 detail=detail,

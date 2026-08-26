@@ -554,3 +554,60 @@ def test_only_vsan_refuses_a_file_at_its_root():
 
     # Deeper than the root is fine on vSAN too.
     files_mod.refuse_a_file_at_a_vsan_root("vsan", files_mod.DsPath("vsan01", "ISOS/x.iso"))
+
+
+def test_a_missing_directory_is_created_and_said_rather_than_conjured(monkeypatch, tmp_path):
+    """Reported: `upload x.ova NFS-02:/nonexistent/file.ova` worked, said nothing about the
+    directory, and printed three red *was not found* errors from the probes on the way.
+
+    vCenter's file endpoint makes missing directories on its own, silently. A folder
+    appearing on a shared datastore is a change worth a line, so it is made deliberately —
+    the same `mkdir` the command offers, parents included — and named in the plan.
+    """
+    source = tmp_path / "zbox-13.6.ova"
+    source.write_bytes(b"x" * 16)
+
+    result, out = cli(monkeypatch, ["--dry-run", "datastore", "files", "upload",
+                                    str(source), "NFS-05:/brand/new/place/x.ova"])
+
+    assert result.exit_code == 0, out
+    assert "creating" in out
+    assert "NFS-05:/brand/new/place" in out
+
+
+def test_the_plan_says_nothing_about_a_directory_that_is_already_there(monkeypatch,
+                                                                      tmp_path):
+    source = tmp_path / "x.ova"
+    source.write_bytes(b"x" * 16)
+
+    _result, out = cli(monkeypatch, ["--dry-run", "datastore", "files", "upload",
+                                     str(source), "NFS-05:/ISOS/x.ova"])
+    assert "creating" not in out
+
+
+def test_the_payload_names_the_directory_it_would_create(monkeypatch, tmp_path):
+    source = tmp_path / "x.ova"
+    source.write_bytes(b"x" * 16)
+
+    _result, out = cli(monkeypatch, ["--dry-run", "--json", "datastore", "files", "upload",
+                                     str(source), "NFS-05:/brand/new/x.ova"])
+    payload = json.loads(out)
+    assert payload["creates"] == "NFS-05:/brand/new"
+
+    _result, out = cli(monkeypatch, ["--dry-run", "--json", "datastore", "files", "upload",
+                                     str(source), "NFS-05:/ISOS/x.ova"])
+    assert json.loads(out)["creates"] is None
+
+
+def test_a_search_that_finds_nothing_is_an_answer_not_an_incident():
+    """Three ERROR lines went through the middle of an upload's progress bar, one per probe,
+    for a command that then succeeded. A missing directory is what `browse` is asking about;
+    the exception still travels, only the log line drops to DEBUG."""
+    import inspect
+
+    from zcli_vsphere import files as files_mod
+    from zcli_vsphere import ops
+
+    assert "quiet" in inspect.signature(ops.task).parameters
+    source = inspect.getsource(files_mod.browse)
+    assert source.count("quiet=True") == 2, "both searches ask for the quiet form"

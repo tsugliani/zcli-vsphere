@@ -247,10 +247,16 @@ def files_upload(
     target = files.lands_at(session, row["obj"], source, where)
     files.refuse_a_file_at_a_vsan_root(row.get("summary.type", ""), target)
 
+    missing = (None if files.exists(session, row["obj"], target.parent)
+               else target.parent if target.parent.path else None)
+
     if state.dry_run:
         plan = {"dry_run": True, "action": "upload", "file": str(source),
                 "bytes": source.stat().st_size, "path": target.display,
-                "datastore_path": target.vsphere, "datastore": target.store}
+                "datastore_path": target.vsphere, "datastore": target.store,
+                # Named rather than implied: the endpoint would make it silently, and a
+                # folder appearing on a shared datastore is a change worth a line.
+                "creates": missing.display if missing else None}
         if state.as_json:
             render.print_json(plan)
             return
@@ -258,7 +264,8 @@ def files_upload(
         out.print()
         out.print(Padding(Text(f"would upload {source.name}", style="bold"), (0, 0, 1, 2)))
         fields = (("from", str(source)), ("to", target.display),
-                  ("size", human_bytes(plan["bytes"])))
+                  ("size", human_bytes(plan["bytes"])),
+                  *((("creating", missing.display),) if missing else ()))
         width = render.pad_column([label for label, _ in fields], minimum=6)
         for label, value in fields:
             line = Text("    ")
@@ -270,6 +277,11 @@ def files_upload(
 
     out = render.console()
     out.print()
+    if missing is not None:
+        # Before the bar, because it happens before the transfer and because a line that
+        # appears after a progress bar reads as something the transfer did.
+        files.ensure_directory(session, row["obj"], target)
+        render.step(out, "created", missing.display, "it was not there")
     columns = [
         TextColumn("   [dim]upload    [/dim]"),
         BarColumn(bar_width=28, complete_style=theme.GREEN),

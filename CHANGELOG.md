@@ -46,6 +46,14 @@ if it is stale.
   makes a place for it under it and nothing else in red. The dry run refuses it too, rather
   than printing a plan for a transfer that cannot work, and the website's vSAN reference
   gained a section on why, with Broadcom's own page linked.
+- **An upload into a directory that does not exist yet said nothing about creating it, and
+  printed three errors on the way.** vCenter's file endpoint makes missing directories
+  itself, silently, so `upload x.ova NFS-02:/nonexistent/file.ova` worked — while three red
+  *File [NFS-02] nonexistent was not found* lines from the probes ran through the middle of
+  the progress bar. The directory is created deliberately now, with a line saying so before
+  the transfer (`✓ created  NFS-02:/nonexistent  it was not there`), the dry run names it
+  as `creating` and the payload as `creates`, and a datastore search that finds nothing logs
+  at DEBUG rather than ERROR — it is the question `browse` is asking, not an incident.
 - **`datastore files upload` into a directory failed on vSAN.** `upload x.ova
   vsan01:/SPECIAL/` answered *HTTP 405 Method Not Allowed* while the same command against
   NFS worked, and naming the file explicitly worked on both. On vSAN a directory *is* an
