@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import pathlib
 import shlex
+from functools import cache
 
 import pytest
 
@@ -140,7 +141,40 @@ def _needs_an_argument(command) -> bool:
                for param in getattr(command, "params", []))
 
 
-def _names_a_local_file_that_is_not_here(command, path: str, argv: list[str]) -> bool:
+@cache
+def _in_the_repository() -> frozenset[str]:
+    """Every file this repository carries, as paths relative to its root.
+
+    Tracked files rather than files on disk, and that distinction is the whole point of
+    this function. See `_names_a_local_file`.
+    """
+    import subprocess
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    listed = subprocess.run(["git", "ls-files"], cwd=root,
+                            capture_output=True, text=True, check=False).stdout.split("\n")
+    return frozenset(name for name in listed if name)
+
+
+def _is_here(value: str) -> bool:
+    """Is this path something the repository carries?
+
+    Not `Path.exists()`, which was the test and which made **collection depend on the
+    working directory**. A 1 GB `zbox-13.6.ova` left in the root after a template run is
+    gitignored and invisible to `git status`, and it made two documented `upload` lines
+    collectable on that machine and nowhere else — so the test count differed by two
+    between a laptop and CI, and the README badge, which is checked against a count taken
+    on whichever machine ran it, went red on a number rather than on the code.
+    """
+    root = pathlib.Path(__file__).resolve().parent.parent
+    try:
+        relative = pathlib.Path(value).expanduser().resolve().relative_to(root)
+    except (ValueError, OSError):
+        return False
+    return str(relative) in _in_the_repository()
+
+
+def _names_a_local_file(command, path: str, argv: list[str]) -> bool:
     """A documented line whose *local* file argument the reader supplies.
 
     `datastore files upload ./debian.iso NFS-05:/ISOS` is a real command line and
@@ -148,6 +182,9 @@ def _names_a_local_file_that_is_not_here(command, path: str, argv: list[str]) ->
     exits 2 on the file rather than on anything the tool got wrong. Read off the parameter's
     declared type rather than guessed from the string: Click knows which arguments are paths
     and this scanner should not have to.
+
+    "Not here" means *the repository does not carry it*, on every machine — never "this
+    working directory happens not to have one".
     """
     def is_a_path(param) -> bool:
         # By the type's *name* rather than its class: Typer wraps Click's `Path` in its own
@@ -160,7 +197,7 @@ def _names_a_local_file_that_is_not_here(command, path: str, argv: list[str]) ->
     arguments = [param for param in getattr(command, "params", [])
                  if getattr(param, "param_type_name", "") == "argument"]
     for param, value in zip(arguments, positional, strict=False):
-        if is_a_path(param) and not pathlib.Path(value).expanduser().exists():
+        if is_a_path(param) and not _is_here(value):
             return True
     for index, token in enumerate(rest):
         if not token.startswith("-"):
@@ -175,7 +212,7 @@ def _names_a_local_file_that_is_not_here(command, path: str, argv: list[str]) ->
         # piped from something, and running it here reads an empty stream.
         if value == "-":
             return True
-        if value and not pathlib.Path(value).expanduser().exists():
+        if value and not _is_here(value):
             return True
     return False
 
@@ -224,7 +261,7 @@ def _runnable() -> list[tuple[str, str, list[str]]]:
             continue                     # `vm info` in a sentence about `vm info`
         if _missing_a_required_option(command, argv):
             continue                     # an example cut before the options that make it valid
-        if _names_a_local_file_that_is_not_here(command, path, argv):
+        if _names_a_local_file(command, path, argv):
             continue                     # the reader's own ISO, JSON or key file
         if any(marker in line for marker in FIXTURE_CANNOT):
             continue
@@ -298,3 +335,30 @@ def test_nothing_is_skipped_for_a_reason_that_stopped_applying():
     missing = sorted(text for text in DOCUMENTED_FAILURES
                      if not any(text in line for line in lines))
     assert not missing, f"these documented failures are no longer documented: {missing}"
+
+
+def test_the_sweep_does_not_collect_differently_on_two_machines(tmp_path, monkeypatch):
+    """What this file collects has to depend on the repository and nothing else.
+
+    It did not. A documented `upload` example names an OVA the reader supplies, and the
+    filter that drops those lines asked `Path.exists()` — so a gitignored `zbox-13.6.ova`
+    left in the root after a template run made two more lines collectable on that machine
+    than in a fresh clone. Nothing failed where the file was: the test count did, on CI,
+    against a README badge generated where it was not, which is a red suite about a number.
+    """
+    root = pathlib.Path(__file__).resolve().parent.parent
+
+    assert _is_here(str(root / "README.md")), "a file the repository carries is here"
+    assert not _is_here(str(root / "no-such-file.ova"))
+
+    # The case that caused it: present on disk, absent from the repository.
+    stray = root / "zcli-collection-probe.ova"
+    stray.write_text("not a real OVA")
+    try:
+        assert stray.exists()
+        assert not _is_here(str(stray)), (
+            "an untracked file in the working directory must not change what is collected")
+    finally:
+        stray.unlink()
+
+    assert not _is_here("/etc/hosts"), "a path outside the repository is never here"

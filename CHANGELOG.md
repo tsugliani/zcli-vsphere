@@ -33,6 +33,20 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [Unreleased]
+
+### Fixed
+
+- **The test count differed between a laptop and CI, and the README badge went red on a
+  number.** The sweep that runs every command line printed in the documentation drops a
+  line whose file argument the reader supplies — `datastore files upload ./debian.iso …` —
+  and it decided that with `Path.exists()`, at *collection* time. A gitignored
+  `zbox-13.6.ova` left in the root after a template run made two more lines collectable on
+  that machine than in a fresh clone, so `tools/testcount.py` answered 1634 where CI
+  answered 1632 and the badge generated on one failed on the other. "Not here" now means
+  *the repository does not carry it*, which is the same answer everywhere, and a test holds
+  it: a file on disk that git does not track must not change what is collected.
+
 ## [0.3.4] — 2026-08-26
 
 ### Added
