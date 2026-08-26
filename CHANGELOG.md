@@ -35,6 +35,33 @@ if it is stale.
 
 ## [Unreleased]
 
+### Added
+
+- **`host settings` — a host's advanced settings, read and written.** `esxcli system
+  settings advanced list` without an ssh session, and the audit it exists for: whether the
+  page-sharing tunables are the same on every host in a cluster, and which of the thirteen
+  hundred somebody has moved.
+  - `host settings list HOST` draws every setting **beside the default the host declares
+    for it**, which is the only way a thousand rows answer anything. `--filter Mem.Share`
+    takes a substring or a glob; `--changed` is the fifteen that are not what ESXi ships
+    with. Per-logger `Syslog.loggers.*` settings are never counted as changed — their
+    declared default of 0 means *take the global one*, so all two hundred of them would
+    read as modified and bury the ones that are.
+  - `host settings get HOST KEY` adds the range or the permitted values and vSphere's own
+    sentence about what the setting does. The key is matched without regard to case, and a
+    miss answers with what was close — nobody types `Mem.ShareForceSalting` from memory.
+  - `host settings set HOST KEY VALUE` converts the value to the type the host declares
+    before sending it: a `long` option handed the string `"60"` is refused by vCenter with
+    a fault that names nothing. A number outside the declared range is refused here, with
+    the range. Setting a value the host already has is said rather than sent. The
+    confirmation carries the old value, because that is what you type to put it back.
+  - **No `add`, no `rm`**, and neither is an omission: the catalogue is fixed by the ESXi
+    build — `UpdateOptions` against a key the host does not declare is refused — and
+    nothing removes one.
+  - The host page and `host info -s advanced-settings` show the same answer as
+    `--changed`, each setting beside what it was. Both surfaces read one list: it is inside
+    the `host.config` the page already fetches, so it costs no round trip.
+
 ### Fixed
 
 - **The test count differed between a laptop and CI, and the README badge went red on a

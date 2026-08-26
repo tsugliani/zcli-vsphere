@@ -562,6 +562,10 @@ def _host_data(session, row: dict) -> dict:
     # to the port that reached one payload and not the other is exactly the drift the two
     # surfaces are arranged to prevent.
     out["vmkernel-ports"] = [hostinfo.vmknic_data(vmk) for vmk in detail.vmknics]
+    # The changed ones, as the page shows — but every field of each, because a payload is
+    # built from values and a script auditing a fleet wants the range and the type it may
+    # write back into. The whole catalogue is `host settings list --json`.
+    out["advanced-settings"] = [item.as_json() for item in detail.settings if item.changed]
     out["storage-adapters"] = [
         {
             "device": hba.device, "driver": hba.driver, "protocol": hba.protocol or None,

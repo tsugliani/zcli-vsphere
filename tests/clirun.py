@@ -47,7 +47,7 @@ def forbid_mutation(monkeypatch) -> None:
     `datasets._ask` is the REST write. A command that gets past all of them has not changed
     anything.
     """
-    from zcli_vsphere import datasets, mounts, ops, vapps
+    from zcli_vsphere import datasets, mounts, ops, settings, vapps
 
     def refuse(name):
         def stop(*_a, **_kw):
@@ -67,7 +67,10 @@ def forbid_mutation(monkeypatch) -> None:
 
     monkeypatch.setattr(ops, "task", guarded_task)
 
-    for module, name in ((ops, "progress"), (ops, "_reconfigure"),
+    # `settings.write` is the newest path from a command to a change, and the only one
+    # that does not go through a task: `UpdateOptions` returns nothing and takes effect
+    # immediately, so nothing above would have caught it.
+    for module, name in ((ops, "progress"), (ops, "_reconfigure"), (settings, "write"),
                          (ops, "clone"), (ops, "destroy"),
                          (mounts, "mount"), (mounts, "remove"),
                          (vapps, "add_members"), (vapps, "remove_members"),

@@ -1,7 +1,7 @@
 [
   {
     "cpu_limit": 126654,
-    "mem_limit": 249789,
+    "mem_limit": 248917,
     "moref": "resgroup-10",
     "name": "Resources",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources",

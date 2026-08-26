@@ -75,6 +75,13 @@ def _moid(value) -> str | None:
     return str(moid) if moid else None
 
 
+# The advanced-setting families a recording keeps whole, whatever their value. `Mem.` is
+# the one the command was written for — the TPS and page-sharing tunables an operator
+# audits across a cluster — and `Syslog.global.` is the other question people ask of a
+# fleet. Everything else is kept only when it differs from its default.
+SETTING_FAMILIES = ("Mem.", "Syslog.global.")
+
+
 def _plain(value):
     """One property value, as something JSON can hold and the loader can rebuild.
 
@@ -294,6 +301,38 @@ def record(env_name: str) -> dict:
             clusters[row["moref"]] = {"configurationEx": _plain(settings)}
     print(f"  cl    {len(clusters):>4} with their DRS and HA configuration", file=sys.stderr)
 
+    # Each host's advanced settings — the values and the definitions that give them a type,
+    # a default and a range. Not all thirteen hundred: a recording is a fixture, and thirteen
+    # hundred rows per host is four megabytes of JSON to answer questions about fifty. What
+    # is kept is what a page or a test reads — everything that differs from its default,
+    # because that is what the host page shows, and the whole `Mem.` family, because that is
+    # the audit the command was written for. The rest is named in the count below rather
+    # than dropped quietly.
+    settings: dict[str, dict] = {}
+    kept = dropped = 0
+    for row in rows.get("h", []):
+        obj = _by_moref.get(row["moref"])
+        host_config = getattr(obj, "config", None)
+        if host_config is None:
+            continue
+        from zcli_vsphere import settings as settings_mod
+
+        joined = settings_mod.of(host_config)
+        wanted = {item.key for item in joined
+                  if item.changed or item.key.startswith(SETTING_FAMILIES)}
+        dropped += len(joined) - len(wanted)
+        kept += len(wanted)
+        definitions = {item.key: item
+                       for item in (getattr(host_config, "optionDef", None) or [])}
+        settings[row["moref"]] = {
+            "option": [_plain(item) for item in (host_config.option or [])
+                       if item.key in wanted],
+            "optionDef": [_plain(definitions[key]) for key in sorted(wanted)
+                          if key in definitions],
+        }
+    print(f"  h     {len(settings):>4} with {kept} advanced settings "
+          f"({dropped} not recorded — changed and Mem.* only)", file=sys.stderr)
+
     about = session.content.about
     return {
         "meta": {
@@ -316,6 +355,7 @@ def record(env_name: str) -> dict:
         "vmknics": vmknics,
         "networks": networks,
         "clusters": clusters,
+        "settings": settings,
     }
 
 

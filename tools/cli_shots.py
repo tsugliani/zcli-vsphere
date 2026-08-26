@@ -123,6 +123,13 @@ SHOTS: list[tuple] = [
     ("host-info", ["host", "info", "esxi11.zcli-qa.zpod.io",
                    "-s", "state, hardware, load"]),
     ("host-storage", ["host", "info", "esxi11.zcli-qa.zpod.io", "-s", "storage-devices"]),
+    # The audit the command was written for: the page-sharing tunables on one host, with
+    # the defaults beside them. Filtered rather than whole — thirteen hundred rows is not
+    # a picture.
+    ("host-settings-mem", ["host", "settings", "list", "esxi11.zcli-qa.zpod.io",
+                           "--filter", "Mem.Share"]),
+    ("host-settings-changed", ["host", "settings", "list", "esxi11.zcli-qa.zpod.io",
+                               "--changed"]),
     ("host-network", ["host", "info", "esxi11.zcli-qa.zpod.io",
                       "-s", "network-topology, vmkernel-ports"]),
     ("ds-info", ["datastore", "info", "NFS-01"]),

@@ -49,6 +49,9 @@ PLANS: dict[str, list[str]] = {
     "datastore files mkdir":  ["datastore", "files", "mkdir", "NFS-05:/ISOS/linux"],
     "datastore files upload": ["datastore", "files", "upload", "{iso}", "NFS-05:/ISOS"],
     "datastore files rm":     ["datastore", "files", "rm", "NFS-05:/ISOS"],
+    # A value the fixture's host does not already hold, or the command answers "already"
+    # and there is no plan to assert — which is the right answer and the wrong test.
+    "host settings set": ["host", "settings", "set", "esxi11", "Mem.ShareScanTime", "90"],
     "datastore mount":  ["datastore", "mount", "NFS-01"],
     # NFS-04 rather than NFS-01: the fixture's NFS-01 holds a VM now, and `datastore rm`
     # refuses a datastore with anything registered on it — which is the guard working, and

@@ -666,9 +666,9 @@
     "depth": 1,
     "friendly": null,
     "kind": "log",
-    "modified": "2026-08-26T17:11:05+00:00",
+    "modified": "2026-08-26T20:07:27+00:00",
     "path": "zbox-iso-demo/vmware.log",
-    "size": 172803
+    "size": 173304
    },
    {
     "depth": 1,
@@ -706,7 +706,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-26T20:05:18+00:00",
+    "modified": "2026-08-26T20:48:58+00:00",
     "path": "zbox-iso-demo/zbox-iso-demo.scoreboard",
     "size": 8169
    },
@@ -748,7 +748,7 @@
     "depth": 0,
     "friendly": ".vsan.stats",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705850+00:00",
+    "modified": "2026-08-26T20:49:22.845258+00:00",
     "path": "e311876a-70ef-65b1-2e0d-00505691579b",
     "size": 4096
    },
@@ -756,7 +756,7 @@
     "depth": 0,
     "friendly": ".vsan.trace",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705850+00:00",
+    "modified": "2026-08-26T20:49:22.845258+00:00",
     "path": "541e876a-884e-519d-7ce7-00505691579b",
     "size": 4096
    },
@@ -764,7 +764,7 @@
     "depth": 0,
     "friendly": "catalog",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705849+00:00",
+    "modified": "2026-08-26T20:49:22.845256+00:00",
     "path": "4128876a-94ad-e8ed-6aad-00505691579b",
     "size": 4096
    },
@@ -772,7 +772,7 @@
     "depth": 0,
     "friendly": "cloudproxy",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705854+00:00",
+    "modified": "2026-08-26T20:49:22.845263+00:00",
     "path": "f23c876a-5007-48d2-eec5-00505691579b",
     "size": 4096
    },
@@ -780,7 +780,7 @@
     "depth": 0,
     "friendly": "fcd",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705854+00:00",
+    "modified": "2026-08-26T20:49:22.845262+00:00",
     "path": "5328876a-6a45-ef4a-b692-00505691579b",
     "size": 4096
    },
@@ -788,7 +788,7 @@
     "depth": 0,
     "friendly": "nsx21",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705846+00:00",
+    "modified": "2026-08-26T20:49:22.845253+00:00",
     "path": "1419876a-5c8d-a656-5c3f-00505691219e",
     "size": 4096
    },
@@ -796,7 +796,7 @@
     "depth": 0,
     "friendly": "sddcmgr",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705852+00:00",
+    "modified": "2026-08-26T20:49:22.845260+00:00",
     "path": "5511876a-f4a1-0042-c352-00505691579b",
     "size": 4096
    },
@@ -804,7 +804,7 @@
     "depth": 0,
     "friendly": "SPECIAL",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705848+00:00",
+    "modified": "2026-08-26T20:49:22.845255+00:00",
     "path": "e92a8f6a-4059-b1af-d4ae-0050569151c9",
     "size": 4096
    },
@@ -812,7 +812,7 @@
     "depth": 0,
     "friendly": "vcf-services-runtime-template-9.1.0.0200.25555874",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705848+00:00",
+    "modified": "2026-08-26T20:49:22.845255+00:00",
     "path": "3920876a-fa38-0874-8fd8-00505691579b",
     "size": 4096
    },
@@ -820,7 +820,7 @@
     "depth": 0,
     "friendly": "vcflicense",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705849+00:00",
+    "modified": "2026-08-26T20:49:22.845257+00:00",
     "path": "7343876a-2ad1-efed-d3a5-0050569151c9",
     "size": 4096
    },
@@ -828,7 +828,7 @@
     "depth": 0,
     "friendly": "vcfops",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705853+00:00",
+    "modified": "2026-08-26T20:49:22.845261+00:00",
     "path": "ab37876a-cf77-dbb6-7063-00505691219e",
     "size": 4096
    },
@@ -836,7 +836,7 @@
     "depth": 0,
     "friendly": "vcfservicesruntime-7pghv",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705843+00:00",
+    "modified": "2026-08-26T20:49:22.845251+00:00",
     "path": "6c26876a-1b98-5d52-2a65-00505691219e",
     "size": 4096
    },
@@ -844,7 +844,7 @@
     "depth": 0,
     "friendly": "vcfservicesruntime-ghzbc",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705846+00:00",
+    "modified": "2026-08-26T20:49:22.845253+00:00",
     "path": "6c26876a-2861-45cd-c5f0-0050569151c9",
     "size": 4096
    },
@@ -852,7 +852,7 @@
     "depth": 0,
     "friendly": "vcfservicesruntime-z8fkp",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705852+00:00",
+    "modified": "2026-08-26T20:49:22.845261+00:00",
     "path": "eb25876a-36bc-1405-ac03-0050569151c9",
     "size": 4096
    },
@@ -860,7 +860,7 @@
     "depth": 0,
     "friendly": "vcfservicesruntime-zjlgb",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705845+00:00",
+    "modified": "2026-08-26T20:49:22.845253+00:00",
     "path": "6c26876a-6c45-fec1-cbde-0050569151c9",
     "size": 4096
    },
@@ -868,7 +868,7 @@
     "depth": 0,
     "friendly": "vcsa",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705844+00:00",
+    "modified": "2026-08-26T20:49:22.845252+00:00",
     "path": "340b876a-de4b-8a3e-0bbe-00505691579b",
     "size": 4096
    },
@@ -876,7 +876,7 @@
     "depth": 0,
     "friendly": "zbox-03",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705855+00:00",
+    "modified": "2026-08-26T20:49:22.845263+00:00",
     "path": "b16b8c6a-287a-8271-4f8d-00505691219e",
     "size": 4096
    },
@@ -884,7 +884,7 @@
     "depth": 0,
     "friendly": "zbox-04",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705843+00:00",
+    "modified": "2026-08-26T20:49:22.845250+00:00",
     "path": "c16b8c6a-8855-bdb1-eb69-0050569151c9",
     "size": 4096
    },
@@ -892,7 +892,7 @@
     "depth": 0,
     "friendly": "zbox-13.6",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705851+00:00",
+    "modified": "2026-08-26T20:49:22.845259+00:00",
     "path": "e5c78e6a-78c0-ac41-6211-00505691219e",
     "size": 4096
    },
@@ -900,7 +900,7 @@
     "depth": 0,
     "friendly": "zbox-35",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705844+00:00",
+    "modified": "2026-08-26T20:49:22.845252+00:00",
     "path": "876b8c6a-6814-6b42-98df-00505691579b",
     "size": 4096
    },
@@ -908,7 +908,7 @@
     "depth": 0,
     "friendly": "zbox-duplicate",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705847+00:00",
+    "modified": "2026-08-26T20:49:22.845254+00:00",
     "path": "71988c6a-826c-1fe2-30f9-0050569151c9",
     "size": 4096
    },
@@ -916,7 +916,7 @@
     "depth": 0,
     "friendly": "zbox-duplicate_1",
     "kind": "folder",
-    "modified": "2026-08-26T20:05:45.705842+00:00",
+    "modified": "2026-08-26T20:49:22.845249+00:00",
     "path": "c3938c6a-e42c-cabf-ae82-0050569151c9",
     "size": 4096
    },
@@ -1092,9 +1092,9 @@
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-26T20:01:31+00:00",
+    "modified": "2026-08-26T20:46:36+00:00",
     "path": "e311876a-70ef-65b1-2e0d-00505691579b/stats.db_345600_5172",
-    "size": 526139392
+    "size": 530382848
    },
    {
     "depth": 1,
@@ -1384,9 +1384,9 @@
     "depth": 1,
     "friendly": null,
     "kind": "log",
-    "modified": "2026-08-26T15:44:12+00:00",
+    "modified": "2026-08-26T20:07:13+00:00",
     "path": "zbox-36/vmware.log",
-    "size": 272346
+    "size": 278712
    },
    {
     "depth": 1,
@@ -1424,7 +1424,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "nvram",
-    "modified": "2026-08-26T19:24:50+00:00",
+    "modified": "2026-08-26T20:30:48+00:00",
     "path": "zbox-36/zbox-36.nvram",
     "size": 8684
    },
@@ -1432,9 +1432,9 @@
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-26T20:05:47+00:00",
+    "modified": "2026-08-26T20:49:03+00:00",
     "path": "zbox-36/zbox-36.scoreboard",
-    "size": 8072
+    "size": 8339
    },
    {
     "depth": 1,
@@ -1442,7 +1442,7 @@
     "kind": "disk",
     "modified": "2026-08-25T19:22:27+00:00",
     "path": "zbox-36/zbox-36.vmdk",
-    "size": 2733187072
+    "size": 2733236224
    },
    {
     "depth": 1,
@@ -1512,7 +1512,7 @@
     "depth": 1,
     "friendly": null,
     "kind": "nvram",
-    "modified": "2026-08-26T20:05:51+00:00",
+    "modified": "2026-08-26T20:38:48+00:00",
     "path": "zbox-41/zbox-41.nvram",
     "size": 8684
    },
@@ -1520,9 +1520,9 @@
     "depth": 1,
     "friendly": null,
     "kind": "file",
-    "modified": "2026-08-26T20:05:47+00:00",
+    "modified": "2026-08-26T20:49:03+00:00",
     "path": "zbox-41/zbox-41.scoreboard",
-    "size": 8072
+    "size": 8339
    },
    {
     "depth": 1,
@@ -1530,7 +1530,7 @@
     "kind": "disk",
     "modified": "2026-08-25T19:24:06+00:00",
     "path": "zbox-41/zbox-41.vmdk",
-    "size": 3032920064
+    "size": 3033034752
    },
    {
     "depth": 1,
@@ -1698,7 +1698,7 @@
  },
  "meta": {
   "api_version": "9.1.0.0",
-  "captured_at": "2026-08-26T20:05:56+00:00",
+  "captured_at": "2026-08-26T20:49:29+00:00",
   "env": "zcli-qa",
   "host": "vcsa.zcli-qa.zpod.io",
   "product": "VMware vCenter Server 9.1.0.0300.25629530",
@@ -7032,7 +7032,7 @@
        }
       },
       "clusterMaintenanceModeStatus": "notInMaintenanceMode",
-      "currentBalance": 61,
+      "currentBalance": 58,
       "currentEVCGraphicsModeKey": "",
       "currentFailoverLevel": 1,
       "dasData": {
@@ -7043,9 +7043,9 @@
         "hostListVersion": 7
        }
       },
-      "drsScore": 96,
+      "drsScore": 94,
       "effectiveCpu": 126654,
-      "effectiveMemory": 250171,
+      "effectiveMemory": 250152,
       "numCpuCores": 48,
       "numCpuThreads": 48,
       "numEffectiveHosts": 3,
@@ -7065,20 +7065,20 @@
       "usageSummary": {
        "$type": "vim.cluster.UsageSummary",
        "fields": {
-        "cpuDemandMhz": 20755,
-        "cpuEntitledMhz": 20557,
+        "cpuDemandMhz": 20068,
+        "cpuEntitledMhz": 18920,
         "cpuReservationMhz": 14000,
-        "memDemandMB": 52997,
-        "memEntitledMB": 95977,
+        "memDemandMB": 52780,
+        "memEntitledMB": 94720,
         "memReservationMB": 43013,
         "poweredOffCpuReservationMhz": 0,
         "poweredOffMemReservationMB": 0,
         "poweredOffVmCount": 5,
         "reservedTier0MemMB": 0,
-        "statsGenNumber": 8965,
+        "statsGenNumber": 9009,
         "tier0MemCapacityMB": 0,
         "totalCpuCapacityMhz": 126654,
-        "totalMemCapacityMB": 250171,
+        "totalMemCapacityMB": 250152,
         "totalVmCount": 21,
         "unreservedTier0MemMB": 0
        }
@@ -7173,11 +7173,11 @@
     "path": "/mgmt-domain-dc01/datastore/mgmt-domain-cl01-ds-vsan01",
     "summary.accessible": true,
     "summary.capacity": 2705395286016,
-    "summary.freeSpace": 1551191639961,
+    "summary.freeSpace": 1550971895751,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "vsan",
-    "summary.uncommitted": 7041896199936,
+    "summary.uncommitted": 7041763901952,
     "tag": "ds",
     "vm": {
      "$count": 17
@@ -7258,11 +7258,11 @@
     "path": "/mgmt-domain-dc01/datastore/NFS-01",
     "summary.accessible": true,
     "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1066908078080,
+    "summary.freeSpace": 1066907869184,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
-    "summary.uncommitted": 51023753216,
+    "summary.uncommitted": 51023749120,
     "tag": "ds",
     "vm": {
      "$count": 1
@@ -7343,7 +7343,7 @@
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-02",
     "summary.accessible": true,
     "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1066908078080,
+    "summary.freeSpace": 1066907869184,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
@@ -7428,11 +7428,11 @@
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster/NFS-03",
     "summary.accessible": true,
     "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1066908078080,
+    "summary.freeSpace": 1066907869184,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
-    "summary.uncommitted": 101608161280,
+    "summary.uncommitted": 101607960576,
     "tag": "ds",
     "vm": {
      "$count": 2
@@ -7513,7 +7513,7 @@
     "path": "/mgmt-domain-dc01/datastore/NFS-04",
     "summary.accessible": true,
     "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1066908098560,
+    "summary.freeSpace": 1066907877376,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
@@ -7598,7 +7598,7 @@
     "path": "/mgmt-domain-dc01/datastore/NFS-05",
     "summary.accessible": true,
     "summary.capacity": 1081099079680,
-    "summary.freeSpace": 1066908078080,
+    "summary.freeSpace": 1066907869184,
     "summary.maintenanceMode": "normal",
     "summary.multipleHostAccess": true,
     "summary.type": "NFS",
@@ -7809,9 +7809,9 @@
     "summary.hardware.numCpuCores": 16,
     "summary.hardware.numCpuPkgs": 1,
     "summary.hardware.vendor": "VMware, Inc.",
-    "summary.quickStats.overallCpuUsage": 5761,
-    "summary.quickStats.overallMemoryUsage": 99099,
-    "summary.quickStats.uptime": 541344,
+    "summary.quickStats.overallCpuUsage": 6224,
+    "summary.quickStats.overallMemoryUsage": 99178,
+    "summary.quickStats.uptime": 543984,
     "tag": "h",
     "vm": {
      "$count": 5
@@ -7849,9 +7849,9 @@
     "summary.hardware.numCpuCores": 16,
     "summary.hardware.numCpuPkgs": 1,
     "summary.hardware.vendor": "VMware, Inc.",
-    "summary.quickStats.overallCpuUsage": 7929,
-    "summary.quickStats.overallMemoryUsage": 101053,
-    "summary.quickStats.uptime": 541366,
+    "summary.quickStats.overallCpuUsage": 9228,
+    "summary.quickStats.overallMemoryUsage": 101090,
+    "summary.quickStats.uptime": 544006,
     "tag": "h",
     "vm": {
      "$count": 4
@@ -7889,9 +7889,9 @@
     "summary.hardware.numCpuCores": 16,
     "summary.hardware.numCpuPkgs": 1,
     "summary.hardware.vendor": "VMware, Inc.",
-    "summary.quickStats.overallCpuUsage": 9192,
-    "summary.quickStats.overallMemoryUsage": 96907,
-    "summary.quickStats.uptime": 541345,
+    "summary.quickStats.overallCpuUsage": 9837,
+    "summary.quickStats.overallMemoryUsage": 96943,
+    "summary.quickStats.uptime": 543985,
     "tag": "h",
     "vm": {
      "$count": 12
@@ -8163,7 +8163,7 @@
      }
     },
     "summary.capacity": 2162198159360,
-    "summary.freeSpace": 2133816156160,
+    "summary.freeSpace": 2133815738368,
     "tag": "pod"
    }
   ],
@@ -8188,8 +8188,8 @@
      "$type": "vim.ResourceAllocationInfo",
      "fields": {
       "expandableReservation": true,
-      "limit": 249789,
-      "reservation": 249789,
+      "limit": 248917,
+      "reservation": 248917,
       "shares": {
        "$type": "vim.SharesInfo",
        "fields": {
@@ -8218,7 +8218,7 @@
      "$type": "vim.ResourcePool.ResourceUsage",
      "fields": {
       "maxUsage": 126654,
-      "overallUsage": 16475,
+      "overallUsage": 17868,
       "reservationUsed": 56218,
       "reservationUsedForVm": 6000,
       "unreservedForPool": 70436,
@@ -8228,12 +8228,12 @@
     "runtime.memory": {
      "$type": "vim.ResourcePool.ResourceUsage",
      "fields": {
-      "maxUsage": 261939527680,
+      "maxUsage": 261018877952,
       "overallUsage": 199949811712,
       "reservationUsed": 143309930496,
       "reservationUsedForVm": 28009562112,
-      "unreservedForPool": 118629597184,
-      "unreservedForVm": 118629597184
+      "unreservedForPool": 117708947456,
+      "unreservedForVm": 117708947456
      }
     },
     "runtime.overallStatus": "green",
@@ -8243,13 +8243,13 @@
      "fields": {
       "balloonedMemory": 0,
       "compressedMemory": 0,
-      "consumedOverheadMemory": 1095,
-      "distributedCpuEntitlement": 16908,
-      "distributedMemoryEntitlement": 95977,
-      "guestMemoryUsage": 39607,
+      "consumedOverheadMemory": 1094,
+      "distributedCpuEntitlement": 18270,
+      "distributedMemoryEntitlement": 94720,
+      "guestMemoryUsage": 40325,
       "hostMemoryUsage": 190687,
-      "overallCpuDemand": 16908,
-      "overallCpuUsage": 16475,
+      "overallCpuDemand": 18516,
+      "overallCpuUsage": 17868,
       "overheadMemory": 1847,
       "privateMemory": 189597,
       "sharedMemory": 26,
@@ -8340,7 +8340,7 @@
       "compressedMemory": 0,
       "consumedOverheadMemory": 29,
       "distributedCpuEntitlement": 30,
-      "distributedMemoryEntitlement": 1053,
+      "distributedMemoryEntitlement": 1044,
       "guestMemoryUsage": 40,
       "hostMemoryUsage": 1329,
       "overallCpuDemand": 30,
@@ -8465,12 +8465,12 @@
     "runtime.memory": {
      "$type": "vim.ResourcePool.ResourceUsage",
      "fields": {
-      "maxUsage": 261939527680,
+      "maxUsage": 261018877952,
       "overallUsage": 2243952640,
       "reservationUsed": 153092096,
       "reservationUsedForVm": 153092096,
-      "unreservedForPool": 118629597184,
-      "unreservedForVm": 118629597184
+      "unreservedForPool": 117708947456,
+      "unreservedForVm": 117708947456
      }
     },
     "summary.config.cpuAllocation": {
@@ -9556,12 +9556,12 @@
      "$ref": "host-26"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 2129,
+    "summary.quickStats.guestMemoryUsage": 1966,
     "summary.quickStats.hostMemoryUsage": 16458,
-    "summary.quickStats.overallCpuUsage": 309,
+    "summary.quickStats.overallCpuUsage": 340,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 15445275136,
-    "summary.storage.uncommitted": 285312579584,
+    "summary.storage.committed": 15450651392,
+    "summary.storage.uncommitted": 285307328768,
     "tag": "vm"
    },
    {
@@ -9602,11 +9602,11 @@
     },
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 11796,
-    "summary.quickStats.hostMemoryUsage": 24685,
-    "summary.quickStats.overallCpuUsage": 4175,
+    "summary.quickStats.hostMemoryUsage": 24684,
+    "summary.quickStats.overallCpuUsage": 4237,
     "summary.runtime.maxCpuUsage": 18558,
-    "summary.storage.committed": 26540115968,
-    "summary.storage.uncommitted": 295650865152,
+    "summary.storage.committed": 26553410048,
+    "summary.storage.uncommitted": 295624934912,
     "tag": "vm"
    },
    {
@@ -9646,12 +9646,12 @@
      "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 1146,
+    "summary.quickStats.guestMemoryUsage": 1638,
     "summary.quickStats.hostMemoryUsage": 16447,
-    "summary.quickStats.overallCpuUsage": 154,
+    "summary.quickStats.overallCpuUsage": 185,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 107309681280,
-    "summary.storage.uncommitted": 891367849728,
+    "summary.storage.committed": 107297599360,
+    "summary.storage.uncommitted": 891379931648,
     "tag": "vm"
    },
    {
@@ -9691,11 +9691,11 @@
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 409,
+    "summary.quickStats.guestMemoryUsage": 327,
     "summary.quickStats.hostMemoryUsage": 3976,
     "summary.quickStats.overallCpuUsage": 123,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 1554579712,
+    "summary.storage.committed": 1554574592,
     "summary.storage.uncommitted": 15722952960,
     "tag": "vm"
    },
@@ -9736,12 +9736,12 @@
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 2949,
+    "summary.quickStats.guestMemoryUsage": 3604,
     "summary.quickStats.hostMemoryUsage": 16456,
-    "summary.quickStats.overallCpuUsage": 711,
+    "summary.quickStats.overallCpuUsage": 866,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 26579552768,
-    "summary.storage.uncommitted": 284877173504,
+    "summary.storage.committed": 26591993984,
+    "summary.storage.uncommitted": 284864732288,
     "tag": "vm"
    },
    {
@@ -9783,10 +9783,10 @@
     "runtime.powerState": "poweredOn",
     "summary.quickStats.guestMemoryUsage": 4669,
     "summary.quickStats.hostMemoryUsage": 24646,
-    "summary.quickStats.overallCpuUsage": 2783,
+    "summary.quickStats.overallCpuUsage": 3062,
     "summary.runtime.maxCpuUsage": 37116,
-    "summary.storage.committed": 44201819136,
-    "summary.storage.uncommitted": 455186215808,
+    "summary.storage.committed": 44214719488,
+    "summary.storage.uncommitted": 455173315968,
     "tag": "vm"
    },
    {
@@ -9826,12 +9826,12 @@
      "$ref": "host-26"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 4669,
+    "summary.quickStats.guestMemoryUsage": 3440,
     "summary.quickStats.hostMemoryUsage": 24546,
-    "summary.quickStats.overallCpuUsage": 1855,
+    "summary.quickStats.overallCpuUsage": 2196,
     "summary.runtime.maxCpuUsage": 37116,
-    "summary.storage.committed": 45362370176,
-    "summary.storage.uncommitted": 1439721167744,
+    "summary.storage.committed": 45359585792,
+    "summary.storage.uncommitted": 1439723952128,
     "tag": "vm"
    },
    {
@@ -9871,12 +9871,12 @@
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 5324,
+    "summary.quickStats.guestMemoryUsage": 4198,
     "summary.quickStats.hostMemoryUsage": 10283,
-    "summary.quickStats.overallCpuUsage": 2567,
+    "summary.quickStats.overallCpuUsage": 2814,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 18431513216,
-    "summary.storage.uncommitted": 99791728384,
+    "summary.storage.committed": 18429197184,
+    "summary.storage.uncommitted": 99794044416,
     "tag": "vm"
    },
    {
@@ -9916,12 +9916,12 @@
      "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 3440,
+    "summary.quickStats.guestMemoryUsage": 3932,
     "summary.quickStats.hostMemoryUsage": 24678,
-    "summary.quickStats.overallCpuUsage": 2505,
+    "summary.quickStats.overallCpuUsage": 2752,
     "summary.runtime.maxCpuUsage": 37116,
-    "summary.storage.committed": 29731481088,
-    "summary.storage.uncommitted": 850809021824,
+    "summary.storage.committed": 29783396352,
+    "summary.storage.uncommitted": 850757181824,
     "tag": "vm"
    },
    {
@@ -9961,12 +9961,12 @@
      "$ref": "host-12"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 2795,
+    "summary.quickStats.guestMemoryUsage": 4515,
     "summary.quickStats.hostMemoryUsage": 21588,
     "summary.quickStats.overallCpuUsage": 1113,
     "summary.runtime.maxCpuUsage": 12372,
-    "summary.storage.committed": 47165706624,
-    "summary.storage.uncommitted": 2224951139200,
+    "summary.storage.committed": 47206824832,
+    "summary.storage.uncommitted": 2224910020992,
     "tag": "vm"
    },
    {
@@ -10135,12 +10135,12 @@
      "$ref": "host-27"
     },
     "runtime.powerState": "poweredOn",
-    "summary.quickStats.guestMemoryUsage": 81,
-    "summary.quickStats.hostMemoryUsage": 1470,
+    "summary.quickStats.guestMemoryUsage": 40,
+    "summary.quickStats.hostMemoryUsage": 1471,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 2734209935,
-    "summary.storage.uncommitted": 50953912320,
+    "summary.storage.committed": 2734261357,
+    "summary.storage.uncommitted": 50953867264,
     "tag": "vm"
    },
    {
@@ -10184,8 +10184,8 @@
     "summary.quickStats.hostMemoryUsage": 1329,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 3093,
-    "summary.storage.committed": 3033276599,
-    "summary.storage.uncommitted": 50654191616,
+    "summary.storage.committed": 3033374903,
+    "summary.storage.uncommitted": 50654093312,
     "tag": "vm"
    },
    {
@@ -10346,11 +10346,4056 @@
     "summary.quickStats.hostMemoryUsage": 889,
     "summary.quickStats.overallCpuUsage": 30,
     "summary.runtime.maxCpuUsage": 6186,
-    "summary.storage.committed": 2663527611,
+    "summary.storage.committed": 2663528112,
     "summary.storage.uncommitted": 51023749120,
     "tag": "vm"
    }
   ]
+ },
+ "settings": {
+  "host-12": {
+   "option": [
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Config.Etc.motd",
+      "value": "The time and date of this login have been sent to the system logs.\n\nWARNING:\n   All commands run on the ESXi shell are logged and may be included in\n   support bundles. Do not provide passwords directly on the command line.\n   Most tools can prompt for secrets or accept them from standard input.\n\nVMware offers powerful and supported automation tools. Please\nsee https://developer.vmware.com for details.\n\nThe ESXi Shell can be disabled by an administrative user. See the\nvSphere Security documentation for more information.\n"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.AllocGuestLargePage",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.CtlMaxPercent",
+      "value": 65
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.IdleTax",
+      "value": 75
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.IdleTaxType",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemCBTBitmapMaxAlloc",
+      "value": 1024
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemDefragClientsPerDir",
+      "value": 2
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemEagerZero",
+      "value": 0
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemMaxResvThreshold",
+      "value": 16384
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemMinFreePct",
+      "value": 0
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemZipEnable",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemZipMaxAllocPct",
+      "value": 50
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemZipMaxPct",
+      "value": 10
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.SampleActivePctMin",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.SampleDirtiedPctMin",
+      "value": 0
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareCOSBufSize",
+      "value": 5
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareForceSalting",
+      "value": 2
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareRateMax",
+      "value": 1024
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareScanGHz",
+      "value": 4
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareScanTime",
+      "value": 60
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.VMOverheadGrowthLimit",
+      "value": 0
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Migrate.Vmknic",
+      "value": "vmk1"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Misc.HeartbeatPanicTimeout",
+      "value": 60
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Misc.HeartbeatTimeout",
+      "value": 90
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Misc.HostName",
+      "value": "esxi11.zcli-qa.zpod.io"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Misc.HostAgentUpdateLevel",
+      "value": "1"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "OSData.configuredLocation",
+      "value": "/vmfs/volumes/6a04fffe-e1a57e61-df1c-000c298ebf63"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Power.CpuPolicy",
+      "value": "High Performance"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "RdmFilter.HbaIsShared",
+      "value": true
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "ScratchConfig.ConfiguredScratchLocation",
+      "value": "/vmfs/volumes/6a04fffe-e1a57e61-df1c-000c298ebf63"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "ScratchConfig.CurrentScratchLocation",
+      "value": "/vmfs/volumes/6a04fffe-e1a57e61-df1c-000c298ebf63"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.auditRecord.remoteEnable",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageCapacity",
+      "value": 4
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageDirectory",
+      "value": "[] /scratch/auditLog"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageEnable",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.certificate.checkCRL",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.certificate.checkSSLCerts",
+      "value": true
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.certificate.strictX509Compliance",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.defaultRotate",
+      "value": 8
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.defaultSize",
+      "value": 1024
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.droppedMsgs.fileRotate",
+      "value": 10
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.droppedMsgs.fileSize",
+      "value": 100
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logCheckSSLCerts",
+      "value": true
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logDir",
+      "value": "[] /scratch/log"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logDirUnique",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logFilters",
+      "value": ""
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logFiltersEnable",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logHost",
+      "value": ""
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logLevel",
+      "value": "error"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.msgQueueDropMark",
+      "value": 90
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.remoteHost.connectRetryDelay",
+      "value": 180
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.remoteHost.maxMsgLen",
+      "value": 1024
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.vsanBacking",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.NSX_ScxCpuSize",
+      "value": "1"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.NSX_ScxMemSize",
+      "value": "3072"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.NestedCustomizationSetup",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.SuppressCoredumpWarning",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.SuppressShellWarning",
+      "value": 1
+     }
+    }
+   ],
+   "optionDef": [
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Config.Etc.motd",
+      "label": "Config.Etc.motd",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Messages that are displayed following an SSH or local shell login."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.AllocGuestLargePage",
+      "label": "AllocGuestLargePage",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable large page backing of guest memory"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.CtlMaxPercent",
+      "label": "Vmmemctl maximum percent",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 65,
+        "max": 99,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Vmmemctl limit as percentage of virtual machine maximum size"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.IdleTax",
+      "label": "Idle tax",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 75,
+        "max": 99,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Idle memory tax rate"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.IdleTaxType",
+      "label": "IdleTaxType",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "idle tax type. 0=flat, 1=variable"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemCBTBitmapMaxAlloc",
+      "label": "MemCBTBitmapMaxAlloc",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1024,
+        "max": 2048,
+        "min": 256,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Maximum memory in MB to allocate for CBT bitmaps."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemDefragClientsPerDir",
+      "label": "MemDefragClientsPerDir",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 2,
+        "max": 512,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Clients that are allowed to defrags per directory."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemEagerZero",
+      "label": "MemEagerZero",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Zero out userworld and guest memory pages immediately after free"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemMaxResvThreshold",
+      "label": "MemMaxResvThreshold",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 16384,
+        "max": 4294967295,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Max memory reservartion threshold used for indicating health state"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemMinFreePct",
+      "label": "MemMinFreePct",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 50,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Percentage of host memory to reserve for accelerating memory allocations when free memory is low, 0 for automatic"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemZipEnable",
+      "label": "MemZipEnable",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable the memory compression cache"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemZipMaxAllocPct",
+      "label": "MemZipMaxAllocPct",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 50,
+        "max": 100,
+        "min": 5,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Sets the maximum size for the compression cache as a percentage of allocated VM memory size"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemZipMaxPct",
+      "label": "MemZipMaxPct",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 10,
+        "max": 100,
+        "min": 5,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Sets the maximum target size for the compression cache as a percentage of VM size"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.SampleActivePctMin",
+      "label": "SampleActivePctMin",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1,
+        "max": 10,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "lower bound for sampled active memory"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.SampleDirtiedPctMin",
+      "label": "SampleDirtiedPctMin",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 10,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "lower bound for sampled active dirtied memory"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareCOSBufSize",
+      "label": "Share service console buffer size",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 5,
+        "max": 32,
+        "min": 2,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Specify number of MPNs to be used by COW P2M buffer"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareForceSalting",
+      "label": "Share force salting",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 2,
+        "max": 2,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "PShare salting lets you limit the transparent page sharing only between a set of VMs. PShare salting is controlled by the VMX sched.mem.pshare.salt option. The PShare salting option has three states: 0 - no salting or isolation between VMs; 1 - VMs that have the sched.mem.pshare.salt option set are able to share memory with VMs with the same salt; 2 - VMs that do not have the sched.mem.pshare.salt option set cannot share memory with any other VM, page sharing is possible only inside the VM. If the  sched.mem.pshare.salt is present but empty, the VM gets its own unique salt."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareRateMax",
+      "label": "ShareRateMax",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1024,
+        "max": 32768,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "per-VM upper limit on pshare scan rate in pages/sec. (0 to disable)"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareScanGHz",
+      "label": "ShareScanGHz",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 4,
+        "max": 32,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "max page scan rate in MB/sec per GHz of host CPU, 0 to disable"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareScanTime",
+      "label": "ShareScanTime",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 60,
+        "max": 600,
+        "min": 10,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "desired time in minutes to scan entire VM"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.VMOverheadGrowthLimit",
+      "label": "VMOverheadGrowthLimit",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 4294967295,
+        "max": 4294967295,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Default limit (in MB) on VM overhead memory growth. Valid values are 0 to maximum memory supported, and 0xffffffff which means \"unlimited\"."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Migrate.Vmknic",
+      "label": "Vmknic",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "validCharacters": "**",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "vmknic for vMotion vmkernel VNIC"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Misc.HeartbeatPanicTimeout",
+      "label": "Panic time-out",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 10,
+        "max": 86400,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Interval in seconds after which to panic if no heartbeats received"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Misc.HeartbeatTimeout",
+      "label": "Heartbeat time-out",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 5,
+        "max": 86400,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Time-out for sending NMI to the locked CPU"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Misc.HostAgentUpdateLevel",
+      "label": "Misc.HostAgentUpdateLevel",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": true
+       }
+      },
+      "summary": "The update level of Host Agent."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Misc.HostName",
+      "label": "Misc.HostName",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "localhost",
+        "validCharacters": "**",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Host name"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "OSData.configuredLocation",
+      "label": "Configured OSData Location",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "The configured location of the OSData partition."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Power.CpuPolicy",
+      "label": "CpuPolicy",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "Balanced",
+        "validCharacters": "**",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Host power management policy: High Performance, Balanced, Low Power, or Custom"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "RdmFilter.HbaIsShared",
+      "label": "RdmFilter.HbaIsShared",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Allow local disks to be RDM candidates for Virtual Machines"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "ScratchConfig.ConfiguredScratchLocation",
+      "label": "ScratchConfig.ConfiguredScratchLocation",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "The directory configured to be used for scratch space. Changes will take effect on next reboot."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "ScratchConfig.CurrentScratchLocation",
+      "label": "ScratchConfig.CurrentScratchLocation",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": true
+       }
+      },
+      "summary": "The directory currently being used for scratch space."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.auditRecord.remoteEnable",
+      "label": "Syslog.global.auditRecord.RemoteEnable",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable transmitting audit records to remote hosts."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageCapacity",
+      "label": "Syslog.global.auditRecord.StorageCapacity",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 4,
+        "max": 100,
+        "min": 4,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Audit record storage capacity (in MiB)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageDirectory",
+      "label": "Syslog.global.auditRecord.StorageDirectory",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "[] /scratch/auditLog",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Audit record storage directory."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageEnable",
+      "label": "Syslog.global.auditRecord.StorageEnable",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable audit record storage."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.certificate.checkCRL",
+      "label": "Syslog.global.certificate.checkCRL",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable checking the revocation status of all the certificates in an SSL certificate chain."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.certificate.checkSSLCerts",
+      "label": "Syslog.global.certificate.checkSSLCerts",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": true,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enforce checking of SSL certificates when transmitting messages to remote hosts."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.certificate.strictX509Compliance",
+      "label": "Syslog.global.certificate.strictX509Compliance",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable strict compliance with X.509."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.defaultRotate",
+      "label": "Syslog.global.defaultRotate",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 8,
+        "max": 100,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Number of older log files to keep."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.defaultSize",
+      "label": "Syslog.global.defaultSize",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 1024,
+        "max": 10240,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Size of each log file before switching to a new one (in KiB)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.droppedMsgs.fileRotate",
+      "label": "Syslog.global.droppedMsgs.FileRotate",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 10,
+        "max": 100,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Number of older dropped message log files to keep."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.droppedMsgs.fileSize",
+      "label": "Syslog.global.droppedMsgs.FileSize",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 100,
+        "max": 10240,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Size of each dropped message log file before switching to a new one (in KiB)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logCheckSSLCerts",
+      "label": "Syslog.global.logCheckSSLCerts",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": true,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "DEPRECATED - use Syslog.global.certificate.checkSSLCerts. Enforce checking of SSL certificates when transmitting messages to remote hosts."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logDir",
+      "label": "Syslog.global.logDir",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "[] /scratch/log",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Datastore path of the directory to output logs to. Example: [datastoreName]/logdir"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logDirUnique",
+      "label": "Syslog.global.logDirUnique",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable placing log files in a unique subdirectory of logdir, based on hostname."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logFilters",
+      "label": "Syslog.global.logFilters",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Double vertical bar (||) separated list of log filters. The format of a log filter is: numLogs | ident | logRegexp. 'numLogs' sets the maximum number of log entries for the specified log messages. After reaching this number, the specified log messages are filtered and ignored. 'ident' specifies one or more system components to apply the filter to the log messages that these components generate. 'logRegexp' specifies a case-sensitive phrase with Python regular expression syntax to filter the log messages by their content."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logFiltersEnable",
+      "label": "Syslog.global.logFiltersEnable",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable the use of log filters."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logHost",
+      "label": "Syslog.global.logHost",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Comma (,) separated list of remote hosts to transmit messages to. Format is: proto://hostname|ipv4|'['ipv6']'[:port][?formatter=value[&framing=value]]. Protocol must be one of (tcp|udp|ssl). If a port is not provided, ssl and tcp will use 1514; udp will use 514. Formatter must be one of (RFC_3164|RFC_5424). Framing must be one of (octet_counting|non_transparent). The default formatter is RFC 3164; the default framing is non_transparent."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logLevel",
+      "label": "Syslog.global.logLevel",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "error",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Log filtering level. This should only be changed when troubleshooting an issue with the syslog daemon. Values may be 'debug' (most detailed level), 'info' (default detail level), 'warning' (only warnings or errors), or 'error' (only errors)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.msgQueueDropMark",
+      "label": "Syslog.global.msgQueueDropMark",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 90,
+        "max": 100,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "The message queue drop mark (as a percentage)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.remoteHost.connectRetryDelay",
+      "label": "Syslog.global.remoteHost.connectRetryDelay",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 180,
+        "max": 2147483647,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Delay before retrying to connect to a remote host after a connection attempt has failed (in seconds). "
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.remoteHost.maxMsgLen",
+      "label": "Syslog.global.remoteHost.maxMsgLen",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 1024,
+        "max": 16384,
+        "min": 1024,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Maximum remote host transmission length (in bytes). Messages longer than this will be truncated."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.vsanBacking",
+      "label": "Syslog.global.vsanBacking",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Allow the logging and audit record storage directories to be placed on a VSAN. WARNING! Enabling this parameter may cause ESXi to hang."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.NSX_ScxCpuSize",
+      "label": "NSX_ScxCpuSize",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "null",
+        "validCharacters": "*",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Scx service vCPU requirement on the host"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.NSX_ScxMemSize",
+      "label": "NSX_ScxMemSize",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "null",
+        "validCharacters": "*",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Scx service memory requirement on the host"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.NestedCustomizationSetup",
+      "label": "NestedCustomizationSetup",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Run Guest Customization on Nested ESXi Appliance"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.SuppressCoredumpWarning",
+      "label": "SuppressCoredumpWarning",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Do not show warning for disabled or unconfigured coredump target"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.SuppressShellWarning",
+      "label": "SuppressShellWarning",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Do not show warning for enabled local and remote shell access"
+     }
+    }
+   ]
+  },
+  "host-26": {
+   "option": [
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Config.Etc.motd",
+      "value": "The time and date of this login have been sent to the system logs.\n\nWARNING:\n   All commands run on the ESXi shell are logged and may be included in\n   support bundles. Do not provide passwords directly on the command line.\n   Most tools can prompt for secrets or accept them from standard input.\n\nVMware offers powerful and supported automation tools. Please\nsee https://developer.vmware.com for details.\n\nThe ESXi Shell can be disabled by an administrative user. See the\nvSphere Security documentation for more information.\n"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.AllocGuestLargePage",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.CtlMaxPercent",
+      "value": 65
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.IdleTax",
+      "value": 75
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.IdleTaxType",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemCBTBitmapMaxAlloc",
+      "value": 1024
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemDefragClientsPerDir",
+      "value": 2
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemEagerZero",
+      "value": 0
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemMaxResvThreshold",
+      "value": 16384
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemMinFreePct",
+      "value": 0
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemZipEnable",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemZipMaxAllocPct",
+      "value": 50
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemZipMaxPct",
+      "value": 10
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.SampleActivePctMin",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.SampleDirtiedPctMin",
+      "value": 0
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareCOSBufSize",
+      "value": 5
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareForceSalting",
+      "value": 2
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareRateMax",
+      "value": 1024
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareScanGHz",
+      "value": 4
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareScanTime",
+      "value": 60
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.VMOverheadGrowthLimit",
+      "value": 0
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Migrate.Vmknic",
+      "value": "vmk1"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Misc.HeartbeatPanicTimeout",
+      "value": 60
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Misc.HeartbeatTimeout",
+      "value": 90
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Misc.HostName",
+      "value": "esxi12.zcli-qa.zpod.io"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Misc.HostAgentUpdateLevel",
+      "value": "1"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "OSData.configuredLocation",
+      "value": "/vmfs/volumes/6a04fffe-e1a57e61-df1c-000c298ebf63"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Power.CpuPolicy",
+      "value": "High Performance"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "RdmFilter.HbaIsShared",
+      "value": true
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "ScratchConfig.ConfiguredScratchLocation",
+      "value": "/vmfs/volumes/6a04fffe-e1a57e61-df1c-000c298ebf63"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "ScratchConfig.CurrentScratchLocation",
+      "value": "/vmfs/volumes/6a04fffe-e1a57e61-df1c-000c298ebf63"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.auditRecord.remoteEnable",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageCapacity",
+      "value": 4
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageDirectory",
+      "value": "[] /scratch/auditLog"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageEnable",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.certificate.checkCRL",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.certificate.checkSSLCerts",
+      "value": true
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.certificate.strictX509Compliance",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.defaultRotate",
+      "value": 8
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.defaultSize",
+      "value": 1024
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.droppedMsgs.fileRotate",
+      "value": 10
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.droppedMsgs.fileSize",
+      "value": 100
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logCheckSSLCerts",
+      "value": true
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logDir",
+      "value": "[] /scratch/log"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logDirUnique",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logFilters",
+      "value": ""
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logFiltersEnable",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logHost",
+      "value": ""
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logLevel",
+      "value": "error"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.msgQueueDropMark",
+      "value": 90
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.remoteHost.connectRetryDelay",
+      "value": 180
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.remoteHost.maxMsgLen",
+      "value": 1024
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.vsanBacking",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.NSX_ScxCpuSize",
+      "value": "1"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.NSX_ScxMemSize",
+      "value": "3072"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.NestedCustomizationSetup",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.SuppressCoredumpWarning",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.SuppressShellWarning",
+      "value": 1
+     }
+    }
+   ],
+   "optionDef": [
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Config.Etc.motd",
+      "label": "Config.Etc.motd",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Messages that are displayed following an SSH or local shell login."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.AllocGuestLargePage",
+      "label": "AllocGuestLargePage",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable large page backing of guest memory"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.CtlMaxPercent",
+      "label": "Vmmemctl maximum percent",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 65,
+        "max": 99,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Vmmemctl limit as percentage of virtual machine maximum size"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.IdleTax",
+      "label": "Idle tax",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 75,
+        "max": 99,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Idle memory tax rate"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.IdleTaxType",
+      "label": "IdleTaxType",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "idle tax type. 0=flat, 1=variable"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemCBTBitmapMaxAlloc",
+      "label": "MemCBTBitmapMaxAlloc",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1024,
+        "max": 2048,
+        "min": 256,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Maximum memory in MB to allocate for CBT bitmaps."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemDefragClientsPerDir",
+      "label": "MemDefragClientsPerDir",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 2,
+        "max": 512,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Clients that are allowed to defrags per directory."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemEagerZero",
+      "label": "MemEagerZero",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Zero out userworld and guest memory pages immediately after free"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemMaxResvThreshold",
+      "label": "MemMaxResvThreshold",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 16384,
+        "max": 4294967295,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Max memory reservartion threshold used for indicating health state"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemMinFreePct",
+      "label": "MemMinFreePct",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 50,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Percentage of host memory to reserve for accelerating memory allocations when free memory is low, 0 for automatic"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemZipEnable",
+      "label": "MemZipEnable",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable the memory compression cache"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemZipMaxAllocPct",
+      "label": "MemZipMaxAllocPct",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 50,
+        "max": 100,
+        "min": 5,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Sets the maximum size for the compression cache as a percentage of allocated VM memory size"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemZipMaxPct",
+      "label": "MemZipMaxPct",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 10,
+        "max": 100,
+        "min": 5,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Sets the maximum target size for the compression cache as a percentage of VM size"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.SampleActivePctMin",
+      "label": "SampleActivePctMin",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1,
+        "max": 10,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "lower bound for sampled active memory"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.SampleDirtiedPctMin",
+      "label": "SampleDirtiedPctMin",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 10,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "lower bound for sampled active dirtied memory"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareCOSBufSize",
+      "label": "Share service console buffer size",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 5,
+        "max": 32,
+        "min": 2,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Specify number of MPNs to be used by COW P2M buffer"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareForceSalting",
+      "label": "Share force salting",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 2,
+        "max": 2,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "PShare salting lets you limit the transparent page sharing only between a set of VMs. PShare salting is controlled by the VMX sched.mem.pshare.salt option. The PShare salting option has three states: 0 - no salting or isolation between VMs; 1 - VMs that have the sched.mem.pshare.salt option set are able to share memory with VMs with the same salt; 2 - VMs that do not have the sched.mem.pshare.salt option set cannot share memory with any other VM, page sharing is possible only inside the VM. If the  sched.mem.pshare.salt is present but empty, the VM gets its own unique salt."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareRateMax",
+      "label": "ShareRateMax",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1024,
+        "max": 32768,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "per-VM upper limit on pshare scan rate in pages/sec. (0 to disable)"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareScanGHz",
+      "label": "ShareScanGHz",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 4,
+        "max": 32,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "max page scan rate in MB/sec per GHz of host CPU, 0 to disable"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareScanTime",
+      "label": "ShareScanTime",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 60,
+        "max": 600,
+        "min": 10,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "desired time in minutes to scan entire VM"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.VMOverheadGrowthLimit",
+      "label": "VMOverheadGrowthLimit",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 4294967295,
+        "max": 4294967295,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Default limit (in MB) on VM overhead memory growth. Valid values are 0 to maximum memory supported, and 0xffffffff which means \"unlimited\"."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Migrate.Vmknic",
+      "label": "Vmknic",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "validCharacters": "**",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "vmknic for vMotion vmkernel VNIC"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Misc.HeartbeatPanicTimeout",
+      "label": "Panic time-out",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 10,
+        "max": 86400,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Interval in seconds after which to panic if no heartbeats received"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Misc.HeartbeatTimeout",
+      "label": "Heartbeat time-out",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 5,
+        "max": 86400,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Time-out for sending NMI to the locked CPU"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Misc.HostAgentUpdateLevel",
+      "label": "Misc.HostAgentUpdateLevel",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": true
+       }
+      },
+      "summary": "The update level of Host Agent."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Misc.HostName",
+      "label": "Misc.HostName",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "localhost",
+        "validCharacters": "**",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Host name"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "OSData.configuredLocation",
+      "label": "Configured OSData Location",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "The configured location of the OSData partition."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Power.CpuPolicy",
+      "label": "CpuPolicy",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "Balanced",
+        "validCharacters": "**",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Host power management policy: High Performance, Balanced, Low Power, or Custom"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "RdmFilter.HbaIsShared",
+      "label": "RdmFilter.HbaIsShared",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Allow local disks to be RDM candidates for Virtual Machines"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "ScratchConfig.ConfiguredScratchLocation",
+      "label": "ScratchConfig.ConfiguredScratchLocation",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "The directory configured to be used for scratch space. Changes will take effect on next reboot."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "ScratchConfig.CurrentScratchLocation",
+      "label": "ScratchConfig.CurrentScratchLocation",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": true
+       }
+      },
+      "summary": "The directory currently being used for scratch space."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.auditRecord.remoteEnable",
+      "label": "Syslog.global.auditRecord.RemoteEnable",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable transmitting audit records to remote hosts."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageCapacity",
+      "label": "Syslog.global.auditRecord.StorageCapacity",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 4,
+        "max": 100,
+        "min": 4,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Audit record storage capacity (in MiB)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageDirectory",
+      "label": "Syslog.global.auditRecord.StorageDirectory",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "[] /scratch/auditLog",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Audit record storage directory."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageEnable",
+      "label": "Syslog.global.auditRecord.StorageEnable",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable audit record storage."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.certificate.checkCRL",
+      "label": "Syslog.global.certificate.checkCRL",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable checking the revocation status of all the certificates in an SSL certificate chain."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.certificate.checkSSLCerts",
+      "label": "Syslog.global.certificate.checkSSLCerts",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": true,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enforce checking of SSL certificates when transmitting messages to remote hosts."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.certificate.strictX509Compliance",
+      "label": "Syslog.global.certificate.strictX509Compliance",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable strict compliance with X.509."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.defaultRotate",
+      "label": "Syslog.global.defaultRotate",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 8,
+        "max": 100,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Number of older log files to keep."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.defaultSize",
+      "label": "Syslog.global.defaultSize",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 1024,
+        "max": 10240,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Size of each log file before switching to a new one (in KiB)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.droppedMsgs.fileRotate",
+      "label": "Syslog.global.droppedMsgs.FileRotate",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 10,
+        "max": 100,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Number of older dropped message log files to keep."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.droppedMsgs.fileSize",
+      "label": "Syslog.global.droppedMsgs.FileSize",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 100,
+        "max": 10240,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Size of each dropped message log file before switching to a new one (in KiB)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logCheckSSLCerts",
+      "label": "Syslog.global.logCheckSSLCerts",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": true,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "DEPRECATED - use Syslog.global.certificate.checkSSLCerts. Enforce checking of SSL certificates when transmitting messages to remote hosts."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logDir",
+      "label": "Syslog.global.logDir",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "[] /scratch/log",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Datastore path of the directory to output logs to. Example: [datastoreName]/logdir"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logDirUnique",
+      "label": "Syslog.global.logDirUnique",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable placing log files in a unique subdirectory of logdir, based on hostname."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logFilters",
+      "label": "Syslog.global.logFilters",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Double vertical bar (||) separated list of log filters. The format of a log filter is: numLogs | ident | logRegexp. 'numLogs' sets the maximum number of log entries for the specified log messages. After reaching this number, the specified log messages are filtered and ignored. 'ident' specifies one or more system components to apply the filter to the log messages that these components generate. 'logRegexp' specifies a case-sensitive phrase with Python regular expression syntax to filter the log messages by their content."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logFiltersEnable",
+      "label": "Syslog.global.logFiltersEnable",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable the use of log filters."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logHost",
+      "label": "Syslog.global.logHost",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Comma (,) separated list of remote hosts to transmit messages to. Format is: proto://hostname|ipv4|'['ipv6']'[:port][?formatter=value[&framing=value]]. Protocol must be one of (tcp|udp|ssl). If a port is not provided, ssl and tcp will use 1514; udp will use 514. Formatter must be one of (RFC_3164|RFC_5424). Framing must be one of (octet_counting|non_transparent). The default formatter is RFC 3164; the default framing is non_transparent."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logLevel",
+      "label": "Syslog.global.logLevel",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "error",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Log filtering level. This should only be changed when troubleshooting an issue with the syslog daemon. Values may be 'debug' (most detailed level), 'info' (default detail level), 'warning' (only warnings or errors), or 'error' (only errors)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.msgQueueDropMark",
+      "label": "Syslog.global.msgQueueDropMark",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 90,
+        "max": 100,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "The message queue drop mark (as a percentage)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.remoteHost.connectRetryDelay",
+      "label": "Syslog.global.remoteHost.connectRetryDelay",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 180,
+        "max": 2147483647,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Delay before retrying to connect to a remote host after a connection attempt has failed (in seconds). "
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.remoteHost.maxMsgLen",
+      "label": "Syslog.global.remoteHost.maxMsgLen",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 1024,
+        "max": 16384,
+        "min": 1024,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Maximum remote host transmission length (in bytes). Messages longer than this will be truncated."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.vsanBacking",
+      "label": "Syslog.global.vsanBacking",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Allow the logging and audit record storage directories to be placed on a VSAN. WARNING! Enabling this parameter may cause ESXi to hang."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.NSX_ScxCpuSize",
+      "label": "NSX_ScxCpuSize",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "null",
+        "validCharacters": "*",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Scx service vCPU requirement on the host"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.NSX_ScxMemSize",
+      "label": "NSX_ScxMemSize",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "null",
+        "validCharacters": "*",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Scx service memory requirement on the host"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.NestedCustomizationSetup",
+      "label": "NestedCustomizationSetup",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Run Guest Customization on Nested ESXi Appliance"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.SuppressCoredumpWarning",
+      "label": "SuppressCoredumpWarning",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Do not show warning for disabled or unconfigured coredump target"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.SuppressShellWarning",
+      "label": "SuppressShellWarning",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Do not show warning for enabled local and remote shell access"
+     }
+    }
+   ]
+  },
+  "host-27": {
+   "option": [
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Config.Etc.motd",
+      "value": "The time and date of this login have been sent to the system logs.\n\nWARNING:\n   All commands run on the ESXi shell are logged and may be included in\n   support bundles. Do not provide passwords directly on the command line.\n   Most tools can prompt for secrets or accept them from standard input.\n\nVMware offers powerful and supported automation tools. Please\nsee https://developer.vmware.com for details.\n\nThe ESXi Shell can be disabled by an administrative user. See the\nvSphere Security documentation for more information.\n"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.AllocGuestLargePage",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.CtlMaxPercent",
+      "value": 65
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.IdleTax",
+      "value": 75
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.IdleTaxType",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemCBTBitmapMaxAlloc",
+      "value": 1024
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemDefragClientsPerDir",
+      "value": 2
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemEagerZero",
+      "value": 0
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemMaxResvThreshold",
+      "value": 16384
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemMinFreePct",
+      "value": 0
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemZipEnable",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemZipMaxAllocPct",
+      "value": 50
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.MemZipMaxPct",
+      "value": 10
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.SampleActivePctMin",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.SampleDirtiedPctMin",
+      "value": 0
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareCOSBufSize",
+      "value": 5
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareForceSalting",
+      "value": 2
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareRateMax",
+      "value": 1024
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareScanGHz",
+      "value": 4
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.ShareScanTime",
+      "value": 60
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Mem.VMOverheadGrowthLimit",
+      "value": 0
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Migrate.Vmknic",
+      "value": "vmk1"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Misc.HeartbeatPanicTimeout",
+      "value": 60
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Misc.HeartbeatTimeout",
+      "value": 90
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Misc.HostName",
+      "value": "esxi13.zcli-qa.zpod.io"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Misc.HostAgentUpdateLevel",
+      "value": "1"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "OSData.configuredLocation",
+      "value": "/vmfs/volumes/6a04fffe-e1a57e61-df1c-000c298ebf63"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Power.CpuPolicy",
+      "value": "High Performance"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "RdmFilter.HbaIsShared",
+      "value": true
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "ScratchConfig.ConfiguredScratchLocation",
+      "value": "/vmfs/volumes/6a04fffe-e1a57e61-df1c-000c298ebf63"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "ScratchConfig.CurrentScratchLocation",
+      "value": "/vmfs/volumes/6a04fffe-e1a57e61-df1c-000c298ebf63"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.auditRecord.remoteEnable",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageCapacity",
+      "value": 4
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageDirectory",
+      "value": "[] /scratch/auditLog"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageEnable",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.certificate.checkCRL",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.certificate.checkSSLCerts",
+      "value": true
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.certificate.strictX509Compliance",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.defaultRotate",
+      "value": 8
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.defaultSize",
+      "value": 1024
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.droppedMsgs.fileRotate",
+      "value": 10
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.droppedMsgs.fileSize",
+      "value": 100
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logCheckSSLCerts",
+      "value": true
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logDir",
+      "value": "[] /scratch/log"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logDirUnique",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logFilters",
+      "value": ""
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logFiltersEnable",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logHost",
+      "value": ""
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.logLevel",
+      "value": "error"
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.msgQueueDropMark",
+      "value": 90
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.remoteHost.connectRetryDelay",
+      "value": 180
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.remoteHost.maxMsgLen",
+      "value": 1024
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "Syslog.global.vsanBacking",
+      "value": false
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.NestedCustomizationSetup",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.SuppressCoredumpWarning",
+      "value": 1
+     }
+    },
+    {
+     "$type": "vim.option.OptionValue",
+     "fields": {
+      "key": "UserVars.SuppressShellWarning",
+      "value": 1
+     }
+    }
+   ],
+   "optionDef": [
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Config.Etc.motd",
+      "label": "Config.Etc.motd",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Messages that are displayed following an SSH or local shell login."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.AllocGuestLargePage",
+      "label": "AllocGuestLargePage",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable large page backing of guest memory"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.CtlMaxPercent",
+      "label": "Vmmemctl maximum percent",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 65,
+        "max": 99,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Vmmemctl limit as percentage of virtual machine maximum size"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.IdleTax",
+      "label": "Idle tax",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 75,
+        "max": 99,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Idle memory tax rate"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.IdleTaxType",
+      "label": "IdleTaxType",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "idle tax type. 0=flat, 1=variable"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemCBTBitmapMaxAlloc",
+      "label": "MemCBTBitmapMaxAlloc",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1024,
+        "max": 2048,
+        "min": 256,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Maximum memory in MB to allocate for CBT bitmaps."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemDefragClientsPerDir",
+      "label": "MemDefragClientsPerDir",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 2,
+        "max": 512,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Clients that are allowed to defrags per directory."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemEagerZero",
+      "label": "MemEagerZero",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Zero out userworld and guest memory pages immediately after free"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemMaxResvThreshold",
+      "label": "MemMaxResvThreshold",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 16384,
+        "max": 4294967295,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Max memory reservartion threshold used for indicating health state"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemMinFreePct",
+      "label": "MemMinFreePct",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 50,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Percentage of host memory to reserve for accelerating memory allocations when free memory is low, 0 for automatic"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemZipEnable",
+      "label": "MemZipEnable",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable the memory compression cache"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemZipMaxAllocPct",
+      "label": "MemZipMaxAllocPct",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 50,
+        "max": 100,
+        "min": 5,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Sets the maximum size for the compression cache as a percentage of allocated VM memory size"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.MemZipMaxPct",
+      "label": "MemZipMaxPct",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 10,
+        "max": 100,
+        "min": 5,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Sets the maximum target size for the compression cache as a percentage of VM size"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.SampleActivePctMin",
+      "label": "SampleActivePctMin",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1,
+        "max": 10,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "lower bound for sampled active memory"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.SampleDirtiedPctMin",
+      "label": "SampleDirtiedPctMin",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 10,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "lower bound for sampled active dirtied memory"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareCOSBufSize",
+      "label": "Share service console buffer size",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 5,
+        "max": 32,
+        "min": 2,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Specify number of MPNs to be used by COW P2M buffer"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareForceSalting",
+      "label": "Share force salting",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 2,
+        "max": 2,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "PShare salting lets you limit the transparent page sharing only between a set of VMs. PShare salting is controlled by the VMX sched.mem.pshare.salt option. The PShare salting option has three states: 0 - no salting or isolation between VMs; 1 - VMs that have the sched.mem.pshare.salt option set are able to share memory with VMs with the same salt; 2 - VMs that do not have the sched.mem.pshare.salt option set cannot share memory with any other VM, page sharing is possible only inside the VM. If the  sched.mem.pshare.salt is present but empty, the VM gets its own unique salt."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareRateMax",
+      "label": "ShareRateMax",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 1024,
+        "max": 32768,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "per-VM upper limit on pshare scan rate in pages/sec. (0 to disable)"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareScanGHz",
+      "label": "ShareScanGHz",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 4,
+        "max": 32,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "max page scan rate in MB/sec per GHz of host CPU, 0 to disable"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.ShareScanTime",
+      "label": "ShareScanTime",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 60,
+        "max": 600,
+        "min": 10,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "desired time in minutes to scan entire VM"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Mem.VMOverheadGrowthLimit",
+      "label": "VMOverheadGrowthLimit",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 4294967295,
+        "max": 4294967295,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Default limit (in MB) on VM overhead memory growth. Valid values are 0 to maximum memory supported, and 0xffffffff which means \"unlimited\"."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Migrate.Vmknic",
+      "label": "Vmknic",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "validCharacters": "**",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "vmknic for vMotion vmkernel VNIC"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Misc.HeartbeatPanicTimeout",
+      "label": "Panic time-out",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 10,
+        "max": 86400,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Interval in seconds after which to panic if no heartbeats received"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Misc.HeartbeatTimeout",
+      "label": "Heartbeat time-out",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 5,
+        "max": 86400,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Time-out for sending NMI to the locked CPU"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Misc.HostAgentUpdateLevel",
+      "label": "Misc.HostAgentUpdateLevel",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": true
+       }
+      },
+      "summary": "The update level of Host Agent."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Misc.HostName",
+      "label": "Misc.HostName",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "localhost",
+        "validCharacters": "**",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Host name"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "OSData.configuredLocation",
+      "label": "Configured OSData Location",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "The configured location of the OSData partition."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Power.CpuPolicy",
+      "label": "CpuPolicy",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "Balanced",
+        "validCharacters": "**",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Host power management policy: High Performance, Balanced, Low Power, or Custom"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "RdmFilter.HbaIsShared",
+      "label": "RdmFilter.HbaIsShared",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Allow local disks to be RDM candidates for Virtual Machines"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "ScratchConfig.ConfiguredScratchLocation",
+      "label": "ScratchConfig.ConfiguredScratchLocation",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "The directory configured to be used for scratch space. Changes will take effect on next reboot."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "ScratchConfig.CurrentScratchLocation",
+      "label": "ScratchConfig.CurrentScratchLocation",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": true
+       }
+      },
+      "summary": "The directory currently being used for scratch space."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.auditRecord.remoteEnable",
+      "label": "Syslog.global.auditRecord.RemoteEnable",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable transmitting audit records to remote hosts."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageCapacity",
+      "label": "Syslog.global.auditRecord.StorageCapacity",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 4,
+        "max": 100,
+        "min": 4,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Audit record storage capacity (in MiB)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageDirectory",
+      "label": "Syslog.global.auditRecord.StorageDirectory",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "[] /scratch/auditLog",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Audit record storage directory."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.auditRecord.storageEnable",
+      "label": "Syslog.global.auditRecord.StorageEnable",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable audit record storage."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.certificate.checkCRL",
+      "label": "Syslog.global.certificate.checkCRL",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable checking the revocation status of all the certificates in an SSL certificate chain."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.certificate.checkSSLCerts",
+      "label": "Syslog.global.certificate.checkSSLCerts",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": true,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enforce checking of SSL certificates when transmitting messages to remote hosts."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.certificate.strictX509Compliance",
+      "label": "Syslog.global.certificate.strictX509Compliance",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable strict compliance with X.509."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.defaultRotate",
+      "label": "Syslog.global.defaultRotate",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 8,
+        "max": 100,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Number of older log files to keep."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.defaultSize",
+      "label": "Syslog.global.defaultSize",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 1024,
+        "max": 10240,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Size of each log file before switching to a new one (in KiB)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.droppedMsgs.fileRotate",
+      "label": "Syslog.global.droppedMsgs.FileRotate",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 10,
+        "max": 100,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Number of older dropped message log files to keep."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.droppedMsgs.fileSize",
+      "label": "Syslog.global.droppedMsgs.FileSize",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 100,
+        "max": 10240,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Size of each dropped message log file before switching to a new one (in KiB)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logCheckSSLCerts",
+      "label": "Syslog.global.logCheckSSLCerts",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": true,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "DEPRECATED - use Syslog.global.certificate.checkSSLCerts. Enforce checking of SSL certificates when transmitting messages to remote hosts."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logDir",
+      "label": "Syslog.global.logDir",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "[] /scratch/log",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Datastore path of the directory to output logs to. Example: [datastoreName]/logdir"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logDirUnique",
+      "label": "Syslog.global.logDirUnique",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable placing log files in a unique subdirectory of logdir, based on hostname."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logFilters",
+      "label": "Syslog.global.logFilters",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Double vertical bar (||) separated list of log filters. The format of a log filter is: numLogs | ident | logRegexp. 'numLogs' sets the maximum number of log entries for the specified log messages. After reaching this number, the specified log messages are filtered and ignored. 'ident' specifies one or more system components to apply the filter to the log messages that these components generate. 'logRegexp' specifies a case-sensitive phrase with Python regular expression syntax to filter the log messages by their content."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logFiltersEnable",
+      "label": "Syslog.global.logFiltersEnable",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Enable the use of log filters."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logHost",
+      "label": "Syslog.global.logHost",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Comma (,) separated list of remote hosts to transmit messages to. Format is: proto://hostname|ipv4|'['ipv6']'[:port][?formatter=value[&framing=value]]. Protocol must be one of (tcp|udp|ssl). If a port is not provided, ssl and tcp will use 1514; udp will use 514. Formatter must be one of (RFC_3164|RFC_5424). Framing must be one of (octet_counting|non_transparent). The default formatter is RFC 3164; the default framing is non_transparent."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.logLevel",
+      "label": "Syslog.global.logLevel",
+      "optionType": {
+       "$type": "vim.option.StringOption",
+       "fields": {
+        "defaultValue": "error",
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Log filtering level. This should only be changed when troubleshooting an issue with the syslog daemon. Values may be 'debug' (most detailed level), 'info' (default detail level), 'warning' (only warnings or errors), or 'error' (only errors)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.msgQueueDropMark",
+      "label": "Syslog.global.msgQueueDropMark",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 90,
+        "max": 100,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "The message queue drop mark (as a percentage)."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.remoteHost.connectRetryDelay",
+      "label": "Syslog.global.remoteHost.connectRetryDelay",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 180,
+        "max": 2147483647,
+        "min": 1,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Delay before retrying to connect to a remote host after a connection attempt has failed (in seconds). "
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.remoteHost.maxMsgLen",
+      "label": "Syslog.global.remoteHost.maxMsgLen",
+      "optionType": {
+       "$type": "vim.option.IntOption",
+       "fields": {
+        "defaultValue": 1024,
+        "max": 16384,
+        "min": 1024,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Maximum remote host transmission length (in bytes). Messages longer than this will be truncated."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "Syslog.global.vsanBacking",
+      "label": "Syslog.global.vsanBacking",
+      "optionType": {
+       "$type": "vim.option.BoolOption",
+       "fields": {
+        "defaultValue": false,
+        "supported": true,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Allow the logging and audit record storage directories to be placed on a VSAN. WARNING! Enabling this parameter may cause ESXi to hang."
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.NestedCustomizationSetup",
+      "label": "NestedCustomizationSetup",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Run Guest Customization on Nested ESXi Appliance"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.SuppressCoredumpWarning",
+      "label": "SuppressCoredumpWarning",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Do not show warning for disabled or unconfigured coredump target"
+     }
+    },
+    {
+     "$type": "vim.option.OptionDef",
+     "fields": {
+      "key": "UserVars.SuppressShellWarning",
+      "label": "SuppressShellWarning",
+      "optionType": {
+       "$type": "vim.option.LongOption",
+       "fields": {
+        "defaultValue": 0,
+        "max": 1,
+        "min": 0,
+        "valueIsReadonly": false
+       }
+      },
+      "summary": "Do not show warning for enabled local and remote shell access"
+     }
+    }
+   ]
+  }
  },
  "vmknics": {
   "host-12": [

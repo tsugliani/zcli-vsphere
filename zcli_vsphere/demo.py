@@ -408,7 +408,13 @@ HOMES: dict[str, str] = {}
 
 # Each host's network config, as recorded: the only place a standard vSwitch is described,
 # since vCenter has no managed object for one. Filled by `load_estate`.
-HOST_NETWORKS: dict[str, object] = {}
+#
+# Keyed by `(estate, moref)` and not by moref alone, unlike `MACS` and `HOMES`. Those are
+# keyed by a *VM* moref and the two recordings share none; the recordings do share host
+# morefs — `host-12` is a host in both — so one table keyed by moref gave whichever estate
+# loaded last the last word on a host in the other, and the switch pages then differed by
+# test order. Under `-n 4` that is four different answers.
+HOST_NETWORKS: dict[tuple[str, str], object] = {}
 ESTATES = Path(__file__).resolve().parent / "estates"
 
 
@@ -474,7 +480,7 @@ def load_estate(name: str) -> tuple[dict, dict]:
             for tag, group in recorded["rows"].items()}
     MACS.update(recorded.get("macs") or {})
     HOMES.update(recorded.get("homes") or {})
-    HOST_NETWORKS.update({moref: _decode(config)
+    HOST_NETWORKS.update({(name, moref): _decode(config)
                           for moref, config in (recorded.get("networks") or {}).items()})
     for row in rows.get("ds", []):
         detail = (recorded.get("datastores") or {}).get(row["moref"])
@@ -482,10 +488,13 @@ def load_estate(name: str) -> tuple[dict, dict]:
             row["obj"] = _datastore_object(row["moref"], row.get("name", ""), detail,
                                            (recorded.get("files") or {}).get(row["moref"], []))
     adapters = recorded.get("vmknics") or {}
+    tunables = recorded.get("settings") or {}
     for row in rows.get("h", []):
-        if row["moref"] in adapters:
-            row["obj"] = _HostSystem(row["moref"], row.get("name", ""),
-                                     adapters[row["moref"]])
+        if row["moref"] in adapters or row["moref"] in tunables:
+            row["obj"] = _HostSystem(
+                row["moref"], row.get("name", ""), adapters.get(row["moref"], []),
+                {key: _decode(value)
+                 for key, value in (tunables.get(row["moref"]) or {}).items()})
     configured = recorded.get("clusters") or {}
     for row in rows.get("cl", []):
         detail = configured.get(row["moref"])
@@ -647,10 +656,10 @@ class _HostSystem(vim.HostSystem):
     handed to a spec.
     """
 
-    def __init__(self, moid: str, name: str = "", vmknics=()):
+    def __init__(self, moid: str, name: str = "", vmknics=(), settings=None):
         super().__init__(moid)
         object.__setattr__(self, "_name", name)
-        object.__setattr__(self, "_config", _HostConfig(vmknics))
+        object.__setattr__(self, "_config", _HostConfig(vmknics, settings))
 
     @property
     def name(self):
@@ -686,8 +695,13 @@ class _Cluster(vim.ClusterComputeResource):
 
 
 class _HostConfig:
-    def __init__(self, vmknics):
+    def __init__(self, vmknics, settings=None):
         self.network = _HostNetwork(vmknics)
+        # The two lists `settings.of` joins. Empty rather than absent when a recording has
+        # none: the join reads them with `getattr(..., None) or []`, and a fixture that
+        # raises where a host returns nothing is a fixture that tests the wrong thing.
+        self.option = list((settings or {}).get("option") or [])
+        self.optionDef = list((settings or {}).get("optionDef") or [])
 
 
 class _HostNetwork:
@@ -1422,15 +1436,19 @@ class DemoSession:
             # recording carries: a second fixture vCenter renumbers every moref, and a
             # switch row built from the recording's numbering gave two sessions the same
             # synthetic moref — which the search pane, keyed on it, refused as a duplicate.
-            configs = [HOST_NETWORKS.get(row["moref"]) for row in ROWS.get("h", [])]
+            hosts = self._rows_for("h")
+            configs = [HOST_NETWORKS.get((self.env.name, row["moref"])) for row in hosts]
+            if not any(config is not None for config in configs):
+                # An environment with no recording of its own: the primary estate,
+                # renumbered and renamed, so its hosts carry the same switches under
+                # different identifiers. Paired by position, which is the only
+                # correspondence between them there is.
+                configs = [HOST_NETWORKS.get((PRIMARY, row["moref"]))
+                           for row in ROWS.get("h", [])]
             return [
                 {"moref": host["moref"], "obj": _Ref(host["moref"]),
                  "name": host.get("name", ""), "config.network": config}
-                # Paired by position with this session's own hosts: a second fixture
-                # vCenter is the same estate renumbered and renamed, so its hosts have the
-                # same switches under different identifiers — which is exactly the case
-                # keying on the recording's morefs got wrong.
-                for host, config in zip(self._rows_for("h"), configs, strict=False)
+                for host, config in zip(hosts, configs, strict=False)
                 if config is not None
             ]
         if tuple(props) != ("config.hardware.device",):

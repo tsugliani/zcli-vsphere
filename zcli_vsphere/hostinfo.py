@@ -150,6 +150,11 @@ class HostDetail:
     switches: list[Switch] = field(default_factory=list)
     hbas: list[Hba] = field(default_factory=list)
     luns: list[Lun] = field(default_factory=list)
+    # Every advanced setting the host declares, joined to its definition. Free: they are
+    # both inside the `host.config` this page already reads whole, so the page that shows
+    # the changed ones costs nothing it was not already paying. `zcli_vsphere/settings.py`
+    # is where the join and the rules live.
+    settings: list = field(default_factory=list)
 
 
 def _device_claims(config) -> dict[str, list[str]]:
@@ -318,6 +323,10 @@ def gather(session, host) -> HostDetail:
         config = host.config
     if config is None:
         return detail
+
+    from . import settings as settings_mod
+
+    detail.settings = settings_mod.of(config)
 
     network = config.network
     by_device: dict[str, Pnic] = {}

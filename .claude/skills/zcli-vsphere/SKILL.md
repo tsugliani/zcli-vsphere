@@ -101,6 +101,7 @@ Never start these — they hold the terminal and wait for a person: `console`, `
 | `host` | `list` `info` `vmknics` | ⛔ `ssh` |
 | `host service` | `list` | `start` `stop` `restart` `enable` `disable` |
 | `host maintenance` | — | `enter` `exit` |
+| `host settings` | `list` `get` | `set` |
 | `cluster` | `list` `info` | — |
 | `network` | `list` `info` | — |
 | `network vds` | `list` `info` | — |

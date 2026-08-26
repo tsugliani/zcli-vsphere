@@ -1478,6 +1478,27 @@ CHAPTER_PAGES: tuple[Page, ...] = (
                 reformatting a disk, which is why the unmounted case is orange.""",
             ),
             Case(
+                slug="host-settings",
+                title="A host's advanced settings",
+                prose="""<code>esxcli system settings advanced list</code> without an ssh
+                session, and the audit it exists for. Every value is drawn beside the
+                <em>default</em> the host declares for it, which is the only way a thousand
+                rows answer anything: <code>--changed</code> is then the fifteen somebody
+                moved, and <code>--filter Mem.Share</code> is the page-sharing family you
+                came to check across a cluster.<br><br>Writing one is
+                <code>host settings set</code>, and the value is typed for you from the
+                key's declared type — a <code>long</code> option handed the string
+                <code>"60"</code> is refused by vCenter with a fault that names nothing.
+                Out of range is refused here, with the range. There is no
+                <code>add</code> and no <code>rm</code>: the catalogue is fixed by the ESXi
+                build.""",
+                cli="host-settings-mem",
+                tui="detail_screen_host_maintenance",
+                command="zcli-vsphere host settings list esxi11.zcli-qa.zpod.io --filter Mem.Share",
+                note="The host page carries the same answer as its ADVANCED SETTINGS "
+                     "section — the changed ones, each beside what it was.",
+            ),
+            Case(
                 slug="host-network",
                 title="A host's network",
                 prose="""The switch topology with the uplinks joined to their portgroups,

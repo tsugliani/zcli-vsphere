@@ -879,3 +879,152 @@ def test_a_switch_behind_on_versions_says_an_upgrade_is_available(monkeypatch,
                     if item["name"] != name), None)
     if current is not None:
         assert current["_upgradable"] is False, current["_version"]
+
+
+# ── a host's advanced settings ───────────────────────────────────────────────
+#
+# The one mutating case in this file that does not act on an object the run created,
+# because there is no such thing as a test's own advanced setting: they are properties of
+# a host the lab shares. So it is the least consequential key in the catalogue, moved by
+# thirty seconds' worth of page-scanning period and put back in a `finally` — and the test
+# fails rather than skips if the restore does not take, because a lab left with a setting
+# somebody did not choose is worse than a red test.
+
+
+def test_a_hosts_advanced_settings_read_with_their_defaults(monkeypatch, live_session):
+    """The listing every audit starts from: values beside the defaults they came from."""
+    host = _a_host(live_session)
+    rows = payload(monkeypatch, live_session,
+                   ["host", "settings", "list", host, "--filter", "Mem.Share"])
+
+    assert rows, "no Mem.Share* settings on a real ESXi host"
+    scan = next(item for item in rows if item["key"] == "Mem.ShareScanTime")
+    assert isinstance(scan["value"], int), "a number stays a number in the payload"
+    assert scan["min"] == 10 and scan["max"] == 600
+    assert scan["type"] == "long"
+    assert scan["summary"], "vSphere's own sentence about the setting"
+
+
+def test_the_four_memory_settings_are_readable_one_at_a_time(monkeypatch, live_session):
+    """The keys this was written for, each through `get`, on a real host."""
+    host = _a_host(live_session)
+    for key in ("Mem.ShareForceSalting", "Mem.ShareScanTime", "Mem.ShareScanGHz",
+                "Mem.MemZipMaxPct"):
+        item = payload(monkeypatch, live_session, ["host", "settings", "get", host, key])
+        assert item["key"] == key
+        assert item["type"] in ("long", "int"), item
+        assert item["default"] is not None, f"{key} declares no default on this build"
+
+
+def test_the_host_page_shows_what_was_changed_on_a_real_host(monkeypatch, live_session):
+    """The parity half, live: the same rows the CLI's `--changed` finds, on the page.
+
+    Live rather than unit because every section of a host's *configuration* is built from
+    `hostinfo.gather`, and a recorded estate has no `HostConfigInfo` to gather from.
+    """
+    host = _a_host(live_session)
+    page = payload(monkeypatch, live_session,
+                   ["host", "info", host, "-s", "advanced-settings"])
+    section = page["sections"]["advanced-settings"]
+    listed = payload(monkeypatch, live_session,
+                     ["host", "settings", "list", host, "--changed"])
+
+    assert section, "a real host always has something off its default — a hostname at least"
+    assert all(item["changed"] for item in section)
+    assert {item["key"] for item in section} == {item["key"] for item in listed}, (
+        "the page and the command disagree about what was changed")
+    assert not any("Syslog.loggers." in item["key"] for item in section), (
+        "per-logger syslog settings inherit; they are not changes")
+
+
+def test_a_setting_this_host_already_has_is_not_written(monkeypatch, live_session):
+    """No confirmation, no round trip, and exit 0: the outcome asked for already holds."""
+    host = _a_host(live_session)
+    now = payload(monkeypatch, live_session,
+                  ["host", "settings", "get", host, "Mem.ShareScanTime"])
+
+    result, out = cli(monkeypatch, live_session,
+                      ["host", "settings", "set", host, "Mem.ShareScanTime",
+                       str(now["value"])])
+
+    assert result.exit_code == 0, out[-400:]
+    assert "already" in out
+
+
+def test_a_value_outside_the_range_is_refused_before_the_wire(monkeypatch, live_session):
+    host = _a_host(live_session)
+    result, out = cli(monkeypatch, live_session,
+                      ["host", "settings", "set", host, "Mem.ShareScanTime", "9000"])
+
+    # Exit 2 and nothing on stdout: the range is checked here rather than by the host, so
+    # nothing reached the wire, and `zcli_error` writes to stderr — which is the contract
+    # a script branches on. The wording is asserted in `tests/test_settings.py`, where the
+    # refusal can be caught as the exception it is.
+    assert result.exit_code == 2, out[-400:]
+    assert out.strip() == "" or "600" in out
+
+
+@mutating
+def test_a_setting_is_written_and_read_back(monkeypatch, live_session):
+    """The write, end to end, and then put back.
+
+    `Mem.ShareScanTime` is the period over which ESXi scans a VM's pages for sharing
+    candidates. Moving it from 60 minutes to 90 and back changes nothing an operator would
+    notice and nothing a VM would, which is why it is this key and not one of the others.
+    """
+    host = _a_host(live_session)
+    before = payload(monkeypatch, live_session,
+                     ["host", "settings", "get", host, "Mem.ShareScanTime"])["value"]
+    wanted = 90 if before != 90 else 120
+
+    try:
+        result, out = cli(monkeypatch, live_session,
+                          ["host", "settings", "set", host, "Mem.ShareScanTime",
+                           str(wanted)], answers=[True])
+        assert result.exit_code == 0, out[-400:]
+        assert str(wanted) in out
+
+        after = payload(monkeypatch, live_session,
+                        ["host", "settings", "get", host, "Mem.ShareScanTime"])
+        assert after["value"] == wanted, "the host did not take the value"
+        assert after["changed"] is True, "it differs from the default now and must say so"
+
+        listed = payload(monkeypatch, live_session,
+                         ["host", "settings", "list", host, "--changed"])
+        assert any(item["key"] == "Mem.ShareScanTime" for item in listed), (
+            "a setting that was just changed is missing from --changed")
+    finally:
+        restore, out = cli(monkeypatch, live_session,
+                           ["host", "settings", "set", host, "Mem.ShareScanTime",
+                            str(before)], answers=[True])
+        assert restore.exit_code == 0, f"the lab was left at {wanted}: {out[-300:]}"
+
+    assert payload(monkeypatch, live_session,
+                   ["host", "settings", "get", host, "Mem.ShareScanTime"])["value"] == before
+
+
+@mutating
+def test_the_confirmation_can_be_declined(monkeypatch, live_session):
+    """Nothing is written when the answer is no — asserted against the host, not the text."""
+    host = _a_host(live_session)
+    before = payload(monkeypatch, live_session,
+                     ["host", "settings", "get", host, "Mem.ShareScanGHz"])["value"]
+
+    result, _out = cli(monkeypatch, live_session,
+                       ["host", "settings", "set", host, "Mem.ShareScanGHz",
+                        str(before + 1)], answers=[False])
+
+    assert result.exit_code != 0
+    assert payload(monkeypatch, live_session,
+                   ["host", "settings", "get", host, "Mem.ShareScanGHz"])["value"] == before
+
+
+def _a_host(live_session) -> str:
+    """The first connected host in the lab, by name."""
+    from zcli_vsphere import inventory
+
+    rows = [row for row in inventory.rows_for(live_session, "h")
+            if row.get("runtime.connectionState") == "connected"]
+    if not rows:
+        pytest.skip("no connected host in this lab")
+    return rows[0]["name"]
