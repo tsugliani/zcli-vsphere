@@ -489,3 +489,64 @@ def test_the_plan_names_the_file_the_upload_would_write(monkeypatch, tmp_path):
 
     assert result.exit_code == 0, out
     assert "NFS-05:/ISOS/zbox-13.6.ova" in out
+
+
+def test_a_file_at_the_root_of_a_vsan_datastore_is_refused_before_it_is_sent(monkeypatch,
+                                                                             tmp_path):
+    """Reported: `upload x.ova vsan01:/plop` and `…:/test.iso` both transferred and then
+    failed with *HTTP 500 Internal Server Error* and an empty body.
+
+    vSAN's root holds *objects* — one namespace directory per VM, plus the ones vSphere
+    keeps for itself — and a file written beside them belongs to no object. vCenter accepts
+    the request, takes the bytes and then refuses, which on a 1 GB OVA is a minute of upload
+    to reach a message that says nothing. The datastore's type is on its row, so this is
+    knowable before the first byte.
+    """
+    source = tmp_path / "zbox-13.6.ova"
+    source.write_bytes(b"x" * 64)
+
+    for target in ("mgmt-domain-cl01-ds-vsan01:/plop",
+                   "mgmt-domain-cl01-ds-vsan01:/test.iso",
+                   "mgmt-domain-cl01-ds-vsan01:/"):
+        result, out = cli(monkeypatch, ["datastore", "files", "upload", str(source), target])
+        assert result.exit_code == 2, f"{target}: exited {result.exit_code}\n{out[-300:]}"
+
+    # And the rehearsal refuses the same thing, rather than printing a plan for a transfer
+    # that cannot work.
+    result, out = cli(monkeypatch, ["--dry-run", "datastore", "files", "upload",
+                                    str(source), "mgmt-domain-cl01-ds-vsan01:/plop"])
+    assert result.exit_code == 2, out
+
+
+def test_the_same_upload_into_a_vsan_directory_is_allowed(monkeypatch, tmp_path):
+    """The refusal is about the root, not about vSAN: a namespace directory takes files."""
+    from zcli_vsphere import files as files_mod
+
+    source = tmp_path / "zbox-13.6.ova"
+    source.write_bytes(b"x" * 64)
+    session = demo_session()
+    folder = next(entry for entry in files_mod.browse(
+        session, _vsan(session)["obj"], files_mod.DsPath("mgmt-domain-cl01-ds-vsan01"))
+        if entry.is_dir and entry.friendly)
+
+    result, out = cli(monkeypatch, ["--dry-run", "datastore", "files", "upload",
+                                    str(source), f"mgmt-domain-cl01-ds-vsan01:/{folder.friendly}/"])
+    assert result.exit_code == 0, out
+    assert f"{folder.friendly}/zbox-13.6.ova" in out
+
+
+def test_only_vsan_refuses_a_file_at_its_root():
+    """VMFS and NFS keep files at the root perfectly well, and this must not spread."""
+    from zcli_vsphere import files as files_mod
+
+    root = files_mod.DsPath("NFS-05", "debian.iso")
+    files_mod.refuse_a_file_at_a_vsan_root("NFS", root)
+    files_mod.refuse_a_file_at_a_vsan_root("VMFS", root)
+    files_mod.refuse_a_file_at_a_vsan_root("", root)
+
+    with pytest.raises(UsageError) as raised:
+        files_mod.refuse_a_file_at_a_vsan_root("vsan", files_mod.DsPath("vsan01", "x.iso"))
+    assert "mkdir" in (raised.value.hint or ""), "the refusal has to say the way through"
+
+    # Deeper than the root is fine on vSAN too.
+    files_mod.refuse_a_file_at_a_vsan_root("vsan", files_mod.DsPath("vsan01", "ISOS/x.iso"))

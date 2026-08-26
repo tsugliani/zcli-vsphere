@@ -240,10 +240,14 @@ def files_upload(
 
         raise UsageError(f"no such file: {source}")
 
+    # Where it would land, and whether it may — both before anything is drawn, so a refusal
+    # is a refusal rather than a progress bar that turns into one. `lands_at` is the same
+    # function the upload uses, so the plan and the transfer cannot name different files,
+    # and the rehearsal refuses exactly what the real one would.
+    target = files.lands_at(session, row["obj"], source, where)
+    files.refuse_a_file_at_a_vsan_root(row.get("summary.type", ""), target)
+
     if state.dry_run:
-        # The same function the upload uses to decide where the bytes go, so the plan and
-        # the transfer cannot name different files.
-        target = files.lands_at(session, row["obj"], source, where)
         plan = {"dry_run": True, "action": "upload", "file": str(source),
                 "bytes": source.stat().st_size, "path": target.display,
                 "datastore_path": target.vsphere, "datastore": target.store}
@@ -279,10 +283,10 @@ def files_upload(
             bar.update(handle, completed=progress.percent,
                        note=f"{source.name}  {human_bytes(progress.sent)}")
 
-        result = files.upload(session, row["obj"], source, where,
-                              force=force, on_progress=update)
+        result = files.upload(session, row["obj"], source, where, force=force,
+                              store_type=row.get("summary.type", ""), on_progress=update)
 
-    landed = result.target or where
+    landed = result.target or target
 
     if state.as_json:
         render.print_json({"file": str(source), "bytes": result.sent,

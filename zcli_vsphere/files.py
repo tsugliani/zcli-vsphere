@@ -352,7 +352,7 @@ class Progress:
 
 
 def upload(session, datastore, local: Path, path: DsPath, *,
-           force: bool = False,
+           force: bool = False, store_type: str = "",
            on_progress: Callable[[Progress], None] | None = None) -> Progress:
     """PUT a local file into a datastore directory.
 
@@ -371,6 +371,7 @@ def upload(session, datastore, local: Path, path: DsPath, *,
         raise UsageError(f"no such file: {local}")
 
     target = lands_at(session, datastore, local, path)
+    refuse_a_file_at_a_vsan_root(store_type, target)
     if not force and exists(session, datastore, target):
         raise UsageError(
             f"{target.display} is already there",
@@ -410,6 +411,28 @@ def upload(session, datastore, local: Path, path: DsPath, *,
                    f"{response.text.strip()[:160]}",
         )
     return progress
+
+
+def refuse_a_file_at_a_vsan_root(store_type: str, target: DsPath) -> None:
+    """vSAN keeps files inside a namespace object, never loose at the root.
+
+    A vSAN datastore's root holds *objects* — one namespace directory per VM, plus the ones
+    vSphere makes for itself — and a file written beside them belongs to no object. vCenter
+    accepts the request, transfers what it is given and then answers **HTTP 500 with an
+    empty body**, so the upload fails a gigabyte in with nothing that says why.
+
+    Knowable in advance, so it is answered in advance: the type is on the datastore's row
+    and the target's parent is either the root or it is not.
+    """
+    if str(store_type).lower() != "vsan" or target.parent.path:
+        return
+    raise UsageError(
+        f"{target.store} is a vSAN datastore, and its root holds objects rather than files",
+        detail="every file on vSAN lives inside a namespace directory — one per VM, plus "
+               "the ones vSphere keeps for itself. vCenter answers a file written beside "
+               "them with HTTP 500, after transferring it",
+        hint=f"zcli-vsphere datastore files mkdir {target.store}:/ISOS, then upload into it",
+    )
 
 
 def lands_at(session, datastore, local: Path, path: DsPath) -> DsPath:
@@ -521,4 +544,5 @@ def tree(session, datastore, path: DsPath, *, depth: int = 2, workers: int = FAN
 
 
 __all__ = ["CHUNK", "DsPath", "Entry", "Progress", "Walk", "browse", "exists", "kind_of",
-           "lands_at", "mkdir", "total_size", "tree", "upload"]
+           "lands_at", "mkdir", "refuse_a_file_at_a_vsan_root", "total_size", "tree",
+           "upload"]

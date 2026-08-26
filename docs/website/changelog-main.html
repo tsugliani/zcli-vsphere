@@ -970,6 +970,13 @@
       <summary>Everything in Current main branch</summary>
       <div class="relbody"><h3>Fixed</h3>
 <ul>
+<li><strong><code>datastore files upload</code> to the root of a vSAN datastore transferred the file and then
+failed.</strong> <code>upload x.ova vsan01:/plop</code> and <code>…:/test.iso</code> both answered <em>HTTP 500 Internal
+Server Error</em> with an empty body — a minute of upload for a message that says nothing.
+vSAN's root holds <em>objects</em>, one namespace directory per VM, and a file written beside
+them belongs to none of them. The datastore's type is on its row, so it is refused before
+the first byte now, with the <code>mkdir</code> that makes a place for it; the dry run refuses it
+too, rather than printing a plan for a transfer that cannot work.</li>
 <li><strong><code>datastore files upload</code> into a directory failed on vSAN.</strong> <code>upload x.ova vsan01:/SPECIAL/</code> answered <em>HTTP 405 Method Not Allowed</em> while the same command against
 NFS worked, and naming the file explicitly worked on both. On vSAN a directory <em>is</em> an
 object UUID and the name anybody uses is a symlink beside it, so asking &quot;is there an

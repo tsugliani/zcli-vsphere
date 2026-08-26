@@ -37,6 +37,13 @@ if it is stale.
 
 ### Fixed
 
+- **`datastore files upload` to the root of a vSAN datastore transferred the file and then
+  failed.** `upload x.ova vsan01:/plop` and `…:/test.iso` both answered *HTTP 500 Internal
+  Server Error* with an empty body — a minute of upload for a message that says nothing.
+  vSAN's root holds *objects*, one namespace directory per VM, and a file written beside
+  them belongs to none of them. The datastore's type is on its row, so it is refused before
+  the first byte now, with the `mkdir` that makes a place for it; the dry run refuses it
+  too, rather than printing a plan for a transfer that cannot work.
 - **`datastore files upload` into a directory failed on vSAN.** `upload x.ova
   vsan01:/SPECIAL/` answered *HTTP 405 Method Not Allowed* while the same command against
   NFS worked, and naming the file explicitly worked on both. On vSAN a directory *is* an
