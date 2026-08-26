@@ -2379,9 +2379,10 @@ td:first-child{color:var(--accent);font-family:'zmono',monospace;font-size:.85re
         <p class="prose"><a href="https://docs.astral.sh/uv/" rel="noopener">uv</a> is a
         fast Python package manager from Astral. It installs the right Python for you, so
         this works on a machine with no Python at all. One line to get it:</p>
-        <div class="cmds"><table><tbody>
-        <tr><td>curl -LsSf https://astral.sh/uv/install.sh | sh</td><td>macOS and Linux. Windows: <code>powershell -c "irm https://astral.sh/uv/install.ps1 | iex"</code>. Or <code>brew install uv</code>.</td></tr>
-        </tbody></table></div>
+        <pre class="term"><span class="g">$</span> curl -LsSf https://astral.sh/uv/install.sh | sh</pre>
+        <p class="note">Or <code>brew install uv</code>. Other platforms and package
+        managers are on <a href="https://docs.astral.sh/uv/getting-started/installation/"
+        rel="noopener">uv&#x27;s installation page</a>.</p>
         <p class="prose">Then either run it without installing anything, or put it on your
         PATH:</p>
         <div class="cmds"><table><tbody>

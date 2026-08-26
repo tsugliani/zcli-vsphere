@@ -204,8 +204,7 @@ will work. Nothing here needs a virtualenv, a `requirements.txt`, or a build ste
 the only route that will fetch a Python for you if you have none:
 
 ```sh
-# Get uv itself (macOS/Linux; Windows: powershell -c "irm https://astral.sh/uv/install.ps1 | iex")
-curl -LsSf https://astral.sh/uv/install.sh | sh
+curl -LsSf https://astral.sh/uv/install.sh | sh   # or: brew install uv
 
 uvx zcli-vsphere vm list         # run it with nothing installed
 uv tool install zcli-vsphere     # or keep it on PATH; upgrade with `uv tool upgrade`
