@@ -39,40 +39,40 @@
     "per-host": [
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 6652,
+        "cpu_usage_mhz": 6812,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 99122,
+        "memory_usage_mb": 99132,
         "moref": "host-12",
         "name": "esxi11.zcli-qa.zpod.io"
       },
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 7430,
+        "cpu_usage_mhz": 9352,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 101125,
+        "memory_usage_mb": 101026,
         "moref": "host-26",
         "name": "esxi12.zcli-qa.zpod.io"
       },
       {
         "cpu_capacity_mhz": 49488,
-        "cpu_usage_mhz": 12756,
+        "cpu_usage_mhz": 9026,
         "memory_bytes": 137433645056,
-        "memory_usage_mb": 96846,
+        "memory_usage_mb": 96900,
         "moref": "host-27",
         "name": "esxi13.zcli-qa.zpod.io"
       }
     ],
     "utilisation": {
       "cpu": {
-        "percent": 18.1,
+        "percent": 17.0,
         "total_mhz": 148464,
-        "used_mhz": 26838
+        "used_mhz": 25190
       },
       "memory": {
         "active_gb": 0.0,
         "active_percent": 0.0,
         "consumed_gb": 290.1,
-        "consumed_percent": 75.6,
+        "consumed_percent": 75.5,
         "total_gb": 384.0
       },
       "network_kbps": 0.0

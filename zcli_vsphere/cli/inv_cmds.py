@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import typer
+from rich.padding import Padding
 from rich.text import Text
 
-from .. import inventory, render
+from .. import inventory, objects, render
 from ..objects import TYPES
 from .across import across as _across
 from .across import report_unreachable as _report_unreachable
@@ -19,14 +20,22 @@ from .apps import (  # noqa: E402 - the groups, not a second set of them
     host_app,
     net_app,
     pool_app,
+    std_switch_app,
+    switch_app,
     vapp_app,
     vm_app,
 )
 
 
-def _list_for(spec_tag: str):
+def _list_for(spec_tag: str, *, tree_of: tuple[str, ...] = ()):
     """Build a `list` command for one type. Every list view shares these flags, which is
-    the point of the descriptor table — there is nothing type-specific to write."""
+    the point of the descriptor table — there is nothing type-specific to write.
+
+    `tree_of` names the types that *contain* this one, and gives the command a `--tree`
+    that draws them as parents. One type has any: a portgroup hangs off a switch, and a
+    flat list of forty portgroups with the switch repeated in a column is the shape that
+    made this worth doing.
+    """
 
     def command(
         ctx: typer.Context,
@@ -44,6 +53,8 @@ def _list_for(spec_tag: str):
             False, "--all-envs",
             help="Every registered environment, live. -e a,b names a subset instead. "
                  "Also accepted before the command."),
+        tree: bool = typer.Option(False, "--tree",
+                                  help="Group under the switch each one hangs off."),
     ) -> None:
         from . import state_of
 
@@ -82,6 +93,13 @@ def _list_for(spec_tag: str):
         if limit:
             rows = rows[:limit]
 
+        if tree and tree_of and not state.as_json:
+            _print_grouped(state, spec, rows, tree_of,
+                           summary=_summary(spec_tag, rows, total, filter_, pattern, tag,
+                                            envs=names if len(names) > 1 else None))
+            _report_unreachable(unreachable)
+            return
+
         render.print_list(
             spec,
             rows,
@@ -94,6 +112,18 @@ def _list_for(spec_tag: str):
                              envs=names if len(names) > 1 else None),
         )
         _report_unreachable(unreachable)
+
+    if not tree_of:
+        # Only the listing that has parents gets the flag, rather than every listing
+        # getting one that does nothing. Removed from the *signature* Typer reads, not from
+        # the function: the parameter keeps its default, so the body still runs with
+        # `tree=False`. Editing `__defaults__` instead — which is what this did first —
+        # shifted every other option's default by one and made `pattern` required.
+        import inspect
+
+        signature = inspect.signature(command)
+        command.__signature__ = signature.replace(
+            parameters=[p for name, p in signature.parameters.items() if name != "tree"])
 
     # The one thing that *is* type-specific, and it was missing: nine `list` commands came
     # out of this factory with no help at all, so `--help` and the website's generated
@@ -192,11 +222,84 @@ def _scoped(session, spec_tag, pattern, filter_, tag, fields_):
     return rows, total
 
 
+def _as_a_network_row(switch: dict) -> dict:
+    """A switch, in the fields a network listing's columns read.
+
+    The alternative is a second header row, and a table has one: the storage view draws a
+    datastore cluster through the datastore's columns for the same reason. What a switch
+    does not have — a VLAN, a switch of its own — the column says it does not have.
+    """
+    if switch.get("tag") == "vsw":
+        return {"_kind": "vsw", "_vlan": "", "_switch": switch.get("_host", ""),
+                "_ports": str(switch.get("_ports") or ""),
+                "host": [switch.get("_host_moref")], "vm": []}
+    return {"_kind": "dvs", "_vlan": "", "_switch": "",
+            "_ports": str(switch.get("summary.numPorts") or ""),
+            "host": list(switch.get("summary.hostMember") or []), "vm": []}
+
+
+def _print_grouped(state, spec, rows: list[dict], parents: tuple[str, ...],
+                   *, summary: str) -> None:
+    """The listing, with each row under the switch it hangs off.
+
+    Drawn through *this* spec's columns, the way the storage view draws a datastore cluster
+    through the datastore's: a table has one header row, and what a switch does not have,
+    the column says it does not have. The stem and the name share a column so everything
+    after them lines up — the arithmetic `ls --tree` and `vm snapshot tree` use.
+
+    A standard portgroup is defined per host, once on each host's own vSwitch. It is listed
+    once here, under the first host that has it, because a network listing has one line per
+    network; `host info -s network-topology` is the per-host view and shows all of them.
+    """
+    session = state.session()
+    switches = [row for parent in parents for row in inventory.rows_for(session, parent)]
+    by_moref = {row["moref"]: row for row in switches}
+
+    ordered: list[tuple[int, dict]] = []
+    claimed: set[str] = set()
+    for switch in switches:
+        children = [row for row in rows if row.get("_switch_ref") == switch["moref"]]
+        if not children and switch["moref"] not in by_moref:
+            continue
+        ordered.append((0, switch))
+        ordered.extend((1, child) for child in children)
+        claimed.update(child["moref"] for child in children)
+    ordered.extend((0, row) for row in rows if row["moref"] not in claimed)
+
+    out = render.console()
+    out.print()
+    if not ordered:
+        out.print(Padding(Text("nothing to show", style="muted"), (0, 0, 1, 2)))
+        return
+
+    stems = render.tree_prefixes([level for level, _row in ordered], indent="")
+    drawn = []
+    for (level, row), stem in zip(ordered, stems, strict=True):
+        # A copy, because the name is the row's own and this is a decoration on it.
+        copy = dict(row)
+        copy["name"] = f"{stem}{row.get('name', '?')}" if level else row.get("name", "?")
+        if level:
+            # The switch is the line above; repeating it on every child is a column of the
+            # same word.
+            copy["_switch"] = ""
+        else:
+            copy.update(_as_a_network_row(row))
+        drawn.append(copy)
+
+    out.print(Padding(render.table(spec, drawn, long=state.long, moref=state.moref),
+                      (0, 0, 0, 2)))
+    line = objects.marker(spec.tag)
+    line.append(summary, style="muted")
+    out.print(Padding(line, (1, 0, 1, 2)))
+
+
 def _summary(spec_tag: str, rows, total: int, filters, pattern, tags=None,
              envs: list[str] | None = None) -> str:
     spec = TYPES[spec_tag]
     counted = total if len(rows) != total else len(rows)
-    noun = spec.label.lower() + ("s" if counted != 1 else "")
+    # Through `objects.plural`, which knows that a switch is switches: this had its own
+    # `+ "s"` and printed `3 standard switchs` the day a type ending in one arrived.
+    noun = objects.plural(counted, spec.label.lower()).split(" ", 1)[1]
     text = f"{len(rows)} of {total} {noun}" if len(rows) != total else f"{len(rows)} {noun}"
     scope = []
     if pattern:
@@ -213,13 +316,15 @@ def _summary(spec_tag: str, rows, total: int, filters, pattern, tags=None,
 vm_app.command("list")(_list_for("vm"))
 host_app.command("list")(_list_for("h"))
 cluster_app.command("list")(_list_for("cl"))
-net_app.command("list")(_list_for("pg"))
+net_app.command("list")(_list_for("pg", tree_of=("dvs", "vsw")))
 ds_app.command("list")(_list_for("ds"))
 # `datastore cluster list`, from the same factory as every other listing: the filters, the
 # `--fields` selection and the JSON shape come with it rather than being written again for
 # the one type that had no list at all. Reported as "the storage view does not show
 # datastore clusters, nor the CLI" — the tree was the only place either surface drew them.
 ds_cluster_app.command("list")(_list_for("pod"))
+switch_app.command("list")(_list_for("dvs"))
+std_switch_app.command("list")(_list_for("vsw"))
 vapp_app.command("list")(_list_for("va"))
 pool_app.command("list")(_list_for("rp"))
 # `vm template list`, not `vm templates`: the tree was swept singular and this was the

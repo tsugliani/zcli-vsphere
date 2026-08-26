@@ -2,7 +2,7 @@
   {
     "capacity": 2162198159360,
     "datastores": 2,
-    "free": 2140131426304,
+    "free": 2140126593024,
     "moref": "group-p69",
     "name": "sddc-ds-cluster",
     "path": "/mgmt-domain-dc01/datastore/sddc-ds-cluster",

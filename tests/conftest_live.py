@@ -324,6 +324,13 @@ def _teardown(session, *, keep: bool, quiet: bool = False) -> None:
             elif kind == "portgroup":
                 host, pg_name = obj
                 host.configManager.networkSystem.RemovePortGroup(pg_name)
+            elif kind == "vswitch":
+                # After its portgroups, which is why the sweep runs newest first: a switch
+                # with a portgroup on it is refused by the host.
+                host, switch_name = obj
+                host.configManager.networkSystem.RemoveVirtualSwitch(switch_name)
+            elif kind == "dvs":
+                ops.task(obj.Destroy_Task())
             elif kind == "tag":
                 client, tag_id = obj
                 client.delete_tag(tag_id)

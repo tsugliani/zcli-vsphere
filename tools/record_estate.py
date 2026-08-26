@@ -51,6 +51,11 @@ LAB_DOMAINS = (".zpod.io", ".zpod.lab", ".cloud.lab")
 # quiet one; anything past it is printed as dropped rather than left to be inferred.
 FILE_CAP = 60
 
+# Types with no managed object behind them: the vCenter itself, and a standard vSwitch,
+# which is a stanza in a host's network config rather than an object vCenter holds. Both
+# are rebuilt by the fixture from what *is* recorded.
+SYNTHETIC = ("vc", "vsw")
+
 OUT_DIR = ROOT / "zcli_vsphere" / "estates"
 
 # Keys whose value is a secret wherever it appears. The recorder writes into a repository
@@ -137,6 +142,13 @@ def record(env_name: str) -> dict:
     rows: dict[str, list[dict]] = {}
     _by_moref: dict[str, object] = {}
     for tag in TYPES:
+        # The synthetic types are *derived*, here and in the fixture, and recording one
+        # writes a row that cannot be rebuilt: `vsw` rows carry the parsed switch itself,
+        # which `_scrubbed` can only turn into its own repr — and the fixture then served
+        # that string instead of deriving the switch from the host network configs it
+        # already has. The vCenter row is built from the session for the same reason.
+        if tag in SYNTHETIC:
+            continue
         found = inventory.rows_for(session, tag)
         rows[tag] = [_scrubbed(row) for row in found]
         # The live objects, kept by moref: `_scrubbed` turns each row into JSON, and the
@@ -238,6 +250,24 @@ def record(env_name: str) -> dict:
             vmknics[row["moref"]] = found
     print(f"  h     {len(vmknics):>4} with their vmknics", file=sys.stderr)
 
+    # Each host's network config, whole. A standard vSwitch is a stanza in here and nowhere
+    # else — vCenter has no managed object for one — so without this the fixture cannot
+    # answer what `switches.standard_switches` asks every host, and the network view's
+    # switch rows exist only against a live vCenter.
+    networks: dict[str, object] = {}
+    switches = 0
+    for row in rows.get("h", []):
+        obj = _by_moref.get(row["moref"])
+        # Not `config`: that name is the imported module in this function, and shadowing it
+        # here is a bug this file has had once already.
+        settings = getattr(getattr(obj, "config", None), "network", None)
+        if settings is None:
+            continue
+        networks[row["moref"]] = _plain(settings)
+        switches += len(settings.vswitch or [])
+    print(f"  h     {len(networks):>4} network configs · {switches} standard switches",
+          file=sys.stderr)
+
     # A cluster's DRS and HA configuration, which lives on the object rather than in any
     # property this tool collects: `configurationEx` is one fetch, and both blocks read it.
     # Without it the fixture's cluster page says `not available` twice — in the two
@@ -272,6 +302,7 @@ def record(env_name: str) -> dict:
         "datastores": stores,
         "files": trees,
         "vmknics": vmknics,
+        "networks": networks,
         "clusters": clusters,
     }
 

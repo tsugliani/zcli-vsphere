@@ -292,7 +292,13 @@ def plural(count: int, noun: str, many: str = "") -> str:
     """
     if count == 1:
         return f"{count} {noun}"
-    return f"{count} {many or noun + 's'}"
+    if many:
+        return f"{count} {many}"
+    # `switch` → `switches`, not `switchs`, which is what a bare `+ "s"` printed under the
+    # standard-switch listing. The sibilant rule covers every noun this tool has: switch,
+    # box, class. Anything else English does differently is what `many` is for.
+    suffix = "es" if noun.endswith(("ch", "sh", "s", "x", "z")) else "s"
+    return f"{count} {noun}{suffix}"
 
 
 def ago(seconds: float | None, *, never: str = "never") -> str:
@@ -1070,7 +1076,10 @@ NETWORK = ObjectType(
         Column("VLAN", 10, pg_vlan, style=pg_vlan_style, raw=pg_vlan_raw),
         Column("SWITCH", 18, lambda r: _g(r, "_switch", theme.DASH),
                raw=lambda r: _g(r, "_switch")),
-        Column("PORTS", 8, lambda r: _g(r, "_ports", theme.DASH), align="right",
+        # `str`, because this column now draws switch rows too — the network view lists
+        # them beside the portgroups on them — and a switch's port count is a number where
+        # a portgroup's is the string vCenter answered with.
+        Column("PORTS", 8, lambda r: str(_g(r, "_ports", theme.DASH)), align="right",
                # A number where vCenter gave one: an uplink group reports its port count
                # as a string and a dash where it has none.
                raw=lambda r: int(_g(r, "_ports")) if str(_g(r, "_ports", "")).isdigit()
@@ -1084,6 +1093,25 @@ NETWORK = ObjectType(
     ),
 )
 
+def dvs_version(row) -> str:
+    """The switch's version, with a mark when vCenter offers a newer one.
+
+    The mark is the same `↑` a host or a vCenter behind on builds carries in its own
+    listing, and it means the same thing: something newer exists and this is not on it.
+    """
+    version = _g(row, "_version", "") or theme.DASH
+    return f"{version} {theme.UP}" if _g(row, "_upgradable") else version
+
+
+def dvs_version_style(row) -> str:
+    return theme.ORANGE if _g(row, "_upgradable") else theme.INK
+
+
+def _switch_ports(row) -> str:
+    """`67 / 8` — ports in use over the portgroups they are spread across, where known."""
+    return str(_g(row, "summary.numPorts", 0) or 0)
+
+
 DVSWITCH = ObjectType(
     tag="dvs",
     colour="MAC",
@@ -1091,16 +1119,58 @@ DVSWITCH = ObjectType(
     label="Distributed switch",
     plural="SWITCHES",
     vim_type=vim.DistributedVirtualSwitch,
-    props=("name", "summary.numPorts", "summary.hostMember", "config.uuid", "parent"),
+    # `config` whole, rather than the three paths under it that the listing reads. The
+    # collector validates a property path against the *declared* type, and `config` is
+    # declared as `DVSConfigInfo` — so `config.maxMtu` is refused even though every switch
+    # answers with a `VmwareDistributedVirtualSwitch.ConfigInfo` that has one. One property
+    # instead of three, and the fields come off the object.
+    props=("name", "summary.numPorts", "summary.hostMember", "config", "parent"),
     container=True,
     columns=(
         Column("NAME", 24, lambda r: _g(r, "name", "?"), fit=True),
-        Column("PORTS", 8, lambda r: str(_g(r, "summary.numPorts", 0)), align="right",
+        Column("VERSION", 9, dvs_version, style=dvs_version_style,
+               raw=lambda r: _g(r, "_version")),
+        Column("MTU", 5, lambda r: str(_g(r, "_mtu", "") or theme.DASH),
+               align="right", raw=lambda r: _g(r, "_mtu")),
+        Column("PORTS", 6, _switch_ports, align="right",
                raw=lambda r: _g(r, "summary.numPorts", 0)),
+        Column("UPLINKS", 8, lambda r: str(len(_g(r, "_uplinks", []) or [])),
+               align="right", raw=lambda r: len(_g(r, "_uplinks", []) or [])),
         Column(
             "HOSTS", 6, lambda r: str(len(_g(r, "summary.hostMember", []) or [])),
             align="right", raw=lambda r: len(_g(r, "summary.hostMember", []) or []),
         ),
+        Column("PGS", 4, lambda r: str(_g(r, "_pgs", 0) or 0), align="right",
+               raw=lambda r: _g(r, "_pgs", 0)),
+    ),
+)
+
+# A standard vSwitch, which vCenter has no managed object for: the rows are synthesised
+# per host by `switches.rows`. It is a type rather than a string in a column because it is
+# what a standard portgroup hangs off, and a portgroup with no parent is a portgroup whose
+# uplinks, MTU and teaming policy nothing in this tool could show.
+VSWITCH = ObjectType(
+    tag="vsw",
+    colour="MAC",
+    icon="\uf1e6",  # plug: the switch that is this host's own
+    label="Standard switch",
+    plural="STANDARD SWITCHES",
+    heading="Standard switches",
+    vim_type=vim.HostSystem,   # never collected as itself; see `switches.rows`
+    props=("name", "config.network"),
+    container=True,
+    columns=(
+        Column("NAME", 14, lambda r: _g(r, "name", "?"), fit=True),
+        Column("HOST", 24, lambda r: _g(r, "_host", "?"), fit=True,
+               raw=lambda r: _g(r, "_host")),
+        Column("MTU", 5, lambda r: str(_g(r, "_mtu", "") or theme.DASH), align="right",
+               raw=lambda r: _g(r, "_mtu")),
+        Column("PORTS", 6, lambda r: str(_g(r, "_ports", 0) or 0), align="right",
+               raw=lambda r: _g(r, "_ports", 0)),
+        Column("UPLINKS", 8, lambda r: ", ".join(_g(r, "_uplinks", []) or []) or theme.DASH,
+               raw=lambda r: len(_g(r, "_uplinks", []) or [])),
+        Column("PGS", 4, lambda r: str(len(_g(r, "_portgroups", []) or [])), align="right",
+               raw=lambda r: len(_g(r, "_portgroups", []) or [])),
     ),
 )
 
@@ -1306,14 +1376,15 @@ TYPES: dict[str, ObjectType] = {
     t.tag: t
     for t in (
         VM, TEMPLATE, HOST, CLUSTER, VAPP, RESPOOL, FOLDER, DATASTORE, POD, NETWORK,
-        DVSWITCH, DATACENTER, VCENTER,
+        DVSWITCH, VSWITCH, DATACENTER, VCENTER,
     )
 }
 
 # vSphere's class name for a type back to our tag, for the surfaces that are handed a
 # managed object rather than a row — an alarm says its entity is a `VirtualMachine`, and
 # the reader should see the same marker the explorer uses. First tag wins, so a template
-# resolves to `vm`, which is the class it actually is.
+# resolves to `vm`, which is the class it actually is — and a `HostSystem` resolves to `h`
+# rather than to the standard switch that borrows the class to have one at all.
 # pyVmomi names its classes `vim.VirtualMachine`, so the prefix comes off both sides.
 TAG_FOR_VIM: dict[str, str] = {}
 for _tag, _spec in TYPES.items():
@@ -1337,16 +1408,21 @@ HIERARCHIES: dict[str, dict[str, tuple[str, ...]]] = {
     # VM with no host yet has nowhere else to be, and the alternative is not drawing it.
     # A clone is exactly that for the length of the copy: registered, visible in the
     # inventory, and not yet placed on a host.
+    # A host holds its own standard switches, and only its own: that is what a standard
+    # vSwitch is, and the hosts lens is the only place the per-host copies belong.
     "hosts": {"vc": ("dc",), "dc": ("cl", "h", "vm"), "cl": ("h", "rp", "va", "vm"),
-              "h": (), "rp": ("rp", "va", "vm"), "va": ("vm",)},
+              "h": ("vsw",), "rp": ("rp", "va", "vm"), "va": ("vm",)},
     "vms": {"vc": ("dc",), "dc": ("f", "vm", "tpl", "va"),
             "f": ("f", "vm", "tpl", "va"), "va": ("vm",)},
     # Folders nest inside folders, in every lens. Leaving that edge out is why a vCenter
     # that organises its storage or networks into folders showed almost nothing.
     "storage": {"vc": ("dc",), "dc": ("f", "pod", "ds"),
                 "f": ("f", "pod", "ds"), "pod": ("ds",)},
-    "networks": {"vc": ("dc",), "dc": ("f", "dvs", "pg"),
-                 "f": ("f", "dvs", "pg"), "dvs": ("pg",)},
+    # Switches are the parent of the portgroups on them — both kinds. A standard vSwitch
+    # has no place in the network folder tree (it is a host's), so it hangs off the
+    # datacenter here, named after the host it is on.
+    "networks": {"vc": ("dc",), "dc": ("f", "dvs", "vsw", "pg"),
+                 "f": ("f", "dvs", "pg"), "dvs": ("pg",), "vsw": ("pg",)},
 }
 
 # The types from the top of the inventory down, for a listing that has one of each rather
@@ -1389,13 +1465,21 @@ def _first_lens() -> dict[str, int]:
     return out
 
 
+# What runs, as opposed to what holds or connects things. These sort last however deep the
+# hierarchy puts them: the order exists so a mixed listing reads from the vCenter down to
+# the workload, and a standard portgroup — four rungs down the hosts lens, under a host and
+# its vSwitch — is not a workload just because it sits deeper than one.
+WORKLOADS = ("vm", "tpl")
+
+
 def hierarchy_order() -> tuple[str, ...]:
     """Every type, root first and workload last."""
     depth, lens = _depths(), _first_lens()
     known = list(TYPES)
     return tuple(sorted(
         known,
-        key=lambda tag: (depth.get(tag, 99), lens.get(tag, 9), known.index(tag))))
+        key=lambda tag: (tag in WORKLOADS, depth.get(tag, 99), lens.get(tag, 9),
+                         known.index(tag))))
 
 
 # Every type that can hold children in at least one lens, and therefore every type whose
@@ -1459,6 +1543,12 @@ def enrich_networks(session, rows: list[dict]) -> list[dict]:
     )}
 
     standard = _standard_portgroups(session)
+    from . import switches as switch_info
+
+    first_switch: dict[str, str] = {}
+    for switch in sorted(switch_info.standard_switches(session),
+                         key=lambda item: (item.name, item.host)):
+        first_switch.setdefault(switch.name, switch.moref)
 
     for row in rows:
         extra = dvpg.get(row["moref"])
@@ -1470,6 +1560,12 @@ def enrich_networks(session, rows: list[dict]) -> list[dict]:
             spec = standard.get(row.get("name", ""))
             if spec:
                 row["_vlan"], row["_switch"] = spec
+                # The switch row this one hangs off, so the tree and `related` have a
+                # parent to point at. A standard portgroup is defined once per host, so
+                # there are as many switches as hosts that have it — the first host's, by
+                # name, and the listing is one line per network either way. The per-host
+                # view is `host info -s network-topology`, which shows all of them.
+                row["_switch_ref"] = first_switch.get(row["_switch"], "")
             continue
         row["_kind"] = "dvpg"
         row["_key"] = extra.get("key", "")
@@ -1479,6 +1575,46 @@ def enrich_networks(session, rows: list[dict]) -> list[dict]:
         row["_switch"] = switch_names.get(switch._moId, theme.DASH) if switch else theme.DASH
         row["_switch_ref"] = switch._moId if switch else ""
         row["_vlan"] = _vlan_text(extra.get("config.defaultPortConfig"))
+    return rows
+
+
+def enrich_switches(session, rows: list[dict]) -> list[dict]:
+    """What a distributed switch's listing needs beyond its collected properties.
+
+    Three things, and none of them is a second round trip per switch: the version comes
+    from `config.productInfo`, which the collector now fetches; the uplink names from
+    `config.uplinkPortPolicy`, likewise; and whether an upgrade is available from one
+    `QueryAvailableDvsSpec` for the whole vCenter, asked once however many switches there
+    are. The portgroup count is a walk over rows already collected.
+    """
+    from . import inventory
+    from . import switches as switch_info
+
+    newest = switch_info.newest_version(session) if rows else ""
+    # The portgroups, through the cache that already holds them where it does: a switch
+    # listing asked for its own count and got zero, because `cached` answers with what has
+    # been collected rather than collecting. During a cache-only first paint it still does
+    # exactly that — the count fills in on the second pass rather than costing a round trip
+    # on the first.
+    portgroups = ([] if inventory.only_cached() else inventory.rows_for(session, "pg"))
+    counts: dict[str, int] = {}
+    for portgroup in portgroups:
+        ref = portgroup.get("_switch_ref")
+        if ref:
+            counts[ref] = counts.get(ref, 0) + 1
+
+    for row in rows:
+        config = row.get("config")
+        product = getattr(config, "productInfo", None)
+        row["_version"] = str(getattr(product, "version", "") or "")
+        row["_newest"] = newest
+        row["_upgradable"] = bool(
+            newest and switch_info._version_key(newest) > switch_info._version_key(row["_version"]))
+        row["_mtu"] = getattr(config, "maxMtu", None)
+        row["_uuid"] = str(getattr(config, "uuid", "") or "")
+        policy = getattr(config, "uplinkPortPolicy", None)
+        row["_uplinks"] = sorted(getattr(policy, "uplinkPortName", None) or [])
+        row["_pgs"] = counts.get(row["moref"], 0)
     return rows
 
 
@@ -1542,12 +1678,22 @@ def _standard_portgroups(session) -> dict[str, tuple[str, str]]:
             vlans.add(spec.vlanId)
             switches.add(spec.vswitchName)
 
-    def one(values: set, mixed: str) -> str:
+    def one(values: set, mixed: str, *, vlan: bool = False) -> str:
         if len(values) > 1:
             return mixed
-        return str(next(iter(values))) if values else theme.DASH
+        if not values:
+            return theme.DASH
+        found = next(iter(values))
+        # Through the same speller the switch pages use, so `0` reads as `untagged` and
+        # `4095` as `trunk` wherever a VLAN is printed. The listing said one and the page
+        # said the other for the same portgroup.
+        if vlan:
+            from . import switches as switch_info
 
-    return {name: (one(vlans, "mixed"), one(switches, "mixed"))
+            return switch_info._vlan_text(found)
+        return str(found)
+
+    return {name: (one(vlans, "mixed", vlan=True), one(switches, "mixed"))
             for name, (vlans, switches) in seen.items()}
 
 

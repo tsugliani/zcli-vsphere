@@ -1,6 +1,6 @@
 {
   "capacity": 1081099079680,
-  "free": 1070065713152,
+  "free": 1070063296512,
   "moref": "datastore-15",
   "name": "NFS-01",
   "path": "/mgmt-domain-dc01/datastore/NFS-01",
@@ -12,10 +12,10 @@
     },
     "capacity": {
       "capacity_bytes": 1081099079680,
-      "free_bytes": 1070065713152,
+      "free_bytes": 1070063296512,
       "type": "NFS",
-      "uncommitted_bytes": 51026165760,
-      "used_bytes": 11033366528,
+      "uncommitted_bytes": 51023781888,
+      "used_bytes": 11035783168,
       "used_percent": 1.0
     },
     "ids": {

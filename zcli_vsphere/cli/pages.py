@@ -23,6 +23,8 @@ from .apps import (
     host_app,
     net_app,
     pool_app,
+    std_switch_app,
+    switch_app,
     vapp_app,
     vm_app,
 )
@@ -1299,10 +1301,29 @@ def _vm_mount_rows(session, row) -> list:
     ]
 
 
+def _dvs_blocks(row: dict, session):
+    """The distributed switch page. Sections from `pageview`, so the pane draws the same."""
+    from .. import pageview
+
+    return _as_kv(pageview.dvs_blocks(session, row))
+
+
+def _vsw_blocks(row: dict, session):
+    """The standard switch page — a different set of sections, on purpose: see
+    `pageview.vsw_blocks`."""
+    from .. import pageview
+
+    return _as_kv(pageview.vsw_blocks(session, row))
+
+
 _net_info = _info_for("pg", _net_blocks)
+_dvs_info = _info_for("dvs", _dvs_blocks)
+_vsw_info = _info_for("vsw", _vsw_blocks)
 _cluster_info = _info_for("cl", _cluster_blocks)
 _vapp_info = _info_for("va", _vapp_blocks)
 net_app.command("info")(_net_info)
+switch_app.command("info")(_dvs_info)
+std_switch_app.command("info")(_vsw_info)
 cluster_app.command("info")(_cluster_info)
 vapp_app.command("info")(_vapp_info)
 
@@ -1424,6 +1445,8 @@ PAGES = {
     "pod": (ds_cluster_app, _pod_info, _pod_blocks),
     "cl": (cluster_app, _cluster_info, _cluster_blocks),
     "pg": (net_app, _net_info, _net_blocks),
+    "dvs": (switch_app, _dvs_info, _dvs_blocks),
+    "vsw": (std_switch_app, _vsw_info, _vsw_blocks),
     "rp": (pool_app, _pool_info, _pool_blocks),
     "va": (vapp_app, _vapp_info, _vapp_blocks),
 }

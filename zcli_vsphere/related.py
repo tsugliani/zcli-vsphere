@@ -38,7 +38,11 @@ FORWARD: dict[str, tuple[str, ...]] = {
 # its switch lives in, so the switch would otherwise be unreachable from it.
 SINGLE: dict[str, tuple[str, ...]] = {
     "runtime.host": ("h",),
-    "_switch_ref": ("dvs",),
+    # Either kind of switch: a standard portgroup's parent is one host's vSwitch, and that
+    # row is synthesised — without this a standard portgroup could reach its host and its
+    # VMs and not the switch it is defined on.
+    "_switch_ref": ("dvs", "vsw"),
+    "_host_moref": ("h",),
     "parent": ("dc", "f", "cl", "pod", "dvs", "rp", "va", "h"),
 }
 

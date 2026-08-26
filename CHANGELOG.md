@@ -37,6 +37,24 @@ if it is stale.
 
 ### Added
 
+- **Switches are objects, and they are the parent of a portgroup.** A portgroup used to
+  hang off a *string* in a column. Now `network list --tree` draws every portgroup under
+  the switch it is on, both kinds of switch are types the explorer and the palette know,
+  and each has a page:
+  - **`network switch list | info`** — distributed switches. Version first, with an `↑` and
+    the version number when vCenter offers a newer one; then MTU, ports, uplink names,
+    discovery protocol, Network I/O Control and its version, the health checks, every host
+    with the physical NICs it contributes, and the portgroups. *Is an upgrade available* is
+    answered by `QueryAvailableDvsSpec` — the list the client's own wizard offers — rather
+    than by a table of versions written into this tool.
+  - **`network vswitch list | info`** — standard switches, one row per host, because that is
+    what a standard vSwitch is: vCenter has no managed object for one, it is a stanza in
+    each host's network config, and two hosts running `vSwitch0` are running two switches.
+    Its page is deliberately not the distributed page with rows removed: no version and no
+    upgrade, and instead the security policy, the teaming policy and the uplinks — which is
+    where two hosts that were meant to match stop matching. A switch with no physical
+    uplinks says so in words.
+
 - **`folder list`, `folder create`, `folder rm`.** The tool created inventory folders — `vm
   deploy` and `template sync` both make one when the path does not exist — and could not
   remove them, so a lab collected twenty orphans and the only way to clear them was the
@@ -71,6 +89,9 @@ if it is stale.
 - `--dry-run` on `vm hw iso`, and on both new writing commands.
 
 ### Fixed
+
+- `3 standard switchs` — every listing's summary added an `s`. Nouns ending in a sibilant
+  get `es` now, wherever a count is printed.
 
 - **`datastore files list` on vSAN showed twenty-one rows of hex.** A vSAN datastore is not
   a filesystem pretending to be one: every VM's directory is named after an object UUID and

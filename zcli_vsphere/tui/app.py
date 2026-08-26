@@ -41,6 +41,7 @@ from ..vsphere import env_of
 from .resilient import guarded, transient
 from .widgets import (
     COMPANIONS,
+    GROUPED_BY,
     SPIN_INTERVAL,
     VIEW_BAR,
     HeaderBar,
@@ -404,12 +405,17 @@ class ListScreen(RowActions, Screen):
         if not self.also:
             return rows
 
+        key = GROUPED_BY.get(self.tag, "_cluster")
         ordered: list[dict] = []
         claimed: set[str] = set()
         for tag in self.also:
             for container in inventory.rows_for(self.app.session, tag):
                 ordered.append(container)
-                members = [r for r in rows if r.get("_cluster") == container.get("name")]
+                # By name for a datastore cluster, by moref for a switch: `_cluster` is the
+                # cluster's name on the row and `_switch_ref` is the switch's reference,
+                # because a standard vSwitch called `vSwitch0` exists once per host.
+                wanted = container.get("name") if key == "_cluster" else container["moref"]
+                members = [r for r in rows if r.get(key) == wanted]
                 ordered += members
                 claimed.update(r["moref"] for r in members)
         return ordered + [r for r in rows if r["moref"] not in claimed]

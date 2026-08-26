@@ -1776,10 +1776,63 @@ CHAPTER_PAGES: tuple[Page, ...] = (
     Page(
         slug="network",
         title="Networking",
-        blurb="network — portgroups, VLANs, uplinks and what a VM is actually attached to",
+        blurb="network — switches, portgroups, VLANs, uplinks and what a VM is attached to",
         intro="""<p>Type comes from the object&#x27;s class, never its name: a real estate
         has a distributed portgroup called <code>VM Network</code>, and any check keying off
-        that name is wrong on the first vCenter it meets.</p>""",
+        that name is wrong on the first vCenter it meets.</p>
+        <p>A portgroup hangs off a switch, and there are two kinds. A <strong>distributed
+        switch</strong> is one object across every host that joins it: it has a version, it
+        can be upgraded, and its MTU, discovery protocol and Network I/O Control settings
+        apply everywhere. A <strong>standard vSwitch</strong> is one host&#x27;s own —
+        vCenter has no managed object for it at all, it is a stanza in each host&#x27;s
+        network config — so it exists once per host, has no version, and carries the
+        security and teaming policy that <em>that host</em> applies. Two pages, not one page
+        with half its rows blank.</p>""",
+        cases=(
+            Case(
+                slug="tree",
+                title="Portgroups, under the switch they are on",
+                prose="""<code>--tree</code> groups the listing the way the estate is built:
+                every portgroup under its switch, both kinds of switch as parents, and
+                anything orphaned at the end. The switch rows are drawn through the
+                portgroup&#x27;s own columns — a table has one header row, and what a switch
+                does not have, the column says it does not have.""",
+                cli="net-tree",
+                tui="the_network_view_groups_portgroups_under_their_switch",
+                keys="2",
+                command="zcli-vsphere network list --tree",
+            ),
+            Case(
+                slug="dvs",
+                title="A distributed switch, and whether it is current",
+                prose="""Version first, because it is the first thing anybody asks a switch,
+                and an <code>↑</code> beside it when vCenter offers a newer one — the same
+                mark a host behind on builds carries. The answer comes from
+                <code>QueryAvailableDvsSpec</code>, which is the list the client&#x27;s own
+                <em>New Distributed Switch</em> wizard offers, so it cannot go stale the way
+                a table of versions written into a tool does.""",
+                cli="switch-info",
+                tui="detail_screen_distributed_switch",
+                keys="Enter on a switch",
+                command="zcli-vsphere network switch info mgmt-domain-cl01-vds01",
+                note="MTU, uplinks, LLDP, NIOC and the health checks — all set once, for every host.",
+            ),
+            Case(
+                slug="vswitch",
+                title="A standard vSwitch, which is one host's",
+                prose="""No version and no upgrade, because it has neither. What it does have
+                — and what differs between two hosts running &quot;the same&quot;
+                <code>vSwitch0</code> — is the security policy, the teaming policy and the
+                uplinks, so that is what the page shows. A switch with no physical uplinks
+                says so in words: an isolated vSwitch is how a lab network with no physical
+                path is built on purpose, and a dash reads as missing data.""",
+                cli="vswitch-info",
+                tui="detail_screen_standard_switch",
+                keys="Enter on a vSwitch",
+                command=("zcli-vsphere network vswitch info "
+                         "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io/vSwitch-lab"),
+            ),
+        ),
     ),
     Page(
         slug="tui",

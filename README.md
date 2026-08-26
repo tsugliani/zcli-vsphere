@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1550%20unit%20%C2%B7%20101%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1581%20unit%20%C2%B7%20103%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -563,6 +563,8 @@ both spellings invites you to wonder how they differ.
 | `host maintenance` | `enter` · `exit` | enter with an evacuation plan, exit when it is done |
 | `cluster` | `list` · `info` | DRS, HA and what the cluster is actually carrying |
 | `network` | `list` · `info` |  |
+| `network switch` | `list` · `info` |  |
+| `network vswitch` | `list` · `info` |  |
 | `datastore` | `list` · `info` · `mount` · `rm` · `add` |  |
 | `datastore cluster` | `list` · `info` |  |
 | `datastore files` | `list` · `mkdir` · `upload` |  |

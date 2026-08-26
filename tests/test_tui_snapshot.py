@@ -776,6 +776,38 @@ def test_detail_screen_distributed_switch(snap_compare):
     assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
 
 
+def test_detail_screen_standard_switch(snap_compare):
+    """A standard vSwitch — one host's own, and a different page to the distributed one.
+
+    No version and no upgrade, because it has neither; a security and teaming policy,
+    because that is what differs between two hosts running "the same" vSwitch and is the
+    reason to open one.
+    """
+    from zcli_vsphere.inventory import rows_for
+    from zcli_vsphere.tui.detail import DetailScreen
+
+    async def run(pilot):
+        switch = rows_for(pilot.app.session, "vsw")[0]
+        pilot.app.push_screen(DetailScreen(switch))
+        await settle(pilot)
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
+def test_the_network_view_groups_portgroups_under_their_switch(snap_compare):
+    """The networks list, with both kinds of switch as parents.
+
+    The view lists three types through one set of columns — the same bargain the storage
+    view makes with datastore clusters — because a table has one header row and what a
+    switch does not have, the column says it does not have.
+    """
+    async def run(pilot):
+        await pilot.press(_view_key("pg"))
+        await settle(pilot)
+
+    assert snap_compare(_app(), terminal_size=SIZE, run_before=run)
+
+
 def test_detail_screen_datastore_cluster(snap_compare):
     """A datastore cluster and its members, with SDRS as vCenter reports it."""
     from zcli_vsphere.tui.detail import DetailScreen

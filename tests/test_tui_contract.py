@@ -1673,11 +1673,17 @@ def test_vms_hang_off_the_cluster_not_the_host():
     """DRS moves a VM between hosts; the cluster is the stable place for it.
 
     Which host it is on right now is a column on the row, not its position in the tree.
+
+    What a host *does* hold is the thing that cannot move off it: a standard vSwitch is
+    one host's own, exists once per host, and has nowhere else to be.
     """
     from zcli_vsphere.objects import HIERARCHIES
 
     assert "vm" in HIERARCHIES["hosts"]["cl"]
-    assert HIERARCHIES["hosts"]["h"] == (), "a host has no children in this lens"
+    movable = {"vm", "tpl", "va", "rp"}
+    assert not set(HIERARCHIES["hosts"]["h"]) & movable, (
+        "a host holds nothing that DRS or an operator can move off it")
+    assert HIERARCHIES["hosts"]["h"] == ("vsw",)
 
 
 def test_agent_vms_are_recognised_through_the_api():

@@ -86,5 +86,16 @@
     "type": "pg",
     "vlan": 44,
     "vms": 0
+  },
+  {
+    "hosts": 3,
+    "moref": "network-258",
+    "name": "lab-isolated",
+    "path": "/mgmt-domain-dc01/network/lab-isolated",
+    "ports": null,
+    "switch": "vSwitch-lab",
+    "type": "pg",
+    "vlan": "untagged",
+    "vms": 0
   }
 ]

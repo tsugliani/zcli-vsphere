@@ -19,6 +19,7 @@ are listed at the bottom of this file with the reason.
 from __future__ import annotations
 
 import json
+import time
 
 import pytest
 
@@ -635,3 +636,118 @@ def test_a_directory_is_made_a_file_uploaded_and_an_iso_attached(monkeypatch, li
         assert result.exit_code == 0, out[-400:]
     finally:
         sweep()
+
+
+# ── switches, both kinds, created by this run ────────────────────────────────
+
+
+@mutating
+def test_a_standard_switch_this_run_creates_is_listed_and_read(monkeypatch, live_session,
+                                                               live_config, target):
+    """A standard vSwitch has no managed object, so everything about it is derived.
+
+    Which makes it worth proving against a real host rather than against the recording: the
+    row this tool synthesises, the portgroup that hangs off it, and the security and teaming
+    policy the page shows all come from parsing one host's network config.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import inventory
+
+    host = target["hosts"][0]["obj"]
+    network = host.configManager.networkSystem
+    switch_name = named("sw")[:31]          # ESXi caps a vSwitch name at 32 characters
+    group_name = named("pg")[:31]
+
+    network.AddVirtualSwitch(
+        vswitchName=switch_name,
+        spec=vim.host.VirtualSwitch.Specification(numPorts=64, mtu=1500))
+    track("vswitch", (host, switch_name))
+    network.AddPortGroup(portgrp=vim.host.PortGroup.Specification(
+        name=group_name, vlanId=0, vswitchName=switch_name,
+        policy=vim.host.NetworkPolicy()))
+    track("portgroup", (host, group_name))
+    live_session.invalidate()
+
+    # vCenter creates the `vim.Network` object for a standard portgroup a moment after the
+    # host has it: the host answers immediately and the inventory does not. Waited for
+    # rather than slept through, and it is normally there on the first look.
+    for _ in range(20):
+        if any(item["name"] == group_name for item in inventory.rows_for(live_session, "pg")):
+            break
+        time.sleep(1)
+        live_session.invalidate("pg")
+
+    rows = [row for row in inventory.rows_for(live_session, "vsw")
+            if row["name"] == switch_name]
+    assert len(rows) == 1, "one row per host and switch"
+    row = rows[0]
+    assert row["_host"] == target["hosts"][0]["name"]
+    assert row["_mtu"] == 1500
+
+    result, out = cli(monkeypatch, live_session, ["network", "vswitch", "info", row["path"]])
+    assert result.exit_code == 0, out[-400:]
+    assert "SECURITY" in out and "TEAMING" in out
+    assert group_name in out, "the portgroup on it is on its page"
+
+    listed = payload(monkeypatch, live_session, ["network", "vswitch", "list"])
+    assert any(item["name"] == switch_name for item in listed)
+
+    # And the portgroup points back at it, which is what the network tree is built on.
+    portgroup = next((item for item in inventory.rows_for(live_session, "pg")
+                      if item["name"] == group_name), None)
+    assert portgroup is not None, "vCenter has not seen the portgroup yet"
+    assert portgroup.get("_switch") == switch_name
+    assert portgroup.get("_switch_ref") == row["moref"]
+
+
+@mutating
+def test_a_switch_behind_on_versions_says_an_upgrade_is_available(monkeypatch,
+                                                                  live_session,
+                                                                  live_config, target):
+    """Created at an older version on purpose, because the lab's own switch is current.
+
+    "Is an upgrade available" is answered by comparing the switch's version with the newest
+    `QueryAvailableDvsSpec` offers — the same list the client's own wizard offers — rather
+    than by a table of versions written into this tool that would be wrong the next time
+    vSphere ships one. A switch that is current must *not* claim one, which is the half a
+    hard-coded answer gets wrong.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import inventory, ops, switches
+
+    newest = switches.newest_version(live_session)
+    older = next((version for version in ("7.0.3", "8.0.0", "8.0.3")
+                  if switches._version_key(version) < switches._version_key(newest)), "")
+    if not older:
+        pytest.skip(f"this vCenter offers nothing older than {newest}")
+
+    datacenter = inventory.resolve_one(live_session, live_config["target"]["datacenter"],
+                                       "dc")["obj"]
+    name = named("dvs")[:79]
+    created = ops.task(datacenter.networkFolder.CreateDVS_Task(
+        spec=vim.DistributedVirtualSwitch.CreateSpec(
+            configSpec=vim.dvs.VmwareDistributedVirtualSwitch.ConfigSpec(name=name),
+            productInfo=vim.dvs.ProductSpec(version=older))))
+    track("dvs", created)
+    live_session.invalidate()
+
+    row = next(item for item in inventory.rows_for(live_session, "dvs")
+               if item["name"] == name)
+    assert row["_version"] == older
+    assert row["_upgradable"] is True, f"{older} against {newest} is an upgrade"
+
+    result, out = cli(monkeypatch, live_session, ["network", "switch", "info", name])
+    assert result.exit_code == 0, out[-400:]
+    assert newest in out and "available" in out, out[-400:]
+
+    listed = payload(monkeypatch, live_session, ["network", "switch", "list"])
+    ours = next(item for item in listed if item["name"] == name)
+    assert ours["version"] == older
+
+    # The lab's own switch is current, and must say nothing of the kind.
+    current = next((item for item in inventory.rows_for(live_session, "dvs")
+                    if item["name"] != name), None)
+    if current is not None:
+        assert current["_upgradable"] is False, current["_version"]

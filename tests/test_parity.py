@@ -429,6 +429,11 @@ def test_the_cli_shows_every_section_the_tui_does():
         # datastore cluster was drawn in full by the TUI and `info` did not know the type
         # existed. Both build from `pageview.pod_blocks` now, so this compares them.
         "pod": pages._pod_blocks,
+        # Both switches, which are two pages on purpose: a distributed switch has a version
+        # and an upgrade, a standard one has a per-host security and teaming policy, and
+        # neither page is the other with rows removed.
+        "dvs": pages._dvs_blocks,
+        "vsw": pages._vsw_blocks,
     }
 
     session = DemoSession()

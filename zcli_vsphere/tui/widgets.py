@@ -334,7 +334,12 @@ VIEW_BAR = (
 # flat view that exists to say what a tree cannot showed six shares and no sign that three
 # of them are placed by Storage DRS. One list, because they are one question: where can
 # this VM go, and how full is it.
-COMPANIONS: dict[str, tuple[str, ...]] = {"ds": ("pod",)}
+# The types a view lists beside its own, and what makes them a parent of the rows around
+# them. `ds` groups under a datastore cluster by name — the row carries `_cluster` — and
+# `pg` groups under a switch by reference, because two hosts can run a standard vSwitch of
+# the same name and they are two switches.
+COMPANIONS: dict[str, tuple[str, ...]] = {"ds": ("pod",), "pg": ("dvs", "vsw")}
+GROUPED_BY: dict[str, str] = {"ds": "_cluster", "pg": "_switch_ref"}
 
 
 class ViewBar(Static):

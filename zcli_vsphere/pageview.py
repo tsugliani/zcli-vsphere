@@ -569,6 +569,175 @@ def net_blocks(session, row: dict) -> list:
     ]
 
 
+def _yes_no(value) -> tuple[str, str | None]:
+    """A boolean as a word and a colour, for a page of settings that are mostly booleans."""
+    if value is None:
+        return theme.DASH, None
+    return ("yes", theme.GREEN) if value else ("no", theme.MUTED)
+
+
+def dvs_blocks(session, row: dict) -> list:
+    """The distributed switch page, for both surfaces.
+
+    A switch had three facts on its page — name, port count, host count — which are the
+    three a *listing* shows. What an operator opens a switch for is none of them: the
+    version it is on and whether it can be upgraded, the MTU every VM on it inherits, the
+    uplinks, whether Network I/O Control is on, and which hosts are actually attached.
+
+    Everything here comes off one `config` fetch and one `QueryAvailableDvsSpec`, so the
+    page costs two round trips however many portgroups hang off it.
+    """
+    from . import switches
+
+    detail = switches.dvs_detail(session, row)
+    product = " ".join(part for part in (detail.product, detail.vendor) if part)
+
+    version = Text(detail.version or theme.DASH, style=theme.INK)
+    if detail.upgradable:
+        # The same `↑` a host behind on builds carries, and the same meaning. Naming the
+        # version is the difference between "there is an upgrade" and knowing whether it is
+        # the one you were waiting for.
+        version.append(f"  {theme.UP} {detail.newest} available", style=theme.ORANGE)
+    elif detail.newest:
+        version.append("  newest this vCenter offers", style=theme.MUTED)
+
+    switch = [
+        ("version", version, None),
+        ("product", product or theme.DASH, None),
+        ("status", detail.status or theme.DASH,
+         theme.GREEN if detail.status == "green" else theme.ORANGE),
+        ("uuid", detail.uuid or theme.DASH, None),
+    ]
+    if detail.created is not None:
+        switch.append(("created", str(detail.created).split(".")[0], None))
+    if detail.description:
+        switch.append(("description", detail.description, None))
+    if detail.contact:
+        switch.append(("contact", detail.contact, None))
+
+    nioc, nioc_colour = _yes_no(detail.nioc)
+    if detail.nioc and detail.nioc_version:
+        nioc = f"{nioc} · {detail.nioc_version}"
+    settings = [
+        ("mtu", str(detail.mtu or theme.DASH), None),
+        ("ports", str(detail.ports), None),
+        ("uplinks", ", ".join(detail.uplinks) or theme.DASH, None),
+        ("discovery", (f"{detail.discovery} · {detail.discovery_operation}"
+                       if detail.discovery else theme.DASH), None),
+        ("network i/o control", nioc, nioc_colour),
+    ]
+    for label, enabled, interval in detail.health:
+        text, colour = _yes_no(enabled)
+        if enabled and interval:
+            text = f"{text} · every {interval} min"
+        settings.append((f"health · {label}", text, colour))
+
+    hosts = []
+    for name, status, pnics in detail.hosts:
+        line = Text(status or "?", style=theme.GREEN if status == "up" else theme.ORANGE)
+        if pnics:
+            line.append(f"   {', '.join(pnics)}", style=theme.MUTED)
+        hosts.append((short_host(name), line, None))
+
+    return [
+        ("SWITCH", switch),
+        ("SETTINGS", settings),
+        (f"HOSTS ({len(hosts)})", hosts or [("", theme.DASH, None)]),
+        *switch_portgroup_block(session, row),
+    ]
+
+
+def vsw_blocks(session, row: dict) -> list:
+    """The standard switch page: one host's switch, and what that host does with it.
+
+    Deliberately not the distributed page with fields removed. A standard vSwitch has no
+    version and cannot be upgraded; what it *does* have, and a distributed switch does not
+    show per host, is the security and teaming policy that applies to everything on it —
+    which is where the difference between two hosts running "the same" vSwitch shows up.
+    """
+    detail = row.get("_detail")
+    if detail is None:
+        return [("SWITCH", [("host", row.get("_host", theme.DASH), None)])]
+
+    free = detail.ports_free
+    ports = str(detail.ports)
+    if free is not None:
+        ports = f"{detail.ports}   {free} free"
+
+    switch = [
+        ("host", short_host(detail.host), None),
+        ("mtu", str(detail.mtu or theme.DASH), None),
+        ("ports", ports, None),
+    ]
+
+    uplinks = []
+    for uplink in detail.uplinks:
+        line = Text(uplink.device, style=theme.INK)
+        if uplink.speed_mb:
+            line.append(f"   {uplink.speed_mb // 1000} Gb" if uplink.speed_mb >= 1000
+                        else f"   {uplink.speed_mb} Mb", style=theme.MUTED)
+        if uplink.mac:
+            line.append(f"   {uplink.mac}", style=theme.MAC)
+        uplinks.append(("", line, None))
+    if not uplinks:
+        # Not an error and worth saying plainly: an isolated vSwitch is how a lab network
+        # with no physical path is built on purpose, and "—" reads as missing data.
+        uplinks = [("", Text("no physical uplinks — this switch is internal to the host",
+                             style=theme.MUTED), None)]
+
+    security = [(name.replace("_", " "), *_yes_no(value))
+                for name, value in detail.security.items()]
+
+    teaming_rows = []
+    policy = detail.teaming.get("policy")
+    teaming_rows.append(("policy", str(policy or theme.DASH), None))
+    for label, key in (("failback", "failback"), ("notify switches", "notify_switches"),
+                       ("beacon probing", "check_beacon")):
+        teaming_rows.append((label, *_yes_no(detail.teaming.get(key))))
+    for label, key in (("active", "active"), ("standby", "standby")):
+        nics = detail.teaming.get(key) or []
+        if nics:
+            teaming_rows.append((label, ", ".join(nics), None))
+
+    blocks = [
+        ("SWITCH", switch),
+        (f"UPLINKS ({len(detail.uplinks)})", uplinks),
+        ("SECURITY", security or [("", theme.DASH, None)]),
+        ("TEAMING", teaming_rows),
+    ]
+    if detail.shaping.get("enabled"):
+        blocks.append(("TRAFFIC SHAPING", [
+            ("average", f"{detail.shaping['average_kbit']} kbit/s", None),
+            ("peak", f"{detail.shaping['peak_kbit']} kbit/s", None),
+            ("burst", f"{detail.shaping['burst_kb']} kB", None),
+        ]))
+    blocks.extend(switch_portgroup_block(session, row))
+    return blocks
+
+
+def switch_portgroup_block(session, row: dict) -> list:
+    """The portgroups on a switch, for either kind, in the shape both pages use.
+
+    Each line carries its own name rather than putting it in the label column: a portgroup
+    called `mgmt-domain-cl01-vds01-pg-vm-mgmt` is thirty-three cells and the label column
+    stops at twenty-six, so the name ran straight into the kind beside it. Measured over
+    the names this switch actually has, which is the rule the rest of the tool follows.
+    """
+    from . import render, switches
+
+    found = switches.portgroups_of(session, row)
+    width = render.pad_column([name for name, _kind, _vlan, _vms in found], minimum=12)
+    rows = []
+    for name, kind, vlan, vms in found:
+        line = Text(f"{name:<{width}}", style=theme.INK)
+        line.append(f"{kind:<8}", style=theme.MUTED)
+        line.append(f"vlan {vlan}", style=theme.MUTED)
+        if vms:
+            line.append(f"   {plural(vms, 'vm')}", style=theme.MUTED)
+        rows.append(("", line, None))
+    return [(f"PORTGROUPS ({len(found)})", rows or [("", theme.DASH, None)])]
+
+
 def vapp_blocks(session, row: dict) -> list:
     """The vApp page's shared sections.
 

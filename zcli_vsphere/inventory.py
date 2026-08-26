@@ -30,11 +30,17 @@ from .objects import (
     enrich_datastores,
     enrich_networks,
     enrich_pods,
+    enrich_switches,
     enrich_vapps,
     short_host,
 )
 
 log = mod("inventory")
+
+# Types with no collector call behind them: the vCenter is built from the session, and a
+# standard vSwitch from every host's network config. `rows_for` builds each one and `prime`
+# leaves both alone.
+SYNTHETIC = ("vc", "vsw")
 
 # vSphere issues morefs with a fixed set of type prefixes. Matching on shape alone is
 # not enough: a pattern like ``[a-z]+-\d+`` also matches ordinary names such as
@@ -135,6 +141,20 @@ def rows_for(session, tag: str) -> list[dict]:
     if tag == "vc":
         return [vcenter_row(session)]
 
+    # And a standard vSwitch, for the same reason and with the same shape: vCenter has no
+    # managed object for one — it is a stanza in each host's network config — so the rows
+    # are built from the hosts. Cached like every other type, because the network view asks
+    # for them every time it draws and a per-host read is what makes that slow.
+    if tag == "vsw":
+        def switch_rows() -> list[dict]:
+            from . import switches
+
+            return switches.rows(session)
+
+        if getattr(_cache_only, "on", False):
+            return session.cached(tag)
+        return session.cached(tag, switch_rows)
+
     spec = _spec(tag)
 
     def build() -> list[dict]:
@@ -167,6 +187,8 @@ def _finish(session, tag: str, rows: list[dict]) -> list[dict]:
             rows = [r for r in rows if r.get("config.template")]
         elif tag == "pg":
             rows = enrich_networks(session, rows)
+        elif tag == "dvs":
+            rows = enrich_switches(session, rows)
         elif tag == "ds":
             rows = enrich_datastores(session, rows)
         elif tag == "pod":
@@ -222,7 +244,13 @@ def prime(session, tags) -> None:
     """
     from concurrent.futures import ThreadPoolExecutor
 
-    wanted = [t for t in dict.fromkeys(tags) if t != "vc" and not session.cached(t)]
+    # The synthetic types are built rather than collected — the vCenter from the session,
+    # a standard vSwitch from every host's network config — so there is no collector call
+    # to overlap. Priming one anyway asked vSphere for `vim.HostSystem` and finished the
+    # hosts *as switches*: rows tagged `vsw` carrying a host's name and moref, which the
+    # search pane then refused as duplicate keys.
+    wanted = [t for t in dict.fromkeys(tags)
+              if t not in SYNTHETIC and not session.cached(t)]
     if not wanted:
         return
 

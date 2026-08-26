@@ -186,6 +186,15 @@ SHOTS: list[tuple] = [
     # page about reading *one*.
     ("vapp-info", ["vapp", "info", "zbox-lab"]),
     ("net-info", ["network", "info", "mgmt-domain-cl01-vds01-pg-vm-mgmt"]),
+    # The switches, which are what a portgroup hangs off: the listing as a tree, the
+    # distributed switch's page — version, uplinks, policies, hosts — and the standard
+    # one's, which is a different page because a vSwitch is one host's own.
+    ("net-tree", ["network", "list", "--tree"]),
+    ("switch-list", ["network", "switch", "list"]),
+    ("switch-info", ["network", "switch", "info", "mgmt-domain-cl01-vds01"]),
+    ("vswitch-list", ["network", "vswitch", "list"]),
+    ("vswitch-info", ["network", "vswitch", "info",
+                      "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io/vSwitch-lab"]),
     ("pool-list", ["pool", "list"]),
     ("pool-info", ["pool", "info", "Resources"]),
     # No `--help` shot: Click prints it straight to stdout without going through the

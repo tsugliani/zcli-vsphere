@@ -31,5 +31,17 @@ ds_cluster_app = typer.Typer(no_args_is_help=True)
 ds_app.add_typer(ds_cluster_app, name="cluster",
                  help="Datastore clusters: what they hold and how Storage DRS treats them.")
 
+# Two switch groups under `network`, and two rather than one on purpose: a distributed
+# switch is one object across every host that joins it, has a version and can be upgraded;
+# a standard vSwitch is one host's own and has neither. Their pages answer different
+# questions, so a single `switch info` would be a page with half its rows blank depending
+# on what you named.
+switch_app = typer.Typer(no_args_is_help=True)
+std_switch_app = typer.Typer(no_args_is_help=True)
+net_app.add_typer(switch_app, name="switch",
+                  help="Distributed switches: version, uplinks, policies, portgroups.")
+net_app.add_typer(std_switch_app, name="vswitch",
+                  help="Standard switches, per host: uplinks, security, teaming.")
+
 vm_app.add_typer(snap_app, name="snapshot",
                  help="Read a VM's snapshots: the tree, and what it is costing.")

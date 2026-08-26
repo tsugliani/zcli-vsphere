@@ -401,6 +401,10 @@ _LOADED: dict[str, dict] = {}
 # like `DEVICES`, and safe as one table for the same reason: the two estates share host
 # morefs and no VM moref, which `tests/test_estates.py` asserts rather than assumes.
 MACS: dict[str, str] = {}
+
+# Each host's network config, as recorded: the only place a standard vSwitch is described,
+# since vCenter has no managed object for one. Filled by `load_estate`.
+HOST_NETWORKS: dict[str, object] = {}
 ESTATES = Path(__file__).resolve().parent / "estates"
 
 
@@ -465,6 +469,8 @@ def load_estate(name: str) -> tuple[dict, dict]:
                   for row in group]
             for tag, group in recorded["rows"].items()}
     MACS.update(recorded.get("macs") or {})
+    HOST_NETWORKS.update({moref: _decode(config)
+                          for moref, config in (recorded.get("networks") or {}).items()})
     for row in rows.get("ds", []):
         detail = (recorded.get("datastores") or {}).get(row["moref"])
         if detail is not None:
@@ -1391,6 +1397,27 @@ class DemoSession:
         view that should be going through ``ROWS``, and returning empty rows for it would
         hide that rather than show it.
         """
+        if tuple(props) == ("name", "config.network"):
+            # What `switches.standard_switches` asks of every host. Served from the
+            # recording rather than synthesised: a standard vSwitch is a stanza in a host's
+            # network config, and rebuilding it as its own class is what lets the same
+            # parsing code run here as against a vCenter.
+            #
+            # Keyed by *name* onto this session's own host rows, not by the moref the
+            # recording carries: a second fixture vCenter renumbers every moref, and a
+            # switch row built from the recording's numbering gave two sessions the same
+            # synthetic moref — which the search pane, keyed on it, refused as a duplicate.
+            configs = [HOST_NETWORKS.get(row["moref"]) for row in ROWS.get("h", [])]
+            return [
+                {"moref": host["moref"], "obj": _Ref(host["moref"]),
+                 "name": host.get("name", ""), "config.network": config}
+                # Paired by position with this session's own hosts: a second fixture
+                # vCenter is the same estate renumbered and renamed, so its hosts have the
+                # same switches under different identifiers — which is exactly the case
+                # keying on the recording's morefs got wrong.
+                for host, config in zip(self._rows_for("h"), configs, strict=False)
+                if config is not None
+            ]
         if tuple(props) != ("config.hardware.device",):
             raise NotImplementedError(f"the demo has no collector for {props}")
         return [
