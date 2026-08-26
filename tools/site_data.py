@@ -75,6 +75,66 @@ class Release:
 # the entries from CHANGELOG.md are the floor, and the pictures are what is added.
 RELEASES: tuple[Release, ...] = (
     Release(
+        version="0.3.4",
+        date="2026-08-26",
+        headline="A file can be deleted from a datastore, a vApp takes its VMs with it, and "
+                 "the log waits to be asked — one rung per -v, and a line at the end saying "
+                 "what the run cost.",
+        highlights=(
+            Case(
+                slug="rel-034-rm",
+                title="A delete on a datastore, guarded rather than absent",
+                prose="""0.3.3 shipped without one deliberately: a datastore holds the disks
+                of running VMs and <code>DeleteDatastoreFile_Task</code> takes a path and
+                asks nothing. So it arrived guarded, and the guards are the feature — never a
+                datastore&#x27;s <strong>root</strong>, never one of the <strong>dotted
+                directories vSphere keeps</strong> there, and never a <strong>registered
+                VM&#x27;s home</strong>, which is refused <em>by the VM&#x27;s name</em>
+                because that is the fact you need. Everything that would go is drawn as a
+                tree with its count and size, and then a red confirmation that defaults to
+                no.""",
+                cli="ds-files-rm-plan",
+                tui="detail_screen_datastore",
+                command="zcli-vsphere --dry-run datastore files rm NFS-05:/ISOS",
+                note="The dry run prints the same tree and stops — nothing was deleted.",
+            ),
+            Case(
+                slug="rel-034-vapp",
+                title="A vApp takes the VMs in it",
+                prose="""<code>vapp rm</code> printed <code>⚠ DESTRUCTIVE</code>, listed every
+                member as <code>relocate</code>, moved them out and removed an empty
+                container. vCenter&#x27;s <code>destroyWithParent</code> is what
+                <code>Destroy_Task</code> reads, and it is <em>false</em> for a VM moved into
+                a vApp after the fact — which is how every vApp this tool builds is built, so
+                the command and the outcome disagreed. It sets the flag on every member now,
+                and <code>--keep-vms</code> is how you get the old behaviour on
+                purpose.""",
+                cli="vapp-info",
+                tui="detail_screen_vapp",
+                command="zcli-vsphere vapp info zbox-lab",
+                note="The confirmation names every VM that is going, on both surfaces, in "
+                     "the same words.",
+            ),
+            Case(
+                slug="rel-034-verbose",
+                title="A log that waits to be asked, and says what the run cost",
+                prose="""The console started at <code>WARNING</code>, which lets
+                <code>ERROR</code> through, so every failed command printed itself twice —
+                the log record, then the <code>✗</code> the renderer draws. Now it is a
+                ladder that starts at silence: <code>-v</code> errors, <code>-vv</code> info,
+                <code>-vvv</code> debug, <code>-vvvv</code> every call and its arguments, and
+                <code>-v 3</code> names a rung instead of counting to it — from anywhere on
+                the line, which <code>ls -vv</code> could not manage before. A verbose run
+                opens with the instant it began and closes with <code>total 1.110s · 73 round
+                trips, 893ms on the wire</code>, as the last line written.""",
+                tui="log_viewer",
+                keys="F12",
+                note="The TUI&#x27;s viewer reads the same records — and got the same fix, "
+                     "since a table logged as one record was one entry fourteen lines tall.",
+            ),
+        ),
+    ),
+    Release(
         version="0.3.3",
         date="2026-08-26",
         headline="Files go onto a datastore and an ISO into a VM, folders can be removed "

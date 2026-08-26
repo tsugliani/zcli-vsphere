@@ -1,4 +1,4 @@
-<svg class="rich-terminal" viewBox="0 0 1421 513.5999999999999" xmlns="http://www.w3.org/2000/svg">
+<svg class="rich-terminal" viewBox="0 0 1446 464.79999999999995" xmlns="http://www.w3.org/2000/svg">
     <!-- Generated with Rich https://www.textualize.io -->
     <style>
 
@@ -19,115 +19,106 @@
         font-weight: 700;
     }
 
-    .terminal-4068822642-matrix {
+    .terminal-1655207334-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-4068822642-title {
+    .terminal-1655207334-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-4068822642-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-4068822642-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-4068822642-r3 { fill: #ced6e0 }
-.terminal-4068822642-r4 { fill: #737e8c }
-.terminal-4068822642-r5 { fill: #e4695e }
+    .terminal-1655207334-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-1655207334-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-1655207334-r3 { fill: #ced6e0 }
+.terminal-1655207334-r4 { fill: #737e8c }
     </style>
 
     <defs>
-    <clipPath id="terminal-4068822642-clip-terminal">
-      <rect x="0" y="0" width="1402.0" height="462.59999999999997" />
+    <clipPath id="terminal-1655207334-clip-terminal">
+      <rect x="0" y="0" width="1426.3999999999999" height="413.79999999999995" />
     </clipPath>
-    <clipPath id="terminal-4068822642-line-0">
-    <rect x="0" y="1.5" width="1403" height="24.65"/>
+    <clipPath id="terminal-1655207334-line-0">
+    <rect x="0" y="1.5" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-1">
-    <rect x="0" y="25.9" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-1">
+    <rect x="0" y="25.9" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-2">
-    <rect x="0" y="50.3" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-2">
+    <rect x="0" y="50.3" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-3">
-    <rect x="0" y="74.7" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-3">
+    <rect x="0" y="74.7" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-4">
-    <rect x="0" y="99.1" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-4">
+    <rect x="0" y="99.1" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-5">
-    <rect x="0" y="123.5" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-5">
+    <rect x="0" y="123.5" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-6">
-    <rect x="0" y="147.9" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-6">
+    <rect x="0" y="147.9" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-7">
-    <rect x="0" y="172.3" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-7">
+    <rect x="0" y="172.3" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-8">
-    <rect x="0" y="196.7" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-8">
+    <rect x="0" y="196.7" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-9">
-    <rect x="0" y="221.1" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-9">
+    <rect x="0" y="221.1" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-10">
-    <rect x="0" y="245.5" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-10">
+    <rect x="0" y="245.5" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-11">
-    <rect x="0" y="269.9" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-11">
+    <rect x="0" y="269.9" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-12">
-    <rect x="0" y="294.3" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-12">
+    <rect x="0" y="294.3" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-13">
-    <rect x="0" y="318.7" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-13">
+    <rect x="0" y="318.7" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-14">
-    <rect x="0" y="343.1" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-14">
+    <rect x="0" y="343.1" width="1427.4" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-4068822642-line-15">
-    <rect x="0" y="367.5" width="1403" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-4068822642-line-16">
-    <rect x="0" y="391.9" width="1403" height="24.65"/>
-            </clipPath>
-<clipPath id="terminal-4068822642-line-17">
-    <rect x="0" y="416.3" width="1403" height="24.65"/>
+<clipPath id="terminal-1655207334-line-15">
+    <rect x="0" y="367.5" width="1427.4" height="24.65"/>
             </clipPath>
     </defs>
 
-    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1419" height="511.6" rx="8"/>
+    <rect fill="#171c24" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1444" height="462.8" rx="8"/>
             <g transform="translate(26,22)">
             <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-4068822642-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-1655207334-clip-terminal)">
     
-    <g class="terminal-4068822642-matrix">
-    <text class="terminal-4068822642-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-4068822642-line-0)">$&#160;</text><text class="terminal-4068822642-r2" x="24.4" y="20" textLength="695.4" clip-path="url(#terminal-4068822642-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;event&#160;esxi11.zcli-qa.zpod.io&#160;-n&#160;8</text><text class="terminal-4068822642-r3" x="1403" y="20" textLength="12.2" clip-path="url(#terminal-4068822642-line-0)">
-</text><text class="terminal-4068822642-r3" x="1403" y="44.4" textLength="12.2" clip-path="url(#terminal-4068822642-line-1)">
-</text><text class="terminal-4068822642-r4" x="12.2" y="68.8" textLength="207.4" clip-path="url(#terminal-4068822642-line-2)">&#160;08-26&#160;11:17:28&#160;&#160;</text><text class="terminal-4068822642-r3" x="219.6" y="68.8" textLength="610" clip-path="url(#terminal-4068822642-line-2)">system&#160;clock&#160;synchronized&#160;to&#160;upstream&#160;time&#160;servers</text><text class="terminal-4068822642-r3" x="1403" y="68.8" textLength="12.2" clip-path="url(#terminal-4068822642-line-2)">
-</text><text class="terminal-4068822642-r4" x="12.2" y="93.2" textLength="207.4" clip-path="url(#terminal-4068822642-line-3)">&#160;08-26&#160;11:36:39&#160;&#160;</text><text class="terminal-4068822642-r3" x="219.6" y="93.2" textLength="1146.8" clip-path="url(#terminal-4068822642-line-3)">User&#160;nsx-user@127.0.0.1&#160;logged&#160;in&#160;as&#160;pyvmomi&#160;9.1.0.0&#160;internal&#160;Python/3.11.14&#160;(VMkernel;&#160;9.1.0;</text><text class="terminal-4068822642-r3" x="1403" y="93.2" textLength="12.2" clip-path="url(#terminal-4068822642-line-3)">
-</text><text class="terminal-4068822642-r3" x="207.4" y="117.6" textLength="85.4" clip-path="url(#terminal-4068822642-line-4)">x86_64)</text><text class="terminal-4068822642-r3" x="1403" y="117.6" textLength="12.2" clip-path="url(#terminal-4068822642-line-4)">
-</text><text class="terminal-4068822642-r4" x="12.2" y="142" textLength="207.4" clip-path="url(#terminal-4068822642-line-5)">&#160;08-26&#160;12:06:39&#160;&#160;</text><text class="terminal-4068822642-r3" x="219.6" y="142" textLength="1183.4" clip-path="url(#terminal-4068822642-line-5)">User&#160;nsx-user@127.0.0.1&#160;logged&#160;out&#160;(login&#160;time:&#160;Wednesday,&#160;26&#160;August,&#160;2026&#160;11:36:39&#160;AM,&#160;number&#160;of</text><text class="terminal-4068822642-r3" x="1403" y="142" textLength="12.2" clip-path="url(#terminal-4068822642-line-5)">
-</text><text class="terminal-4068822642-r3" x="207.4" y="166.4" textLength="1195.6" clip-path="url(#terminal-4068822642-line-6)">API&#160;invocations:&#160;4,&#160;user&#160;agent:&#160;pyvmomi&#160;9.1.0.0&#160;internal&#160;Python/3.11.14&#160;(VMkernel;&#160;9.1.0;&#160;x86_64))</text><text class="terminal-4068822642-r3" x="1403" y="166.4" textLength="12.2" clip-path="url(#terminal-4068822642-line-6)">
-</text><text class="terminal-4068822642-r4" x="12.2" y="190.8" textLength="207.4" clip-path="url(#terminal-4068822642-line-7)">&#160;08-26&#160;12:07:25&#160;&#160;</text><text class="terminal-4068822642-r3" x="219.6" y="190.8" textLength="1134.6" clip-path="url(#terminal-4068822642-line-7)">Unable&#160;to&#160;apply&#160;DRS&#160;resource&#160;settings&#160;on&#160;host&#160;esxi11.zcli-qa.zpod.io&#160;in&#160;mgmt-domain-dc01.&#160;The</text><text class="terminal-4068822642-r3" x="1403" y="190.8" textLength="12.2" clip-path="url(#terminal-4068822642-line-7)">
-</text><text class="terminal-4068822642-r3" x="207.4" y="215.2" textLength="1195.6" clip-path="url(#terminal-4068822642-line-8)">operation&#160;is&#160;not&#160;allowed&#160;in&#160;the&#160;current&#160;state..&#160;This&#160;can&#160;significantly&#160;reduce&#160;the&#160;effectiveness&#160;of</text><text class="terminal-4068822642-r3" x="1403" y="215.2" textLength="12.2" clip-path="url(#terminal-4068822642-line-8)">
-</text><text class="terminal-4068822642-r3" x="207.4" y="239.6" textLength="48.8" clip-path="url(#terminal-4068822642-line-9)">DRS.</text><text class="terminal-4068822642-r3" x="1403" y="239.6" textLength="12.2" clip-path="url(#terminal-4068822642-line-9)">
-</text><text class="terminal-4068822642-r4" x="12.2" y="264" textLength="207.4" clip-path="url(#terminal-4068822642-line-10)">&#160;08-26&#160;12:07:54&#160;&#160;</text><text class="terminal-4068822642-r5" x="219.6" y="264" textLength="1134.6" clip-path="url(#terminal-4068822642-line-10)">Resource&#160;configuration&#160;specification&#160;returns&#160;to&#160;synchronization&#160;from&#160;previous&#160;failure&#160;on&#160;host</text><text class="terminal-4068822642-r3" x="1403" y="264" textLength="12.2" clip-path="url(#terminal-4068822642-line-10)">
-</text><text class="terminal-4068822642-r5" x="207.4" y="288.4" textLength="536.8" clip-path="url(#terminal-4068822642-line-11)">&#x27;esxi11.zcli-qa.zpod.io&#x27;&#160;in&#160;mgmt-domain-dc01</text><text class="terminal-4068822642-r3" x="1403" y="288.4" textLength="12.2" clip-path="url(#terminal-4068822642-line-11)">
-</text><text class="terminal-4068822642-r4" x="12.2" y="312.8" textLength="207.4" clip-path="url(#terminal-4068822642-line-12)">&#160;08-26&#160;12:28:59&#160;&#160;</text><text class="terminal-4068822642-r3" x="219.6" y="312.8" textLength="707.6" clip-path="url(#terminal-4068822642-line-12)">system&#160;clock&#160;lost&#160;synchronization&#160;to&#160;upstream&#160;time&#160;servers</text><text class="terminal-4068822642-r3" x="1403" y="312.8" textLength="12.2" clip-path="url(#terminal-4068822642-line-12)">
-</text><text class="terminal-4068822642-r4" x="12.2" y="337.2" textLength="207.4" clip-path="url(#terminal-4068822642-line-13)">&#160;08-26&#160;12:28:59&#160;&#160;</text><text class="terminal-4068822642-r3" x="219.6" y="337.2" textLength="610" clip-path="url(#terminal-4068822642-line-13)">system&#160;clock&#160;synchronized&#160;to&#160;upstream&#160;time&#160;servers</text><text class="terminal-4068822642-r3" x="1403" y="337.2" textLength="12.2" clip-path="url(#terminal-4068822642-line-13)">
-</text><text class="terminal-4068822642-r4" x="12.2" y="361.6" textLength="207.4" clip-path="url(#terminal-4068822642-line-14)">&#160;08-26&#160;12:36:40&#160;&#160;</text><text class="terminal-4068822642-r3" x="219.6" y="361.6" textLength="1146.8" clip-path="url(#terminal-4068822642-line-14)">User&#160;nsx-user@127.0.0.1&#160;logged&#160;in&#160;as&#160;pyvmomi&#160;9.1.0.0&#160;internal&#160;Python/3.11.14&#160;(VMkernel;&#160;9.1.0;</text><text class="terminal-4068822642-r3" x="1403" y="361.6" textLength="12.2" clip-path="url(#terminal-4068822642-line-14)">
-</text><text class="terminal-4068822642-r3" x="207.4" y="386" textLength="85.4" clip-path="url(#terminal-4068822642-line-15)">x86_64)</text><text class="terminal-4068822642-r3" x="1403" y="386" textLength="12.2" clip-path="url(#terminal-4068822642-line-15)">
-</text><text class="terminal-4068822642-r3" x="1403" y="410.4" textLength="12.2" clip-path="url(#terminal-4068822642-line-16)">
-</text><text class="terminal-4068822642-r4" x="24.4" y="434.8" textLength="97.6" clip-path="url(#terminal-4068822642-line-17)">8&#160;events</text><text class="terminal-4068822642-r3" x="1403" y="434.8" textLength="12.2" clip-path="url(#terminal-4068822642-line-17)">
-</text><text class="terminal-4068822642-r3" x="1403" y="459.2" textLength="12.2" clip-path="url(#terminal-4068822642-line-18)">
+    <g class="terminal-1655207334-matrix">
+    <text class="terminal-1655207334-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-1655207334-line-0)">$&#160;</text><text class="terminal-1655207334-r2" x="24.4" y="20" textLength="695.4" clip-path="url(#terminal-1655207334-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;event&#160;esxi11.zcli-qa.zpod.io&#160;-n&#160;8</text><text class="terminal-1655207334-r3" x="1427.4" y="20" textLength="12.2" clip-path="url(#terminal-1655207334-line-0)">
+</text><text class="terminal-1655207334-r3" x="1427.4" y="44.4" textLength="12.2" clip-path="url(#terminal-1655207334-line-1)">
+</text><text class="terminal-1655207334-r4" x="12.2" y="68.8" textLength="207.4" clip-path="url(#terminal-1655207334-line-2)">&#160;08-26&#160;18:21:52&#160;&#160;</text><text class="terminal-1655207334-r3" x="219.6" y="68.8" textLength="707.6" clip-path="url(#terminal-1655207334-line-2)">system&#160;clock&#160;lost&#160;synchronization&#160;to&#160;upstream&#160;time&#160;servers</text><text class="terminal-1655207334-r3" x="1427.4" y="68.8" textLength="12.2" clip-path="url(#terminal-1655207334-line-2)">
+</text><text class="terminal-1655207334-r4" x="12.2" y="93.2" textLength="207.4" clip-path="url(#terminal-1655207334-line-3)">&#160;08-26&#160;18:21:52&#160;&#160;</text><text class="terminal-1655207334-r3" x="219.6" y="93.2" textLength="610" clip-path="url(#terminal-1655207334-line-3)">system&#160;clock&#160;synchronized&#160;to&#160;upstream&#160;time&#160;servers</text><text class="terminal-1655207334-r3" x="1427.4" y="93.2" textLength="12.2" clip-path="url(#terminal-1655207334-line-3)">
+</text><text class="terminal-1655207334-r4" x="12.2" y="117.6" textLength="207.4" clip-path="url(#terminal-1655207334-line-4)">&#160;08-26&#160;18:36:44&#160;&#160;</text><text class="terminal-1655207334-r3" x="219.6" y="117.6" textLength="1146.8" clip-path="url(#terminal-1655207334-line-4)">User&#160;nsx-user@127.0.0.1&#160;logged&#160;in&#160;as&#160;pyvmomi&#160;9.1.0.0&#160;internal&#160;Python/3.11.14&#160;(VMkernel;&#160;9.1.0;</text><text class="terminal-1655207334-r3" x="1427.4" y="117.6" textLength="12.2" clip-path="url(#terminal-1655207334-line-4)">
+</text><text class="terminal-1655207334-r3" x="207.4" y="142" textLength="85.4" clip-path="url(#terminal-1655207334-line-5)">x86_64)</text><text class="terminal-1655207334-r3" x="1427.4" y="142" textLength="12.2" clip-path="url(#terminal-1655207334-line-5)">
+</text><text class="terminal-1655207334-r4" x="12.2" y="166.4" textLength="207.4" clip-path="url(#terminal-1655207334-line-6)">&#160;08-26&#160;19:06:45&#160;&#160;</text><text class="terminal-1655207334-r3" x="219.6" y="166.4" textLength="1183.4" clip-path="url(#terminal-1655207334-line-6)">User&#160;nsx-user@127.0.0.1&#160;logged&#160;out&#160;(login&#160;time:&#160;Wednesday,&#160;26&#160;August,&#160;2026&#160;06:36:44&#160;PM,&#160;number&#160;of</text><text class="terminal-1655207334-r3" x="1427.4" y="166.4" textLength="12.2" clip-path="url(#terminal-1655207334-line-6)">
+</text><text class="terminal-1655207334-r3" x="207.4" y="190.8" textLength="1195.6" clip-path="url(#terminal-1655207334-line-7)">API&#160;invocations:&#160;4,&#160;user&#160;agent:&#160;pyvmomi&#160;9.1.0.0&#160;internal&#160;Python/3.11.14&#160;(VMkernel;&#160;9.1.0;&#160;x86_64))</text><text class="terminal-1655207334-r3" x="1427.4" y="190.8" textLength="12.2" clip-path="url(#terminal-1655207334-line-7)">
+</text><text class="terminal-1655207334-r4" x="12.2" y="215.2" textLength="207.4" clip-path="url(#terminal-1655207334-line-8)">&#160;08-26&#160;19:36:45&#160;&#160;</text><text class="terminal-1655207334-r3" x="219.6" y="215.2" textLength="1146.8" clip-path="url(#terminal-1655207334-line-8)">User&#160;nsx-user@127.0.0.1&#160;logged&#160;in&#160;as&#160;pyvmomi&#160;9.1.0.0&#160;internal&#160;Python/3.11.14&#160;(VMkernel;&#160;9.1.0;</text><text class="terminal-1655207334-r3" x="1427.4" y="215.2" textLength="12.2" clip-path="url(#terminal-1655207334-line-8)">
+</text><text class="terminal-1655207334-r3" x="207.4" y="239.6" textLength="85.4" clip-path="url(#terminal-1655207334-line-9)">x86_64)</text><text class="terminal-1655207334-r3" x="1427.4" y="239.6" textLength="12.2" clip-path="url(#terminal-1655207334-line-9)">
+</text><text class="terminal-1655207334-r4" x="12.2" y="264" textLength="207.4" clip-path="url(#terminal-1655207334-line-10)">&#160;08-26&#160;19:44:32&#160;&#160;</text><text class="terminal-1655207334-r3" x="219.6" y="264" textLength="1207.8" clip-path="url(#terminal-1655207334-line-10)">Hardware&#160;Sensor&#160;Status:&#160;Processor&#160;Green,&#160;Memory&#160;Green,&#160;Fan&#160;Green,&#160;Voltage&#160;Green,&#160;Temperature&#160;Green,</text><text class="terminal-1655207334-r3" x="1427.4" y="264" textLength="12.2" clip-path="url(#terminal-1655207334-line-10)">
+</text><text class="terminal-1655207334-r3" x="207.4" y="288.4" textLength="902.8" clip-path="url(#terminal-1655207334-line-11)">Power&#160;Green,&#160;System&#160;Board&#160;Green,&#160;Battery&#160;Green,&#160;Storage&#160;Green,&#160;Other&#160;Green</text><text class="terminal-1655207334-r3" x="1427.4" y="288.4" textLength="12.2" clip-path="url(#terminal-1655207334-line-11)">
+</text><text class="terminal-1655207334-r4" x="12.2" y="312.8" textLength="207.4" clip-path="url(#terminal-1655207334-line-12)">&#160;08-26&#160;19:48:41&#160;&#160;</text><text class="terminal-1655207334-r3" x="219.6" y="312.8" textLength="707.6" clip-path="url(#terminal-1655207334-line-12)">system&#160;clock&#160;lost&#160;synchronization&#160;to&#160;upstream&#160;time&#160;servers</text><text class="terminal-1655207334-r3" x="1427.4" y="312.8" textLength="12.2" clip-path="url(#terminal-1655207334-line-12)">
+</text><text class="terminal-1655207334-r4" x="12.2" y="337.2" textLength="207.4" clip-path="url(#terminal-1655207334-line-13)">&#160;08-26&#160;19:48:41&#160;&#160;</text><text class="terminal-1655207334-r3" x="219.6" y="337.2" textLength="610" clip-path="url(#terminal-1655207334-line-13)">system&#160;clock&#160;synchronized&#160;to&#160;upstream&#160;time&#160;servers</text><text class="terminal-1655207334-r3" x="1427.4" y="337.2" textLength="12.2" clip-path="url(#terminal-1655207334-line-13)">
+</text><text class="terminal-1655207334-r3" x="1427.4" y="361.6" textLength="12.2" clip-path="url(#terminal-1655207334-line-14)">
+</text><text class="terminal-1655207334-r4" x="24.4" y="386" textLength="97.6" clip-path="url(#terminal-1655207334-line-15)">8&#160;events</text><text class="terminal-1655207334-r3" x="1427.4" y="386" textLength="12.2" clip-path="url(#terminal-1655207334-line-15)">
+</text><text class="terminal-1655207334-r3" x="1427.4" y="410.4" textLength="12.2" clip-path="url(#terminal-1655207334-line-16)">
 </text>
     </g>
     </g>

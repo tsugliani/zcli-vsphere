@@ -1,37 +1,37 @@
 [
   {
-    "cpu": 11.3,
+    "cpu": 11.6,
     "mem": 75.6,
     "moref": "host-12",
     "name": "esxi11.zcli-qa.zpod.io",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi11.zcli-qa.zpod.io",
     "status": "connected",
     "type": "h",
-    "uptime": "149:10:44",
+    "uptime": "150:22:24",
     "ver": "9.1.0",
     "vms": 5
   },
   {
-    "cpu": 13.8,
+    "cpu": 16.0,
     "mem": 77.1,
     "moref": "host-26",
     "name": "esxi12.zcli-qa.zpod.io",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi12.zcli-qa.zpod.io",
     "status": "connected",
     "type": "h",
-    "uptime": "149:10:46",
+    "uptime": "150:22:46",
     "ver": "9.1.0",
     "vms": 4
   },
   {
-    "cpu": 17.9,
+    "cpu": 18.6,
     "mem": 73.9,
     "moref": "host-27",
     "name": "esxi13.zcli-qa.zpod.io",
     "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/esxi13.zcli-qa.zpod.io",
     "status": "connected",
     "type": "h",
-    "uptime": "149:10:25",
+    "uptime": "150:22:25",
     "ver": "9.1.0",
     "vms": 12
   }

@@ -274,6 +274,12 @@ the pane's own keys. This has been fixed twice.
 
 **Impact** — Keys that do nothing, with no error and nothing in the log.
 
+> **The log viewer** — `F12` — is a pane like any other, built from the same three parts,
+> over the same records the CLI's `zcli_log` prints: one sink, drained into a list, with
+> `+` / `-` moving the threshold and `y` copying the file's path. It is a *list of records*,
+> which is why nothing may log a table as one record with newlines in it — see
+> `zcli_log` in [`design/cli.md`](cli.md).
+
 **Today** — `VerticalScroll` with `classes="pane-body"`.
 
 ### `zcli_panel_hints`
@@ -608,6 +614,12 @@ larger than the object you are looking at.
 - **It states the consequence, it does not just ask.** "Are you sure?" is a question with
   one useful answer and no information in it. What goes here is what *that* call does —
   `pulls the cord — the guest is not asked to shut down`, not `power off the VM?`.
+- **It says what happens, not what is lost.** `the Virtual Machine and related files will be
+  DELETED`, not `disks and snapshots are lost`. The second is a summary of the aftermath;
+  the first is the operation, and the operation is what somebody is deciding about.
+- **The same words as the CLI's `zcli_prompt`.** Both surfaces call the same operation and
+  must describe it identically — two descriptions of one destroy are two levels of alarm
+  for one thing, and the TUI's action had its own wording for a release.
 - **`y` / `enter` yes, `n` / `escape` no.** The same two keys everywhere.
 - **Every confirmation looks the same except the destructive one**, which is what makes
   that one different rather than merely loud: red title bar, `⚠` beside the action's name,

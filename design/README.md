@@ -51,7 +51,8 @@ names** — "the box at the top" and "the right-hand thing" cost a round trip ev
   `_title` / `_body` / `_hints`; `zcli_list`, `zcli_summary`, `zcli_page`, `zcli_actions`,
   `zcli_result`; `zcli_modal`, `zcli_wizard`, `zcli_field`, `zcli_filter`, `zcli_toggle`.
 - **[`design/cli.md`](cli.md)** — `zcli_env_head`, `zcli_table`, `zcli_columns`,
-  `zcli_count`, `zcli_progress`, `zcli_plan`, `zcli_error`, `zcli_json`.
+  `zcli_count`, `zcli_progress`, `zcli_plan`, `zcli_prompt`, `zcli_error`, `zcli_json`,
+  `zcli_log`.
 
 Four names appear in both, and they are one thing rather than two: `zcli_section`,
 `zcli_row`, `zcli_bar` and `zcli_chip` are drawn from `pageview.py` for both surfaces. That
@@ -87,6 +88,80 @@ and an unanswered question means neither. Round brackets — `(o)` — are one-o
 difference between the two shapes is how a reader knows whether picking a second row clears
 the first. The pool page spent a release printing `[x]` from the CLI and `[✓]` in the TUI
 for one field, which is what a mark spelled at the point of use buys you.
+
+## Density and layout
+
+The app has one left margin and one way of stepping in from it. It is small, and it is the
+difference between output that reads as a document and output that reads as a dump.
+
+- **Two cells in from the edge, for everything.** A heading, a table, an error, a
+  confirmation — `Padding(…, (0, 0, 0, 2))`. Nothing is written against column zero, and
+  nothing is centred.
+- **Four for a value under its label**, and `4 + width` for a continuation of that value,
+  so a wrapped line starts where the value started rather than under the label.
+- **A blank line above a section, never below it.** The heading belongs to what follows.
+- **Every column is measured from the data it will hold**, per section and per table, and
+  capped against the terminal's real width — never a constant, and never an assumed 80. A
+  label column is capped as well, because one long label should not indent every other row
+  on the page.
+- **A count goes under what it counted**, indented past the rows, and says the noun.
+- **Nothing is elided that an operator would paste into a ticket.** A name is cut only when
+  the terminal genuinely cannot hold it, and then from the middle, so both ends survive.
+
+The TUI's equivalent is the pane: `zcli_panel_title`, a padded `zcli_panel_body`,
+`zcli_panel_hints`, in that order, every time. See [`design/tui.md`](tui.md).
+
+## Naming
+
+**Objects are called what vSphere calls them.** A standard switch is a `vss`, a distributed
+one a `vds`, a distributed portgroup a `dvpg` — not "switch (standard)" or a spelling this
+tool invented. Somebody reading this output has read vCenter's, and a second vocabulary for
+one estate is a second thing to learn for no gain. It cost a rename late in 0.3.3 to say
+this out loud.
+
+The corollary: a **type tag is one short lowercase word** — `vm`, `h`, `cl`, `ds`, `pg`,
+`vds`, `vss`, `rp`, `va`, `f`, `dc`, `pod`, `tpl` — it is what `--type` takes, what a moref
+prefix maps to, and what a chip prints. One spelling, everywhere, from `objects.py`.
+
+## Guardrails
+
+Every command that can destroy something is built the same way, and the API call is the
+*last* part of it. The order matters: each step exists to make the next one unnecessary.
+
+1. **Refuse by identity, before anything is asked of vCenter.** Not "ask and see what it
+   says" — a refusal that arrives as a vSphere fault has already spent a round trip and
+   arrives in vCenter's words. What gets refused is the class of thing, named in the
+   message: a datastore's **root**, the **dotted directories vSphere keeps** on one
+   (`.vSphere-HA`, `.dvsData`, `.vsan.stats`), a **registered VM's home** — refused *by the
+   VM's name*, which is the fact the operator needs — the **four folders a datacenter
+   owns**, and a **folder with anything in it**.
+2. **Resolve the whole plan and show it.** Every name to an object, every path to what is
+   under it. `--dry-run` prints exactly this and stops.
+3. **Ask, defaulting to no** — `zcli_confirm` on both surfaces, in the same words.
+4. **Then one task.**
+
+Two rules hold the shape:
+
+- **There is no `--force`, no `--recursive`, no `--all`.** The way to empty a folder is to
+  move or remove what is in it, one decision per object. A flag that does all of them at
+  once is the command these deliberately are not, and a test asserts the flags are absent.
+- **A refusal is the same on both surfaces.** The TUI does not get a shortcut past a check
+  the CLI makes, because the check is in the library both of them call.
+
+**Impact** — this is why a destructive command in this tool is long to type and hard to
+regret. The confirmation is the visible half; these refusals are the half that means the
+confirmation is rarely the only thing standing there.
+
+## One inventory, two surfaces
+
+**Anything added to one surface ships to the other in the same change.** A section written
+for a TUI page is written in `pageview.py` so the CLI prints it; a listing that gains a
+column gains it in both; a new page section becomes `info -s <name>` and a command of its
+own. Tests compare them byte for byte, and the website shows both pictures of the *same
+object answering the same question* — a page whose two captures are different objects is a
+page that proves nothing.
+
+This is the project's whole argument. A feature that lands on one surface is not finished.
 
 ## Keys
 

@@ -48,5 +48,45 @@
     "name": "zbox-13.6.ova",
     "path": "NFS-05:/SPECIAL2/zbox-13.6.ova",
     "size": 1051427840
+  },
+  {
+    "datastore_path": "[NFS-05] zcli-vsphere-test-1feaf8ec",
+    "folder": true,
+    "friendly_name": null,
+    "kind": "folder",
+    "modified": "2026-08-26T18:59:02+00:00",
+    "name": "zcli-vsphere-test-1feaf8ec",
+    "path": "NFS-05:/zcli-vsphere-test-1feaf8ec",
+    "size": 4096
+  },
+  {
+    "datastore_path": "[NFS-05] zcli-vsphere-test-1feaf8ec/rm",
+    "folder": false,
+    "friendly_name": null,
+    "kind": "file",
+    "modified": "2026-08-26T18:59:02+00:00",
+    "name": "rm",
+    "path": "NFS-05:/zcli-vsphere-test-1feaf8ec/rm",
+    "size": 1472
+  },
+  {
+    "datastore_path": "[NFS-05] zcli-vsphere-test-4bff9d32",
+    "folder": true,
+    "friendly_name": null,
+    "kind": "folder",
+    "modified": "2026-08-26T18:59:12+00:00",
+    "name": "zcli-vsphere-test-4bff9d32",
+    "path": "NFS-05:/zcli-vsphere-test-4bff9d32",
+    "size": 4096
+  },
+  {
+    "datastore_path": "[NFS-05] zcli-vsphere-test-4bff9d32/rm",
+    "folder": false,
+    "friendly_name": null,
+    "kind": "file",
+    "modified": "2026-08-26T18:59:12+00:00",
+    "name": "rm",
+    "path": "NFS-05:/zcli-vsphere-test-4bff9d32/rm",
+    "size": 1472
   }
 ]

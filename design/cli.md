@@ -58,6 +58,12 @@ below exist.
 ```
 
 ```
+  ⚠ DESTROY — Virtual Machine and related files will be DELETED !   ← zcli_prompt
+    zbox-01     /mgmt-domain-dc01/vm/lab
+  Continue with 1 object(s)? [y/N]:
+```
+
+```
   21:15:11.423 INFO  vsphere        connect cloud vcsa…   ← zcli_log  (stderr, -v only)
 ```
 
@@ -94,6 +100,13 @@ first three columns are the same three on every listing of a type, so `vm list` 
 - `--fields` adds columns; `--fields ?` lists what is offered. Do not invent a second
   spelling for that.
 - Sorting, filtering and limiting happen in the query, not by drawing everything.
+- **Sorted by the name a person would look for**, not by the identifier underneath it. On a
+  vSAN datastore a directory *is* a UUID and the name is a symlink beside it; sorting by
+  hex is sorting by nothing.
+- **An empty result keeps its header and says what was filtered out.** `0 of 19 virtual
+  machines · filter: web-*` — the population, the filter echoed back, and the columns still
+  drawn, because the usual cause is the filter and the columns are what you would fix it
+  with. Under `--json` it is `[]`, which is the same answer a program can act on.
 - `--json` replaces the whole table, not decorates it: `--svg` is refused alongside `--json`
   because machine output has no picture.
 - **A listing may group under a parent, and then it is a tree.** Where one type contains
@@ -217,6 +230,54 @@ it says what it would change per target, not in aggregate.
 first thing an agent is told to run.
 
 **Today** — the `--dry-run` paths in `cli/`.
+
+## `zcli_prompt`
+
+**Structure** — What is about to happen, what it will happen *to*, and one question with
+`N` as its default.
+
+```
+  Files to be deleted:                        ← what, when it is a shape rather than a list
+
+    NFS-05:/ISOS/
+      └─ zcli-demo.iso  iso      900 KB       ← the same stems `ls --tree` draws
+
+  1 file · 1 folder · 900 KB                  ← the count, in the noun that was counted
+
+  ⚠ DESTROY — Virtual Machine and related files will be DELETED !
+
+    zbox-01     /mgmt-domain-dc01/vm/lab      ← name in a measured column, path muted
+    zbox-02     /mgmt-domain-dc01/vm/lab
+
+  Continue with 2 object(s)? [y/N]:
+```
+
+**Displayed** — Before every operation that changes something. This is the CLI's answer to
+the TUI's `zcli_confirm`, and a separate name because it is separate code — a prompt on a
+stream, not a modal over a screen. It follows the same rule, including the gentle power actions, and it is the **same wording on
+both surfaces** — two descriptions of one destroy are two levels of alarm for one thing.
+
+**Constraints** —
+
+- **It states the consequence; it does not just ask.** "Are you sure?" is a question with
+  one useful answer and no information in it. And the consequence is what *happens*, not
+  what is lost: `⚠ DESTROY — Virtual Machine and related files will be DELETED !`, not
+  "disks and snapshots are lost".
+- **Everything that will go is shown first**, in full, before the question — a list for
+  objects, a tree for a path with things underneath it, and a count in the noun counted.
+  A confirmation that says "3 objects" is a confirmation nobody can check.
+- **The default is no.** `[y/N]`, and an empty answer is a decline.
+- `-y` skips it; `--non-interactive` **fails** instead of asking, because a prompt in a cron
+  job is a hang. `--dry-run` prints the same list and stops with `nothing was deleted`.
+- **Red is spent on the destructive one only.** A tool that shouts at every confirmation has
+  no way left to say *this one is different*.
+
+**Impact** — This is the last thing between a command line and an estate, and it is the
+half of a destructive command that is not the API call. The other half is the refusals
+above it — see **Guardrails** in [`design/README.md`](README.md), which is where a `rm`
+that cannot be typed by accident actually comes from.
+
+**Today** — `ops_cmds._confirm`, `files_cmds._doomed_tree` / `_doomed_summary`.
 
 ## `zcli_error`
 

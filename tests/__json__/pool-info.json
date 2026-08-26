@@ -1,12 +1,12 @@
 {
   "cpu_limit": 126654,
-  "mem_limit": 249752,
+  "mem_limit": 249789,
   "moref": "resgroup-10",
   "name": "Resources",
   "path": "/mgmt-domain-dc01/host/mgmt-domain-cl01/Resources",
   "sections": {
     "cpu": {
-      "demand_mhz": 17959,
+      "demand_mhz": 16908,
       "expandable": true,
       "limit": 126654,
       "max_usage_mhz": 126654,
@@ -17,7 +17,7 @@
         "shares": 4000
       },
       "unreserved_mhz": 70436,
-      "usage_mhz": 17403
+      "usage_mhz": 16475
     },
     "ids": {
       "moref": "resgroup-10",
@@ -27,18 +27,18 @@
       "ballooned_mb": 0,
       "configured_mb": 216064,
       "expandable": true,
-      "guest_usage_mb": 35245,
-      "host_usage_mb": 190689,
-      "limit": 249752,
-      "max_usage_bytes": 261890244608,
-      "reservation": 249752,
+      "guest_usage_mb": 39607,
+      "host_usage_mb": 190687,
+      "limit": 249789,
+      "max_usage_bytes": 261939527680,
+      "reservation": 249789,
       "reserved_bytes": 143309930496,
       "shares": {
         "level": "normal",
         "shares": 163840
       },
       "swapped_mb": 0,
-      "unreserved_bytes": 118580314112
+      "unreserved_bytes": 118629597184
     },
     "pools-and-vapps": [
       {
