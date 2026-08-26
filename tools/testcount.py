@@ -31,7 +31,7 @@ TOOLS = ROOT / "tools"
 
 # Every tier the badge and the book can name, so a tier with no tests reads as zero rather
 # than as a missing key at the call site.
-TIERS = ("unit", "live read-only", "live mutating", "vcsim")
+TIERS = ("unit", "live read-only", "live mutating")
 
 
 @cache
@@ -61,7 +61,7 @@ def counts(here: Path | None = None) -> dict[str, int]:
         if line.startswith(_MARKER):
             tallied = json.loads(line[len(_MARKER):])
             # In the order `TIERS` names them, and only the ones that exist: a tier with
-            # no tests should not be published as "0 vcsim".
+            # no tests should not be published as "0 live mutating".
             return {tier: tallied[tier] for tier in TIERS if tier in tallied}
 
     # No answer is a failure worth stopping on. A count that quietly falls back to a guess

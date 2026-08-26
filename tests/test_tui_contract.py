@@ -4212,11 +4212,17 @@ def test_no_config_key_in_the_live_files_is_unread():
     # template.props is passed through as one dict, so its leaves are all in play.
     wholesale = ("template.props",)
 
+    # Read as a set rather than one at a time: `_credentials` hands these straight to
+    # `config.Environment(**raw)`, so no literal `["host"]` appears anywhere.
+    as_a_set = ("host", "user", "password", "port", "insecure")
+
     unread = []
-    for name in ("live.toml", "live-allow.toml"):
+    for name in ("lab.toml",):
         config = tomllib.loads((here / name).read_text())
         for where, key in leaves(config):
-            if where.startswith(wholesale):
+            # Every lab hangs under `env.<name>.`; the paths above are written without it.
+            where = where.split(".", 2)[2] if where.startswith("env.") else where
+            if where.startswith(wholesale) or key in as_a_set:
                 continue
             # Read as `spec["key"]`, or as `.get("key")` where a default is wanted.
             quoted = re.escape(key)

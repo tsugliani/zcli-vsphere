@@ -1,0 +1,410 @@
+"""The live tier, driving the commands.
+
+`tests/test_live.py` proves the *library* against a real vCenter: `ops.power_on` returns
+"poweredOn", `vapps.members` reads an entity config, the NFC lease transfers a disk. All of
+it is worth having and none of it runs a command. What an operator types is
+`zcli-vsphere vm on web01`, and between that and `ops.power_on` sit the argument parsing,
+the resolution of a name to an object, the confirmation, the exit code and the output —
+which is where the faults an operator actually meets have all been.
+
+So this file runs the console script. Same session, same lab, same guards; the difference
+is that every assertion is about a command line: what it printed, what it exited with, and
+what the vCenter looked like afterwards.
+
+Everything mutating happens to objects this run created — a VM, a vApp, a tag — so the
+lab's own workloads are never touched. Four command groups cannot be covered that way and
+are listed at the bottom of this file with the reason.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from tests.clirun import invoke
+from tests.conftest_live import assert_ours, named, track
+
+pytestmark = pytest.mark.live
+
+mutating = pytest.mark.mutating
+
+
+def cli(monkeypatch, live_session, argv: list[str], *, answers=None):
+    """One command line, against the lab, exactly as the console script runs it."""
+    return invoke(monkeypatch, argv, session=live_session, answers=answers)
+
+
+def payload(monkeypatch, live_session, argv: list[str]):
+    """The same, with `--json`, parsed."""
+    result, out = cli(monkeypatch, live_session, ["--json", *argv])
+    assert result.exit_code == 0, f"{' '.join(argv)} exited {result.exit_code}: {out[-400:]}"
+    return json.loads(out)
+
+
+# ── reads ────────────────────────────────────────────────────────────────────
+#
+# One case per listing, because a listing that breaks breaks for one type at a time: a
+# property that stopped being collected, a column that reads a field the newer build
+# renamed. The recorded estate cannot catch those — it *is* a recording of them.
+LISTINGS = [
+    ["vm", "list"], ["host", "list"], ["cluster", "list"], ["datastore", "list"],
+    ["datastore", "cluster", "list"], ["network", "list"], ["pool", "list"],
+    ["vapp", "list"], ["alarm", "list"], ["vm", "template", "list"],
+    ["template", "list"], ["template", "status"], ["tag", "list"],
+    ["ls", "/"], ["ls", "/", "--tree"],
+]
+
+
+@pytest.mark.parametrize("argv", LISTINGS, ids=[" ".join(a) for a in LISTINGS])
+def test_a_listing_command_answers_a_real_vcenter(monkeypatch, live_session, argv):
+    result, out = cli(monkeypatch, live_session, argv)
+    assert result.exit_code == 0, f"exited {result.exit_code}: {out[-400:]}"
+    assert out.strip(), "printed nothing"
+
+
+@pytest.mark.parametrize("argv", LISTINGS, ids=[" ".join(a) for a in LISTINGS])
+def test_a_listing_command_answers_in_json(monkeypatch, live_session, argv):
+    """The payload is the surface a script depends on, and the one nobody looks at."""
+    data = payload(monkeypatch, live_session, argv)
+    assert isinstance(data, (list, dict)), f"{argv} returned {type(data).__name__}"
+
+
+def test_the_detail_pages_print_for_every_type_the_lab_has(monkeypatch, live_session,
+                                                           live_config):
+    """`info` on one object of every type, by name, through the command line.
+
+    The parity suite compares the CLI's sections with the TUI's against the fixture. This
+    is the other half: the fixture cannot answer a host's configuration sections at all, so
+    the only place `host info -s storage-devices` runs is here.
+    """
+    from zcli_vsphere import inventory
+
+    printed = {}
+    for tag, command in (("vm", ["vm", "info"]), ("h", ["host", "info"]),
+                         ("cl", ["cluster", "info"]), ("ds", ["datastore", "info"]),
+                         ("pg", ["network", "info"]), ("rp", ["pool", "info"]),
+                         ("pod", ["datastore", "cluster", "info"]),
+                         ("va", ["vapp", "info"])):
+        rows = inventory.rows_for(live_session, tag)
+        if not rows:
+            continue
+        name = rows[0]["name"]
+        result, out = cli(monkeypatch, live_session, [*command, name])
+        assert result.exit_code == 0, f"{command} {name} exited {result.exit_code}: {out[-400:]}"
+        printed[tag] = out
+    assert "vm" in printed and "h" in printed, "the lab should have VMs and hosts"
+
+
+def test_every_section_a_real_host_offers_prints_on_its_own(monkeypatch, live_session,
+                                                            live_config):
+    """`-s <section>` for each of them, which is the form the documentation prints.
+
+    `host info esxi11 -s storage-devices` is on the website and in the README, and until
+    this test nothing ran it: the recorded estate has no storage adapters, so the unit
+    sweep skips exactly the sections a reader is most likely to copy.
+    """
+    from zcli_vsphere import inventory
+    from zcli_vsphere.cli import pages
+
+    host = live_config["target"]["hosts"][0]
+    result, _out = cli(monkeypatch, live_session, ["host", "info", host, "-s", "?"])
+    assert result.exit_code == 2, "`-s ?` lists the sections and exits 2"
+
+    # The names themselves come from the page builder rather than from that message: the
+    # refusal is written by the logger to its own console, which this harness does not hold.
+    row = inventory.resolve_one(live_session, host, "h")
+    sections = pages._section_names(pages._host_blocks(row, live_session))
+    assert len(sections) >= 6, f"only found {sections}"
+
+    for section in sections:
+        result, out = cli(monkeypatch, live_session, ["host", "info", host, "-s", section])
+        assert result.exit_code == 0, f"-s {section} exited {result.exit_code}: {out[-300:]}"
+
+
+ACTIVITY = [
+    ["task", "-n", "5"],
+    ["task", "-n", "60", "--since", "7d"],
+    ["event", "-n", "8"],
+    ["inspect"],
+    ["find", "esxi"],
+]
+
+
+@pytest.mark.parametrize("argv", ACTIVITY, ids=[" ".join(a) for a in ACTIVITY])
+def test_the_history_and_search_commands_run(monkeypatch, live_session, live_config, argv):
+    """The commands whose whole subject is what the vCenter has been doing.
+
+    `task` exits 5 against the recorded estate — the fixture has no task manager — so this
+    is the only tier that runs it at all.
+    """
+    if argv[0] in ("event", "inspect"):
+        argv = [argv[0], live_config["target"]["hosts"][0], *argv[1:]]
+    result, out = cli(monkeypatch, live_session, argv)
+    assert result.exit_code == 0, f"{argv} exited {result.exit_code}: {out[-400:]}"
+
+
+def test_a_vms_own_subcommands_all_answer(monkeypatch, live_session):
+    """Every read `vm` grew: devices, networks, snapshots, properties, tags, the guest.
+
+    One VM, nine commands. Each of them resolves the same name and then asks the object a
+    different question, which is where a renamed property shows up.
+    """
+    from zcli_vsphere import inventory
+
+    name = inventory.rows_for(live_session, "vm")[0]["name"]
+    for argv in (["vm", "info", name],
+                 ["vm", "net", "list", name],
+                 ["vm", "net", "targets", name],
+                 ["vm", "disk", "list", name],
+                 ["vm", "snapshot", "list", name],
+                 ["vm", "snapshot", "tree", name],
+                 ["vm", "props", "list", name],
+                 ["vm", "tag", "list", name],
+                 ["vm", "task", name, "-n", "5"],
+                 ["vm", "event", name, "-n", "5"]):
+        result, out = cli(monkeypatch, live_session, argv)
+        assert result.exit_code == 0, f"{argv} exited {result.exit_code}: {out[-300:]}"
+
+
+def test_the_host_service_and_adapter_reads_answer(monkeypatch, live_session, live_config):
+    """Reads on a host's configuration. The `start`/`stop` half of `host service` is not
+    here on purpose — see the note at the foot of this file."""
+    host = live_config["target"]["hosts"][0]
+    for argv in (["host", "service", "list", host], ["host", "vmknics", host]):
+        result, out = cli(monkeypatch, live_session, argv)
+        assert result.exit_code == 0, f"{argv} exited {result.exit_code}: {out[-300:]}"
+
+
+# ── writes, on objects this run made ─────────────────────────────────────────
+
+
+@mutating
+def test_the_power_commands_move_a_real_vm(monkeypatch, live_session, scratch_vm):
+    """`vm on` and `vm off`, and the state read back with `vm info --json`.
+
+    The library tier asserts `ops.power_on` returns "poweredOn". This asserts that typing
+    the command reaches it: the resolution, the confirmation, the exit code, the payload.
+    """
+    name = scratch_vm.name
+    assert_ours(name)
+
+    result, out = cli(monkeypatch, live_session, ["vm", "on", name, "-y"])
+    assert result.exit_code == 0, out[-400:]
+    live_session.invalidate("vm")
+    assert payload(monkeypatch, live_session, ["vm", "info", name])["pwr"] == "poweredOn"
+
+    result, out = cli(monkeypatch, live_session, ["vm", "off", name, "-y"])
+    assert result.exit_code == 0, out[-400:]
+    live_session.invalidate("vm")
+    assert payload(monkeypatch, live_session, ["vm", "info", name])["pwr"] == "poweredOff"
+
+
+@mutating
+def test_a_declined_confirmation_destroys_nothing(monkeypatch, live_session, scratch_vm):
+    """The most important behaviour in the tool, against a real vCenter this time.
+
+    The unit tier proves the prompt is asked and the stub is not called. Only here can the
+    second half be checked: that the VM is still in the inventory afterwards.
+    """
+    name = scratch_vm.name
+    assert_ours(name)
+
+    result, out = cli(monkeypatch, live_session, ["vm", "rm", name], answers=[False])
+    # The refusal itself is written by the logger to its own console; what this tier can
+    # check — and the unit tier cannot — is that the VM is still there afterwards.
+    assert result.exit_code != 0, f"a declined destroy exited 0: {out[-300:]}"
+    assert "destroy" in out.lower(), "it did not even say what it was about to destroy"
+
+    live_session.invalidate("vm")
+    assert payload(monkeypatch, live_session, ["vm", "info", name])["name"] == name
+
+
+@mutating
+def test_hardware_and_devices_change_from_the_command_line(monkeypatch, live_session,
+                                                           live_config, scratch_vm):
+    """`vm hw set`, `vm disk add`, `vm net add` and the connect pair, then read back.
+
+    Every one of these was reachable only through its library function before: the command
+    that builds the spec from what was typed — a size with a unit on it, a network by name,
+    a NIC by label — is the part that had never run.
+    """
+    name = scratch_vm.name
+    assert_ours(name)
+    network = live_config["network"]["dvportgroup"]
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "hw", "set", name, "--cpu", "2", "--memory", "256M"])
+    assert result.exit_code == 0, out[-400:]
+
+    result, out = cli(monkeypatch, live_session, ["vm", "disk", "add", name, "--size", "1G"])
+    assert result.exit_code == 0, out[-400:]
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "net", "add", name, "--network", network])
+    assert result.exit_code == 0, out[-400:]
+
+    live_session.invalidate("vm")
+    disks = payload(monkeypatch, live_session, ["vm", "disk", "list", name])
+    assert disks, "the disk this command added is not in the listing"
+    nics = payload(monkeypatch, live_session, ["vm", "net", "list", name])
+    assert nics, "the NIC this command added is not in the listing"
+
+    label = nics[0].get("nic") or nics[0].get("name") or "nic1"
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "net", "disconnect", name, "--nic", label])
+    assert result.exit_code == 0, out[-400:]
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "net", "connect", name, "--nic", label])
+    assert result.exit_code == 0, out[-400:]
+
+
+@mutating
+def test_a_vapp_is_created_filled_and_removed_from_the_command_line(monkeypatch,
+                                                                    live_session,
+                                                                    live_config, scratch_vm):
+    """The whole `vapp` lifecycle, on a vApp this run creates.
+
+    `vapp create`, `vapp vm add`, `vapp info`, `vapp vm rm`, `vapp rm` — five commands that
+    nothing reached, and every one of them is a container operation an operator would run
+    against production.
+    """
+    from zcli_vsphere import inventory
+
+    name = named("vapp")
+    cluster = live_config["target"]["cluster"]
+
+    result, out = cli(monkeypatch, live_session,
+                      ["vapp", "create", name, "--cluster", cluster])
+    assert result.exit_code == 0, out[-400:]
+    live_session.invalidate("va")
+    row = next((r for r in inventory.rows_for(live_session, "va") if r["name"] == name), None)
+    assert row is not None, f"{name} was not created"
+    track("vapp", row["obj"])
+
+    result, out = cli(monkeypatch, live_session, ["vapp", "vm", "add", name, scratch_vm.name])
+    assert result.exit_code == 0, out[-400:]
+    live_session.invalidate("va")
+    live_session.invalidate("vm")
+
+    members = payload(monkeypatch, live_session, ["vapp", "info", name])
+    assert scratch_vm.name in json.dumps(members), "the member is not on the vApp's page"
+
+    result, out = cli(monkeypatch, live_session, ["vapp", "vm", "rm", name, scratch_vm.name])
+    assert result.exit_code == 0, out[-400:]
+
+    result, out = cli(monkeypatch, live_session, ["vapp", "rm", name, "-y"])
+    assert result.exit_code == 0, out[-400:]
+
+
+@mutating
+def test_tags_attach_and_detach_from_the_command_line(monkeypatch, live_session, scratch_vm):
+    """`tag add`, `vm tag add`, `tag vms`, `vm tag rm`, `tag rm` — the REST half of the tool.
+
+    Tags live behind a different API to everything else here, with its own session, and the
+    commands that use it had no test that ran them.
+    """
+    # `category:tag` — the command creates the category too, and both are this run's.
+    tag_name = f"{named('cat')}:{named('tag')}"
+
+    result, out = cli(monkeypatch, live_session, ["tag", "add", tag_name])
+    assert result.exit_code == 0, out[-400:]
+
+    result, out = cli(monkeypatch, live_session, ["vm", "tag", "add", scratch_vm.name, tag_name])
+    assert result.exit_code == 0, out[-400:]
+
+    listed = payload(monkeypatch, live_session, ["vm", "tag", "list", scratch_vm.name])
+    assert tag_name in json.dumps(listed), "the tag is not on the VM"
+
+    tagged = payload(monkeypatch, live_session, ["tag", "vms", tag_name])
+    assert scratch_vm.name in json.dumps(tagged), "the VM is not on the tag"
+
+    result, out = cli(monkeypatch, live_session, ["vm", "tag", "rm", scratch_vm.name, tag_name])
+    assert result.exit_code == 0, out[-400:]
+
+    result, out = cli(monkeypatch, live_session, ["tag", "rm", tag_name, "-y"])
+    assert result.exit_code == 0, out[-400:]
+
+
+@mutating
+def test_a_clone_is_made_and_destroyed_by_the_commands(monkeypatch, live_session, scratch_vm):
+    """`vm clone` then `vm rm -y`, on a copy of this run's own VM.
+
+    The pair is deliberate: a test that only creates leaves the lab dirtier every run, and
+    `vm rm` is the command that most needs to have been run before an operator types it.
+    """
+    from zcli_vsphere import inventory
+
+    copy = named("clone")
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "clone", scratch_vm.name, "--name", copy])
+    assert result.exit_code == 0, out[-400:]
+    live_session.invalidate("vm")
+
+    row = next((r for r in inventory.rows_for(live_session, "vm") if r["name"] == copy), None)
+    assert row is not None, f"{copy} was not created"
+    track("vm", row["obj"])
+
+    assert_ours(copy)
+    result, out = cli(monkeypatch, live_session, ["vm", "rm", copy, "-y"])
+    assert result.exit_code == 0, out[-400:]
+
+    live_session.invalidate("vm")
+    assert not [r for r in inventory.rows_for(live_session, "vm") if r["name"] == copy], (
+        "vm rm exited 0 and the VM is still there")
+
+
+@mutating
+def test_the_dry_runs_the_recorded_estate_cannot_reach(monkeypatch, live_session,
+                                                       live_config, target):
+    """`template sync --dry-run` and `vm deploy --dry-run`, against a real placement.
+
+    Both resolve a cluster, a pool, a datastore and a folder on the target and read the OVF
+    descriptor from the catalogued URL, so the fixture can serve neither — tests/test_dry_run.py
+    names them as covered here, and this is that coverage.
+    """
+    from tests.clirun import promises_nothing_happened
+    from zcli_vsphere import config
+
+    spec = live_config["template"]
+    cfg = config.load()
+    if spec["name"] not in cfg.templates:
+        cfg.templates[spec["name"]] = config.Template(name=spec["name"], url=spec["url"])
+        config.save(cfg)
+
+    # The placement the wizard would ask for: cluster, datastore, and a destination for
+    # every network the OVF names. Without them the command refuses rather than guessing,
+    # which is the behaviour the live tier is here to prove.
+    network = f"VM Network={live_config['network']['dvportgroup']}"
+    result, out = cli(monkeypatch, live_session,
+                      ["--dry-run", "template", "sync", spec["name"],
+                       "--cluster", live_config["target"]["cluster"],
+                       "--datastore", live_config["target"]["datastore"],
+                       "--network", network])
+    assert result.exit_code == 0, out[-500:]
+    assert promises_nothing_happened(out), out[-300:]
+
+    result, out = cli(monkeypatch, live_session,
+                      ["--dry-run", "vm", "deploy", "--template", spec["name"],
+                       "--name", named("deploy"),
+                       "--cluster", live_config["target"]["cluster"],
+                       "--datastore", live_config["target"]["datastore"]])
+    assert result.exit_code == 0, out[-500:]
+    assert promises_nothing_happened(out), out[-300:]
+
+
+# ── what this tier deliberately does not cover ───────────────────────────────
+#
+# Each of these acts on something the run cannot create, so there is no version of the test
+# that leaves the lab as it found it:
+#
+#   host maintenance enter/exit   evacuates a lab host that is running other workloads.
+#   host service start/stop/…     toggles a real service — SSH, NTP — on a shared host.
+#   alarm ack / alarm clear       acknowledges somebody else's alarm; alarms cannot be
+#                                 raised on demand.
+#   datastore add / rm            needs an NFS export nothing here owns. The dry runs are
+#                                 asserted in tests/test_dry_run.py against the fixture,
+#                                 and the mount plan is what those commands compute.
+#
+# They are reached by unit tests against the recorded estate, and by their `--dry-run` where
+# they have one. Anything better needs a lab that exists only for the suite.

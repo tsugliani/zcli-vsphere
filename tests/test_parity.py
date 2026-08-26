@@ -604,39 +604,12 @@ def test_every_vm_listing_starts_from_the_same_three_columns():
 
 
 def _documented_commands() -> list[tuple[str, str]]:
-    """(source, command line) for every `zcli-vsphere …` example in the docs.
+    """Every documented `zcli-vsphere …` line. Harvested in `tests/docs.py`, because the
+    sweep that *runs* them reads the same list — and two scanners would disagree about
+    which lines are commands by the next release."""
+    from tests.docs import documented_commands
 
-    The README and both generated pages, because all three are read as instructions and
-    all three were written by hand. Scanned token by token rather than to the end of the
-    line: these files also *mention* the tool in prose, and "zcli-vsphere reads these
-    files" is a sentence, not a command.
-    """
-    import html as html_mod
-    import re
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parent.parent
-    token = re.compile(r"^(?:[A-Za-z0-9$_.,@:/*+-]|\[|\])+$")
-    found: list[tuple[str, str]] = []
-    for name in ("README.md", "tools/spec.py", "tools/spec_content.py",
-                 "tools/site_data.py"):
-        text = html_mod.unescape((root / name).read_text())
-        for line in text.splitlines():
-            if "zcli-vsphere " not in line:
-                continue
-            words = line[line.index("zcli-vsphere "):].split()
-            command = ["zcli-vsphere"]
-            for word in words[1:]:
-                # A pipe, a redirect or a comment ends this command; what follows is
-                # somebody else's — jq, sed, xargs — and is checked separately.
-                if word in ("|", ">", ">>", "#", "&&", ";", "\\") or word.startswith("#"):
-                    break
-                if not token.match(word):
-                    break
-                command.append(word)
-            if len(command) > 1:
-                found.append((name, " ".join(command)))
-    return found
+    return documented_commands()
 
 
 def test_every_documented_command_line_is_one_the_cli_accepts():

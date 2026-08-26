@@ -14,7 +14,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.13%20%7C%203.14-blue?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS-lightgrey?style=flat-square">
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-green?style=flat-square">
-  <img alt="tests" src="https://img.shields.io/badge/tests-1292%20unit%20%C2%B7%20101%20screens-brightgreen?style=flat-square">
+  <img alt="tests" src="https://img.shields.io/badge/tests-1402%20unit%20%C2%B7%20101%20screens-brightgreen?style=flat-square">
 </p>
 
 ```sh
@@ -722,17 +722,14 @@ setting, so it survives a restart.
 
 ## Testing
 
-Three tiers. The default run needs nothing and touches no network.
+Three tiers, all of them against something real. The default run needs nothing and
+touches no network.
 
 ```sh
 uv run pytest                                  # unit only — fast, hermetic
-uv run pytest -m "unit or vcsim"               # + govmomi simulator
-uv run pytest -m "live and not mutating"       # + your vCenter, reads only
+uv run pytest -m "live and not mutating"       # + a lab from tests/lab.toml, reads only
 uv run pytest -m live --live-mutating          # + create / change / delete
 ```
-
-For the simulator: `docker run -d -p 8989:8989 vmware/vcsim`, or
-`go run github.com/vmware/govmomi/vcsim`.
 
 ### Every run also says what the screenshots look like now
 
@@ -750,8 +747,11 @@ ZCLI_NO_SVG_DRIFT=1 uv run pytest                # for the run that wants quiet
 
 ### Live tests are opt-in twice and cannot touch anything they did not create
 
-1. **Double opt-in.** `ZCLI_VSPHERE_TEST_ENV` must name a registered environment, *and* that name must also appear
-   in `tests/live-allow.toml`. A merely-registered environment is never a test target, and no flag skips this.
+1. **One list of targets.** [`tests/lab.toml`](tests/lab.toml) describes the two nested labs the suite may touch —
+   host, credentials, cluster, datastore, network, template — and `ZCLI_VSPHERE_TEST_ENV` must name one of them. A
+   registered environment the file does not describe is never a test target, and no flag adds one. The credentials
+   in it are committed on purpose: throwaway labs, rebuilt when they break. Yours go in the gitignored
+   `tests/live.local.toml`, which is read first.
 2. **Everything is prefixed.** Each run mints an id; every object it creates is named `zcli-vsphere-test-<runid>-*`. A
    fixture asserts the prefix immediately before any destroy, delete or power-off — a test that reaches for an
    object it did not create fails instead of proceeding.
@@ -772,7 +772,8 @@ ZCLI_NO_SVG_DRIFT=1 uv run pytest                # for the run that wants quiet
 
 Coverage is tracked as a per-feature CRUD matrix in the
 [testing section of the docs](docs/index.html#testing) — every command group has a row, and no feature is done
-until it has a test in at least the `vcsim` tier.
+until a test drives its command line — against the recorded estate at the unit tier, or
+against a lab at the live one.
 
 ---
 

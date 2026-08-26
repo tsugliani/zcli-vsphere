@@ -53,8 +53,16 @@ class _ManagedVM:
                  power: str = "poweredOn", memory_mb: int = 0,
                  committed: int = 0, uncommitted: int = 0,
                  cpu_mhz: int = 0, max_cpu_mhz: int = 0, active_mb: int = 0,
-                 consumed_mb: int = 0, uptime_s: int = 0):
+                 consumed_mb: int = 0, uptime_s: int = 0,
+                 name: str = "", parent=None, pool=None):
         self._moId = moid
+        # Identity and placement, which the *acting* commands read off the object before
+        # they decide anything: `vm export` names the file after `.name`, and `vm clone`
+        # takes `.parent` and `.resourcePool` as the defaults for where the copy goes. A
+        # fixture without them could draw every page and dry-run nothing.
+        self.name = name
+        self.parent = parent
+        self.resourcePool = pool
         self.config = vim.vm.ConfigInfo(
             hardware=vim.vm.VirtualHardware(device=list(devices), memoryMB=memory_mb),
             memoryAllocation=vim.ResourceAllocationInfo(reservation=0),
@@ -81,6 +89,40 @@ class _ManagedVM:
         # "no snapshots" is telling the truth about this fixture rather than hiding a
         # section. Snapshots are read through `storage.py`, which wants a second stand-in.
         self.snapshot = None
+
+
+class _ManagedVApp:
+    """Stand-in for ``vim.VirtualApp``, carrying the entity config a vApp is operated by.
+
+    A vApp's members are not a list of VMs; they are ``vAppConfig.entityConfig`` entries
+    with a start order, an action and a Tools wait on each. Everything that acts on a vApp
+    reads them — ``vapp on`` prints what it would start before it starts anything — so a
+    fixture whose vApps had no managed object could draw the list and dry-run none of the
+    six commands that operate on one.
+    """
+
+    def __init__(self, moid: str, name: str, members: list, *, waits_for_tools: int = 1):
+        self._moId = moid
+        self.name = name
+        # Ducks rather than `vim.vApp.EntityConfigInfo`: pyVmomi type-checks `key` against
+        # `vim.ManagedEntity`, and a fixture cannot construct one of those — the same
+        # reason `_ManagedVM` is a duck. The readers take attributes.
+        self.vAppConfig = _Duck({
+            "entityConfig": [
+                _Duck({
+                    "key": _Ref(moref), "tag": str(order),
+                    "startOrder": order, "startAction": "powerOn",
+                    "startDelay": 120 if order == 1 else 0,
+                    # The first member is a database in every lab that has one: the rest
+                    # wait on it, and this is the flag that says so.
+                    "waitingForGuest": order <= waits_for_tools,
+                    "stopAction": "guestShutdown", "stopDelay": 120,
+                    "destroyWithParent": True,
+                })
+                for order, moref in enumerate(members, start=1)
+            ],
+            "product": [], "property": [], "ipAssignment": None, "annotation": "",
+        })
 
 
 class _RefusedRest:
@@ -833,6 +875,7 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
         # somebody else's hardware is the one mistake this fixture must not make.
         guest["obj"] = _ManagedVM(
             guest["moref"], DEVICES[guest["moref"]],
+            name=guest["name"], parent=guest.get("parent"),
             properties=_ovf_properties(guest["name"]) if index % 3 == 0 else None,
             guest=_guest_info(guest),
             power=guest.get("runtime.powerState", "poweredOn"),
@@ -857,6 +900,7 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
     for template in rows.get("tpl", []):
         template["obj"] = _ManagedVM(
             template["moref"], DEVICES.get(template["moref"], []),
+            name=template["name"], parent=template.get("parent"),
             properties=_ovf_properties(template["name"]),
             guest=_guest_info(template),
             power=template.get("runtime.powerState", "poweredOff"),
@@ -904,6 +948,15 @@ def _wire(rows: dict[str, list[dict]]) -> dict[str, list[dict]]:
     rows["rp"][0]["resourcePool"] = [_Ref(v["moref"]) for v in rows["va"]]
     for vapp in rows["va"]:
         vapp["resourcePool"] = []
+        vapp["obj"] = _ManagedVApp(vapp["moref"], vapp["name"],
+                                   [ref._moId for ref in vapp["vm"]])
+
+    # The pool a clone lands in unless one is named. One pool holds this fixture, which is
+    # what a flat cluster looks like, so every VM points at it.
+    pool = _Ref(rows["rp"][0]["moref"])
+    for guest in rows["vm"]:
+        if guest.get("obj") is not None:
+            guest["obj"].resourcePool = pool
 
     for folder in rows["f"]:
         folder["childEntity"] = [
@@ -1304,7 +1357,21 @@ class DemoSession:
             return {}
 
         morefs = [obj._moId for obj in objs] or list(DEVICES)
-        return {m: {"config.hardware.device": DEVICES.get(m, [])} for m in morefs}
+        wanted = tuple(_props or ("config.hardware.device",))
+        rows = {row["moref"]: row for group in ROWS.values() for row in group}
+        answer: dict[str, dict] = {}
+        for moref in morefs:
+            row = rows.get(moref, {})
+            # Whatever was asked for, from the row that has it — a caller that wants names
+            # and power states used to be handed hardware and fall back to "?" for every
+            # object, which is a fixture answering a question it was not asked.
+            found = {prop: row[prop] for prop in wanted if prop in row}
+            if "name" in wanted and "name" in row:
+                found["name"] = row["name"]
+            if "config.hardware.device" in wanted or not found:
+                found.setdefault("config.hardware.device", DEVICES.get(moref, []))
+            answer[moref] = found
+        return answer
 
     def invalidate(self, tag: str | None = None) -> None:
         return None

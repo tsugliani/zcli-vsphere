@@ -94,7 +94,10 @@ def test_ovf_descriptor_contract(live_session, live_config):
     assert descriptor.single_vm, "a single VirtualSystem, so it can be marked as a template"
     assert descriptor.product == spec["product"]
     assert [p.key for p in descriptor.properties] == spec["properties"]
-    assert descriptor.with_defaults == [], "zbox ships no defaults; the catalog supplies them"
+    # Everything else is answered by the catalog. The one exception is stated in lab.toml
+    # rather than here, because it is a fact about the OVA at that URL and it changed once
+    # already — this assertion used to read "zbox ships no defaults".
+    assert [p.key for p in descriptor.with_defaults] == spec.get("defaults", [])
     assert descriptor.disk_gb == pytest.approx(spec["disk_gb"])
 
 
@@ -106,27 +109,6 @@ def test_tags_reachable_over_rest(live_session):
 # ── mutating ─────────────────────────────────────────────────────────────────
 
 mutating = pytest.mark.mutating
-
-
-@pytest.fixture(scope="module")
-def scratch_vm(live_session, target, mutating):
-    """A tiny VM this run owns, for exercising device and power paths."""
-    name = named("vm")
-    spec = vim.vm.ConfigSpec(
-        name=name,
-        memoryMB=128,
-        numCPUs=1,
-        guestId="otherGuest",
-        files=vim.vm.FileInfo(vmPathName=f"[{target['datastore']['name']}]"),
-    )
-    vm = ops.task(
-        target["cluster"]["obj"].parent.parent.vmFolder.CreateVM_Task(
-            config=spec, pool=target["cluster"]["obj"].resourcePool
-        )
-    )
-    track("vm", vm)
-    live_session.invalidate("vm")
-    return vm
 
 
 @mutating
@@ -683,7 +665,9 @@ def test_the_host_page_lists_its_storage_in_adapter_order(live_session):
             app.push_screen(screen)
             for _ in range(40):
                 await pilot.pause()
-            return {title: rows for title, rows in screen._blocks()}
+            # `str(title)`: a section heading is a Rich `Text` on this page, and a Text is
+            # not hashable — so keying a dict on it fails against every real host.
+            return {str(title): rows for title, rows in screen._blocks()}
 
     blocks = asyncio.run(drive())
     devices = blocks.get("STORAGE DEVICES") or []

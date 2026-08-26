@@ -5117,15 +5117,16 @@ _COUNTS = _test_counts()
 
 TESTS = [
  ("unit", _COUNTS["unit"], "no network, no config, no vCenter", "the default run"),
- ("live read-only", _COUNTS["live read-only"], "a real vCenter, double opt-in", "1.2 s"),
+ ("live read-only", _COUNTS["live read-only"], "a lab named in <code>tests/lab.toml</code>", "1.2 s"),
  ("live mutating", _COUNTS["live mutating"], "+ <code>--live-mutating</code>",
   "creates and destroys only <code>zcli-vsphere-test-*</code>"),
 ]
 
 GUARDS = [
- ("Double opt-in", "<code>ZCLI_VSPHERE_TEST_ENV</code> must name an environment <em>and</em> that name must "
-  "appear in <code>tests/live-allow.toml</code>. Being registered is deliberately not enough, and no flag "
-  "bypasses it."),
+ ("One list of targets", "<code>tests/lab.toml</code> describes the two nested labs the suite may touch — "
+  "host, credentials, cluster, datastore, network, template — and <code>ZCLI_VSPHERE_TEST_ENV</code> must "
+  "name one of them. A registered environment the file does not describe is not a test target, and no flag "
+  "adds one."),
  ("Run-scoped prefix", "Everything created is <code>zcli-vsphere-test-&lt;runid&gt;-*</code>, and "
   "<code>assert_ours()</code> runs immediately before any destroy. A test reaching for something it did not "
   "create fails instead of proceeding — and this is what made the orphans from issue&nbsp;9 findable."),

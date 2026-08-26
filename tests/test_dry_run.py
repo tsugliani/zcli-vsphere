@@ -1,0 +1,149 @@
+"""What `--dry-run` promises, on every command that offers it.
+
+The promise is one sentence — *say what would happen and change nothing* — and it was
+asserted on two commands out of twenty-three. That is the shape of gap nobody notices,
+because a dry run that quietly does the work still prints something plausible, and a dry
+run that quietly does *nothing at all* prints something plausible too. `vm export` had the
+second kind: the flag parsed, the command ignored it, and the export started.
+
+So this sweeps the flag rather than sampling it. Every command whose implementation reads
+`state.dry_run` is either run here against the recorded estate — with every path to vCenter
+booby-trapped, so acting is a failed test rather than a slow one — or named in
+`COVERED_ELSEWHERE` with the reason and where it is covered instead. A new dry run cannot
+be added without appearing in one of the two: the first test derives the list from the
+source rather than reading it from here.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+pytestmark = pytest.mark.unit
+
+# ── what the sweep runs ──────────────────────────────────────────────────────
+#
+# Real objects from the recorded estate, because a dry run's whole job is to resolve what
+# it would act on: invented names would exit before reaching the branch under test.
+# `zbox-42` is powered off, which is what the export commands require.
+PLANS: dict[str, list[str]] = {
+    "vm on":            ["vm", "on", "zbox-35"],
+    "vm off":           ["vm", "off", "zbox-35"],
+    "vm shutdown":      ["vm", "shutdown", "zbox-35"],
+    "vm restart":       ["vm", "restart", "zbox-35"],
+    "vm reset":         ["vm", "reset", "zbox-35"],
+    "vm clone":         ["vm", "clone", "zbox-35", "--name", "zbox-35-copy"],
+    "vm net set":       ["vm", "net", "set", "zbox-35", "--network", "VLAN42"],
+    "vm disk grow":     ["vm", "disk", "grow", "zbox-35", "--size", "200G"],
+    "vm keys":          ["vm", "keys", "zbox-35", "root", "@enter"],
+    "vm export":        ["vm", "export", "zbox-42", "-o", "zbox-42.ova"],
+    "vapp on":          ["vapp", "on", "zbox-lab"],
+    "vapp off":         ["vapp", "off", "zbox-lab"],
+    "vapp shutdown":    ["vapp", "shutdown", "zbox-lab"],
+    "vapp restart":     ["vapp", "restart", "zbox-lab"],
+    "vapp suspend":     ["vapp", "suspend", "zbox-lab"],
+    "datastore add":    ["datastore", "add", "NFS-06", "--server", "10.60.59.2",
+                         "--folder", "/export/nfs06"],
+    "datastore mount":  ["datastore", "mount", "NFS-01"],
+    "datastore rm":     ["datastore", "rm", "NFS-01"],
+    "vm guest set":     ["vm", "guest", "set", "zbox-35", "k", "v"],
+    "vm guest set-all": ["vm", "guest", "set-all", "zbox-35", "--set", "k=v"],
+}
+
+# `--json` is not on every one of them: the two that print a table of what they would send
+# — the keystroke encoding and the data-set plan — have their own machine output, and the
+# ones that print a plan of hosts print it as text only.
+NO_JSON = {"vm keys", "vm guest set", "vm guest set-all", "datastore mount", "vapp export"}
+
+COVERED_ELSEWHERE: dict[str, str] = {
+    # Every member of the fixture's vApp is powered on, so the export refuses before it
+    # reaches the flag — which is the right order, and is asserted below.
+    "vapp export": "the fixture's vApp is powered on, so the export refuses first",
+    # Deletes a data set through the REST API, which the fixture refuses on purpose (see
+    # `_RefusedRest`). tests/test_datasets.py runs it against a stub that answers.
+    "vm guest delete": "REST-only; the dry run is asserted in tests/test_datasets.py",
+    # Both resolve placement — a pool, a host, a folder — on the *target* vCenter and then
+    # read the OVF descriptor from the catalogued URL. The recorded estate has neither, so
+    # these are the two dry runs the live tier owns; see tests/test_live_cli.py.
+    "vm deploy": "needs a real placement and a fetched descriptor — covered live",
+    "template sync": "needs a real placement and a fetched descriptor — covered live",
+}
+
+
+def dry_run(monkeypatch, argv: list[str], *, as_json: bool = False):
+    """The command line, run in this process against the recorded estate — with every path
+    to vCenter booby-trapped, so acting is a failed test rather than a slow one."""
+    from tests.clirun import demo_session, forbid_mutation, invoke
+
+    forbid_mutation(monkeypatch)
+    return invoke(monkeypatch,
+                  ["--dry-run", *(["--json"] if as_json else []), *argv],
+                  session=demo_session())
+
+
+def test_every_command_that_offers_a_dry_run_is_swept_or_says_why_not():
+    """The list below is derived from the source; the two above are written by hand.
+
+    So a command that grows a `--dry-run` branch fails here until somebody either adds it
+    to the sweep or writes down where it is covered instead — which is the whole difference
+    between a guard and a list of tests somebody remembered to write.
+    """
+    from tests.clirun import commands_reading_the_dry_run_flag
+
+    offered = set(commands_reading_the_dry_run_flag())
+    swept = set(PLANS) | set(COVERED_ELSEWHERE)
+
+    assert not offered - swept, (
+        "these honour --dry-run and nothing asserts it: " + repr(sorted(offered - swept)))
+    assert not swept - offered, (
+        "these are swept and no longer read the flag: " + repr(sorted(swept - offered)))
+
+
+@pytest.mark.parametrize("command", sorted(PLANS))
+def test_a_dry_run_changes_nothing_and_says_what_it_would_do(monkeypatch, command):
+    """Both halves, on every command: it printed a plan, and it acted on nothing.
+
+    The trap is what makes this worth running — without it the test would pass for a
+    command that did the work and then printed the plan, which is the failure mode that
+    matters and the one a human reading output cannot see.
+    """
+    result, out = dry_run(monkeypatch, PLANS[command])
+
+    assert result.exit_code == 0, f"{command} exited {result.exit_code}: {out[-400:]}"
+    assert out.strip(), f"{command} printed nothing at all"
+    from tests.clirun import promises_nothing_happened
+
+    assert promises_nothing_happened(out), (
+        f"{command} printed no plan — a dry run has to say what it would do:\n{out[:400]}")
+
+
+@pytest.mark.parametrize("command", sorted(set(PLANS) - NO_JSON))
+def test_a_dry_run_says_so_in_json(monkeypatch, command):
+    """`dry_run: true` in the payload, because a script cannot read "would".
+
+    The flag reaching the output is the part that matters: a pipeline that runs the tool
+    with `--dry-run` and gets an ordinary payload back has no way to tell that nothing
+    happened.
+    """
+    import json
+
+    result, out = dry_run(monkeypatch, PLANS[command], as_json=True)
+
+    assert result.exit_code == 0, f"{command} exited {result.exit_code}: {out[-400:]}"
+    payload = json.loads(out)
+    assert payload.get("dry_run") is True, f"{command} did not mark the payload: {payload}"
+
+
+def test_a_dry_run_refuses_what_the_real_command_would_refuse(monkeypatch):
+    """The guard runs first, and the plan second.
+
+    `vapp export` requires everything powered off, and the fixture's vApp is running. A dry
+    run that answered "would export" here would be the most expensive kind of wrong: the
+    operator schedules the real one at 2am on the strength of it.
+    """
+    result, out = dry_run(monkeypatch, ["vapp", "export", "zbox-lab", "-o", "zbox-lab.ova"])
+
+    # Exit 2 is the usage refusal — its wording is asserted where the guard itself is
+    # tested; what matters here is that the dry run did not print a plan instead of it. The
+    # message goes to the logger's own stderr console, which this harness does not hold.
+    assert result.exit_code == 2, f"the powered-on guard did not fire: {out[:300]}"
+    assert "would export" not in out.lower()

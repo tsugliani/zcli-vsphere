@@ -366,11 +366,11 @@ $ zcli-vsphere env add zcli-qa --host vcsa.zcli-qa.zpod.io <span class="m">\\</s
              the raw properties, <code>--sort</code> orders them, <code>--json</code> takes
              the lot away.""",
              [],
-             """<pre class="term">$ zcli-vsphere -e cloud find esxi --type h --fields name,ST,VER,summary.hardware.memorySize --sort -summary.hardware.memorySize
-  <span class="m">NAME                  ST  VER    SUMMARY.HARDWARE.MEMORYSIZE</span>
-  esxi11.cloud.zpod.io  ok  8.0.3  51534311424
-  esxi12.cloud.zpod.io  ok  8.0.3  51534311424
-  esxi13.cloud.zpod.io  ok  8.0.3  51534311424
+             """<pre class="term">$ zcli-vsphere -e cloud find esxi --type h --fields name,STATUS,VER,summary.hardware.memorySize --sort -summary.hardware.memorySize
+  <span class="m">NAME                  STATUS  VER      SUMMARY.HARDWARE.MEMORYSIZE</span>
+  esxi11.cloud.zpod.io  ● ok    8.0.3 ↑  51534311424
+  esxi12.cloud.zpod.io  ● ok    8.0.3 ↑  51534311424
+  esxi13.cloud.zpod.io  ● ok    8.0.3 ↑  51534311424
 
   <span class="m">3 objects</span>
 

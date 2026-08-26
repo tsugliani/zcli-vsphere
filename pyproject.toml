@@ -99,7 +99,7 @@ exclude = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Default run is unit only: fast, hermetic, no network. CI adds vcsim.
+# Default run is unit only: fast, hermetic, no network. The other tiers need a lab.
 #
 # `-n auto` is one worker per core. The suite is mostly *waiting* rather than computing —
 # a `pilot.pause()` sleeps for however finely Textual samples idleness, and there are
@@ -109,8 +109,7 @@ testpaths = ["tests"]
 addopts = "-m unit --strict-markers -n auto"
 markers = [
   "unit: no network, pure functions",
-  "vcsim: needs the govmomi simulator on localhost:8989",
-  "live: needs a real vCenter, double opt-in via ZCLI_VSPHERE_TEST_ENV + live-allow.toml",
+  "live: needs a real vCenter — ZCLI_VSPHERE_TEST_ENV must name a lab in tests/lab.toml",
   "mutating: creates, changes or deletes objects (also needs --live-mutating)",
   "snapshot: Textual SVG snapshot comparison",
   "slow: builds or installs something — run in CI, not in the edit loop",

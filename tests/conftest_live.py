@@ -3,8 +3,9 @@
 A live test talks to a real vCenter, so the guards are not optional and none of them can be
 switched off:
 
-1. **Double opt-in** — ``ZCLI_VSPHERE_TEST_ENV`` must name an environment *and* that name
-   must appear in ``tests/live-allow.toml``. Being registered is never sufficient.
+1. **Named target** — ``ZCLI_VSPHERE_TEST_ENV`` must name one of the labs described in
+   ``tests/lab.toml``. Being registered in the user's own config is never sufficient, and
+   there is no flag that adds an environment the file does not list.
 2. **Run-scoped prefix** — every created object is ``zcli-vsphere-test-<runid>-*``, and
    :func:`assert_ours` is called before any destroy, delete or power-off.
 3. **Teardown always runs** — a session finalizer plus an ``atexit`` hook, so Ctrl+C or a
@@ -51,22 +52,57 @@ def assert_ours(name: str) -> None:
         )
 
 
-def _live_config() -> dict:
-    return tomllib.loads((HERE / "live.toml").read_text())
+def _labs() -> dict:
+    """Every environment the repository is allowed to touch, credentials included.
+
+    One file, committed: what a target *is* and what may be done to it were two files
+    before, and the second one existed only to say "yes, really". Being described here is
+    now the whole permission — see the header of tests/lab.toml.
+    """
+    return tomllib.loads((HERE / "lab.toml").read_text())
 
 
-def _allow_list() -> dict:
-    path = HERE / "live-allow.toml"
-    return tomllib.loads(path.read_text()) if path.exists() else {"allowed": []}
+def lab_names() -> list[str]:
+    return list((_labs().get("env") or {}).keys())
+
+
+def default_lab() -> str:
+    return _labs().get("default") or ""
+
+
+def _live_config(env_name: str | None = None) -> dict:
+    """The selected lab, in the shape the tests read: env / target / network / template."""
+    labs = _labs()
+    name = env_name or os.environ.get("ZCLI_VSPHERE_TEST_ENV") or default_lab()
+    spec = (labs.get("env") or {}).get(name) or {}
+    return {
+        "env": {"name": name,
+                "expect_api_version": spec.get("expect_api_version", "")},
+        "target": spec.get("target", {}),
+        "network": spec.get("network", {}),
+        "template": spec.get("template", {}),
+        "limits": spec.get("limits", {}),
+    }
 
 
 def _credentials(env_name: str) -> dict | None:
-    """Local credentials file, gitignored. Absent is fine if the env is registered."""
-    path = HERE / "live.local.toml"
-    if not path.exists():
+    """Where a live test gets its password.
+
+    ``lab.toml`` carries it, so a fresh clone can run the suite. ``live.local.toml`` is
+    still read first and still gitignored: it is how a rotated password, or a lab that is
+    somebody else's, stays out of the commit.
+    """
+    local = HERE / "live.local.toml"
+    if local.exists():
+        data = tomllib.loads(local.read_text())
+        found = (data.get("env") or {}).get(env_name)
+        if found:
+            return dict(found)
+    spec = (_labs().get("env") or {}).get(env_name)
+    if not spec:
         return None
-    data = tomllib.loads(path.read_text())
-    return (data.get("env") or {}).get(env_name)
+    return {key: spec[key] for key in ("host", "user", "password", "port", "insecure")
+            if key in spec}
 
 
 @pytest.fixture(scope="session")
@@ -81,11 +117,10 @@ def live_session(request):
     if not wanted:
         pytest.skip("set ZCLI_VSPHERE_TEST_ENV to run live tests")
 
-    allowed = _allow_list().get("allowed") or []
-    if wanted not in allowed:
+    if wanted not in lab_names():
         pytest.skip(
-            f"{wanted!r} is not in tests/live-allow.toml — "
-            "being registered is deliberately not enough"
+            f"{wanted!r} is not described in tests/lab.toml — being registered in your own "
+            f"config is deliberately not enough. Labs: {', '.join(lab_names())}"
         )
 
     from zcli_vsphere import config, log
@@ -94,15 +129,17 @@ def live_session(request):
     log.setup(quiet=True)
     cfg = config.load()
 
-    if wanted in cfg.environments:
+    raw = _credentials(wanted)
+    if raw is not None:
+        # The described lab wins over the registered one: a test run must reach the host
+        # this repository documents, not whatever the machine happens to have under that
+        # name. It is also what lets a fresh clone run the suite without registering
+        # anything first.
+        env = config.Environment(name=wanted, **raw)
+    elif wanted in cfg.environments:
         env = config.resolve_env(cfg, wanted)
     else:
-        # Fall back to the local credentials file so a fresh clone can run the suite
-        # without first registering the environment interactively.
-        raw = _credentials(wanted)
-        if raw is None:
-            pytest.skip(f"{wanted!r} is neither registered nor in tests/live.local.toml")
-        env = config.Environment(name=wanted, **raw)
+        pytest.skip(f"{wanted!r} has no credentials in tests/lab.toml and is not registered")
 
     session = connect(env)
 
@@ -185,6 +222,37 @@ def target(live_config, live_session):
         "datastore": inventory.resolve_one(live_session, spec["datastore"], "ds"),
         "hosts": [inventory.resolve_one(live_session, h, "h") for h in spec["hosts"]],
     }
+
+
+@pytest.fixture(scope="module")
+def scratch_vm(live_session, target, mutating):
+    """A tiny VM this run owns, for exercising device, power and command paths.
+
+    Here rather than in one test file because two of them want it now: the library tier
+    that checks what `ops` does to a real VM, and the command tier that runs the console
+    script against one. One VM per module, created and destroyed by this run, is the whole
+    reason a live suite can touch a lab that has other people's workloads on it.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import ops
+
+    name = named("vm")
+    spec = vim.vm.ConfigSpec(
+        name=name,
+        memoryMB=128,
+        numCPUs=1,
+        guestId="otherGuest",
+        files=vim.vm.FileInfo(vmPathName=f"[{target['datastore']['name']}]"),
+    )
+    vm = ops.task(
+        target["cluster"]["obj"].parent.parent.vmFolder.CreateVM_Task(
+            config=spec, pool=target["cluster"]["obj"].resourcePool
+        )
+    )
+    track("vm", vm)
+    live_session.invalidate("vm")
+    return vm
 
 
 def track(kind: str, obj) -> None:

@@ -25,8 +25,6 @@ def tier_of(marks: set[str]) -> str:
         return "live mutating"
     if "live" in marks:
         return "live read-only"
-    if "vcsim" in marks:
-        return "vcsim"
     return "unit"
 
 

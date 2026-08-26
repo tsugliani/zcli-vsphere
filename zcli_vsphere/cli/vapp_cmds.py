@@ -33,6 +33,17 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
             entities = vapps.members(session, row["obj"])
 
             if state.dry_run:
+                if state.as_json:
+                    # A pipeline running with `--dry-run` used to get the human table on
+                    # stdout and no way to tell that nothing had happened.
+                    render.print_json({
+                        "dry_run": True, "action": verb,
+                        "vapp": {"name": row.get("name"), "moref": row.get("moref"),
+                                 "path": row.get("path")},
+                        "members": [{"name": entity.name, "moref": entity.moref,
+                                     "power_state": entity.power_state} for entity in entities],
+                    })
+                    return
                 # What it would act on, by name. This used to print the start-order table,
                 # which is the feature that went: vCenter still runs a vApp's members in
                 # the order the vApp declares, and this tool no longer reads it back.
@@ -399,6 +410,33 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
                     detail="OVF export requires everything to be powered off",
                     hint=f"zcli-vsphere {tag if not is_vapp else 'vapp'} export {ref} -o … --shutdown",
                 )
+            if state.dry_run:
+                # After the guard, not before it: a dry run that says "would export" where
+                # the real command would refuse is worse than no dry run at all. This
+                # ignored the flag entirely and started the transfer — the flag is global,
+                # so every command accepts it and only the ones that read it honour it.
+                plan = {"dry_run": True, "action": "export",
+                        "name": row.get("name"), "moref": row.get("moref"),
+                        "format": fmt or ("ovf" if output.suffix.lower() != ".ova" else "ova"),
+                        "output": str(output),
+                        "would_shut_down": list(running) if shutdown else []}
+                if state.as_json:
+                    render.print_json(plan)
+                    return
+                out.print(Padding(Text(f"would export {plan['name']}", style="bold"),
+                                  (0, 0, 1, 2)))
+                fields = (("format", plan["format"]),
+                          ("output", plan["output"]),
+                          ("shutdown first", ", ".join(running) if shutdown else "—"))
+                width = render.pad_column([label for label, _ in fields], minimum=8)
+                for label, value in fields:
+                    line = Text("    ")
+                    line.append(f"{label:<{width}}", style="muted")
+                    line.append(str(value), style="ink")
+                    out.print(line)
+                out.print(Padding(Text("nothing was written", style="muted"), (1, 0, 1, 2)))
+                return
+
             if running and shutdown:
                 render.step(out, "shutdown", ", ".join(running), "waiting for poweredOff")
                 stopped = vapps.shutdown_for_export(session, entity, is_vapp=is_vapp)

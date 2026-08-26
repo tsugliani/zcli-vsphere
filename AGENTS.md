@@ -184,8 +184,7 @@ time. Where you genuinely think a rule is wrong, say so and let it be decided.
 
 ```sh
 uv run pytest                                  # unit — the default, and what CI gates on
-uv run pytest -m "unit or vcsim"               # + the govmomi simulator on :8989
-uv run pytest -m "live and not mutating"       # + a real vCenter, reads only
+uv run pytest -m "live and not mutating"       # + a lab from tests/lab.toml, reads only
 uv run pytest -m live --live-mutating          # + create / change / delete
 ```
 
@@ -193,15 +192,17 @@ Markers are strict: a new test needs `pytestmark = pytest.mark.unit` (or its tie
 silently deselected. `ZCLI_NO_SVG_DRIFT=1` silences the drift report for a run that wants
 quiet.
 
-**Live tests are opt-in twice** — `ZCLI_VSPHERE_TEST_ENV` must name a registered
-environment *and* that name must appear in `tests/live-allow.toml` — and everything they
-create is prefixed `zcli-vsphere-test-<runid>-*`, asserted immediately before any destroy.
-Do not point them at production, do not weaken the prefix guard, and do not add a live test
-that touches an object it did not create.
+**There is one list of test targets: [`tests/lab.toml`](tests/lab.toml).** It describes the
+two nested labs the suite may touch — host, credentials, cluster, datastore, network,
+template — and `ZCLI_VSPHERE_TEST_ENV` must name one of them. A registered environment that
+the file does not describe is not a test target, and no flag adds one. Everything a run
+creates is prefixed `zcli-vsphere-test-<runid>-*`, asserted immediately before any destroy.
+Captures come from the lab marked `default` there, and from no other.
 
-**Credentials never go in a command line, a fixture, or a commit.** `*.local.toml` is
-gitignored for that reason. The encrypted store or `ZCLI_VSPHERE_HOST` / `_USER` /
-`_PASSWORD` are the two supported paths.
+**Those credentials are committed on purpose and they are the only ones that may be.** The
+labs are disposable and hold nothing. Anybody else's vCenter goes in `tests/live.local.toml`,
+which is gitignored and read first, or in the encrypted store, or in `ZCLI_VSPHERE_HOST` /
+`_USER` / `_PASSWORD` — never in a command line, a fixture or a commit.
 
 ## 7 · Style
 

@@ -263,7 +263,7 @@ def ds_rm(
 def _remove_plan(state, out, name: str, rows: list[dict]) -> None:
     """What a removal *would* do, for `--dry-run`."""
     if state.as_json:
-        render.print_json({"datastore": name, "would_remove_from":
+        render.print_json({"dry_run": True, "datastore": name, "would_remove_from":
                            [row.get("name", "?") for row in rows]})
         return
     out.print()

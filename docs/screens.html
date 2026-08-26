@@ -163,7 +163,7 @@
       records the 258 problems the build actually hit — including one where my own safety guard
       reported success while protecting nothing — and the reasoning behind each fix.</p>
     <div class="meta">
-      <span><b>tests</b> 1292 unit &middot; 15 live read-only &middot; 21 live mutating</span>
+      <span><b>tests</b> 1402 unit &middot; 54 live read-only &middot; 28 live mutating</span>
       <span><b>screens</b> 46, exported from the running app</span>
       <span><b>verified</b> 0.94&nbsp;GB OVA import in 68&nbsp;s</span>
       <span><b>lab</b> vcsa.cloud.zpod.io &middot; restored after every run</span>
@@ -4409,16 +4409,16 @@
         <table>
           <thead><tr><th>Tier</th><th>Tests</th><th>Needs</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>unit</td><td class="n">1292</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
-            <tr><td>live read-only</td><td class="n">15</td><td>a real vCenter, double opt-in</td><td>1.2 s</td></tr>
-            <tr><td>live mutating</td><td class="n">21</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
+            <tr><td>unit</td><td class="n">1402</td><td>no network, no config, no vCenter</td><td>the default run</td></tr>
+            <tr><td>live read-only</td><td class="n">54</td><td>a lab named in <code>tests/lab.toml</code></td><td>1.2 s</td></tr>
+            <tr><td>live mutating</td><td class="n">28</td><td>+ <code>--live-mutating</code></td><td>creates and destroys only <code>zcli-vsphere-test-*</code></td></tr>
           </tbody>
         </table>
       </div>
 
       <h3>The four live-test guards</h3>
       <div class="guards">
-          <div class="guard"><h4>1. Double opt-in</h4><p><code>ZCLI_VSPHERE_TEST_ENV</code> must name an environment <em>and</em> that name must appear in <code>tests/live-allow.toml</code>. Being registered is deliberately not enough, and no flag bypasses it.</p></div>
+          <div class="guard"><h4>1. One list of targets</h4><p><code>tests/lab.toml</code> describes the two nested labs the suite may touch — host, credentials, cluster, datastore, network, template — and <code>ZCLI_VSPHERE_TEST_ENV</code> must name one of them. A registered environment the file does not describe is not a test target, and no flag adds one.</p></div>
           <div class="guard"><h4>2. Run-scoped prefix</h4><p>Everything created is <code>zcli-vsphere-test-&lt;runid&gt;-*</code>, and <code>assert_ours()</code> runs immediately before any destroy. A test reaching for something it did not create fails instead of proceeding — and this is what made the orphans from issue&nbsp;9 findable.</p></div>
           <div class="guard"><h4>3. Teardown always runs</h4><p>A session finalizer plus <code>atexit</code>. Honest limitation: neither survives SIGKILL, so <code>sweep_stale()</code> exists for what a killed run leaves behind.</p></div>
           <div class="guard"><h4>4. Mutating gated separately</h4><p>Enforced in <code>pytest_collection_modifyitems</code> — see issue&nbsp;9 for why a fixture was not enough.</p></div>
