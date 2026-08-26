@@ -47,6 +47,10 @@ class Page:
     blurb: str = ""
     intro: str = ""
     cases: tuple[Case, ...] = field(default_factory=tuple)
+    # Raw HTML *before* the cases, for the page whose first thing is not a picture: the
+    # quickstart's install card was in `extra` and therefore under two screenshots of a
+    # tool the reader has not installed yet.
+    lead: str = ""
     extra: str = ""        # raw HTML appended after the cases
     # The topic this page sits under in the rail. Empty for a topic page itself.
     parent: str = ""
@@ -1113,7 +1117,8 @@ TOPICS: tuple[Page, ...] = (
                 command="zcli-vsphere ls /",
             ),
         ),
-        extra=_reference("install") + """
+        lead=_reference("install"),
+        extra="""
         <section class="ref" id="next">
           <h3>Where to go next</h3>
           <p class="eyebrow">Three ways in, depending on what you came for</p>

@@ -428,6 +428,7 @@ def page_html(page: Page) -> str:
       <h1>{html_mod.escape(page.title)}</h1>
       {page.intro}
     </header>
+    {page.lead}
     {cases}
     {page.extra}"""
 
