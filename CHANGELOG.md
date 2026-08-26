@@ -62,6 +62,23 @@ if it is stale.
     `--changed`, each setting beside what it was. Both surfaces read one list: it is inside
     the `host.config` the page already fetches, so it costs no round trip.
 
+- **`host settings` takes a cluster, a glob or a list, not just one host.** The question
+  is almost never about one host: a memory tunable applied to two hosts of three is a
+  cluster whose hosts behave differently under pressure, which is worse than not having
+  applied it at all. So `list` and `set` accept a **cluster** — every host in it, matched
+  on the inventory path — a glob against the short name and the full one both, or a
+  comma-separated list of any of those, the spelling `-e cloud,timetest` already uses.
+  Every row of a multi-host listing carries a `host` field in `--json`, the rule the `env`
+  field follows across vCenters and for the same reason. A cluster listing ends with the
+  thing you came to find out: `✓ every host agrees on all of these`, or the settings they
+  do not agree on with each host's value beside it. A cluster-wide `set` reads every host
+  first, so the confirmation is the whole plan rather than a surprise per host; hosts that
+  already hold the value are said and not written; one host at a time on the wire, and the
+  exit code is 7 when only some of them took it.
+- A write that lands but cannot be **read back** is reported as written rather than as
+  failed. The read-back exists to catch a value the host quietly clamped, and treating its
+  failure as the write's failure told an operator to redo something that had already
+  happened. `confirmed` in the payload says which.
 - **A use case for the nested lab: two settings, every host, and the RAM they give back.**
   `Mem.AllocGuestLargePage 0` stops guest memory being backed by 2 MB pages, which is what
   page sharing needs — sharing works on 4 KB pages, so a host backing everything large has

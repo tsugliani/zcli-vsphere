@@ -2359,6 +2359,23 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
                      "1 shares between VMs given the same salt, 2 is per-VM only.",
             ),
             Case(
+                slug="cluster",
+                title="Name the cluster, not the hosts",
+                prose="""The question is almost never about one host. A memory tunable
+                applied to two hosts of three is a cluster whose hosts behave differently
+                under pressure, which is worse than not having applied it at
+                all.<br><br>So the host argument takes a <strong>cluster</strong> — every
+                host in it — as well as a host, a glob like <code>esxi1*</code>, or a
+                comma-separated list of any of those. Every row says which host it came
+                from, and the last line says the thing you came to find out: whether they
+                agree. A setting that is 0 on two hosts and 1 on the third is the whole
+                finding, and it is one row in a page of rows that match.""",
+                cli="host-settings-cluster",
+                command="zcli-vsphere host settings list mgmt-domain-cl01 --filter Mem.ShareForceSalting",
+                note="`⚠ 1 setting(s) the hosts do not agree on` names the odd one out and "
+                     "its value on each host.",
+            ),
+            Case(
                 slug="applied",
                 title="Both settings, every host, verified after",
                 prose="""One command per host per setting, and the confirmation carries the
@@ -2379,30 +2396,68 @@ $ zcli-vsphere vm screenshot zbox-iso-demo -o /tmp/mounted.png
         ),
         extra="""<div class="prose">
         <h3>Applying it to a whole lab</h3>
-        <p>Six hosts across two vCenters, twelve writes, and nothing to click. <code>-y</code>
-        is the <code>-confirm:$false</code> of the PowerCLI one-liner this replaces:</p>
+        <p>Two commands per vCenter, not six. The cluster is the argument, and
+        <code>-y</code> is the <code>-confirm:$false</code> of the PowerCLI one-liner this
+        replaces:</p>
         <pre class="term">$ for env in zcli-qa cloud; do
-    for h in esxi11 esxi12 esxi13; do
-      for k in Mem.AllocGuestLargePage Mem.ShareForceSalting; do
-        zcli-vsphere -e $env -y host settings set $h $k 0
-      done
+    for k in Mem.AllocGuestLargePage Mem.ShareForceSalting; do
+      zcli-vsphere -e $env -y host settings set mgmt-domain-cl01 $k 0
     done
   done
 
-  <span class="g">✓</span> Mem.AllocGuestLargePage 1 → 0
-  <span class="g">✓</span> Mem.ShareForceSalting 2 → 0
-  <span class="g">✓</span> Mem.AllocGuestLargePage 1 → 0
-  <span class="g">✓</span> Mem.ShareForceSalting 2 → 0
-  <span class="m">… twelve in all, six hosts across two vCenters</span></pre>
-        <p>Setting a value a host already has is <em>said</em> rather than sent — running
-        the loop twice writes nothing the second time and exits 0, which is what makes it
-        safe to put in the script that builds the lab.</p>
+  <span class="g">✓</span> esxi11.zcli-qa.zpod.io: Mem.AllocGuestLargePage 1 → 0
+  <span class="g">✓</span> esxi12.zcli-qa.zpod.io: Mem.AllocGuestLargePage 1 → 0
+  <span class="g">✓</span> esxi13.zcli-qa.zpod.io: Mem.AllocGuestLargePage 1 → 0
+  <span class="m">… and the same three for Mem.ShareForceSalting, then both across cloud</span></pre>
+        <p>Every host is read first, so the confirmation is the whole plan and not a
+        surprise per host, and a host that already holds the value is <em>said</em> rather
+        than written. Run it twice and the second run writes nothing and exits 0 — which is
+        what makes it safe to leave in the script that builds the lab.</p>
+        <pre class="term">$ zcli-vsphere --dry-run host settings set mgmt-domain-cl01 Mem.ShareScanTime 90
+
+  would set Mem.ShareScanTime on 3 host(s)
+    esxi11.zcli-qa.zpod.io    60  →  90
+    esxi12.zcli-qa.zpod.io    60  →  90
+    esxi13.zcli-qa.zpod.io    60  →  90
+
+  nothing was changed</pre>
+        <p class="aside">One host at a time on the wire, deliberately:
+        <code>UpdateOptions</code> applies a list whole, so a batch that fails names the
+        fault rather than which host caused it. A host that refuses is reported and the
+        rest still run; the exit code is <code>7</code> when only some of them landed.</p>
+        <h3>When the shape is not a cluster</h3>
+        <p>Standalone hosts, several clusters, or every host in the vCenter — the inventory
+        is a payload, so the list of hosts is a <code>jq</code> filter rather than something
+        typed by hand:</p>
+        <pre class="term"><span class="m"># every host in the environment, whatever it is attached to</span>
+$ zcli-vsphere --json host list | jq -r '.[].name' | while read h; do
+    zcli-vsphere -y host settings set "$h" Mem.ShareForceSalting 0
+  done
+
+<span class="m"># or every cluster, one command each — clusters are rows too</span>
+$ zcli-vsphere --json cluster list | jq -r '.[].name' | while read c; do
+    zcli-vsphere -y host settings set "$c" Mem.AllocGuestLargePage 0
+  done
+
+<span class="m"># and the hosts one cluster holds, if you want to see them first</span>
+$ zcli-vsphere --json cluster info mgmt-domain-cl01 -s per-host | jq -r '.sections["per-host"][].name'
+  esxi11.zcli-qa.zpod.io
+  esxi12.zcli-qa.zpod.io
+  esxi13.zcli-qa.zpod.io</pre>
+        <p class="aside">A glob does the same thing without a pipe when the names line up:
+        <code>host settings set &#x27;esxi1*&#x27; Mem.ShareForceSalting 0</code>, matched
+        against the short name and the full one both.</p>
         <h3>Reading it back</h3>
-        <p>The verification is a payload rather than a screenshot, because what you want to
-        know is whether six hosts agree:</p>
-        <pre class="term">$ for h in esxi11 esxi12 esxi13; do
-    zcli-vsphere -e zcli-qa --json host settings get $h Mem.ShareForceSalting
-  done | jq -r '"\\(.host)  \\(.key)=\\(.value)  changed=\\(.changed)"'
+        <p>Across a cluster it is one command, and the last line is the answer:</p>
+        <pre class="term">$ zcli-vsphere host settings list mgmt-domain-cl01 --filter Mem.ShareForceSalting
+  <span class="m">… one table per host …</span>
+
+  <span class="g">✓</span> every host agrees on all of these</pre>
+        <p>And as a payload, where every row carries the host it came from — the rule the
+        <code>env</code> field follows when a run spans more than one vCenter, for the same
+        reason:</p>
+        <pre class="term">$ zcli-vsphere --json host settings list mgmt-domain-cl01 -f Mem.ShareForceSalting \
+    | jq -r '"\\(.host)  \\(.key)=\\(.value)  changed=\\(.changed)"'
 
   esxi11.zcli-qa.zpod.io  Mem.ShareForceSalting=0  changed=true
   esxi12.zcli-qa.zpod.io  Mem.ShareForceSalting=0  changed=true

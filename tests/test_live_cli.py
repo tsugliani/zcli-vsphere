@@ -1028,3 +1028,68 @@ def _a_host(live_session) -> str:
     if not rows:
         pytest.skip("no connected host in this lab")
     return rows[0]["name"]
+
+
+def test_a_cluster_names_every_host_in_it(monkeypatch, live_session):
+    """The shape the audit is actually wanted in: one argument, every host, and a line
+    saying whether they agree — instead of a shell loop over hostnames typed by hand."""
+    from zcli_vsphere import inventory
+
+    clusters = inventory.rows_for(live_session, "cl")
+    if not clusters:
+        pytest.skip("no cluster in this lab")
+    cluster = clusters[0]["name"]
+    hosts = {row["name"] for row in inventory.rows_for(live_session, "h")
+             if str(row.get("path", "")).startswith(f"{clusters[0]['path']}/")}
+
+    rows = payload(monkeypatch, live_session,
+                   ["host", "settings", "list", cluster, "--filter", "Mem.ShareScanTime"])
+
+    assert {row["host"] for row in rows} == hosts, (
+        "every host in the cluster answers, and every row says which host it is from")
+    assert all(row["key"] == "Mem.ShareScanTime" for row in rows)
+
+
+@mutating
+def test_a_setting_is_written_across_a_cluster_and_put_back(monkeypatch, live_session):
+    """One command per cluster rather than per host, and idempotent: running it again
+    writes nothing, which is what makes it safe in the script that builds a lab."""
+    from zcli_vsphere import inventory
+
+    clusters = inventory.rows_for(live_session, "cl")
+    if not clusters:
+        pytest.skip("no cluster in this lab")
+    cluster = clusters[0]["name"]
+    key = "Mem.ShareScanTime"
+    before = {row["host"]: row["value"] for row in payload(
+        monkeypatch, live_session, ["host", "settings", "list", cluster, "-f", key])}
+    if len(set(before.values())) != 1:
+        pytest.skip(f"the lab's hosts already disagree about {key}: {before}")
+    was = next(iter(before.values()))
+    wanted = 90 if was != 90 else 120
+
+    try:
+        result, out = cli(monkeypatch, live_session,
+                          ["host", "settings", "set", cluster, key, str(wanted)],
+                          answers=[True])
+        assert result.exit_code == 0, out[-500:]
+
+        after = payload(monkeypatch, live_session,
+                        ["host", "settings", "list", cluster, "-f", key])
+        assert {row["value"] for row in after} == {wanted}, after
+        assert len(after) == len(before), "a host was missed"
+
+        # Twice is a no-op, said rather than sent.
+        again, text = cli(monkeypatch, live_session,
+                          ["host", "settings", "set", cluster, key, str(wanted)])
+        assert again.exit_code == 0, text[-400:]
+        assert text.count("already") == len(before)
+    finally:
+        restore, text = cli(monkeypatch, live_session,
+                            ["host", "settings", "set", cluster, key, str(was)],
+                            answers=[True])
+        assert restore.exit_code == 0, f"the lab was left at {wanted}: {text[-300:]}"
+
+    assert {row["value"] for row in payload(
+        monkeypatch, live_session,
+        ["host", "settings", "list", cluster, "-f", key])} == {was}

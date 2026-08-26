@@ -138,6 +138,9 @@ SHOTS: list[tuple] = [
                                "Mem.ShareForceSalting"]),
     ("host-settings-mem-after", ["host", "settings", "list", "esxi11.zcli-qa.zpod.io",
                                  "--filter", "Mem.", "--changed"]),
+    # The cluster form: every host in one argument, and the line saying whether they agree.
+    ("host-settings-cluster", ["host", "settings", "list", "mgmt-domain-cl01",
+                               "--filter", "Mem.ShareForceSalting"]),
     ("host-network", ["host", "info", "esxi11.zcli-qa.zpod.io",
                       "-s", "network-topology, vmkernel-ports"]),
     ("ds-info", ["datastore", "info", "NFS-01"]),

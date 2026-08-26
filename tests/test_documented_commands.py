@@ -21,6 +21,7 @@ Two things make it honest rather than decorative:
 from __future__ import annotations
 
 import pathlib
+import re
 import shlex
 from functools import cache
 
@@ -57,6 +58,13 @@ NOT_RUN: dict[str, str] = {
 }
 
 # By line, for the ones whose *arguments* are what the fixture cannot serve.
+# A documented line carrying an unexpanded shell variable is a *template* — the loop on
+# the memory page is `host settings set mgmt-domain-cl01 $k 0`, and `$k` is not a setting.
+# Running it asserts that an unset variable produces a usage error, which is true of every
+# shell everywhere and says nothing about this tool. Matched on the `$name` form only, so
+# a price, a jq filter or a regex containing a bare `$` is still swept.
+_SHELL_VARIABLE = re.compile(r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?")
+
 FIXTURE_CANNOT: dict[str, str] = {
     "-s physical-nics": "a host's configuration sections need a real host — covered live",
     "-s storage-devices": "a host's configuration sections need a real host — covered live",
@@ -265,6 +273,8 @@ def _runnable() -> list[tuple[str, str, list[str]]]:
             continue                     # the reader's own ISO, JSON or key file
         if any(marker in line for marker in FIXTURE_CANNOT):
             continue
+        if _SHELL_VARIABLE.search(line):
+            continue                     # a template, not a command line
         out.append((source, line, argv))
     return out
 

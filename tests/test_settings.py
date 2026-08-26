@@ -300,3 +300,124 @@ def test_the_host_page_shows_what_was_changed(monkeypatch):
 # section of a host's *configuration* is built from `hostinfo.gather`, which needs a real
 # `HostConfigInfo` — the recorded estate answers none of them, which is why the sweep in
 # `test_documented_commands.py` skips `-s storage-devices` and its neighbours too.
+
+
+# ── one host, or every host in a cluster ─────────────────────────────────────
+
+
+def test_a_cluster_names_every_host_in_it():
+    """The question this command exists for is rarely about one host. A memory tunable
+    applied to one host of three is a cluster whose hosts behave differently under
+    pressure, which is worse than not having applied it at all.
+
+    Matched on the inventory path rather than on the cluster's `host` property: that
+    property is a list of managed objects, and the path is a string every row already
+    carries — including in the recording, where the member list is a count.
+    """
+    from zcli_vsphere.cli.host_cmds import _hosts_named
+
+    session = demo_session()
+    hosts = _hosts_named(session, "mgmt-domain-cl01")
+
+    assert len(hosts) == 3
+    assert all(row["path"].startswith("/mgmt-domain-dc01/host/mgmt-domain-cl01/")
+               for row in hosts)
+
+
+def test_a_glob_and_a_list_and_a_single_host_all_name_hosts():
+    from zcli_vsphere.cli.host_cmds import _hosts_named
+
+    session = demo_session()
+
+    assert len(_hosts_named(session, "esxi11")) == 1
+    assert len(_hosts_named(session, "esxi1*")) == 3, "the short name matches too"
+    assert len(_hosts_named(session, "esxi11, esxi12")) == 2
+    # A cluster and one of its own hosts is not that host twice.
+    assert len(_hosts_named(session, "mgmt-domain-cl01, esxi11")) == 3
+
+
+def test_a_name_that_is_neither_a_host_nor_a_cluster_is_refused():
+    from zcli_vsphere.cli.host_cmds import _hosts_named
+    from zcli_vsphere.errors import ZcliError
+
+    session = demo_session()
+    # A name that is neither reaches the cluster lookup and fails there, as not-found —
+    # which is the right family, because the thing that is missing is an object.
+    with pytest.raises(ZcliError):
+        _hosts_named(session, "nosuchthing")
+    # A glob that matches nothing is a usage error: the pattern is the thing at fault.
+    with pytest.raises(UsageError):
+        _hosts_named(session, "esxi9*")
+
+
+def test_a_cluster_listing_names_the_host_on_every_row(monkeypatch):
+    """The rule the `env` field follows when a run spans more than one vCenter, applied to
+    hosts for the same reason: a row from three hosts is not identifiable without it."""
+    result, out = cli(monkeypatch, ["--json", "host", "settings", "list",
+                                    "mgmt-domain-cl01", "--filter", "Mem.ShareScanTime"])
+
+    assert result.exit_code == 0, out
+    rows_out = json.loads(out)
+    assert len(rows_out) == 3, "one row per host"
+    assert {row["host"] for row in rows_out} == {
+        "esxi11.zcli-qa.zpod.io", "esxi12.zcli-qa.zpod.io", "esxi13.zcli-qa.zpod.io"}
+
+    # One host, and the field is absent — the payload for a single host is what it was.
+    _result, single = cli(monkeypatch, ["--json", "host", "settings", "list", "esxi11",
+                                        "--filter", "Mem.ShareScanTime"])
+    assert "host" not in json.loads(single)[0]
+
+
+def test_a_cluster_listing_says_whether_the_hosts_agree(monkeypatch):
+    """The line that makes it worth reading: comparing three tables by eye is the work
+    this removes, and a setting that differs on one host is the whole finding."""
+    result, out = cli(monkeypatch, ["host", "settings", "list", "mgmt-domain-cl01",
+                                    "--filter", "Mem.ShareScanTime"])
+
+    assert result.exit_code == 0, out
+    assert "every host agrees" in out
+
+
+def test_a_cluster_wide_set_plans_every_host(monkeypatch):
+    result, out = cli(monkeypatch, ["--dry-run", "host", "settings", "set",
+                                    "mgmt-domain-cl01", "Mem.ShareScanTime", "90"])
+
+    assert result.exit_code == 0, out
+    assert "3 host(s)" in out
+    for host in ("esxi11", "esxi12", "esxi13"):
+        assert host in out
+    assert "nothing was changed" in out
+
+
+def test_a_cluster_wide_set_writes_once_per_host(monkeypatch):
+    """One host at a time on the wire, deliberately: `UpdateOptions` applies a list whole,
+    so a batch that fails names the fault rather than which host or key caused it."""
+    from zcli_vsphere import settings as settings_mod
+
+    written = []
+    monkeypatch.setattr(settings_mod, "write",
+                        lambda session, host, item, value: written.append(
+                            (getattr(host, "name", "?"), item.key, value)))
+
+    result, out = cli(monkeypatch, ["host", "settings", "set", "mgmt-domain-cl01",
+                                    "Mem.ShareScanTime", "90"], answers=[True])
+
+    assert result.exit_code == 0, out
+    assert len(written) == 3, written
+    assert {name for name, _key, _value in written} == {
+        "esxi11.zcli-qa.zpod.io", "esxi12.zcli-qa.zpod.io", "esxi13.zcli-qa.zpod.io"}
+    assert {value for _n, _k, value in written} == {90}
+
+
+def test_hosts_that_already_hold_the_value_are_not_written(monkeypatch):
+    """Running the loop twice writes nothing the second time, which is what makes it safe
+    to leave in the script that builds a lab."""
+    from zcli_vsphere import settings as settings_mod
+
+    monkeypatch.setattr(settings_mod, "write", lambda *a, **k: pytest.fail("it wrote"))
+
+    result, out = cli(monkeypatch, ["host", "settings", "set", "mgmt-domain-cl01",
+                                    "Mem.ShareScanTime", "60"])
+
+    assert result.exit_code == 0, out
+    assert out.count("already") == 3

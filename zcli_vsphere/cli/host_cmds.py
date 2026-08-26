@@ -233,6 +233,64 @@ host_app.add_typer(settings_app, name="settings",
                    help="A host's advanced settings (Mem.*, Syslog.*, UserVars.*).")
 
 
+def _hosts_named(session, ref: str) -> list[dict]:
+    """Every host one argument names.
+
+    Four spellings, because "apply this to the cluster" is the question people actually
+    have and a shell loop over hostnames typed by hand is the answer nobody should need:
+
+    - a host — `esxi11`, or its full name, or a moref;
+    - a **cluster** — every host in it, matched on the inventory path rather than on the
+      cluster's `host` property, because that property is a list of managed objects and the
+      path is a string this tool already builds for every row;
+    - a **glob** — `esxi1*`, against the full name and the short one both, since `esxi11`
+      and `esxi11.lab.example.com` are the same host to everybody except a matcher;
+    - a **comma-separated list** of any of those, the spelling `-e cloud,timetest` already
+      uses in this tool.
+
+    Deduplicated by moref and kept in the order named, so a cluster and one of its hosts in
+    the same argument is not that host twice.
+    """
+    import fnmatch
+
+    from ..errors import UsageError
+
+    found: dict[str, dict] = {}
+    for part in (piece.strip() for piece in ref.split(",")):
+        if not part:
+            continue
+        if any(char in part for char in "*?["):
+            wanted = part.lower()
+            matched = [row for row in inventory.rows_for(session, "h")
+                       if fnmatch.fnmatch(row.get("name", "").lower(), wanted)
+                       or fnmatch.fnmatch(row.get("name", "").split(".", 1)[0].lower(),
+                                          wanted)]
+            if not matched:
+                raise UsageError(f"no host matches {part!r}",
+                                 hint="zcli-vsphere host list")
+            for row in matched:
+                found.setdefault(row["moref"], row)
+            continue
+        try:
+            row = inventory.resolve_one(session, part, "h")
+        except Exception:                      # noqa: BLE001 - a cluster is the other answer
+            row = None
+        if row is not None:
+            found.setdefault(row["moref"], row)
+            continue
+        cluster = inventory.resolve_one(session, part, "cl")
+        under = f"{cluster['path'].rstrip('/')}/"
+        members = [item for item in inventory.rows_for(session, "h")
+                   if str(item.get("path", "")).startswith(under)]
+        if not members:
+            raise UsageError(f"{cluster['name']} has no hosts in it")
+        for item in members:
+            found.setdefault(item["moref"], item)
+    if not found:
+        raise UsageError(f"{ref!r} names no host")
+    return list(found.values())
+
+
 def _settings_of(state, ref: str, *, fresh: bool = False):
     """`(host object, row, every setting on it)` for one host named on a command line."""
     from .. import settings as settings_mod
@@ -272,7 +330,8 @@ def _value_text(setting, *, cap: int | None = None) -> Text:
 @settings_app.command("list")
 def settings_list(
     ctx: typer.Context,
-    ref: str = typer.Argument(..., help="Host name, path or moref."),
+    ref: str = typer.Argument(..., help="A host, a cluster — every host in it — a glob, "
+                                        "or a comma-separated list of any of those."),
     pattern: str = typer.Option(None, "--filter", "-f",
                                 help="Only keys containing this, or matching this glob: "
                                      "`mem`, `Mem.*`, `*.ShareScan*`."),
@@ -283,30 +342,65 @@ def settings_list(
 
     The default column is the point. A thousand rows of current values answer nothing on
     their own; beside the default they answer the question people actually have, which is
-    what somebody changed and whether the hosts in this cluster agree:
+    what somebody changed — and naming a **cluster** answers the other half, which is
+    whether the hosts in it agree:
 
         zcli-vsphere host settings list esxi11.zcli-qa.zpod.io
-        zcli-vsphere host settings list esxi11 --filter Mem.Share
-        zcli-vsphere host settings list esxi11 --changed
-        zcli-vsphere --json host settings list esxi11 -f Mem. | jq '.[] | {key, value}'
+        zcli-vsphere host settings list mgmt-domain-cl01 --filter Mem.Share
+        zcli-vsphere host settings list mgmt-domain-cl01 --changed
+        zcli-vsphere --json host settings list 'esxi1*' -f Mem. | jq -r '"\\(.host) \\(.key)=\\(.value)"'
 
     Per-logger `Syslog.loggers.*` settings are never counted as changed: their declared
     default is 0, meaning *take the global one*, so all two hundred of them would read as
     modified and bury the fifteen that are.
+
+    Across more than one host, every row carries a `host` field in `--json` — the rule the
+    `env` field follows when a run spans more than one vCenter, and for the same reason: a
+    row from three hosts is not identifiable without it.
     """
     from .. import settings as settings_mod
     from . import state_of
 
     state = state_of(ctx)
-    _host, row, every = _settings_of(state, ref)
-    rows = settings_mod.matching(every, pattern)
-    if changed:
-        rows = [item for item in rows if item.changed]
+    session = state.session()
+    hosts = _hosts_named(session, ref)
+    several = len(hosts) > 1
+
+    answers = []
+    for row in hosts:
+        every = settings_mod.read(session, row["obj"])
+        shown = settings_mod.matching(every, pattern)
+        if changed:
+            shown = [item for item in shown if item.changed]
+        answers.append((row, every, shown))
 
     if state.as_json:
-        render.print_json([item.as_json() for item in rows])
+        render.print_json([
+            ({"host": row.get("name")} if several else {}) | item.as_json()
+            for row, _every, shown in answers for item in shown
+        ])
         return
 
+    out = render.console()
+    out.print()
+    for row, every, shown in answers:
+        if several:
+            out.print(Padding(Text(row.get("name") or "?", style="ink"), (0, 0, 0, 2)))
+        out.print(Padding(_settings_table(shown), (0, 0, 0, 4 if several else 2)))
+        tally = settings_mod.summarise(shown, len(every))
+        line = Text(f"{tally.shown} of {tally.total} settings", style="muted")
+        if tally.changed:
+            line.append(" · ", style="muted")
+            line.append(f"{tally.changed} not the default", style="val")
+        if pattern:
+            line.append(f" · filter: {pattern}", style="muted")
+        out.print(Padding(line, (1, 0, 1, 4 if several else 2)))
+    if several:
+        _disagreements(out, answers)
+
+
+def _settings_table(rows):
+    """The table both the one-host and the several-host listings draw."""
     table = render.grid(padding=(0, 2))
     for column in ("KEY", "VALUE", "DEFAULT", "TYPE", "RANGE"):
         table.add_column(Text(column, style="muted"), no_wrap=True)
@@ -321,18 +415,34 @@ def settings_list(
             Text(item.kind, style="muted"),
             Text(item.range_text or theme.DASH, style="muted", no_wrap=True),
         )
+    return table
 
-    out = render.console()
+
+def _disagreements(out, answers) -> None:
+    """The line that makes a cluster listing worth reading: where the hosts differ.
+
+    Comparing them by eye down three tables is the work this command exists to remove — a
+    setting that is 0 on two hosts and 1 on the third is the whole finding, and it is one
+    row in the middle of a page of rows that agree.
+    """
+    by_key: dict[str, dict[str, object]] = {}
+    for row, _every, shown in answers:
+        for item in shown:
+            by_key.setdefault(item.key, {})[row.get("name") or "?"] = item.value
+    odd = {key: values for key, values in by_key.items()
+           if len(set(map(str, values.values()))) > 1 or len(values) < len(answers)}
+    if not odd:
+        out.print(Padding(Text(f"{theme.OK} every host agrees on all of these",
+                               style="ok"), (0, 0, 1, 2)))
+        return
+    out.print(Padding(Text(f"{theme.WARN} {len(odd)} setting(s) the hosts do not agree on",
+                           style="warn"), (0, 0, 0, 2)))
+    for key, values in sorted(odd.items()):
+        line = Text(f"{key}  ", style="ink")
+        line.append(" · ".join(f"{name.split('.', 1)[0]}={value}"
+                               for name, value in sorted(values.items())), style="val")
+        out.print(Padding(line, (0, 0, 0, 4)))
     out.print()
-    out.print(Padding(table, (0, 0, 0, 2)))
-    tally = settings_mod.summarise(rows, len(every))
-    line = Text(f"{tally.shown} of {tally.total} settings", style="muted")
-    if tally.changed:
-        line.append(" · ", style="muted")
-        line.append(f"{tally.changed} not the default", style="val")
-    if pattern:
-        line.append(f" · filter: {pattern}", style="muted")
-    out.print(Padding(line, (1, 0, 1, 2)))
 
 
 @settings_app.command("get")
@@ -394,76 +504,149 @@ def _summary_rows(item) -> list[tuple[str, Text]]:
 @settings_app.command("set")
 def settings_set(
     ctx: typer.Context,
-    ref: str = typer.Argument(..., help="Host name, path or moref."),
+    ref: str = typer.Argument(..., help="A host, a cluster — every host in it — a glob, "
+                                        "or a comma-separated list of any of those."),
     key: str = typer.Argument(..., help="Setting key, e.g. Mem.ShareScanTime."),
     value: str = typer.Argument(..., help="The new value. Typed for you from the key's "
                                           "declared type."),
 ) -> None:
-    """Set one advanced setting on one host.
+    """Set one advanced setting, on one host or on every host in a cluster.
 
     The value is converted to the type the host declares for that key before it is sent —
     a `long` option handed the string `"60"` is refused by vCenter with a fault that names
     nothing — and a number outside the declared range is refused here, with the range:
 
         zcli-vsphere host settings set esxi11 Mem.ShareScanTime 90
-        zcli-vsphere --dry-run host settings set esxi11 Mem.ShareForceSalting 0
+        zcli-vsphere host settings set mgmt-domain-cl01 Mem.ShareForceSalting 0
+        zcli-vsphere --dry-run host settings set 'esxi1*' Mem.AllocGuestLargePage 0
 
-    One key per call, deliberately: `UpdateOptions` takes a list and applies it whole, and
-    a batch that fails names the fault rather than which of the keys caused it.
+    A cluster is the shape this is usually wanted in: a memory tunable applied to one host
+    of three is a cluster whose hosts behave differently under pressure, which is worse
+    than not having applied it at all.
 
-    This changes how a host behaves, and it is not reverted by anything — there is no `rm`
-    for an advanced setting. The old value is in the confirmation for that reason: it is
-    what you type to put it back.
+    One key at a time, and one host at a time on the wire: `UpdateOptions` takes a list and
+    applies it whole, so a batch that fails names the fault rather than which key caused
+    it. A host that refuses is reported and the rest still run — the exit code is 7 when
+    some of them landed, which is the code for *partly*.
+
+    Hosts that already hold the value are said and not written. This changes how a host
+    behaves and nothing reverts it — there is no `rm` for an advanced setting — so the old
+    value is in the confirmation: it is what you type to put it back.
     """
     from .. import settings as settings_mod
+    from ..errors import Partial
     from . import state_of
     from .ops_cmds import _confirm
 
     state = state_of(ctx)
-    host, row, every = _settings_of(state, ref)
-    item = settings_mod.one(every, key)
-    wanted = settings_mod.parse(item, value)
+    session = state.session()
+    hosts = _hosts_named(session, ref)
+    several = len(hosts) > 1
+
+    plan, already = [], []
+    for row in hosts:
+        item = settings_mod.one(settings_mod.read(session, row["obj"]), key)
+        wanted = settings_mod.parse(item, value)
+        (already if wanted == item.value else plan).append((row, item, wanted))
 
     out = render.console()
-    if wanted == item.value:
-        # Not a failure and not a change: the outcome asked for is the outcome that holds.
-        # Said plainly rather than sent to vCenter to be applied as a no-op.
+
+    def answer(payload: list[dict]):
+        render.print_json(payload if several else payload[0])
+
+    if not plan:
+        # The outcome asked for is the outcome that holds, on every host named. Said
+        # plainly rather than sent to vCenter to be applied as a no-op.
         if state.as_json:
-            render.print_json({"host": row.get("name"), "key": item.key,
-                               "value": item.value, "changed": False,
-                               "result": "already"})
+            answer([{"host": row.get("name"), "key": item.key, "value": item.value,
+                     "changed": False, "result": "already"} for row, item, _w in already])
             return
-        out.print(Padding(Text(f"{theme.OK} {item.key} is already {item.value}",
-                               style="ok"), (1, 0, 1, 2)))
+        for row, item, _wanted in already:
+            out.print(Padding(Text(f"{theme.OK} {row.get('name')}: {item.key} is already "
+                                   f"{item.value}", style="ok"), (0, 0, 0, 2)))
+        out.print()
         return
 
     if state.dry_run:
         if state.as_json:
-            render.print_json({"host": row.get("name"), "key": item.key,
-                               "from": item.value, "to": wanted, "dry_run": True})
+            answer([{"host": row.get("name"), "key": item.key, "from": item.value,
+                     "to": wanted, "dry_run": True} for row, item, wanted in plan])
             return
         out.print()
-        out.print(Padding(Text(f"would set {item.key} on {row.get('name')}", style="ink"),
-                          (0, 0, 0, 2)))
-        out.print(Padding(Text(f"{item.value}  →  {wanted}", style="val"), (0, 0, 0, 4)))
+        out.print(Padding(Text(f"would set {plan[0][1].key} on "
+                               f"{len(plan)} host(s)", style="ink"), (0, 0, 0, 2)))
+        # Measured over the names about to be printed, not a number picked here: a host
+        # called `esxi-mgmt-04.datacenter.example.com` ran straight into the value beside
+        # it everywhere this codebase guessed at a width.
+        width = render.pad_column([row.get("name", "?") for row, _i, _w in plan + already],
+                                  minimum=20)
+        for row, item, wanted in plan:
+            line = Text(f"{row.get('name', '?'):<{width}}", style="ink")
+            line.append(f"{item.value}  →  {wanted}", style="val")
+            out.print(Padding(line, (0, 0, 0, 4)))
+        for row, item, _wanted in already:
+            out.print(Padding(Text(f"{row.get('name', '?'):<{width}}already {item.value}",
+                                   style="muted"), (0, 0, 0, 4)))
         out.print(Padding(Text("nothing was changed", style="muted"), (1, 0, 1, 2)))
         return
 
+    subject = plan[0][1].key
     _confirm(state,
-             f"CHANGE — {row.get('name')} behaves differently after this",
-             [{"name": item.key, "path": f"{item.value}  →  {wanted}"}],
-             detail=f"to put it back: zcli-vsphere host settings set {ref} {item.key} "
-                    f"{item.value}")
-    settings_mod.write(state.session(), host, item, wanted)
+             f"CHANGE — {len(plan)} host(s) behave differently after this",
+             [{"name": row.get("name", "?"), "path": f"{subject}  {item.value}  →  {wanted}"}
+              for row, item, wanted in plan],
+             detail=f"to put it back: zcli-vsphere host settings set {ref} {subject} "
+                    f"{plan[0][1].value}")
 
-    # Read back through the option manager rather than trusting the write: `host.config`
-    # is a snapshot taken before this ran, and a value the host quietly clamped is worth
-    # seeing now rather than on the next audit.
-    after = settings_mod.one(settings_mod.read(state.session(), host, fresh=True), item.key)
+    from ..errors import fault_text
+
+    results, failed = [], []
+    for row, item, wanted in plan:
+        try:
+            settings_mod.write(session, row["obj"], item, wanted)
+        except Exception as exc:  # noqa: BLE001 - one host refusing is not the answer
+            failed.append(row.get("name"))
+            results.append({"host": row.get("name"), "key": item.key,
+                            "from": item.value, "value": item.value, "changed": False,
+                            "error": fault_text(exc)})
+            continue
+        # Read back through the option manager rather than trusting the write:
+        # `host.config` is a snapshot taken before this ran, and a value the host quietly
+        # clamped is worth seeing now rather than on the next audit.
+        #
+        # A read-back that fails is *not* a write that failed, and reporting it as one
+        # would tell an operator to redo something that already happened. It is reported
+        # as written-but-unconfirmed, and `confirmed` says which in the payload.
+        try:
+            after = settings_mod.one(
+                settings_mod.read(session, row["obj"], fresh=True), item.key).value
+            confirmed = True
+        except Exception:  # noqa: BLE001 - see above
+            after, confirmed = wanted, False
+        results.append({"host": row.get("name"), "key": item.key, "from": item.value,
+                        "value": after, "changed": True, "confirmed": confirmed})
+
     if state.as_json:
-        render.print_json({"host": row.get("name"), "key": item.key,
-                           "from": item.value, "value": after.value, "changed": True})
-        return
-    line = Text(f"{theme.OK} {item.key} ", style="ok")
-    line.append(f"{item.value} → {after.value}", style="val")
-    out.print(Padding(line, (1, 0, 1, 2)))
+        answer(results + [{"host": row.get("name"), "key": item.key, "value": item.value,
+                           "changed": False, "result": "already"}
+                          for row, item, _w in already])
+    else:
+        out.print()
+        for result in results:
+            if result.get("error"):
+                line = Text(f"{theme.FAIL} {result['host']}: ", style="crit")
+                line.append(result["error"], style="crit")
+            else:
+                line = Text(f"{theme.OK} {result['host']}: {result['key']} ", style="ok")
+                line.append(f"{result['from']} → {result['value']}", style="val")
+                if not result.get("confirmed", True):
+                    line.append("  sent, not read back", style="muted")
+            out.print(Padding(line, (0, 0, 0, 2)))
+        for row, item, _wanted in already:
+            out.print(Padding(Text(f"{theme.OK} {row.get('name')}: {item.key} is already "
+                                   f"{item.value}", style="ok"), (0, 0, 0, 2)))
+        out.print()
+
+    if failed:
+        raise Partial(f"{len(failed)} of {len(plan)} hosts did not take it",
+                      detail=", ".join(name or "?" for name in failed))
