@@ -243,7 +243,13 @@ h3{font-size:1.15rem;margin:0 0 .3em;}
 .ref h4{margin:22px 0 6px;font-size:.95rem;color:var(--ink);}
 .ref h4 a{color:var(--accent);}
 .ref h4:first-of-type{margin-top:8px;}
+/* `color` explicitly, because a terminal block is written inside prose and prose is muted:
+   without this the block inherited the grey this palette uses for a *comment*, so a
+   hand-written example came out entirely the colour of its own comments — the commands
+   included, and the `# …` spans then said nothing because everything already looked like
+   them. Captures are unaffected: those carry their colours inline. */
 pre.term{background:var(--term-bg);border:1px solid var(--line);border-radius:10px;
+  color:var(--code-ink);
   padding:14px 16px;font-family:'zmono',monospace;font-size:.84rem;line-height:1.5;}
 pre.term .g{color:var(--green);} pre.term .r{color:var(--red);}
 pre.term .m{color:var(--muted);} pre.term .y{color:var(--accent);}
