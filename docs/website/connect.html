@@ -976,9 +976,14 @@ $ zcli-vsphere env add cloud --host vcsa.cloud.zpod.io <span class="m">\</span>
       --user administrator@cloud.zpod.io --method auto
 
 <span class="m"># The same template onto three environments: download once, upload three times.</span>
+<span class="m"># The catalog entry comes first — it is local, and it is what every later command</span>
+<span class="m"># names. Adding it reads the OVA&#x27;s descriptor, which is where the property sheet</span>
+<span class="m"># the deploy wizard draws comes from.</span>
+$ zcli-vsphere template add zbox-13.6 --url https://cloud.tsugliani.fr/ova/zbox-13.6.ova
+$ zcli-vsphere template cache zbox-13.6
+
 <span class="m"># A command that *acts* takes one -e — several would be the wrong vCenter changed</span>
 <span class="m"># quietly — so the fan-out is the shell&#x27;s job, and the cache is what makes it cheap.</span>
-$ zcli-vsphere template cache zbox-13.6
 $ for e in timetest vcf910400 zcli-qa; do
       zcli-vsphere -e $e template sync zbox-13.6 -y
   done
