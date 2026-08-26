@@ -46525,6 +46525,53 @@ rebuilt as part of the same commit as the code they describe.</li>
 })();
 
 (function () {
+  // ── the rail folds ────────────────────────────────────────────────────────
+  // A section opens when you go to it and closes when you click it again. The rail is
+  // rendered with one section open — the one you are reading — and that was the whole of
+  // it: clicking the section you were already in reloaded the page you were already on
+  // and left it open, so there was no way to close a section at all.
+  var rail = document.querySelector('.rail');
+  if (!rail) return;
+
+  function blocks() { return rail.querySelectorAll('.kids'); }
+
+  // Which fold belongs to a page: its own, or the one holding it as a child.
+  function foldFor(slug) {
+    var own = rail.querySelector('.kids[data-of="' + slug + '"]');
+    if (own) return own;
+    var holding = null;
+    blocks().forEach(function (block) {
+      if (block.querySelector('a[data-page="' + slug + '"]')) holding = block;
+    });
+    return holding;
+  }
+
+  // Called by the bundle's router as well, where nothing reloads and this is the only
+  // thing that opens a section.
+  window.__zcliRail = function (slug) {
+    var open = foldFor(slug);
+    blocks().forEach(function (block) { block.hidden = block !== open; });
+  };
+
+  rail.addEventListener('click', function (event) {
+    var topic = event.target.closest('a.topic');
+    if (!topic) return;
+    var fold = rail.querySelector('.kids[data-of="' + topic.dataset.page + '"]');
+    if (!fold) return;
+    if (topic.classList.contains('active')) {
+      // The page you are on: this click is about the rail, not about going anywhere.
+      // Stopped here so the bundle's router — which listens on the document — does not
+      // also treat it as navigation.
+      event.preventDefault();
+      event.stopPropagation();
+      fold.hidden = !fold.hidden;
+      return;
+    }
+    window.__zcliRail(topic.dataset.page);
+  });
+})();
+
+(function () {
   // The bundle is one file pretending to be several pages, because a published artifact
   // is a single document and a link to `find.html` beside it would not resolve.
   function show(slug) {
@@ -46538,6 +46585,7 @@ rebuilt as part of the same commit as the code they describe.</li>
     document.querySelectorAll('.rail a').forEach(function (link) {
       link.classList.toggle('active', link.dataset.page === slug);
     });
+    if (window.__zcliRail) window.__zcliRail(slug);
     window.scrollTo(0, 0);
     // The surface the page already settled on — which respects `?surface=` — rather than
     // re-reading the stored one, which overrode the URL and made a link to the CLI answer
