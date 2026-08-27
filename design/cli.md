@@ -58,6 +58,13 @@ below exist.
 ```
 
 ```
+  What vCenter has been doing lately.                 ← zcli_help  (-h, and the website)
+
+      zcli-vsphere task --user root --since 2h        ← an indented block, as typed
+      zcli-vsphere task --name snapshot --since 7d
+```
+
+```
   ⚠ DESTROY — Virtual Machine and related files will be DELETED !   ← zcli_prompt
     zbox-01     /mgmt-domain-dc01/vm/lab
   Continue with 1 object(s)? [y/N]:
@@ -230,6 +237,34 @@ it says what it would change per target, not in aggregate.
 first thing an agent is told to run.
 
 **Today** — the `--dry-run` paths in `cli/`.
+
+## `zcli_help`
+
+**Structure** — What the command is for, then how it behaves, then examples: indented
+command lines under a sentence ending in a colon. `--help` on any command, and the same
+text on the website's reference page and in the agent skill, because all three read the
+docstring.
+
+**Displayed** — `-h` / `--help`, and generated into `docs/` and `.claude/skills/`.
+
+**Constraints** —
+
+- **An indented block is printed as it was typed.** Click rewraps a docstring paragraph to
+  the terminal's width, and a paragraph to it is anything between two blank lines — so four
+  example command lines came out as one run-on that could not be copied. Applied once, on
+  the classes Typer builds every command from, rather than by remembering Click's `\b`
+  escape in forty docstrings.
+- **Prose is still wrapped.** Only indentation opts out, because a paragraph written at 92
+  columns and printed at 80 is a ragged edge in the middle of a sentence.
+- **An example is a command line somebody can paste**, with the flags in the order they
+  would type them, and no shell prompt in front of it.
+
+**Impact** — The help is the first documentation anybody reads and the only one that is
+always to hand. An example that arrives rewrapped is an example that has to be reassembled
+before it can be run.
+
+**Today** — `cli._format_help_text`, held by
+`tests/test_cli_commands.py::test_an_example_in_a_help_text_is_printed_as_it_was_typed`.
 
 ## `zcli_prompt`
 

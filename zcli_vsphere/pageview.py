@@ -1244,7 +1244,7 @@ def host_blocks(session, row: dict, *, bar_cells: int, hint=None) -> list:
         ("STATE", [
             ("connection", connection or "?", theme.state_colour(connection)),
             ("maintenance", "yes" if maintenance else "no",
-             theme.WARN_C if maintenance else theme.MUTED),
+             theme.WARNING if maintenance else theme.MUTED),
             # Collected for years — `runtime.bootTime` was in the property list — and
             # drawn nowhere, on the page an operator opens *because* something rebooted.
             ("uptime", uptime_text(row.get("summary.quickStats.uptime")), None),

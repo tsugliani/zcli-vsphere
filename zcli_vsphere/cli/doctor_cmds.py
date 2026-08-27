@@ -38,6 +38,33 @@ def _dep_versions() -> list[tuple[str, str]]:
     return out
 
 
+def _versioned(value: str) -> Text:
+    """A version, in the colour a version has everywhere else in this app."""
+    return Text(value, style="crit" if value == "MISSING" else theme.VERSION)
+
+
+def _env_line(env) -> Text:
+    """One environment, with each fact in the colour that kind of fact has.
+
+    It was one muted-to-ink string. The parts are not one kind of thing: a hostname is a
+    value, a TLS mode is a verdict — the same one `env list` draws in orange and green — an
+    API version is a version, and a stored credential is the one fact on the line somebody
+    is checking for. Reading it meant reading all of it.
+    """
+    line = Text(f"{env.host}:{env.port}", style="ink")
+    line.append(" · ", style="muted")
+    line.append(env.user, style="muted")
+    line.append(" · tls ", style="muted")
+    line.append("skipped" if env.insecure else "verified",
+                style="warn" if env.insecure else "ok")
+    line.append(" · api ", style="muted")
+    line.append(env.api_version or "?", style=theme.VERSION)
+    line.append(" · credential ", style="muted")
+    line.append("stored" if env.password else "MISSING",
+                style="ok" if env.password else "crit")
+    return line
+
+
 def _tilde(path) -> str:
     """`/Users/somebody/.config/zcli-vsphere/config.enc` -> `~/.config/…`.
 
@@ -77,21 +104,32 @@ def doctor_cmd(
         installed = f"{__version__} (not installed as a package — PEP 723 or a checkout)"
 
     feeds = _release_feeds()
-    blocks: list[tuple[str, list[tuple[str, str]]]] = [
+    # `(label, value, drawn)` — the value is what `--json` carries and what a bug report
+    # quotes; `drawn` is the same thing with each part in the colour that kind of fact has,
+    # and `None` where the plain value is already right. The whole page had been one ink,
+    # which reads as one kind of thing when it is six.
+    blocks: list[tuple[str, list[tuple]]] = [
         ("VERSION", [
-            ("zcli-vsphere", installed),
-            ("python", f"{platform.python_version()} ({platform.python_implementation()})"),
-            ("platform", f"{platform.system()} {platform.release()} · {platform.machine()}"),
+            ("zcli-vsphere", installed, _versioned(installed)),
+            ("python", f"{platform.python_version()} ({platform.python_implementation()})",
+             Text(platform.python_version(), style=theme.VERSION)
+             + Text(f" ({platform.python_implementation()})", style="muted")),
+            ("platform", f"{platform.system()} {platform.release()} · {platform.machine()}",
+             Text(platform.system(), style="ink")
+             + Text(f" {platform.release()}", style=theme.VERSION)
+             + Text(f" · {platform.machine()}", style="muted")),
             # Named because the one platform nobody has run this on is the one most likely
             # to be reporting something strange.
-            ("tested on", "Linux and macOS · Windows is untested"),
-            *(_dep_versions()),
+            ("tested on", "Linux and macOS · Windows is untested",
+             Text("Linux and macOS", style="ok")
+             + Text(" · Windows is untested", style="warn")),
+            *((name, value, _versioned(value)) for name, value in _dep_versions()),
         ]),
         ("PATHS", [
-            ("config", _tilde(config.config_path())),
-            ("key", _tilde(config.key_path())),
-            ("cache", _tilde(config.cache_dir())),
-            ("log", _tilde(log.log_path())),
+            ("config", _tilde(config.config_path()), None),
+            ("key", _tilde(config.key_path()), None),
+            ("cache", _tilde(config.cache_dir()), None),
+            ("log", _tilde(log.log_path()), None),
         ]),
         ("CONFIG", _config_rows(cfg)),
         ("RELEASE DATA", feeds),
@@ -99,7 +137,7 @@ def doctor_cmd(
 
     if state.as_json:
         render.print_json({
-            heading.lower(): {label: value for label, value in rows}
+            heading.lower(): {label: value for label, value, *_drawn in rows}
             for heading, rows in blocks
         })
         if connect:
@@ -108,11 +146,16 @@ def doctor_cmd(
 
     out.print()
     for heading, rows in blocks:
-        out.print(Padding(Text(heading, style="head"), (0, 0, 0, 2)))
-        width = max((len(label) for label, _v in rows), default=10)
-        for label, value in rows:
-            line = Text(f"{label:<{width}}  ", style="muted")
-            line.append(str(value), style="crit" if value == "MISSING" else "ink")
+        out.print(Padding(Text(heading, style="sect"), (0, 0, 0, 2)))
+        width = max((len(label) for label, *_rest in rows), default=10)
+        for label, value, *drawn in rows:
+            # An environment's *name* is amber wherever it appears, including in the label
+            # column of a report — that is where somebody looks first to find their own.
+            style = theme.ENV if label.startswith("env ") else "muted"
+            line = Text(f"{label:<{width}}  ", style=style)
+            body = drawn[0] if drawn and drawn[0] is not None else Text(
+                str(value), style="crit" if value == "MISSING" else "ink")
+            line.append_text(body)
             out.print(Padding(line, (0, 0, 0, 4)))
         out.print()
 
@@ -123,13 +166,14 @@ def doctor_cmd(
             Text("--connect also probes the environment", style="muted"), (0, 0, 1, 2)))
 
 
-def _config_rows(cfg) -> list[tuple[str, str]]:
+def _config_rows(cfg) -> list[tuple[str, str, Text | None]]:
     """What is configured, never what it is configured *with*."""
-    rows = [
-        ("environments", str(len(cfg.environments))),
-        ("default", cfg.default_env or theme.DASH),
-        ("templates", str(len(cfg.templates))),
-        ("macros", str(len(cfg.macros))),
+    default = cfg.default_env or theme.DASH
+    rows: list[tuple[str, str, Text | None]] = [
+        ("environments", str(len(cfg.environments)), None),
+        ("default", default, Text(default, style=theme.ENV)),
+        ("templates", str(len(cfg.templates)), None),
+        ("macros", str(len(cfg.macros)), None),
     ]
     for env in cfg.environments.values():
         # Host and user, never the password — and "stored" rather than any part of it,
@@ -141,17 +185,25 @@ def _config_rows(cfg) -> list[tuple[str, str]]:
             f"{env.host}:{env.port} · {env.user} · tls "
             f"{'skipped' if env.insecure else 'verified'} · api {env.api_version or '?'}"
             f" · credential {'stored' if env.password else 'MISSING'}",
+            _env_line(env),
         ))
     return rows
 
 
-def _release_feeds() -> list[tuple[str, str]]:
+def _release_feeds() -> list[tuple[str, str, Text]]:
     from .. import lifecycle
 
     rows = []
     for product in lifecycle.FEEDS:
         feed = lifecycle.load(product)
-        rows.append((product, f"{len(feed.releases)} releases · {feed.age_text()}"))
+        rows.append((
+            product,
+            f"{len(feed.releases)} releases · {feed.age_text()}",
+            # The count is the value; how old the copy is, is context for it — and an age
+            # is muted everywhere in this app.
+            Text(f"{len(feed.releases)} releases", style="ink")
+            + Text(f" · {feed.age_text()}", style=theme.AGE),
+        ))
     return rows
 
 

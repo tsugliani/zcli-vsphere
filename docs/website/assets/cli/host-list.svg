@@ -19,59 +19,59 @@
         font-weight: 700;
     }
 
-    .terminal-762120696-matrix {
+    .terminal-3996584518-matrix {
         font-family: Fira Code, monospace;
         font-size: 20px;
         line-height: 24.4px;
         font-variant-east-asian: full-width;
     }
 
-    .terminal-762120696-title {
+    .terminal-3996584518-title {
         font-size: 18px;
         font-weight: bold;
         font-family: arial;
     }
 
-    .terminal-762120696-r1 { fill: #61bc8d;font-weight: bold }
-.terminal-762120696-r2 { fill: #ced6e0;font-weight: bold }
-.terminal-762120696-r3 { fill: #ced6e0 }
-.terminal-762120696-r4 { fill: #737e8c }
-.terminal-762120696-r5 { fill: #61bc8d }
-.terminal-762120696-r6 { fill: #7fbd7f }
-.terminal-762120696-r7 { fill: #e39a4e }
-.terminal-762120696-r8 { fill: #95be75 }
-.terminal-762120696-r9 { fill: #e2974e }
-.terminal-762120696-r10 { fill: #8cbe79 }
-.terminal-762120696-r11 { fill: #e49d4e }
-.terminal-762120696-r12 { fill: #5fb6b6 }
+    .terminal-3996584518-r1 { fill: #61bc8d;font-weight: bold }
+.terminal-3996584518-r2 { fill: #ced6e0;font-weight: bold }
+.terminal-3996584518-r3 { fill: #ced6e0 }
+.terminal-3996584518-r4 { fill: #737e8c }
+.terminal-3996584518-r5 { fill: #61bc8d }
+.terminal-3996584518-r6 { fill: #7fbd7f }
+.terminal-3996584518-r7 { fill: #e39a4e }
+.terminal-3996584518-r8 { fill: #87be7c }
+.terminal-3996584518-r9 { fill: #e2974e }
+.terminal-3996584518-r10 { fill: #8bbe79 }
+.terminal-3996584518-r11 { fill: #e49e4e }
+.terminal-3996584518-r12 { fill: #5fb6b6 }
     </style>
 
     <defs>
-    <clipPath id="terminal-762120696-clip-terminal">
+    <clipPath id="terminal-3996584518-clip-terminal">
       <rect x="0" y="0" width="1450.8" height="218.6" />
     </clipPath>
-    <clipPath id="terminal-762120696-line-0">
+    <clipPath id="terminal-3996584518-line-0">
     <rect x="0" y="1.5" width="1451.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-762120696-line-1">
+<clipPath id="terminal-3996584518-line-1">
     <rect x="0" y="25.9" width="1451.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-762120696-line-2">
+<clipPath id="terminal-3996584518-line-2">
     <rect x="0" y="50.3" width="1451.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-762120696-line-3">
+<clipPath id="terminal-3996584518-line-3">
     <rect x="0" y="74.7" width="1451.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-762120696-line-4">
+<clipPath id="terminal-3996584518-line-4">
     <rect x="0" y="99.1" width="1451.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-762120696-line-5">
+<clipPath id="terminal-3996584518-line-5">
     <rect x="0" y="123.5" width="1451.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-762120696-line-6">
+<clipPath id="terminal-3996584518-line-6">
     <rect x="0" y="147.9" width="1451.8" height="24.65"/>
             </clipPath>
-<clipPath id="terminal-762120696-line-7">
+<clipPath id="terminal-3996584518-line-7">
     <rect x="0" y="172.3" width="1451.8" height="24.65"/>
             </clipPath>
     </defs>
@@ -83,18 +83,18 @@
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
         
-    <g transform="translate(9, 41)" clip-path="url(#terminal-762120696-clip-terminal)">
+    <g transform="translate(9, 41)" clip-path="url(#terminal-3996584518-clip-terminal)">
     
-    <g class="terminal-762120696-matrix">
-    <text class="terminal-762120696-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-762120696-line-0)">$&#160;</text><text class="terminal-762120696-r2" x="24.4" y="20" textLength="402.6" clip-path="url(#terminal-762120696-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;host&#160;list</text><text class="terminal-762120696-r3" x="1451.8" y="20" textLength="12.2" clip-path="url(#terminal-762120696-line-0)">
-</text><text class="terminal-762120696-r3" x="1451.8" y="44.4" textLength="12.2" clip-path="url(#terminal-762120696-line-1)">
-</text><text class="terminal-762120696-r4" x="24.4" y="68.8" textLength="268.4" clip-path="url(#terminal-762120696-line-2)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762120696-r4" x="317.2" y="68.8" textLength="73.2" clip-path="url(#terminal-762120696-line-2)">STATUS</text><text class="terminal-762120696-r4" x="414.8" y="68.8" textLength="353.8" clip-path="url(#terminal-762120696-line-2)">CPU&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762120696-r4" x="793" y="68.8" textLength="353.8" clip-path="url(#terminal-762120696-line-2)">MEM&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762120696-r4" x="1171.2" y="68.8" textLength="48.8" clip-path="url(#terminal-762120696-line-2)">&#160;VMS</text><text class="terminal-762120696-r4" x="1244.4" y="68.8" textLength="97.6" clip-path="url(#terminal-762120696-line-2)">VER&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-762120696-r4" x="1366.4" y="68.8" textLength="85.4" clip-path="url(#terminal-762120696-line-2)">&#160;UPTIME</text><text class="terminal-762120696-r3" x="1451.8" y="68.8" textLength="12.2" clip-path="url(#terminal-762120696-line-2)">
-</text><text class="terminal-762120696-r3" x="24.4" y="93.2" textLength="268.4" clip-path="url(#terminal-762120696-line-3)">esxi11.zcli-qa.zpod.io</text><text class="terminal-762120696-r5" x="317.2" y="93.2" textLength="73.2" clip-path="url(#terminal-762120696-line-3)">●&#160;ok&#160;&#160;</text><text class="terminal-762120696-r6" x="414.8" y="93.2" textLength="353.8" clip-path="url(#terminal-762120696-line-3)">███░░░░░░░░░░░░░░░░░░░░░&#160;&#160;13%</text><text class="terminal-762120696-r7" x="793" y="93.2" textLength="353.8" clip-path="url(#terminal-762120696-line-3)">██████████████████░░░░░░&#160;&#160;76%</text><text class="terminal-762120696-r3" x="1171.2" y="93.2" textLength="48.8" clip-path="url(#terminal-762120696-line-3)">&#160;&#160;&#160;5</text><text class="terminal-762120696-r5" x="1244.4" y="93.2" textLength="97.6" clip-path="url(#terminal-762120696-line-3)">9.1.0&#160;↑&#160;</text><text class="terminal-762120696-r3" x="1366.4" y="93.2" textLength="85.4" clip-path="url(#terminal-762120696-line-3)">&#160;7&#160;days</text><text class="terminal-762120696-r3" x="1451.8" y="93.2" textLength="12.2" clip-path="url(#terminal-762120696-line-3)">
-</text><text class="terminal-762120696-r3" x="24.4" y="117.6" textLength="268.4" clip-path="url(#terminal-762120696-line-4)">esxi12.zcli-qa.zpod.io</text><text class="terminal-762120696-r5" x="317.2" y="117.6" textLength="73.2" clip-path="url(#terminal-762120696-line-4)">●&#160;ok&#160;&#160;</text><text class="terminal-762120696-r8" x="414.8" y="117.6" textLength="353.8" clip-path="url(#terminal-762120696-line-4)">█████░░░░░░░░░░░░░░░░░░░&#160;&#160;22%</text><text class="terminal-762120696-r9" x="793" y="117.6" textLength="353.8" clip-path="url(#terminal-762120696-line-4)">██████████████████░░░░░░&#160;&#160;77%</text><text class="terminal-762120696-r3" x="1171.2" y="117.6" textLength="48.8" clip-path="url(#terminal-762120696-line-4)">&#160;&#160;&#160;4</text><text class="terminal-762120696-r5" x="1244.4" y="117.6" textLength="97.6" clip-path="url(#terminal-762120696-line-4)">9.1.0&#160;↑&#160;</text><text class="terminal-762120696-r3" x="1366.4" y="117.6" textLength="85.4" clip-path="url(#terminal-762120696-line-4)">&#160;7&#160;days</text><text class="terminal-762120696-r3" x="1451.8" y="117.6" textLength="12.2" clip-path="url(#terminal-762120696-line-4)">
-</text><text class="terminal-762120696-r3" x="24.4" y="142" textLength="268.4" clip-path="url(#terminal-762120696-line-5)">esxi13.zcli-qa.zpod.io</text><text class="terminal-762120696-r5" x="317.2" y="142" textLength="73.2" clip-path="url(#terminal-762120696-line-5)">●&#160;ok&#160;&#160;</text><text class="terminal-762120696-r10" x="414.8" y="142" textLength="353.8" clip-path="url(#terminal-762120696-line-5)">████░░░░░░░░░░░░░░░░░░░░&#160;&#160;18%</text><text class="terminal-762120696-r11" x="793" y="142" textLength="353.8" clip-path="url(#terminal-762120696-line-5)">█████████████████░░░░░░░&#160;&#160;75%</text><text class="terminal-762120696-r3" x="1171.2" y="142" textLength="48.8" clip-path="url(#terminal-762120696-line-5)">&#160;&#160;12</text><text class="terminal-762120696-r5" x="1244.4" y="142" textLength="97.6" clip-path="url(#terminal-762120696-line-5)">9.1.0&#160;↑&#160;</text><text class="terminal-762120696-r3" x="1366.4" y="142" textLength="85.4" clip-path="url(#terminal-762120696-line-5)">&#160;7&#160;days</text><text class="terminal-762120696-r3" x="1451.8" y="142" textLength="12.2" clip-path="url(#terminal-762120696-line-5)">
-</text><text class="terminal-762120696-r3" x="1451.8" y="166.4" textLength="12.2" clip-path="url(#terminal-762120696-line-6)">
-</text><text class="terminal-762120696-r12" x="24.4" y="190.8" textLength="48.8" clip-path="url(#terminal-762120696-line-7)">&#160;&#160;&#160;</text><text class="terminal-762120696-r4" x="73.2" y="190.8" textLength="85.4" clip-path="url(#terminal-762120696-line-7)">3&#160;hosts</text><text class="terminal-762120696-r3" x="1451.8" y="190.8" textLength="12.2" clip-path="url(#terminal-762120696-line-7)">
-</text><text class="terminal-762120696-r3" x="1451.8" y="215.2" textLength="12.2" clip-path="url(#terminal-762120696-line-8)">
+    <g class="terminal-3996584518-matrix">
+    <text class="terminal-3996584518-r1" x="0" y="20" textLength="24.4" clip-path="url(#terminal-3996584518-line-0)">$&#160;</text><text class="terminal-3996584518-r2" x="24.4" y="20" textLength="402.6" clip-path="url(#terminal-3996584518-line-0)">zcli-vsphere&#160;-e&#160;zcli-qa&#160;host&#160;list</text><text class="terminal-3996584518-r3" x="1451.8" y="20" textLength="12.2" clip-path="url(#terminal-3996584518-line-0)">
+</text><text class="terminal-3996584518-r3" x="1451.8" y="44.4" textLength="12.2" clip-path="url(#terminal-3996584518-line-1)">
+</text><text class="terminal-3996584518-r4" x="24.4" y="68.8" textLength="268.4" clip-path="url(#terminal-3996584518-line-2)">NAME&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3996584518-r4" x="317.2" y="68.8" textLength="73.2" clip-path="url(#terminal-3996584518-line-2)">STATUS</text><text class="terminal-3996584518-r4" x="414.8" y="68.8" textLength="353.8" clip-path="url(#terminal-3996584518-line-2)">CPU&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3996584518-r4" x="793" y="68.8" textLength="353.8" clip-path="url(#terminal-3996584518-line-2)">MEM&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3996584518-r4" x="1171.2" y="68.8" textLength="48.8" clip-path="url(#terminal-3996584518-line-2)">&#160;VMS</text><text class="terminal-3996584518-r4" x="1244.4" y="68.8" textLength="97.6" clip-path="url(#terminal-3996584518-line-2)">VER&#160;&#160;&#160;&#160;&#160;</text><text class="terminal-3996584518-r4" x="1366.4" y="68.8" textLength="85.4" clip-path="url(#terminal-3996584518-line-2)">&#160;UPTIME</text><text class="terminal-3996584518-r3" x="1451.8" y="68.8" textLength="12.2" clip-path="url(#terminal-3996584518-line-2)">
+</text><text class="terminal-3996584518-r3" x="24.4" y="93.2" textLength="268.4" clip-path="url(#terminal-3996584518-line-3)">esxi11.zcli-qa.zpod.io</text><text class="terminal-3996584518-r5" x="317.2" y="93.2" textLength="73.2" clip-path="url(#terminal-3996584518-line-3)">●&#160;ok&#160;&#160;</text><text class="terminal-3996584518-r6" x="414.8" y="93.2" textLength="353.8" clip-path="url(#terminal-3996584518-line-3)">██░░░░░░░░░░░░░░░░░░░░░░&#160;&#160;12%</text><text class="terminal-3996584518-r7" x="793" y="93.2" textLength="353.8" clip-path="url(#terminal-3996584518-line-3)">██████████████████░░░░░░&#160;&#160;76%</text><text class="terminal-3996584518-r3" x="1171.2" y="93.2" textLength="48.8" clip-path="url(#terminal-3996584518-line-3)">&#160;&#160;&#160;5</text><text class="terminal-3996584518-r5" x="1244.4" y="93.2" textLength="97.6" clip-path="url(#terminal-3996584518-line-3)">9.1.0&#160;↑&#160;</text><text class="terminal-3996584518-r3" x="1366.4" y="93.2" textLength="85.4" clip-path="url(#terminal-3996584518-line-3)">&#160;7&#160;days</text><text class="terminal-3996584518-r3" x="1451.8" y="93.2" textLength="12.2" clip-path="url(#terminal-3996584518-line-3)">
+</text><text class="terminal-3996584518-r3" x="24.4" y="117.6" textLength="268.4" clip-path="url(#terminal-3996584518-line-4)">esxi12.zcli-qa.zpod.io</text><text class="terminal-3996584518-r5" x="317.2" y="117.6" textLength="73.2" clip-path="url(#terminal-3996584518-line-4)">●&#160;ok&#160;&#160;</text><text class="terminal-3996584518-r8" x="414.8" y="117.6" textLength="353.8" clip-path="url(#terminal-3996584518-line-4)">███░░░░░░░░░░░░░░░░░░░░░&#160;&#160;16%</text><text class="terminal-3996584518-r9" x="793" y="117.6" textLength="353.8" clip-path="url(#terminal-3996584518-line-4)">██████████████████░░░░░░&#160;&#160;77%</text><text class="terminal-3996584518-r3" x="1171.2" y="117.6" textLength="48.8" clip-path="url(#terminal-3996584518-line-4)">&#160;&#160;&#160;4</text><text class="terminal-3996584518-r5" x="1244.4" y="117.6" textLength="97.6" clip-path="url(#terminal-3996584518-line-4)">9.1.0&#160;↑&#160;</text><text class="terminal-3996584518-r3" x="1366.4" y="117.6" textLength="85.4" clip-path="url(#terminal-3996584518-line-4)">&#160;7&#160;days</text><text class="terminal-3996584518-r3" x="1451.8" y="117.6" textLength="12.2" clip-path="url(#terminal-3996584518-line-4)">
+</text><text class="terminal-3996584518-r3" x="24.4" y="142" textLength="268.4" clip-path="url(#terminal-3996584518-line-5)">esxi13.zcli-qa.zpod.io</text><text class="terminal-3996584518-r5" x="317.2" y="142" textLength="73.2" clip-path="url(#terminal-3996584518-line-5)">●&#160;ok&#160;&#160;</text><text class="terminal-3996584518-r10" x="414.8" y="142" textLength="353.8" clip-path="url(#terminal-3996584518-line-5)">████░░░░░░░░░░░░░░░░░░░░&#160;&#160;18%</text><text class="terminal-3996584518-r11" x="793" y="142" textLength="353.8" clip-path="url(#terminal-3996584518-line-5)">█████████████████░░░░░░░&#160;&#160;75%</text><text class="terminal-3996584518-r3" x="1171.2" y="142" textLength="48.8" clip-path="url(#terminal-3996584518-line-5)">&#160;&#160;12</text><text class="terminal-3996584518-r5" x="1244.4" y="142" textLength="97.6" clip-path="url(#terminal-3996584518-line-5)">9.1.0&#160;↑&#160;</text><text class="terminal-3996584518-r3" x="1366.4" y="142" textLength="85.4" clip-path="url(#terminal-3996584518-line-5)">&#160;7&#160;days</text><text class="terminal-3996584518-r3" x="1451.8" y="142" textLength="12.2" clip-path="url(#terminal-3996584518-line-5)">
+</text><text class="terminal-3996584518-r3" x="1451.8" y="166.4" textLength="12.2" clip-path="url(#terminal-3996584518-line-6)">
+</text><text class="terminal-3996584518-r12" x="24.4" y="190.8" textLength="48.8" clip-path="url(#terminal-3996584518-line-7)">&#160;&#160;&#160;</text><text class="terminal-3996584518-r4" x="73.2" y="190.8" textLength="85.4" clip-path="url(#terminal-3996584518-line-7)">3&#160;hosts</text><text class="terminal-3996584518-r3" x="1451.8" y="190.8" textLength="12.2" clip-path="url(#terminal-3996584518-line-7)">
+</text><text class="terminal-3996584518-r3" x="1451.8" y="215.2" textLength="12.2" clip-path="url(#terminal-3996584518-line-8)">
 </text>
     </g>
     </g>

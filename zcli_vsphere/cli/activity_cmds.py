@@ -169,16 +169,19 @@ def tasks_cmd(
     different ways depending on which half of the answer you wanted. `vm task` still works
     and runs this same code.
 
-    The filters are what turns a wall of history into an answer:
+    The filters are what turns a wall of history into an answer. **Raise `-n` when you use
+    one**: a vCenter's own housekeeping — `get`, `list`, the CNS query every five minutes —
+    is most of what it does, so the last twenty tasks are almost never the twenty you mean.
 
-        zcli-vsphere task --user root --since 2h
-        zcli-vsphere task --name snapshot --since 7d --all-envs
-        zcli-vsphere task --message NFS-05
-        zcli-vsphere task --name /(?i)poweroff|reset/ --since 1w
+        zcli-vsphere task -n 500 --user administrator
+        zcli-vsphere task -n 500 --name /(?i)clone|destroy|reconfigure/
+        zcli-vsphere task -n 500 --since 24h --until 1h
+        zcli-vsphere task zbox-35
 
-    Each is a case-insensitive substring, or a regular expression when wrapped in slashes.
-    They are applied after the history is read, so `-n` is how many tasks are *read* and
-    the filters decide how many of them you see — raise it when a filter comes back thin.
+    Each filter is a case-insensitive substring, or a regular expression when wrapped in
+    slashes. They are applied *after* the history is read, which is why `-n` matters: it is
+    how many tasks are read, and the filters decide how many of those you see. An answer
+    that came back empty says how many it read, so a thin one is never a mystery.
     """
     from .. import ops
     from . import state_of
@@ -186,12 +189,16 @@ def tasks_cmd(
 
     state = state_of(ctx)
     items = _activity(state, ops.recent_tasks, limit, ref, type_, everywhere)
+    read = len(items)
+    filters = [f"{label} {value}" for label, value in
+               (("user", user), ("name", name), ("message", message),
+                ("since", since), ("until", until)) if value]
     if any((user, name, message, since, until)):
         window = (_since(since) if since else None, _since(until) if until else None)
         items = [item for item in items
                  if _matches(item, user=user or "", name=name or "",
                              message=message or "", since=window[0], until=window[1])]
-    _print_activity(state, items, kind="task")
+    _print_activity(state, items, kind="task", read=read, filters=filters)
 
 
 def register_for_type(group: typer.Typer, tag: str) -> None:

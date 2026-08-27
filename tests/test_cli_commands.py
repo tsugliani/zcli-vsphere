@@ -6444,3 +6444,199 @@ def test_the_free_column_and_the_free_row_use_the_same_ramp():
     assert "theme.free_space" in inspect.getsource(objects)
     assert inspect.getsource(pageview).count("theme.free_space") == 2
     assert "theme.free_space" in inspect.getsource(svmotion)
+
+
+def test_an_example_in_a_help_text_is_printed_as_it_was_typed():
+    """Reported against `task -h`: four example command lines came out as one run-on
+    paragraph, rewrapped at the terminal's width.
+
+    Click rewraps a docstring paragraph by paragraph, and a paragraph to Click is anything
+    between two blank lines — so an indented block under a line ending in a colon, which is
+    how every example in this tree is written, was one paragraph. Its own escape for that is
+    a line holding `\\b`, which means remembering it in forty docstrings and noticing when
+    somebody does not. The rule is applied once instead, on the classes Typer builds every
+    command from: an indented block is written as it was typed.
+    """
+    import typer.main
+    from typer._click.core import Context
+
+    from zcli_vsphere.cli import app as cli_app
+
+    root = typer.main.get_command(cli_app)
+
+    def walk(command, path=()):
+        subs = getattr(command, "commands", None)
+        if subs:
+            for name, sub in subs.items():
+                yield from walk(sub, (*path, name))
+            return
+        yield path, command
+
+    checked = 0
+    for path, command in walk(root):
+        doc = command.help or ""
+        # Every indented line of a block, not only the ones that begin `zcli-vsphere`: a
+        # jq pipe on the line under a command is part of the example and was rewrapped too.
+        examples = [line.strip() for line in doc.splitlines()
+                    if line.startswith("    ") and line.strip()]
+        if not examples:
+            continue
+        rendered = command.get_help(
+            Context(command, info_name=" ".join(path), terminal_width=100))
+        lines = {line.strip() for line in rendered.splitlines()}
+        for example in examples:
+            assert example in lines, (
+                f"`{' '.join(path)} --help` rewrapped an example: {example!r}")
+        checked += 1
+
+    # Ten today. A canary on the walk rather than a target: every filter above can empty
+    # this sweep silently, and a sweep that checks nothing passes.
+    assert checked >= 8, f"only {checked} commands document an example — is the walk right?"
+
+
+def test_the_prose_around_an_example_is_still_wrapped():
+    """The other half: only *indented* blocks are left alone. Ordinary paragraphs are still
+    wrapped to the terminal, because a docstring written at 92 columns and printed at 80 is
+    a paragraph with a ragged right edge in the middle of it."""
+    import typer.main
+    from typer._click.core import Context
+
+    from zcli_vsphere.cli import app as cli_app
+
+    command = typer.main.get_command(cli_app).commands["task"]
+    rendered = command.get_help(Context(command, info_name="task", terminal_width=76))
+
+    body = [line for line in rendered.splitlines()
+            if line.startswith("  ") and not line.strip().startswith("zcli-vsphere")]
+    assert body, "no prose in the help at all"
+    assert max(len(line) for line in body) <= 76, "a paragraph ran past the terminal"
+
+
+def test_an_empty_filtered_listing_says_how_many_it_read(monkeypatch):
+    """Reported: `task --name poweroff --since 1w` printed `no recent tasks` — against a
+    vCenter with four hundred of them, filtered away.
+
+    The filters are applied *after* the history is read, so an empty answer is almost
+    always the window rather than the estate. Saying `0 of 20 tasks read · name poweroff`
+    is the difference between a fix somebody can find and a vCenter they go and check.
+    """
+    from zcli_vsphere.cli.ops_cmds import _print_activity
+
+    class State:
+        as_json = False
+
+    out = []
+    import io
+
+    from rich.console import Console
+
+    from zcli_vsphere import render, theme
+
+    buffer = io.StringIO()
+    monkeypatch.setattr(render, "console",
+                        lambda **_kw: Console(file=buffer, width=100, no_color=True,
+                                              highlight=False, theme=theme.RICH_THEME))
+
+    _print_activity(State(), [], kind="task", read=20, filters=["name poweroff", "since 1w"])
+    text = buffer.getvalue()
+    out.append(text)
+
+    assert "0 of 20 tasks read" in text
+    assert "name poweroff" in text and "since 1w" in text
+    assert "-n" in text, "the fix is almost always to read further back, and it says so"
+    assert "no recent tasks" not in text
+
+    # And with no filters at all, an empty answer is exactly what it says it is.
+    buffer.truncate(0)
+    buffer.seek(0)
+    _print_activity(State(), [], kind="task", read=0, filters=[])
+    assert "no recent tasks" in buffer.getvalue()
+
+
+def test_a_filtered_listing_says_what_it_was_filtered_from(monkeypatch):
+    """The rule every other listing follows: a count that ignores the active filter reads
+    as a broken filter."""
+    import io
+
+    from rich.console import Console
+
+    from zcli_vsphere import render, theme
+    from zcli_vsphere.cli.ops_cmds import _print_activity
+
+    class State:
+        as_json = False
+
+    buffer = io.StringIO()
+    monkeypatch.setattr(render, "console",
+                        lambda **_kw: Console(file=buffer, width=120, no_color=True,
+                                              highlight=False, theme=theme.RICH_THEME))
+
+    rows = [{"name": "clone", "target": "zbox-35", "state": "success", "user": "root",
+             "start": None, "queued": None, "completed": None, "error": "", "env": ""}]
+    _print_activity(State(), rows, kind="task", read=500, filters=["name clone"])
+
+    tail = buffer.getvalue().strip().splitlines()[-1]
+    assert "1 of 500 tasks read" in tail and "name clone" in tail
+
+
+def test_the_doctor_draws_each_kind_of_fact_in_its_own_colour(monkeypatch):
+    """It was one muted-to-ink page, which reads as one kind of thing when it is six.
+
+    A version is a version, an environment is amber wherever it appears, a TLS mode is the
+    same verdict `env list` draws in orange and green, and an age is context rather than a
+    value. Asked for, and it is what the roles are for: each of these is a name, not a hue
+    picked in this command.
+    """
+    import io
+
+    from rich.console import Console
+
+    from zcli_vsphere import config, theme
+    from zcli_vsphere.cli.doctor_cmds import _env_line, _release_feeds, _versioned
+
+    assert _versioned("9.1.0.0").style == theme.VERSION
+    assert _versioned("MISSING").style == "crit", "a missing dependency is not a version"
+
+    insecure = config.Environment(name="lab", host="vcsa.lab", user="root",
+                                  password="x", insecure=True, api_version="8.0.3.0")
+    verified = config.Environment(name="prod", host="vcsa.prod", user="root",
+                                  password="", insecure=False, api_version="9.1.0.0")
+
+    def styles(text):
+        buffer = io.StringIO()
+        Console(file=buffer, width=200, no_color=False, highlight=False,
+                theme=theme.RICH_THEME, force_terminal=True).print(text)
+        return buffer.getvalue()
+
+    lab, prod = styles(_env_line(insecure)), styles(_env_line(verified))
+    assert theme.ORANGE.lstrip("#") in _rgb(lab), "tls skipped is the warning colour"
+    assert theme.GREEN.lstrip("#") in _rgb(prod), "tls verified is the ok colour"
+    assert theme.VERSION.lstrip("#") in _rgb(lab), "the api version is a version"
+    assert theme.RED.lstrip("#") in _rgb(prod), "a credential that is not stored is loud"
+
+    # An age is muted; the count beside it is the value.
+    feeds = _release_feeds()
+    if feeds:
+        assert theme.AGE.lstrip("#") in _rgb(styles(feeds[0][2]))
+
+
+def _rgb(rendered: str) -> str:
+    """The escape codes of a rendered Text, as `r;g;b` triples — Rich writes truecolour."""
+    import re
+
+    out = []
+    for red, green, blue in re.findall(r"\x1b\[38;2;(\d+);(\d+);(\d+)m", rendered):
+        out.append(f"{int(red):02X}{int(green):02X}{int(blue):02X}")
+    return " ".join(out)
+
+
+def test_the_health_colours_read_as_a_set():
+    """`WARN_C` was the warning colour named around a collision: `WARN` is the `⚠` glyph.
+    That is a reason for a suffix and not a reason for *that* suffix — a colour asked for
+    by name should be askable by a name somebody can guess."""
+    from zcli_vsphere import theme
+
+    assert (theme.GOOD, theme.WARNING, theme.BAD, theme.UNKNOWN) == (
+        theme.GREEN, theme.ORANGE, theme.RED, theme.BLUE)
+    assert theme.WARN == "⚠", "the glyph keeps the short name it has everywhere"
+    assert not hasattr(theme, "WARN_C")

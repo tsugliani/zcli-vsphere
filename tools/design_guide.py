@@ -235,7 +235,7 @@ PALETTE_ORDER = ("INK", "MUTED", "AMBER", "GREEN", "ORANGE", "RED", "DEEP_RED", 
 # than listed, so one added there appears here without anybody remembering to.
 SEMANTIC = ("ENV", "MOREF", "VLAN", "PROTOCOL", "DEVICE", "RATE", "AGE", "UPDATE",
             "FREE_SPACE", "TASK_RUNNING", "DATASTORE_NAME", "PORTGROUP", "PORTGROUP_KIND",
-            "PORTGROUP_UPLINK", "VERSION", "GOOD", "WARN_C", "BAD", "UNKNOWN")
+            "PORTGROUP_UPLINK", "VERSION", "GOOD", "WARNING", "BAD", "UNKNOWN")
 
 
 def semantic_notes() -> dict[str, str]:

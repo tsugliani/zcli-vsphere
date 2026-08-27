@@ -469,6 +469,66 @@ _add_aliases(app)
 pages.register_sections()
 
 
+# ── help text that keeps the shape it was written in ─────────────────────────
+#
+# Click rewraps a command's docstring to the terminal's width, paragraph by paragraph, and
+# a paragraph to Click is anything between two blank lines. Every example block in this
+# tree is indented under a line ending in a colon — which is exactly one paragraph — so
+# four command lines came out as one run-on:
+#
+#     zcli-vsphere task --user root --since 2h     zcli-vsphere task --name
+#     snapshot --since 7d --all-envs     zcli-vsphere task --message NFS-05
+#
+# Click's own escape for this is a line holding `\b`, which would mean remembering it in
+# forty docstrings and noticing when somebody does not. So the rule is applied where it
+# belongs, once: **an indented block is written out as it was typed.** That is what
+# indentation means in every other document this project has.
+def _format_help_text(self, ctx, formatter) -> None:
+    """`Command.format_help_text`, with indented blocks left alone."""
+    import inspect as _inspect
+
+    text = _inspect.cleandoc(self.help).partition("\f")[0] if self.help is not None else ""
+    if self.deprecated:
+        note = f"(DEPRECATED: {self.deprecated})" if isinstance(self.deprecated, str) \
+            else "(DEPRECATED)"
+        text = f"{text} {note}"
+    if not text:
+        return
+
+    formatter.write_paragraph()
+    with formatter.indentation():
+        first = True
+        for block in re.split(r"\n\s*\n", text):
+            if not block.strip():
+                continue
+            if not first:
+                formatter.write_paragraph()
+            first = False
+            if block.startswith((" ", "\t")):
+                # Verbatim, at the formatter's current indent: a command line that wraps
+                # is a command line somebody cannot copy.
+                pad = " " * formatter.current_indent
+                for line in block.rstrip().splitlines():
+                    formatter.write(f"{pad}{line.rstrip()}\n" if line.strip() else "\n")
+            else:
+                formatter.write_text(block)
+
+
+def _teach_click_about_indentation() -> None:
+    """Apply it to every command and group Typer builds, once, at import.
+
+    On the classes rather than per command: `typer.Typer` instantiates these itself for
+    every command in the tree, and a `cls=` passed at each decorator is a thing to forget.
+    """
+    from typer.core import TyperCommand, TyperGroup
+
+    for klass in (TyperCommand, TyperGroup):
+        klass.format_help_text = _format_help_text
+
+
+_teach_click_about_indentation()
+
+
 # Global options that may be written after the subcommand as well as before it. Value is
 # whether the flag takes one. `--dry-run` is deliberately absent: it reads as global but is
 # a per-command flag on sync and deploy, and hoisting it would move it away from the

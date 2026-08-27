@@ -153,7 +153,7 @@ def test_state_colour_is_consistent_across_vocabularies():
     for bad in ("disconnected", "error", "notResponding", "inaccessible"):
         assert theme.state_colour(bad) == theme.BAD, f"{bad!r} should read as bad"
     for warn in ("maintenance", "partial", "degraded"):
-        assert theme.state_colour(warn) == theme.WARN_C
+        assert theme.state_colour(warn) == theme.WARNING
     # Anything unrecognised is informational, never an alarm.
     assert theme.state_colour("somethingNew") == theme.UNKNOWN
     assert theme.state_colour(None) == theme.UNKNOWN

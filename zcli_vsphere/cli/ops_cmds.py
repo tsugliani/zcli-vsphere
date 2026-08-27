@@ -1097,7 +1097,8 @@ def _activity_mark(state: str) -> tuple[str, str]:
     return "·", "muted"
 
 
-def _print_activity(state, items: list[dict], *, kind: str) -> None:
+def _print_activity(state, items: list[dict], *, kind: str, read: int | None = None,
+                    filters: list[str] | None = None) -> None:
     import textwrap
 
     from .. import pageview
@@ -1109,8 +1110,19 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
         return
     out = render.console()
     out.print()
+    scope = " · ".join(filters or [])
     if not items:
-        out.print(Padding(Text(f"no recent {kind}s", style="muted"), (0, 0, 1, 2)))
+        # `no recent tasks` against four hundred that were read and filtered away is a
+        # sentence that sends somebody to look at their vCenter. What emptied the listing
+        # is the filter, and the fix is almost always `-n`: these are applied *after* the
+        # history is read, so a narrow window is a narrow answer.
+        if read and scope:
+            line = Text(f"0 of {read} {kind}s read · {scope}", style="muted")
+            out.print(Padding(line, (0, 0, 0, 2)))
+            out.print(Padding(Text("nothing matched — raise -n to read further back",
+                                   style="muted"), (0, 0, 1, 2)))
+        else:
+            out.print(Padding(Text(f"no recent {kind}s", style="muted"), (0, 0, 1, 2)))
         return
     # Oldest first on a terminal, so the newest row is the one nearest the prompt — where
     # `tail`, `journalctl`, `git log --reverse` and every other log this sits beside put
@@ -1174,7 +1186,15 @@ def _print_activity(state, items: list[dict], *, kind: str) -> None:
             out.print(Padding(drawn, (0, 0, 0, 1)))
             continue
         out.print(line)
-    out.print(Padding(Text(plural(len(items), kind), style="muted"), (1, 0, 1, 2)))
+    # What was shown, of how many were read, and what narrowed it — the rule every other
+    # listing follows, and the one thing that says whether a thin answer is the estate or
+    # the window.
+    tail = plural(len(items), kind)
+    if read is not None and read != len(items):
+        tail = f"{len(items)} of {read} {kind}s read"
+    if scope:
+        tail += f" · {scope}"
+    out.print(Padding(Text(tail, style="muted"), (1, 0, 1, 2)))
 
 
 def _parse_size(text: str) -> float:

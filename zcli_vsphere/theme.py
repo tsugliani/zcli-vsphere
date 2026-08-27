@@ -183,7 +183,7 @@ def _derive() -> None:
     function decides differently.
     """
     global RICH_THEME, STYLE_HEX, MATCH, VERSION, DISK, SWAP, SNAPSHOT, OTHER
-    global STORAGE_PART, GOOD, BAD, WARN_C, UNKNOWN, SERVICE_COLOURS, CLAIM_COLOURS
+    global STORAGE_PART, GOOD, BAD, WARNING, UNKNOWN, SERVICE_COLOURS, CLAIM_COLOURS
     global _ROTATION, _STOPS, _BEHIND_STOPS, _FREE_STOPS
 
     RICH_THEME = Theme(
@@ -242,7 +242,7 @@ def _derive() -> None:
 
     # One rule across the whole app: green is good, red is bad, orange is a warning, blue
     # is unknown or merely informational.
-    GOOD, BAD, WARN_C, UNKNOWN = GREEN, RED, ORANGE, BLUE
+    GOOD, BAD, WARNING, UNKNOWN = GREEN, RED, ORANGE, BLUE
 
     # Distinct hues for VMkernel services, so a glance at a host tells you which port
     # carries what. Known services are pinned; anything new gets a stable colour from its
@@ -362,10 +362,10 @@ def _derive() -> None:
     # One table for an alarm's severity, one for a log level, one for a task's state.
     # There were three severity tables in three files, disagreeing about two of the four
     # values; a log level was amber where a warning is orange everywhere else.
-    SEVERITY = {"red": BAD, "critical": BAD, "yellow": WARN_C, "warning": WARN_C,
+    SEVERITY = {"red": BAD, "critical": BAD, "yellow": WARNING, "warning": WARNING,
                 "green": GOOD, "ok": GOOD, "gray": UNKNOWN, "grey": UNKNOWN,
                 "unknown": UNKNOWN}
-    LOG_LEVEL = {"CRITICAL": BAD, "ERROR": BAD, "WARNING": WARN_C, "SUCCESS": GOOD,
+    LOG_LEVEL = {"CRITICAL": BAD, "ERROR": BAD, "WARNING": WARNING, "SUCCESS": GOOD,
                  "INFO": INK, "DEBUG": MUTED, "TRACE": MUTED}
     TASK_STATE = {"success": GOOD, "error": BAD, "running": TASK_RUNNING,
                   "queued": MUTED}
@@ -562,7 +562,7 @@ def state_colour(value: object) -> str:
     if word in _BAD_WORDS:
         return BAD
     if word in _WARN_WORDS:
-        return WARN_C
+        return WARNING
     return UNKNOWN
 
 

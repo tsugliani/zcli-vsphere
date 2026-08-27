@@ -328,7 +328,7 @@ class PlacementForm(ModalScreen[dict | None]):
                          id="deploy-title", classes="pane-title")
             with VerticalScroll(id="deploy-body", classes="pane-body"):
                 if self.problem:
-                    yield Static(Text(f"\n {self.problem}", style=theme.WARN_C))
+                    yield Static(Text(f"\n {self.problem}", style=theme.WARNING))
                 yield Static(Text("\n PLACEMENT", style=theme.CYAN))
                 yield ComputeChoice("compute", self.session, on_chosen=self._compute_chosen,
                                     id="place-compute")

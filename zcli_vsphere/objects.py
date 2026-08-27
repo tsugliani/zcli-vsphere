@@ -665,7 +665,7 @@ def host_version_long(row: dict) -> str:
 
 def host_state_style(row: dict) -> str:
     if _g(row, "runtime.inMaintenanceMode"):
-        return theme.WARN_C
+        return theme.WARNING
     return theme.state_colour(_g(row, "runtime.connectionState"))
 
 

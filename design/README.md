@@ -51,8 +51,8 @@ names** — "the box at the top" and "the right-hand thing" cost a round trip ev
   `_title` / `_body` / `_hints`; `zcli_list`, `zcli_summary`, `zcli_page`, `zcli_actions`,
   `zcli_result`; `zcli_modal`, `zcli_wizard`, `zcli_field`, `zcli_filter`, `zcli_toggle`.
 - **[`design/cli.md`](cli.md)** — `zcli_env_head`, `zcli_table`, `zcli_columns`,
-  `zcli_count`, `zcli_progress`, `zcli_plan`, `zcli_prompt`, `zcli_error`, `zcli_json`,
-  `zcli_log`.
+  `zcli_count`, `zcli_progress`, `zcli_plan`, `zcli_help`, `zcli_prompt`, `zcli_error`,
+  `zcli_json`, `zcli_log`.
 
 Four names appear in both, and they are one thing rather than two: `zcli_section`,
 `zcli_row`, `zcli_bar` and `zcli_chip` are drawn from `pageview.py` for both surfaces. That

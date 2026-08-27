@@ -1307,6 +1307,47 @@ that happened.</li>
 <h3>Fixed</h3>
 <ul>
 <li>
+<p><strong><code>doctor</code> was one colour.</strong> Six kinds of fact drawn in the same ink, which reads as one
+kind of thing: it now names each of them — a version in the version violet, an
+environment in the amber an environment has everywhere, a TLS mode in the same orange and
+green <code>env list</code> draws it in, a missing credential in red, and how old a release feed's
+copy is in the muted grey every age in this app wears. Section headings take the section
+colour the <code>info</code> pages use rather than a plain cyan. The <code>--json</code> payload is untouched:
+the value is what a bug report quotes, and the colour is for the person reading it.</p>
+</li>
+<li>
+<p><strong><code>theme.WARN_C</code> is <code>theme.WARNING</code>.</strong> The <code>_C</code> was there because <code>WARN</code> is the <code>⚠</code>
+glyph — a reason for a suffix, not a reason for that one. The four health colours read as
+a set now: <code>GOOD</code>, <code>WARNING</code>, <code>BAD</code>, <code>UNKNOWN</code>.</p>
+</li>
+<li>
+<p><strong><code>task</code> said <code>no recent tasks</code> when a filter had emptied the listing.</strong> Against four
+hundred tasks that were read and filtered away, which sends somebody to go and look at
+their vCenter. The filters are applied <em>after</em> the history is read, so an empty answer is
+almost always the window rather than the estate: it says <code>0 of 20 tasks read · name poweroff · since 1w</code> now, and that raising <code>-n</code> is the fix. A listing that did match says
+what it was filtered from — <code>4 of 500 tasks read · name /(?i)clone|destroy/</code> — which is
+the rule every other listing in the tool already follows.</p>
+</li>
+<li>
+<p><strong><code>task</code>'s documented examples returned nothing on a real vCenter.</strong> They filtered on a
+<code>root</code> user and a <code>poweroff</code> task against the default window of twenty, and a vCenter's
+own housekeeping — <code>get</code>, <code>list</code>, a CNS query every five minutes — is most of what it
+does, so the last twenty tasks are almost never the twenty anybody means. The four are
+now examples that answer on any estate, and each carries the <code>-n 500</code> that makes a filter
+worth setting.</p>
+</li>
+<li>
+<p><strong>Examples in <code>--help</code> were rewrapped into one run-on paragraph.</strong> <code>zcli-vsphere task -h</code>
+printed its four example command lines as a single block reflowed to the terminal's
+width, and so did every other command with an example — none of them could be copied.
+Click rewraps a docstring paragraph by paragraph and a paragraph to it is anything
+between two blank lines, which an indented block under a line ending in a colon is. Its
+own escape is a line holding <code>\b</code>, which would mean remembering it in forty docstrings;
+the rule is applied once instead, on the classes Typer builds every command from: <strong>an
+indented block is written as it was typed</strong>, and prose is still wrapped. A test walks
+every command that documents an example and asserts each line survives whole.</p>
+</li>
+<li>
 <p><strong>Nine colours that were bugs rather than choices.</strong> An IP address and a MAC address were
 drawn with no role at all in two listings; a VLAN was muted in three places against the
 rule that says violet; an environment was ordinary text on four surfaces including the

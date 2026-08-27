@@ -220,6 +220,39 @@ if it is stale.
 
 ### Fixed
 
+- **`doctor` was one colour.** Six kinds of fact drawn in the same ink, which reads as one
+  kind of thing: it now names each of them — a version in the version violet, an
+  environment in the amber an environment has everywhere, a TLS mode in the same orange and
+  green `env list` draws it in, a missing credential in red, and how old a release feed's
+  copy is in the muted grey every age in this app wears. Section headings take the section
+  colour the `info` pages use rather than a plain cyan. The `--json` payload is untouched:
+  the value is what a bug report quotes, and the colour is for the person reading it.
+- **`theme.WARN_C` is `theme.WARNING`.** The `_C` was there because `WARN` is the `⚠`
+  glyph — a reason for a suffix, not a reason for that one. The four health colours read as
+  a set now: `GOOD`, `WARNING`, `BAD`, `UNKNOWN`.
+- **`task` said `no recent tasks` when a filter had emptied the listing.** Against four
+  hundred tasks that were read and filtered away, which sends somebody to go and look at
+  their vCenter. The filters are applied *after* the history is read, so an empty answer is
+  almost always the window rather than the estate: it says `0 of 20 tasks read · name
+  poweroff · since 1w` now, and that raising `-n` is the fix. A listing that did match says
+  what it was filtered from — `4 of 500 tasks read · name /(?i)clone|destroy/` — which is
+  the rule every other listing in the tool already follows.
+- **`task`'s documented examples returned nothing on a real vCenter.** They filtered on a
+  `root` user and a `poweroff` task against the default window of twenty, and a vCenter's
+  own housekeeping — `get`, `list`, a CNS query every five minutes — is most of what it
+  does, so the last twenty tasks are almost never the twenty anybody means. The four are
+  now examples that answer on any estate, and each carries the `-n 500` that makes a filter
+  worth setting.
+- **Examples in `--help` were rewrapped into one run-on paragraph.** `zcli-vsphere task -h`
+  printed its four example command lines as a single block reflowed to the terminal's
+  width, and so did every other command with an example — none of them could be copied.
+  Click rewraps a docstring paragraph by paragraph and a paragraph to it is anything
+  between two blank lines, which an indented block under a line ending in a colon is. Its
+  own escape is a line holding `\b`, which would mean remembering it in forty docstrings;
+  the rule is applied once instead, on the classes Typer builds every command from: **an
+  indented block is written as it was typed**, and prose is still wrapped. A test walks
+  every command that documents an example and asserts each line survives whole.
+
 
 - **Nine colours that were bugs rather than choices.** An IP address and a MAC address were
   drawn with no role at all in two listings; a VLAN was muted in three places against the
