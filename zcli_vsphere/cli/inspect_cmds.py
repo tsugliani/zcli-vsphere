@@ -6,7 +6,7 @@ import typer
 from rich.padding import Padding
 from rich.text import Text
 
-from .. import inventory, render
+from .. import inventory, render, theme
 
 
 def inspect_cmd(
@@ -104,7 +104,7 @@ def _inspect_header(row: dict, info) -> None:
     out = render.console()
     out.print()
     subtitle = Text(info.name, style="ink")
-    subtitle.append(f"  {row['moref']}", style="muted")
+    subtitle.append(f"  {row['moref']}", style=theme.MOREF)
     if info.bases:
         subtitle.append("   ← " + " ← ".join(info.bases), style="muted")
     out.print(Padding(render.panel(row.get("name", "?"), subtitle), (0, 0, 0, 2)))

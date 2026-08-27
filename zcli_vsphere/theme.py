@@ -314,15 +314,19 @@ def _derive() -> None:
     # fan-out's line. Amber because the palette's word for amber is *values you set*, and
     # `-e` is the flag that sets this one.
     ENV = AMBER
-    # A managed object reference. Muted: it is an identifier a script reads and a person
-    # copies, never the thing being looked at.
-    MOREF = MUTED
+    # A managed object reference. Cyan, the hue this app gives an identity — a type tag, a
+    # section heading — because a moref *is* the object's identity, and it is what somebody
+    # is looking for when they have gone looking for one. Chosen 2026-08-27, against muted,
+    # which is what every CLI surface drew.
+    MOREF = CYAN
     # A VLAN id. Violet — `objects.pg_vlan_style` decides the shade for the special cases
     # (a trunk range is blue, none is muted, mixed is orange) and this is the ordinary one.
     VLAN = VIOLET
-    # A storage protocol — NFS 4.1, iSCSI, FC. Cyan, which is what `CLAIM_COLOURS` says a
-    # protocol is.
-    PROTOCOL = CYAN
+    # A storage protocol — NFS 4.1, iSCSI, FC. Violet, the hue this app already gives a
+    # version: both are *what something is*, read off the thing rather than chosen for it.
+    # Chosen 2026-08-27, against cyan, which is what a host's HBA row drew and what the
+    # comment above `CLAIM_COLOURS` claims.
+    PROTOCOL = VIOLET
     # A device or adapter name: `vmk1`, `vmhba64`, an uplink. It had been `MAC`, which is
     # the colour of a MAC address and nothing else — nine sites had drifted into using MAC
     # as an ad-hoc "network-ish" hue, which weakens the one thing it is pinned to.
@@ -332,10 +336,11 @@ def _derive() -> None:
     # A timestamp, an age, a "3 days ago". Muted everywhere: it is context for the value
     # beside it, not the value.
     AGE = MUTED
-    # An update is available — the `↑` beside a version. **Two answers today**: green in
-    # `host list` and the env pane, orange on a distributed switch. Green provisionally,
-    # because an update being available is not a fault.
-    UPDATE = GREEN
+    # An update is available — the `↑` beside a version. Orange: it is not a fault, but it
+    # is the one thing in a version column somebody has to do something about, and this
+    # app's orange is what says *attention* without saying *broken*. Chosen 2026-08-27,
+    # against green, which is what `host list` and the env pane drew.
+    UPDATE = ORANGE
     # How much room is left on a datastore. **Two answers today**: green on the pages,
     # muted in the TUI. Muted provisionally — green means *good* everywhere else in this
     # app, and 2 GB free is not good.
@@ -344,9 +349,11 @@ def _derive() -> None:
     # Blue provisionally: blue is what this app uses for what is informational and live.
     TASK_RUNNING = BLUE
     # A datastore's name where it is written out rather than marked with its type icon.
-    # **Two answers today**: cyan on the pages, and the datastore type's own colour is
-    # blue. Cyan provisionally, which is what every page draws.
-    DATASTORE_NAME = CYAN
+    # Blue, which is the datastore type's own colour — `theme.py` says so twice, "blue is a
+    # datastore" and "VMFS takes the datastore blue", and a name in a different hue from
+    # its own type marker is the same object twice. Chosen 2026-08-27, against the cyan the
+    # pages drew.
+    DATASTORE_NAME = BLUE
     # A portgroup's name, and what kind it is. `objects.pg_kind_style` decides the special
     # cases — an uplink group, one nothing can reach.
     PORTGROUP = INK

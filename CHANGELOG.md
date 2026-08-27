@@ -158,6 +158,15 @@ if it is stale.
   level and a task state — derived from the palette, so they follow a light/dark switch and
   re-tuning the whole app is one block in one file. A role exists even where the answer is
   ordinary text, so giving it a hue later is one line.
+- **The ten that were taste rather than fault were chosen, and four changed.** An available
+  update is **orange** rather than green — not a fault, but the one thing in a version
+  column somebody has to act on. A moref is **cyan**, the hue this app gives an identity,
+  rather than the muted grey every CLI surface drew. A datastore's name takes the datastore
+  type's own **blue**, since a name in a different hue from its own type marker is the same
+  object twice. And a protocol is **violet**, the hue a version already has: both are what
+  something *is* rather than something chosen for it. Free space stays muted, a running
+  task stays blue, a portgroup's kind stays one hue, a device keeps the blue-grey, a
+  warning is orange and an unrecognised severity is blue.
 
 ### Fixed
 

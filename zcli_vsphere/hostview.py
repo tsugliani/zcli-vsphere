@@ -191,7 +191,7 @@ def _hba_line(hba, widths: list[int]) -> Text:
     model_w, driver_w, protocol_w = widths
     out = Text()
     out.append(f"{hba.driver or theme.DASH:<{driver_w}}", style=theme.MUTED)
-    out.append(f"{hba.protocol or theme.DASH:<{protocol_w}}", style=theme.CYAN)
+    out.append(f"{hba.protocol or theme.DASH:<{protocol_w}}", style=theme.PROTOCOL)
     out.append(f"{hba.model:<{model_w}}", style=theme.INK)
     if hba.devices:
         out.append(plural(hba.devices, "device"), style=theme.CYAN)

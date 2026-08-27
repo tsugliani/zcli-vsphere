@@ -64,7 +64,7 @@ def ls_cmd(
     for row in rows:
         line = Text("  ")
         if state.moref:
-            line.append(f"{row['moref']:<{moref_width}}", style="muted")
+            line.append(f"{row['moref']:<{moref_width}}", style=theme.MOREF)
         line.append_text(objects.marker(row["tag"]))
         note = Text()
         if row["tag"] in ("f", "dc") and row.get("childEntity") is not None:
@@ -144,7 +144,7 @@ def _ls_tree(state, session, path: str, depth: int) -> None:
     for (_level, row), stem in zip(flat, stems, strict=True):
         line = Text(stem, style=theme.LINE)
         if state.moref:
-            line.append(f"{row['moref']:<{moref}}", style="muted")
+            line.append(f"{row['moref']:<{moref}}", style=theme.MOREF)
         line.append_text(objects.marker(row["tag"]))
         line.append(f"{row.get('name', ''):<{column - len(stem)}}", style="ink")
         # The type in its own column, so the power marks line up down the page rather

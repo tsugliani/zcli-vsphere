@@ -525,7 +525,7 @@ def table(spec: ObjectType, rows: list[dict], *, long: bool = False, moref: bool
         if envs:
             cells.append(Text(row.get("_env", ""), style="accent"))
         if moref:
-            cells.append(Text(row.get("moref", ""), style="muted"))
+            cells.append(Text(row.get("moref", ""), style=theme.MOREF))
         for column in spec.columns:
             text = column.get(row)
             style = column.style(row) if column.style else None
