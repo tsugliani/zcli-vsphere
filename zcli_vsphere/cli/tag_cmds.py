@@ -17,7 +17,10 @@ def tags_sorted(found: dict) -> list:
 
 def register(app: typer.Typer, vm_app: typer.Typer) -> None:
     tag_app = typer.Typer(no_args_is_help=True)
-    app.add_typer(tag_app, name="tag", help="vSphere tags (via the REST API).")
+    from .examples import help_for
+
+    app.add_typer(tag_app, name="tag",
+                  help=help_for("tag", "vSphere tags (via the REST API)."))
 
     @tag_app.command("list")
     def tag_list(

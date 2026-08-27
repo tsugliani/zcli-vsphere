@@ -40,6 +40,37 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [Unreleased]
+
+### Added
+
+- **Every top-level namespace's help ends with examples.** `zcli-vsphere host -h` said
+  `Hosts.` and then listed nine commands — a table of contents, named for people who
+  already know. Each namespace now shows three to six lines: a `#` comment saying what the
+  example answers, then the line to type, with the comment drawn a shade back from the
+  command so the two read as what they are. A namespace that can change something ends with
+  the line that protects you from it — the `--dry-run`, the confirmation, the flag that
+  keeps the VMs — because the place to learn that a command asks first is before running
+  it. The examples are real command lines: the sweep that runs every line the documentation
+  prints now runs these too, so a renamed flag is a failing test rather than a help text
+  that lies.
+
+### Fixed
+
+- **`host settings list` cut values a terminal had room for.** There was a `VALUE_MAX = 34`
+  in it, so `/vmfs/volumes/6a04fffe-e1a57e61-df1c-000c298ebf63` came out as
+  `/vmfs/volumes/6a04fffe-e1a57e61-d…` with eighty cells to spare — a path an operator was
+  about to paste. The value column takes a **ceiling computed from what the other four
+  columns leave**, which is a number from the terminal and the data rather than one written
+  in the command: on a wide terminal nothing is cut at all, and when something must give it
+  is the value rather than the key, which is the row's identity. `design/README.md` gains
+  the rule: the terminal is the only thing allowed to cut a value, and if truncation is
+  ever wanted it will be asked for with a flag.
+- **A `--no-`style option read as a typo.** The guard that checks every documented command
+  line against the CLI read only a parameter's `opts` — so `alarm list --unacknowledged`,
+  whose negative spelling lives in `secondary_opts`, was reported as an option that does
+  not exist.
+
 ## [0.3.5] — 2026-08-27
 
 ### Breaking

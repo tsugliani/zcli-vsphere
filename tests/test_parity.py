@@ -680,7 +680,13 @@ def test_every_documented_command_line_is_one_the_cli_accepts():
         if unknown_command:
             continue
 
-        known = {opt for param in command.params for opt in getattr(param, "opts", [])}
+        # `secondary_opts` too: a boolean flag declared `--acknowledged /
+        # --unacknowledged` keeps the negative spelling there, and a checker that reads
+        # only `opts` calls a real option a typo — which is what it did to
+        # `alarm list --unacknowledged`.
+        known = {opt for param in command.params
+                 for opt in (list(getattr(param, "opts", []))
+                             + list(getattr(param, "secondary_opts", [])))}
         known |= set(GLOBAL_FLAGS) | {"--help", "-h"}
         for token in argv:
             name = token.split("=", 1)[0]

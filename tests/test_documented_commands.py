@@ -76,6 +76,16 @@ FIXTURE_CANNOT: dict[str, str] = {
     # `inspect` reads a host's configuration through the object rather than through any
     # collected property — the same reason `host info -s storage-devices` is live-only.
     "inspect esxi": "a host's configuration needs a real host — covered live",
+    # Tags are REST, like data sets, and the fixture refuses REST on purpose.
+    "tag list": "tags are REST-only; the fixture refuses REST by design",
+    "vm tag list": "tags are REST-only; the fixture refuses REST by design",
+    "tag vms": "tags are REST-only; the fixture refuses REST by design",
+    # `env info` reports what a vCenter answered — it has to have answered.
+    "env info": "the version and scope of a vCenter this fixture is not connected to",
+    # The catalog is *local* config, and the suite redirects the config directory to a
+    # fresh one — so there is nothing catalogued to ask about. `tests/test_config.py`
+    # seeds a catalog and drives these against it.
+    "template info": "the catalog is local config, and the suite's is deliberately empty",
 }
 
 # Lines that document a *failure*: the page shows the error on purpose, so the error is

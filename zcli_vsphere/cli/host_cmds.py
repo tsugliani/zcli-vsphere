@@ -300,13 +300,6 @@ def _settings_of(state, ref: str, *, fresh: bool = False):
     return host, row, settings_mod.read(state.session(), host, fresh=fresh)
 
 
-# How wide a value may be in the listing before it is cut. `Config.Etc.motd` is the whole
-# login banner — sixteen lines of it — and left whole it took sixteen rows of the table and
-# squeezed DEFAULT and RANGE into `D…` and `0 – …`. One row per setting, and `get` is where
-# the whole value lives.
-VALUE_MAX = 34
-
-
 def _one_line(value) -> str:
     """A value as a single line. A newline inside a table cell is a row that is not one."""
     text = str(value)
@@ -314,7 +307,7 @@ def _one_line(value) -> str:
         if "\n" in text else text
 
 
-def _value_text(setting, *, cap: int | None = None) -> Text:
+def _value_text(setting) -> Text:
     """A setting's current value, in the accent when it is not the default.
 
     Amber is the palette's role for *a value somebody set*, which is exactly what a changed
@@ -322,8 +315,6 @@ def _value_text(setting, *, cap: int | None = None) -> Text:
     thousand without a column that says `changed`.
     """
     shown = _one_line(setting.value) if setting.value != "" else theme.DASH
-    if cap and len(shown) > cap:
-        shown = shown[:cap - 1] + "…"
     return Text(shown, style="val" if setting.changed else "ink", no_wrap=True)
 
 
@@ -400,18 +391,50 @@ def settings_list(
 
 
 def _settings_table(rows):
-    """The table both the one-host and the several-host listings draw."""
+    """The table both the one-host and the several-host listings draw.
+
+    No width is named here, and that is the fix rather than an omission. There was a
+    `VALUE_MAX = 34`, which cut `/vmfs/volumes/6a04fffe-…` on a terminal with eighty cells
+    to spare — a path an operator was about to paste. Then there was arithmetic to size the
+    columns by hand, which was worse: `render.grid` treats a declared width as a *floor*,
+    so the number meant to cap the value column became the one thing guaranteeing it.
+
+    Every column is measured from its own cells. The value column is the exception, and
+    only because one value in the catalogue has no natural limit: `Config.Etc.motd` is the
+    login banner, five hundred characters of it, and left to compete it takes the whole
+    terminal and the *key* column gets trimmed — which is the row's identity giving way to
+    a banner. So the value is given a **ceiling**, computed from what the other four leave:
+    a number from the terminal and the data rather than one written here, and on a wide
+    terminal it is wide enough that nothing is cut at all.
+    """
+    console = render.console()
+    spare = console.width - 5 * 4 - sum(
+        max([len(str(text)) for text in column] + [len(header)])
+        for header, column in (
+            ("KEY", [item.key for item in rows]),
+            ("DEFAULT", [theme.DASH if item.default is None
+                         else (_one_line(item.default) or theme.DASH) for item in rows]),
+            ("TYPE", [item.kind for item in rows]),
+            ("RANGE", [item.range_text or theme.DASH for item in rows]),
+        ))
+
     table = render.grid(padding=(0, 2))
     for column in ("KEY", "VALUE", "DEFAULT", "TYPE", "RANGE"):
-        table.add_column(Text(column, style="muted"), no_wrap=True)
+        # `max_width`, never `width`: `render.grid` turns a declared width into a *floor*,
+        # so the number meant to cap this column would have been the one thing guaranteeing
+        # it. A floor of twelve, because a terminal too narrow to leave anything should
+        # still show the beginning of a value rather than none of it.
+        table.add_column(Text(column, style="muted"), no_wrap=True,
+                         max_width=max(12, spare) if column == "VALUE" else None)
     for item in rows:
         default = theme.DASH if item.default is None else (
             _one_line(item.default) or theme.DASH)
         table.add_row(
             Text(item.key, style="ink", no_wrap=True),
-            _value_text(item, cap=VALUE_MAX),
-            Text(default[:VALUE_MAX - 1] + "…" if len(default) > VALUE_MAX else default,
-                 style="muted", no_wrap=True),
+            Text(_one_line(item.value) if item.value != "" else theme.DASH,
+                 style="val" if item.changed else "ink",
+                 no_wrap=True, overflow="ellipsis"),
+            Text(default, style="muted", no_wrap=True, overflow="ellipsis"),
             Text(item.kind, style="muted"),
             Text(item.range_text or theme.DASH, style="muted", no_wrap=True),
         )

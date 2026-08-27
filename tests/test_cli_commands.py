@@ -6643,3 +6643,56 @@ def test_the_health_colours_read_as_a_set():
         theme.GREEN, theme.ORANGE, theme.RED, theme.BLUE)
     assert theme.WARN == "⚠", "the glyph keeps the short name it has everywhere"
     assert not hasattr(theme, "WARN_C")
+
+
+def test_a_settings_listing_cuts_nothing_a_wide_terminal_can_hold(monkeypatch):
+    """Reported against `host settings list --changed`: a scratch location came out as
+    `/vmfs/volumes/6a04fffe-e1a57e61-d…` on a terminal with eighty cells to spare.
+
+    There was a `VALUE_MAX = 34` in the command — the fourth column in this codebase found
+    padded to exactly the width it cut at. The terminal is the only thing allowed to cut a
+    value: every column is measured from its own data now, and what is left goes to the
+    value.
+    """
+    from zcli_vsphere import render, theme
+    from zcli_vsphere.cli.host_cmds import _settings_table
+    from zcli_vsphere.settings import Setting
+
+    long_path = "/vmfs/volumes/6a04fffe-e1a57e61-df1c-000c298ebf63"
+    rows = [
+        Setting(key="ScratchConfig.ConfiguredScratchLocation", value=long_path,
+                default="", kind="string"),
+        Setting(key="Mem.ShareForceSalting", value=0, default=2, kind="long",
+                minimum=0, maximum=2),
+        Setting(key="Mem.VMOverheadGrowthLimit", value=0, default=4294967295, kind="long",
+                minimum=0, maximum=4294967295),
+    ]
+
+    def drawn(columns: str) -> str:
+        monkeypatch.setenv("COLUMNS", columns)
+        render.forget_console()
+        import io
+
+        from rich.console import Console
+
+        buffer = io.StringIO()
+        Console(file=buffer, width=int(columns), no_color=True, highlight=False,
+                theme=theme.RICH_THEME).print(_settings_table(rows))
+        return buffer.getvalue()
+
+    wide = drawn("200")
+    assert long_path in wide, "a path was cut on a terminal with room for it"
+    assert "4294967295" in wide, "and so was a default, to make room for the cut"
+    assert "…" not in wide
+
+    # A hundred and twenty is the width the drift captures are taken at, and the row's
+    # identity still survives there — the value is what gives way first.
+    normal = drawn("120")
+    assert "ScratchConfig.ConfiguredScratchLocation" in normal, "the key is the row"
+    assert "4294967295" in normal, "a default is short and has no business being cut"
+
+    # Narrow enough and something has to give. That is the terminal doing it, which is the
+    # only thing allowed to.
+    assert "…" in drawn("90")
+
+    render.forget_console()

@@ -21,6 +21,18 @@ ROOT = Path(__file__).resolve().parent.parent
 
 SOURCES = ("README.md", "tools/spec.py", "tools/spec_content.py", "tools/site_data.py")
 
+# The CLI's own help is documentation too, and the newest of it: each top-level namespace
+# ends with examples, and those are the first lines anybody runs. Read from the table
+# rather than scraped back out of the rendered help — same lines, no parser in between.
+def _help_examples() -> list[tuple[str, str]]:
+    import sys
+
+    sys.path.insert(0, str(ROOT))
+    from zcli_vsphere.cli.examples import EXAMPLES
+
+    return [(f"cli/examples.py:{name}", command)
+            for name, pairs in EXAMPLES.items() for _comment, command in pairs]
+
 # A bare word, or a quoted string. Anything else ends the command: a pipe, a comment, a
 # sentence carrying on past it.
 TOKEN = re.compile(r'''^(?:"[^"]*"|'[^']*'|(?:[A-Za-z0-9$_.,@:/*+=%{}-]|\[|\])+)$''')
@@ -64,7 +76,7 @@ def _words(text: str) -> list[str]:
 
 def documented_commands() -> list[tuple[str, str]]:
     """`(source, command line)` for every example in the documentation."""
-    found: list[tuple[str, str]] = []
+    found: list[tuple[str, str]] = list(_help_examples())
     for name in SOURCES:
         text = html_mod.unescape((ROOT / name).read_text())
         for line in _joined(text):

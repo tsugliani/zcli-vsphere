@@ -107,6 +107,13 @@ difference between output that reads as a document and output that reads as a du
 - **A count goes under what it counted**, indented past the rows, and says the noun.
 - **Nothing is elided that an operator would paste into a ticket.** A name is cut only when
   the terminal genuinely cannot hold it, and then from the middle, so both ends survive.
+- **The terminal is the only thing allowed to cut a value.** Never a constant in the command
+  that prints it. `VALUE_MAX = 34` in the settings listing cut
+  `/vmfs/volumes/6a04fffe-e1a57e61-df1c-000c298ebf63` on a terminal with eighty cells to
+  spare, and a path somebody was about to paste is exactly what must survive. Measure every
+  column from its own data, give what is left to the widest one, and let a value that still
+  does not fit be cut *there* — on a wider terminal the same command shows all of it. If
+  truncation is ever what somebody wants, they will ask for it with a flag.
 
 The TUI's equivalent is the pane: `zcli_panel_title`, a padded `zcli_panel_body`,
 `zcli_panel_hints`, in that order, every time. See [`design/tui.md`](tui.md).

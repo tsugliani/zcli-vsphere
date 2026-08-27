@@ -362,6 +362,7 @@ from . import (  # noqa: E402
     apps,
     doctor_cmds,
     env_cmds,
+    examples,
     files_cmds,
     find_cmds,
     folder_cmds,
@@ -380,17 +381,28 @@ from . import (  # noqa: E402
     vapp_cmds,
 )
 
-app.add_typer(env_cmds.app, name="env", help="Manage vSphere connections.")
-app.add_typer(apps.vm_app, name="vm", help="Virtual machines.")
-app.add_typer(apps.host_app, name="host", help="Hosts.")
-app.add_typer(apps.cluster_app, name="cluster", help="Clusters.")
-app.add_typer(apps.net_app, name="network", help="Networks.")
-app.add_typer(apps.ds_app, name="datastore", help="Datastores.")
-app.add_typer(apps.vapp_app, name="vapp", help="vApps (VirtualApp containers).")
-app.add_typer(apps.pool_app, name="pool", help="Resource pools.")
+app.add_typer(env_cmds.app, name="env",
+              help=examples.help_for("env", "Manage vSphere connections."))
+app.add_typer(apps.vm_app, name="vm",
+              help=examples.help_for("vm", "Virtual machines."))
+app.add_typer(apps.host_app, name="host",
+              help=examples.help_for("host", "Hosts."))
+app.add_typer(apps.cluster_app, name="cluster",
+              help=examples.help_for("cluster", "Clusters."))
+app.add_typer(apps.net_app, name="network",
+              help=examples.help_for("network", "Networks."))
+app.add_typer(apps.ds_app, name="datastore",
+              help=examples.help_for("datastore", "Datastores."))
+app.add_typer(apps.vapp_app, name="vapp",
+              help=examples.help_for("vapp", "vApps (VirtualApp containers)."))
+app.add_typer(apps.pool_app, name="pool",
+              help=examples.help_for("pool", "Resource pools."))
 app.add_typer(folder_cmds.app, name="folder",
-              help="Inventory folders: what is in one, making one, removing an empty one.")
-app.add_typer(apps.alarm_app, name="alarm", help="Triggered alarms.")
+              help=examples.help_for(
+                  "folder",
+                  "Inventory folders: what is in one, making one, removing an empty one."))
+app.add_typer(apps.alarm_app, name="alarm",
+              help=examples.help_for("alarm", "Triggered alarms."))
 
 # Mutating commands are attached after the read-only ones so `vm list` stays first in help.
 ops_cmds.register(apps.vm_app)
@@ -398,8 +410,10 @@ keys_cmds.register(apps.vm_app, env_cmds.config_app)
 sync_cmds.register(template_cmds.app, apps.vm_app)
 vapp_cmds.register(apps.vapp_app, apps.vm_app)
 tag_cmds.register(app, apps.vm_app)
-app.add_typer(template_cmds.app, name="template", help="Your OVA template catalog.")
-app.add_typer(env_cmds.config_app, name="config", help="Configuration store.")
+app.add_typer(template_cmds.app, name="template",
+              help=examples.help_for("template", "Your OVA template catalog."))
+app.add_typer(env_cmds.config_app, name="config",
+              help=examples.help_for("config", "Configuration store."))
 app.command("ls")(find_cmds.ls_cmd)
 app.command("find")(find_cmds.find_cmd)
 app.command("related")(find_cmds.related_cmd)
@@ -409,7 +423,7 @@ app.command("event")(activity_cmds.events_cmd)
 # same code — what was inconsistent was having only one of the pair at the top.
 app.command("task")(activity_cmds.tasks_cmd)
 app.add_typer(index_cmds.index_app, name="index",
-              help="The cross-environment search index.")
+              help=examples.help_for("index", "The cross-environment search index."))
 # Last in its group's help, as it was: a shell is the escape hatch, not the first thing
 # somebody reaches for.
 apps.vm_app.command("ssh")(inv_cmds._ssh_cmd("vm"))
@@ -492,6 +506,34 @@ pages.register_sections()
 # forty docstrings and noticing when somebody does not. So the rule is applied where it
 # belongs, once: **an indented block is written out as it was typed.** That is what
 # indentation means in every other document this project has.
+def _tinted(line: str) -> str:
+    """An example line, with the comment above it a shade back from the command.
+
+    The comment says what the example answers and the command says how — two different
+    things on two lines, and drawn the same they read as one block of grey. Muted for the
+    comment, ordinary text for the line you would paste.
+
+    Only when there is somewhere to put a colour: a help piped into a file, `--no-color`, a
+    terminal that says it has none, and this writes the plain string it always did. Rich's
+    console has already worked all of that out, so it is asked rather than guessed at.
+    """
+    from .. import render, theme
+
+    stripped = line.lstrip()
+    if not stripped.startswith("#"):
+        return line
+    console = render.console()
+    if console.no_color or not console.is_terminal:
+        return line
+    return f"\x1b[38;2;{_rgb(theme.MUTED)}m{line}\x1b[0m"
+
+
+def _rgb(hexed: str) -> str:
+    """`#737E8C` as `115;126;140`, which is what an SGR truecolour escape takes."""
+    value = hexed.lstrip("#")
+    return ";".join(str(int(value[at:at + 2], 16)) for at in (0, 2, 4))
+
+
 def _format_help_text(self, ctx, formatter) -> None:
     """`Command.format_help_text`, with indented blocks left alone."""
     import inspect as _inspect
@@ -518,7 +560,8 @@ def _format_help_text(self, ctx, formatter) -> None:
                 # is a command line somebody cannot copy.
                 pad = " " * formatter.current_indent
                 for line in block.rstrip().splitlines():
-                    formatter.write(f"{pad}{line.rstrip()}\n" if line.strip() else "\n")
+                    formatter.write(
+                        f"{pad}{_tinted(line.rstrip())}\n" if line.strip() else "\n")
             else:
                 formatter.write_text(block)
 

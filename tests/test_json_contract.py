@@ -53,12 +53,11 @@ def test_every_recorded_payload_is_current():
 # named here still fails, every entry has to be observed or it fails too — a list that
 # outlives the change it describes is a hole — and each one belongs in the changelog's
 # Breaking section on the same commit.
-BREAKING = {
-    "host-info:uptime  str → int":
-        "0.3.5 — a duration is a number of seconds. It was a `151:06:24` clock, which is a "
-        "string a script has to parse before it can ask whether a host has been up a week.",
-    "host-list:[].uptime  str → int":
-        "0.3.5 — the same field in the listing.",
+BREAKING: dict[str, str] = {
+    # Empty, and that is the healthy state: 0.3.5 shipped `uptime` as a number of seconds
+    # and the baseline is now 0.3.5, so there is nothing to declare. The two entries that
+    # were here were removed by the test below the moment they stopped describing a break —
+    # which is the whole reason that test exists.
 }
 
 
