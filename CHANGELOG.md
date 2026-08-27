@@ -98,6 +98,15 @@ if it is stale.
 
 ### Fixed
 
+- **`template add NAME --url thing.ova` — the line `vm export` prints — could not then be
+  synced.** A catalog entry only counted as local when its URL began `file://`, and
+  `ovf.fetch` reads a plain path happily, so `template add` accepted one, catalogued it,
+  and every command after that treated it as a web address: *Request URL is missing an
+  'http://' or 'https://' protocol*, at 0%, for an OVA sitting on the disk. The catalog
+  now stores an absolute `file://` URI whatever was typed — a relative path is only right
+  from the directory it was typed in, and a catalog is read from anywhere — and an entry
+  written the old way is recognised as local when it is read.
+
 - **The rest of that round trip: an exported OVA now syncs.** Three faults in a row, each
   hidden behind the one in front of it, found by running the whole loop — deploy, export,
   `template add`, `template sync` — against the lab.

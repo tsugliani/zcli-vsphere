@@ -83,7 +83,27 @@ class Template(BaseModel):
 
     @property
     def is_local(self) -> bool:
-        return self.url.startswith("file://")
+        """Anything that is not fetched over HTTP is a file on this machine.
+
+        This read `url.startswith("file://")`, and `template add` has always taken a plain
+        path — `--url zbox-export-test.ova` is what the export prints as the next step. So
+        a catalogued export was local to `ovf.fetch`, which reads a bare path happily, and
+        remote to everything downstream: `template sync` handed the path to httpx and got
+        *Request URL is missing an 'http://' or 'https://' protocol* before a byte moved.
+        """
+        from urllib.parse import urlparse
+
+        return urlparse(self.url).scheme not in ("http", "https")
+
+    @property
+    def local_path(self) -> Path:
+        """Where the OVA actually is, for a local one. Absolute, because a catalog entry
+        outlives the directory it was typed in."""
+        from urllib.parse import unquote, urlparse
+
+        parsed = urlparse(self.url)
+        return Path(unquote(parsed.path if parsed.scheme == "file" else self.url)
+                    ).expanduser().resolve()
 
 
 class Environment(BaseModel):

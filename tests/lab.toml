@@ -39,6 +39,11 @@ datastore  = "NFS-01"
 # Where the file tests put things. Separate from `datastore` above so an upload test and a
 # deploy test cannot fill the same share, and empty of VMs so a stray directory is visible.
 files_datastore = "NFS-05"
+# An ISO that is already there, for the export round trip: a CD-ROM holding one is a file
+# the export lease offers beside the disks, and skipping it produced an OVA whose drive
+# pointed at the source's own datastore. Optional — an environment without one runs the
+# same test without that half rather than skipping it.
+iso = "[NFS-05] ISOS/zcli-demo.iso"
 
 [env.zcli-qa.network]
 dvportgroup = "mgmt-domain-cl01-vds01-pg-vm-mgmt"

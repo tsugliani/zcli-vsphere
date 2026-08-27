@@ -363,3 +363,33 @@ def test_every_file_in_a_lease_is_sent_with_the_verb_the_host_takes(monkeypatch,
         assert seen["verb"] == "PUT", f"create={create} was sent as {seen['verb']}"
         assert seen["headers"]["Overwrite"] == "t"
         assert seen["headers"]["Content-Length"] == "7", "vCenter refuses a chunked upload"
+
+
+def test_an_ova_on_this_machine_is_local_however_it_was_typed(tmp_path, monkeypatch):
+    """`vm export` ends by printing `template add NAME --url <path>`, and `ovf.fetch` reads
+    a bare path happily — so that is what people type and what got catalogued. Everything
+    downstream asked `url.startswith("file://")`, said no, and handed the path to httpx:
+    *Request URL is missing an 'http://' or 'https://' protocol*, at 0%, on an OVA sitting
+    on the disk.
+
+    Two halves to the fix, and both are needed: the catalog stores an absolute `file://`
+    URI, because an entry is read from wherever the next command is run — and `is_local`
+    answers for the entries already written the old way.
+    """
+    from zcli_vsphere import importer
+    from zcli_vsphere.cli.template_cmds import _stored_url
+
+    archive = tmp_path / "zbox-export-test.ova"
+    archive.write_bytes(b"not really an OVA")
+    monkeypatch.chdir(tmp_path)
+
+    for typed in ("zbox-export-test.ova", str(archive), f"file://{archive}",
+                  f"./{archive.name}"):
+        assert _stored_url(typed) == archive.as_uri(), typed
+        template = config.Template(name="t", url=typed)
+        assert template.is_local, typed
+        assert importer.cache_path(template) == archive, typed
+
+    remote = "https://cloud.example.com/ova/zbox-13.6.ova"
+    assert _stored_url(remote) == remote, "an http URL is left exactly as it was given"
+    assert not config.Template(name="t", url=remote).is_local

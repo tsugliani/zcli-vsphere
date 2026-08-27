@@ -529,6 +529,16 @@ since a keystroke sent to the wrong VM cannot be taken back.</p>
 <h3>Fixed</h3>
 <ul>
 <li>
+<p><strong><code>template add NAME --url thing.ova</code> — the line <code>vm export</code> prints — could not then be
+synced.</strong> A catalog entry only counted as local when its URL began <code>file://</code>, and
+<code>ovf.fetch</code> reads a plain path happily, so <code>template add</code> accepted one, catalogued it,
+and every command after that treated it as a web address: <em>Request URL is missing an
+'http://' or 'https://' protocol</em>, at 0%, for an OVA sitting on the disk. The catalog
+now stores an absolute <code>file://</code> URI whatever was typed — a relative path is only right
+from the directory it was typed in, and a catalog is read from anywhere — and an entry
+written the old way is recognised as local when it is read.</p>
+</li>
+<li>
 <p><strong>The rest of that round trip: an exported OVA now syncs.</strong> Three faults in a row, each
 hidden behind the one in front of it, found by running the whole loop — deploy, export,
 <code>template add</code>, <code>template sync</code> — against the lab.</p>

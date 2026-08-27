@@ -1142,3 +1142,142 @@ def test_a_cluster_tree_names_the_ha_primary_on_a_real_cluster(monkeypatch, live
     assert drawn.exit_code == 0, out[-400:]
     if "master" in roles:
         assert "* primary" in out and "- secondary" in out
+
+
+@mutating
+def test_the_export_round_trip_runs_as_four_commands(monkeypatch, live_session, live_config,
+                                                     target, tmp_path):
+    """`vm export` → `template add` → `template sync` → `vm deploy`, against a real vCenter.
+
+    The loop three separate reports came from, and none of the four commands had ever been
+    run against the *output of the one before it* in this suite. Each fault was hiding
+    behind the one in front:
+
+    1. `capacity=0` in every `OvfFile`, so the descriptor said the disk had no size and
+       `CreateImportSpec` refused its own vCenter's output.
+    2. A CD-ROM with an ISO exported as a drive pointing at nothing, so the import went
+       looking for the source's `_deviceImage-0.iso`.
+    3. `template add x --url thing.ova` — the line `vm export` prints — catalogued a path
+       that only `ovf.fetch` understood, and the sync handed it to httpx.
+    4. The upload's HTTP verb overwrote the transfer method, then POSTed a file the host
+       only takes by PUT.
+
+    So the test is the loop, not any one of them. It builds its own VM — a thin disk and,
+    where the lab names one, an ISO in the drive — because the fixture VM has neither, and
+    a round trip with no files in it is the round trip that always passed.
+    """
+    from pyVmomi import vim
+
+    from zcli_vsphere import config, inventory, ops
+
+    datastore = target["datastore"]["name"]
+    name = named("roundtrip")
+    iso = (live_config["target"] or {}).get("iso")
+
+    # ── the VM to export ─────────────────────────────────────────────────────
+    controller = vim.vm.device.VirtualLsiLogicController(
+        key=-101, busNumber=0, sharedBus="noSharing")
+    disk = vim.vm.device.VirtualDisk(
+        key=-102, unitNumber=0, controllerKey=-101, capacityInKB=64 * 1024,
+        backing=vim.vm.device.VirtualDisk.FlatVer2BackingInfo(
+            diskMode="persistent", thinProvisioned=True, fileName=f"[{datastore}]"))
+    changes = [
+        vim.vm.device.VirtualDeviceSpec(
+            operation=vim.vm.device.VirtualDeviceSpec.Operation.add, device=controller),
+        vim.vm.device.VirtualDeviceSpec(
+            operation=vim.vm.device.VirtualDeviceSpec.Operation.add, device=disk,
+            fileOperation=vim.vm.device.VirtualDeviceSpec.FileOperation.create),
+    ]
+    if iso:
+        changes += [
+            vim.vm.device.VirtualDeviceSpec(
+                operation=vim.vm.device.VirtualDeviceSpec.Operation.add,
+                device=vim.vm.device.VirtualIDEController(key=-200, busNumber=0)),
+            vim.vm.device.VirtualDeviceSpec(
+                operation=vim.vm.device.VirtualDeviceSpec.Operation.add,
+                device=vim.vm.device.VirtualCdrom(
+                    key=-201, controllerKey=-200, unitNumber=0,
+                    backing=vim.vm.device.VirtualCdrom.IsoBackingInfo(fileName=iso),
+                    connectable=vim.vm.device.VirtualDevice.ConnectInfo(
+                        startConnected=True, connected=False, allowGuestControl=True))),
+        ]
+
+    source = ops.task(target["cluster"]["obj"].parent.parent.vmFolder.CreateVM_Task(
+        config=vim.vm.ConfigSpec(
+            name=name, memoryMB=128, numCPUs=1, guestId="otherGuest",
+            files=vim.vm.FileInfo(vmPathName=f"[{datastore}]"), deviceChange=changes),
+        pool=target["cluster"]["obj"].resourcePool))
+    track("vm", source)
+    live_session.invalidate("vm")
+
+    # A NIC on the lab's own portgroup, through the same call `vm nic add` makes. Not
+    # decoration: `template sync` refuses a catalog entry with no properties *and* no
+    # networks as one that has never been read, and a VM with neither is not the shape
+    # anybody exports anyway.
+    ops.add_nic(source, inventory.resolve_one(
+        live_session, live_config["network"]["dvportgroup"], "pg")["obj"])
+
+    # ── 1 · export ───────────────────────────────────────────────────────────
+    archive = tmp_path / f"{name}.ova"
+    result, out = cli(monkeypatch, live_session, ["vm", "export", name, "-o", str(archive)])
+    assert result.exit_code == 0, out[-600:]
+    assert archive.exists()
+
+    import tarfile
+
+    with tarfile.open(archive) as tar:
+        members = tar.getnames()
+        descriptor = tar.extractfile(
+            next(m for m in members if m.endswith(".ovf"))).read().decode()
+    assert 'ovf:capacity="0"' not in descriptor, (
+        "the disk is declared with no size, which is what made every exported OVA "
+        "unimportable")
+    if iso:
+        assert any(m.endswith(".iso") for m in members), (
+            f"the ISO in the drive was not transferred: {members}")
+        assert "ovf:/file/" in descriptor, (
+            "the drive points at nothing, so the import will go looking for the source's "
+            "own `_deviceImage-0.iso`")
+
+    # ── 2 · catalogue it, the way `vm export` says to ────────────────────────
+    # A catalog of this run's own, and the relative path the export prints: an entry that
+    # only resolves from the directory it was typed in is one the sync cannot read.
+    monkeypatch.setenv("ZCLI_VSPHERE_CONFIG_DIR", str(tmp_path / "catalog"))
+    monkeypatch.chdir(tmp_path)
+    result, out = cli(monkeypatch, live_session,
+                      ["template", "add", name, "--url", archive.name])
+    assert result.exit_code == 0, out[-600:]
+    stored = config.load().templates[name]
+    assert stored.url.startswith("file:///") and stored.is_local, stored.url
+
+    # ── 3 · sync it back in, from somewhere else entirely ────────────────────
+    monkeypatch.chdir(tmp_path / "catalog")
+    result, out = cli(monkeypatch, live_session,
+                      ["template", "sync", name, "--datastore", datastore])
+    assert result.exit_code == 0, f"{out[-600:]}{result.output[-600:]}"
+    live_session.invalidate("tpl")
+    row = inventory.resolve_one(live_session, name, "tpl")
+    assert row["config.template"] is True, "sync leaves a template, not a VM"
+    track("template", row["obj"])
+
+    # ── 4 · deploy from what came back ───────────────────────────────────────
+    clone = named("roundtrip-clone")
+    result, out = cli(monkeypatch, live_session,
+                      ["vm", "deploy", "--template", name, "--name", clone,
+                       "--datastore", datastore, "-y"])
+    assert result.exit_code == 0, out[-600:]
+    live_session.invalidate("vm")
+    deployed = inventory.resolve_one(live_session, clone, "vm")
+    track("vm", deployed["obj"])
+    assert_ours(deployed["name"])
+
+    if iso:
+        # The ISO the drive holds now is the one inside the archive, sitting beside the
+        # deployed VM — not the path it was exported from.
+        drives = [d for d in deployed["obj"].config.hardware.device
+                  if isinstance(d, vim.vm.device.VirtualCdrom)]
+        backing = drives[0].backing if drives else None
+        assert isinstance(backing, vim.vm.device.VirtualCdrom.IsoBackingInfo), (
+            f"the CD-ROM came back as {type(backing).__name__}")
+        assert backing.fileName and backing.fileName != iso, (
+            f"the deployed VM still points at the source's ISO: {backing.fileName}")

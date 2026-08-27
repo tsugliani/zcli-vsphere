@@ -37,6 +37,23 @@ def _apply_descriptor(tpl: config.Template, desc: ovf.Descriptor) -> tuple[list[
     return ovf.merge_into(tpl, desc)
 
 
+def _stored_url(url: str) -> str:
+    """What goes in the catalog: an absolute `file://` URI for anything on this machine.
+
+    `vm export` prints `template add NAME --url <path>` as the line to run next, and a
+    relative path in a catalog entry is only right from the directory it was typed in —
+    the catalog is read from anywhere. `ovf.fetch` takes either spelling, so this only
+    settles which one is *kept*.
+    """
+    from pathlib import Path
+    from urllib.parse import urlparse
+
+    if urlparse(url).scheme in ("http", "https"):
+        return url
+    resolved = Path(url[len("file://"):] if url.startswith("file://") else url)
+    return resolved.expanduser().resolve().as_uri()
+
+
 @app.command("add")
 def template_add(
     ctx: typer.Context,
@@ -56,7 +73,7 @@ def template_add(
             f"template {name} already exists", hint=f"zcli-vsphere template edit {name}"
         )
 
-    tpl = config.Template(name=name, url=url, description=description)
+    tpl = config.Template(name=name, url=_stored_url(url), description=description)
     out = render.console()
 
     if no_fetch:
@@ -486,8 +503,8 @@ def template_edit(
 
     if description is not None:
         tpl.description = description
-    if url and url != tpl.url:
-        tpl.url = url
+    if url and _stored_url(url) != tpl.url:
+        tpl.url = _stored_url(url)
         with render.working(f"re-reading {tpl.name}"):
             appeared, vanished = _apply_descriptor(tpl, ovf.fetch(url))
         _report_diff(out, appeared, vanished)

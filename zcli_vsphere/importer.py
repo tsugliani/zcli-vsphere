@@ -383,7 +383,7 @@ def _abort(lease) -> None:
 def _descriptor_bytes(template: Template) -> bytes:
     """Read just the descriptor, from the cache when present."""
     cached = cache_path(template)
-    source = f"file://{cached}" if cached.exists() else template.url
+    source = cached.as_uri() if cached.exists() else template.url
 
     parsed = urlparse(source)
     if parsed.scheme in ("", "file"):
@@ -410,7 +410,9 @@ def cache_path(template: Template) -> Path:
     from .config import cache_dir
 
     if template.is_local:
-        return Path(unquote(urlparse(template.url).path))
+        # Through the template, which knows both spellings: `file:///x/y.ova` and the plain
+        # `y.ova` that `vm export` prints as the line to run next.
+        return template.local_path
     return cache_dir() / f"{template.name}.ova"
 
 
