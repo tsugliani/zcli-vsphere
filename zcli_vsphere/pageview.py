@@ -791,9 +791,11 @@ def ds_blocks(session, row: dict, *, bar_cells: int) -> list:
             ("type", row.get("summary.type", "?"), None),
             *cluster,
             ("capacity", human_bytes(capacity), None),
-            # Not green: green means *good* everywhere else in this app, and 2 GB
-            # free is not good. The bar beside it is what says how worried to be.
-            ("free", human_bytes(free), theme.FREE_SPACE),
+            # Coloured by how much is left rather than flat: green at the top, amber
+            # around half, orange from a quarter down, red at the last twentieth. A flat
+            # green said "good" about a share with two gigabytes on it, and the muted grey
+            # that replaced it said nothing at all.
+            ("free", human_bytes(free), theme.free_space(100 - pct if capacity else None)),
             # Gradient rather than three buckets: 79% and 81% are not meaningfully
             # different, and a hard jump at the boundary implies they are.
             ("used", f"{theme.bar(pct, bar_cells)} {pct:.0f}%", theme.gradient(pct)),
@@ -2712,9 +2714,8 @@ def pod_blocks(session, row: dict, *, width: int, cells_for) -> list:
         ("CAPACITY", [
             ("datastores", str(len(children)), None),
             ("capacity", human_bytes(capacity), None),
-            # Not green: green means *good* everywhere else in this app, and 2 GB
-            # free is not good. The bar beside it is what says how worried to be.
-            ("free", human_bytes(free), theme.FREE_SPACE),
+            ("free", human_bytes(free),
+             theme.free_space((free / capacity * 100) if capacity else None)),
             ("used", f"{theme.bar(pct, cells_for(BARE_ROW_RESERVE))} {pct:.0f}%",
              theme.gradient(pct)),
         ]),

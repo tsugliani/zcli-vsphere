@@ -184,7 +184,7 @@ def _derive() -> None:
     """
     global RICH_THEME, STYLE_HEX, MATCH, VERSION, DISK, SWAP, SNAPSHOT, OTHER
     global STORAGE_PART, GOOD, BAD, WARN_C, UNKNOWN, SERVICE_COLOURS, CLAIM_COLOURS
-    global _ROTATION, _STOPS, _BEHIND_STOPS
+    global _ROTATION, _STOPS, _BEHIND_STOPS, _FREE_STOPS
 
     RICH_THEME = Theme(
         {
@@ -341,9 +341,8 @@ def _derive() -> None:
     # app's orange is what says *attention* without saying *broken*. Chosen 2026-08-27,
     # against green, which is what `host list` and the env pane drew.
     UPDATE = ORANGE
-    # How much room is left on a datastore. **Two answers today**: green on the pages,
-    # muted in the TUI. Muted provisionally — green means *good* everywhere else in this
-    # app, and 2 GB free is not good.
+    # How much room is left on a datastore, where the figure stands on its own and there is
+    # no percentage to colour it by. `free_space()` is what draws it when there is one.
     FREE_SPACE = MUTED
     # A task that is running. **Two answers today**: blue in the CLI, cyan in the TUI.
     # Blue provisionally: blue is what this app uses for what is informational and live.
@@ -374,6 +373,17 @@ def _derive() -> None:
     # Green until it matters, then amber, orange and red. The stops are where an operator's
     # concern actually changes, not evenly spaced.
     _STOPS = ((0.0, GREEN), (60.0, AMBER), (80.0, ORANGE), (100.0, RED))
+    # The same metric read from the other end. `_STOPS` colours how much is *used* and runs
+    # green→red as it rises; these colour how much is *left* and run green→red as it falls.
+    # One datastore, two figures, and they must never disagree about which end of the ramp
+    # it is at — a bar going orange beside a free figure still in green is two answers to
+    # one question.
+    #
+    # Deliberately a shade more cautious than the exact mirror of `_STOPS`, and only here:
+    # free space is the number somebody acts on, and it is the one figure in this app where
+    # the last twentieth is an incident rather than a data point. The usage ramp is shared
+    # with CPU and memory, where 75% is a Tuesday.
+    _FREE_STOPS = ((0.0, RED), (5.0, RED), (25.0, ORANGE), (50.0, AMBER), (100.0, GREEN))
     # And how far behind a build is: amber at one or two, orange in the middle, and a red
     # darker than "failed" at the far end, which reads as older rather than as broken.
     _BEHIND_STOPS = ((1.0, AMBER), (6.0, ORANGE), (10.0, RED), (16.0, DEEP_RED))
@@ -608,6 +618,32 @@ def gradient(pct: float) -> str:
             span = high_pct - low_pct
             return _mix(low_hex, high_hex, (pct - low_pct) / span if span else 0.0)
     return RED
+
+
+def free_space(free_pct: float | None) -> str:
+    """A colour for how much room is *left*, from `_FREE_STOPS`.
+
+    Asked for, and right: the muted grey this used to be says nothing, and the flat green
+    it was before that said "good" about a share with two gigabytes on it. What an operator
+    wants from this figure is the same thing they want from the bar beside it — how worried
+    to be — and a number carrying its own answer is one less thing to read across for.
+
+    Green at 100, amber around half, orange from a quarter down, red at the last twentieth,
+    interpolated rather than bucketed: 26% and 24% are not different things and a hard jump
+    at the boundary implies they are.
+
+    `None` when nothing knows the percentage — a free figure with no capacity beside it —
+    and then it is the muted grey of `FREE_SPACE`, which claims nothing.
+    """
+    if free_pct is None:
+        return FREE_SPACE
+    pct = max(0.0, min(100.0, float(free_pct)))
+    for (low_pct, low_hex), (high_pct, high_hex) in zip(_FREE_STOPS, _FREE_STOPS[1:],
+                                                        strict=False):
+        if pct <= high_pct:
+            span = high_pct - low_pct
+            return _mix(low_hex, high_hex, (pct - low_pct) / span if span else 0.0)
+    return GREEN
 
 
 # ── how far behind ───────────────────────────────────────────────────────────

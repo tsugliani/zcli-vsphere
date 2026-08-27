@@ -1011,6 +1011,19 @@ def ds_used(row: dict) -> str:
     return usage_cell(cap - free, cap)
 
 
+def _free_pct(row: dict) -> float | None:
+    """How much of a datastore is left, as a percentage — or `None` when nothing knows.
+
+    A datastore whose capacity is zero is one vCenter has not measured, not one that is
+    full: the difference matters, because the first should say nothing and the second
+    should be red.
+    """
+    capacity = _g(row, "summary.capacity", 0) or 0
+    if not capacity:
+        return None
+    return _g(row, "summary.freeSpace", 0) / capacity * 100
+
+
 def ds_used_style(row: dict) -> str:
     cap = _g(row, "summary.capacity", 0)
     if not cap:
@@ -1052,7 +1065,11 @@ DATASTORE = ObjectType(
         Column("TYPE", 7, ds_kind, raw=ds_kind),
         Column("CAPACITY", 10, lambda r: human_bytes(_g(r, "summary.capacity")), align="right",
                raw=lambda r: _g(r, "summary.capacity", 0)),
+        # Coloured by how much of it there is: this is the column somebody scans a page of
+        # shares with, and a figure that carries its own answer saves reading across to the
+        # bar for every row.
         Column("FREE", 10, lambda r: human_bytes(_g(r, "summary.freeSpace")), align="right",
+               style=lambda r: theme.free_space(_free_pct(r)),
                raw=lambda r: _g(r, "summary.freeSpace", 0)),
         Column("USED", 16, ds_used, grow=True, style=ds_used_style, raw=lambda r: round(_ds_pct(r), 1)),
         Column("VMS", 4, lambda r: str(ds_vms(r)), align="right", raw=ds_vms),
@@ -1467,7 +1484,8 @@ POD = ObjectType(
         Column("CAPACITY", 11, lambda r: human_bytes(_g(r, "summary.capacity")),
                align="right", raw=lambda r: _g(r, "summary.capacity")),
         Column("FREE", 11, lambda r: human_bytes(_g(r, "summary.freeSpace")),
-               align="right", raw=lambda r: _g(r, "summary.freeSpace")),
+               align="right", style=lambda r: theme.free_space(_free_pct(r)),
+               raw=lambda r: _g(r, "summary.freeSpace")),
         Column("USED", 6, _pod_used, align="right",
                raw=lambda r: round(_pod_pct(r), 1) if _g(r, "summary.capacity") else None),
     ),

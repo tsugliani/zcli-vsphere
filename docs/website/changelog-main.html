@@ -29,7 +29,7 @@
     
     <section class="gallery">
       <h3>TUI
-        <span class="galcount">19 captures — 16 more moved</span></h3>
+        <span class="galcount">22 captures — 19 more moved</span></h3>
       <div class="galgrid"><figure class="galshot">
         <figcaption><span class="galtag changed">changed</span>
           <code>every pane has a picture[app.PaletteScreen]</code></figcaption>
@@ -681,7 +681,7 @@
     </section>
 <section class="gallery">
       <h3>CLI
-        <span class="galcount">37 captures — 34 more moved</span></h3>
+        <span class="galcount">38 captures — 35 more moved</span></h3>
       <div class="galgrid"><figure class="galshot">
         <figcaption><span class="galtag new">new</span>
           <code>host-settings-changed</code></figcaption>
@@ -1241,6 +1241,19 @@ naming a thing. <code>theme.py</code> now holds <em>semantic</em> roles beside t
 level and a task state — derived from the palette, so they follow a light/dark switch and
 re-tuning the whole app is one block in one file. A role exists even where the answer is
 ordinary text, so giving it a hue later is one line.</li>
+<li><strong>Free space is coloured by how much of it there is.</strong> A ramp on the <em>free</em> figure
+rather than a flat colour: green at the top, amber around half, orange from a quarter
+down, red at the last twentieth, interpolated rather than bucketed. It reaches the FREE
+column of <code>datastore list</code> and <code>datastore cluster list</code> — where it does most work, since
+that is the column a page of shares is scanned with — the datastore and datastore-cluster
+pages, and the storage-vMotion target list. The flat green it had before said <em>good</em>
+about a share with two gigabytes on it; the muted grey that replaced it said nothing.
+The used bar beside it keeps the usage ramp, and the two are the same metric read from
+opposite ends: they must never disagree about which end of the ramp a datastore is at,
+and a test holds that. The free ramp is a shade more cautious on purpose — free space is
+the number somebody acts on, and the usage ramp is shared with CPU and memory, where 75%
+is a Tuesday. A datastore with no capacity reported is one vCenter has not measured, not
+one that is full: it stays muted.</li>
 <li><strong>The ten that were taste rather than fault were chosen, and four changed.</strong> An available
 update is <strong>orange</strong> rather than green — not a fault, but the one thing in a version
 column somebody has to act on. A moref is <strong>cyan</strong>, the hue this app gives an identity,

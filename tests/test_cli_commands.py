@@ -6358,3 +6358,89 @@ def test_a_tree_across_environments_names_the_vcenter_in_a_column(monkeypatch):
         "a parent row carries its environment")
     assert not any(line.strip().startswith(("a ", "b ")) for line in childs), (
         "repeating it under every child is a column of the same word")
+
+
+def test_free_space_is_coloured_by_how_much_of_it_there_is():
+    """Asked for: a ramp on the *free* figure, green at the top through to red at the
+    bottom — because a number that carries its own answer saves reading across to the bar
+    on every row of a page of shares.
+
+    Read from the free end rather than the usage ramp inverted: the numbers an operator
+    cares about are not symmetrical. Half a datastore free is worth noticing, a quarter is
+    where people start moving things, and the last twentieth is what wakes somebody up.
+    """
+    from zcli_vsphere import theme
+
+    # Case-insensitively: a mixed colour comes back lowercase from the interpolation and
+    # the palette writes its own in caps. They are the same colour.
+    def at(pct):
+        return theme.free_space(pct).lower()
+
+    assert at(100) == theme.GREEN.lower()
+    assert at(50) == theme.AMBER.lower(), "half left is amber, not green"
+    assert at(25) == theme.ORANGE.lower()
+    assert at(5) == theme.RED.lower()
+    assert at(0) == theme.RED.lower()
+    # Interpolated, not bucketed: 26% and 24% are not different things.
+    assert theme.ORANGE.lower() != at(30) != theme.AMBER.lower()
+    assert at(-10) == theme.RED.lower(), "clamped at both ends"
+    assert at(200) == theme.GREEN.lower()
+
+    # Green at the top, red at the bottom, and a real ramp in between — four buckets would
+    # colour 61% and 79% identically, which is the thing a gradient exists to avoid.
+    ramp = [at(pct) for pct in range(0, 101, 5)]
+    assert ramp[0] == theme.RED.lower() and ramp[-1] == theme.GREEN.lower()
+    assert len(set(ramp)) > 10, "a gradient, not four buckets"
+
+
+def test_the_free_ramp_and_the_used_ramp_never_disagree():
+    """One datastore, two figures, read from opposite ends: `free` falls green→red as it
+    empties, `used` rises green→red as it fills. A bar going orange beside a free figure
+    still in green would be two answers to one question.
+
+    They are not identical ramps — free space is a shade more cautious, because it is the
+    number somebody acts on and the usage ramp is shared with CPU and memory, where 75% is
+    a Tuesday. What they must agree on is *which end*.
+    """
+    from zcli_vsphere import theme
+
+    def warmth(hexed: str) -> float:
+        """How far along green → red a colour is, by how much more red than green it has."""
+        value = hexed.lstrip("#")
+        red, green = int(value[0:2], 16), int(value[2:4], 16)
+        return red - green
+
+    for used in range(0, 101, 5):
+        free_ink = warmth(theme.free_space(100 - used))
+        used_ink = warmth(theme.gradient(used))
+        assert (free_ink > 0) == (used_ink > 0) or abs(free_ink - used_ink) < 60, (
+            f"at {used}% used the two figures are on different ends of the ramp")
+
+    # And the free ramp is the more cautious of the two at the end that matters.
+    assert warmth(theme.free_space(25)) >= warmth(theme.gradient(75))
+    assert warmth(theme.free_space(100)) == warmth(theme.gradient(0))
+
+
+def test_a_datastore_nobody_measured_is_not_drawn_as_full():
+    """Capacity zero is a datastore vCenter has not measured, not one with nothing left.
+    The first should say nothing; only the second is red."""
+    from zcli_vsphere import theme
+    from zcli_vsphere.objects import _free_pct
+
+    assert _free_pct({"summary.capacity": 0, "summary.freeSpace": 0}) is None
+    assert theme.free_space(None) == theme.FREE_SPACE == theme.MUTED
+    assert _free_pct({"summary.capacity": 200, "summary.freeSpace": 50}) == 25.0
+
+
+def test_the_free_column_and_the_free_row_use_the_same_ramp():
+    """The listing's FREE column, the datastore page, the datastore-cluster page and the
+    storage-vMotion target list are one decision, so a share reads the same wherever it is
+    drawn."""
+    import inspect
+
+    from zcli_vsphere import objects, pageview
+    from zcli_vsphere.tui import svmotion
+
+    assert "theme.free_space" in inspect.getsource(objects)
+    assert inspect.getsource(pageview).count("theme.free_space") == 2
+    assert "theme.free_space" in inspect.getsource(svmotion)

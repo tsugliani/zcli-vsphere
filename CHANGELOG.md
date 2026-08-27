@@ -158,6 +158,19 @@ if it is stale.
   level and a task state — derived from the palette, so they follow a light/dark switch and
   re-tuning the whole app is one block in one file. A role exists even where the answer is
   ordinary text, so giving it a hue later is one line.
+- **Free space is coloured by how much of it there is.** A ramp on the *free* figure
+  rather than a flat colour: green at the top, amber around half, orange from a quarter
+  down, red at the last twentieth, interpolated rather than bucketed. It reaches the FREE
+  column of `datastore list` and `datastore cluster list` — where it does most work, since
+  that is the column a page of shares is scanned with — the datastore and datastore-cluster
+  pages, and the storage-vMotion target list. The flat green it had before said *good*
+  about a share with two gigabytes on it; the muted grey that replaced it said nothing.
+  The used bar beside it keeps the usage ramp, and the two are the same metric read from
+  opposite ends: they must never disagree about which end of the ramp a datastore is at,
+  and a test holds that. The free ramp is a shade more cautious on purpose — free space is
+  the number somebody acts on, and the usage ramp is shared with CPU and memory, where 75%
+  is a Tuesday. A datastore with no capacity reported is one vCenter has not measured, not
+  one that is full: it stays muted.
 - **The ten that were taste rather than fault were chosen, and four changed.** An available
   update is **orange** rather than green — not a fault, but the one thing in a version
   column somebody has to act on. A moref is **cyan**, the hue this app gives an identity,
