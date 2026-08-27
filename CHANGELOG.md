@@ -40,6 +40,20 @@ renamed does not get an error, it gets something else that runs — and `tools/b
 and `tools/gallery.py` rebuild the website and the build book. A test fails for each of them
 if it is stale.
 
+## [Unreleased]
+
+### Added
+
+- **`vm export` takes a template as well as a VM.** A template on a vCenter is a
+  `VirtualMachine` with a flag set — `ExportVm` works on one, and a golden image is what
+  most people actually want an OVA *of*. `vm export latest` answered *no object named
+  "latest"*, and offered the nearest VM name, while the template sat in the same folder.
+  - Which turned up a third kind of file the export had been dropping: a VM's **NVRAM**.
+    It arrives on the lease beside the disks and the ISO, and the descriptor references it
+    as `<vmw:ExtraConfig vmw:key="nvram" vmw:value="ovf:/file/file3"/>` — so an EFI VM
+    exported before this release named a file the archive did not contain. Every device
+    file the lease offers is transferred now, whatever kind it is.
+
 ## [0.3.7] — 2026-08-28
 
 ### Added

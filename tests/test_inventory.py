@@ -537,3 +537,39 @@ def test_the_hint_stays_quiet_when_it_knows_nothing(monkeypatch):
         inventory.resolve(session, "/dc/vm/thing", "vm")
 
     assert not (raised.value.hint or ""), raised.value.hint
+
+
+def test_a_reference_can_be_resolved_against_more_than_one_type():
+    """`vm export` takes a VM **or** a template, and neither `None` nor one tag says that.
+
+    A template on a vCenter is a `VirtualMachine` with a flag set — `ExportVm` works on one,
+    and a golden image is what most people actually want an OVA of. `vm export latest`
+    answered *no object named "latest"* and offered the nearest VM name while the template
+    sat in the same folder. Naming both types is not the same as passing `None`, which would
+    let a host or a datastore of that name match a command that can only export a VM.
+    """
+    from tests.clirun import demo_session
+    from zcli_vsphere import inventory
+
+    session = demo_session()
+    template = inventory.rows_for(session, "tpl")[0]["name"]
+    vm = inventory.rows_for(session, "vm")[0]["name"]
+
+    assert inventory.resolve(session, template, ("vm", "tpl"))[0]["tag"] == "tpl"
+    assert inventory.resolve(session, vm, ("vm", "tpl"))[0]["tag"] == "vm"
+    with pytest.raises(NotFound):
+        inventory.resolve(session, template, "vm")
+
+
+def test_vm_export_accepts_a_template(monkeypatch):
+    """The command, not the resolver: the plan names the template it would export."""
+    from tests.clirun import demo_session, invoke
+    from zcli_vsphere import inventory
+
+    session = demo_session()
+    template = inventory.rows_for(session, "tpl")[0]["name"]
+
+    result, out = invoke(monkeypatch, ["--dry-run", "vm", "export", template,
+                                       "-o", "never.ova"], session=session)
+    assert result.exit_code == 0, out
+    assert template in out and "nothing was written" in out

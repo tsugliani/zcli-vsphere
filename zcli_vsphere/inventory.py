@@ -324,16 +324,22 @@ def all_rows(session, tags=None) -> list[dict]:
     return out
 
 
-def resolve(session, ref: str, tag: str | None = None, *, many: bool = False) -> list[dict]:
+def resolve(session, ref: str, tag: str | tuple[str, ...] | None = None, *,
+            many: bool = False) -> list[dict]:
     """Resolve one reference to rows.
 
     Order is moref, absolute path, relative path, glob, then name — stopping at the
     first form that parses. ``many=False`` makes an ambiguous bare name an error.
+
+    ``tag`` may be several: `vm export` takes a VM **or** a template, because a template
+    on a vCenter is a `VirtualMachine` with a flag set and `ExportVm` works on one — and
+    exporting a golden image is the reason somebody has one. Naming both is not the same
+    as passing `None`, which would let a host or a datastore of the same name match.
     """
     if not ref:
         raise UsageError("no object given")
 
-    tags = (tag,) if tag else tuple(TYPES)
+    tags = tuple(tag) if isinstance(tag, (tuple, list)) else (tag,) if tag else tuple(TYPES)
     candidates = all_rows(session, tags)
 
     if is_moref(ref):

@@ -396,7 +396,11 @@ def register(vapp_app: typer.Typer, vm_app: typer.Typer) -> None:
 
             state = state_of(ctx)
             session = state.session()
-            row = inventory.resolve_one(session, ref, tag)
+            # A VM or a template, for the VM form. `ExportVm` is a method on the same
+            # object either way, and a template is what most people have when they want an
+            # OVA out — `vm export latest` used to answer "no object named latest",
+            # offering the nearest VM name, while the template sat in the same folder.
+            row = inventory.resolve_one(session, ref, ("vm", "tpl") if not is_vapp else tag)
             entity = row["obj"]
             out = render.console()
 
